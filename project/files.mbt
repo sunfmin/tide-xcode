@@ -112,22 +112,42 @@ fn strings_path(name : String) -> String {
 let needs_review : String = "needs_review"
 
 ///|
+/// The catalog `o`'s source language, and each of its strings that is to
+/// be translated, by key.
+fn translatable(
+  o : Map[String, Json],
+) -> (String, Array[(String, Map[String, Json])]) {
+  let source = match o.get("sourceLanguage") {
+    Some(String(l)) => l
+    _ => "en"
+  }
+  guard o.get("strings") is Some(Object(strings)) else { return (source, []) }
+  let found = []
+  for key, entry in strings {
+    if entry is Object(e) && !(e.get("shouldTranslate") is Some(False)) {
+      found.push((key, e))
+    }
+  }
+  (source, found)
+}
+
+///|
 /// The string catalog of `m`: the project's `own`, or the template's
-/// holding only the manifest's locales. Each string that is to be
+/// `text` holding only the manifest's locales. Each string that is to be
 /// translated and lacks one of the manifest's locales gets it: the
 /// template's words when it has them, else its English, marked
 /// `needs_review`. `own` itself when it lacks nothing or does not read, so
 /// every edit is kept.
 fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
-  let words = match parsed(text) {
-    Some(Object(o)) => o
-    _ => Map([])
+  guard parsed(own.unwrap_or(text)) is Some(Object(o)) else {
+    return own.unwrap_or(text)
   }
-  let base = match own {
-    Some(own) => own
-    None => text
+  // The template's words, for a project's own catalog: the template's
+  // catalog holds them already.
+  let words = match (own, parsed(text)) {
+    (Some(_), Some(Object(t))) => translatable(t).1
+    _ => []
   }
-  guard parsed(base) is Some(Object(o)) else { return base }
   if own is None {
     for ls in localizations(o) {
       for locale in ls.keys().collect() {
@@ -137,55 +157,39 @@ fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
       }
     }
   }
-  let source = match o.get("sourceLanguage") {
-    Some(String(l)) => l
-    _ => "en"
-  }
+  let (source, strings) = translatable(o)
   let mut added = false
-  if o.get("strings") is Some(Object(strings)) {
-    for key, entry in strings {
-      guard entry is Object(e) && !(e.get("shouldTranslate") is Some(False)) else {
+  for s in strings {
+    let (key, e) = s
+    let ls = match e.get("localizations") {
+      Some(Object(ls)) => ls
+      _ => {
+        let ls = Map([])
+        e["localizations"] = Json::object(ls)
+        ls
+      }
+    }
+    for locale in m.locales {
+      if locale == source || ls.contains(locale) {
         continue
       }
-      let ls = match e.get("localizations") {
-        Some(Object(ls)) => ls
-        _ => {
-          let ls = Map([])
-          e["localizations"] = Json::object(ls)
-          ls
-        }
-      }
-      for locale in m.locales {
-        if locale == source || ls.contains(locale) {
-          continue
-        }
-        ls[locale] = template_words(words, key, locale).unwrap_or({
-          "stringUnit": { "state": needs_review, "value": key },
+      let template = words
+        .iter()
+        .find_first(w => w.0 == key)
+        .bind(w => {
+          guard w.1.get("localizations") is Some(Object(t)) else { None }
+          t.get(locale)
         })
-        added = true
-      }
+      ls[locale] = template.unwrap_or({
+        "stringUnit": { "state": needs_review, "value": key },
+      })
+      added = true
     }
   }
   if own is Some(own) && !added {
     return own
   }
   Json::object(o).stringify(indent=2) + "\n"
-}
-
-///|
-/// The template catalog `words`' localization of `key` in `locale`, if it
-/// has one.
-fn template_words(
-  words : Map[String, Json],
-  key : String,
-  locale : String,
-) -> Json? {
-  guard words.get("strings") is Some(Object(strings)) &&
-    strings.get(key) is Some(Object(e)) &&
-    e.get("localizations") is Some(Object(ls)) else {
-    return None
-  }
-  ls.get(locale)
 }
 
 ///|
@@ -203,24 +207,18 @@ pub(all) struct Untranslated {
 /// catalog to translate; none when every string is translated.
 pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
   guard files.iter().find_first(f => f.path == strings_path(m.name)) is Some(f) &&
-    parsed(f.content) is Some(Object(o)) &&
-    o.get("strings") is Some(Object(strings)) else {
+    parsed(f.content) is Some(Object(o)) else {
     return []
   }
-  let source = match o.get("sourceLanguage") {
-    Some(String(l)) => l
-    _ => "en"
-  }
+  let (source, strings) = translatable(o)
   let found = []
   for locale in m.locales {
     if locale == source {
       continue
     }
     let mut n = 0
-    for _, entry in strings {
-      guard entry is Object(e) && !(e.get("shouldTranslate") is Some(False)) else {
-        continue
-      }
+    for s in strings {
+      let e = s.1
       // A string with plural or device variations keeps its states in
       // them: it counts as translated once the locale has it.
       let translated = e.get("localizations") is Some(Object(ls)) &&

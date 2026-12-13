@@ -219,12 +219,11 @@ pub fn plan(
       (Some(now), _) if now == want => step(f.path, Unchanged, None, Some(want))
       (Some(_), _) if f.ownership == Seed =>
         step(f.path, Kept, None, Some(was.unwrap_or(want)))
-      // The project's own text with what it lacked added: nothing lost.
-      (Some(_), _) if f.ownership == Merged =>
+      // As tide-xcode wrote it; or the project's own text with what it
+      // lacked added, nothing lost.
+      (Some(now), _) if f.ownership == Merged || was == Some(now) =>
         step(f.path, Update, Some(f.content), Some(want))
       (Some(_), None) => step(f.path, Conflict, Some(f.content), None)
-      (Some(now), Some(w)) if now == w =>
-        step(f.path, Update, Some(f.content), Some(want))
       (Some(_), Some(w)) if w == want => step(f.path, Kept, None, Some(w))
       (Some(_), Some(_)) => step(f.path, Conflict, Some(f.content), was)
     }
