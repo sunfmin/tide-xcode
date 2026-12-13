@@ -76,6 +76,14 @@
       "seconds": 17.662144648887285,
       "suite_seconds": 170.217,
       "reason": "its time is two real swift builds for the iphoneos SDK, the iOS host's app and the prototype's library, whose binaries it checks are iOS ones; nothing cheaper is an iOS binary"
+    },
+    {
+      "suite": "runtime",
+      "test": "TideHostTests.HostTests::testCapturesDrawTheVariantsGivenInPlaceOfTheCatalogs",
+      "kind": "slow-test",
+      "seconds": 12.094597514154058,
+      "suite_seconds": 170.217,
+      "reason": "its time is the real macOS host drawing every scenario at the given Mac variant (2880 px wide): it checks the captures that host writes"
     }
   ],
   "kept_spans": [
