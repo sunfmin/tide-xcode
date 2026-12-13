@@ -62,6 +62,30 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertNotNil(info["UIApplicationSceneManifest"], "one scene: what UIKit's scene life cycle asks")
     }
 
+    /// What a signing needs before it signs, its keychain, is made while
+    /// the build runs, not after it: two halves of 300 ms take one; when
+    /// the build fails, what was made is discarded, and when the keychain
+    /// fails, the build still ends first.
+    func testTheKeychainIsMadeBesideTheBuildAndDiscardedWhenTheBuildFails() throws {
+        let start = Monotonic.now()
+        let both = try Beside.run({ usleep(300_000); return "keychain" }, discard: { _ in XCTFail("kept") }) { () -> String in
+            usleep(300_000)
+            return "built"
+        }
+        XCTAssertEqual([both.side, both.main], ["keychain", "built"])
+        XCTAssertLessThan(Monotonic.since(start), 550, "at once, not one after the other")
+
+        var discarded: [String] = []
+        XCTAssertThrowsError(try Beside.run({ usleep(50_000); return "keychain" }, discard: { discarded.append($0) }) { () -> String in
+            throw HostError.build("red")
+        }) { XCTAssertEqual("\($0)", "\(HostError.build("red"))", "the build's failure, not the keychain's") }
+        XCTAssertEqual(discarded, ["keychain"], "made, then deleted")
+
+        var built = false
+        XCTAssertThrowsError(try Beside.run({ () -> String in throw HostError.refused("no keychain") }, discard: { _ in }) { built = true })
+        XCTAssertTrue(built)
+    }
+
     func testTheIOSBuildIsKeptApartFromTheMacs() {
         let package = URL(fileURLWithPath: "/p/Tasks")
         XCTAssertEqual(IOSHost.iOSScratch(["-Xswiftc", "-DFREE"], package), ["-Xswiftc", "-DFREE", "--scratch-path", "/p/Tasks/.build/ios"])
