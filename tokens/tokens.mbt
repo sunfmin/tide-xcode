@@ -1,0 +1,658 @@
+///|
+/// The kind a design system file names, and the version this reads.
+pub let kind : String = "tide-xcode.design-system"
+
+///|
+/// The version of the design system format this reads.
+pub let version : Int32 = 1
+
+///|
+/// Each rule a design system is checked by.
+#derive(Eq, Debug)
+pub(all) enum Rule {
+  /// A value that does not read: a color, a name, a number.
+  Malformed
+  /// A color lacking its light or dark value.
+  Appearance
+  /// A declared text and background pair below the contrast it needs.
+  Contrast
+  /// Type that does not follow Dynamic Type.
+  Scaling
+  /// Variants every screen's evidence must cover, missing from the system.
+  Variants
+  /// Custom type below the platform's minimum size.
+  TypeSize
+  /// A thin weight, hard to read at small sizes.
+  Weight
+  /// A minimum control size below the platform's.
+  Target
+}
+
+///|
+/// Every rule, in the order the manual lists them.
+pub fn Rule::all() -> Array[Rule] {
+  [Malformed, Appearance, Contrast, Scaling, Variants, TypeSize, Weight, Target]
+}
+
+///|
+/// The severity the rule's findings take.
+pub fn Rule::severity(self : Rule) -> @design.Severity {
+  match self {
+    Malformed | Appearance | Contrast | Scaling | Variants => Error
+    TypeSize | Weight | Target => Warning
+  }
+}
+
+///|
+/// The catalog entries the rule rests on.
+fn Rule::guidance(self : Rule) -> FixedArray[String] {
+  match self {
+    Malformed => []
+    Appearance => ["AD-022", "AD-024"]
+    Contrast => ["AD-075"]
+    Scaling => ["AD-029", "AD-121"]
+    Variants => ["AD-024", "AD-074", "AD-122"]
+    TypeSize => ["AD-072", "AD-073"]
+    Weight => ["AD-027"]
+    Target => ["AD-068", "AD-069", "AD-070"]
+  }
+}
+
+///|
+pub impl @help.Table for Rule with fn code(self) {
+  match self {
+    Malformed => "token_malformed"
+    Appearance => "token_appearance"
+    Contrast => "token_contrast"
+    Scaling => "token_scaling"
+    Variants => "token_variants"
+    TypeSize => "token_type_size"
+    Weight => "token_weight"
+    Target => "token_target"
+  }
+}
+
+///|
+pub impl @help.Table for Rule with fn help(self) {
+  match self {
+    Malformed =>
+      "Error. A token whose value does not read: a color not `#RRGGBB`, a name that is no Swift identifier once its dots join, a number not positive."
+    Appearance =>
+      "Error. A color without both its `light` and `dark` value, or a system whose `variants.appearances` lacks `light` or `dark` (AD-022, AD-024)."
+    Contrast =>
+      "Error. A `contrast` pair below 4.5:1 in either appearance, or below 3:1 for text 18 pt and above or bold, at the style's default size (AD-075)."
+    Scaling =>
+      "Error. A type token that does not scale with Dynamic Type: a `style` that is no text style, or a `size` without `relative_to` (AD-029, AD-121)."
+    Variants =>
+      "Error. `variants` lacking a locale, the default text size `large`, or an accessibility size `accessibility1` to `accessibility5` (AD-024, AD-074, AD-122)."
+    TypeSize =>
+      "Warning. A custom `size` below the platform's minimum: 11 pt on iOS and iPadOS, 10 pt on macOS (AD-072, AD-073)."
+    Weight => "Warning. A `weight` of `ultraLight`, `thin` or `light` (AD-027)."
+    Target =>
+      "Warning. `controls.minimum_target` below 44 pt where iOS or iPadOS is declared, or below 20 pt on macOS alone (AD-068, AD-069, AD-070)."
+  }
+}
+
+///|
+/// A finding of `rule` at `at`.
+fn Rule::finding(
+  self : Rule,
+  at : String,
+  message : String,
+  fix : String,
+) -> @design.Finding {
+  @design.Finding::new(
+    @help.Table::code(self),
+    self.severity(),
+    at~,
+    message~,
+    fix~,
+    guidance=self.guidance(),
+  )
+}
+
+///|
+/// The Dynamic Type text styles, by SwiftUI's names, with their default
+/// sizes in points on iOS and on macOS, and whether the style is bold.
+let text_styles : FixedArray[(String, Double, Double, Bool)] = [
+  ("largeTitle", 34.0, 26.0, false),
+  ("title", 28.0, 22.0, false),
+  ("title2", 22.0, 17.0, false),
+  ("title3", 20.0, 15.0, false),
+  ("headline", 17.0, 13.0, true),
+  ("subheadline", 15.0, 11.0, false),
+  ("body", 17.0, 13.0, false),
+  ("callout", 16.0, 12.0, false),
+  ("footnote", 13.0, 10.0, false),
+  ("caption", 12.0, 10.0, false),
+  ("caption2", 11.0, 10.0, false),
+]
+
+///|
+/// The weights SwiftUI names, lightest first.
+let weights : FixedArray[String] = [
+  "ultraLight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy",
+  "black",
+]
+
+///|
+/// Whether `weight` counts as bold for contrast.
+pub fn bold(weight : String) -> Bool {
+  weight == "bold" || weight == "heavy" || weight == "black"
+}
+
+///|
+/// The text sizes, by SwiftUI's `DynamicTypeSize` names.
+let text_sizes : FixedArray[String] = [
+  "xSmall", "small", "medium", "large", "xLarge", "xxLarge", "xxxLarge", "accessibility1",
+  "accessibility2", "accessibility3", "accessibility4", "accessibility5",
+]
+
+///|
+/// A color token: its name and its value in each appearance.
+#derive(Eq, Debug)
+pub struct ColorToken {
+  name : String
+  light : Rgb?
+  dark : Rgb?
+}
+
+///|
+/// A type token: a text style, or a custom size relative to one.
+#derive(Eq, Debug)
+pub struct TypeToken {
+  name : String
+  style : String?
+  family : String?
+  size : Double?
+  relative_to : String?
+  weight : String
+}
+
+///|
+/// A text color and the background it is read on, in the type it is set in.
+#derive(Eq, Debug)
+pub struct Pair {
+  foreground : String
+  background : String
+  text : String?
+}
+
+///|
+/// A named number: a spacing, a duration.
+#derive(Eq, Debug)
+pub struct Measure {
+  name : String
+  value : Double
+}
+
+///|
+/// A project's design system, as read.
+#derive(Eq, Debug)
+pub struct DesignSystem {
+  platforms : FixedArray[@design.Platform]
+  locales : FixedArray[String]
+  appearances : FixedArray[String]
+  text_sizes : FixedArray[String]
+  colors : FixedArray[ColorToken]
+  pairs : FixedArray[Pair]
+  types : FixedArray[TypeToken]
+  spacing : FixedArray[Measure]
+  minimum_target : Double
+  motion : FixedArray[Measure]
+  /// What reading found wrong in values it could still hold.
+  read_findings : FixedArray[@design.Finding]
+}
+
+///|
+/// The locales every screen's evidence covers.
+pub fn DesignSystem::locales(self : DesignSystem) -> Array[String] {
+  Array::from_fixed_array(self.locales)
+}
+
+///|
+/// The appearances every screen's evidence covers.
+pub fn DesignSystem::appearances(self : DesignSystem) -> Array[String] {
+  Array::from_fixed_array(self.appearances)
+}
+
+///|
+/// The text sizes every screen's evidence covers.
+pub fn DesignSystem::text_sizes(self : DesignSystem) -> Array[String] {
+  Array::from_fixed_array(self.text_sizes)
+}
+
+///|
+/// The least size, in points, of a control's target.
+pub fn DesignSystem::minimum_target(self : DesignSystem) -> Double {
+  self.minimum_target
+}
+
+///|
+/// The color token whose value in `appearance` is `color`, if any.
+pub fn DesignSystem::token_of(
+  self : DesignSystem,
+  color : Rgb,
+  appearance : String,
+) -> String? {
+  for token in self.colors {
+    let value = if appearance == "dark" { token.dark } else { token.light }
+    if value == Some(color) {
+      return Some(token.name)
+    }
+  }
+  None
+}
+
+///|
+/// Whether `name` is letters and digits in parts joined by `.`, the first a
+/// lowercase letter: it becomes a Swift identifier.
+fn token_name(name : String) -> Bool {
+  let parts = name.split(".").to_array()
+  parts
+  .iter()
+  .all(p => {
+    p.length() > 0 &&
+    p
+    .iter()
+    .all(c => {
+      (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+    })
+  }) &&
+  name.length() > 0 &&
+  name.to_array()[0] >= 'a' &&
+  name.to_array()[0] <= 'z'
+}
+
+///|
+/// The Swift identifier of a token name: its parts joined, each after the
+/// first capitalized. `text.primary` is `textPrimary`.
+pub fn swift_name(name : String) -> String {
+  let buf = StringBuilder()
+  for i, part in name.split(".").to_array() {
+    for j, c in part.to_array() {
+      if i > 0 && j == 0 && c >= 'a' && c <= 'z' {
+        buf.write_char((c.to_int() - 32).unsafe_to_char())
+      } else {
+        buf.write_char(c)
+      }
+    }
+  }
+  buf.to_string()
+}
+
+///|
+/// The fields of the design system file.
+let fields : Array[String] = [
+  "platforms", "variants", "colors", "contrast", "typography", "spacing", "controls",
+  "motion",
+]
+
+///|
+/// A design system file's JSON read: refused when its shape is wrong, its
+/// values' faults kept as findings for `check`.
+pub fn read(json : Json) -> DesignSystem raise @input.InputError {
+  let o = @input.Obj::stamped(json, "the design system", kind, version, fields)
+  let found : Array[@design.Finding] = []
+  let platforms = o
+    .strings("platforms")
+    .map(name => {
+      match @design.Platform::parse(name) {
+        Some(p) => p
+        None =>
+          raise @input.BadInput(
+            "the design system's platform `\{name}` is none of iOS, iPadOS, macOS",
+          )
+      }
+    })
+  guard platforms.length() > 0 else {
+    raise @input.BadInput(
+      "the design system names no `platforms`: list those it is built for, of iOS, iPadOS, macOS",
+    )
+  }
+  let variants = match o.get("variants") {
+    Some(v) =>
+      @input.Obj::new(v, "the design system's variants", [
+        "locales", "appearances", "text_sizes",
+      ])
+    None => @input.Obj::new({}, "the design system's variants", [])
+  }
+  let colors = o
+    .entries("colors")
+    .map(entry => {
+      let (name, value) = entry
+      let at = "colors.\{name}"
+      if !token_name(name) {
+        found.push(
+          Malformed.finding(
+            at,
+            "`\{name}` is no token name",
+            "name it in lowercase-led parts of letters and digits joined by `.`, such as `text.primary`",
+          ),
+        )
+      }
+      let c = @input.Obj::new(value, "the design system's \{at}", [
+        "light", "dark",
+      ])
+      let read = appearance => {
+        match c.string_or_none(appearance) {
+          None => {
+            found.push(
+              Appearance.finding(
+                at,
+                "`\{name}` has no \{appearance} value",
+                "give `\{name}` both `light` and `dark` as `#RRGGBB`",
+              ),
+            )
+            None
+          }
+          Some(text) =>
+            match Rgb::parse(text) {
+              Some(rgb) => Some(rgb)
+              None => {
+                found.push(
+                  Malformed.finding(
+                    at,
+                    "`\{name}`'s \{appearance} value `\{text}` is not `#RRGGBB`",
+                    "write it as `#` and six hex digits",
+                  ),
+                )
+                None
+              }
+            }
+        }
+      }
+      let light = read("light")
+      let dark = read("dark")
+      { name, light, dark, }
+    })
+  let pairs = o
+    .items("contrast")
+    .mapi((i, item) => {
+      let p = @input.Obj::new(item, "the design system's contrast[\{i}]", [
+        "foreground", "background", "text",
+      ])
+      {
+        foreground: p.string("foreground"),
+        background: p.string("background"),
+        text: p.string_or_none("text"),
+      }
+    })
+  let types = o
+    .entries("typography")
+    .map(entry => {
+      let (name, value) = entry
+      let t = @input.Obj::new(value, "the design system's typography.\{name}", [
+        "style", "family", "size", "relative_to", "weight",
+      ])
+      {
+        name,
+        style: t.string_or_none("style"),
+        family: t.string_or_none("family"),
+        size: t.number_or_none("size"),
+        relative_to: t.string_or_none("relative_to"),
+        weight: t.string_or_none("weight").unwrap_or("regular"),
+      }
+    })
+  let measures = (key : String, field : String) => {
+    o
+    .entries(key)
+    .map(entry => {
+      let (name, value) = entry
+      let at = "\{key}.\{name}"
+      let number = match value {
+        Number(n, ..) => n
+        Object(_) =>
+          @input.Obj::new(value, "the design system's \{at}", [field]).number(
+            field,
+          )
+        _ => raise @input.BadInput("the design system's \{at} is not a number")
+      }
+      if !token_name(name) || number <= 0.0 {
+        found.push(
+          Malformed.finding(
+            at,
+            "`\{at}` is not a token name with a positive value",
+            "name it as a color token is named, and give it a value above 0",
+          ),
+        )
+      }
+      { name, value: number, }
+    })
+  }
+  let spacing = measures("spacing", "points")
+  let motion = measures("motion", "duration_ms")
+  let minimum_target = match o.get("controls") {
+    Some(c) =>
+      @input.Obj::new(c, "the design system's controls", ["minimum_target"])
+      .number_or_none("minimum_target")
+      .unwrap_or(0.0)
+    None => 0.0
+  }
+  {
+    platforms: FixedArray::from_array(platforms),
+    locales: FixedArray::from_array(variants.strings("locales")),
+    appearances: FixedArray::from_array(variants.strings("appearances")),
+    text_sizes: FixedArray::from_array(variants.strings("text_sizes")),
+    colors: FixedArray::from_array(colors),
+    pairs: FixedArray::from_array(pairs),
+    types: FixedArray::from_array(types),
+    spacing: FixedArray::from_array(spacing),
+    minimum_target,
+    motion: FixedArray::from_array(motion),
+    read_findings: FixedArray::from_array(found),
+  }
+}
+
+///|
+/// Whether the system is built for `platform`.
+pub fn DesignSystem::targets(
+  self : DesignSystem,
+  platform : @design.Platform,
+) -> Bool {
+  self.platforms.iter().any(p => p == platform)
+}
+
+///|
+/// The default size, in points, and boldness of a type token, on the
+/// system's smallest platform: macOS's sizes when it is declared.
+fn DesignSystem::type_size(
+  self : DesignSystem,
+  t : TypeToken,
+) -> (Double, Bool) {
+  let mac = self.targets(MacOS)
+  let style = if t.style is None { t.relative_to } else { t.style }
+  let mut points = 17.0
+  let mut bold_style = false
+  for s in text_styles {
+    if Some(s.0) == style {
+      points = if mac { s.2 } else { s.1 }
+      bold_style = s.3
+    }
+  }
+  if t.size is Some(size) {
+    points = size
+  }
+  (points, bold_style || bold(t.weight))
+}
+
+///|
+/// Everything wrong with the design system, each a finding; none when it may
+/// be built on.
+pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
+  let found = Array::from_fixed_array(self.read_findings)
+  // The variants every screen's evidence must cover.
+  for appearance in ["light", "dark"] {
+    if !self.appearances.iter().any(a => a == appearance) {
+      found.push(
+        Appearance.finding(
+          "variants.appearances",
+          "the variants lack the \{appearance} appearance",
+          "add `\{appearance}` to `variants.appearances`",
+        ),
+      )
+    }
+  }
+  if self.locales.length() == 0 {
+    found.push(
+      Variants.finding(
+        "variants.locales", "the variants name no locale", "list every locale the app ships in `variants.locales`, its development locale first",
+      ),
+    )
+  }
+  for size in self.text_sizes {
+    if !text_sizes.iter().any(s => s == size) {
+      found.push(
+        Malformed.finding(
+          "variants.text_sizes",
+          "`\{size}` is no Dynamic Type size",
+          "use SwiftUI's `DynamicTypeSize` names, `large` the default",
+        ),
+      )
+    }
+  }
+  if !self.text_sizes.iter().any(s => s == "large") ||
+    !self.text_sizes.iter().any(s => s.has_prefix("accessibility")) {
+    found.push(
+      Variants.finding(
+        "variants.text_sizes", "the variants lack the default text size `large` or an accessibility size",
+        "list `large` and the largest accessibility size the app supports, such as `accessibility3`",
+      ),
+    )
+  }
+  // Type.
+  for t in self.types {
+    let at = "typography.\{t.name}"
+    let style_ok = s => text_styles.iter().any(ts => ts.0 == s)
+    match (t.style, t.size, t.relative_to) {
+      (Some(style), None, None) if style_ok(style) && t.family is None => ()
+      (None, Some(_), Some(relative)) if style_ok(relative) &&
+        t.family is Some(_) => ()
+      (Some(style), None, None) if t.family is None =>
+        found.push(
+          Scaling.finding(
+            at,
+            "`\{style}` is no Dynamic Type text style",
+            "use one of \{text_styles.iter().map(s => s.0).collect().join(", ")}",
+          ),
+        )
+      (None, Some(_), _) =>
+        found.push(
+          Scaling.finding(
+            at,
+            "`\{t.name}` has a fixed size that does not follow Dynamic Type",
+            "give it a `family` and `relative_to`, the text style it scales with, or use a `style` alone",
+          ),
+        )
+      _ =>
+        found.push(
+          Scaling.finding(
+            at,
+            "`\{t.name}` is neither a `style` alone nor a `family` and `size` with `relative_to`",
+            "give it `style` alone, or `family`, `size` and `relative_to`",
+          ),
+        )
+    }
+    if t.size is Some(size) {
+      let floor = if self.targets(IOS) || self.targets(IPadOS) {
+        11.0
+      } else {
+        10.0
+      }
+      if size < floor {
+        found.push(
+          TypeSize.finding(
+            at,
+            "`\{t.name}` is \{size} pt, below the \{floor} pt minimum",
+            "raise it to \{floor} pt or more, or explain why it may stay",
+          ),
+        )
+      }
+    }
+    if !weights.iter().any(w => w == t.weight) {
+      found.push(
+        Malformed.finding(
+          at,
+          "`\{t.weight}` is no font weight",
+          "use one of \{weights.iter().collect().join(", ")}",
+        ),
+      )
+    } else if t.weight == "ultraLight" ||
+      t.weight == "thin" ||
+      t.weight == "light" {
+      found.push(
+        Weight.finding(
+          at,
+          "`\{t.name}` is set in `\{t.weight}`, hard to read at small sizes",
+          "use `regular` or heavier, or explain why it may stay",
+        ),
+      )
+    }
+  }
+  // Contrast, in each appearance.
+  for pair in self.pairs {
+    let at = "contrast.\{pair.foreground}/\{pair.background}"
+    let fg = self.colors.iter().find_first(c => c.name == pair.foreground)
+    let bg = self.colors.iter().find_first(c => c.name == pair.background)
+    let text = match pair.text {
+      Some(name) => self.types.iter().find_first(t => t.name == name)
+      None => None
+    }
+    match (fg, bg) {
+      (Some(fg), Some(bg)) => {
+        let (points, is_bold) = match text {
+          Some(t) => self.type_size(t)
+          None => (17.0, false)
+        }
+        if pair.text is Some(name) && text is None {
+          found.push(
+            Malformed.finding(
+              at,
+              "`\{name}` is no typography token",
+              "name a token of `typography`",
+            ),
+          )
+        }
+        let need = minimum_contrast(large_text(points, is_bold))
+        for appearance in ["light", "dark"] {
+          let (f, b) = if appearance == "dark" {
+            (fg.dark, bg.dark)
+          } else {
+            (fg.light, bg.light)
+          }
+          if f is Some(f) && b is Some(b) && contrast(f, b) < need {
+            found.push(
+              Contrast.finding(
+                "\{at}@\{appearance}",
+                "`\{fg.name}` on `\{bg.name}` is \{ratio(contrast(f, b))} in \{appearance}, below \{ratio(need)}",
+                "change `\{fg.name}` or `\{bg.name}` in \{appearance} until the pair reaches \{ratio(need)}",
+              ),
+            )
+          }
+        }
+      }
+      _ =>
+        found.push(
+          Malformed.finding(
+            at, "the pair names a color that is no token", "name two tokens of `colors`",
+          ),
+        )
+    }
+  }
+  // Controls.
+  let (floor, platform) = if self.targets(IOS) || self.targets(IPadOS) {
+    (44.0, "iOS and iPadOS")
+  } else {
+    (20.0, "macOS")
+  }
+  if self.minimum_target < floor {
+    found.push(
+      Target.finding(
+        "controls.minimum_target",
+        "the minimum target is \{self.minimum_target} pt, below the \{floor} pt of \{platform}",
+        "set `controls.minimum_target` to \{floor} or more, or explain why it may stay",
+      ),
+    )
+  }
+  found
+}
