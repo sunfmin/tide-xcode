@@ -597,6 +597,12 @@ source = "docs/adr/0021-captures.md:15"
 check = ["test IOSHostTests/testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands"]
 
 [[promise]]
+name = "mac-capture-field-focus-from-presentation"
+says = "A field takes focus only when the session's presentation names it."
+source = "docs/adr/0021-captures.md:13"
+check = ["test HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
+
+[[promise]]
 name = "hostwire-one-reader"
 says = "MoonBit reads them only through the `hostwire` package."
 source = "docs/adr/0007-native-host.md:11"
