@@ -6,7 +6,8 @@ import TideScene
 /// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
-    usage: tide-host <serve|export|captures|replay|measure> [--package <dir>] [--product <name>] [--out <path>] [--samples <n>]
+    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
+           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
@@ -14,6 +15,11 @@ let usage = """
       captures  writes every scenario's finished frame in every variant to
                 --out (default ./captures), with manifest.json binding each
                 to its evidence
+      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
+                scenario, variant, scale and path), opaque, and prints what
+                it took, to the file --out when given; a scenario the
+                prototype does not declare is named in `unknown`, and
+                nothing is drawn
       replay    replays every scenario and prints what each means: its
                 expectations and failures, the screens and run it reaches,
                 the elements shown; to the file --out when given
@@ -22,7 +28,8 @@ let usage = """
                 report with its verdict; to the file --out when given
 
     The package defaults to the reference prototype, Examples/Tasks, and
-    its product to TasksScenes.
+    its product to TasksScenes. --define builds the library with that
+    compilation condition, --scratch-path into that directory.
     """
 
 struct Options {
@@ -33,6 +40,8 @@ struct Options {
     var product = "TasksScenes"
     var out: URL?
     var samples = 20
+    var plan: URL?
+    var arguments: [String] = []
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -44,6 +53,9 @@ struct Options {
             case "--package": package = URL(fileURLWithPath: value)
             case "--product": product = value
             case "--out": out = URL(fileURLWithPath: value)
+            case "--plan": plan = URL(fileURLWithPath: value)
+            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
+            case "--scratch-path": self.arguments += ["--scratch-path", value]
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
@@ -79,8 +91,9 @@ func main() {
     do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
     defer { try? FileManager.default.removeItem(at: scratch) }
+    /// The prototype, built and loaded: what every command but `measure` runs on.
     func loaded() throws -> SceneHost {
-        try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+        try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
     }
     do {
         switch options.command {
@@ -108,6 +121,10 @@ func main() {
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
             emit(try Captures.write(try loaded(), to: out))
+        case "screenshots":
+            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
+            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
+            emit(try Screenshots.take(try loaded(), shots), to: options.out)
         case "replay":
             emit(try Replay.run(try loaded()), to: options.out)
         case "measure":

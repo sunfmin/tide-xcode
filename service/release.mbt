@@ -30,10 +30,11 @@ async fn ready(
   let seen = see(dir)
   let m = seen.manifest
   let listing_path = at(dir, @project.listing_path)
-  let listing = if @fs.exists(listing_path) {
-    read(listing_path, "the listing", json => @project.listing_gaps(m, json))
+  let (listing, shots) = if @fs.exists(listing_path) {
+    read(listing_path, "the listing", json => @project.read_listing(m, json))
   } else {
-    [
+    let none : Array[@project.Shot] = []
+    let gaps = [
       @project.Gap::{
         key: "listing",
         weight: Blocking,
@@ -41,6 +42,7 @@ async fn ready(
         fix: "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale, for you to fill in",
       },
     ]
+    (gaps, none)
   }
   let (signing, gaps) = @project.readiness(
     m,
@@ -50,8 +52,206 @@ async fn ready(
       @fs.exists(at(dir, "App/Assets.xcassets/AppIcon.appiconset")),
     sources=swift_sources(dir),
     listing~,
+    screenshots=@project.screenshot_gaps(shots, drawn(dir, shots)),
   )
   (seen, signing, gaps)
+}
+
+///|
+/// What each of `shots` is in the project at `dir`, its size and alpha as
+/// its PNG's header says, by path; `None` when no screenshots were taken.
+async fn drawn(
+  dir : String,
+  shots : Array[@project.Shot],
+) -> ((String) -> (Int32, Int32, Bool)?)? {
+  if !@fs.exists(at(dir, @project.screenshots_path)) {
+    return None
+  }
+  let sizes = Map([])
+  for shot in shots {
+    let path = at(dir, shot.path)
+    if @fs.exists(path) &&
+      @project.png_size(@fs.read_binary(path)) is Some(size) {
+      sizes[shot.path] = size
+    }
+  }
+  Some(path => sizes.get(path))
+}
+
+///|
+/// The store screenshots of the project at `dir`, as its record keeps
+/// them; none before `release screenshots`.
+async fn screenshots_taken(dir : String) -> Array[@project.Screenshot] {
+  let path = at(dir, @project.screenshots_path)
+  if !@fs.exists(path) {
+    return []
+  }
+  read(path, "the screenshots' record", @project.read_screenshots)
+}
+
+///|
+/// `release screenshots`: for each edition, builds the scenes library with
+/// the edition's compilation condition, and draws each shot the listing names
+/// into a staging directory. Only once every edition is drawn does it take
+/// the place of the project's screenshots, with their record.
+async fn screenshots(dir : String) -> @core.Answer {
+  let seen = see(dir)
+  let m = seen.manifest
+  let listing_path = at(dir, @project.listing_path)
+  if !@fs.exists(listing_path) {
+    raise Stop(
+      @core.Answer::refuse(
+        BadProject,
+        "no store listing, \{@project.listing_path}: it names the scenarios the screenshots show",
+        "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale",
+      ),
+    )
+  }
+  let (_, shots) = read(listing_path, "the listing", json => {
+    @project.read_listing(m, json)
+  })
+  let work = at(dir, @project.check_dir)
+  let staging = "\{work}/screenshots"
+  @fs.remove(staging, recursive=true, allow_missing=true)
+  let ran : Array[@core.Ran] = []
+  let taken : Array[@project.Screenshot] = []
+  let failing : Array[String] = []
+  let mut revision = ""
+  for edition in m.editions {
+    let mine = shots.filter(s => s.edition == edition)
+    if mine.is_empty() {
+      continue
+    }
+    let plan : Json = {
+      "shots": Json::array(
+        mine.map(s => {
+          "path": Json::string("\{staging}/\{s.path}"),
+          "scenario": Json::string(s.scenario),
+          "variant": s.variant(),
+          "scale": Json::number(s.display.scale.to_double()),
+        }),
+      ),
+    }
+    let plan_path = "\{staging}/\{edition}.plan.json"
+    put(plan_path, plan.stringify())
+    // The host the project carries (ADR 0012) draws the edition's shots;
+    // a project older than the template that gave it `screenshots` is
+    // told to upgrade.
+    let argv = @project.host(dir, m, "screenshots", extra=[
+      "--plan",
+      plan_path,
+      "--define",
+      "EDITION_\{edition.to_upper()}",
+      "--scratch-path",
+      "\{work}/scenes/\{edition}",
+      "--out",
+      "\{staging}/\{edition}.json",
+    ])
+    let log = "\{work}/logs/screenshots-\{edition}.log"
+    let (seconds, code) = step(argv, log)
+    ran.push({ command: argv.join(" "), seconds, log, })
+    if code != 0 {
+      raise Stop(
+        failed(
+          dir,
+          argv,
+          code,
+          seconds,
+          log,
+          failure=(
+            "the host drew nothing for `\{edition}`",
+            "correct what the log names; a project whose tide-host has no `screenshots` is older than this tide-xcode: run `\{@core.binary} upgrade \{dir}` first",
+          ),
+        ),
+      )
+    }
+    let text = existing("\{staging}/\{edition}.json").unwrap_or("")
+    let answer = @input.parse(text, "the host's answer") catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+    let o = match answer {
+      Object(o) => o
+      _ => Map([])
+    }
+    if o.get("captures") is None {
+      raise Stop(
+        @core.Answer::refuse(
+          BuildFailed,
+          "the host answered no captures for `\{edition}`: \{answer.stringify()}",
+          "run `\{@core.binary} upgrade \{dir}`: its tide-host is older than this tide-xcode",
+        ),
+      )
+    }
+    let unknown = strings(o.get("unknown"))
+    if !unknown.is_empty() {
+      raise Stop(
+        @core.Answer::refuse(
+          BadProject,
+          "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
+          "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
+        ),
+      )
+    }
+    if o.get("revision") is Some(String(r)) {
+      revision = r
+    }
+    if o.get("failing") is Some(Object(f)) {
+      for scenario, _ in f {
+        if !failing.contains(scenario) {
+          failing.push(scenario)
+        }
+      }
+    }
+    guard o.get("captures") is Some(Array(captures)) else { continue }
+    for i, s in mine {
+      guard captures.get(i) is Some(Object(c)) else { continue }
+      let number = (key : String) => {
+        match c.get(key) {
+          Some(Number(n, ..)) => n.to_int()
+          _ => 0
+        }
+      }
+      taken.push({
+        edition: s.edition,
+        locale: s.locale,
+        store_locale: @project.store_locale(s.locale),
+        display: s.display.id,
+        scenario: s.scenario,
+        path: s.path,
+        width: number("width"),
+        height: number("height"),
+        sha256: match c.get("sha256") {
+          Some(String(d)) => d
+          _ => ""
+        },
+        approximations: FixedArray::from_array(strings(c.get("approximations"))),
+      })
+    }
+  }
+  // Every edition drew: the staged tree, its record in it, takes the place
+  // of the screenshots at once.
+  put(
+    "\{staging}/\{@project.screenshots_path}",
+    @project.screenshots_record(revision, taken),
+  )
+  let target = at(dir, @project.screenshots_dir)
+  @fs.remove(target, recursive=true, allow_missing=true)
+  @fs.rename("\{staging}/\{@project.screenshots_dir}", target)
+  let record = at(dir, @project.screenshots_path)
+  @core.Answer::drawn(
+    record,
+    taken,
+    failing~,
+    gaps=@project.screenshot_gaps(shots, drawn(dir, shots)),
+    steps=ran,
+  )
+}
+
+///|
+/// The strings of `json`, an array the host answered; none when it is not.
+fn strings(json : Json?) -> Array[String] {
+  guard json is Some(Array(a)) else { return [] }
+  a.filter_map(x => if x is String(x) { Some(x) } else { None })
 }
 
 ///|
@@ -182,6 +382,7 @@ async fn rehearse(dir : String) -> @core.Answer {
     gaps,
     archives,
     Array::from_fixed_array(m.locales).map(@project.store_locale),
+    screenshots_taken(dir),
   )
 }
 

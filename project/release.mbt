@@ -238,14 +238,16 @@ let listing_fields : Array[(String, Bool, Int32)] = [
 ]
 
 ///|
-/// Everything App Store Connect would refuse of the listing `json`: each
-/// edition and locale of `m`, its fields within their limits, and the URLs
-/// it needs.
-pub fn listing_gaps(
+/// The listing `json` read: everything App Store Connect would refuse of
+/// it (each edition and locale of `m`, its fields within their limits, and
+/// the URLs it needs), and each screenshot it names, on each display `m`
+/// requires. An edition or locale it lacks is a gap, not a shot.
+pub fn read_listing(
   m : Manifest,
   json : Json,
-) -> Array[Gap] raise @input.InputError {
+) -> (Array[Gap], Array[Shot]) raise @input.InputError {
   let gaps = []
+  let shots = []
   let gap = (key, message, fix) => {
     gaps.push({ key, weight: Blocking, message, fix, })
   }
@@ -322,10 +324,19 @@ pub fn listing_gaps(
           )
         }
       }
-      let _ = f.strings("screenshots")
+      let names = f.strings("screenshots")
+      shots.append(shots_of(m, e, l, names))
+      let named = names.length()
+      if named == 0 || named > screenshots_most {
+        gap(
+          "\{at}.screenshots",
+          "the listing of `\{e}` in `\{l}` names \{named} screenshots: App Store Connect takes 1 to \{screenshots_most} for each display",
+          "name the scenarios its screenshots show under `screenshots` in \{listing_path}",
+        )
+      }
     }
   }
-  gaps
+  (gaps, shots)
 }
 
 ///|
@@ -347,9 +358,6 @@ let device_pending : Array[(String, String)] = [
   (
     "store.app_privacy", "the App Privacy answers in App Store Connect, which must agree with the privacy manifest",
   ),
-  (
-    "store.screenshots", "store screenshots at App Store Connect's display sizes: this build captures none",
-  ),
 ]
 
 ///|
@@ -357,7 +365,7 @@ let device_pending : Array[(String, String)] = [
 /// the project and its delivery. `yaml` is project.yml as it is,
 /// `privacy` the privacy manifest's text, `icon` whether the app icon is
 /// there, `sources` each Swift file's path and text, `listing` the
-/// listing's gaps, already read.
+/// listing's gaps and `screenshots` the store screenshots', already read.
 pub fn readiness(
   m : Manifest,
   yaml~ : String,
@@ -365,6 +373,7 @@ pub fn readiness(
   icon~ : Bool,
   sources~ : Array[(String, String)],
   listing~ : Array[Gap],
+  screenshots~ : Array[Gap],
 ) -> (Array[Signing], Array[Gap]) {
   let gaps : Array[Gap] = []
   let signing = targets(m).map(t => {
@@ -442,6 +451,7 @@ pub fn readiness(
     })
   }
   gaps.append(listing)
+  gaps.append(screenshots)
   for p in device_pending {
     gaps.push({
       key: p.0,

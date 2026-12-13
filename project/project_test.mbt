@@ -343,7 +343,7 @@ test "the listing is held to App Store Connect's limits, keywords counted in byt
       "editions": { "main": Json::object(locales) },
     }
   }
-  let keys = (json : Json) => @project.listing_gaps(m, json).map(g => g.key)
+  let keys = (json : Json) => @project.read_listing(m, json).0.map(g => g.key)
   // 34 CJK characters are 102 bytes: over keywords' 100.
   let cjk = "待办".repeat(17)
   assert_eq(
@@ -360,6 +360,139 @@ test "the listing is held to App Store Connect's limits, keywords counted in byt
   let team = { ..m, team: Some("abc"), }.problems()
   assert_true(team.iter().any(p => p.contains("no Team ID")))
   assert_true({ ..m, team: Some("ABCDE12345"), }.problems().is_empty())
+}
+
+///|
+test "screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them" {
+  let m = { ..manifest(), editions: ["main", "pro"], }
+  fn listing(names : Array[String]) -> Json {
+    let text : Json = {
+      "name": "Todo",
+      "subtitle": "",
+      "description": "A list.",
+      "keywords": "",
+      "promotional_text": "",
+      "whats_new": "",
+      "screenshots": ToJson::to_json(names),
+    }
+    let locales : Json = { "en": text, "zh-Hans": text }
+    {
+      "kind": "tide-xcode.listing",
+      "version": 1,
+      "privacy_url": "https://example.com/p",
+      "support_url": "https://example.com/s",
+      "marketing_url": "",
+      "editions": { "main": locales },
+    }
+  }
+  let shots = @project.read_listing(m, listing(["complete-item", "detail"])).1
+  // `pro` is missing from the listing: a listing gap, no shot.
+  assert_eq(shots.length(), 1 * 2 * 3 * 2)
+  assert_eq(
+    shots[0].path,
+    "store/screenshots/main/en/iphone-6.3/01-complete-item.png",
+  )
+  assert_eq(shots[1].path, "store/screenshots/main/en/iphone-6.3/02-detail.png")
+  // Each display's points times its scale is a size App Store Connect takes.
+  for d in @project.displays(m) {
+    assert_true(
+      d.accepted.contains((d.width * d.scale, d.height * d.scale)),
+      msg=d.id,
+    )
+  }
+  assert_eq(@project.displays(m).map(d => d.id), [
+    "iphone-6.3", "ipad-13", "mac",
+  ])
+  assert_eq(@project.displays({ ..m, platforms: [MacOS], }).map(d => d.id), [
+    "mac",
+  ])
+  assert_eq(
+    shots[0].variant().stringify(),
+    (
+      #|{"id":"iphone-6.3-en","platform":"iPhone","width":393,"height":852,"dark":false,"textSize":"large","locale":"en"}
+    ),
+  )
+  let keys = (json : Json) => {
+    @project.read_listing(m, json).0
+    .map(g => g.key)
+    .filter(k => k.has_suffix("screenshots"))
+  }
+  assert_eq(keys(listing(["a"])), [])
+  assert_eq(keys(listing([])), [
+    "listing.main.en.screenshots", "listing.main.zh-Hans.screenshots",
+  ])
+  assert_eq(keys(listing(Array::make(11, "a"))), [
+    "listing.main.en.screenshots", "listing.main.zh-Hans.screenshots",
+  ])
+}
+
+///|
+test "a screenshot missing, of a size App Store Connect does not take, or with alpha blocks; none taken yet is pending" {
+  let m = { ..manifest(), platforms: [IOS], locales: ["en"], }
+  let text : Json = {
+    "name": "Todo",
+    "description": "A list.",
+    "screenshots": ["complete-item", "detail"],
+  }
+  let listing : Json = {
+    "kind": "tide-xcode.listing",
+    "version": 1,
+    "editions": { "main": { "en": text } },
+  }
+  let shots = @project.read_listing(m, listing).1
+  assert_eq(shots.length(), 2)
+  let gaps = (drawn : Map[String, (Int32, Int32, Bool)]) => {
+    @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
+      (g.key, g.weight)
+    })
+  }
+  let first = shots[0].path
+  let second = shots[1].path
+  assert_eq(
+    gaps(
+      Map::from_array([
+        (first, (1179, 2556, false)),
+        (second, (1206, 2622, false)),
+      ]),
+    ),
+    [],
+  )
+  assert_eq(
+    gaps(
+      Map::from_array([
+        (first, (1179, 2556, false)),
+        (second, (786, 1704, false)),
+      ]),
+    ),
+    [("store.screenshots.main.en.iphone-6.3.detail", Blocking)],
+  )
+  assert_eq(gaps(Map::from_array([(second, (1179, 2556, true))])), [
+    ("store.screenshots.main.en.iphone-6.3.complete-item", Blocking),
+    ("store.screenshots.main.en.iphone-6.3.detail", Blocking),
+  ])
+  assert_eq(@project.screenshot_gaps(shots, None).map(g => (g.key, g.weight)), [
+    ("store.screenshots", Pending),
+  ])
+}
+
+///|
+test "a PNG's size and alpha are read from its header" {
+  let header = (colour : Byte) => {
+    let b = Bytes::makei(26, _ => b'\x00')
+    let png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x04\x9b\x00\x00\x09\xfc\x08"
+    Bytes::makei(26, i => {
+      if i < png.length() {
+        png[i]
+      } else if i == 25 {
+        colour
+      } else {
+        b[i]
+      }
+    })
+  }
+  assert_eq(@project.png_size(header(b'\x02')), Some((1179, 2556, false)))
+  assert_eq(@project.png_size(header(b'\x06')), Some((1179, 2556, true)))
+  assert_eq(@project.png_size(b"GIF89a, not a PNG at all"), None)
 }
 
 ///|

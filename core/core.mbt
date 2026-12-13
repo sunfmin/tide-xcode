@@ -73,6 +73,8 @@ pub(all) enum Request {
 pub(all) enum ReleaseVerb {
   /// Answers what each target needs to sign, and every gap to delivery.
   Readiness
+  /// Draws the store screenshots the listing names, on each display.
+  Screenshots
   /// Archives each target unsigned and answers what an upload would send.
   Rehearse
   /// Refused: the owner submits.
@@ -84,13 +86,14 @@ pub(all) enum ReleaseVerb {
 ///|
 /// Every verb of `release`, in the order the manual lists them.
 pub fn ReleaseVerb::all() -> Array[ReleaseVerb] {
-  [Readiness, Rehearse, Submit, Publish]
+  [Readiness, Screenshots, Rehearse, Submit, Publish]
 }
 
 ///|
 pub impl @help.Table for ReleaseVerb with fn code(self) {
   match self {
     Readiness => "readiness"
+    Screenshots => "screenshots"
     Rehearse => "rehearse"
     Submit => "submit"
     Publish => "publish"
@@ -102,6 +105,8 @@ pub impl @help.Table for ReleaseVerb with fn help(self) {
   match self {
     Readiness =>
       "Answers what each target needs to sign, and every gap between the project and its delivery."
+    Screenshots =>
+      "Draws each scenario the listing names, in each edition and locale, on each display App Store Connect requires, at a size it takes, through the native host. Uploads nothing."
     Rehearse =>
       "Archives each target unsigned, checks each archive, and answers what an upload would send. Sends nothing."
     Submit =>
@@ -442,12 +447,25 @@ pub(all) enum Answer {
     gaps~ : FixedArray[@project.Gap],
     blocked~ : Bool,
   )
+  /// `release screenshots`' answer: its record's path, each screenshot
+  /// drawn, the scenarios whose expectations failed, the gaps left in them,
+  /// and each step it ran; blocked while a gap blocks. Made by
+  /// `Answer::drawn`.
+  Drawn(
+    record~ : String,
+    screenshots~ : FixedArray[@project.Screenshot],
+    failing~ : FixedArray[String],
+    gaps~ : FixedArray[@project.Gap],
+    steps~ : FixedArray[Ran],
+    blocked~ : Bool,
+  )
   /// `release rehearse`'s answer: each archive, what an upload would send
   /// of it, and every gap; blocked while a gap blocks. Made by
   /// `Answer::rehearsed`.
   Rehearsed(
     gaps~ : FixedArray[@project.Gap],
     archives~ : FixedArray[Archive],
+    screenshots~ : FixedArray[@project.Screenshot],
     locales~ : FixedArray[String],
     blocked~ : Bool,
   )
@@ -585,6 +603,7 @@ pub fn Answer::exit_code(
     Upgraded(blocked~, ..)
     | Ready(blocked~, ..)
     | Rehearsed(blocked~, ..)
+    | Drawn(blocked~, ..)
     | Measured(blocked~, ..) =>
       if blocked {
         blocked_exit()
@@ -729,11 +748,32 @@ pub fn Answer::rehearsed(
   gaps : Array[@project.Gap],
   archives : Array[Archive],
   locales : Array[String],
+  screenshots : Array[@project.Screenshot],
 ) -> Answer {
   Rehearsed(
     gaps=FixedArray::from_array(gaps),
     archives=FixedArray::from_array(archives),
+    screenshots=FixedArray::from_array(screenshots),
     locales=FixedArray::from_array(locales),
+    blocked=blocking(gaps),
+  )
+}
+
+///|
+/// `release screenshots`' answer: blocked while a gap blocks.
+pub fn Answer::drawn(
+  record : String,
+  screenshots : Array[@project.Screenshot],
+  failing~ : Array[String],
+  gaps~ : Array[@project.Gap],
+  steps~ : Array[Ran],
+) -> Answer {
+  Drawn(
+    record~,
+    screenshots=FixedArray::from_array(screenshots),
+    failing=FixedArray::from_array(failing),
+    gaps=FixedArray::from_array(gaps),
+    steps=FixedArray::from_array(steps),
     blocked=blocking(gaps),
   )
 }

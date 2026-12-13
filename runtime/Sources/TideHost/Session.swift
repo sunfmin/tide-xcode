@@ -19,12 +19,20 @@ public final class Session {
     public private(set) var variant: Variant
     let window: NSWindow
     private var view: NSView?
+    /// Whether the whole window, its title bar and toolbar among it, is the
+    /// variant's size, as a device's screen holds its bars: a store
+    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
+    private let whole: Bool
+    /// The points the bars take, which a `whole` window draws its view that
+    /// much shorter by: measured on each draw.
+    private var bars: Double = 0
 
-    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
+    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
         self.id = id
         self.prototype = prototype
         self.scenario = scenario
         self.variant = variant
+        self.whole = whole
         (run, screen, semantics) = try Session.read(reply)
         window = HostWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
@@ -49,9 +57,24 @@ public final class Session {
     }
 
     /// Draws the run with `module`, until the frame is complete. A new
-    /// library draws into a new view: `fresh` after a reload.
+    /// library draws into a new view: `fresh` after a reload. A `whole`
+    /// window is drawn again with its view shorter by the bars it measured,
+    /// and refused unless it is then the variant's size.
     func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: variant), into: fresh ? nil : view)
+        let frame = try drawOnce(module, fresh: fresh)
+        guard whole, frame.bounds.height != variant.height else { return }
+        bars = frame.bounds.height - (variant.height - bars)
+        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+        let redrawn = try drawOnce(module, fresh: false)
+        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
+            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
+        }
+    }
+
+    private func drawOnce(_ module: LoadedModule, fresh: Bool) throws -> NSView {
+        var drawing = variant
+        drawing.height -= bars
+        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: drawing), into: fresh ? nil : view)
         let new = drawn !== view
         if new {
             view = drawn
@@ -67,38 +90,58 @@ public final class Session {
             frame.layoutSubtreeIfNeeded()
             frame.display()
         }
+        return frame
     }
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,
-    /// as a PNG at 2x, in memory: a frame is written nowhere unless a
-    /// capture asks (ADR 0004).
-    func png(_ rect: Rect? = nil) throws -> (png: Data, width: Int, height: Int) {
+    /// as a PNG at `scale` pixels a point, in memory: a frame is written
+    /// nowhere unless a capture asks (ADR 0004). `opaque`, on the window's
+    /// background and without an alpha channel, as App Store Connect takes a
+    /// screenshot.
+    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let frame = window.contentView?.superview ?? window.contentView!
         let whole = frame.bounds
         let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
             .map { $0.intersection(whole) } ?? whole
-        guard bounds.width >= 1, bounds.height >= 1, let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ) else { throw HostError.refused("no bitmap of \(bounds.size)") }
-        bitmap.size = bounds.size
-        frame.cacheDisplay(in: bounds, to: bitmap)
+        func make(alpha: Bool) throws -> NSBitmapImageRep {
+            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
+                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+            made.size = bounds.size
+            return made
+        }
+        let drawn = try make(alpha: true)
+        frame.cacheDisplay(in: bounds, to: drawn)
+        var bitmap = drawn
+        if opaque {
+            bitmap = try make(alpha: false)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.setFill()
+                NSRect(origin: .zero, size: bounds.size).fill()
+            }
+            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
+            NSGraphicsContext.restoreGraphicsState()
+        }
         guard let png = bitmap.representation(using: .png, properties: [:]) else {
             throw HostError.refused("the frame does not encode as PNG")
         }
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// The window as drawn, written to `path` as a PNG at 2x.
-    func capture(to path: URL, revision: String) throws -> Capture {
-        let (png, width, height) = try png()
+    /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
+    /// as `png` draws it.
+    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+        let (png, width, height) = try png(scale: scale, opaque: opaque)
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try png.write(to: path, options: .atomic)
         return Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
-            width: width, height: height, scale: 2,
+            width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             presentation: presentation, revision: revision, semantics: semantics,
             approximations: variant.approximations + Capture.hostApproximations
@@ -157,6 +200,7 @@ public struct Capture: Codable, Equatable {
     /// What every capture of the macOS host leaves out.
     public static let hostApproximations = [
         "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
+        "the window's title is resolved by AppKit in the host's language, not the variant's locale",
         "a focused field draws its caret but no focus ring",
     ]
 }
