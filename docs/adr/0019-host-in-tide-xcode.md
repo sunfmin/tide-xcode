@@ -19,3 +19,9 @@ The host is the CLI's own build: no version. The library is checked by `Catalog.
 ## Moving
 
 An existing project runs on the installed host before any `upgrade`; its next `upgrade` retires the unedited host files and names an edited one, and `--rollback` restores them. The move changes no drawing code, so captures taken again keep their digests and verdicts ([ADR 0005](0005-approval.md)).
+
+## Sharing the cache
+
+Amended 2026-12-14, after a trial's host was removed mid-run by a gate building another runtime. Several tide-xcodes of different runtimes share one Mac's cache: the owner's installed one, workers, gates. Every process that reads or builds a digest holds a shared lock on `<digest>.use` for its life and writes the time of that use in it.
+
+A build is removed only when no process holds its `.use` and its last use is a day or more ago: one tide-xcode never removes a host another runs, and the cache holds at most the digests used in the last day. A private `HOME` is no way around it: the iOS host then finds no signing identity.
