@@ -259,6 +259,12 @@
       "metric": "test_seconds",
       "level": 119.788,
       "reason": "the rise bought the macOS host's real captures and the iOS builds the host tests check; each slow test's time is the real drawing or build it checks (kept as slow-test)"
+    },
+    {
+      "suite": "starter",
+      "metric": "uncovered_lines",
+      "level": 609.0,
+      "reason": "the rise is the app template's modules (purchase, account, push, API): their live clients against Apple's services and its SwiftUI bodies, which the fixture clients and the hosts stand in for"
     }
   ],
   "measured": {
