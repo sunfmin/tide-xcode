@@ -45,6 +45,7 @@ pub(all) struct Capture {
   presentation : Presentation
   revision : String
   semantics : Array[SemanticItem]
+  elements : Array[Element]?
   approximations : Array[String]
   runtime : HostRuntime?
 }
@@ -123,6 +124,19 @@ pub(all) struct Edit {
   visible : Bool
   sessions : Array[Outcome]
   error : String?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Element {
+  id : String
+  role : String
+  label : String?
+  text : String?
+  frame : Array[Double]
+  enabled : Bool
+  prominent : Bool
+  heading : Bool
+  background : String?
 }
 
 #derive(Eq, @debug.Debug)

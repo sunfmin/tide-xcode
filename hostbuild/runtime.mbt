@@ -527,6 +527,67 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|
+      #|    /// The evidence's roles of AppKit's accessibility roles that need no
+      #|    /// more than the role to tell.
+      #|    private static let roles: [String: String] = [
+      #|        "AXButton": "button", "AXTextField": "text_field", "AXTextArea": "text_field", "AXStaticText": "text",
+      #|        "AXHeading": "text", "AXImage": "image", "AXCheckBox": "toggle", "AXSwitch": "toggle", "AXLink": "link",
+      #|        "AXSlider": "slider", "AXPopUpButton": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
+      #|        "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
+      #|    ]
+      #|
+      #|    /// Every element of the window, its toolbar among them, as the evidence
+      #|    /// reads it: text the toolbar holds its title, a heading; the toolbar
+      #|    /// item SwiftUI's navigation stack adds `back`; the first pane of a
+      #|    /// split view beside another the `sidebar`.
+      #|    func found() -> [Found] {
+      #|        let scene = window.frame
+      #|        func inScene(_ frame: NSRect) -> CGRect {
+      #|            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+      #|        }
+      #|        var found: [Found] = []
+      #|        func walk(_ element: NSObject) {
+      #|            let role = Accessibility.string(element, "Role") ?? ""
+      #|            let children = Accessibility.children(element)
+      #|            if role == "AXSplitGroup", let first = children.first,
+      #|               children.contains(where: { Accessibility.string($0, "Role") == "AXSplitter" }),
+      #|               let pane = Accessibility.frame(first), pane.width < scene.width {
+      #|                found.append(Found(id: nil, role: "sidebar", frame: inScene(pane)))
+      #|            }
+      #|            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
+      #|                if mapped == "button", Canvas.isBack(element) { mapped = "back" }
+      #|                let value = Accessibility.attribute(element, "Value") as? String
+      #|                let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+      #|                let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
+      #|                let control = !["text", "image", "container", "toolbar"].contains(mapped)
+      #|                found.append(Found(
+      #|                    id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
+      #|                    label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
+      #|                    enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
+      #|                ))
+      #|            }
+      #|            for child in children { walk(child) }
+      #|        }
+      #|        for child in Accessibility.children(window) { walk(child) }
+      #|        // The toolbar's text is the window's title, wherever its element hangs.
+      #|        let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
+      #|        return found.map { item in
+      #|            guard item.role == "text", bars.contains(where: { $0.contains(item.frame) }) else { return item }
+      #|            var title = item
+      #|            title.heading = true
+      #|            title.id = item.id ?? "navigation-title"
+      #|            return title
+      #|        }
+      #|    }
+      #|
+      #|    /// Whether `element` is the back button of a navigation stack: the
+      #|    /// toolbar item SwiftUI adds for it, read from the item's viewer.
+      #|    private static func isBack(_ element: NSObject) -> Bool {
+      #|        guard element.responds(to: NSSelectorFromString("item")),
+      #|              let item = element.value(forKey: "item") as? NSToolbarItem else { return false }
+      #|        return item.itemIdentifier.rawValue.hasSuffix("navigationStack.back")
+      #|    }
+      #|
       #|    /// Presses `element` as an assistive client would: the view's own
       #|    /// action runs.
       #|    func press(_ element: NSObject) -> Bool {
@@ -901,6 +962,181 @@ let runtime_files : Array[(String, String)] = [
     ),
   ),
   (
+    "Sources/TideHost/Claims.swift",
+    (
+      #|#if os(macOS)
+      #|import AppKit
+      #|import Foundation
+      #|
+      #|/// Which process launched the iOS host's app under each identifier on this
+      #|/// Mac, its owner: one file an identifier in `directory`, naming the
+      #|/// owner's pid and the app's. macOS runs the app apart from its owner, so
+      #|/// an owner killed leaves it running, holding its identifier: an identifier
+      #|/// whose owner is gone is taken back when no other is free, and an owner
+      #|/// ending, however it ends but SIGKILL, ends every app it owns
+      #|/// (docs/adr/0022-ios-host-lifecycle.md).
+      #|struct Claims {
+      #|    struct Claim: Codable, Equatable {
+      #|        var owner: Int32
+      #|        var app: Int32?
+      #|    }
+      #|
+      #|    /// What `take` answers: the identifier taken, with the stale app it
+      #|    /// ended and that app's owner, gone; or the live owner of each.
+      #|    enum Taken: Equatable {
+      #|        case taken(String, ended: Int32?, owner: Int32?)
+      #|        case held([String: Int32])
+      #|    }
+      #|
+      #|    let directory: URL
+      #|    /// The process claims are made for.
+      #|    var me: Int32 = getpid()
+      #|    /// Whether `pid` runs.
+      #|    var alive: (Int32) -> Bool = { kill($0, 0) == 0 || errno == EPERM }
+      #|    /// The pid of the app running under an identifier now. Asked of
+      #|    /// LaunchServices each time: `NSWorkspace`'s list changes only while
+      #|    /// the main run loop runs, which a command line tool's seldom does.
+      #|    var app: (String) -> Int32? = { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first?.processIdentifier }
+      #|    /// Ends `pid` and waits until no app runs under the identifier.
+      #|    var end: (Int32, String) -> Void = Claims.endApp
+      #|
+      #|    /// This user's claims, shared by every tide-host of theirs.
+      #|    static let shared = Claims(directory: FileManager.default.homeDirectoryForCurrentUser
+      #|        .appendingPathComponent("Library/Caches/tide-xcode/ios-host-owners"))
+      #|
+      #|    /// Claims the first of `candidates` that no app runs under and no live
+      #|    /// process owns, for `me`; when there is none, the first whose app's
+      #|    /// owner is gone, or that no one claimed, ending its app. An identifier
+      #|    /// `me` owns whose app runs is another host's of this process. Held:
+      #|    /// the owner of each, `me` among them.
+      #|    func take(_ candidates: [String]) -> Taken {
+      #|        locked {
+      #|            var owners: [String: Int32] = [:]
+      #|            var taken: (String, ended: Int32?, owner: Int32?)?
+      #|            for candidate in candidates {
+      #|                let claim = read(candidate)
+      #|                if let claim, claim.owner != me, alive(claim.owner) {
+      #|                    owners[candidate] = claim.owner
+      #|                } else if let running = app(candidate) {
+      #|                    if claim?.owner == me { owners[candidate] = me } else if taken == nil { taken = (candidate, running, claim?.owner) }
+      #|                } else {
+      #|                    taken = (candidate, nil, nil)
+      #|                    break
+      #|                }
+      #|            }
+      #|            guard let (candidate, ended, owner) = taken else { return .held(owners) }
+      #|            if let ended { end(ended, candidate) }
+      #|            write(candidate, Claim(owner: me))
+      #|            return .taken(candidate, ended: ended, owner: owner)
+      #|        }
+      #|    }
+      #|
+      #|    /// Records the app `me` launched under `bundleID`.
+      #|    func launched(_ bundleID: String, app pid: Int32) {
+      #|        locked { write(bundleID, Claim(owner: me, app: pid)) }
+      #|    }
+      #|
+      #|    /// Gives up `bundleID` when `me` owns it.
+      #|    func release(_ bundleID: String) {
+      #|        locked {
+      #|            if read(bundleID)?.owner == me { try? FileManager.default.removeItem(at: file(bundleID)) }
+      #|        }
+      #|    }
+      #|
+      #|    /// Ends every app `me` owns and gives up its identifier: what a process
+      #|    /// does on its way out.
+      #|    func endAll() {
+      #|        for (bundleID, claim) in all() where claim.owner == me {
+      #|            if let pid = claim.app ?? app(bundleID) { Darwin.kill(pid, SIGKILL) }
+      #|            try? FileManager.default.removeItem(at: file(bundleID))
+      #|        }
+      #|    }
+      #|
+      #|    /// Every claim, by its identifier.
+      #|    func all() -> [String: Claim] {
+      #|        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+      #|        let ids = files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+      #|        return Dictionary(uniqueKeysWithValues: ids.compactMap { id in read(id).map { (id, $0) } })
+      #|    }
+      #|
+      #|    /// The owner of each identifier `held` names, as a refusal says it.
+      #|    func owners(_ held: [String: Int32]) -> String {
+      #|        held.sorted { $0.key < $1.key }.map { "\($0.key) by \($0.value == me ? "this process" : "tide-host pid \($0.value)")" }.joined(separator: ", ")
+      #|    }
+      #|
+      #|    private func file(_ bundleID: String) -> URL { directory.appendingPathComponent(bundleID + ".json") }
+      #|
+      #|    private func read(_ bundleID: String) -> Claim? {
+      #|        (try? Data(contentsOf: file(bundleID))).flatMap { try? JSONDecoder().decode(Claim.self, from: $0) }
+      #|    }
+      #|
+      #|    private func write(_ bundleID: String, _ claim: Claim) {
+      #|        try? JSONEncoder().encode(claim).write(to: file(bundleID), options: .atomic)
+      #|    }
+      #|
+      #|    /// Runs `body` holding the directory's lock: one process claims at a time.
+      #|    private func locked<T>(_ body: () -> T) -> T {
+      #|        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      #|        let lock = open(directory.appendingPathComponent("lock").path, O_CREAT | O_RDWR, 0o600)
+      #|        defer { if lock >= 0 { close(lock) } }
+      #|        if lock >= 0 { flock(lock, LOCK_EX) }
+      #|        return body()
+      #|    }
+      #|
+      #|    /// Ends `pid`, then waits up to 10 s until LaunchServices lists no app
+      #|    /// under `bundleID`, so a launch under it is not refused as running.
+      #|    static func endApp(_ pid: Int32, _ bundleID: String) {
+      #|        Darwin.kill(pid, SIGKILL)
+      #|        let deadline = Date().addingTimeInterval(10)
+      #|        while Date() < deadline, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains(where: { $0.processIdentifier == pid }) {
+      #|            usleep(50_000)
+      #|        }
+      #|    }
+      #|
+      #|    /// Ends the apps this process owns when it exits, and when SIGTERM,
+      #|    /// SIGINT or SIGHUP ends it: once, before its first claim.
+      #|    static let endOnExit: [DispatchSourceSignal] = {
+      #|        atexit { Claims.shared.endAll() }
+      #|        return [SIGTERM, SIGINT, SIGHUP].map { signal in
+      #|            Darwin.signal(signal, SIG_IGN)
+      #|            let source = DispatchSource.makeSignalSource(signal: signal, queue: .global())
+      #|            source.setEventHandler { exit(128 + signal) }
+      #|            source.resume()
+      #|            return source
+      #|        }
+      #|    }()
+      #|}
+      #|
+      #|/// Whether this Mac's console session can show the iOS host's app: one of
+      #|/// this user, on the console, unlocked. An iOS app launched on a locked
+      #|/// session gets no scene and writes nothing until a 20-minute watchdog ends
+      #|/// it, so the host refuses at once instead (docs/adr/0022-ios-host-lifecycle.md).
+      #|enum Console {
+      #|    /// Why the app cannot be shown now, with the fix; nil when it can.
+      #|    static func refusal() -> String? {
+      #|        guard let read = try? Command.run(["/usr/sbin/ioreg", "-n", "Root", "-d1", "-a"]), read.status == 0 else { return nil }
+      #|        return refusal(Data(read.output.utf8), user: getuid())
+      #|    }
+      #|
+      #|    /// The same, of `ioreg -n Root -d1 -a`'s plist.
+      #|    static func refusal(_ plist: Data, user: uid_t) -> String? {
+      #|        let root = (try? PropertyListSerialization.propertyList(from: plist, format: nil)) as? [String: Any] ?? [:]
+      #|        let sessions = root["IOConsoleUsers"] as? [[String: Any]] ?? []
+      #|        let mine = sessions.first { ($0["kCGSSessionUserIDKey"] as? Int).map(uid_t.init) == user && $0["kCGSSessionOnConsoleKey"] as? Bool == true }
+      #|        guard let mine else {
+      #|            return "this user has no session on this Mac's console, so the iOS host's app would get no window: log in at the console as this user (not only over SSH or behind another user's session), and keep it unlocked while iOS hosts run"
+      #|        }
+      #|        if mine["CGSSessionScreenIsLocked"] as? Bool == true {
+      #|            return "this Mac's session is locked, so the iOS host's app would get no window and write nothing: unlock the Mac, and keep the session unlocked while iOS hosts run (System Settings › Lock Screen: never start the screen saver or turn the display off on power, and never require a password after them)"
+      #|        }
+      #|        return nil
+      #|    }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
     "Sources/TideHost/Command.swift",
     (
       #|#if os(macOS)
@@ -1058,6 +1294,196 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|}
       #|#endif
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/Evidence.swift",
+    (
+      #|import CoreGraphics
+      #|import Foundation
+      #|import ImageIO
+      #|
+      #|/// One element of a capture, as `tide-xcode help design` names the
+      #|/// evidence's: read from the session's window, its accessibility elements
+      #|/// and the views the system draws (its bars, its sidebar), and from the
+      #|/// frame's pixels. Every element the window shows, a semantic ID or not.
+      #|public struct Element: Codable, Equatable {
+      #|    /// Its accessibility identifier, or else its role, numbered from the
+      #|    /// second of that role on (`button-2`): the same in every variant.
+      #|    public var id: String
+      #|    /// `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`,
+      #|    /// `tab`, `menu`, `picker`, `back`, `container`, `toolbar`, `sidebar`.
+      #|    public var role: String
+      #|    public var label: String?
+      #|    /// What text shows, or a field holds.
+      #|    public var text: String?
+      #|    /// `[x, y, width, height]` in the window's points from its top left.
+      #|    public var frame: [Double]
+      #|    public var enabled: Bool
+      #|    /// A button drawn filled with a saturated color, as
+      #|    /// `.borderedProminent` and the default action are.
+      #|    public var prominent: Bool
+      #|    /// Read as a heading: the accessibility header trait, or the title the
+      #|    /// system's bar draws.
+      #|    public var heading: Bool
+      #|    /// A container's or sidebar's color, `#RRGGBB`: the one most of the
+      #|    /// area it alone shows is drawn in.
+      #|    public var background: String?
+      #|}
+      #|
+      #|/// What a canvas found of an element before the frame's pixels are read.
+      #|struct Found {
+      #|    /// Its accessibility identifier, when it has one.
+      #|    var id: String?
+      #|    var role: String
+      #|    var label: String?
+      #|    var text: String?
+      #|    /// In the window's points from its top left.
+      #|    var frame: CGRect
+      #|    var enabled = true
+      #|    var heading = false
+      #|}
+      #|
+      #|enum Evidence {
+      #|    /// The roles whose `background` is read.
+      #|    static let planes: Set<String> = ["container", "sidebar"]
+      #|
+      #|    /// The elements of a frame: each found one shown in the window, named,
+      #|    /// its prominence and background read from `png`, drawn at `scale`.
+      #|    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize) -> [Element] {
+      #|        let scene = CGRect(origin: .zero, size: window)
+      #|        let shown = found.filter { !$0.frame.intersection(scene).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
+      #|        let pixels = Pixels(png, scale: scale)
+      #|        var counts: [String: Int] = [:]
+      #|        let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
+      #|        return shown.map { item in
+      #|            let id: String
+      #|            if let given = item.id {
+      #|                id = given
+      #|            } else {
+      #|                counts[item.role, default: 0] += 1
+      #|                let n = counts[item.role]!
+      #|                id = n == 1 ? item.role : "\(item.role)-\(n)"
+      #|            }
+      #|            var background: String?
+      #|            if planes.contains(item.role) {
+      #|                // A container's own area: what no container inside it and no
+      #|                // bar covers, each as much of it as the window shows (a
+      #|                // scroll view runs past it). A sidebar's is its column's,
+      #|                // the bars aside.
+      #|                let own = item.frame.intersection(scene)
+      #|                let inside = item.role == "sidebar" ? [] : shown.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
+      #|                    planes.contains(role) && frame != own && own.contains(frame)
+      #|                }.map(\.1)
+      #|                background = pixels?.dominant(in: own, excluding: inside + bars)
+      #|            }
+      #|            var prominent = false
+      #|            if item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
+      #|                prominent = share >= Pixels.filledShare
+      #|            }
+      #|            let f = item.frame
+      #|            return Element(
+      #|                id: id, role: item.role, label: item.label, text: item.text,
+      #|                frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
+      #|                enabled: item.enabled, prominent: prominent, heading: item.heading, background: background
+      #|            )
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// A frame's pixels, 8-bit RGBA in sRGB, read in the window's points.
+      #|struct Pixels {
+      #|    /// The share of a button's pixels that must be saturated, their largest
+      #|    /// channel less their smallest at least `saturated`, for the button to be
+      #|    /// drawn filled with a color: a bordered button's grey bezel is not
+      #|    /// saturated, a plain button's colored text too little of it.
+      #|    static let filledShare = 0.4
+      #|    static let saturated = 0.25
+      #|
+      #|    let width: Int
+      #|    let height: Int
+      #|    let scale: Int
+      #|    private let bytes: [UInt8]
+      #|
+      #|    init?(_ png: Data, scale: Int) {
+      #|        guard let source = CGImageSourceCreateWithData(png as CFData, nil),
+      #|              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+      #|              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+      #|        let (width, height) = (image.width, image.height)
+      #|        self.width = width
+      #|        self.height = height
+      #|        self.scale = max(scale, 1)
+      #|        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+      #|        let drawn: Bool = bytes.withUnsafeMutableBytes { buffer in
+      #|            guard let context = CGContext(
+      #|                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      #|                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      #|            ) else { return false }
+      #|            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+      #|            return true
+      #|        }
+      #|        guard drawn else { return nil }
+      #|        self.bytes = bytes
+      #|    }
+      #|
+      #|    /// The color most of `rect` shows outside `excluding`, `#RRGGBB`; nil
+      #|    /// when none of it is left. Colors a dither apart are one: counted by
+      #|    /// `bucket`, the winning bucket answers its commonest exact color.
+      #|    func dominant(in rect: CGRect, excluding: [CGRect]) -> String? {
+      #|        var counts: [UInt32: Int] = [:]
+      #|        _ = sample(rect, excluding: excluding) { counts[$0, default: 0] += 1 }
+      #|        var buckets: [UInt32: Int] = [:]
+      #|        for (rgb, n) in counts { buckets[Pixels.bucket(rgb), default: 0] += n }
+      #|        func most<K: Comparable>(_ tally: [K: Int]) -> K? {
+      #|            tally.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
+      #|        }
+      #|        guard let won = most(buckets), let rgb = most(counts.filter { Pixels.bucket($0.key) == won }) else { return nil }
+      #|        return String(format: "#%06X", rgb)
+      #|    }
+      #|
+      #|    /// `rgb` with each channel to within 4 levels: a dither's neighbours
+      #|    /// share one.
+      #|    static func bucket(_ rgb: UInt32) -> UInt32 { rgb & 0xFCFCFC }
+      #|
+      #|    /// The share of `rect`'s pixels that are saturated; nil when none is in
+      #|    /// the frame.
+      #|    func saturatedShare(in rect: CGRect) -> Double? {
+      #|        var saturated = 0
+      #|        let total = sample(rect, excluding: []) { if Pixels.chroma($0) >= Pixels.saturated { saturated += 1 } }
+      #|        return total > 0 ? Double(saturated) / Double(total) : nil
+      #|    }
+      #|
+      #|    /// Its largest channel less its smallest, 0 to 1: 0 for a grey.
+      #|    static func chroma(_ rgb: UInt32) -> Double {
+      #|        let channels = [Double(rgb >> 16 & 0xFF), Double(rgb >> 8 & 0xFF), Double(rgb & 0xFF)]
+      #|        return (channels.max()! - channels.min()!) / 255
+      #|    }
+      #|
+      #|    /// Calls `each` with the color of `rect` at every point outside
+      #|    /// `excluding`, and answers how many it took. A translucent pixel counts
+      #|    /// as drawn over black: the frame's opaque parts are what a reader sees.
+      #|    private func sample(_ rect: CGRect, excluding: [CGRect], _ each: (UInt32) -> Void) -> Int {
+      #|        let area = rect.intersection(CGRect(x: 0, y: 0, width: Double(width / scale), height: Double(height / scale)))
+      #|        guard !area.isNull else { return 0 }
+      #|        var total = 0
+      #|        var y = area.minY.rounded(.down) + 0.5
+      #|        while y < area.maxY {
+      #|            var x = area.minX.rounded(.down) + 0.5
+      #|            while x < area.maxX {
+      #|                let (px, py) = (Int(x * Double(scale)), Int(y * Double(scale)))
+      #|                if px < width, py < height, !excluding.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
+      #|                    let i = (py * width + px) * 4
+      #|                    each(UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]))
+      #|                    total += 1
+      #|                }
+      #|                x += 1
+      #|            }
+      #|            y += 1
+      #|        }
+      #|        return total
+      #|    }
+      #|}
       #|
     ),
   ),
@@ -1604,6 +2030,9 @@ let runtime_files : Array[(String, String)] = [
       #|        self.device = device
       #|        signing = try DevelopmentSigning(environment, device: try device?.udid ?? DevelopmentSigning.provisioningUDID(), scratch: scratch)
       #|        _ = try signing.profile(for: IOSHost.bundleIDs[0])
+      #|        // Before the build, not after it: launched on a locked session, the
+      #|        // app writes nothing until a watchdog ends it.
+      #|        if device == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
       #|        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
       #|        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
       #|        let package = package.standardizedFileURL
@@ -1621,28 +2050,43 @@ let runtime_files : Array[(String, String)] = [
       #|        running = launched
       #|    }
       #|
-      #|    /// The app launched under the first of `candidates` no app runs, built
-      #|    /// and signed for it by `assemble`, the first's given as `first` when
-      #|    /// built already; with the identifier and the build's seconds. A device
-      #|    /// runs the first alone, ending what ran under it: it is one host's at
-      #|    /// a time.
+      #|    /// The app launched under the first of `candidates` `claims` gives this
+      #|    /// process (`Claims.take`), built and signed for it by `assemble`, the
+      #|    /// first's given as `first` when built already; with the identifier and
+      #|    /// the build's seconds. Refused at once on a session that cannot show
+      #|    /// it (`Console`). A device runs the first alone, ending what ran under
+      #|    /// it: it is one host's at a time.
       #|    static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
-      #|                       assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
-      #|        for (index, candidate) in (device == nil ? candidates : [candidates[0]]).enumerated()
-      #|        where device != nil || (index == 0 && first != nil) || !IOSHost.running(candidate) {
-      #|            let bundle = try index == 0 ? first ?? assemble(candidate) : assemble(candidate)
+      #|                       claims: Claims = .shared, assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
+      #|        if let device {
+      #|            let bundle = try first ?? assemble(candidates[0])
+      #|            return (try Launched.start(bundle.app, bundleID: candidates[0], on: device, in: directory), candidates[0], bundle.seconds)
+      #|        }
+      #|        if let refusal = Console.refusal() { throw HostError.refused(refusal) }
+      #|        _ = Claims.endOnExit
+      #|        var left = candidates
+      #|        while true {
+      #|            let candidate: String
+      #|            switch claims.take(left) {
+      #|            case .held(let owners):
+      #|                throw HostError.load("every identifier of the iOS host's app is held by a running host (\(claims.owners(owners))): wait for one to end, or end its tide-host; an app whose tide-host has ended is taken back")
+      #|            case .taken(let taken, let ended, let owner):
+      #|                candidate = taken
+      #|                if let ended {
+      #|                    FileHandle.standardError.write(Data("tide-host: took \(taken) back from its app (pid \(ended)), whose tide-host \(owner.map { "(pid \($0)) " } ?? "")has ended\n".utf8))
+      #|                }
+      #|            }
+      #|            left.removeAll { $0 == candidate }
       #|            do {
-      #|                return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
-      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-      #|                continue
+      #|                let bundle = try candidate == candidates[0] ? first ?? assemble(candidate) : assemble(candidate)
+      #|                let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, in: directory)
+      #|                claims.launched(candidate, app: launched.runtime.pid)
+      #|                return (launched, candidate, bundle.seconds)
+      #|            } catch {
+      #|                claims.release(candidate)
+      #|                guard "\(error)".contains(Launched.alreadyRunning) else { throw error }
       #|            }
       #|        }
-      #|        throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
-      #|    }
-      #|
-      #|    /// Whether an app `bundleID` runs on this Mac now.
-      #|    static func running(_ bundleID: String) -> Bool {
-      #|        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
       #|    }
       #|
       #|    /// The prototype's build arguments with its scratch path kept apart
@@ -1717,6 +2161,8 @@ let runtime_files : Array[(String, String)] = [
       #|        // more than 30 s, while macOS writes its report: then the app is
       #|        // launched under another identifier no app holds.
       #|        let launched: Launched
+      #|        let before = bundleID
+      #|        defer { if bundleID != before { Claims.shared.release(before) } }
       #|        do {
       #|            (launched, bundleID, _) = try IOSHost.launch([bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID }, first: bundle, on: device, in: directory) {
       #|                try IOSHost.assemble(self.builder, self.app, self.signing, bundleID: $0, revision: revision, in: directory)
@@ -1763,6 +2209,7 @@ let runtime_files : Array[(String, String)] = [
       #|        watcher = nil
       #|        running?.end()
       #|        running = nil
+      #|        if device == nil { Claims.shared.release(bundleID) }
       #|        sessions = [:]
       #|        try? FileManager.default.removeItem(at: scratch)
       #|    }
@@ -2045,7 +2492,7 @@ let runtime_files : Array[(String, String)] = [
       #|            if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
       #|                throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
       #|            }
-      #|            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
+      #|            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
       #|        }
       #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
       #|            stop()
@@ -2141,9 +2588,11 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// The app launched as `bundleID` since `since` that runs now.
+      #|    /// Asked of LaunchServices: `NSWorkspace`'s list is the one read
+      #|    /// before the launch while the main run loop does not run.
       #|    static func instance(_ bundleID: String, since: Date) -> NSRunningApplication? {
-      #|        NSWorkspace.shared.runningApplications.first {
-      #|            $0.bundleIdentifier == bundleID && ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
+      #|        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+      #|            ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
       #|        }
       #|    }
       #|
@@ -2857,6 +3306,7 @@ let runtime_files : Array[(String, String)] = [
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
       #|            platform: variant.platform, host: Session.host.rawValue,
       #|            presentation: presentation, revision: revision, semantics: semantics,
+      #|            elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
       #|            approximations: Canvas.approximations(of: variant), runtime: .current
       #|        )
       #|        return (capture, png)
@@ -3564,6 +4014,74 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|
+      #|    /// Every element of the window as the evidence reads it: each
+      #|    /// accessibility element by its traits (a header a heading, the
+      #|    /// navigation bar's back button `back`), the bars UIKit draws
+      #|    /// `toolbar`, the shown primary column of a split view the `sidebar`,
+      #|    /// and as `container`s the drawn view, its scroll views and their cells.
+      #|    func found() -> [Found] {
+      #|        var found: [Found] = []
+      #|        var visited = Set<ObjectIdentifier>()
+      #|        let fields = textInputs()
+      #|        func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
+      #|        // An element under an accessibility element is none of its own, as
+      #|        // VoiceOver reads it; a view drawn fully transparent shows nothing.
+      #|        func walk(_ element: NSObject, bar: Bool, within: Bool) {
+      #|            guard visited.insert(ObjectIdentifier(element)).inserted else { return }
+      #|            if let view = element as? UIView, view.alpha < 0.01 { return }
+      #|            var bar = bar
+      #|            let id = Canvas.identifier(element)
+      #|            if let view = element as? UIView {
+      #|                if view is UINavigationBar || view is UIToolbar {
+      #|                    found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
+      #|                    bar = true
+      #|                } else if view === controller?.view || (view is UIScrollView && !(view is UITextView))
+      #|                            || view is UICollectionViewCell || view is UITableViewCell {
+      #|                    found.append(Found(id: id, role: "container", frame: box(view)))
+      #|                }
+      #|            }
+      #|            if !within, element.isAccessibilityElement, let frame = frame(of: element) {
+      #|                let traits = element.accessibilityTraits
+      #|                let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
+      #|                let input = textInput(of: element, among: fields)
+      #|                var role: String?
+      #|                if input != nil { role = "text_field" }
+      #|                else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
+      #|                else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
+      #|                else if traits.contains(.link) { role = "link" }
+      #|                else if traits.contains(.adjustable) { role = "slider" }
+      #|                else if traits.contains(.image) { role = "image" }
+      #|                else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
+      #|                if let role {
+      #|                    let text = role == "text_field" ? ((input as? UITextField)?.text ?? (input as? UITextView)?.text) : (role == "text" ? label : nil)
+      #|                    found.append(Found(
+      #|                        id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
+      #|                        role: role, label: label, text: text, frame: frame,
+      #|                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header)
+      #|                    ))
+      #|                }
+      #|            }
+      #|            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement) }
+      #|        }
+      #|        walk(window, bar: false, within: false)
+      #|        found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
+      #|        return found
+      #|    }
+      #|
+      #|    /// The primary column of each split view drawn beside its other
+      #|    /// columns, in the window's points.
+      #|    private func sidebars() -> [CGRect] {
+      #|        func all(_ controller: UIViewController) -> [UIViewController] {
+      #|            [controller] + controller.children.flatMap(all)
+      #|        }
+      #|        return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
+      #|            guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
+      #|                  !primary.isHidden else { return nil }
+      #|            let frame = primary.convert(primary.bounds, to: window).intersection(window.bounds)
+      #|            return !frame.isNull && frame.width < window.bounds.width ? frame : nil
+      #|        }
+      #|    }
+      #|
       #|    /// Presses `element` as an assistive client would: the view's own
       #|    /// action runs. False when it took no activation.
       #|    func press(_ element: NSObject) -> Bool {
@@ -4011,6 +4529,8 @@ let runtime_files : Array[(String, String)] = [
       #|    /// The digest of the prototype's sources the frame was built from.
       #|    public var revision: String
       #|    public var semantics: [SemanticItem]
+      #|    /// Every element the frame shows, as the evidence reads it.
+      #|    public var elements: [Element]
       #|    /// What the frame does not show as the platform would.
       #|    public var approximations: [String]
       #|    /// The runtime that drew it, as the host measured it at launch: an
@@ -5139,7 +5659,10 @@ let runtime_files : Array[(String, String)] = [
       #|    credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
       #|    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
       #|    on this Mac with Apple silicon. Without them it stops with the fix; the
-      #|    macOS host never stands in for iOS.
+      #|    macOS host never stands in for iOS. It stops at once, naming the fix,
+      #|    when this user's session on the Mac's console is locked or absent: the
+      #|    app would get no window. It ends its app however it ends but SIGKILL,
+      #|    and takes back an identifier whose app outlived a tide-host killed so.
       #|
       #|    --host-build {"tool", "digest"} names the host build in every record
       #|    it writes, as `host_build`: tide-xcode passes the one it built
@@ -5408,4 +5931,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "edd1080d138970a5"
+pub let runtime_digest : String = "94c1263ef1c9068d"

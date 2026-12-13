@@ -49,7 +49,10 @@ let usage = """
     credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
     (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
     on this Mac with Apple silicon. Without them it stops with the fix; the
-    macOS host never stands in for iOS.
+    macOS host never stands in for iOS. It stops at once, naming the fix,
+    when this user's session on the Mac's console is locked or absent: the
+    app would get no window. It ends its app however it ends but SIGKILL,
+    and takes back an identifier whose app outlived a tide-host killed so.
 
     --host-build {"tool", "digest"} names the host build in every record
     it writes, as `host_build`: tide-xcode passes the one it built

@@ -180,7 +180,10 @@ test "the endpoint offers a variant of a platform whose host is driven here, nev
     dark: true,
     text_size: "large",
   }
-  assert_true(@webdriver.wire_variant(mac) is Some(("mac-dark", _)))
+  assert_true(
+    @webdriver.wire_variant(mac)
+    is Some({ id: "mac-dark", platform: MacOS, .. }),
+  )
   for device in ["iPhone", "iPad"] {
     assert_true(
       @webdriver.wire_variant({ ..mac, platform: device, }) is Some(_),

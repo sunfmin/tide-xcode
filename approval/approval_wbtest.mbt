@@ -767,3 +767,25 @@ test "a recorded flow judges a target only bound to it and last replayed green o
   )
   assert_true(ran({ ..on_mac, environment: Simulator, }) != "")
 }
+
+///|
+test "a flow bound with the compatibility opt-in is bound to its target" {
+  let on_mac = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=true,
+  )
+  let ran_on = (target : @protocol.Target) => {
+    let iphone = on(edit_flow, IOS)
+    guard iphone.replay is Some(green) else { fail("no replay") }
+    bound(IOS, {
+      ..iphone,
+      target: Some(target),
+      replay: Some({ ..green, target: Some(target), runtime: Some(on_mac), }),
+    })
+  }
+  let target = @design.Platform::IOS.target()
+  assert_eq(ran_on({ ..target, accept: Some([Device, Compatibility]), }), "")
+  assert_eq(ran_on({ ..target, accept: None, }), "")
+}

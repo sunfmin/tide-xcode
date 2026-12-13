@@ -85,6 +85,9 @@ public final class IOSHost: Hosting {
         self.device = device
         signing = try DevelopmentSigning(environment, device: try device?.udid ?? DevelopmentSigning.provisioningUDID(), scratch: scratch)
         _ = try signing.profile(for: IOSHost.bundleIDs[0])
+        // Before the build, not after it: launched on a locked session, the
+        // app writes nothing until a watchdog ends it.
+        if device == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
         let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
         let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
         let package = package.standardizedFileURL
@@ -102,70 +105,43 @@ public final class IOSHost: Hosting {
         running = launched
     }
 
-    /// The app launched under the first of `candidates` no app runs, built
-    /// and signed for it by `assemble`, the first's given as `first` when
-    /// built already; with the identifier and the build's seconds. A device
-    /// runs the first alone, ending what ran under it: it is one host's at
-    /// a time. When every one runs, the apps among them whose host is gone
-    /// are ended first (`reclaim`), and their identifiers tried.
+    /// The app launched under the first of `candidates` `claims` gives this
+    /// process (`Claims.take`), built and signed for it by `assemble`, the
+    /// first's given as `first` when built already; with the identifier and
+    /// the build's seconds. Refused at once on a session that cannot show
+    /// it (`Console`). A device runs the first alone, ending what ran under
+    /// it: it is one host's at a time.
     static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
-                       assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
-        func launch(_ tried: [String]) throws -> (Launched, String, Double)? {
-            for candidate in tried {
-                let bundle = try candidate == candidates[0] ? first ?? assemble(candidate) : assemble(candidate)
-                do {
-                    return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
-                } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-                    continue
+                       claims: Claims = .shared, assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
+        if let device {
+            let bundle = try first ?? assemble(candidates[0])
+            return (try Launched.start(bundle.app, bundleID: candidates[0], on: device, in: directory), candidates[0], bundle.seconds)
+        }
+        if let refusal = Console.refusal() { throw HostError.refused(refusal) }
+        _ = Claims.endOnExit
+        var left = candidates
+        while true {
+            let candidate: String
+            switch claims.take(left) {
+            case .held(let owners):
+                throw HostError.load("every identifier of the iOS host's app is held by a running host (\(claims.owners(owners))): wait for one to end, or end its tide-host; an app whose tide-host has ended is taken back")
+            case .taken(let taken, let ended, let owner):
+                candidate = taken
+                if let ended {
+                    FileHandle.standardError.write(Data("tide-host: took \(taken) back from its app (pid \(ended)), whose tide-host \(owner.map { "(pid \($0)) " } ?? "")has ended\n".utf8))
                 }
             }
-            return nil
+            left.removeAll { $0 == candidate }
+            do {
+                let bundle = try candidate == candidates[0] ? first ?? assemble(candidate) : assemble(candidate)
+                let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, in: directory)
+                claims.launched(candidate, app: launched.runtime.pid)
+                return (launched, candidate, bundle.seconds)
+            } catch {
+                claims.release(candidate)
+                guard "\(error)".contains(Launched.alreadyRunning) else { throw error }
+            }
         }
-        let free = device != nil ? [candidates[0]] : candidates.filter { ($0 == candidates[0] && first != nil) || !IOSHost.running($0) }
-        if let launched = try launch(free) ?? (device == nil ? launch(reclaim(candidates)) : nil) { return launched }
-        throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
-    }
-
-    /// Whether an app `bundleID` runs on this Mac now.
-    static func running(_ bundleID: String) -> Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
-    }
-
-    /// Ends each app of `bundleIDs` running on this Mac whose host is gone
-    /// (`hostGone`), saying so on stderr; answers their identifiers.
-    static func reclaim(_ bundleIDs: [String]) -> [String] {
-        var ended: [String] = []
-        for app in NSWorkspace.shared.runningApplications {
-            guard let id = app.bundleIdentifier, bundleIDs.contains(id), hostGone(app.processIdentifier) else { continue }
-            let pid = app.processIdentifier
-            kill(pid, SIGKILL)
-            let deadline = Date().addingTimeInterval(5)
-            while kill(pid, 0) == 0, Date() < deadline { usleep(10_000) }
-            FileHandle.standardError.write(Data("tide-host: ended the iOS host's app \(pid) (\(id)), whose host is gone: its identifier is free\n".utf8))
-            ended.append(id)
-        }
-        return ended
-    }
-
-    /// Whether the app `pid`'s host is gone: its stdin, the named pipe its
-    /// host writes, has no writer. A reader opened anew reads the end of a
-    /// pipe with no writer, and EAGAIN while one holds it; kqueue and poll
-    /// say neither on macOS. A pipe with bytes waiting is left as it is,
-    /// not read.
-    static func hostGone(_ pid: Int32) -> Bool {
-        var info = vnode_fdinfowithpath()
-        guard proc_pidfdinfo(pid, 0, PROC_PIDFDVNODEPATHINFO, &info, Int32(MemoryLayout<vnode_fdinfowithpath>.size)) > 0,
-              info.pvip.vip_vi.vi_stat.vst_mode & S_IFMT == S_IFIFO
-        else { return false }
-        let path = withUnsafeBytes(of: info.pvip.vip_path) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
-        let pipe = Darwin.open(path, O_RDONLY | O_NONBLOCK)
-        guard pipe >= 0 else { return false }
-        defer { Darwin.close(pipe) }
-        var waiting: Int32 = 0
-        var byte: UInt8 = 0
-        // FIONREAD, `_IOR('f', 127, int)`, which Swift does not import.
-        let bytesWaiting: UInt = 0x4004_667F
-        return ioctl(pipe, bytesWaiting, &waiting) == 0 && waiting == 0 && Darwin.read(pipe, &byte, 1) == 0
     }
 
     /// The prototype's build arguments with its scratch path kept apart
@@ -240,6 +216,8 @@ public final class IOSHost: Hosting {
         // more than 30 s, while macOS writes its report: then the app is
         // launched under another identifier no app holds.
         let launched: Launched
+        let before = bundleID
+        defer { if bundleID != before { Claims.shared.release(before) } }
         do {
             (launched, bundleID, _) = try IOSHost.launch([bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID }, first: bundle, on: device, in: directory) {
                 try IOSHost.assemble(self.builder, self.app, self.signing, bundleID: $0, revision: revision, in: directory)
@@ -286,6 +264,7 @@ public final class IOSHost: Hosting {
         watcher = nil
         running?.end()
         running = nil
+        if device == nil { Claims.shared.release(bundleID) }
         sessions = [:]
         try? FileManager.default.removeItem(at: scratch)
     }
@@ -568,7 +547,7 @@ final class Launched {
             if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
                 throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
             }
-            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
+            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
         }
         guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
             stop()
@@ -664,9 +643,11 @@ final class Launched {
     }
 
     /// The app launched as `bundleID` since `since` that runs now.
+    /// Asked of LaunchServices: `NSWorkspace`'s list is the one read
+    /// before the launch while the main run loop does not run.
     static func instance(_ bundleID: String, since: Date) -> NSRunningApplication? {
-        NSWorkspace.shared.runningApplications.first {
-            $0.bundleIdentifier == bundleID && ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
         }
     }
 

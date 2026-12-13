@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only SIGKILL leaves it.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:7",
+  "why": "the limit of the promise before it: SIGKILL cannot be caught"
+}

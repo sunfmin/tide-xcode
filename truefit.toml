@@ -561,9 +561,21 @@ check = [
 ]
 
 [[promise]]
+name = "bound-session-own-device"
+says = "A session bound to a target shows only the variants of its target's device"
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test a session bound to a target lists, opens and selects only its device's variants"]
+
+[[promise]]
+name = "unbound-session-every-variant"
+says = "A session bound to no target takes every variant its host draws."
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test a session bound to a target lists, opens and selects only its device's variants"]
+
+[[promise]]
 name = "every-state-observed"
 says = "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations."
-source = "docs/adr/0018-target-and-runtime.md:15"
+source = "docs/adr/0018-target-and-runtime.md:17"
 check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
 [[promise]]
@@ -610,6 +622,48 @@ check = [
     "test no package but hostwire reads a field of what the host writes",
     "test every hostwire.Command has its fixture, and each reads back as the host wrote it",
     "test the host's reply, catalog and files read back as the host wrote them",
+]
+
+[[promise]]
+name = "ios-app-ends-with-its-run"
+says = "tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold."
+source = "docs/adr/0022-ios-host-lifecycle.md:7"
+why = "a signal reaches one process at a known point of its run; the host test sends it mid-capture to the real binary, and nothing else runs at once"
+check = [
+    "test ClaimsTests/testEndingAllEndsOnlyThisProcesssAppsAndGivesUpTheirIdentifiers",
+    "test IOSHostTests/testARunEndedByTERMMidCaptureLeavesNoAppBehind",
+    "test IOSHostTests/testClosingEndsTheAppAndLeavesNothingBehind",
+]
+
+[[promise]]
+name = "ios-app-ends-after-sigkill"
+says = "After SIGKILL the app ends itself: it reads its input from launch, even before its scene connects, and exits when the input ends with the tide-host."
+source = "docs/adr/0022-ios-host-lifecycle.md:7"
+why = "the input's end is one event the reader thread sees; the host test kills the real binary once and waits for its app"
+check = [
+    "test IOSHostSetupTests/testTheAppsInputIsHeldFromItsStartAndItsEndIsSaidAtOnce",
+    "test IOSHostTests/testTheAppEndsWhenItsServeIsKilled",
+]
+
+[[promise]]
+name = "stale-identifier-taken-back"
+says = "When no identifier is free, one whose owner is gone is taken back and its app ended; one a live owner holds never is, and the refusal names each owner."
+source = "docs/adr/0022-ios-host-lifecycle.md:9"
+check = [
+    "test ClaimsTests/testAFreeIdentifierIsTakenBeforeAStaleOneAndALiveOwnersNever",
+    "test ClaimsTests/testAnIdentifierWhoseOwnerIsGoneIsTakenBackEndingItsApp",
+    "test ClaimsTests/testEveryIdentifierHeldByALiveOwnerIsRefusedNamingEach",
+    "test IOSHostTests/testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext",
+]
+
+[[promise]]
+name = "unseen-session-refused-at-once"
+says = "tide-host refuses at once there, naming the lock and the fix, and `doctor` names it."
+source = "docs/adr/0022-ios-host-lifecycle.md:13"
+why = "a check made before the launch, of what ioreg says then; nothing runs at once or out of order"
+check = [
+    "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
+    "test doctor names a locked session or none of this user on the console, with the fix",
 ]
 
 [[promise]]

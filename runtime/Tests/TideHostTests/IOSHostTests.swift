@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import TideScene
@@ -159,68 +160,6 @@ final class IOSHostSetupTests: XCTestCase {
         try pipe.fileHandleForWriting.close()
         wait(for: [ended], timeout: 5)
         XCTAssertEqual([input.next(), input.next(), input.next()], ["one", "two", nil], "held though no one took them before the end")
-    }
-
-    /// Only an app of the identifiers given whose host is gone, its input a
-    /// pipe no one writes, is ended; one whose host holds its input runs on.
-    func testAnAppWhoseHostIsGoneIsEndedAndOneWithItsHostRunsOn() throws {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-reclaim-\(getpid())")
-        defer { try? FileManager.default.removeItem(at: scratch) }
-        let orphan = try StandIn(bundleID: "dev.tidexcode.test-orphan.\(getpid())", in: scratch)
-        let held = try StandIn(bundleID: "dev.tidexcode.test-held.\(getpid())", in: scratch)
-        defer { held.end() }
-        orphan.loseHost()
-        XCTAssertEqual(IOSHost.reclaim([orphan.bundleID, held.bundleID]), [orphan.bundleID])
-        XCTAssertNotEqual(kill(orphan.pid, 0), 0, "ended")
-        XCTAssertEqual(kill(held.pid, 0), 0, "its host holds it: running")
-        XCTAssertEqual(IOSHost.reclaim([held.bundleID]), [])
-    }
-}
-
-/// An app that holds an identifier as the iOS host's app does, launched by
-/// `open` with its stdin a named pipe this process writes, as `Launched`
-/// launches it; it never reads it, as an app hung before it serves.
-@MainActor
-final class StandIn {
-    let bundleID: String
-    let pid: Int32
-    private var writer: Int32
-
-    init(bundleID: String, in directory: URL) throws {
-        self.bundleID = bundleID
-        let app = directory.appendingPathComponent("\(bundleID).app")
-        let contents = app.appendingPathComponent("Contents")
-        try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
-        let executable = contents.appendingPathComponent("MacOS/stand-in")
-        try "#!/bin/sh\nexec sleep 600\n".write(to: executable, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
-        let info: [String: Any] = ["CFBundleExecutable": "stand-in", "CFBundleIdentifier": bundleID, "CFBundlePackageType": "APPL"]
-        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
-        let stdin = directory.appendingPathComponent("\(bundleID).stdin")
-        try? FileManager.default.removeItem(at: stdin)
-        guard mkfifo(stdin.path, 0o600) == 0 else { throw HostError.load("no pipe at \(stdin.path)") }
-        writer = Darwin.open(stdin.path, O_RDWR)
-        let opened = try Command.run(["open", "-n", "--stdin", stdin.path, app.path])
-        guard opened.status == 0 else { throw HostError.load("the stand-in did not launch: \(opened.output)") }
-        let deadline = Date().addingTimeInterval(10)
-        var found: Int32?
-        while found == nil, Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            found = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
-        }
-        guard let found else { throw HostError.load("the stand-in \(bundleID) is not listed running") }
-        pid = found
-    }
-
-    /// Its host gone: its input has no writer.
-    func loseHost() {
-        Darwin.close(writer)
-        writer = -1
-    }
-
-    func end() {
-        if writer >= 0 { loseHost() }
-        kill(pid, SIGKILL)
     }
 }
 
@@ -587,19 +526,87 @@ final class IOSHostTests: XCTestCase {
         XCTAssertNotEqual(kill(pid, 0), 0, "the app ended within 5 s of its host")
     }
 
-    /// Every identifier held by an app whose host is gone: a new host ends
-    /// one and starts under it.
-    func testANewHostStartsWhenEveryIdentifierIsHeldByAnAppWhoseHostIsGone() throws {
-        let scratch = IOSHostTests.scratch.appendingPathComponent("reclaimed")
-        let standIns = try IOSHost.bundleIDs.filter { !IOSHost.running($0) }.map { try StandIn(bundleID: $0, in: scratch.appendingPathComponent("stand-ins")) }
-        defer { standIns.forEach { $0.end() } }
-        standIns.forEach { $0.loseHost() }
-        XCTAssertTrue(IOSHost.bundleIDs.allSatisfy(IOSHost.running), "every identifier held")
-        let started = try IOSHost(package: IOSHostTests.tasks!, product: "TasksScenes", scratch: scratch)
-        defer { started.close() }
-        XCTAssertNil(started.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error)
-        if let taken = standIns.first(where: { $0.bundleID == started.bundleID }) {
-            XCTAssertNotEqual(kill(taken.pid, 0), 0, "the stand-in that held \(taken.bundleID) ended")
+    /// The evidence's fields the taste rules read, each from iOS's own
+    /// drawing: the prominent action, a heading, the navigation bar, a
+    /// pushed level's back button and, on iPad, the sidebar, every
+    /// element's frame in the window's points.
+    func testEachCaptureCarriesTheElementsTheTasteRulesRead() {
+        func elements(_ session: String, _ scenario: String, _ variant: String) -> [Element] {
+            ok(HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant))
+            defer { _ = host.handle(HostCommand(.close, session: session)) }
+            return capture(session, "\(scenario)-\(variant)").elements
         }
+        let failure = elements("a", "list-failure", "iphone-light")
+        assertTasteFields(failure: failure, list: elements("a", "list-loaded", "iphone-light"), detail: elements("a", "detail", "iphone-light"))
+        let bar = failure.first { $0.role == "toolbar" }
+        XCTAssertEqual(bar.map { [$0.frame[0], $0.frame[2]] }, [0, 393], "the navigation bar, across the window: \(failure)")
+        let split = elements("b", "list-sidebar", "ipad-light")
+        let sidebar = split.first { $0.role == "sidebar" }
+        XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")
+        XCTAssertLessThan(sidebar?.frame[2] ?? 820, 410)
+        XCTAssertNil(elements("x", "list-sidebar", "iphone-light").first { $0.role == "sidebar" }, "collapsed on a compact iPhone")
+    }
+
+    /// `tide-host captures --platform iOS` on the reference prototype, as
+    /// tide-xcode runs it, and the pid of the app it launched, once its
+    /// claim names it; nil when it ended first.
+    func capturing() throws -> (Process, app: Int32?) {
+        let process = Process()
+        process.executableURL = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        process.arguments = ["captures", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes", "--out", out.path]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        let deadline = Date().addingTimeInterval(600)
+        while process.isRunning, Date() < deadline {
+            if let app = Claims.shared.all().values.first(where: { $0.owner == process.processIdentifier })?.app { return (process, app) }
+            usleep(100_000)
+        }
+        return (process, nil)
+    }
+
+    /// The heavy queue ends a run past its hold with SIGTERM: the run ends
+    /// its app on its way out, mid-capture, and leaves no tide-ios-host.
+    func testARunEndedByTERMMidCaptureLeavesNoAppBehind() throws {
+        guard host.device == nil else { throw XCTSkip("a device's app is ended by devicectl") }
+        let (process, app) = try capturing()
+        let pid = try XCTUnwrap(app, "the run launched its app")
+        // Mid-capture: after its first capture is written, before its manifest.
+        while process.isRunning, ((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).filter({ $0.hasSuffix(".png") }).isEmpty {
+            usleep(20_000)
+        }
+        kill(process.processIdentifier, SIGTERM)
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 128 + SIGTERM, "ended by TERM, not finished")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("manifest.json").path), "mid-capture")
+        XCTAssertNotEqual(kill(pid, 0), 0, "its app ended")
+        XCTAssertEqual(try Command.run(["pgrep", "-f", "tide-ios-host"]).output.split(separator: "\n").filter { $0 == "\(pid)" }, [])
+    }
+
+    /// A run killed outright, its app stopped, leaves the app under its identifier:
+    /// the next run on it takes it back, ending that app, and launches its
+    /// own.
+    func testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext() throws {
+        guard host.device == nil else { throw XCTSkip("a device runs one app, ending the last") }
+        let (process, app) = try capturing()
+        let stale = try XCTUnwrap(app, "the run launched its app")
+        // Stopped, it cannot end itself at the end of its input: an app that
+        // outlives its run some other way.
+        kill(stale, SIGSTOP)
+        kill(process.processIdentifier, SIGKILL)
+        process.waitUntilExit()
+        XCTAssertEqual(kill(stale, 0), 0, "SIGKILL leaves a stopped app running")
+        let held = try XCTUnwrap(NSRunningApplication(processIdentifier: stale)?.bundleIdentifier)
+        let directory = IOSHostTests.scratch.appendingPathComponent("taken-back")
+        let (launched, bundleID, _) = try IOSHost.launch([held], on: nil, in: directory) {
+            try IOSHost.assemble(self.host.builder, self.host.app, self.host.signing, bundleID: $0, revision: "taken-back", in: directory)
+        }
+        defer {
+            launched.end()
+            Claims.shared.release(bundleID)
+        }
+        XCTAssertEqual(bundleID, held)
+        XCTAssertNotEqual(kill(stale, 0), 0, "the stale app ended")
+        XCTAssertNotEqual(launched.runtime.pid, stale)
+        XCTAssertEqual(launched.catalog, host.catalog, "it draws the prototype")
     }
 }
