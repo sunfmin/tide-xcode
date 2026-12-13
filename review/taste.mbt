@@ -84,6 +84,13 @@ fn Box::same(self : Box, other : Box) -> Bool {
 }
 
 ///|
+/// Whether `e` lies within one of `among`, itself aside.
+fn held(e : Element, among : Array[Element]) -> Bool {
+  e.box() is Some(b) &&
+  among.iter().any(t => t.id != e.id && t.box() is Some(tb) && b.within(tb))
+}
+
+///|
 /// The window of `variant`, in points, as its size `<width>x<height>` says.
 fn window(variant : Variant) -> Box? {
   match variant.size.split("x").to_array() {
@@ -175,14 +182,14 @@ fn identifier(text : String) -> Bool {
   if cs.length() < 3 || cs.iter().any(c => c == ' ') {
     return false
   }
-  let letter = (c : Char) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-  for i in 1..<(cs.length() - 1) {
-    if (cs[i] == '_' || cs[i] == '.') && letter(cs[i - 1]) && letter(cs[i + 1]) {
-      return true
-    }
-  }
+  let lower = (c : Char) => c >= 'a' && c <= 'z'
+  let upper = (c : Char) => c >= 'A' && c <= 'Z'
   for i in 1..<cs.length() {
-    if cs[i - 1] >= 'a' && cs[i - 1] <= 'z' && cs[i] >= 'A' && cs[i] <= 'Z' {
+    let joined = i + 1 < cs.length() &&
+      (cs[i] == '_' || cs[i] == '.') &&
+      (lower(cs[i - 1]) || upper(cs[i - 1])) &&
+      (lower(cs[i + 1]) || upper(cs[i + 1]))
+    if joined || (lower(cs[i - 1]) && upper(cs[i])) {
       return true
     }
   }
@@ -287,16 +294,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       }
     }
     let toolbars = shown.filter(e => e.role == "toolbar")
-    let in_toolbar = (e : Element) => {
-      e.box() is Some(b) &&
-      toolbars.iter().any(t => t.box() is Some(tb) && b.within(tb))
-    }
-    let content = buttons.filter(e => !in_toolbar(e))
-    if !content.is_empty() && !buttons.iter().any(in_toolbar) {
+    if !buttons.is_empty() && !buttons.iter().any(e => held(e, toolbars)) {
       add(
         MacToolbar,
         screen,
-        "the toolbar holds no action while \{names(content)} sit in the content",
+        "the toolbar holds no action while \{names(buttons)} sit in the content",
         "put the window's actions in its toolbar (`.toolbar`), leaving the content to the content",
       )
     }
@@ -318,20 +320,20 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         )
       }
     }
+    let limit = match win {
+      Some(wb) => @cmp.minimum(field_most, wb.w * field_share)
+      None => field_most
+    }
     for e in shown {
-      guard e.role == "text_field" && e.width is Some(w) else { continue }
-      let limit = match win {
-        Some(wb) => @cmp.minimum(field_most, wb.w * field_share)
-        None => field_most
+      guard e.role == "text_field" && e.width is Some(w) && w > limit else {
+        continue
       }
-      if w > limit {
-        add(
-          Readable,
-          c.at(e.id),
-          "`\{e.id}` is \{pt(w)} pt wide",
-          "size the field to what it holds (`.frame(maxWidth:)`), leaving the window's width to the content",
-        )
-      }
+      add(
+        Readable,
+        c.at(e.id),
+        "`\{e.id}` is \{pt(w)} pt wide",
+        "size the field to what it holds (`.frame(maxWidth:)`), leaving the window's width to the content",
+      )
     }
   }
   for e in shown {
@@ -408,12 +410,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // what they hold and the back button are its own.
   let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
   let chrome = (e : Element) => {
-    bars.iter().any(t => t.id == e.id) ||
-    e.role == "back" ||
-    (
-      e.box() is Some(b) &&
-      bars.iter().any(t => t.id != e.id && t.box() is Some(tb) && b.within(tb))
-    )
+    bars.iter().any(t => t.id == e.id) || e.role == "back" || held(e, bars)
   }
   let scale = system.spacing.iter().map(m => m.value).collect()
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))

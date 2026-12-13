@@ -76,19 +76,7 @@ pub fn Rule::all() -> Array[Rule] {
 pub fn Rule::severity(self : Rule) -> @design.Severity {
   match self {
     Contrast | Label | Localized | Coverage => Error
-    Truncated | Scaling | Target | ImageLabel | Token => Warning
-    // Taste: argued in the review, not forbidden (ADR 0003).
-    Repeated
-    | Primary
-    | MacNavigation
-    | MacToolbar
-    | MacSizing
-    | Readable
-    | Card
-    | Backgrounds
-    | Spacing
-    | TypeScale
-    | Sample => Warning
+    _ => Warning
   }
 }
 
