@@ -544,6 +544,9 @@ pub struct Entry {
   guidance : String
   /// How to gather the evidence (the catalog's `check`).
   evidence : String
+  /// The rubric's yes/no question, a yes meaning the screen holds to it:
+  /// only of a taste entry a reviewer judges.
+  question : String?
   url : String
   /// The licence of the source `url` belongs to; none for Apple.s.
   licence : String?
@@ -566,6 +569,12 @@ pub fn Entry::kind(self : Entry) -> Kind {
 /// The entry's method.
 pub fn Entry::how(self : Entry) -> Method {
   self.how
+}
+
+///|
+/// The entry's rubric question, when it has one.
+pub fn Entry::question(self : Entry) -> String? {
+  self.question
 }
 
 ///|
@@ -603,6 +612,10 @@ pub impl ToJson for Entry with fn to_json(self) {
       Some(basis) => Json::string(@help.Table::code(basis))
       None => Json::null()
     },
+    "question": match self.question {
+      Some(q) => Json::string(q)
+      None => Json::null()
+    },
     "source": {
       "url": Json::string(self.url),
       "section": Json::string(self.section),
@@ -635,7 +648,7 @@ pub impl ToJson for Problem with fn to_json(self) {
 /// The fields a catalog line may hold.
 let fields : Array[String] = [
   "id", "group", "topic", "platform", "sourceKind", "method", "guidance", "check",
-  "url", "section", "since", "basis",
+  "url", "section", "since", "basis", "question",
 ]
 
 ///|
@@ -720,6 +733,20 @@ fn entry(json : Json) -> Entry raise @input.InputError {
       "\{id}: method `\{word}` is none of 人工, 辅助, 自动",
     )
   }
+  let how = Method::all()[m]
+  let question = o.string_or_none("question")
+  if question is Some(q) {
+    guard kind is Taste && how != Automated else {
+      raise @input.BadInput(
+        "\{id}: only a taste entry asks a question: a question asks the reviewer, and no rule answers it, so its method is 人工 or 辅助",
+      )
+    }
+    guard q.has_suffix("？") || q.has_suffix("?") else {
+      raise @input.BadInput(
+        "\{id}: question `\{q}` is not one a yes or no answers: it ends in `？`",
+      )
+    }
+  }
   {
     id,
     group: o.string("group"),
@@ -729,10 +756,11 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     macos,
     since: o.string_or_none("since"),
     kind,
-    how: Method::all()[m],
+    how,
     basis,
     guidance: o.string("guidance"),
     evidence: o.string("check"),
+    question,
     url,
     licence: source.licence,
     section: o.string("section"),

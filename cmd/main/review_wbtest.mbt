@@ -288,6 +288,11 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
   )
   assert_eq(code, 0)
   assert_eq(field(record, "request"), field(request, "digest"))
+  // Each of r2's four changed captures compared with r1's, in both orders.
+  guard field(record, "preferences") is Array(preferences) else {
+    fail("no preferences")
+  }
+  assert_eq(preferences.length(), 8)
   let record_path = save(dir, "review.json", record)
   // The help button's size is a warning: open, the change is blocked.
   let (code, json) = tide(
@@ -321,6 +326,10 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
   guard field(json, "warnings") is Array([warning]) else { fail("no warning") }
   assert_eq(field(warning, "resolution"), "explained")
   assert_eq(field(json, "corrected"), ["truncated:SignIn/empty#forgot"])
+  // The stand-in prefers whichever it is shown first: four ties, the owner's.
+  guard field(json, "compared") is Array(compared) else { fail("no compared") }
+  assert_eq(compared.map(c => field(c, "result")), ["tie", "tie", "tie", "tie"])
+  assert_eq(field(compared[0], "decided_by"), "owner")
   // The reviewer's review item is carried, judged by the reviewer alone.
   guard field(json, "review") is Array([item]) else { fail("no review item") }
   assert_eq(field(item, "judged_by"), "reviewer")

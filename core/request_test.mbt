@@ -5,6 +5,7 @@ test "every request reads back from its JSON" {
     base: Some("b.json"),
     system: "s.json",
     revision: "abc",
+    critiques: Some("c.json"),
   }
   let requests : Array[@core.Request] = [
     Doctor,

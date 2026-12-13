@@ -490,12 +490,7 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   // Corrected: the next revision no longer shows it.
   let after = evidence("r2", covered("S", "s", [text("caption")], digest="d2"))
   let r2 = @review.request(after, Some(before), system(), @design.catalog())
-  let record2 = @review.Record::new(
-    r2.digest(),
-    r2.revision(),
-    "reviewer",
-    verdict(r2, []),
-  )
+  let record2 = recorded(r2, prefer(r2, "first", "second"))
   let base = r.findings().map(f => f.finding())
   let o = outcome(r2, Some(record2), base~)
   assert_eq(o.get("status"), Some("pass"))

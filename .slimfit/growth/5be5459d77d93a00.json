@@ -1,0 +1,10 @@
+{
+  "tree": "5d3ab8d09e362d0328026f4316416dcd8958dd91+d1fba762150c532c",
+  "lines": 534,
+  "serves": "tide-xcode#34",
+  "considered": "reusing Judged/Verdict for comparisons (they carry guidance-cited findings, not a forced pairwise choice); reusing Evidence::read's capture reader for critiques (done); keeping critiques as untyped Json (refused by moon prove); dropping the rubric question field for a hard-coded list (one home per fact: the catalog)",
+  "reviewer": "codex:01a2703a-1d2f-71a2-a6c4-0deaf5f5fd6b:default",
+  "author": "claude-code:3649a5fe-5146-51e9-ae20-ef10efe954ba:opus",
+  "cut": "In review/pairwise.mbt and review/workflow.mbt, build comparisons once per check, match preferences by digest once for both the missing-order diagnostic and settlement, and settle the adjacent order pairs directly instead of searching for each mate and copying results into a second array. In review/critique.mbt, use the standard HashSet for capture features and reason bigrams to replace the manual deduplication loops while keeping the same overlap score. In service/service.mbt, put request parsing and Request::read under one shared bad-input handler.",
+  "answer": "All made: check builds comparisons once and looks each answer up once (answered), shared by judge's incomplete check and the settlement, which walks the adjacent order pairs and pushes each result once; compared() is gone. critique.mbt's features and bigrams are HashSets, overlap unchanged in value. run_reviewer parses and reads the request under one handler. Tests and moon prove green."
+}

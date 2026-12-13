@@ -131,6 +131,7 @@ fn change_json(verb : String, change : Change) -> Json {
     "base": optional_json(change.base),
     "system": Json::string(change.system),
     "revision": Json::string(change.revision),
+    "critiques": optional_json(change.critiques),
   }
 }
 
@@ -164,7 +165,13 @@ fn change_from(
     object.get("revision") is Some(String(revision)) else {
     raise path.error("a review names its `evidence`, `system` and `revision`")
   }
-  { evidence, base: optional_from(object.get("base"), path), system, revision, }
+  {
+    evidence,
+    base: optional_from(object.get("base"), path),
+    system,
+    revision,
+    critiques: optional_from(object.get("critiques"), path),
+  }
 }
 
 ///|

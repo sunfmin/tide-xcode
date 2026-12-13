@@ -64,6 +64,7 @@ pub struct Entry {
   basis : Basis?
   guidance : String
   evidence : String
+  question : String?
   url : String
   licence : String?
   section : String
@@ -73,6 +74,7 @@ pub fn Entry::how(Self) -> Method
 pub fn Entry::id(Self) -> String
 pub fn Entry::kind(Self) -> Kind
 pub fn Entry::platforms(Self) -> Array[String]
+pub fn Entry::question(Self) -> String?
 pub impl @json.ToJson for Entry
 
 #derive(Eq, @debug.Debug)

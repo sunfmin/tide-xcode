@@ -101,6 +101,10 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|Once it passes, keep that evidence as the next change's `--base`, copied out of `.build/tide/evidence/`, which the next `evidence` replaces: only what changed since is reviewed again.
     #|
+    #|Taste is judged in pairs, never scored alone (ADR 0020): `review run` asks the reviewer, fresh each time, to compare each changed capture with its approved one, the base's capture of its id, once in each order. Preferred in both orders, it is `better`; the approved one preferred in both, `worse`, a warning keyed `taste:<capture id>`; orders that disagree are a `tie`, `decided_by` the owner, which does not block. The request's `rubric` holds the yes/no questions of the catalog's entries that ask one (`question`) on the platforms in scope; a no is a Review item.
+    #|
+    #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture (lightbox, Moonlight verdicts), ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented", "reason": "<one line>", "by": "<who>"}]}`, passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in an issue.
+    #|
     #|A change passes when no rule finds an error, every warning is corrected (gone from the evidence) or explained, and the review is done. A Review item is carried with the reviewer's evidence for the owner to weigh; no tool judges it. Where the independent review stands:
     #|
     #|{table:reviewer}
@@ -109,7 +113,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The reviewer
     #|
-    #|`{const:reviewer}` names a program that reads one review request on stdin and answers one verdict on stdout, as the request's `instructions` give it: an AI agent started fresh for each request, with no context of the author's. A wrapper around an agent's non-interactive mode serves. `tide-xcode` refuses a request edited after `review request` answered it, waits {const:reviewer_limit} s, and refuses with `reviewer_unavailable` when the program is not set, fails, runs past the limit, or answers no verdict on this request; the change then stays blocked.
+    #|`{const:reviewer}` names a program that reads one review request on stdin and answers one verdict on stdout, as the request's `instructions` give it: an AI agent started fresh for each request, with no context of the author's. A wrapper around an agent's non-interactive mode serves. A comparison, `{"kind": "tide-xcode.comparison", "version": 1, "request", "capture", "order": "new_first" | "approved_first", "instructions", "first": <capture>, "second": <capture>, "critiques", "digest"}`, is answered `{"kind": "tide-xcode.preference", "version": 1, "comparison": "<its digest>", "preferred": "first" | "second", "reason": "<one line>"}`. `tide-xcode` refuses a request edited after `review request` answered it, waits {const:reviewer_limit} s, and refuses with `reviewer_unavailable` when the program is not set, fails, runs past the limit, or answers no verdict on this request or no preference on a comparison; the change then stays blocked.
     #|
     #|A record carries a digest of what it holds, so an edit is found; the digest is no signature, and a record forged whole with it recomputed is not told apart from one `review run` wrote.
   ),
@@ -453,7 +457,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers the design catalog's entries matching every filter given, offline: run it before designing a screen, and to read what a finding cites.
           #|
-          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 207, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "basis": null, "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…", "licence": null}}]}`; with no filter, every entry. A taste entry names its `basis` and, when its source is not Apple's, the source's `licence`. `kind`, `method`, `basis` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
+          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 207, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "basis": null, "guidance": "…", "evidence": "…", "question": null, "source": {"url": "https://developer.apple.com/…", "section": "…", "licence": null}}]}`; with no filter, every entry. A taste entry names its `basis` and, when its source is not Apple's, the source's `licence`; one a reviewer judges may ask a yes/no `question`, the review's rubric. `kind`, `method`, `basis` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
         ),
         args=[
           @help.Arg::option(
@@ -532,9 +536,9 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Reviews a UI change: asks for the independent review of the variants it changed, has a fresh reviewer give it, and decides whether the change passes. Read the topic [design](help:design) first.
           #|
-          #|- `request` reads `--evidence`, `--base` when given, `--system` and `--revision`, and answers the review request, `{"kind": "tide-xcode.review-request", "version": 1, "revision", "instructions", "scope": [<capture>…], "added", "changed", "removed", "historical": [{"capture", "why"}], "findings", "guidance", "digest"}`. It refuses with `stale_evidence` when the evidence was captured at another revision than `--revision`, and with `design_system` while the design system has an error.
-          #|- `run` reads `--request` and starts the reviewer `{const:reviewer}` names, with the request alone on stdin; it answers the record, `{"kind": "tide-xcode.review", "version": 1, "request": "<digest>", "revision", "reviewer", "verdict": {…}, "digest"}`. Save it for `check`. It refuses with `reviewer_unavailable` when there is no verdict to record, and with `bad_input` when the request was edited.
-          #|- `check` reads what `request` reads, `--record` and `--explanations` when given, and answers `{"status": "pass" | "blocked", "revision", "request", "scope", "removed", "historical", "reviewer": "done", "errors": […], "warnings": [{…, "resolution": "open" | "explained"}], "corrected": ["<key>"], "review": [{…, "judged_by": "reviewer"}], "unused_explanations": […], "blocking": ["<reason and what to do>"]}`, exit {const:blocked} when blocked. A warning the base evidence showed and this revision does not is `corrected`.
+          #|- `request` reads `--evidence`, `--base` when given, `--system` and `--revision`, and answers the review request, `{"kind": "tide-xcode.review-request", "version": 1, "revision", "instructions", "scope": [<capture>…], "added", "changed", "removed", "historical": [{"capture", "why"}], "findings", "guidance", "rubric": [{"entry", "question", "platforms"}], "approved": [<capture>…], "critiques": [{"capture", "critiques": […]}], "recurring": [{"reason", "count", "captures"}], "digest"}`, with `--critiques` when given. It refuses with `stale_evidence` when the evidence was captured at another revision than `--revision`, and with `design_system` while the design system has an error.
+          #|- `run` reads `--request` and starts the reviewer `{const:reviewer}` names, with the request alone on stdin, then on each comparison of a changed capture with its approved one, in each order; it answers the record, `{"kind": "tide-xcode.review", "version": 1, "request": "<digest>", "revision", "reviewer", "verdict": {…}, "preferences": [{"comparison", "capture", "order", "preferred", "reason"}], "digest"}`. Save it for `check`. It refuses with `reviewer_unavailable` when there is no verdict to record, and with `bad_input` when the request was edited.
+          #|- `check` reads what `request` reads, `--record` and `--explanations` when given, and answers `{"status": "pass" | "blocked", "revision", "request", "scope", "removed", "historical", "reviewer": "done", "errors": […], "warnings": [{…, "resolution": "open" | "explained"}], "corrected": ["<key>"], "review": [{…, "judged_by": "reviewer"}], "compared": [{"key", "capture", "result": "better" | "worse" | "tie", "reasons", "decided_by": "reviewer" | "owner"}], "recurring_critiques": [{"reason", "count", "captures"}], "unused_explanations": […], "blocking": ["<reason and what to do>"]}`, exit {const:blocked} when blocked. A warning the base evidence showed and this revision does not is `corrected`.
           #|
           #|Each reads only files: the evidence the host wrote, never a simulator. Pass the same `--evidence`, `--base`, `--system` and `--revision` to `request` and `check`: a record answers only the request they make, and any change to them makes it `stale`.
         ),
@@ -564,6 +568,11 @@ impl @help.Command for Command with fn help(self) {
           @help.Arg::option(
             "revision",
             help="The source revision the evidence was captured at: the `revision` `evidence` answered.",
+          ),
+          @help.Arg::option(
+            "critiques",
+            help="`request`, `check`: the owner's critiques, recalled for the captures most like theirs.",
+            value_name="FILE",
           ),
           @help.Arg::option(
             "request",
@@ -995,6 +1004,7 @@ fn request(
               base: some("base"),
               system,
               revision,
+              critiques: some("critiques"),
             }
             Ok(c)
           }
