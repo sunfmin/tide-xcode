@@ -8,6 +8,8 @@ The [runtime package](../../runtime/Package.swift) holds TideScene, the macOS ho
 
 The iOS host draws into a `UIViewController` instead, and relaunches its app on each rebuild. A loaded image stays in memory until the host exits.
 
+The library's catalog names the module ABI it speaks, `Catalog.abi`. A host reads the range `Catalog.readable` and answers a library outside it with a typed fault, `{"fault": "module_abi", "library", "host": [lo, hi]}`, which tide-xcode refuses as `outdated_runtime` or `outdated_tool` (ADR 0019). Golden fixtures of the boundary, one directory per ABI under `fixtures/module/`, turn the gate red on a change to a boundary type without a new ABI, and the host's tests read every ABI in its range from them.
+
 ## State
 
 A session holds its run as JSON: the state and its world, a clock, identifiers, fixtures and pending work. A reload keeps the run when the new state type still decodes it. Otherwise the session restarts its scenario and the reload names the reason. A version number written by hand plays no part. Focus and scroll belong to the session's presentation, not the model.

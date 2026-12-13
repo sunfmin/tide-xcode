@@ -449,7 +449,7 @@ pub fn Platform::provenance(
       "drawn by \{runtime_name(r)}, which no \{self.name()} target accepts"
     (Some(_), _) => return ""
   }
-  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-xcode host <dir> captures --platform \{mine}`)"
 }
 
 ///|

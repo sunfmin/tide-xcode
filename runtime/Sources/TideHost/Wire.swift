@@ -99,11 +99,35 @@ public struct HostCommand: Codable, Equatable {
     }
 }
 
+/// A library the host does not read, by its module ABI: what the host
+/// prints in place of an error, `{"fault": "module_abi", "library": n,
+/// "host": [lo, hi]}`, for tide-xcode to name the fix: `upgrade` the
+/// project when the library is older, tide-xcode when it is newer.
+public struct ModuleFault: Codable, Equatable, Error, CustomStringConvertible {
+    public var fault = "module_abi"
+    /// The library's ABI.
+    public var library: Int
+    /// The ABIs this host reads, lowest and highest.
+    public var host: [Int]
+
+    public init(library: Int, host: ClosedRange<Int>) {
+        self.library = library
+        self.host = [host.lowerBound, host.upperBound]
+    }
+
+    public var description: String {
+        "the library speaks module ABI \(library), this host reads \(host.map(String.init).joined(separator: "...")): " +
+            (library < (host.first ?? 0) ? "upgrade the project" : "upgrade tide-xcode")
+    }
+}
+
 /// The host's answer to one command, and how long it took to the frame.
 public struct HostReply: Codable, Equatable {
     /// The command's `id`.
     public var id: Int?
     public var error: String?
+    /// The iOS host's app could not read the library, by its ABI.
+    public var fault: ModuleFault?
     /// Why an input was refused, when it was.
     public var refusal: InputRefusal?
     public var session: SessionSummary?

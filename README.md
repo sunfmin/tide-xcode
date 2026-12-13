@@ -29,7 +29,9 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 
 ## Native host
 
-The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator, in its Mac variants alone. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics. A generated project carries the same host; `tide-xcode measure` and `upgrade --replay` run it. `captures` writes every scenario in every Mac variant with a manifest. `serve` takes session commands on stdin.
+The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator, in its Mac variants alone. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics.
+
+A generated project carries TideScene alone: `tide-xcode` embeds the runtime ([`hostbuild/runtime.mbt`](hostbuild/runtime.mbt)) and builds the host from it in the user's cache, and `tide-xcode host <dir> <verb>`, `measure` and `upgrade --replay` run it. After editing `runtime/Package.swift` or `runtime/Sources`, run `sh scripts/templates.sh runtime hostbuild/runtime.mbt runtime_files Package.swift Sources`. `captures` writes every scenario in every Mac variant with a manifest. `serve` takes session commands on stdin.
 
 ## App template
 
@@ -37,6 +39,6 @@ The [Swift runtime](runtime/Package.swift) runs a prototype's production screens
 
 ## WebDriver endpoint
 
-`tide-xcode webdriver --tide-host <path> --package <dir> --product <name>` serves the prototype's sessions over the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) on 127.0.0.1, with no desktop driver and no Appium. WebdriverIO connects to the URL it prints. Its [acceptance suite](acceptance/acceptance.mjs) runs the shared conformance suite and the Tasks views through the pinned client: `npm ci --prefix acceptance --ignore-scripts`, then `node acceptance/acceptance.mjs --help`. `moon test` runs it.
+`tide-xcode webdriver --package <dir> --product <name>` serves the prototype's sessions over the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) on 127.0.0.1, with no desktop driver and no Appium. WebdriverIO connects to the URL it prints. Its [acceptance suite](acceptance/acceptance.mjs) runs the shared conformance suite and the Tasks views through the pinned client: `npm ci --prefix acceptance --ignore-scripts`, then `node acceptance/acceptance.mjs --help`. `moon test` runs it.
 
 An endpoint serves one platform's host: `--platform ios` serves iPhone and iPad variants on the iOS host, signed for development; the default, `macos`, serves Mac variants.
