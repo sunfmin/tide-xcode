@@ -612,7 +612,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|Once it listens it prints `{"serving": "<url>", "provider", "profile", "host", "prototypes"}` on a line of its own; a client (WebdriverIO, the Moonlight conformance suite) connects to that URL. It serves until its stdin closes, then ends every session and the host and answers `{"stopped": "<url>", "requests": <n>}`.
           #|
-          #|A session's id, which New Session answers, is 128 random bits: the one capability to drive that session, read its frames or subscribe to its events. A session unused for `--idle` seconds ends, as Delete Session ends it. Frames are answered in memory and written nowhere. Each request is one JSON line on stderr, `{"method", "path", "status", "ms", "host_ms"}`, never a body.
+          #|A session's id, which New Session answers, is 128 random bits: the one capability to drive that session, read its frames or subscribe to its events. A session bound to a target (`moonlight:target`) lists, opens and selects only the variants of that target's device, iPhone for `ios/iphone`, iPad for `ipados/ipad`; a Select of another device's variant is `invalid argument` (`target-mismatch`), and a session bound to none takes every variant the host draws. A session unused for `--idle` seconds ends, as Delete Session ends it. Frames are answered in memory and written nowhere. Each request is one JSON line on stderr, `{"method", "path", "status", "ms", "host_ms"}`, never a body.
         ),
         args=[
           @help.Arg::option(

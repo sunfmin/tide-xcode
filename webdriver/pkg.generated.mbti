@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitlang/core/ref",
+  "tide-xcode/design",
   "tide-xcode/hostwire",
   "tide-xcode/protocol",
 }
@@ -62,7 +63,7 @@ pub fn route(String, String) -> Routed raise WireError
 
 pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
 
-pub fn scenarios(Array[Catalog]) -> @protocol.ScenarioList
+pub fn scenarios(Array[Catalog], target~ : @protocol.Target?) -> @protocol.ScenarioList
 
 pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
@@ -82,7 +83,7 @@ pub fn target_switch(@protocol.Target?) -> WireError
 
 pub fn to_wire(@hostwire.Control, String) -> @protocol.Control
 
-pub fn wire_variant(@hostwire.Variant) -> (String, @protocol.Variant)?
+pub fn wire_variant(@hostwire.Variant) -> Offered?
 
 // Errors
 pub(all) suberror WireError {
@@ -96,9 +97,10 @@ pub fn WireError::value(Self) -> @json.Json
 pub(all) struct Catalog {
   prototype : String
   scenarios : Array[(String, String)]
-  variants : Array[(String, @protocol.Variant)]
+  variants : Array[Offered]
 }
 pub fn Catalog::of(@hostwire.Catalog) -> Self
+pub fn Catalog::offered(Self, @protocol.Target?) -> Array[Offered]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Command {
@@ -139,6 +141,14 @@ pub(all) struct Handle {
 }
 pub fn Handle::parse(String) -> Self?
 pub fn Handle::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Offered {
+  id : String
+  platform : @design.Platform
+  variant : @protocol.Variant
+}
+pub fn Offered::serves(Self, @protocol.Target?) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Requested {
