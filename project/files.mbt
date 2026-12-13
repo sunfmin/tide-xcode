@@ -187,7 +187,66 @@ pub fn project_yaml(m : Manifest) -> String {
     "    path: .",
     "targets:",
   ]
-  head.join("\n") + "\n" + targets(m).map(t => target_yaml(m, t)).join("")
+  let yaml = head.join("\n") +
+    "\n" +
+    targets(m).map(t => target_yaml(m, t)).join("")
+  if m.modules.contains(Purchase) {
+    yaml + storekit_yaml(m)
+  } else {
+    yaml
+  }
+}
+
+///|
+/// The scheme the purchase module's StoreKit tests run under.
+pub fn storekit_scheme(m : Manifest) -> String {
+  "\{m.name}StoreKitTests"
+}
+
+///|
+/// The purchase module's StoreKit tests: a macOS app that hosts them, as
+/// StoreKit answers a test session only inside an app, and the tests with
+/// the project's StoreKit configuration. Signed to run locally, never for
+/// distribution.
+fn storekit_yaml(m : Manifest) -> String {
+  let host = "\{m.name}StoreKitHost"
+  [
+    "  \{host}:",
+    "    type: application",
+    "    platform: macOS",
+    "    sources: [StoreKit/Host]",
+    "    dependencies:",
+    "      - package: \{m.name}",
+    "        product: \{m.name}App",
+    "    settings:",
+    "      base:",
+    "        PRODUCT_BUNDLE_IDENTIFIER: \{m.bundle_id}.storekit-host",
+    "        GENERATE_INFOPLIST_FILE: YES",
+    "        CODE_SIGN_IDENTITY: \"-\"",
+    "        CODE_SIGN_STYLE: Manual",
+    "  \{storekit_scheme(m)}:",
+    "    type: bundle.unit-test",
+    "    platform: macOS",
+    "    sources:",
+    "      - StoreKit/Tests",
+    "      - path: StoreKit/Products.storekit",
+    "        buildPhase: resources",
+    "    dependencies:",
+    "      - target: \{host}",
+    "      - package: \{m.name}",
+    "        product: \{m.name}App",
+    "    settings:",
+    "      base:",
+    "        PRODUCT_BUNDLE_IDENTIFIER: \{m.bundle_id}.storekit-tests",
+    "        GENERATE_INFOPLIST_FILE: YES",
+    "        CODE_SIGN_IDENTITY: \"-\"",
+    "        CODE_SIGN_STYLE: Manual",
+    "        TEST_HOST: \"$(BUILT_PRODUCTS_DIR)/\{host}.app/Contents/MacOS/\{host}\"",
+    "        BUNDLE_LOADER: \"$(TEST_HOST)\"",
+    "    scheme:",
+    "      testTargets: [\{storekit_scheme(m)}]",
+  ].join("\n") +
+  "\n"
 }
 
 ///|
@@ -201,16 +260,74 @@ let gitignore : String =
   #|
 
 ///|
+/// The documents of the project's own that Swift is written from, besides
+/// the design system: the OpenAPI document and the tracking plan. A
+/// project's copy is read in place of the template's.
+pub fn documents() -> Array[String] {
+  [openapi_path, tracking_plan_path]
+}
+
+///|
+/// The files generated from a document, by their template path: each one's
+/// document, and the generator that writes it.
+let generated : Array[(String, String, (String) -> String raise DocumentError)] = [
+  (
+    "Sources/\{template_name}App/API/APIClient.swift",
+    openapi_path,
+    openapi_client,
+  ),
+  (
+    "Sources/\{template_name}App/Analytics/Events.swift",
+    tracking_plan_path,
+    tracking_events,
+  ),
+]
+
+///|
+/// The template's own seed documents: what a project starts from, and what
+/// a test holds the template's generated files to.
+pub fn template_text(path : String) -> String {
+  template(path)
+}
+
+///|
+/// The seeds of the modules, besides the documents: the StoreKit
+/// configuration.
+let module_seeds : Array[String] = ["StoreKit/Products.storekit"]
+
+///|
 /// Every file this build writes for `m`, by path. `system` is the project's
-/// design system, which DesignTokens.swift is written from.
-pub fn files(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
+/// design system, which DesignTokens.swift is written from; `docs` holds
+/// the project's text of each of `documents()` it has, the rest read from
+/// the template. A document a declared module needs and that does not read
+/// is refused, each fault naming where.
+pub fn files(
+  m : Manifest,
+  system : @tokens.DesignSystem,
+  docs~ : Map[String, String] = Map([]),
+) -> Array[File] raise DocumentError {
   let found : Array[File] = []
+  let faults = []
   let tokens_path = "Sources/\{template_name}App/DesignTokens.swift"
   let catalog_path = "Sources/\{template_name}App/Localizable.xcstrings"
   for entry in template_files {
     let (path, text) = entry
+    if module_of(path) is Some(owner) && !m.modules.contains(owner) {
+      continue
+    }
     let named = path.replace_all(old=template_name, new=m.name)
-    if path == design_system_path {
+    let generator = generated.iter().find_first(g => g.0 == path)
+    if generator is Some((_, doc, write)) {
+      let content = write(docs.get(doc).unwrap_or(template(doc))) catch {
+        DocumentError(found) => {
+          faults.append(found)
+          ""
+        }
+      }
+      found.push({ path: named, content, ownership: Owned, })
+    } else if documents().contains(path) || module_seeds.contains(path) {
+      found.push({ path, content: text, ownership: Seed, })
+    } else if path == design_system_path {
       found.push({ path, content: seed_design_system(m), ownership: Seed, })
     } else if path == catalog_path {
       found.push({
@@ -223,10 +340,16 @@ pub fn files(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
     } else {
       found.push({
         path: named,
-        content: text.replace_all(old=template_name, new=m.name),
+        content: only_declared(text, m).replace_all(
+          old=template_name,
+          new=m.name,
+        ),
         ownership: Owned,
       })
     }
+  }
+  if !faults.is_empty() {
+    raise DocumentError(faults)
   }
   found.push({
     path: "project.yml",

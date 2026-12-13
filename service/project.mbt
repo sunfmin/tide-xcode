@@ -59,6 +59,11 @@ fn checks(dir : String, m : @project.Manifest) -> Array[String] {
       "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{t.name} -destination generic/platform=\{t.platform} CODE_SIGNING_ALLOWED=NO",
     )
   }
+  if m.modules.contains(Purchase) {
+    found.push(
+      "xcodebuild test -project \{dir}/\{m.name}.xcodeproj -scheme \{@project.storekit_scheme(m)} -destination platform=macOS",
+    )
+  }
   found
 }
 
@@ -74,8 +79,10 @@ priv struct Seen {
 
 ///|
 /// Reads the project at `dir`, refused when it is none, a newer build wrote
-/// it, or its manifest or design system has a problem.
-async fn see(dir : String) -> Seen {
+/// it, or its manifest, design system or a module's document has a
+/// problem. `manifest`, when given, is read in place of the one on disk:
+/// what `add` is about to write.
+async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
   let path = at(dir, @project.manifest_path)
   if !@fs.exists(path) {
     raise Stop(
@@ -86,7 +93,10 @@ async fn see(dir : String) -> Seen {
       ),
     )
   }
-  let manifest = read(path, "the manifest", @project.Manifest::read)
+  let manifest = match manifest {
+    Some(m) => m
+    None => read(path, "the manifest", @project.Manifest::read)
+  }
   let problems = manifest.problems()
   if !problems.is_empty() {
     raise Stop(@core.Answer::bad_project(problems))
@@ -117,7 +127,15 @@ async fn see(dir : String) -> Seen {
   if !errors.is_empty() {
     raise Stop(@core.Answer::design_system(errors))
   }
-  let files = @project.files(manifest, system)
+  let docs = Map([])
+  for doc in @project.documents() {
+    if existing(at(dir, doc)) is Some(text) {
+      docs[doc] = text
+    }
+  }
+  let files = @project.files(manifest, system, docs~) catch {
+    DocumentError(faults) => raise Stop(@core.Answer::module_document(faults))
+  }
   let disk = Map([])
   let paths = files.map(f => f.path)
   if ledger is Some(l) {
@@ -189,6 +207,40 @@ async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
 }
 
 ///|
+/// `add`: declares `capability` in the project's manifest and writes its
+/// files, as `upgrade` writes them. Refused, writing nothing, when the
+/// project lacks a module it needs. Declared already, it is an upgrade:
+/// a rerun writes nothing.
+async fn add(dir : String, capability : @project.Module) -> @core.Answer {
+  let seen = see(dir)
+  let code = @help.Table::code(capability)
+  let missing = capability
+    .requires()
+    .filter(r => !seen.manifest.modules.contains(r))
+  if !missing.is_empty() {
+    let names = missing.map(r => @help.Table::code(r))
+    raise Stop(
+      @core.Answer::refuse(
+        MissingModule,
+        "the module `\{code}` needs \{names.map(n => "`\{n}`").join(" and ")}, which `\{dir}` does not declare",
+        names.map(n => "`\{@core.binary} add \{dir} \{n}`").join(", then ") +
+        ", then `\{@core.binary} add \{dir} \{code}` again",
+      ),
+    )
+  }
+  if seen.manifest.modules.contains(capability) {
+    return apply(dir, dry_run=false, resolved=[])
+  }
+  let modules = @project.Module::all().filter(m => {
+    m == capability || seen.manifest.modules.contains(m)
+  })
+  apply(dir, dry_run=false, resolved=[], manifest={
+    ..seen.manifest,
+    modules: FixedArray::from_array(modules),
+  })
+}
+
+///|
 /// `upgrade`: brings the project at `dir` to this build's files, each
 /// written, kept or offered as the plan says; with `dry_run`, only answers
 /// the plan. Every file it writes is recorded first, so a failed write puts
@@ -197,8 +249,9 @@ async fn apply(
   dir : String,
   dry_run~ : Bool,
   resolved~ : Array[String],
+  manifest? : @project.Manifest,
 ) -> @core.Answer {
-  let seen = see(dir)
+  let seen = see(dir, manifest?)
   let mut ledger = seen.ledger
   for path in resolved {
     match ledger.unwrap_or(@project.Ledger::empty()).resolve(seen.files, path) {
@@ -219,11 +272,17 @@ async fn apply(
   let writes = steps.filter(s => {
     s.action is (Create | Update | Conflict | Retire)
   })
-  if writes.is_empty() && ledger == seen.ledger && seen.ledger == Some(next) {
+  if writes.is_empty() &&
+    manifest is None &&
+    ledger == seen.ledger &&
+    seen.ledger == Some(next) {
     return @core.Answer::upgraded(steps, dry_run=false, checks~)
   }
-  record(dir, seen.ledger, writes)
+  record(dir, seen.ledger, writes, manifest=manifest is Some(_))
   try {
+    if manifest is Some(m) {
+      put(at(dir, @project.manifest_path), m.text())
+    }
     for path in resolved {
       @fs.remove(at(dir, path + @project.offered_suffix), allow_missing=true)
     }
@@ -266,12 +325,19 @@ async fn record(
   dir : String,
   ledger : @project.Ledger?,
   steps : Array[@project.Step],
+  manifest~ : Bool,
 ) -> Unit {
   let root = at(dir, rollback_dir)
   @fs.remove(root, recursive=true, allow_missing=true)
   let created : Array[Json] = []
   let replaced : Array[Json] = []
   let offered : Array[Json] = []
+  // `add` rewrites the manifest: put back as it was, like a replaced file.
+  if manifest {
+    replaced.push(Json::string(@project.manifest_path))
+    let text = existing(at(dir, @project.manifest_path)).unwrap_or("")
+    put(at(root, "files/\{@project.manifest_path}"), text)
+  }
   for s in steps {
     match (s.action, s.content) {
       (Create, Some(text)) =>

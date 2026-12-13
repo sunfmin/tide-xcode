@@ -24,3 +24,4 @@
 - A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited.
 - A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
 - A **rollback** undoes the last upgrade that wrote anything.
+- A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.

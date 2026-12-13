@@ -36,6 +36,8 @@ pub(all) enum Request {
   Inspect(dir~ : String)
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  /// `tide-xcode add <dir> <module>`.
+  Add(dir~ : String, capability~ : @project.Module)
 }
 
 ///|
@@ -136,6 +138,11 @@ pub(all) enum Refusal {
   WriteFailed
   /// There is no upgrade to undo.
   NoRollback
+  /// A module needs another the project does not declare.
+  MissingModule
+  /// A module's document (the OpenAPI document, the tracking plan) does not
+  /// read.
+  ModuleDocument
 }
 
 ///|
@@ -157,6 +164,8 @@ pub fn Refusal::all() -> Array[Refusal] {
     NewerSkeleton,
     WriteFailed,
     NoRollback,
+    MissingModule,
+    ModuleDocument,
   ]
 }
 
@@ -178,6 +187,8 @@ pub impl @help.Table for Refusal with fn code(self) {
     NewerSkeleton => "newer_skeleton"
     WriteFailed => "write_failed"
     NoRollback => "no_rollback"
+    MissingModule => "missing_module"
+    ModuleDocument => "module_document"
   }
 }
 
@@ -214,6 +225,10 @@ pub impl @help.Table for Refusal with fn help(self) {
       "A file could not be written: every file the upgrade had written was put back as it was, and the ledger with it. The message names the file and why."
     NoRollback =>
       "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
+    MissingModule =>
+      "The module needs another the project does not declare: the message names it. Run `add` with that one first."
+    ModuleDocument =>
+      "A module's document does not read: each fault names the file and where in it (a JSON pointer for the OpenAPI document). Correct it, then run the command again; nothing was written."
   }
 }
 
@@ -332,6 +347,8 @@ pub fn Refusal::exit_code(
     NewerSkeleton => ExitCode::new(14)
     WriteFailed => ExitCode::new(15)
     NoRollback => ExitCode::new(16)
+    MissingModule => ExitCode::new(17)
+    ModuleDocument => ExitCode::new(18)
   }
 }
 
@@ -463,6 +480,21 @@ pub fn Answer::upgraded(
     steps~,
     checks=FixedArray::from_array(checks),
     blocked=!conflicts(steps).is_empty(),
+  )
+}
+
+///|
+/// The refusal of module documents that do not read: one fault for each.
+pub fn Answer::module_document(faults : Array[String]) -> Answer {
+  Refused(
+    error="\{faults.length()} thing(s) in the module documents do not read: nothing was written",
+    faults=FixedArray::from_array(
+      faults.map(f => {
+        code: ModuleDocument,
+        message: f,
+        fix: "correct the document where the message says (`\{binary} help modules` names what each reads), then run the command again",
+      }),
+    ),
   )
 }
 

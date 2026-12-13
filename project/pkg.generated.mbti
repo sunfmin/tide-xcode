@@ -15,7 +15,11 @@ pub let design_system_path : String
 
 pub fn digest(String) -> String
 
-pub fn files(Manifest, @tokens.DesignSystem) -> Array[File]
+pub fn documents() -> Array[String]
+
+pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
+
+pub let fixtures : Array[String]
 
 pub let ledger_kind : String
 
@@ -25,7 +29,13 @@ pub let manifest_kind : String
 
 pub let manifest_path : String
 
+pub fn module_of(String) -> Module?
+
 pub let offered_suffix : String
+
+pub fn openapi_client(String) -> String raise DocumentError
+
+pub let openapi_path : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 
@@ -37,13 +47,26 @@ pub let skeleton : Int32
 
 pub fn starter_flows() -> FixedArray[Flow]
 
+pub fn storekit_scheme(Manifest) -> String
+
 pub fn supported_locales() -> Array[String]
 
 pub fn targets(Manifest) -> Array[Target]
 
+pub fn template_text(String) -> String
+
 pub fn template_tokens() -> (String, String)
 
+pub fn tracking_events(String) -> String raise DocumentError
+
+pub let tracking_plan_kind : String
+
+pub let tracking_plan_path : String
+
 // Errors
+pub(all) suberror DocumentError {
+  DocumentError(Array[String])
+}
 
 // Types and methods
 #derive(Eq, @debug.Debug)
@@ -97,12 +120,33 @@ pub(all) struct Manifest {
   app_version : String
   build : Int32
   core_flows : FixedArray[Flow]
+  modules : FixedArray[Module]
 }
 pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
 pub fn Manifest::problems(Self) -> Array[String]
 pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
 pub fn Manifest::text(Self) -> String
 pub impl @json.ToJson for Manifest
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Module {
+  Data
+  Api
+  Consent
+  Account
+  Purchase
+  Analytics
+  Support
+  Push
+}
+pub fn Module::all() -> Array[Self]
+pub fn Module::dependency(Self) -> (String, String)
+pub fn Module::environment(Self) -> Array[String]
+pub fn Module::parse(String) -> Self?
+pub fn Module::requires(Self) -> Array[Self]
+pub fn Module::sources(Self) -> Array[String]
+pub fn Module::tag(Self) -> String
+pub impl @help.Table for Module
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Ownership {

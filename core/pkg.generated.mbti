@@ -50,6 +50,7 @@ pub fn Answer::checked(@review.Outcome) -> Self
 pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
+pub fn Answer::module_document(Array[String]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
 pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String]) -> Self
@@ -116,6 +117,8 @@ pub(all) enum Refusal {
   NewerSkeleton
   WriteFailed
   NoRollback
+  MissingModule
+  ModuleDocument
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -132,6 +135,7 @@ pub(all) enum Request {
   New(dir~ : String, options~ : NewOptions)
   Inspect(dir~ : String)
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  Add(dir~ : String, capability~ : @project.Module)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request

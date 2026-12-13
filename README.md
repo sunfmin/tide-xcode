@@ -19,6 +19,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The native host](docs/adr/0007-native-host.md)
 - [The recorded independent review](docs/adr/0008-review-workflow.md)
 - [The generated project](docs/adr/0009-generated-project.md)
+- [Capability modules](docs/adr/0010-capability-modules.md)
 
 ## Native host
 

@@ -23,6 +23,7 @@ import {
 import {
   "tide-xcode/project",
   "tide-xcode/design",
+  "tide-xcode/help",
   "tide-xcode/tokens",
   "moonbitlang/core/json",
 } for "test"
