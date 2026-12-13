@@ -493,6 +493,27 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(Command.ran.filter { $0.contains { $0.contains("simctl") || $0.contains("Simulator") } }, [])
     }
 
+    /// The evidence's fields the taste rules read, each from iOS's own
+    /// drawing: the prominent action, a heading, the navigation bar, a
+    /// pushed level's back button and, on iPad, the sidebar, every
+    /// element's frame in the window's points.
+    func testEachCaptureCarriesTheElementsTheTasteRulesRead() {
+        func elements(_ session: String, _ scenario: String, _ variant: String) -> [Element] {
+            ok(HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant))
+            defer { _ = host.handle(HostCommand(.close, session: session)) }
+            return capture(session, "\(scenario)-\(variant)").elements
+        }
+        let failure = elements("a", "list-failure", "iphone-light")
+        assertTasteFields(failure: failure, list: elements("a", "list-loaded", "iphone-light"), detail: elements("a", "detail", "iphone-light"))
+        let bar = failure.first { $0.role == "toolbar" }
+        XCTAssertEqual(bar.map { [$0.frame[0], $0.frame[2]] }, [0, 393], "the navigation bar, across the window: \(failure)")
+        let split = elements("b", "list-sidebar", "ipad-light")
+        let sidebar = split.first { $0.role == "sidebar" }
+        XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")
+        XCTAssertLessThan(sidebar?.frame[2] ?? 820, 410)
+        XCTAssertNil(elements("x", "list-sidebar", "iphone-light").first { $0.role == "sidebar" }, "collapsed on a compact iPhone")
+    }
+
     /// `tide-host captures --platform iOS` on the reference prototype, as
     /// tide-xcode runs it, and the pid of the app it launched, once its
     /// claim names it; nil when it ended first.

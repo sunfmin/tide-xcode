@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A session bound to no target takes every variant its host draws.",
+  "source": "docs/adr/0018-target-and-runtime.md:13"
+}

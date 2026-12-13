@@ -7,6 +7,20 @@ struct TasksRoot: View {
     let send: (TasksAction) -> Void
 
     var body: some View {
+        if state.sidebar {
+            NavigationSplitView(columnVisibility: .constant(.all)) {
+                List { Label("All Tasks", systemImage: "tray") }
+                    .navigationTitle("Lists")
+            } detail: {
+                stack
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            stack
+        }
+    }
+
+    private var stack: some View {
         NavigationStack(path: Binding(get: { state.path }, set: { path in
             if path.count < state.path.count { send(.back) }
         })) {
@@ -123,7 +137,7 @@ public struct TaskDetailScreen: View {
 
     public var body: some View {
         Form {
-            Text(item.title).font(.title2).semantic(TasksID.detailTitle)
+            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)
             Button(item.done ? "Mark as not done" : "Mark as done") { send(.toggle(id: item.id)) }
                 .semantic(TasksID.toggle)
             Button("Delete", role: .destructive) { send(.delete(id: item.id)) }

@@ -253,31 +253,29 @@ pub fn scroll_action(
 
 ///|
 /// A variant of the host's catalog as the profile writes it, with the id
-/// the host knows it by; none for a variant no host here renders.
-pub fn wire_variant(
-  variant : @hostwire.Variant,
-) -> (String, @protocol.Variant)? {
+/// the host knows it by and its device's platform; none for a variant no
+/// host here renders.
+pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
   // Only a variant of a platform whose host this tide-xcode drives: the
   // endpoint offers no session another host owes (ADR 0002).
   guard @design.Platform::of_device(variant.platform) is Some(platform) &&
     platform.unavailable() == "" else {
     return None
   }
-  Some(
-    (
-      variant.id,
-      {
-        locale: variant.locale,
-        width: variant.width.to_int(),
-        height: variant.height.to_int(),
-        appearance: if variant.dark {
-          Dark
-        } else {
-          Light
-        },
+  Some({
+    id: variant.id,
+    platform,
+    variant: {
+      locale: variant.locale,
+      width: variant.width.to_int(),
+      height: variant.height.to_int(),
+      appearance: if variant.dark {
+        Dark
+      } else {
+        Light
       },
-    ),
-  )
+    },
+  })
 }
 
 ///|

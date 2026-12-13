@@ -561,9 +561,21 @@ check = [
 ]
 
 [[promise]]
+name = "bound-session-own-device"
+says = "A session bound to a target shows only the variants of its target's device"
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test a session bound to a target lists, opens and selects only its device's variants"]
+
+[[promise]]
+name = "unbound-session-every-variant"
+says = "A session bound to no target takes every variant its host draws."
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test a session bound to a target lists, opens and selects only its device's variants"]
+
+[[promise]]
 name = "every-state-observed"
 says = "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations."
-source = "docs/adr/0018-target-and-runtime.md:15"
+source = "docs/adr/0018-target-and-runtime.md:17"
 check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
 [[promise]]

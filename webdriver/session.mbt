@@ -6,13 +6,22 @@
 
 ///|
 /// One prototype the host shows, read once from its catalog: its scenarios,
-/// id and title, and its variants, as the host names them and as the profile
-/// writes them.
+/// id and title, and the variants it offers.
 #derive(Eq, Debug)
 pub(all) struct Catalog {
   prototype : String
   scenarios : Array[(String, String)]
-  variants : Array[(String, @protocol.Variant)]
+  variants : Array[Offered]
+}
+
+///|
+/// A variant a catalog offers: the id the host knows it by, the platform
+/// of the device it is drawn for, and how the profile writes it.
+#derive(Eq, Debug)
+pub(all) struct Offered {
+  id : String
+  platform : @design.Platform
+  variant : @protocol.Variant
 }
 
 ///|
@@ -27,11 +36,29 @@ pub fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
 }
 
 ///|
-/// Every scenario of every prototype the host shows, each in its variants.
-pub fn scenarios(catalogs : Array[Catalog]) -> @protocol.ScenarioList {
+/// The variants of the catalog a session bound to `target` may show: those
+/// drawn for its device, whatever runtime draws them; all, bound to none.
+pub fn Catalog::offered(
+  self : Catalog,
+  target : @protocol.Target?,
+) -> Array[Offered] {
+  guard target is Some(t) else { return self.variants }
+  self.variants.filter(o => {
+    let mine = o.platform.target()
+    mine.platform == t.platform && mine.device_family == t.device_family
+  })
+}
+
+///|
+/// Every scenario of every prototype the host shows, each in the variants a
+/// session bound to `target` may show.
+pub fn scenarios(
+  catalogs : Array[Catalog],
+  target~ : @protocol.Target?,
+) -> @protocol.ScenarioList {
   let scenarios = []
   for catalog in catalogs {
-    let variants = catalog.variants.map(v => v.1)
+    let variants = catalog.offered(target).map(o => o.variant)
     for scenario in catalog.scenarios {
       scenarios.push(
         ({ id: scenario.0, title: scenario.1, variants, } : @protocol.Scenario),
@@ -291,9 +318,10 @@ pub struct Session {
 
 ///|
 /// A new session `id` on what `asked` names: its scenario, or the first
-/// prototype's first when it names none, in that prototype's first variant;
-/// and the host command that opens it. A scenario no catalog shows is
-/// `session not created` (`unknown-scenario`).
+/// prototype's first when it names none, in that prototype's first variant
+/// for its target's device; and the host command that opens it. A scenario
+/// no catalog shows, or shows in no variant of that device, is `session not
+/// created` (`unknown-scenario`).
 pub fn Session::new(
   id : String,
   asked : Requested,
@@ -305,7 +333,7 @@ pub fn Session::new(
     (None, _) => ""
   }
   guard catalog_of(catalogs, scenario) is Some(catalog) &&
-    catalog.variants is [(variant_id, variant), ..] else {
+    catalog.offered(asked.target) is [{ id: variant_id, variant, .. }, ..] else {
     raise fail(SessionNotCreated, "no scenario \{scenario}", UnknownScenario)
   }
   let session = {
@@ -659,9 +687,11 @@ pub(all) struct Selected {
 
 ///|
 /// Plans showing `scenario` in `variant`: the current one when none is
-/// named, or the prototype's first when the prototype changes. Within a
-/// prototype the scene switches scenario and variant and drops focus;
-/// another prototype's scene is closed and opened anew.
+/// named, or the prototype's first for the session's target when the
+/// prototype changes. Within a prototype the scene switches scenario and
+/// variant and drops focus; another prototype's scene is closed and opened
+/// anew. A variant drawn for another device than the session's target's is
+/// `invalid argument` (`target-mismatch`).
 pub fn Session::select(
   self : Session,
   catalogs : Array[Catalog],
@@ -672,18 +702,24 @@ pub fn Session::select(
     raise fail(InvalidArgument, "no scenario \{scenario}", UnknownScenario)
   }
   let same = catalog.prototype == self.prototype
+  let offered = catalog.offered(self.target)
   let wanted = match variant {
     Some(v) => v
-    None => if same { self.variant } else { catalog.variants[0].1 }
+    None if same => self.variant
+    None => offered.get(0).unwrap_or(catalog.variants[0]).variant
   }
-  guard catalog.variants.search_by(o => o.1 == wanted) is Some(found) else {
+  guard offered.search_by(o => o.variant == wanted) is Some(found) else {
+    if self.target is Some(t) &&
+      catalog.variants.search_by(o => o.variant == wanted) is Some(other) {
+      raise mismatch(t, catalog.variants[other].platform, wanted)
+    }
     raise fail(
       InvalidArgument,
       "\{scenario} is offered in no variant \{@json.to_json(wanted).stringify()}",
       UnsupportedFeature,
     )
   }
-  let (variant_id, variant) = catalog.variants[found]
+  let { id: variant_id, variant, .. } = offered[found]
   let commands : Array[@hostwire.Command] = if same {
     [
       Scenario(scenario~, finished=None),
@@ -694,6 +730,21 @@ pub fn Session::select(
     [Close, open(scenario, variant_id)]
   }
   { commands, prototype: catalog.prototype, scenario, variant, }
+}
+
+///|
+/// A Select of `wanted`, drawn for `platform`'s device, not `target`'s:
+/// `invalid argument` (`target-mismatch`), naming both.
+fn mismatch(
+  target : @protocol.Target,
+  platform : @design.Platform,
+  wanted : @protocol.Variant,
+) -> WireError {
+  fail(
+    InvalidArgument,
+    "variant \{@json.to_json(wanted).stringify()} is drawn for \{@design.a(platform.device())}, and the session is bound to \{target.platform}/\{target.device_family}: a frame drawn for one device is never a version of another's screen. Select one of its own device's variants, or start a session bound to \{platform.target().platform}/\{platform.target().device_family}",
+    TargetMismatch,
+  )
 }
 
 ///|

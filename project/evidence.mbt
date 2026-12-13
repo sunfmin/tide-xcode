@@ -47,8 +47,9 @@ pub fn evidence_variants(
 /// `review request` reads it, from the manifests the hosts' `captures`
 /// wrote in `variants`: each capture's screen, its scenario as the state,
 /// its variant's platform, size, appearance, locale and text size, the host
-/// that drew it, its image and digest, and each semantic item the host read.
-/// A capture of a variant `variants` does not name is refused.
+/// that drew it, its image and digest, and each element the host read. A
+/// capture of a variant `variants` does not name, or with no elements, is
+/// refused.
 pub fn evidence(
   revision : String,
   manifests : Array[@hostwire.CapturesManifest],
@@ -61,6 +62,11 @@ pub fn evidence(
         is Some((display, v)) else {
         raise @input.BadInput(
           "the \{manifest.host} host captured `\{c.scenario}` in the variant `\{c.variant}`, none asked for",
+        )
+      }
+      guard c.elements is Some(elements) else {
+        raise @input.BadInput(
+          "the \{manifest.host} host read no elements of `\{c.scenario}` in `\{c.variant}`: a host older than this tide-xcode drew it",
         )
       }
       drawn.push({
@@ -80,7 +86,17 @@ pub fn evidence(
         host: c.host,
         sha256: c.sha256,
         image: c.path,
-        semantics: c.semantics.map(s => (s.id, s.role, s.label)),
+        elements: elements.map(e => {
+          id: e.id,
+          role: e.role,
+          label: e.label,
+          text: e.text,
+          frame: e.frame,
+          enabled: e.enabled,
+          prominent: e.prominent,
+          heading: e.heading,
+          background: e.background,
+        }),
       })
     }
   }

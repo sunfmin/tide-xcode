@@ -230,6 +230,67 @@ final class Canvas {
         }
     }
 
+    /// The evidence's roles of AppKit's accessibility roles that need no
+    /// more than the role to tell.
+    private static let roles: [String: String] = [
+        "AXButton": "button", "AXTextField": "text_field", "AXTextArea": "text_field", "AXStaticText": "text",
+        "AXHeading": "text", "AXImage": "image", "AXCheckBox": "toggle", "AXSwitch": "toggle", "AXLink": "link",
+        "AXSlider": "slider", "AXPopUpButton": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
+        "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
+    ]
+
+    /// Every element of the window, its toolbar among them, as the evidence
+    /// reads it: text the toolbar holds its title, a heading; the toolbar
+    /// item SwiftUI's navigation stack adds `back`; the first pane of a
+    /// split view beside another the `sidebar`.
+    func found() -> [Found] {
+        let scene = window.frame
+        func inScene(_ frame: NSRect) -> CGRect {
+            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+        }
+        var found: [Found] = []
+        func walk(_ element: NSObject) {
+            let role = Accessibility.string(element, "Role") ?? ""
+            let children = Accessibility.children(element)
+            if role == "AXSplitGroup", let first = children.first,
+               children.contains(where: { Accessibility.string($0, "Role") == "AXSplitter" }),
+               let pane = Accessibility.frame(first), pane.width < scene.width {
+                found.append(Found(id: nil, role: "sidebar", frame: inScene(pane)))
+            }
+            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
+                if mapped == "button", Canvas.isBack(element) { mapped = "back" }
+                let value = Accessibility.attribute(element, "Value") as? String
+                let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+                let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
+                let control = !["text", "image", "container", "toolbar"].contains(mapped)
+                found.append(Found(
+                    id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
+                    label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
+                    enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
+                ))
+            }
+            for child in children { walk(child) }
+        }
+        for child in Accessibility.children(window) { walk(child) }
+        // The toolbar's text is the window's title, wherever its element hangs.
+        let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
+        return found.map { item in
+            guard item.role == "text", bars.contains(where: { $0.contains(item.frame) }) else { return item }
+            var title = item
+            title.heading = true
+            title.id = item.id ?? "navigation-title"
+            return title
+        }
+    }
+
+    /// Whether `element` is the back button of a navigation stack: the
+    /// toolbar item SwiftUI adds for it, read from the item's viewer.
+    private static func isBack(_ element: NSObject) -> Bool {
+        guard element.responds(to: NSSelectorFromString("item")),
+              let item = element.value(forKey: "item") as? NSToolbarItem else { return false }
+        return item.itemIdentifier.rawValue.hasSuffix("navigationStack.back")
+    }
+
     /// Presses `element` as an assistive client would: the view's own
     /// action runs.
     func press(_ element: NSObject) -> Bool {
