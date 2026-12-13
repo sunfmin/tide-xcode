@@ -1,6 +1,6 @@
 # 0023 · A failing host costs only its own platforms
 
-Accepted 2026-12-14. Claude, for Felix, from the recipe-box trial of 2026-12-14 (tide-xcode#74): on an iPadOS and macOS project the iOS host failed at launch four times, and each run wrote no evidence, the Mac's captures with it, though the macOS host drew them in under a minute. It amends [ADR 0021](0021-captures.md), as a crashed scenario already costs only itself.
+Accepted 2026-12-14. Claude, for Felix, from the recipe-box trial of 2026-12-14: on an iPadOS and macOS project the iOS host failed at launch four times, and each run wrote no evidence, the Mac's captures with it, though the macOS host drew them in under a minute. It amends [ADR 0021](0021-captures.md), as a crashed scenario already costs only itself.
 
 ## Decision
 

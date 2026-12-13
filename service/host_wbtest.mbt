@@ -103,6 +103,26 @@ async test "ensure refuses a runtime that does not build, naming its log" {
 }
 
 ///|
+/// Held by the test that has `recorder` stand in for the host: the
+/// package's async tests run at once, and each sets the one seam.
+let recording : @async.Mutex = @async.Mutex()
+
+///|
+/// Has `host` stand in for the built host until `stand_down`, once no other
+/// test's does.
+async fn stand_in(host : String) -> Unit {
+  recording.acquire()
+  recorder.val = Some(host)
+}
+
+///|
+/// Gives the seam back.
+fn stand_down() -> Unit {
+  recorder.val = None
+  recording.release()
+}
+
+///|
 /// The path that reaches `to`, an absolute path, from `here`, another.
 fn relative_to(here : String, to : String) -> String {
   let up = here.split("/").filter(s => s != "").map(_ => "..").to_array()
@@ -138,10 +158,8 @@ async test "every host command line for a relative project names only absolute p
   @process.run("chmod", ["+x", host]) |> ignore
   let dir = relative_to(@env.current_dir().unwrap(), project)
   assert_false(dir.has_prefix("/"))
-  recorder.val = Some(host)
-  defer {
-    recorder.val = None
-  }
+  stand_in(host)
+  defer stand_down()
   let requests : Array[@core.Request] = [
     Host(dir~, verb="captures", args=[]),
     Evidence(dir~),

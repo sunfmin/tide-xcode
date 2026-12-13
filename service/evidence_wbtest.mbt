@@ -76,10 +76,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     "#!/bin/sh\ncase \"$*\" in *'--platform iOS'*) echo 'error: the iOS host app got no window'; exit 1;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out\" && cp '\{root}/mac.json' \"$out/manifest.json\"\n",
   )
   @process.run("chmod", ["+x", host]) |> ignore
-  recorder.val = Some(host)
-  defer {
-    recorder.val = None
-  }
+  stand_in(host)
+  defer stand_down()
   let answer = ToJson::to_json(handle(Evidence(dir~)))
   guard answer is Object(a) &&
     a.get("captures") is Some(Number(captures, ..)) &&
