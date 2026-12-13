@@ -60,15 +60,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items, TideStarter.sample)
     }
 
-    /// Each core flow the starter's manifest declares (`tide-xcode new`)
-    /// names a scenario the template has.
-    func testTheStarterCoreFlowsHaveTheirScenarios() {
-        let ids = Set(TideStarter.scenarios.map(\.id))
-        for flow in ["add-item", "edit-item", "complete-item"] {
-            XCTAssertTrue(ids.contains(flow), flow)
-        }
-    }
-
     func testTheAppLaunchesOnTheFixtures() {
         var run = TideStarter.launch
         run.send(.refresh)

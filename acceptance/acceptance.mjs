@@ -479,7 +479,8 @@ const cases = [
       }
       // The protocol's conformance scene, served beside it, has its twin on purpose.
       const scenarios = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
-      assert.ok(scenarios.length >= 10, `the starter's scenarios: ${scenarios.map((s) => s.id)}`)
+      // The scenarios of the core flows `tide-xcode new` declares.
+      for (const flow of ['add-item', 'edit-item', 'complete-item']) assert.ok(scenarios.some((s) => s.id === flow), flow)
       for (const { id } of scenarios) {
         await b.moonlightSelect(id)
         const drawn = (await b.moonlightInspect()).controls.filter((c) => !c.traits.includes('offscreen'))

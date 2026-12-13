@@ -406,5 +406,5 @@ says = "A new project declares three core flows: `create-item` (the scenario `ad
 source = "docs/adr/0015-recordable-starter.md:7"
 check = [
     "test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing",
-    "test ScenarioTests/testTheStarterCoreFlowsHaveTheirScenarios",
+    "test webdriver drives the app template's own controls, each by its own semantic ID",
 ]
