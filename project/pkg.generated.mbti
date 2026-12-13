@@ -115,7 +115,7 @@ pub fn targets(Manifest) -> Array[Target]
 
 pub fn template_text(String) -> String
 
-pub fn template_tokens() -> (String, String)
+pub fn template_tokens() -> (String, String, String)
 
 pub fn tracking_events(String) -> String raise DocumentError
 

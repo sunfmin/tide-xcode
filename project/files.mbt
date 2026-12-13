@@ -309,7 +309,8 @@ let module_seeds : Array[String] = ["StoreKit/Products.storekit"]
 
 ///|
 /// Every file this build writes for `m`, by path. `system` is the project's
-/// design system, which DesignTokens.swift is written from; `docs` holds
+/// design system, which DesignTokens.swift and its test are written from;
+/// `docs` holds
 /// the project's text of each of `documents()` it has, the rest read from
 /// the template. A document a declared module needs and that does not read
 /// is refused, each fault naming where.
@@ -321,6 +322,7 @@ pub fn files(
   let found : Array[File] = []
   let faults = []
   let tokens_path = "Sources/\{template_name}App/DesignTokens.swift"
+  let tokens_test_path = "Tests/\{template_name}AppTests/DesignTokensTests.swift"
   let catalog_path = "Sources/\{template_name}App/Localizable.xcstrings"
   for entry in template_files {
     let (path, text) = entry
@@ -349,6 +351,12 @@ pub fn files(
       })
     } else if path == tokens_path {
       found.push({ path: named, content: system.swift(), ownership: Owned, })
+    } else if path == tokens_test_path {
+      found.push({
+        path: named,
+        content: system.swift_test("\{m.name}App"),
+        ownership: Owned,
+      })
     } else {
       found.push({
         path: named,
@@ -376,12 +384,14 @@ pub fn files(
 }
 
 ///|
-/// The template's design system and its DesignTokens.swift: the test that
-/// keeps the template's own copy what `tokens swift` writes reads them.
-pub fn template_tokens() -> (String, String) {
+/// The template's design system, its DesignTokens.swift and the test of
+/// them: the test that keeps the template's own copies what the design
+/// system writes reads them.
+pub fn template_tokens() -> (String, String, String) {
   (
     template(design_system_path),
     template("Sources/\{template_name}App/DesignTokens.swift"),
+    template("Tests/\{template_name}AppTests/DesignTokensTests.swift"),
   )
 }
 

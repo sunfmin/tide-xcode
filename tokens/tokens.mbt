@@ -54,7 +54,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Variants => ["AD-024", "AD-074", "AD-122"]
     TypeSize => ["AD-072", "AD-073"]
     Weight => ["AD-027"]
-    Target => ["AD-068", "AD-069", "AD-070"]
+    Target => ["AD-068", "AD-069", "AD-070", "AD-175"]
   }
 }
 
@@ -76,11 +76,11 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Malformed =>
-      "Error. A token whose value does not read: a color not `#RRGGBB`, a name that is no Swift identifier once its dots join, a number not positive."
+      "Error. A token whose value does not read: a color neither `#RRGGBB` nor a system color, a control size none of SwiftUI's, a name that is no Swift identifier once its dots join, a number not positive."
     Appearance =>
       "Error. A color without both its `light` and `dark` value, or a system whose `variants.appearances` lacks `light` or `dark` (AD-022, AD-024)."
     Contrast =>
-      "Error. A `contrast` pair below 4.5:1 in either appearance, or below 3:1 for text 18 pt and above or bold, at the style's default size (AD-075)."
+      "Error. A `contrast` pair below 4.5:1 in either appearance, or below 3:1 for text 18 pt and above or bold, at the style's default size (AD-075). A system color is judged at its value on each declared platform, a translucent one over its background."
     Scaling =>
       "Error. A type token that does not scale with Dynamic Type: a `style` that is no text style, or a `size` without `relative_to` (AD-029, AD-121)."
     Variants =>
@@ -89,7 +89,7 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning. A custom `size` below the platform's minimum: 11 pt on iOS and iPadOS, 10 pt on macOS (AD-072, AD-073)."
     Weight => "Warning. A `weight` of `ultraLight`, `thin` or `light` (AD-027)."
     Target =>
-      "Warning. `controls.minimum_target` below 44 pt where iOS or iPadOS is declared, or below 20 pt on macOS alone (AD-068, AD-069, AD-070)."
+      "Warning. `controls.minimum_target` below 44 pt where iOS or iPadOS is declared; `controls.mac_control_size` `mini`, below the Mac's 20 pt, where macOS is (AD-068, AD-069, AD-070, AD-175)."
   }
 }
 
@@ -153,8 +153,18 @@ let text_sizes : FixedArray[String] = [
 #derive(Eq, Debug)
 pub struct ColorToken {
   name : String
-  light : Rgb?
-  dark : Rgb?
+  light : ColorValue?
+  dark : ColorValue?
+}
+
+///|
+/// The token's value in `appearance`, as read.
+fn ColorToken::value(self : ColorToken, appearance : String) -> ColorValue? {
+  if appearance == "dark" {
+    self.dark
+  } else {
+    self.light
+  }
 }
 
 ///|
@@ -198,7 +208,10 @@ pub struct DesignSystem {
   pairs : FixedArray[Pair]
   types : FixedArray[TypeToken]
   spacing : FixedArray[Measure]
+  /// The least target of a control on iOS and iPadOS, in points.
   minimum_target : Double
+  /// The size every Mac control takes, by SwiftUI's `ControlSize` names.
+  mac_control_size : String
   motion : FixedArray[Measure]
   /// What reading found wrong in values it could still hold.
   read_findings : FixedArray[@design.Finding]
@@ -223,21 +236,75 @@ pub fn DesignSystem::text_sizes(self : DesignSystem) -> Array[String] {
 }
 
 ///|
-/// The least size, in points, of a control's target.
-pub fn DesignSystem::minimum_target(self : DesignSystem) -> Double {
-  self.minimum_target
+/// The Mac's control sizes, by SwiftUI's `ControlSize` names, each with the
+/// height in points of a push button drawn at it, read from AppKit on macOS
+/// 27.2.1.
+let control_sizes : FixedArray[(String, Double)] = [
+  ("mini", 16.0),
+  ("small", 20.0),
+  ("regular", 24.0),
+  ("large", 28.0),
+  ("extraLarge", 36.0),
+]
+
+///|
+/// The Mac's control sizes, smallest first.
+pub fn control_size_names() -> Array[String] {
+  control_sizes.iter().map(s => s.0).collect()
 }
 
 ///|
-/// The color token whose value in `appearance` is `color`, if any.
+/// The least target the Mac recommends, in points: a `small` control
+/// (AD-069).
+let mac_least_target : Double = 20.0
+
+///|
+/// The height in points of a Mac control at the system's control size.
+fn DesignSystem::mac_control_height(self : DesignSystem) -> Double {
+  for s in control_sizes {
+    if s.0 == self.mac_control_size {
+      return s.1
+    }
+  }
+  mac_least_target
+}
+
+///|
+/// The least size, in points, of a control's target on `platform`: the
+/// system's `minimum_target` on iOS and iPadOS; on macOS, where a control's
+/// size is its `.controlSize`, the Mac's least, 20 pt, or a `mini`
+/// control's height when the system declares it.
+pub fn DesignSystem::minimum_target(
+  self : DesignSystem,
+  platform : @design.Platform,
+) -> Double {
+  match platform.host() {
+    MacOS => {
+      let height = self.mac_control_height()
+      if height < mac_least_target {
+        height
+      } else {
+        mac_least_target
+      }
+    }
+    _ => self.minimum_target
+  }
+}
+
+///|
+/// The color token drawn as `color` on `platform` in `appearance`, if any: a
+/// system color as the platform resolves it, a translucent value drawn over
+/// `background`, or the window's base when it is unknown.
 pub fn DesignSystem::token_of(
   self : DesignSystem,
   color : Rgb,
   appearance : String,
+  platform : @design.Platform,
+  background? : Rgb,
 ) -> String? {
   for token in self.colors {
-    let value = if appearance == "dark" { token.dark } else { token.light }
-    if value == Some(color) {
+    if token.value(appearance) is Some(value) &&
+      drawn(color, value.resolve(platform, appearance), appearance, background) {
       return Some(token.name)
     }
   }
@@ -341,20 +408,20 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
               Appearance.finding(
                 at,
                 "`\{name}` has no \{appearance} value",
-                "give `\{name}` both `light` and `dark` as `#RRGGBB`",
+                "give `\{name}` both `light` and `dark`, each `#RRGGBB` or a system color",
               ),
             )
             None
           }
           Some(text) =>
-            match Rgb::parse(text) {
-              Some(rgb) => Some(rgb)
+            match ColorValue::parse(text) {
+              Some(value) => Some(value)
               None => {
                 found.push(
                   Malformed.finding(
                     at,
-                    "`\{name}`'s \{appearance} value `\{text}` is not `#RRGGBB`",
-                    "write it as `#` and six hex digits",
+                    "`\{name}`'s \{appearance} value `\{text}` is neither `#RRGGBB` nor a system color",
+                    "write it as `#` and six hex digits, or name one of \{system_color_names().join(", ")}",
                   ),
                 )
                 None
@@ -422,12 +489,25 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
   }
   let spacing = measures("spacing", "points")
   let motion = measures("motion", "duration_ms")
-  let minimum_target = match o.get("controls") {
+  let controls = match o.get("controls") {
     Some(c) =>
-      @input.Obj::new(c, "the design system's controls", ["minimum_target"])
-      .number_or_none("minimum_target")
-      .unwrap_or(0.0)
-    None => 0.0
+      @input.Obj::new(c, "the design system's controls", [
+        "minimum_target", "mac_control_size",
+      ])
+    None => @input.Obj::new({}, "the design system's controls", [])
+  }
+  let minimum_target = controls.number_or_none("minimum_target").unwrap_or(0.0)
+  let mac_control_size = controls
+    .string_or_none("mac_control_size")
+    .unwrap_or("regular")
+  if !control_sizes.iter().any(s => s.0 == mac_control_size) {
+    found.push(
+      Malformed.finding(
+        "controls.mac_control_size",
+        "`\{mac_control_size}` is no control size",
+        "use one of \{control_sizes.iter().map(s => s.0).collect().join(", ")}",
+      ),
+    )
   }
   {
     platforms: FixedArray::from_array(platforms),
@@ -439,6 +519,7 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
     types: FixedArray::from_array(types),
     spacing: FixedArray::from_array(spacing),
     minimum_target,
+    mac_control_size,
     motion: FixedArray::from_array(motion),
     read_findings: FixedArray::from_array(found),
   }
@@ -615,19 +696,31 @@ pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
         }
         let need = minimum_contrast(large_text(points, is_bold))
         for appearance in ["light", "dark"] {
-          let (f, b) = if appearance == "dark" {
-            (fg.dark, bg.dark)
-          } else {
-            (fg.light, bg.light)
+          guard fg.value(appearance) is Some(f) &&
+            bg.value(appearance) is Some(b) else {
+            continue
           }
-          if f is Some(f) && b is Some(b) && contrast(f, b) < need {
-            found.push(
-              Contrast.finding(
-                "\{at}@\{appearance}",
-                "`\{fg.name}` on `\{bg.name}` is \{ratio(contrast(f, b))} in \{appearance}, below \{ratio(need)}",
-                "change `\{fg.name}` or `\{bg.name}` in \{appearance} until the pair reaches \{ratio(need)}",
-              ),
-            )
+          // Each platform's value, the first below the need reported: a
+          // fixed pair reads the same on every one.
+          for platform in self.hosts() {
+            let back = b.resolve(platform, appearance).over(base(appearance))
+            let front = f.resolve(platform, appearance).over(back)
+            let have = contrast(front, back)
+            if have < need {
+              let on = if f is System(_) || b is System(_) {
+                " on \{platform.name()}"
+              } else {
+                ""
+              }
+              found.push(
+                Contrast.finding(
+                  "\{at}@\{appearance}",
+                  "`\{fg.name}` on `\{bg.name}` is \{ratio(have)} in \{appearance}\{on}, below \{ratio(need)}",
+                  "change `\{fg.name}` or `\{bg.name}` in \{appearance} until the pair reaches \{ratio(need)}",
+                ),
+              )
+              break
+            }
           }
         }
       }
@@ -639,20 +732,37 @@ pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
         )
     }
   }
-  // Controls.
-  let (floor, platform) = if self.targets(IOS) || self.targets(IPadOS) {
-    (44.0, "iOS and iPadOS")
-  } else {
-    (20.0, "macOS")
-  }
-  if self.minimum_target < floor {
+  // Controls, each platform's.
+  if (self.targets(IOS) || self.targets(IPadOS)) && self.minimum_target < 44.0 {
     found.push(
       Target.finding(
         "controls.minimum_target",
-        "the minimum target is \{self.minimum_target} pt, below the \{floor} pt of \{platform}",
-        "set `controls.minimum_target` to \{floor} or more, or explain why it may stay",
+        "the minimum target is \{self.minimum_target} pt, below the 44 pt of iOS and iPadOS",
+        "set `controls.minimum_target` to 44 or more, or explain why it may stay",
       ),
     )
+  }
+  if self.targets(MacOS) && self.mac_control_height() < mac_least_target {
+    found.push(
+      Target.finding(
+        "controls.mac_control_size",
+        "a `\{self.mac_control_size}` Mac control is \{self.mac_control_height()} pt, below the Mac's \{mac_least_target} pt",
+        "set `controls.mac_control_size` to `small` or larger, or explain why it may stay",
+      ),
+    )
+  }
+  found
+}
+
+///|
+/// The hosts of the declared platforms, each once: iOS for iOS and iPadOS,
+/// whose system colors are the same, and macOS.
+fn DesignSystem::hosts(self : DesignSystem) -> Array[@design.Platform] {
+  let found : Array[@design.Platform] = []
+  for p in self.platforms {
+    if !found.contains(p.host()) {
+      found.push(p.host())
+    }
   }
   found
 }

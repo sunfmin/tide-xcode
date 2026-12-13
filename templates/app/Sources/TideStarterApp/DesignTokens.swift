@@ -30,7 +30,13 @@ public enum DesignTokens {
   }
 
   public enum Controls {
+    #if os(macOS)
+    public static let size: ControlSize = .regular
+    public static let minimumTarget: CGFloat = 24
+    #else
+    public static let size: ControlSize = .regular
     public static let minimumTarget: CGFloat = 44
+    #endif
   }
 
   public enum Motion {
@@ -40,11 +46,7 @@ public enum DesignTokens {
 
 /// A color that follows the appearance: `light` in light mode, `dark` in dark mode, each `0xRRGGBB`.
 private func adaptive(light: UInt32, dark: UInt32) -> Color {
-  #if canImport(UIKit)
-  Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
-  #else
-  Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(rgb: dark) : NSColor(rgb: light) })
-  #endif
+  adaptive(light: PlatformColor(rgb: light), dark: PlatformColor(rgb: dark))
 }
 
 #if canImport(UIKit)
@@ -52,6 +54,15 @@ private typealias PlatformColor = UIColor
 #else
 private typealias PlatformColor = NSColor
 #endif
+
+/// A color that follows the appearance: `light` in light mode, `dark` in dark mode.
+private func adaptive(light: PlatformColor, dark: PlatformColor) -> Color {
+  #if canImport(UIKit)
+  Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+  #else
+  Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })
+  #endif
+}
 
 private extension PlatformColor {
   convenience init(rgb: UInt32) {

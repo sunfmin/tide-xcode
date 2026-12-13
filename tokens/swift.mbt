@@ -12,8 +12,9 @@ fn literal(value : Double) -> String {
 ///|
 /// The system as SwiftUI source: one `DesignTokens` namespace the app's
 /// views read every color, font, spacing, control size and animation from.
-/// Colors follow the appearance; fonts follow Dynamic Type. Written only for
-/// a system `check` finds no error in.
+/// Colors follow the appearance, a system color as the system resolves it;
+/// fonts follow Dynamic Type; controls take each platform's size. Written
+/// only for a system `check` finds no error in.
 pub fn DesignSystem::swift(self : DesignSystem) -> String {
   let out = StringBuilder()
   let line = (text : String) => {
@@ -33,11 +34,34 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("public enum DesignTokens {")
   line("  public enum Colors {")
   for c in self.colors {
+    let name = swift_name(c.name)
     match (c.light, c.dark) {
-      (Some(light), Some(dark)) =>
+      (Some(Hex(light)), Some(Hex(dark))) =>
         line(
-          "    public static let \{swift_name(c.name)} = adaptive(light: \{hex_literal(light)}, dark: \{hex_literal(dark)})",
+          "    public static let \{name} = adaptive(light: \{hex_literal(light)}, dark: \{hex_literal(dark)})",
         )
+      (Some(light), Some(dark)) => {
+        // A system color in both appearances is the system's own, which
+        // also follows increased contrast; else each appearance its value.
+        let (ui_light, ns_light) = light.platform_colors()
+        let (ui_dark, ns_dark) = dark.platform_colors()
+        let color = (kind : String, light : String, dark : String) => {
+          if light == dark {
+            "Color(\{kind}: \{light})"
+          } else {
+            "adaptive(light: \{light}, dark: \{dark})"
+          }
+        }
+        line("    #if canImport(UIKit)")
+        line(
+          "    public static let \{name} = \{color("uiColor", ui_light, ui_dark)}",
+        )
+        line("    #else")
+        line(
+          "    public static let \{name} = \{color("nsColor", ns_light, ns_dark)}",
+        )
+        line("    #endif")
+      }
       _ => ()
     }
   }
@@ -69,9 +93,17 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("  }")
   line("")
   line("  public enum Controls {")
+  line("    #if os(macOS)")
+  line("    public static let size: ControlSize = .\{self.mac_control_size}")
+  line(
+    "    public static let minimumTarget: CGFloat = \{literal(self.mac_control_height())}",
+  )
+  line("    #else")
+  line("    public static let size: ControlSize = .regular")
   line(
     "    public static let minimumTarget: CGFloat = \{literal(self.minimum_target)}",
   )
+  line("    #endif")
   line("  }")
   line("")
   line("  public enum Motion {")
@@ -87,15 +119,9 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
     "/// A color that follows the appearance: `light` in light mode, `dark` in dark mode, each `0xRRGGBB`.",
   )
   line("private func adaptive(light: UInt32, dark: UInt32) -> Color {")
-  line("  #if canImport(UIKit)")
   line(
-    "  Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })",
+    "  adaptive(light: PlatformColor(rgb: light), dark: PlatformColor(rgb: dark))",
   )
-  line("  #else")
-  line(
-    "  Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(rgb: dark) : NSColor(rgb: light) })",
-  )
-  line("  #endif")
   line("}")
   line("")
   line("#if canImport(UIKit)")
@@ -103,6 +129,23 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("#else")
   line("private typealias PlatformColor = NSColor")
   line("#endif")
+  line("")
+  line(
+    "/// A color that follows the appearance: `light` in light mode, `dark` in dark mode.",
+  )
+  line(
+    "private func adaptive(light: PlatformColor, dark: PlatformColor) -> Color {",
+  )
+  line("  #if canImport(UIKit)")
+  line(
+    "  Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })",
+  )
+  line("  #else")
+  line(
+    "  Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })",
+  )
+  line("  #endif")
+  line("}")
   line("")
   line("private extension PlatformColor {")
   line("  convenience init(rgb: UInt32) {")
@@ -136,4 +179,76 @@ fn swift_string(text : String) -> String {
   }
   buf.write_char('"')
   buf.to_string()
+}
+
+///|
+/// The test that the colors `swift` writes are what the system names, for
+/// the app library `library`: each token, resolved on the Mac in light and
+/// in dark, is its `#RRGGBB` or the system color it names. Written from the
+/// system as `swift` is, so a changed token changes the test with it.
+pub fn DesignSystem::swift_test(
+  self : DesignSystem,
+  library : String,
+) -> String {
+  let out = StringBuilder()
+  let line = (text : String) => {
+    out.write_string(text)
+    out.write_char('\n')
+  }
+  line(
+    "// Generated by tide-xcode from the design system, as DesignTokens.swift is: change that file and run `upgrade`.",
+  )
+  line("#if canImport(AppKit) && !targetEnvironment(macCatalyst)")
+  line("import AppKit")
+  line("import SwiftUI")
+  line("import XCTest")
+  line("")
+  line("@testable import \{library}")
+  line("")
+  line("final class DesignTokensTests: XCTestCase {")
+  line(
+    "    /// Each color token resolves, in light and in dark, to what the design system names: its `#RRGGBB`, or the system color.",
+  )
+  line("    func testEachColorIsWhatTheDesignSystemNames() {")
+  for c in self.colors {
+    for appearance in [("light", "aqua"), ("dark", "darkAqua")] {
+      guard c.value(appearance.0) is Some(value) else { continue }
+      let expected = match value {
+        Hex(rgb) => "rgba(\{hex_literal(rgb)})"
+        System(_) =>
+          "rgba(Color(nsColor: \{value.platform_colors().1}), .\{appearance.1})"
+      }
+      line(
+        "        XCTAssertEqual(rgba(DesignTokens.Colors.\{swift_name(c.name)}, .\{appearance.1}), \{expected}, \{swift_string("\{c.name} in \{appearance.0}")})",
+      )
+    }
+  }
+  line("    }")
+  line("}")
+  line("")
+  line(
+    "/// The color resolved in `appearance`, as sRGB channels and opacity, each 0 to 255.",
+  )
+  line(
+    "private func rgba(_ color: Color, _ appearance: NSAppearance.Name) -> [Int] {",
+  )
+  line("    var resolved: NSColor?")
+  line(
+    "    NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {",
+  )
+  line("        resolved = NSColor(color).usingColorSpace(.sRGB)")
+  line("    }")
+  line(
+    "    return [resolved!.redComponent, resolved!.greenComponent, resolved!.blueComponent, resolved!.alphaComponent].map { Int(($0 * 255).rounded()) }",
+  )
+  line("}")
+  line("")
+  line("/// An opaque `0xRRGGBB` as `rgba` writes it.")
+  line("private func rgba(_ rgb: UInt32) -> [Int] {")
+  line(
+    "    [Int((rgb >> 16) & 0xFF), Int((rgb >> 8) & 0xFF), Int(rgb & 0xFF), 255]",
+  )
+  line("}")
+  line("#endif")
+  out.to_string()
 }
