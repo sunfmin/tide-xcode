@@ -24,3 +24,7 @@
 - A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited.
 - A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
 - A **rollback** undoes the last upgrade that wrote anything.
+- A **check** is one command that builds or tests a project on this Mac, never on a simulator.
+- The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
+- A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
+- A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.

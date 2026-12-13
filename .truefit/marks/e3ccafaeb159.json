@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`release submit` and `release publish` are refused always.",
+  "source": "docs/adr/0010-delivery.md:11"
+}

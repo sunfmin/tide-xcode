@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Every target signs automatically.",
+  "source": "docs/adr/0010-delivery.md:15",
+  "why": "Describes the setting the template writes (CODE_SIGN_STYLE Automatic), which readiness reports; not a behaviour of tide-xcode to test."
+}

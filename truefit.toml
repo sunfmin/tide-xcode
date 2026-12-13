@@ -115,3 +115,27 @@ name = "generated-flows-closed-no-simulator"
 says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
 source = "docs/adr/0009-generated-project.md:19"
 check = ["test new writes a project that inspects current, with its core flow closed, and a rerun writes nothing"]
+
+[[promise]]
+name = "check-no-simulator"
+says = "`check` runs the checks a project's `inspect` answers, in order, through one function that refuses any simulator."
+source = "docs/adr/0010-delivery.md:7"
+check = [
+    "test no check names a simulator, on any platform",
+    "test check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log",
+]
+
+[[promise]]
+name = "owner-only-store-actions"
+says = "`release submit` and `release publish` are refused always."
+source = "docs/adr/0010-delivery.md:11"
+check = [
+    "test rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's",
+    "test no request can reach App Store Connect: no package imports a network client",
+]
+
+[[promise]]
+name = "device-gaps-pending"
+says = "What only a device or the owner's account settles stays a pending gap: launch and layout on iPhone and iPad, the ADR 0002 budget on a device, touch and sensors, a signed install, the App Privacy answers."
+source = "docs/adr/0010-delivery.md:32"
+check = ["test readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending"]
