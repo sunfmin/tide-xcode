@@ -335,7 +335,7 @@ struct EditPlan {
     /// The file declaring the state type `screen(of:)` takes, and the line
     /// that opens its declaration.
     static func stateDeclaration(_ sources: [(URL, String)]) -> ((URL, String), String)? {
-        let signature = /static func screen\(of \w+: (\w+)\)/
+        let signature = #/static func screen\(of \w+: (\w+)\)/#
         guard let type = sources.lazy.compactMap({ try? signature.firstMatch(in: $0.1)?.1 }).first else { return nil }
         for source in sources {
             for line in source.1.split(separator: "\n", omittingEmptySubsequences: false) {
