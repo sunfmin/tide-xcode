@@ -119,6 +119,15 @@ extension HostTests {
         XCTAssertTrue(reply.changed!.contains("task-1"))
     }
 
+    func testTypingIntoAnUnfocusedToolbarFieldKeepsEveryCharacter() {
+        ok(HostCommand(.open, session: "t", scenario: "list-sidebar", variant: "mac-light"))
+        XCTAssertNil(ok(HostCommand(.inspect, session: "t")).session?.presentation.focus, "the field is not focused yet")
+        ok(HostCommand(.type, session: "t", target: "tasks.draft", text: "Pick up"))
+        XCTAssertEqual(control("t", "tasks.draft").value, "Pick up")
+        ok(HostCommand(.press, session: "t", target: "tasks.add"))
+        XCTAssertEqual(control("t", "task-1").label, "Pick up")
+    }
+
     func testAShotIsAnsweredInMemoryWithItsSessionAndWrittenNowhere() throws {
         ok(HostCommand(.open, session: "c", scenario: "moonlight.conformance"))
         // The host under test writes only under its scratch: that tree is

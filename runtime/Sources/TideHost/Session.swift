@@ -280,11 +280,16 @@ extension Session {
         guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
             throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
         }
+        // The field takes focus and is drawn focused before its editor is
+        // taken: a view that follows focus, made first responder by the
+        // draw after the first edit, would select what was typed so far
+        // and the next character would replace it.
+        _ = try module.ask(ModuleRequest(.sent))
+        present(Presentation(focus: id, scroll: presentation.scroll))
+        try draw(module)
         guard let editor = canvas.editor(for: element) else {
             throw InputError(refusal: .notInteractable, description: "\(id) has no editable field")
         }
-        _ = try module.ask(ModuleRequest(.sent))
-        present(Presentation(focus: id, scroll: presentation.scroll))
         var applied: [JSONValue] = []
         // Each edit is taken and drawn before the next: a view drawn from
         // the run's old text would write it back into the field.
