@@ -1,0 +1,266 @@
+///|
+/// The kind an evidence file names.
+pub let evidence_kind : String = "tide-xcode.evidence"
+
+///|
+/// The rendering environment of one capture.
+#derive(Eq, Debug)
+pub struct Variant {
+  platform : @design.Platform
+  size : String
+  appearance : String
+  locale : String
+  text_size : String
+}
+
+///|
+/// The variant as its capture's id writes it.
+fn Variant::label(self : Variant) -> String {
+  "\{self.platform.name()},\{self.size},\{self.appearance},\{self.locale},\{self.text_size}"
+}
+
+///|
+/// One element of a capture, as the host read it from the rendered view and
+/// its accessibility tree.
+#derive(Eq, Debug)
+pub struct Element {
+  id : String
+  role : String
+  text : String?
+  label : String?
+  localized : Bool
+  verbatim : Bool
+  points : Double?
+  weight : String
+  foreground : String?
+  background : String?
+  width : Double?
+  height : Double?
+  truncated : Bool
+  hidden : Bool
+  enabled : Bool
+}
+
+///|
+/// One capture: a screen in a state, rendered in a variant, its image's
+/// digest and the elements read from it.
+#derive(Eq, Debug)
+pub struct Capture {
+  screen : String
+  state : String
+  variant : Variant
+  digest : String
+  image : String?
+  elements : FixedArray[Element]
+}
+
+///|
+/// The capture's id: `<screen>/<state>@<platform>,<size>,<appearance>,<locale>,<text size>`.
+pub fn Capture::id(self : Capture) -> String {
+  "\{self.screen}/\{self.state}@\{self.variant.label()}"
+}
+
+///|
+/// Where a finding about `element` of this capture's screen and state is:
+/// `<screen>/<state>#<element>`, the same in every variant.
+fn Capture::at(self : Capture, element : String) -> String {
+  "\{self.screen}/\{self.state}#\{element}"
+}
+
+///|
+/// The evidence of one source revision: every capture the host made of it.
+#derive(Eq, Debug)
+pub struct Evidence {
+  revision : String
+  captures : FixedArray[Capture]
+}
+
+///|
+/// The revision the evidence was captured at.
+pub fn Evidence::revision(self : Evidence) -> String {
+  self.revision
+}
+
+///|
+/// The evidence's captures.
+pub fn Evidence::captures(self : Evidence) -> Array[Capture] {
+  Array::from_fixed_array(self.captures)
+}
+
+///|
+/// The roles a person acts on, each needing a name VoiceOver reads.
+let interactive : FixedArray[String] = [
+  "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker",
+]
+
+///|
+/// Whether `role` is acted on.
+fn interactive_role(role : String) -> Bool {
+  interactive.iter().any(r => r == role)
+}
+
+///|
+/// The roles an element takes.
+let roles : Array[String] = [
+  "text",
+  "image",
+  "container",
+  ..Array::from_fixed_array(interactive),
+]
+
+///|
+fn element(json : Json, path : String) -> Element raise @input.InputError {
+  let o = @input.Obj::new(json, path, [
+    "id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground",
+    "background", "frame", "truncated", "hidden", "enabled",
+  ])
+  let role = o.string("role")
+  guard roles.iter().any(r => r == role) else {
+    raise @input.BadInput(
+      "\{o.at("role")} `\{role}` is none of \{roles.iter().collect().join(", ")}",
+    )
+  }
+  let frame = o.items("frame")
+  let (width, height) = match frame {
+    [] => (None, None)
+    [_, _, Number(w, ..), Number(h, ..)] => (Some(w), Some(h))
+    _ =>
+      raise @input.BadInput("\{o.at("frame")} is not `[x, y, width, height]`")
+  }
+  {
+    id: o.string("id"),
+    role,
+    text: o.string_or_none("text"),
+    label: o.string_or_none("label"),
+    localized: o.flag("localized", true),
+    verbatim: o.flag("verbatim", false),
+    points: o.number_or_none("points"),
+    weight: o.string_or_none("weight").unwrap_or("regular"),
+    foreground: o.string_or_none("foreground"),
+    background: o.string_or_none("background"),
+    width,
+    height,
+    truncated: o.flag("truncated", false),
+    hidden: o.flag("hidden", false),
+    enabled: o.flag("enabled", true),
+  }
+}
+
+///|
+fn capture(json : Json, path : String) -> Capture raise @input.InputError {
+  let o = @input.Obj::new(json, path, [
+    "screen", "state", "variant", "digest", "image", "elements",
+  ])
+  let v = match o.get("variant") {
+    Some(v) =>
+      @input.Obj::new(v, o.at("variant"), [
+        "platform", "size", "appearance", "locale", "text_size",
+      ])
+    None => raise @input.BadInput("\{path} lacks `variant`")
+  }
+  let name = v.string("platform")
+  guard @design.Platform::parse(name) is Some(platform) else {
+    raise @input.BadInput(
+      "\{v.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
+    )
+  }
+  {
+    screen: o.string("screen"),
+    state: o.string("state"),
+    variant: {
+      platform,
+      size: v.string("size"),
+      appearance: v.string("appearance"),
+      locale: v.string("locale"),
+      text_size: v.string("text_size"),
+    },
+    digest: o.string("digest"),
+    image: o.string_or_none("image"),
+    elements: FixedArray::from_array(
+      o
+      .items("elements")
+      .mapi((i, e) => element(e, "\{o.at("elements")}[\{i}]")),
+    ),
+  }
+}
+
+///|
+/// An evidence file's JSON read; `what` names it in a refusal. Two captures
+/// of one id are refused: a variant is captured once per revision.
+pub fn Evidence::read(
+  json : Json,
+  what : String,
+) -> Evidence raise @input.InputError {
+  let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
+    "revision", "captures",
+  ])
+  let captures = o
+    .items("captures")
+    .mapi((i, c) => capture(c, "\{what}'s captures[\{i}]"))
+  let seen = []
+  for c in captures {
+    if seen.contains(c.id()) {
+      raise @input.BadInput("\{what} captures `\{c.id()}` twice")
+    }
+    seen.push(c.id())
+  }
+  {
+    revision: o.string("revision"),
+    captures: FixedArray::from_array(captures),
+  }
+}
+
+///|
+pub impl ToJson for Element with fn to_json(self) {
+  let opt = (v : String?) => {
+    match v {
+      Some(s) => Json::string(s)
+      None => Json::null()
+    }
+  }
+  let num = (v : Double?) => {
+    match v {
+      Some(n) => Json::number(n)
+      None => Json::null()
+    }
+  }
+  {
+    "id": Json::string(self.id),
+    "role": Json::string(self.role),
+    "text": opt(self.text),
+    "label": opt(self.label),
+    "localized": Json::boolean(self.localized),
+    "verbatim": Json::boolean(self.verbatim),
+    "points": num(self.points),
+    "weight": Json::string(self.weight),
+    "foreground": opt(self.foreground),
+    "background": opt(self.background),
+    "width": num(self.width),
+    "height": num(self.height),
+    "truncated": Json::boolean(self.truncated),
+    "hidden": Json::boolean(self.hidden),
+    "enabled": Json::boolean(self.enabled),
+  }
+}
+
+///|
+pub impl ToJson for Capture with fn to_json(self) {
+  {
+    "capture": Json::string(self.id()),
+    "screen": Json::string(self.screen),
+    "state": Json::string(self.state),
+    "variant": {
+      "platform": Json::string(self.variant.platform.name()),
+      "size": Json::string(self.variant.size),
+      "appearance": Json::string(self.variant.appearance),
+      "locale": Json::string(self.variant.locale),
+      "text_size": Json::string(self.variant.text_size),
+    },
+    "digest": Json::string(self.digest),
+    "image": match self.image {
+      Some(i) => Json::string(i)
+      None => Json::null()
+    },
+    "elements": ToJson::to_json(self.elements),
+  }
+}

@@ -26,8 +26,30 @@ tests = "runtime/test-names.sh"
 name = "fresh-design-review"
 says = "Run an independent fresh AI review for every UI change."
 source = "docs/adr/0003-design.md:15"
-kept = "The initial tool accepts no UI edits. Bind a changed-screen test when the review command lands."
-kept_until = "2027-01-12"
+check = [
+    "test a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried",
+    "test the author cannot assert the review: an edited or stale or partial record blocks",
+    "test an unavailable reviewer is refused and the change stays blocked",
+    "test changed-screen scope: only the variants that changed since the base are reviewed",
+]
+
+[[promise]]
+name = "reviewer-raises-no-error"
+says = "A reviewer's verdict contains only Warnings and Review items."
+source = "docs/adr/0008-review-workflow.md:11"
+check = ["test a reviewer raises no error: such a verdict is refused"]
+
+[[promise]]
+name = "explanation-never-clears-error"
+says = "An explanation can resolve a Warning, but never an Error."
+source = "docs/adr/0008-review-workflow.md:11"
+check = ["test an error blocks and an explanation does not clear it"]
+
+[[promise]]
+name = "reviewer-sees-request-alone"
+says = "`review run` starts the program named by `TIDE_XCODE_REVIEWER` with only the request on stdin."
+source = "docs/adr/0008-review-workflow.md:15"
+check = ["test a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried", "test the author cannot assert the review: an edited or stale or partial record blocks"]
 
 [[promise]]
 name = "pin-before-persist"

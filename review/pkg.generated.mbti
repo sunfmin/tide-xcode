@@ -1,0 +1,215 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/review"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "tide-xcode/tokens",
+}
+
+// Values
+pub fn check(Request, Record?, Array[Explanation], Array[@design.Finding], Array[@design.Entry]) -> Outcome
+
+pub fn digest(String) -> String
+
+pub let evidence_kind : String
+
+pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
+
+pub let explanations_kind : String
+
+pub let instructions : String
+
+pub let record_kind : String
+
+pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry]) -> Request
+
+pub let request_kind : String
+
+pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
+
+pub fn scope(Evidence, Evidence?) -> Scope
+
+pub let verdict_kind : String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Capture {
+  screen : String
+  state : String
+  variant : Variant
+  digest : String
+  image : String?
+  elements : FixedArray[Element]
+}
+pub fn Capture::id(Self) -> String
+pub impl @json.ToJson for Capture
+
+#derive(Eq, @debug.Debug)
+pub struct Element {
+  id : String
+  role : String
+  text : String?
+  label : String?
+  localized : Bool
+  verbatim : Bool
+  points : Double?
+  weight : String
+  foreground : String?
+  background : String?
+  width : Double?
+  height : Double?
+  truncated : Bool
+  hidden : Bool
+  enabled : Bool
+}
+pub impl @json.ToJson for Element
+
+#derive(Eq, @debug.Debug)
+pub struct Evidence {
+  revision : String
+  captures : FixedArray[Capture]
+}
+pub fn Evidence::captures(Self) -> Array[Capture]
+pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
+pub fn Evidence::revision(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct Explanation {
+  finding : String
+  reason : String
+  by : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Found {
+  finding : @design.Finding
+  captures : FixedArray[String]
+}
+pub fn Found::captures(Self) -> Array[String]
+pub fn Found::finding(Self) -> @design.Finding
+pub impl @json.ToJson for Found
+
+#derive(Eq, @debug.Debug)
+pub struct Judged {
+  severity : @design.Severity
+  guidance : FixedArray[String]
+  capture : String
+  element : String?
+  finding : String
+  fix : String
+  evidence : String
+}
+pub fn Judged::key(Self) -> String
+pub impl @json.ToJson for Judged
+
+#derive(Eq, @debug.Debug)
+pub struct Outcome {
+  request : Request
+  reviewer : Reviewer
+  why : String
+  errors : FixedArray[Found]
+  warnings : FixedArray[(Warned, Explanation?)]
+  corrected : FixedArray[String]
+  review : FixedArray[Judged]
+  unused : FixedArray[String]
+}
+pub fn Outcome::blocking(Self) -> Array[String]
+pub fn Outcome::pass(Self) -> Bool
+pub impl @json.ToJson for Outcome
+
+#derive(Eq, @debug.Debug)
+pub struct Record {
+  request : String
+  revision : String
+  reviewer : String
+  verdict : Verdict
+  digest : String
+}
+pub fn Record::new(String, String, String, Verdict) -> Self
+pub fn Record::read(@json.Json) -> Self raise @input.InputError
+pub impl @json.ToJson for Record
+
+#derive(Eq, @debug.Debug)
+pub struct Request {
+  revision : String
+  digest : String
+  scope : Scope
+  captures : FixedArray[Capture]
+  findings : FixedArray[Found]
+  guidance : FixedArray[@design.Entry]
+}
+pub fn Request::digest(Self) -> String
+pub fn Request::findings(Self) -> Array[Found]
+pub fn Request::read(@json.Json) -> (String, String) raise @input.InputError
+pub fn Request::revision(Self) -> String
+pub fn Request::scope(Self) -> Scope
+pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Reviewer {
+  NotNeeded
+  Missing
+  Stale
+  Altered
+  Incomplete
+  Invalid
+  Done
+}
+pub fn Reviewer::all() -> Array[Self]
+pub impl @help.Table for Reviewer
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Rule {
+  Contrast
+  Label
+  Localized
+  Coverage
+  Truncated
+  Scaling
+  Target
+  ImageLabel
+  Token
+}
+pub fn Rule::all() -> Array[Self]
+pub fn Rule::severity(Self) -> @design.Severity
+pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug)
+pub struct Scope {
+  added : FixedArray[String]
+  changed : FixedArray[String]
+  removed : FixedArray[String]
+}
+pub fn Scope::ids(Self) -> Array[String]
+
+#derive(Eq, @debug.Debug)
+pub struct Variant {
+  platform : @design.Platform
+  size : String
+  appearance : String
+  locale : String
+  text_size : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Verdict {
+  request : String
+  examined : FixedArray[String]
+  findings : FixedArray[Judged]
+}
+pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
+pub fn Verdict::request(Self) -> String
+pub impl @json.ToJson for Verdict
+
+#derive(Eq, @debug.Debug)
+type Warned
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,165 @@
+///|
+/// The catalog line the tests below vary, as apple.jsonl writes one.
+let line : String =
+  #|{"id":"AD-900","group":"g","topic":"t","platform":"通用","sourceKind":"指南","method":"人工","guidance":"do","check":"look","url":"https://developer.apple.com/design/x","section":"X · y"}
+
+///|
+test "the built catalog reads whole: 142 entries from 52 pages" {
+  // `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]'
+  // design/apple.jsonl` answered [142,52] on the survey.
+  let entries = @design.catalog()
+  assert_eq(@design.problems(), [])
+  assert_eq(entries.length(), 142)
+  assert_eq(@design.pages(entries), 52)
+}
+
+///|
+test "recommendations, review requirements and technical restrictions stay apart" {
+  // jq counts by sourceKind: 指南 105, 审核 22, 技术 15.
+  let entries = @design.catalog()
+  assert_eq(@design.select(entries, kind=Recommendation).length(), 105)
+  assert_eq(@design.select(entries, kind=ReviewRequirement).length(), 22)
+  assert_eq(@design.select(entries, kind=TechnicalRestriction).length(), 15)
+  assert_eq(
+    @design.find(entries, "AD-100").map(e => e.kind()),
+    Some(ReviewRequirement),
+  )
+  assert_eq(
+    @design.find(entries, "AD-121").map(e => e.kind()),
+    Some(TechnicalRestriction),
+  )
+}
+
+///|
+test "an id keeps its source: pinned entries cite the page and section they did" {
+  let entries = @design.catalog()
+  let source = id => {
+    match @design.find(entries, id) {
+      Some(e) => {
+        let json = ToJson::to_json(e)
+        guard json is Object(o) && o.get("source") is Some(source) else {
+          return Json::null()
+        }
+        source
+      }
+      None => Json::null()
+    }
+  }
+  assert_eq(source("AD-001"), {
+    "url": "https://developer.apple.com/design/human-interface-guidelines/design-principles",
+    "section": "Design principles · Purpose",
+  })
+  assert_eq(source("AD-100"), {
+    "url": "https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage",
+    "section": "App Review Guidelines · 5.1.1(i)",
+  })
+}
+
+///|
+test "an entry answers its platforms, release, kind, method, evidence and source" {
+  let (entries, problems) = @design.read(line)
+  assert_eq(problems, [])
+  assert_eq(ToJson::to_json(entries[0]), {
+    "id": "AD-900",
+    "group": "g",
+    "topic": "t",
+    "platforms": ["iOS", "iPadOS", "macOS"],
+    "since": Json::null(),
+    "kind": "recommendation",
+    "method": "manual",
+    "guidance": "do",
+    "evidence": "look",
+    "source": {
+      "url": "https://developer.apple.com/design/x",
+      "section": "X · y",
+    },
+  })
+  let (entries, _) = @design.read(
+    line.replace(
+      old="\"通用\"",
+      new="\"macOS·iPadOS\",\"since\":\"macOS 15\"",
+    ),
+  )
+  guard ToJson::to_json(entries[0]) is Object(o) else { fail("not an object") }
+  assert_eq(o.get("platforms"), Some(["iPadOS", "macOS"]))
+  assert_eq(o.get("since"), Some("macOS 15"))
+}
+
+///|
+test "a catalog line that breaks a rule is named by its line and its fault" {
+  let lines = [
+    line,
+    line, // the same id again
+    line.replace(old="AD-900", new="AD-9"),
+    line
+    .replace(old="AD-900", new="AD-901")
+    .replace(
+      old="https://developer.apple.com/",
+      new="http://developer.apple.com/",
+    ),
+    line
+    .replace(old="AD-900", new="AD-902")
+    .replace(old="developer.apple.com", new="example.com"),
+    line.replace(old="AD-900", new="AD-903").replace(old="指南", new="建议"),
+    line.replace(old="AD-900", new="AD-904").replace(old="人工", new="随便"),
+    line
+    .replace(old="AD-900", new="AD-905")
+    .replace(old="通用", new="watchOS"),
+    line
+    .replace(old="AD-900", new="AD-906")
+    .replace(old="\"check\"", new="\"severity\":\"error\",\"check\""),
+    line
+    .replace(old="AD-900", new="AD-907")
+    .replace(old="\"section\":\"X · y\"", new="\"section\":\"\""),
+    "not json",
+  ]
+  let (entries, problems) = @design.read(lines.join("\n"))
+  assert_eq(entries.map(e => e.id()), ["AD-900"])
+  let lines = problems.map(p => {
+    guard ToJson::to_json(p) is Object(o) &&
+      o.get("line") is Some(Number(n, ..)) else {
+      0
+    }
+    n.to_int()
+  })
+  assert_eq(lines, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  let messages = problems.map(p => {
+    guard ToJson::to_json(p) is Object(o) && o.get("message") is Some(String(m)) else {
+      ""
+    }
+    m
+  })
+  assert_true(messages[0].contains("repeats the id of line 1"), msg=messages[0])
+  assert_true(messages[1].contains("`AD-9`"), msg=messages[1])
+  assert_true(messages[2].contains("is not a page under"), msg=messages[2])
+  assert_true(messages[3].contains("is not a page under"), msg=messages[3])
+  assert_true(messages[4].contains("sourceKind"), msg=messages[4])
+  assert_true(messages[5].contains("method"), msg=messages[5])
+  assert_true(messages[6].contains("platform"), msg=messages[6])
+  assert_true(messages[7].contains("`severity`"), msg=messages[7])
+  assert_true(messages[8].contains("section"), msg=messages[8])
+  assert_true(messages[9].contains("not JSON"), msg=messages[9])
+}
+
+///|
+test "select narrows by platform, kind, method, group and id" {
+  let entries = @design.catalog()
+  // jq: 129 entries are 通用 or name macOS; 130 通用 or name iOS.
+  let mac = @design.select(entries, platform=MacOS)
+  assert_eq(mac.length(), 129)
+  assert_true(@design.find(mac, "AD-069") is Some(_))
+  assert_true(@design.find(mac, "AD-068") is None)
+  assert_eq(@design.select(entries, platform=IOS).length(), 130)
+  assert_eq(
+    @design.select(entries, platform=MacOS, kind=ReviewRequirement).length(),
+    22,
+  )
+  assert_eq(
+    @design.select(entries, group="无障碍", how=Automated).map(e => e.id()),
+    ["AD-084"],
+  )
+  assert_eq(
+    @design.select(entries, ids=["AD-075", "AD-082", "AD-999"]).map(e => e.id()),
+    ["AD-075", "AD-082"],
+  )
+}

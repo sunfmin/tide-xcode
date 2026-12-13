@@ -1,0 +1,19 @@
+// The Apple design catalog, apple.jsonl, built into the binary and read
+// strictly, and the severities a finding takes. Pure: no I/O.
+import {
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "moonbitlang/core/hashset",
+}
+
+proof_enabled = true
+
+options(
+  "pre-build": [
+    {
+      "input": "apple.jsonl",
+      "output": "catalog.mbt",
+      "command": "sh scripts/catalog.sh $input $output",
+    },
+  ],
+)

@@ -17,6 +17,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Approval and integration](docs/adr/0005-approval.md)
 - [End-to-end acceptance](docs/adr/0006-reference-app.md)
 - [The native host](docs/adr/0007-native-host.md)
+- [The recorded independent review](docs/adr/0008-review-workflow.md)
 
 ## Native host
 

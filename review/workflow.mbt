@@ -1,0 +1,692 @@
+///|
+/// The kind of the review request `review request` answers.
+pub let request_kind : String = "tide-xcode.review-request"
+
+///|
+/// The kind of the verdict a reviewer answers.
+pub let verdict_kind : String = "tide-xcode.verdict"
+
+///|
+/// The kind of the record `review run` answers.
+pub let record_kind : String = "tide-xcode.review"
+
+///|
+/// The kind of a file of explanations.
+pub let explanations_kind : String = "tide-xcode.explanations"
+
+///|
+/// A digest of `text`: FNV-1a over its code points, 64 bits, in hex. It
+/// tells content that changed, not who changed it: it is no signature.
+pub fn digest(text : String) -> String {
+  let mut h : UInt64 = 0xcbf29ce484222325UL
+  for c in text {
+    h = h ^ c.to_int().to_uint64()
+    h = h * 0x100000001b3UL
+  }
+  let digits = "0123456789abcdef"
+  let buf = StringBuilder()
+  buf.write_string("fnv1a64:")
+  for i = 15; i >= 0; i = i - 1 {
+    let nibble = ((h >> (i * 4)) & 0xfUL).to_int()
+    buf.write_char(digits[nibble].to_int().unsafe_to_char())
+  }
+  buf.to_string()
+}
+
+///|
+/// Which captures the review covers: those added or changed since the base
+/// evidence, every capture when there is none; and those the base had and
+/// this revision has not.
+#derive(Eq, Debug)
+pub struct Scope {
+  added : FixedArray[String]
+  changed : FixedArray[String]
+  removed : FixedArray[String]
+}
+
+///|
+/// The ids of the captures in scope, added then changed.
+pub fn Scope::ids(self : Scope) -> Array[String] {
+  [..self.added, ..self.changed]
+}
+
+///|
+/// The scope of `current` against `base`: a capture is in it when the base
+/// lacks its id or holds another digest for it.
+pub fn scope(current : Evidence, base : Evidence?) -> Scope {
+  let added = []
+  let changed = []
+  let removed = []
+  let base = match base {
+    Some(base) => base.captures
+    None => []
+  }
+  for c in current.captures {
+    match base.iter().find_first(b => b.id() == c.id()) {
+      None => added.push(c.id())
+      Some(b) => if b.digest != c.digest { changed.push(c.id()) }
+    }
+  }
+  for b in base {
+    if !current.captures.iter().any(c => c.id() == b.id()) {
+      removed.push(b.id())
+    }
+  }
+  {
+    added: FixedArray::from_array(added),
+    changed: FixedArray::from_array(changed),
+    removed: FixedArray::from_array(removed),
+  }
+}
+
+///|
+/// What the reviewer is told, before the request's data.
+pub let instructions : String =
+  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, and its `elements`) against the `guidance` entries, the `findings` the tool already made, and the platform's conventions.
+  #|
+  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
+  #|
+  #|A `warning` is a departure the author must correct or explain. A `review` is a judgment for the owner to weigh. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
+
+///|
+/// A review request: what the reviewer judges, bound to a revision and to
+/// the captures' digests.
+#derive(Eq, Debug)
+pub struct Request {
+  revision : String
+  digest : String
+  scope : Scope
+  captures : FixedArray[Capture]
+  findings : FixedArray[Found]
+  guidance : FixedArray[@design.Entry]
+}
+
+///|
+/// The request's digest.
+pub fn Request::digest(self : Request) -> String {
+  self.digest
+}
+
+///|
+/// The request's revision.
+pub fn Request::revision(self : Request) -> String {
+  self.revision
+}
+
+///|
+/// The request's scope.
+pub fn Request::scope(self : Request) -> Scope {
+  self.scope
+}
+
+///|
+/// The deterministic findings.
+pub fn Request::findings(self : Request) -> Array[Found] {
+  Array::from_fixed_array(self.findings)
+}
+
+///|
+/// The request's JSON, its digest aside.
+fn Request::body(self : Request) -> Map[String, Json] {
+  {
+    "kind": Json::string(request_kind),
+    "version": Json::number(1.0),
+    "revision": Json::string(self.revision),
+    "instructions": Json::string(instructions),
+    "scope": ToJson::to_json(self.captures),
+    "added": ToJson::to_json(self.scope.added),
+    "changed": ToJson::to_json(self.scope.changed),
+    "removed": ToJson::to_json(self.scope.removed),
+    "findings": ToJson::to_json(self.findings),
+    "guidance": ToJson::to_json(self.guidance),
+  }
+}
+
+///|
+pub impl ToJson for Request with fn to_json(self) {
+  let body = self.body()
+  body["digest"] = Json::string(self.digest)
+  Json::object(body)
+}
+
+///|
+/// The request for `current`'s review against `base`, the evidence last
+/// reviewed: the captures in scope, every finding the rules make on all of
+/// `current`, and the catalog entries a reviewer judges on their platforms.
+pub fn request(
+  current : Evidence,
+  base : Evidence?,
+  system : @tokens.DesignSystem,
+  catalog : Array[@design.Entry],
+) -> Request {
+  let scope = scope(current, base)
+  let ids = scope.ids()
+  let captures = current.captures
+    .iter()
+    .filter(c => ids.contains(c.id()))
+    .collect()
+  let platforms = @design.Platform::all().filter(p => {
+    captures.iter().any(c => c.variant.platform == p)
+  })
+  let guidance = catalog.filter(e => {
+    e.how() != Automated && platforms.iter().any(p => e.applies(p))
+  })
+  let r = {
+    revision: current.revision,
+    digest: "",
+    scope,
+    captures: FixedArray::from_array(captures),
+    findings: FixedArray::from_array(
+      run(Array::from_fixed_array(current.captures), ids, system),
+    ),
+    guidance: FixedArray::from_array(guidance),
+  }
+  { ..r, digest: digest(Json::object(r.body()).stringify()), }
+}
+
+///|
+/// One finding of the reviewer's, as its verdict states it.
+#derive(Eq, Debug)
+pub struct Judged {
+  severity : @design.Severity
+  guidance : FixedArray[String]
+  capture : String
+  element : String?
+  finding : String
+  fix : String
+  evidence : String
+}
+
+///|
+/// The finding's key: `reviewer:<first guidance id>:<screen>/<state>#<element>`,
+/// the same in every variant.
+pub fn Judged::key(self : Judged) -> String {
+  let state = match self.capture.find("@") {
+    Some(i) => self.capture[:i].to_owned()
+    None => self.capture
+  }
+  let first = if self.guidance.length() > 0 { self.guidance[0] } else { "" }
+  "reviewer:\{first}:\{state}#\{self.element.unwrap_or("")}"
+}
+
+///|
+pub impl ToJson for Judged with fn to_json(self) {
+  {
+    "key": Json::string(self.key()),
+    "severity": ToJson::to_json(self.severity),
+    "guidance": ToJson::to_json(self.guidance),
+    "capture": Json::string(self.capture),
+    "element": match self.element {
+      Some(e) => Json::string(e)
+      None => Json::null()
+    },
+    "finding": Json::string(self.finding),
+    "fix": Json::string(self.fix),
+    "evidence": Json::string(self.evidence),
+    "judged_by": Json::string("reviewer"),
+  }
+}
+
+///|
+/// A reviewer's verdict on one request.
+#derive(Eq, Debug)
+pub struct Verdict {
+  request : String
+  examined : FixedArray[String]
+  findings : FixedArray[Judged]
+}
+
+///|
+pub impl ToJson for Verdict with fn to_json(self) {
+  {
+    "kind": Json::string(verdict_kind),
+    "version": Json::number(1.0),
+    "request": Json::string(self.request),
+    "examined": ToJson::to_json(self.examined),
+    "findings": ToJson::to_json(self.findings),
+  }
+}
+
+///|
+/// A verdict's JSON read, refused when its shape is wrong. Whether it
+/// answers the request is `check`'s to judge.
+pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
+  let o = @input.Obj::stamped(json, "the verdict", verdict_kind, 1, [
+    "request", "examined", "findings",
+  ])
+  let findings = o
+    .items("findings")
+    .mapi((i, f) => {
+      let path = "the verdict's findings[\{i}]"
+      let f = @input.Obj::new(f, path, [
+        "severity", "guidance", "capture", "element", "finding", "fix", "evidence",
+        "key", "judged_by",
+      ])
+      let severity = match f.string("severity") {
+        "warning" => @design.Severity::Warning
+        "review" => Review
+        s =>
+          raise @input.BadInput(
+            "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
+          )
+      }
+      {
+        severity,
+        guidance: FixedArray::from_array(f.strings("guidance")),
+        capture: f.string("capture"),
+        element: f.string_or_none("element"),
+        finding: f.string("finding"),
+        fix: f.string("fix"),
+        evidence: f.string("evidence"),
+      }
+    })
+  {
+    request: o.string("request"),
+    examined: FixedArray::from_array(o.strings("examined")),
+    findings: FixedArray::from_array(findings),
+  }
+}
+
+///|
+/// What `review run` records: the request it gave the reviewer, the
+/// reviewer, and the verdict it answered, sealed by a digest of all three.
+#derive(Eq, Debug)
+pub struct Record {
+  request : String
+  revision : String
+  reviewer : String
+  verdict : Verdict
+  digest : String
+}
+
+///|
+/// The record's JSON, its digest aside.
+fn Record::body(self : Record) -> Map[String, Json] {
+  {
+    "kind": Json::string(record_kind),
+    "version": Json::number(1.0),
+    "request": Json::string(self.request),
+    "revision": Json::string(self.revision),
+    "reviewer": Json::string(self.reviewer),
+    "verdict": ToJson::to_json(self.verdict),
+  }
+}
+
+///|
+pub impl ToJson for Record with fn to_json(self) {
+  let body = self.body()
+  body["digest"] = Json::string(self.digest)
+  Json::object(body)
+}
+
+///|
+/// The record of `verdict`, answered by `reviewer` to the request of digest
+/// `request`, of `revision`.
+pub fn Record::new(
+  request : String,
+  revision : String,
+  reviewer : String,
+  verdict : Verdict,
+) -> Record {
+  let r = { request, revision, reviewer, verdict, digest: "", }
+  { ..r, digest: digest(Json::object(r.body()).stringify()), }
+}
+
+///|
+/// A record's JSON read, refused when its shape is wrong.
+pub fn Record::read(json : Json) -> Record raise @input.InputError {
+  let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
+    "request", "revision", "reviewer", "verdict", "digest",
+  ])
+  let verdict = match o.get("verdict") {
+    Some(v) => Verdict::read(v)
+    None => raise @input.BadInput("the review record lacks `verdict`")
+  }
+  {
+    request: o.string("request"),
+    revision: o.string("revision"),
+    reviewer: o.string("reviewer"),
+    verdict,
+    digest: o.string("digest"),
+  }
+}
+
+///|
+/// A request read back from its JSON: refused unless it is one, of a
+/// digest that matches what it holds.
+pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
+  guard json is Object(fields) else {
+    raise @input.BadInput("the review request is not an object")
+  }
+  let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
+    "revision", "instructions", "scope", "added", "changed", "removed", "findings",
+    "guidance", "digest",
+  ])
+  let claimed = o.string("digest")
+  let body = fields.copy()
+  body.remove("digest")
+  guard digest(Json::object(body).stringify()) == claimed else {
+    raise @input.BadInput(
+      "the review request does not match its digest: it was edited after `review request` answered it",
+    )
+  }
+  (claimed, o.string("revision"))
+}
+
+///|
+/// One recorded reason a warning may stay.
+#derive(Eq, Debug)
+pub struct Explanation {
+  finding : String
+  reason : String
+  by : String
+}
+
+///|
+/// A file of explanations read.
+pub fn explanations(json : Json) -> Array[Explanation] raise @input.InputError {
+  let o = @input.Obj::stamped(json, "the explanations", explanations_kind, 1, [
+    "explanations",
+  ])
+  o
+  .items("explanations")
+  .mapi((i, e) => {
+    let e = @input.Obj::new(e, "the explanations[\{i}]", [
+      "finding", "reason", "by",
+    ])
+    {
+      finding: e.string("finding"),
+      reason: e.string("reason"),
+      by: e.string("by"),
+    }
+  })
+}
+
+///|
+/// Where the independent review stands.
+#derive(Eq, Debug)
+pub(all) enum Reviewer {
+  /// Nothing is in scope: no review is needed.
+  NotNeeded
+  /// No record was given.
+  Missing
+  /// The record answers another request: the evidence changed since.
+  Stale
+  /// The record does not match its digest, or its verdict another request.
+  Altered
+  /// The verdict leaves a capture of scope unexamined.
+  Incomplete
+  /// A finding of the verdict cites no entry, an unknown one, or a capture
+  /// outside scope.
+  Invalid
+  /// The record answers this request, whole.
+  Done
+}
+
+///|
+pub impl @help.Table for Reviewer with fn code(self) {
+  match self {
+    NotNeeded => "not_needed"
+    Missing => "missing"
+    Stale => "stale"
+    Altered => "altered"
+    Incomplete => "incomplete"
+    Invalid => "invalid"
+    Done => "done"
+  }
+}
+
+///|
+pub impl @help.Table for Reviewer with fn help(self) {
+  match self {
+    NotNeeded =>
+      "No capture changed since the base evidence: the earlier review stands."
+    Missing =>
+      "No review record was given: run `review run` on this request. When the reviewer is unavailable, the change waits; nothing stands in for the review."
+    Stale =>
+      "The record answers another request: the evidence, the design system or the base changed since. Run `review request` and `review run` again."
+    Altered =>
+      "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
+    Incomplete =>
+      "The verdict leaves a capture of scope unexamined. Run `review run` again."
+    Invalid =>
+      "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
+    Done => "The record answers this request, every capture of scope examined."
+  }
+}
+
+///|
+/// Every state of the review, in the order the manual lists them.
+pub fn Reviewer::all() -> Array[Reviewer] {
+  [NotNeeded, Missing, Stale, Altered, Incomplete, Invalid, Done]
+}
+
+///|
+/// A warning, the rules' or the reviewer's.
+#derive(Eq, Debug)
+enum Warned {
+  Ruled(Found)
+  Judged(Judged)
+}
+
+///|
+impl ToJson for Warned with fn to_json(self) {
+  match self {
+    Ruled(found) => ToJson::to_json(found)
+    Judged(judged) => ToJson::to_json(judged)
+  }
+}
+
+///|
+/// What `review check` decided.
+#derive(Eq, Debug)
+pub struct Outcome {
+  request : Request
+  reviewer : Reviewer
+  why : String
+  errors : FixedArray[Found]
+  warnings : FixedArray[(Warned, Explanation?)]
+  corrected : FixedArray[String]
+  review : FixedArray[Judged]
+  unused : FixedArray[String]
+}
+
+///|
+/// Whether the change passes: no error, every warning explained, the
+/// review done or not needed.
+pub fn Outcome::pass(self : Outcome) -> Bool {
+  self.errors.length() == 0 &&
+  self.warnings.iter().all(w => w.1 is Some(_)) &&
+  (self.reviewer == Done || self.reviewer == NotNeeded)
+}
+
+///|
+/// Each reason the change is blocked, with what to do.
+pub fn Outcome::blocking(self : Outcome) -> Array[String] {
+  let why = []
+  let errors = self.errors.length()
+  if errors > 0 {
+    why.push(
+      "\{errors} error(s): correct each; an explanation does not clear an error",
+    )
+  }
+  let open = self.warnings.iter().filter(w => w.1 is None).count()
+  if open > 0 {
+    why.push(
+      "\{open} open warning(s): correct each, or record an explanation naming its key",
+    )
+  }
+  if self.reviewer != Done && self.reviewer != NotNeeded {
+    why.push(
+      "independent review \{@help.Table::code(self.reviewer)}: \{self.why}",
+    )
+  }
+  why
+}
+
+///|
+pub impl ToJson for Outcome with fn to_json(self) {
+  let warnings = self.warnings
+    .iter()
+    .map(w => {
+      let json = ToJson::to_json(w.0)
+      guard json is Object(o) else { json }
+      match w.1 {
+        Some(e) => {
+          o["resolution"] = Json::string("explained")
+          o["explanation"] = {
+            "reason": Json::string(e.reason),
+            "by": Json::string(e.by),
+          }
+        }
+        None => o["resolution"] = Json::string("open")
+      }
+      Json::object(o)
+    })
+    .collect()
+  {
+    "status": Json::string(if self.pass() { "pass" } else { "blocked" }),
+    "revision": Json::string(self.request.revision),
+    "request": Json::string(self.request.digest),
+    "scope": ToJson::to_json(self.request.scope.ids()),
+    "removed": ToJson::to_json(self.request.scope.removed),
+    "reviewer": Json::string(@help.Table::code(self.reviewer)),
+    "errors": ToJson::to_json(self.errors),
+    "warnings": Json::array(warnings),
+    "corrected": ToJson::to_json(self.corrected),
+    "review": ToJson::to_json(self.review),
+    "unused_explanations": ToJson::to_json(self.unused),
+    "blocking": ToJson::to_json(self.blocking()),
+  }
+}
+
+///|
+/// Where `record` stands against `request`, and why, in words.
+fn judge(
+  request : Request,
+  record : Record?,
+  catalog : Array[@design.Entry],
+) -> (Reviewer, String) {
+  let ids = request.scope.ids()
+  if ids.is_empty() {
+    return (NotNeeded, "no capture changed")
+  }
+  guard record is Some(record) else {
+    return (
+      Missing,
+      "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
+    )
+  }
+  if digest(Json::object(record.body()).stringify()) != record.digest ||
+    record.verdict.request != record.request {
+    return (
+      Altered,
+      "the record is not as `review run` wrote it: run `review run` again",
+    )
+  }
+  if record.request != request.digest {
+    return (
+      Stale,
+      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: run `review request` and `review run` again",
+    )
+  }
+  let unexamined = ids.filter(id => {
+    !record.verdict.examined.iter().any(e => e == id)
+  })
+  if !unexamined.is_empty() {
+    return (
+      Incomplete,
+      "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
+    )
+  }
+  for f in record.verdict.findings {
+    if f.guidance.length() == 0 {
+      return (
+        Invalid,
+        "a finding on `\{f.capture}` cites no guidance: run `review run` again",
+      )
+    }
+    for g in f.guidance {
+      if @design.find(catalog, g) is None {
+        return (
+          Invalid,
+          "a finding cites `\{g}`, no entry of the catalog: run `review run` again",
+        )
+      }
+    }
+    if !ids.contains(f.capture) {
+      return (
+        Invalid,
+        "a finding names `\{f.capture}`, no capture of scope: run `review run` again",
+      )
+    }
+  }
+  (Done, "")
+}
+
+///|
+/// The outcome of the change whose review is `request`: the review record
+/// judged against it, each warning matched to an explanation, and the
+/// warnings `base_findings` had that `request`'s evidence no longer shows
+/// counted corrected.
+pub fn check(
+  request : Request,
+  record : Record?,
+  explanations : Array[Explanation],
+  base_findings : Array[@design.Finding],
+  catalog : Array[@design.Entry],
+) -> Outcome {
+  let (reviewer, why) = judge(request, record, catalog)
+  let used = []
+  let explain = (key : String) => {
+    match explanations.iter().find_first(e => e.finding == key) {
+      Some(e) => {
+        used.push(key)
+        Some(e)
+      }
+      None => None
+    }
+  }
+  let errors = request.findings
+    .iter()
+    .filter(f => f.finding.severity() == Error)
+    .collect()
+  let warnings : Array[(Warned, Explanation?)] = []
+  for f in request.findings {
+    if f.finding.severity() == Warning {
+      warnings.push((Ruled(f), explain(f.finding.key())))
+    }
+  }
+  let review = []
+  if reviewer == Done {
+    for j in record.unwrap().verdict.findings {
+      match j.severity {
+        Warning => warnings.push((Judged(j), explain(j.key())))
+        _ => review.push(j)
+      }
+    }
+  }
+  let now = request.findings.iter().map(f => f.finding.key()).collect()
+  let corrected = base_findings
+    .filter(f => f.severity() != Review && !now.contains(f.key()))
+    .map(f => f.key())
+  let unused = explanations
+    .filter(e => !used.contains(e.finding))
+    .map(e => e.finding)
+  {
+    request,
+    reviewer,
+    why,
+    errors: FixedArray::from_array(errors),
+    warnings: FixedArray::from_array(warnings),
+    corrected: FixedArray::from_array(corrected),
+    review: FixedArray::from_array(review),
+    unused: FixedArray::from_array(unused),
+  }
+}
+
+///|
+/// The digest of the request the verdict answers.
+pub fn Verdict::request(self : Verdict) -> String {
+  self.request
+}

@@ -1,0 +1,481 @@
+///|
+/// The fixtures: two revisions of captures, the design system, the
+/// explanations and the stand-in reviewer.
+let fixtures : String = "fixtures/review"
+
+///|
+/// What the real binary `exe` answers `args`, with `env` added to its
+/// environment: its exit code and its stdout, parsed.
+async fn tide(
+  exe : String,
+  args : Array[String],
+  env~ : Map[String, String] = {},
+) -> (Int32, Json) {
+  let ran = @process.run(
+    exe,
+    args,
+    extra_env=env,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  let out = ran.stdout_text()
+  let json = @json.parse(out) catch {
+    _ => fail("not JSON, exit \{ran.exit_code}: \{out} \{ran.stderr_text()}")
+  }
+  (ran.exit_code, json)
+}
+
+///|
+/// The field `key` of the object `json`.
+fn field(json : Json, key : String) -> Json {
+  guard json is Object(o) && o.get(key) is Some(v) else { Json::null() }
+  v
+}
+
+///|
+/// The `key` of each finding in the array `json`.
+fn keys(json : Json) -> Array[String] {
+  guard json is Array(items) else { [] }
+  items.map(i => {
+    guard field(i, "key") is String(k) else { "" }
+    k
+  })
+}
+
+///|
+/// The first fault's code of a refusal.
+fn code(json : Json) -> Json {
+  guard field(json, "faults") is Array([fault, ..]) else { Json::null() }
+  field(fault, "code")
+}
+
+///|
+/// The arguments naming the change at `revision`, its evidence `evidence`
+/// and, when given, the base `base`.
+fn change(
+  evidence : String,
+  revision : String,
+  base? : String,
+) -> Array[String] {
+  let args = [
+    "--evidence",
+    "\{fixtures}/\{evidence}.json",
+    "--system",
+    "\{fixtures}/design-system.json",
+    "--revision",
+    revision,
+  ]
+  match base {
+    Some(b) => [..args, "--base", "\{fixtures}/\{b}.json"]
+    None => args
+  }
+}
+
+///|
+/// The environment that makes the stand-in the reviewer, in `mode`.
+fn reviewer(mode : String) -> Map[String, String] raise {
+  guard @env.current_dir() is Some(dir) else { fail("no current directory") }
+  {
+    "TIDE_XCODE_REVIEWER": "\{dir}/\{fixtures}/reviewer.sh",
+    "REVIEWER_MODE": mode,
+  }
+}
+
+///|
+/// Writes `json` to a new file in `dir` named `name`, and answers its path.
+async fn save(dir : String, name : String, json : Json) -> String {
+  let path = "\{dir}/\{name}"
+  @fs.write_text(path, json.stringify())
+  path
+}
+
+///|
+async test "help design is the offline manual: the catalog's counts, kinds, severities and review" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "carries a catalog of 142 entries", "from 52 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
+      "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
+      "`TIDE_XCODE_REVIEWER` names a program",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  assert_true(!out.contains("{const:") && !out.contains("{table:"))
+}
+
+///|
+async test "guidance answers the catalog offline, filtered, each entry with its source" {
+  let exe = binary()
+  let (code, json) = tide(exe, [
+    "guidance", "--platform", "macos", "--kind", "review_requirement",
+  ])
+  assert_eq(code, 0)
+  assert_eq((field(json, "count"), field(json, "total")), (22, 142))
+  let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
+  guard field(json, "entries") is Array([contrast, scaling]) else {
+    fail("not two entries: \{json.stringify()}")
+  }
+  assert_eq(field(contrast, "kind"), "recommendation")
+  assert_eq(field(contrast, "method"), "assisted")
+  assert_eq(
+    field(field(contrast, "source"), "url"),
+    "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+  )
+  assert_eq(field(scaling, "kind"), "technical_restriction")
+  assert_eq(field(scaling, "platforms"), ["iOS", "iPadOS"])
+  let (code, json) = tide(exe, ["guidance", "--method", "sometimes"])
+  assert_eq((code, code_of(json)), (2, "usage"))
+}
+
+///|
+/// The first fault's code, for a refusal.
+fn code_of(json : Json) -> Json {
+  code(json)
+}
+
+///|
+async test "source regeneration: the catalog built in is apple.jsonl, regenerated the same" {
+  let dir = @fs.tmpdir(prefix="tide-xcode-catalog")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let gen = async fn(input : String, output : String) -> String {
+    let ran = @process.run(
+      "sh",
+      ["scripts/catalog.sh", input, output],
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    assert_eq(ran.exit_code, 0)
+    @fs.read_text(output)
+  }
+  let once = gen("design/apple.jsonl", "\{dir}/a.mbt")
+  assert_eq(gen("design/apple.jsonl", "\{dir}/b.mbt"), once)
+  // The build's pre-build wrote the same bytes the binary carries.
+  assert_eq(@fs.read_text("design/catalog.mbt"), once)
+  // A new entry in the source reaches the generated catalog.
+  let source = @fs.read_text("design/apple.jsonl")
+  let entry =
+    #|{"id":"AD-999","group":"g","topic":"t","platform":"通用","sourceKind":"技术","method":"自动","guidance":"new","check":"c","url":"https://developer.apple.com/x","section":"s"}
+  @fs.write_text("\{dir}/apple.jsonl", source + entry + "\n")
+  let grown = gen("\{dir}/apple.jsonl", "\{dir}/c.mbt")
+  assert_eq(grown, once + "  #|" + entry + "\n")
+  // And the catalog read from it holds the entry, every other unchanged.
+  let (entries, problems) = @design.read(source + entry)
+  assert_eq((entries.length(), problems), (143, []))
+}
+
+///|
+async test "tokens: the fixture's design system passes; one with an error blocks its Swift" {
+  let exe = binary()
+  let (code, json) = tide(exe, [
+    "tokens",
+    "check",
+    "\{fixtures}/design-system.json",
+  ])
+  assert_eq((code, json), (0, { "design_system": "pass", "findings": [] }))
+  let dir = @fs.tmpdir(prefix="tide-xcode-tokens")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let system = @json.parse(@fs.read_text("\{fixtures}/design-system.json"))
+  guard system is Object(s) && s.get("colors") is Some(Object(colors)) else {
+    fail("no colors")
+  }
+  colors["text.secondary"] = { "light": "#AEAEB2" }
+  let path = save(dir, "bad.json", system)
+  let (code, json) = tide(exe, ["tokens", "check", path])
+  assert_eq(code, 20)
+  assert_eq(field(json, "design_system"), "blocked")
+  assert_eq(keys(field(json, "findings")), [
+    "token_appearance:colors.text.secondary", "token_contrast:contrast.text.secondary/surface.base@light",
+  ])
+  let (code, json) = tide(exe, ["tokens", "swift", path])
+  assert_eq((code, code_of(json)), (9, "design_system"))
+  // No screen is reviewed on it either.
+  let args = change("r2", "r2")
+  args[3] = path
+  let (code, json) = tide(exe, ["review", "request", ..args])
+  assert_eq((code, code_of(json)), (9, "design_system"))
+}
+
+///|
+async test "an error fails deterministically: the same evidence, the same answer, exit 20" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-unlabelled")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  // r2 with the help button's label dropped, its captures changed.
+  let evidence = @json.parse(@fs.read_text("\{fixtures}/r2.json"))
+  guard evidence is Object(e) && e.get("captures") is Some(Array(captures)) else {
+    fail("no captures")
+  }
+  for c in captures {
+    guard c is Object(c) && c.get("elements") is Some(Array(elements)) else {
+      continue
+    }
+    for el in elements {
+      if el is Object(el) && el.get("id") is Some(String("help")) {
+        el.remove("label")
+        c["digest"] = "sha256:unlabelled"
+      }
+    }
+  }
+  let args = change("r2", "r2")
+  args[1] = save(dir, "unlabelled.json", evidence)
+  let (code, first) = tide(exe, ["review", "check", ..args])
+  let (again, second) = tide(exe, ["review", "check", ..args])
+  assert_eq((code, again), (20, 20))
+  assert_eq(first, second)
+  assert_eq(field(first, "status"), "blocked")
+  assert_eq(keys(field(first, "errors")), ["label:SignIn/empty#help"])
+}
+
+///|
+async test "stale evidence: evidence of another revision is refused" {
+  let exe = binary()
+  for verb in ["request", "check"] {
+    let (code, json) = tide(exe, ["review", verb, ..change("r1", "r2")])
+    assert_eq((code, code_of(json)), (8, "stale_evidence"))
+  }
+}
+
+///|
+async test "changed-screen scope: only the variants that changed since the base are reviewed" {
+  let exe = binary()
+  let (code, json) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  assert_eq(code, 0)
+  assert_eq(field(json, "changed"), [
+    "SignIn/empty@iOS,390x844,light,en,large", "SignIn/empty@iOS,390x844,dark,en,large",
+    "SignIn/empty@iOS,390x844,light,zh-Hans,large", "SignIn/empty@iOS,390x844,light,en,accessibility3",
+  ])
+  assert_eq(field(json, "added"), [])
+  guard field(json, "scope") is Array(scope) else { fail("no scope") }
+  assert_true(scope.iter().all(c => field(c, "screen") == "SignIn"))
+  // Home did not change: with r2 as its own base, nothing is in scope.
+  let dir = @fs.tmpdir(prefix="tide-xcode-scope")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r2"),
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq((code, field(json, "reviewer")), (0, "not_needed"))
+}
+
+///|
+async test "a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-review")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let request_path = save(dir, "request.json", request)
+  let (code, record) = tide(
+    exe,
+    ["review", "run", "--request", request_path],
+    env=reviewer("review"),
+  )
+  assert_eq(code, 0)
+  assert_eq(field(record, "request"), field(request, "digest"))
+  let record_path = save(dir, "review.json", record)
+  // The help button's size is a warning: open, the change is blocked.
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r1"),
+      "--record",
+      record_path,
+    ],
+  )
+  assert_eq((code, field(json, "reviewer")), (20, "done"))
+  assert_eq(field(json, "blocking"), [
+    "1 open warning(s): correct each, or record an explanation naming its key",
+  ])
+  // Explained, it passes; r1's truncation, gone in r2, is corrected.
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r1"),
+      "--record",
+      record_path,
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq((code, field(json, "status")), (0, "pass"))
+  guard field(json, "warnings") is Array([warning]) else { fail("no warning") }
+  assert_eq(field(warning, "resolution"), "explained")
+  assert_eq(field(json, "corrected"), ["truncated:SignIn/empty#forgot"])
+  // The reviewer's review item is carried, judged by the reviewer alone.
+  guard field(json, "review") is Array([item]) else { fail("no review item") }
+  assert_eq(field(item, "judged_by"), "reviewer")
+  assert_eq(field(item, "guidance"), ["AD-006"])
+  // A reviewer's warning blocks as any warning does.
+  let (_, warned) = tide(
+    exe,
+    ["review", "run", "--request", request_path],
+    env=reviewer("warning"),
+  )
+  let warned_path = save(dir, "warned.json", warned)
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r1"),
+      "--record",
+      warned_path,
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq((code, field(json, "status")), (20, "blocked"))
+}
+
+///|
+async test "the author cannot assert the review: an edited or stale or partial record blocks" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-forged")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let request_path = save(dir, "request.json", request)
+  let (_, record) = tide(
+    exe,
+    ["review", "run", "--request", request_path],
+    env=reviewer("review"),
+  )
+  let check = async fn(path : String) -> (Int32, Json) {
+    let (code, json) = tide(
+      exe,
+      [
+        "review",
+        "check",
+        ..change("r2", "r2", base="r1"),
+        "--record",
+        path,
+        "--explanations",
+        "\{fixtures}/explanations.json",
+      ],
+    )
+    (code, field(json, "reviewer"))
+  }
+  // The author drops the reviewer's finding from the record.
+  guard record is Object(r) && r.get("verdict") is Some(Object(v)) else {
+    fail("no verdict")
+  }
+  let edited = r.copy()
+  let v = v.copy()
+  v["findings"] = []
+  edited["verdict"] = Json::object(v)
+  assert_eq(
+    check(save(dir, "edited.json", Json::object(edited))),
+    (20, "altered"),
+  )
+  // A record of r1's request does not review r2.
+  let (_, old_request) = tide(exe, ["review", "request", ..change("r1", "r1")])
+  let (_, old) = tide(
+    exe,
+    ["review", "run", "--request", save(dir, "old-request.json", old_request)],
+    env=reviewer("review"),
+  )
+  assert_eq(check(save(dir, "old.json", old)), (20, "stale"))
+  // A reviewer that looked at one capture of four did not review the change.
+  let (_, partial) = tide(
+    exe,
+    ["review", "run", "--request", request_path],
+    env=reviewer("partial"),
+  )
+  assert_eq(check(save(dir, "partial.json", partial)), (20, "incomplete"))
+  // A request edited before the run, to narrow what the reviewer sees.
+  guard request is Object(q) else { fail("") }
+  let narrowed = q.copy()
+  narrowed["scope"] = []
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "run",
+      "--request",
+      save(dir, "narrowed.json", Json::object(narrowed)),
+    ],
+    env=reviewer("review"),
+  )
+  assert_eq((code, code_of(json)), (4, "bad_input"))
+}
+
+///|
+async test "an unavailable reviewer is refused and the change stays blocked" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-unavailable")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let request_path = save(dir, "request.json", request)
+  let none = { "TIDE_XCODE_REVIEWER": "" }
+  for env in [none, reviewer("fail"), reviewer("garbage"), reviewer("other")] {
+    let (code, json) = tide(
+      exe,
+      ["review", "run", "--request", request_path],
+      env~,
+    )
+    assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
+  }
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r1"),
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq((code, field(json, "reviewer")), (20, "missing"))
+}
+
+///|
+async test "light/dark, text size and localization: the fixtures pass, with no false positive" {
+  let exe = binary()
+  // Each variant of r2 is captured: light and dark, English and Chinese,
+  // the default and an accessibility size. Only the help button's size,
+  // explained, is found.
+  let (_, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2"),
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq(field(json, "errors"), [])
+  assert_eq(keys(field(json, "warnings")), ["target_size:SignIn/empty#help"])
+  // r1's long Chinese and English link is cut off at accessibility3.
+  let (_, json) = tide(exe, ["review", "check", ..change("r1", "r1")])
+  guard field(json, "warnings") is Array([w]) else { fail("no warning") }
+  assert_eq(field(w, "key"), "truncated:SignIn/empty#forgot")
+  assert_eq(field(w, "captures"), [
+    "SignIn/empty@iOS,390x844,light,en,accessibility3",
+  ])
+}

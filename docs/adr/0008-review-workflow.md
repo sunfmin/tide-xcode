@@ -1,0 +1,17 @@
+# 0008 · The tool records the independent review
+
+Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0003 and his brief of that day: “Make independent fresh AI review part of the change workflow … Prevent the author simply asserting independent review. Handle unavailable reviewers explicitly.”
+
+## Catalog and design system
+
+Build the catalog into the binary from `design/apple.jsonl` at each build, so `guidance` and `help design` answer offline from that one file. Refuse a line with a malformed or repeated ID, a link outside Apple's developer site, or an unknown kind, method or platform. Declare a project's tokens in one design system file, check it with `tokens check` and generate SwiftUI from it. A design system with an error blocks screen review and Swift generation.
+
+## Severity
+
+Deterministic rules on host captures decide Errors and Warnings. A reviewer's verdict contains only Warnings and Review items. An explanation can resolve a Warning, but never an Error. A Warning missing from the next revision's evidence counts as corrected. Review items carry the reviewer's evidence for the owner; the tool does not judge them.
+
+## Reviewer
+
+`review run` starts the program named by `TIDE_XCODE_REVIEWER` with only the request on stdin. It waits for that program, validates its verdict and writes the review record. No command accepts a verdict directly from the author. `review check` blocks a record that answers another request, was edited, leaves part of the scope unexamined or cites an unknown entry or capture. A missing, failed or unresponsive reviewer leaves the change blocked.
+
+The scope contains each capture added since the base evidence or whose digest changed. Request and record digests are FNV-1a values. They detect changed content but do not authenticate it. A record forged with a recomputed digest is indistinguishable without a signing key, which the project does not hold.
