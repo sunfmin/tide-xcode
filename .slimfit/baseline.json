@@ -235,6 +235,14 @@
       "reason": "the live push client: UNUserNotificationCenter authorization and APNs registration run only in a signed app; the fixture client stands in at the seam the tests assert"
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 1881.0,
+      "reason": "the rise is the code the built binary runs under the tests that spawn it (webdriver endpoint, inspect/approval, release rehearse, main): bought with tide-xcode#1..#28's end-to-end features, each span kept by name in kept_spans"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 1881,
