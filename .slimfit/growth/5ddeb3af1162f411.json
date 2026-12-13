@@ -1,0 +1,10 @@
+{
+  "tree": "c67febd88a9ee3af7ddef4ceaf2d3df6a96f673f+d1fba762150c532c",
+  "lines": 77,
+  "serves": "tide-xcode#54",
+  "considered": "reusing check's per-platform contrast loop for the advice (now one drawn_contrast helper both use); keeping text_styles' bold flag instead of a weight column; a search window around the failing color (removed: the least prominent passing text color is the same answer)",
+  "reviewer": "codex:01a270ae-9af8-7b62-9914-747be941fbcd:default",
+  "author": "claude-code:9f34ae7d-f5c0-5d5e-a5a9-c9726a901a50:opus",
+  "cut": "In templates/app/Sources/TideStarterApp/DesignTokens.swift and project/template.mbt, put all three system color declarations under one UIKit/AppKit conditional. In tokens/tokens.mbt, keep the existing bold flags and default omitted weights directly to semibold for headline and regular otherwise, then share the resolved contrast calculation between check and reaches. In tokens/tokens_test.mbt, reuse the color maps across the advice cases and update only the tokens that change.",
+  "answer": "Made all four: the Swift generator writes every system color in one #if canImport(UIKit)/#else block (starter regenerated); text_styles keeps its Bool and an omitted weight is semibold for the bold style, regular otherwise; drawn_contrast is shared by check and reaches; the advice test sets colors through one closure. What remains is the advice itself (reaches + system_fix) and the tests the issue's acceptance asks for."
+}

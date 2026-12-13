@@ -9,14 +9,14 @@ import XCTest
 final class DesignTokensTests: XCTestCase {
     /// Each color token resolves, in light and in dark, to what the design system names: its `#RRGGBB`, or the system color.
     func testEachColorIsWhatTheDesignSystemNames() {
-        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), [28, 28, 30, 255], "text.primary in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), [242, 242, 247, 255], "text.primary in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), [92, 92, 97, 255], "text.secondary in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), [174, 174, 178, 255], "text.secondary in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(Color(nsColor: .labelColor), .aqua), "text.primary in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), rgba(Color(nsColor: .labelColor), .darkAqua), "text.primary in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), rgba(Color(nsColor: .secondaryLabelColor), .aqua), "text.secondary in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), rgba(Color(nsColor: .secondaryLabelColor), .darkAqua), "text.secondary in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .aqua), [255, 255, 255, 255], "text.onAccent in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .darkAqua), [255, 255, 255, 255], "text.onAccent in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), [255, 255, 255, 255], "surface.base in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), [0, 0, 0, 255], "surface.base in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), rgba(Color(nsColor: .textBackgroundColor), .aqua), "surface.base in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), rgba(Color(nsColor: .textBackgroundColor), .darkAqua), "surface.base in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.accent, .aqua), [10, 95, 204, 255], "accent in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), [10, 95, 204, 255], "accent in dark")
     }

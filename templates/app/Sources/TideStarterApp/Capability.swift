@@ -72,7 +72,7 @@ public struct CapabilityScreen: View {
                     .semantic(item.id)
                 default:
                     Text(LocalizedStringKey(item.label), bundle: .module)
-                        .font(DesignTokens.Fonts.body)
+                        .font(item.role == "banner" ? DesignTokens.Fonts.button : DesignTokens.Fonts.body)
                         .foregroundStyle(item.role == "banner" ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
                         .semantic(item.id)
                 }

@@ -323,8 +323,7 @@ fn app_version(s : String) -> Bool {
 /// each its string catalog translates into.
 pub fn supported_locales() -> Array[String] {
   let found = ["en"]
-  guard parsed(template("Sources/\{template_name}App/Localizable.xcstrings"))
-    is Some(Object(o)) else {
+  guard parsed(template(strings_path(template_name))) is Some(Object(o)) else {
     return found
   }
   for ls in localizations(o) {
@@ -335,6 +334,40 @@ pub fn supported_locales() -> Array[String] {
     }
   }
   found
+}
+
+///|
+/// Whether `s` names a locale as Xcode's String Catalog does: a language of
+/// two or three lowercase letters, then a script (`Hans`) and a region
+/// (`BR`, `419`), either optional, joined by `-`.
+fn locale_identifier(s : String) -> Bool {
+  let parts = s.split("-").map(p => p.to_owned()).to_array()
+  let letters = (p : String, lower : Bool) => {
+    p
+    .iter()
+    .all(c => if lower { c >= 'a' && c <= 'z' } else { c >= 'A' && c <= 'Z' })
+  }
+  let language = parts[0]
+  guard (language.length() == 2 || language.length() == 3) &&
+    letters(language, true) &&
+    parts.length() <= 3 else {
+    return false
+  }
+  let mut i = 1
+  if i < parts.length() &&
+    parts[i].length() == 4 &&
+    parts[i].iter().take(1).all(c => c >= 'A' && c <= 'Z') &&
+    parts[i].iter().drop(1).all(c => c >= 'a' && c <= 'z') {
+    i += 1
+  }
+  if i < parts.length() &&
+    (
+      (parts[i].length() == 2 && letters(parts[i], false)) ||
+      (parts[i].length() == 3 && parts[i].iter().all(c => c >= '0' && c <= '9'))
+    ) {
+    i += 1
+  }
+  i == parts.length()
 }
 
 ///|
@@ -360,16 +393,15 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
       found.push("the platform `\{p.name()}` is named twice")
     }
   }
-  let supported = supported_locales()
   if self.locales.get(0) != Some("en") {
     found.push(
       "the locales do not start with `en`: the screens' source strings are English, the development locale",
     )
   }
   for i, l in self.locales {
-    if !supported.contains(l) {
+    if !locale_identifier(l) {
       found.push(
-        "the locale `\{l}` has no words in the template: it has \{supported.join(", ")}",
+        "the locale `\{l}` is no locale Xcode names: a language of two or three lowercase letters, then a script and a region if it needs them, joined by `-`, such as `ja`, `pt-BR` or `zh-Hans`",
       )
     } else if self.locales[:i].contains(l) {
       found.push("the locale `\{l}` is named twice")

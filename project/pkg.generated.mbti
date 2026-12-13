@@ -41,7 +41,7 @@ pub let evidence_dir : String
 
 pub fn evidence_variants(Manifest, @tokens.DesignSystem) -> Array[(Display, @hostwire.Variant)]
 
-pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
+pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String], own? : Map[String, String]) -> Array[File] raise DocumentError
 
 pub let fixtures : Array[String]
 
@@ -60,6 +60,8 @@ pub let listing_path : String
 pub let manifest_kind : String
 
 pub let manifest_path : String
+
+pub fn merged_paths(Manifest) -> Array[String]
 
 pub fn module_of(String) -> Module?
 
@@ -126,6 +128,8 @@ pub fn tracking_events(String) -> String raise DocumentError
 pub let tracking_plan_kind : String
 
 pub let tracking_plan_path : String
+
+pub fn untranslated(Manifest, Array[File]) -> Array[Untranslated]
 
 pub fn used_categories(Array[(String, String)]) -> Array[(String, String, String)]
 
@@ -271,6 +275,7 @@ pub impl @help.Table for Module
 pub(all) enum Ownership {
   Owned
   Seed
+  Merged
 }
 
 #derive(Eq, @debug.Debug)
@@ -336,6 +341,12 @@ pub(all) struct Target {
   edition : String
   bundle_id : String
   family : String?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Untranslated {
+  locale : String
+  strings : Int32
 }
 
 #derive(Eq, @debug.Debug)

@@ -258,7 +258,8 @@ test "system colors: `label` on `systemGroupedBackground` passes, and the Swift 
   let swift = @tokens.read(Json::object(system_colored())).swift()
   for
     line in [
-      "    #if canImport(UIKit)\n    public static let textPrimary = Color(uiColor: .label)\n    #else\n    public static let textPrimary = Color(nsColor: .labelColor)\n    #endif",
+      "    #if canImport(UIKit)\n    public static let textPrimary = Color(uiColor: .label)",
+      "    #else\n    public static let textPrimary = Color(nsColor: .labelColor)",
       "    public static let surfaceBase = Color(uiColor: .systemGroupedBackground)",
       "    public static let surfaceBase = Color(nsColor: .windowBackgroundColor)",
       "    public static let surfaceRow = adaptive(light: .secondarySystemGroupedBackground, dark: PlatformColor(rgb: 0x1C1C1E))",
@@ -354,5 +355,75 @@ test "the tokens' test is written from the system: each color in each appearance
       "        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .darkAqua), [28, 28, 30, 255], \"surface.row in dark\")",
     ] {
     assert_true(test_swift.contains(line + "\n"), msg=line)
+  }
+}
+
+///|
+/// The fix of the first finding of `s`, a contrast one.
+fn contrast_fix(s : Map[String, Json]) -> String raise {
+  let checked = @tokens.read(Json::object(s)).check()
+  assert_true(checked[0].key().has_prefix("token_contrast:"))
+  guard ToJson::to_json(checked[0]) is Object(o) &&
+    o.get("fix") is Some(String(fix)) else {
+    fail("no fix")
+  }
+  fix
+}
+
+///|
+test "system colors: a failing pair names the system color that passes for its text" {
+  // `secondaryLabel` on a row is 3.43:1 in light on iOS: body text needs
+  // `label`, and `secondaryLabel` passes only where 3:1 applies.
+  let s = system()
+  s["platforms"] = ["iOS", "macOS"]
+  let colors = (text : String, surface : String) => {
+    s["colors"] = {
+      "text.primary": { "light": text, "dark": text },
+      "surface.base": { "light": surface, "dark": surface },
+    }
+  }
+  colors("secondaryLabel", "secondarySystemGroupedBackground")
+  assert_eq(
+    contrast_fix(s),
+    "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform; `secondaryLabel` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`",
+  )
+  // Following the advice passes.
+  colors("label", "secondarySystemGroupedBackground")
+  assert_eq(found(s), [])
+  // `tertiaryLabel` falls short of 3:1 too: nothing is said of 3:1.
+  colors("tertiaryLabel", "systemBackground")
+  assert_eq(
+    contrast_fix(s),
+    "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform",
+  )
+  // For large text, `secondaryLabel` is the least prominent that passes.
+  s["contrast"] = [
+    {
+      "foreground": "text.primary",
+      "background": "surface.base",
+      "text": "title",
+    },
+  ]
+  assert_eq(
+    contrast_fix(s),
+    "set `text.primary` to `secondaryLabel` in light and dark, which reaches 3.00:1 on `surface.base` on every declared platform",
+  )
+}
+
+///|
+test "a text style token keeps the style's own weight unless it names one" {
+  let s = system()
+  s["typography"] = {
+    "body": { "style": "body" },
+    "heading": { "style": "headline" },
+    "plain": { "style": "headline", "weight": "regular" },
+  }
+  let swift = @tokens.read(Json::object(s)).swift()
+  for
+    line in [
+      "    public static let heading = Font.system(.headline, weight: .semibold)",
+      "    public static let plain = Font.system(.headline, weight: .regular)", "    public static let body = Font.system(.body, weight: .regular)",
+    ] {
+    assert_true(swift.contains(line + "\n"), msg=line)
   }
 }

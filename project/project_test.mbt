@@ -120,11 +120,152 @@ test "a seed is the project's once written: edited, it is kept" {
   let files = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(files, None, Map([]))
   let disk = written(files)
-  disk[@project.design_system_path] = @project.digest("{\"my\": \"tokens\"}")
-  disk["Sources/TodoApp/Localizable.xcstrings"] = @project.digest("{}")
+  let own = Map::from_array([
+    (@project.design_system_path, "{\"my\": \"tokens\"}"),
+    ("Sources/TodoApp/Localizable.xcstrings", "{}"),
+    ("design/plan.md", "# Mine\n"),
+  ])
+  for path, text in own {
+    disk[path] = @project.digest(text)
+  }
+  let files = @project.files(manifest(), system(), own~)
   let (steps, _) = @project.plan(files, Some(ledger), disk)
-  assert_eq(action(steps, @project.design_system_path), Some(Kept))
-  assert_eq(action(steps, "Sources/TodoApp/Localizable.xcstrings"), Some(Kept))
+  assert_eq(action(steps, @project.design_system_path), Some(Unchanged))
+  assert_eq(
+    action(steps, "Sources/TodoApp/Localizable.xcstrings"),
+    Some(Unchanged),
+  )
+  assert_eq(action(steps, "design/plan.md"), Some(Kept))
+}
+
+///|
+/// The project's file at `path` among `files`.
+fn content(files : Array[@project.File], path : String) -> String {
+  files.filter(f => f.path == path)[0].content
+}
+
+///|
+/// Each string of the catalog `text` and its localization in `locale`.
+fn localized(text : String, locale : String) -> Array[(String, Json?)] raise {
+  guard @json.parse(text) is Object(o) && o.get("strings") is Some(Object(s)) else {
+    fail("no strings")
+  }
+  s
+  .to_array()
+  .map(kv => {
+    guard kv.1 is Object(e) && e.get("localizations") is Some(Object(ls)) else {
+      return (kv.0, None)
+    }
+    (kv.0, ls.get(locale))
+  })
+}
+
+///|
+test "a locale the template has no words for is written in English, to translate" {
+  let m = @project.Manifest::{ ..manifest(), locales: ["en", "ja"], }
+  assert_eq(m.problems(), [])
+  let files = @project.files(m, system())
+  let catalog = content(files, "Sources/TodoApp/Localizable.xcstrings")
+  let strings = localized(catalog, "ja")
+  assert_true(strings.length() > 0)
+  for s in strings {
+    let (key, ja) = s
+    assert_eq(
+      ja,
+      Some({
+        "stringUnit": { "state": "needs_review", "value": Json::string(key) },
+      }),
+    )
+  }
+  assert_false(catalog.contains("zh-Hans"))
+  assert_eq(@project.untranslated(m, files), [
+    { locale: "ja", strings: strings.length(), },
+  ])
+  assert_eq(
+    @project.untranslated(manifest(), @project.files(manifest(), system())),
+    [],
+  )
+  let ds = @tokens.read(
+    @json.parse(content(files, @project.design_system_path)),
+  )
+  assert_eq(ds.locales(), ["en", "ja"])
+}
+
+///|
+test "a locale added to the manifest is added to the catalog and design system, every edit kept" {
+  let files = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(files, None, Map([]))
+  let path = "Sources/TodoApp/Localizable.xcstrings"
+  // The owner's edits: a translation changed, a string of their own, a
+  // name not to translate, a token.
+  let catalog = content(files, path)
+    .replace(old="\"添加\"", new="\"新增\"")
+    .replace(
+      old="\"strings\": {",
+      new="\"strings\" : {\"Water\": {\"localizations\": {\"zh-Hans\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"浇水\"}}}}, \"Fern\": {\"shouldTranslate\": false},",
+    )
+  let design = content(files, @project.design_system_path).replace_all(
+    old="#0A5FCC",
+    new="#0A4FCC",
+  )
+  let own = Map::from_array([
+    (path, catalog),
+    (@project.design_system_path, design),
+  ])
+  let disk = written(files)
+  for p, text in own {
+    disk[p] = @project.digest(text)
+  }
+  let m = @project.Manifest::{ ..manifest(), locales: ["en", "zh-Hans", "fr"], }
+  let next = @project.files(m, system(), own~)
+  let (steps, _) = @project.plan(next, Some(ledger), disk)
+  assert_eq(action(steps, path), Some(Update))
+  assert_eq(action(steps, @project.design_system_path), Some(Update))
+  let merged = content(next, path)
+  let zh = localized(merged, "zh-Hans")
+  let fr = localized(merged, "fr")
+  let value = (strings : Array[(String, Json?)], key : String) => {
+    strings.iter().find_first(s => s.0 == key).unwrap().1
+  }
+  assert_eq(
+    value(zh, "Add"),
+    Some({ "stringUnit": { "state": "translated", "value": "新增" } }),
+  )
+  assert_eq(
+    value(zh, "Water"),
+    Some({ "stringUnit": { "state": "translated", "value": "浇水" } }),
+  )
+  assert_eq(
+    value(fr, "Water"),
+    Some({ "stringUnit": { "state": "needs_review", "value": "Water" } }),
+  )
+  assert_eq(value(fr, "Fern"), None)
+  assert_eq(@project.untranslated(m, next), [
+    { locale: "fr", strings: fr.length() - 1, },
+  ])
+  let ds = content(next, @project.design_system_path)
+  assert_true(ds.contains("#0A4FCC") && !ds.contains("#0A5FCC"))
+  assert_eq(@tokens.read(@json.parse(ds)).locales(), ["en", "zh-Hans", "fr"])
+  // Written once, a second upgrade finds nothing to add.
+  let again = @project.files(
+    m,
+    system(),
+    own=Map::from_array([(path, merged), (@project.design_system_path, ds)]),
+  )
+  assert_eq(content(again, path), merged)
+  assert_eq(content(again, @project.design_system_path), ds)
+}
+
+///|
+test "a locale is any Xcode names, and nothing else" {
+  for l in ["ja", "fr", "pt-BR", "zh-Hans", "zh-Hant-TW", "es-419", "haw"] {
+    let m = @project.Manifest::{ ..manifest(), locales: ["en", l], }
+    assert_eq(m.problems(), [], msg=l)
+  }
+  for l in ["French", "en_US", "j", "pt-br", "zh-hans", "fr-", "a-b-c-d"] {
+    let m = @project.Manifest::{ ..manifest(), locales: ["en", l], }
+    assert_eq(m.problems().length(), 1, msg=l)
+  }
 }
 
 ///|
@@ -166,7 +307,7 @@ test "the manifest reads back as written, and a wrong one names each problem" {
     ..m,
     name: "9lives",
     bundle_id: "todo",
-    locales: ["zh-Hans", "fr"],
+    locales: ["zh-Hans", "French"],
     editions: ["Main", "main", "main"],
     app_version: "1.x",
     build: 0,
@@ -890,4 +1031,54 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     _ => true
   }
   assert_true(refused)
+}
+
+///|
+test "the starter's design system is the system's colors and passes its check on every platform combination" {
+  let all = [
+    @design.Platform::IOS,
+    @design.Platform::IPadOS,
+    @design.Platform::MacOS,
+  ]
+  for mask in 1..<8 {
+    let platforms : Array[@design.Platform] = []
+    for i, p in all {
+      if ((mask >> i) & 1) == 1 {
+        platforms.push(p)
+      }
+    }
+    let m = @project.Manifest::{
+      ..manifest(),
+      platforms: FixedArray::from_array(platforms),
+    }
+    let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
+    assert_eq(ds.check().map(f => f.key()), [], msg="\{mask}")
+  }
+  // Text and surfaces are the system's; the accent, the app's tint, and the
+  // text on it are the one fixed pair.
+  guard @json.parse(@project.template_text(@project.design_system_path))
+    is Object(o) &&
+    o.get("colors") is Some(Object(colors)) else {
+    fail("no colors")
+  }
+  let fixed = colors
+    .iter()
+    .filter(c => {
+      guard c.1 is Object(v) else { return true }
+      v
+      .values()
+      .any(value => value is String(s) && @tokens.Rgb::parse(s) is Some(_))
+    })
+    .map(c => c.0)
+    .collect()
+  assert_eq(fixed, ["text.onAccent", "accent"])
+  let swift = @project.template_text(
+    "Sources/TideStarterApp/DesignTokens.swift",
+  )
+  assert_true(swift.contains("Color(uiColor: .secondaryLabel)"))
+  assert_true(
+    swift.contains(
+      "    public static let button = Font.system(.headline, weight: .semibold)\n",
+    ),
+  )
 }
