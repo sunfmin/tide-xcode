@@ -226,7 +226,15 @@ says = "Every host verb runs the host tide-xcode builds from the runtime its bin
 source = "docs/adr/0012-replay-and-budget.md:7"
 check = [
     "test a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back",
-    "test ensure builds a digest once, stamps it, and removes every other digest",
+    "test ensure builds a digest once, stamps it, and removes a digest no process uses",
+]
+
+[[promise]]
+name = "host-cache-shared"
+says = "A build is removed only when no process holds its `.use` and its last use is a day or more ago: one tide-xcode never removes a host another runs, and the cache holds at most the digests used in the last day."
+source = "docs/adr/0019-host-in-tide-xcode.md:27"
+check = [
+    "test ensure leaves a digest another process holds, and removes it once unheld and unused past the bound",
 ]
 
 [[promise]]
