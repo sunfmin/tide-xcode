@@ -1,0 +1,10 @@
+{
+  "tree": "6de8b91f10a208e037cd5a69568a900d47521263+d1fba762150c532c",
+  "lines": 381,
+  "serves": "tide-xcode#52",
+  "considered": "Reusing IOSHost.running and Launched.instance (NSWorkspace's list, stale without a run loop: replaced, not added beside); the pid in the app's stdin fifo path as its owner in place of a claim file (fragile across scratch paths); an lsof check of the fifo's writer for unclaimed apps (left out); keeping reload's -10670 retry as the only identifier logic (it cannot tell a stale app from a live one). hostbuild/runtime.mbt is the generated copy of the Swift sources, so every Swift line counts twice.",
+  "reviewer": "codex:01a270b3-096e-7e32-99ad-9cb4f7a767d4:default",
+  "author": "claude-code:16811b99-23a8-54ea-95d3-5744c3f9fe80:opus",
+  "cut": "In runtime/Sources/TideHost/Claims.swift, use one optional slot for the first stale candidate and one claim write for both free and reclaimed identifiers, retain the signal sources directly in the static initializer, and share claim enumeration and decoding with runtime/Tests/TideHostTests/IOSHostTests.swift; in runtime/Sources/TideHost/IOSHost.swift, release the claim once in a single catch and rethrow only errors that cannot be retried; in service/evidence.mbt, select the console reason and login or unlock action, then build both findings from one shared message and fix; regenerate hostbuild/runtime.mbt from the Swift sources.",
+  "answer": "Made every cut: Claims.take keeps one optional slot and writes the claim once; endOnExit is the array of signal sources itself; Claims.all() enumerates and decodes claims for endAll and the host test; IOSHost.launch releases in one catch and rethrows all but -10670; console_session picks the reason and action, then builds one finding; hostbuild/runtime.mbt regenerated."
+}
