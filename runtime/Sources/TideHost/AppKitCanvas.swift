@@ -178,7 +178,6 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        // Glass, and its tint, came with macOS 26: before it there is none.
         if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
         var bitmap = drawn
         if opaque {
@@ -198,19 +197,14 @@ final class Canvas {
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// Fills each glass AppKit tints, a `.borderedProminent` toolbar
-    /// button's platter among them, with its tint, its content drawn over
-    /// it, as a focused window on screen draws it: the window server
-    /// composites the tint, and `cacheDisplay` leaves it out, the button
-    /// drawn as untinted as its neighbours.
+    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
+    /// button's) with its tint, its content over it, as a focused window
+    /// does: the window server composites the tint, `cacheDisplay` not.
     @available(macOS 26, *)
     private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        func tinted(_ view: NSView) -> [NSGlassEffectView] {
-            let glass = (view as? NSGlassEffectView).flatMap { $0.tintColor == nil || $0.isHiddenOrHasHiddenAncestor ? nil : $0 }
-            return (glass.map { [$0] } ?? []) + view.subviews.flatMap(tinted)
+        func glasses(_ view: NSView) -> [NSGlassEffectView] {
+            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
         }
-        let glasses = tinted(frame)
-        guard !glasses.isEmpty else { return }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
@@ -219,7 +213,7 @@ final class Canvas {
         func drawn(_ view: NSView, _ rect: NSRect) -> NSRect {
             view.convert(rect, to: frame).offsetBy(dx: -bounds.minX, dy: -bounds.minY)
         }
-        for glass in glasses {
+        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
             let shape = drawn(glass, glass.bounds)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
             glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
