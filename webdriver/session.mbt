@@ -25,16 +25,6 @@ pub(all) struct Offered {
 }
 
 ///|
-/// Whether a session bound to `target` may show this variant: one drawn for
-/// the target's device, or any for a session bound to none. An iPhone
-/// frame is never an iPad version, whatever runtime draws it.
-pub fn Offered::serves(self : Offered, target : @protocol.Target?) -> Bool {
-  guard target is Some(t) else { return true }
-  let mine = self.platform.target()
-  mine.platform == t.platform && mine.device_family == t.device_family
-}
-
-///|
 /// The catalog the host answered, its variants only those the profile can
 /// write.
 pub fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
@@ -46,12 +36,17 @@ pub fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
 }
 
 ///|
-/// The variants of the catalog a session bound to `target` may show.
+/// The variants of the catalog a session bound to `target` may show: those
+/// drawn for its device, whatever runtime draws them; all, bound to none.
 pub fn Catalog::offered(
   self : Catalog,
   target : @protocol.Target?,
 ) -> Array[Offered] {
-  self.variants.filter(o => o.serves(target))
+  guard target is Some(t) else { return self.variants }
+  self.variants.filter(o => {
+    let mine = o.platform.target()
+    mine.platform == t.platform && mine.device_family == t.device_family
+  })
 }
 
 ///|
@@ -708,20 +703,15 @@ pub fn Session::select(
   }
   let same = catalog.prototype == self.prototype
   let offered = catalog.offered(self.target)
-  let wanted = match (variant, offered) {
-    (Some(v), _) => v
-    (None, _) if same => self.variant
-    (None, [first, ..]) => first.variant
-    (None, []) =>
-      raise fail(
-        InvalidArgument,
-        "\{scenario} is offered in no variant for \{bound_to(self.target)}",
-        UnsupportedFeature,
-      )
+  let wanted = match variant {
+    Some(v) => v
+    None if same => self.variant
+    None => offered.get(0).unwrap_or(catalog.variants[0]).variant
   }
   guard offered.search_by(o => o.variant == wanted) is Some(found) else {
-    if catalog.variants.search_by(o => o.variant == wanted) is Some(other) {
-      raise mismatch(self.target, catalog.variants[other], offered)
+    if self.target is Some(t) &&
+      catalog.variants.search_by(o => o.variant == wanted) is Some(other) {
+      raise mismatch(t, catalog.variants[other].platform, wanted)
     }
     raise fail(
       InvalidArgument,
@@ -743,37 +733,16 @@ pub fn Session::select(
 }
 
 ///|
-/// How a session names its target: `ipados/ipad`, or `no target`.
-fn bound_to(target : @protocol.Target?) -> String {
-  match target {
-    Some(t) => "\{t.platform}/\{t.device_family}"
-    None => "no target"
-  }
-}
-
-///|
-/// A Select of `chosen`, drawn for another device than `target`'s:
-/// `invalid argument` (`target-mismatch`), naming the target, the device the
-/// variant is for and the variants the session may show.
+/// A Select of `wanted`, drawn for `platform`'s device, not `target`'s:
+/// `invalid argument` (`target-mismatch`), naming both.
 fn mismatch(
-  target : @protocol.Target?,
-  chosen : Offered,
-  offered : Array[Offered],
+  target : @protocol.Target,
+  platform : @design.Platform,
+  wanted : @protocol.Variant,
 ) -> WireError {
-  let name = (v : @protocol.Variant) => {
-    let appearance = match v.appearance {
-      Light => "light"
-      Dark => "dark"
-    }
-    "\{v.width}×\{v.height} \{appearance}"
-  }
-  let own = match offered {
-    [] => "none"
-    _ => offered.map(o => name(o.variant)).join(", ")
-  }
   fail(
     InvalidArgument,
-    "variant \{name(chosen.variant)} is drawn for \{@design.a(chosen.platform.device())}, and the session is bound to \{bound_to(target)}, whose variants here are \{own}: a frame drawn for one device is never a version of another's screen. Select one of those, or start a session bound to \{bound_to(Some(chosen.platform.target()))}",
+    "variant \{@json.to_json(wanted).stringify()} is drawn for \{@design.a(platform.device())}, and the session is bound to \{target.platform}/\{target.device_family}: a frame drawn for one device is never a version of another's screen. Select one of its own device's variants, or start a session bound to \{platform.target().platform}/\{platform.target().device_family}",
     TargetMismatch,
   )
 }

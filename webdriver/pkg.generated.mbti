@@ -148,7 +148,6 @@ pub(all) struct Offered {
   platform : @design.Platform
   variant : @protocol.Variant
 }
-pub fn Offered::serves(Self, @protocol.Target?) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Requested {
