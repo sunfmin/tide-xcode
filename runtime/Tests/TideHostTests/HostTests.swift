@@ -111,6 +111,16 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
     }
 
+    /// tide-xcode recomputes a project's revision to tell captures of its
+    /// sources as they are (ADR 0005): fixtures/revision/revision.txt is the
+    /// value both sides must give.
+    func testTheRevisionIsTheOneTideXcodeRecomputes() throws {
+        let fixture = HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/revision")
+        let expected = try String(contentsOf: fixture.appendingPathComponent("revision.txt"), encoding: .utf8)
+        XCTAssertEqual(try SceneHost.digest(fixture), expected.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     func testWhatTheHostCannotDoIsRefusedWithTheFix() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
         XCTAssertEqual(host.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error,

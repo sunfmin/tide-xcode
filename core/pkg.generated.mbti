@@ -41,7 +41,7 @@ pub(all) enum Answer {
   Recorded(@review.Record)
   Checked(@review.Outcome, blocked~ : Bool)
   Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, blocked~ : Bool)
-  Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
+  Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], integration~ : FixedArray[Integration])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran])
   Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
@@ -109,6 +109,14 @@ pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Integration {
+  flow : String
+  open : Bool
+  why : FixedArray[String]
+  review : FixedArray[ReviewSubject]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct NewOptions {
   name : String
   bundle_id : String
@@ -170,7 +178,7 @@ pub(all) enum Request {
   Tokens(verb~ : TokensVerb, system~ : String)
   Review(ReviewVerb)
   New(dir~ : String, options~ : NewOptions)
-  Inspect(dir~ : String)
+  Inspect(dir~ : String, verdicts~ : String?, captures~ : String?)
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String)
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
@@ -179,6 +187,18 @@ pub(all) enum Request {
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReviewSubject {
+  kind : String
+  project : String
+  screen : String
+  scenario : String
+  variant : String
+  flow : String
+  digest : String
+}
+pub impl @json.ToJson for ReviewSubject
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ReviewVerb {

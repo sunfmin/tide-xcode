@@ -1,0 +1,96 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/approval"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/project",
+}
+
+// Values
+pub fn decide(FixedArray[@project.Flow], Facts) -> Array[Decision]
+
+pub fn fingerprint(Bytes) -> String
+
+pub fn owner_key(String) -> Result[Bytes, String]
+
+pub fn recorded(@json.Json, Bytes?) -> Result[Recorded, String]
+
+pub fn revision(Bytes, Array[(String, Bytes)]) -> String
+
+pub fn script_path(@json.Json) -> String
+
+pub fn sha256_hex(Bytes) -> String
+
+pub fn verdicts(@json.Json) -> Result[Array[Verdict], String]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Decision {
+  flow : String
+  open : Bool
+  reasons : Array[String]
+  review : Array[Review]
+}
+
+pub(all) struct Facts {
+  project : String
+  unpinned : String
+  signed : Array[Int32]
+  shots : Result[Array[Shot], String]
+  ledger : Map[String, Result[Recorded, String]]
+  verdicts : Array[Verdict]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Recorded {
+  steps : String
+  script : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Review {
+  project : String
+  subject : Subject
+  digest : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Shot {
+  screen : String
+  scenario : String
+  variant : String
+  digest : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Subject {
+  Visual(screen~ : String, scenario~ : String, variant~ : String)
+  Flow(String)
+}
+
+#derive(@debug.Debug)
+pub struct Verdict {
+  id : Int32
+  statement : String
+  project : String
+  subject : Subject?
+  decision : String
+  digest : String
+  steps : String
+  script : String
+  previous : String
+  authenticator : Bytes
+  client : Bytes
+  signature : Bytes
+}
+pub fn Verdict::ceremony(Self) -> String
+pub fn Verdict::id(Self) -> Int32
+pub fn Verdict::message(Self) -> Bytes
+pub fn Verdict::signature(Self) -> Bytes
+
+// Type aliases
+
+// Traits

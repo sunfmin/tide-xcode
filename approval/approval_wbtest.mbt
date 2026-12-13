@@ -1,0 +1,461 @@
+///|
+/// A store's verdicts as Moonlight's `verdicts` answers them, built one by
+/// one: each statement names the one before it on its subject, unless the
+/// test says otherwise. The assertions carry a ceremony that holds; whether
+/// a signature verifies is the test's `signed`.
+priv struct Store {
+  rows : Array[Json]
+  last : Map[String, String]
+}
+
+///|
+fn Store::new() -> Store {
+  { rows: [], last: Map([]), }
+}
+
+///|
+fn subject_json(subject : Subject) -> Json {
+  match subject {
+    Visual(screen~, scenario~, variant~) =>
+      {
+        "kind": "visual",
+        "project": "TodoTide",
+        "screen": Json::string(screen),
+        "scenario": Json::string(scenario),
+        "variant": Json::string(variant),
+      }
+    Flow(flow) =>
+      { "kind": "flow", "project": "TodoTide", "flow": Json::string(flow) }
+  }
+}
+
+///|
+fn b64(bytes : Bytes) -> String {
+  @base64.encode(bytes)
+}
+
+///|
+/// Authenticator data for `localhost`, the owner present and verified.
+fn authenticator(flags~ : Int32 = 0x05) -> Bytes {
+  Bytes::from_array(
+    [
+      ..@crypto.sha256(@utf8.encode("localhost")).iter().collect(),
+      flags.to_byte(),
+      b'\x00',
+      b'\x00',
+      b'\x00',
+      b'\x01',
+    ],
+  )
+}
+
+///|
+fn client_data(
+  statement : String,
+  origin~ : String = "http://localhost:8123",
+) -> Bytes {
+  let challenge = @base64.encode(
+    Bytes::from_array(@crypto.sha256(@utf8.encode(statement)).iter().collect()),
+    padding=false,
+    url_safe=true,
+  )
+  let json : Json = {
+    "type": "webauthn.get",
+    "challenge": Json::string(challenge),
+    "origin": Json::string(origin),
+  }
+  @utf8.encode(json.stringify())
+}
+
+///|
+/// Adds a verdict on `subject`; `previous` stands for the chain's own.
+fn Store::add(
+  self : Store,
+  subject : Subject,
+  covers : Json,
+  decision~ : String = "approve",
+  previous? : String,
+  origin~ : String = "http://localhost:8123",
+) -> String {
+  let key = subject_json(subject).stringify()
+  let statement : Json = {
+    "moonlight": "verdict/1",
+    "decision": Json::string(decision),
+    "subject": subject_json(subject),
+    "covers": covers,
+    "source": "abc123",
+    "previous": Json::string(
+      previous.unwrap_or(self.last.get(key).unwrap_or("")),
+    ),
+  }
+  let text = statement.stringify()
+  self.rows.push({
+    "id": Json::number((self.rows.length() + 1).to_double()),
+    "subject": subject_json(subject),
+    "verified": true,
+    "current": true,
+    "evidence": {
+      "statement": Json::string(text),
+      "credential": "owner",
+      "authenticator": Json::string(b64(authenticator())),
+      "client": Json::string(b64(client_data(text, origin~))),
+      "signature": Json::string(b64(b"\x30\x00")),
+    },
+  })
+  self.last[key] = text_sha256(text)
+  text
+}
+
+///|
+/// Adds `row` again, as an agent replays an old statement and assertion.
+fn Store::replay(self : Store, index : Int32) -> Unit {
+  guard self.rows[index] is Object(o) else { abort("no row") }
+  let copy = Map::from_iter(o.iter())
+  copy["id"] = Json::number((self.rows.length() + 1).to_double())
+  self.rows.push(Json::object(copy))
+}
+
+///|
+fn Store::verdicts(self : Store) -> Array[Verdict] {
+  match
+    verdicts({ "owner": Json::null(), "verdicts": Json::array(self.rows) }) {
+    Ok(list) => list
+    Err(why) => abort(why)
+  }
+}
+
+///|
+let light : String = "iPhone-light-en"
+
+///|
+let dark : String = "iPhone-dark-en"
+
+///|
+fn shot(
+  screen : String,
+  scenario : String,
+  variant : String,
+  digest : String,
+) -> Shot {
+  { screen, scenario, variant, digest, }
+}
+
+///|
+fn image(digest : String) -> Json {
+  { "version": 1, "digest": Json::string(digest) }
+}
+
+///|
+let edit_flow : Recorded = { steps: "steps-1", script: "script-1", }
+
+///|
+fn steps(r : Recorded) -> Json {
+  { "steps": Json::string(r.steps), "script": Json::string(r.script) }
+}
+
+///|
+let core : FixedArray[@project.Flow] = [
+  {
+    id: "edit-item",
+    summary: "Edit an item and save it.",
+    scenarios: ["edit-item"],
+  },
+  {
+    id: "complete-item",
+    summary: "Complete an item.",
+    scenarios: ["complete-item"],
+  },
+]
+
+///|
+let shots : Array[Shot] = [
+  shot("Editor", "edit-item", light, "png-edit-light"),
+  shot("Editor", "edit-item", dark, "png-edit-dark"),
+  shot("List", "complete-item", light, "png-done-light"),
+]
+
+///|
+let complete_flow : Recorded = { steps: "steps-2", script: "script-2", }
+
+///|
+/// The owner's verdicts approving both core flows as they are.
+fn approved() -> Store {
+  let store = Store::new()
+  for s in shots {
+    store.add(
+      Visual(screen=s.screen, scenario=s.scenario, variant=s.variant),
+      image(s.digest),
+    )
+    |> ignore
+  }
+  store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
+  store.add(Flow("complete-item"), steps(complete_flow)) |> ignore
+  store
+}
+
+///|
+fn facts(
+  store : Store,
+  shots~ : Array[Shot] = shots,
+  edit~ : Recorded = edit_flow,
+  unsigned~ : Array[Int32] = [],
+  unpinned~ : String = "",
+) -> Facts {
+  let verdicts = store.verdicts()
+  {
+    project: "TodoTide",
+    unpinned,
+    signed: verdicts.map(v => v.id).filter(id => !unsigned.contains(id)),
+    shots: Ok(shots),
+    ledger: Map([("edit-item", Ok(edit)), ("complete-item", Ok(complete_flow))]),
+    verdicts,
+  }
+}
+
+///|
+fn open_flows(decisions : Array[Decision]) -> Array[String] {
+  decisions.filter(d => d.open).map(d => d.flow)
+}
+
+///|
+fn reasons(decisions : Array[Decision], flow : String) -> Array[String] {
+  decisions
+  .iter()
+  .filter(d => d.flow == flow)
+  .flat_map(d => d.reasons.iter())
+  .collect()
+}
+
+///|
+test "approval opens a core flow only when the owner's verified verdicts cover each of its captures and its recorded flow" {
+  let decisions = decide(core, facts(approved()))
+  assert_eq(open_flows(decisions), ["edit-item", "complete-item"])
+  assert_true(decisions.all(d => d.reasons.is_empty() && d.review.is_empty()))
+}
+
+///|
+test "approval keeps a core flow closed on missing evidence: no verdict, no capture, no recorded flow, each named" {
+  let store = approved()
+  // Only the complete-item flow's verdicts: edit-item has none.
+  let partial = Store::new()
+  partial.add(
+    Visual(screen="List", scenario="complete-item", variant=light),
+    image("png-done-light"),
+  )
+  |> ignore
+  partial.add(Flow("complete-item"), steps(complete_flow)) |> ignore
+  let decisions = decide(core, facts(partial))
+  assert_eq(open_flows(decisions), ["complete-item"])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: the owner has given no verdict on it",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: the owner has given no verdict on it",
+    "flow `edit-item`: the owner has given no verdict on it",
+  ])
+  assert_eq(decisions[0].review.length(), 3)
+  // No capture of its scenario, and no recorded flow.
+  let f = facts(store, shots=shots.filter(s => s.scenario != "edit-item"))
+  f.ledger.remove("edit-item")
+  let decisions = decide(core, f)
+  assert_eq(open_flows(decisions), ["complete-item"])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "scenario `edit-item` has no capture: run `tide-host captures` on the project",
+    "flow `edit-item` is not recorded: record qa/flows/edit-item/flow.json with trot-cli (`trot-cli explore --help`)",
+  ])
+  // Captures that are not of the sources as they are judge nothing.
+  let decisions = decide(core, {
+    ..facts(store),
+    shots: Err("the captures are of revision aaa, the sources of bbb"),
+  })
+  assert_eq(open_flows(decisions), [])
+}
+
+///|
+test "approval refuses stale evidence: a changed image reopens only its variant's visual approval" {
+  let changed = shots.map(s => {
+    if s.variant == dark {
+      { ..s, digest: "png-edit-dark-2", }
+    } else {
+      s
+    }
+  })
+  let decisions = decide(core, facts(approved(), shots=changed))
+  assert_eq(open_flows(decisions), ["complete-item"])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: its image changed since the owner approved it (#2)",
+  ])
+  assert_eq(decisions[0].review, [
+    {
+      project: "TodoTide",
+      subject: Visual(
+        screen="Editor",
+        scenario="edit-item",
+        variant="iPhone-dark-en",
+      ),
+      digest: Some("png-edit-dark-2"),
+    },
+  ])
+}
+
+///|
+test "approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved" {
+  let changed = { ..edit_flow, steps: "steps-1-save-discards", }
+  let decisions = decide(core, facts(approved(), edit=changed))
+  assert_eq(open_flows(decisions), ["complete-item"])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "flow `edit-item`: its route or intermediate states changed since the owner approved it (#4); an unchanged image approves no behavior",
+  ])
+  let changed = { ..edit_flow, script: "script-1-expects-other", }
+  assert_eq(
+    reasons(decide(core, facts(approved(), edit=changed)), "edit-item"),
+    [
+      "flow `edit-item`: its actions or expected outcome changed since the owner approved it (#4); an unchanged image approves no behavior",
+    ],
+  )
+}
+
+///|
+test "approval keeps decisions through an unrelated source change: new captures with the same images and flows stay open" {
+  // The sources changed elsewhere: captured again, every PNG the same.
+  let again = shots.map(s => { ..s, })
+  assert_eq(open_flows(decide(core, facts(approved(), shots=again))), [
+    "edit-item", "complete-item",
+  ])
+}
+
+///|
+test "approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned" {
+  let decisions = decide(core, facts(approved(), unsigned=[4]))
+  assert_eq(open_flows(decisions), ["complete-item"])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "flow `edit-item`: its latest verdict (#4) is not signed by the pinned owner key",
+  ])
+  // Signed somewhere else than Moonlight on localhost.
+  let store = approved()
+  store.add(Flow("edit-item"), steps(edit_flow), origin="https://example.com")
+  |> ignore
+  assert_eq(reasons(decide(core, facts(store)), "edit-item"), [
+    "flow `edit-item`: its latest verdict (#6) is no owner's: it was not made on Moonlight at http://localhost",
+  ])
+  let decisions = decide(
+    core,
+    facts(approved(), unpinned="no owner key is pinned"),
+  )
+  assert_eq(open_flows(decisions), [])
+  assert_eq(
+    reasons(decisions, "complete-item")[0],
+    "screen `List` in scenario `complete-item`, variant `iPhone-light-en`: its latest verdict (#3) cannot be verified: no owner key is pinned",
+  )
+}
+
+///|
+test "approval refuses a replayed verdict: an old approval copied after the owner reopened it counts for nothing" {
+  let store = approved()
+  store.add(Flow("edit-item"), steps(edit_flow), decision="reopen") |> ignore
+  assert_eq(reasons(decide(core, facts(store)), "edit-item"), [
+    "flow `edit-item`: the owner reopened it (#6)",
+  ])
+  store.replay(3)
+  assert_eq(reasons(decide(core, facts(store)), "edit-item"), [
+    "flow `edit-item`: its latest verdict (#7) does not follow the one before it: a replayed or reordered statement counts for nothing",
+  ])
+  // A statement naming another chain than its own.
+  let store = approved()
+  store.add(Flow("edit-item"), steps(edit_flow), previous="") |> ignore
+  assert_eq(open_flows(decide(core, facts(store))), ["complete-item"])
+}
+
+///|
+test "approval refuses insufficient evidence: a flow approved without each variant, or verdicts on another project" {
+  let store = Store::new()
+  store.add(
+    Visual(screen="Editor", scenario="edit-item", variant=light),
+    image("png-edit-light"),
+  )
+  |> ignore
+  store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
+  let decisions = decide(core, facts(store))
+  assert_eq(open_flows(decisions), [])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: the owner has given no verdict on it",
+  ])
+  let other = { ..facts(approved()), project: "OtherApp", }
+  assert_eq(open_flows(decide(core, other)), [])
+}
+
+///|
+test "approval reads Moonlight's verdicts answer and refuses one without statements" {
+  assert_true(verdicts({ "owner": Json::null() }) is Err(_))
+  assert_true(
+    verdicts({ "verdicts": [{ "id": 1, "verified": true, "current": true }] })
+    is Err(_),
+  )
+  // Moonlight's own `verified` is not read: an unparsable statement is no subject.
+  let list = verdicts({
+    "verdicts": [
+      {
+        "id": 1,
+        "verified": true,
+        "evidence": {
+          "statement": "not json",
+          "authenticator": "",
+          "client": "",
+          "signature": "",
+        },
+      },
+    ],
+  })
+  guard list is Ok([v]) else { fail("one verdict") }
+  assert_eq(v.subject, None)
+}
+
+///|
+test "approval reads a pinned owner key and recomputes the host's source revision" {
+  assert_true(owner_key("not a key") is Err(_))
+  let key = Bytes::from_array(
+    [..p256_prefix.to_array(), ..Array::make(65, b'\x04')],
+  )
+  guard owner_key(@base64.encode(key)) is Ok(read) else { fail("a key") }
+  assert_eq(read, key)
+  assert_eq(fingerprint(key).length(), 64)
+  // Ordered by path as Swift orders it, not by length.
+  let a = revision(b"m", [
+    ("/Sources/B.swift", b"b"),
+    ("/Sources/AA.swift", b"a"),
+  ])
+  let b = revision(b"m", [
+    ("/Sources/AA.swift", b"a"),
+    ("/Sources/B.swift", b"b"),
+  ])
+  assert_eq(a, b)
+  assert_eq(a.length(), 12)
+  assert_eq(
+    a,
+    sha256_hex(
+      @utf8.encode("/Package.swiftm/Sources/AA.swifta/Sources/B.swiftb"),
+    )[:12].to_owned(),
+  )
+}
+
+///|
+test "approval reads a trot-cli flow as Moonlight covers it" {
+  let definition : Json = {
+    "kind": "trot-cli.flow",
+    "version": 1,
+    "name": "edit-item",
+    "script": "e2e/edit-item.spec.ts",
+    "steps": [
+      { "name": "Open", "description": "", "screen": "List", "state": "seeded" },
+    ],
+  }
+  assert_eq(script_path(definition), "e2e/edit-item.spec.ts")
+  assert_eq(script_path({ "script": "../x" }), "")
+  guard recorded(definition, Some(b"spec")) is Ok(r) else { fail("a flow") }
+  assert_eq(r.script, sha256_hex(b"spec"))
+  assert_eq(
+    r.steps,
+    text_sha256(
+      "[{\"name\":\"Open\",\"description\":\"\",\"screen\":\"List\",\"state\":\"seeded\"}]",
+    ),
+  )
+  assert_true(recorded({ "kind": "other" }, None) is Err(_))
+}

@@ -32,8 +32,8 @@ pub(all) enum Request {
   Review(ReviewVerb)
   /// `tide-xcode new <dir>`: a new project, as its options declare it.
   New(dir~ : String, options~ : NewOptions)
-  /// `tide-xcode inspect <dir>`.
-  Inspect(dir~ : String)
+  /// `tide-xcode inspect <dir> [--verdicts <path>] [--captures <path>]`.
+  Inspect(dir~ : String, verdicts~ : String?, captures~ : String?)
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
@@ -371,12 +371,15 @@ pub(all) enum Answer {
     blocked~ : Bool,
   )
   /// `inspect`'s answer: the manifest, the skeleton that last wrote the
-  /// project, and the plan `upgrade` would carry out.
+  /// project, the plan `upgrade` would carry out, and each core flow's
+  /// integration.
   Inspected(
     manifest~ : @project.Manifest,
     skeleton~ : Int32?,
     steps~ : FixedArray[@project.Step],
     checks~ : FixedArray[String],
+    /// Each core flow's integration, as the approval package judged it.
+    integration~ : FixedArray[Integration],
   )
   /// `upgrade --rollback`'s answer: what was put back, removed, and kept
   /// because it was edited since.
@@ -654,4 +657,32 @@ pub fn Answer::rehearsed(
     locales=FixedArray::from_array(locales),
     blocked=blocking(gaps),
   )
+}
+
+///|
+/// A core flow's integration, as `inspect` answers it: open only on the
+/// owner's verified, current approval (ADR 0012).
+#derive(Eq, Debug)
+pub(all) struct Integration {
+  flow : String
+  open : Bool
+  /// Why it is closed, each naming its subject.
+  why : FixedArray[String]
+  /// The subjects the owner is to review before it opens.
+  review : FixedArray[ReviewSubject]
+}
+
+///|
+/// A subject to ask the owner about in Moonlight: a capture (`visual`, its
+/// screen, scenario, variant and PNG digest now, "" when unknown) or a
+/// recorded `flow`.
+#derive(Eq, Debug)
+pub(all) struct ReviewSubject {
+  kind : String
+  project : String
+  screen : String
+  scenario : String
+  variant : String
+  flow : String
+  digest : String
 }

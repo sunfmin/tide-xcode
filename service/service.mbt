@@ -74,7 +74,7 @@ async fn answer(
       }
     }
     New(dir~, options~) => create(dir, options)
-    Inspect(dir~) => inspect(dir)
+    Inspect(dir~, verdicts~, captures~) => inspect(dir, verdicts~, captures~)
     Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
       apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved))
     Upgrade(dir~, verb=Rollback) => rollback(dir)

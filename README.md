@@ -21,6 +21,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The generated project](docs/adr/0009-generated-project.md)
 - [Delivery](docs/adr/0010-delivery.md)
 - [The WebDriver endpoint](docs/adr/0011-webdriver-endpoint.md)
+- [The integration boundary](docs/adr/0012-integration-boundary.md)
 
 ## Native host
 

@@ -45,7 +45,13 @@ pub impl ToJson for Request with fn to_json(self) {
         "locales": ToJson::to_json(options.locales),
         "editions": ToJson::to_json(options.editions),
       }
-    Inspect(dir~) => { "command": "inspect", "dir": Json::string(dir) }
+    Inspect(dir~, verdicts~, captures~) =>
+      {
+        "command": "inspect",
+        "dir": Json::string(dir),
+        "verdicts": optional_json(verdicts),
+        "captures": optional_json(captures),
+      }
     Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
       {
         "command": "upgrade",
@@ -200,7 +206,12 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
           path~,
         ),
       })
-    ("inspect", _) => Inspect(dir=field(object, "dir", path))
+    ("inspect", _) =>
+      Inspect(
+        dir=field(object, "dir", path),
+        verdicts=optional_from(object.get("verdicts"), path),
+        captures=optional_from(object.get("captures"), path),
+      )
     ("upgrade", "apply") =>
       Upgrade(
         dir=field(object, "dir", path),
@@ -328,7 +339,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),
       }
-    Inspected(manifest~, skeleton~, steps~, checks~) =>
+    Inspected(manifest~, skeleton~, steps~, checks~, integration~) =>
       {
         "project": ToJson::to_json(manifest),
         "skeleton": {
@@ -341,8 +352,24 @@ pub impl ToJson for Answer with fn to_json(self) {
         "core_flows": Json::array(
           Array::from_fixed_array(manifest.core_flows).map(f => {
             guard ToJson::to_json(f) is Object(o) else { Json::null() }
-            o["integration"] = "closed"
-            o["why"] = Json::string(integration_closed)
+            match integration.iter().find_first(i => i.flow == f.id) {
+              Some(i) => {
+                o["integration"] = Json::string(
+                  if i.open {
+                    "open"
+                  } else {
+                    "closed"
+                  },
+                )
+                o["why"] = ToJson::to_json(i.why)
+                o["review"] = ToJson::to_json(i.review)
+              }
+              None => {
+                o["integration"] = "closed"
+                o["why"] = [Json::string(integration_closed)]
+                o["review"] = []
+              }
+            }
             Json::object(o)
           }),
         ),
@@ -375,8 +402,8 @@ pub impl ToJson for Answer with fn to_json(self) {
 }
 
 ///|
-/// Why a core flow's integration is closed: this build reads no approval.
-pub let integration_closed : String = "no verified owner approval of its screens and behavior (docs/adr/0005-approval.md): it stays on fixtures"
+/// Why a core flow's integration is closed when no verdicts were read.
+pub let integration_closed : String = "no owner verdicts read: pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with `tide-host captures`'s manifest.json (docs/adr/0005-approval.md); until then it stays on fixtures"
 
 ///|
 /// Where a project stands: `conflict` when a file is, `behind` when an
@@ -441,4 +468,28 @@ pub fn[T : @json.FromJson] optional_from(
     None | Some(Null) => None
     Some(json) => Some(@json.from_json(json, path~))
   }
+}
+
+///|
+/// The subject as Moonlight's `request` and the owner's review name it.
+pub impl ToJson for ReviewSubject with fn to_json(self) {
+  let json : Json = if self.kind == "flow" {
+    {
+      "kind": "flow",
+      "project": Json::string(self.project),
+      "flow": Json::string(self.flow),
+    }
+  } else {
+    {
+      "kind": Json::string(self.kind),
+      "project": Json::string(self.project),
+      "screen": Json::string(self.screen),
+      "scenario": Json::string(self.scenario),
+      "variant": Json::string(self.variant),
+    }
+  }
+  if self.digest != "" && json is Object(o) {
+    o["digest"] = Json::string(self.digest)
+  }
+  json
 }

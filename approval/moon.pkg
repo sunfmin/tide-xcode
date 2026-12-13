@@ -1,0 +1,11 @@
+// The owner's approval of a core flow, judged from what Moonlight's
+// `verdicts` answers and what the project is now: each verdict's statement,
+// its passkey ceremony and its chain read here, its signature checked by the
+// caller under the pinned owner key (ADR 0005). Pure: no I/O.
+import {
+  "tide-xcode/project",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitlang/x/crypto",
+}

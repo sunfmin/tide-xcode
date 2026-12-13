@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Neither can make a verdict, but both are seen only in Moonlight's history and git.",
+  "source": "docs/adr/0012-integration-boundary.md:19",
+  "why": "a stated limit of what tide-xcode cannot see, not a behavior it keeps"
+}

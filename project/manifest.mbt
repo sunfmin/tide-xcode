@@ -15,7 +15,7 @@ let template_name : String = "TideStarter"
 /// The fields a manifest holds, besides `kind` and `version`.
 let manifest_fields : Array[String] = [
   "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version",
-  "build", "core_flows", "team",
+  "build", "core_flows", "team", "owner_key",
 ]
 
 ///|
@@ -45,6 +45,10 @@ pub(all) struct Manifest {
   /// The owner's Apple Developer Team ID the targets sign with; none until
   /// the owner names it.
   team : String?
+  /// The public key of the owner's Moonlight passkey, base64 DER, pinned by
+  /// the owner: only verdicts it signs open a core flow's integration (ADR
+  /// 0005). None until the owner pins it.
+  owner_key : String?
 }
 
 ///|
@@ -81,6 +85,7 @@ pub fn Manifest::new(
     build: 1,
     core_flows: starter_flows(),
     team: None,
+    owner_key: None,
   }
 }
 
@@ -108,8 +113,13 @@ pub impl ToJson for Manifest with fn to_json(self) {
     "build": Json::number(self.build.to_double()),
     "core_flows": ToJson::to_json(self.core_flows),
   }
-  guard json is Object(o) && self.team is Some(team) else { return json }
-  o["team"] = Json::string(team)
+  guard json is Object(o) else { return json }
+  if self.team is Some(team) {
+    o["team"] = Json::string(team)
+  }
+  if self.owner_key is Some(key) {
+    o["owner_key"] = Json::string(key)
+  }
   json
 }
 
@@ -164,6 +174,7 @@ pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
       }),
     ),
     team: o.string_or_none("team"),
+    owner_key: o.string_or_none("owner_key"),
   }
 }
 
