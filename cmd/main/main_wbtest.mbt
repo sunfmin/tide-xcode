@@ -44,19 +44,34 @@ async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
 }
 
 ///|
-async test "doctor answers its findings, exit 0" {
-  let (code, out) = tide(binary(), ["doctor"], env=reviewer("review"))
+/// `doctor`'s findings but those of this Mac's console session, which
+/// its lock decides, tested apart.
+async fn doctor(exe : String, env : Map[String, String]) -> Json {
+  let (code, out) = tide(exe, ["doctor"], env~)
   assert_eq(code, 0)
-  assert_eq(out, { "findings": [] })
+  guard field(out, "findings") is Array(findings) else {
+    fail("no findings: \{out.stringify()}")
+  }
+  let console = ["this Mac's session is locked", "this user has no session"]
+  Json::array(
+    findings.filter(f => {
+      !(field(f, "finding") is String(said) &&
+      console.iter().any(c => said.has_prefix(c)))
+    }),
+  )
+}
+
+///|
+async test "doctor answers its findings, exit 0" {
+  assert_eq(doctor(binary(), reviewer("review")), [])
 }
 
 ///|
 async test "doctor names a reviewer missing or one it cannot start, with the fix" {
   let exe = binary()
   let finding = (env : Map[String, String]) => {
-    let (code, out) = tide(exe, ["doctor"], env~)
-    assert_eq(code, 0)
-    guard field(out, "findings") is Array([only]) &&
+    let out = doctor(exe, env)
+    guard out is Array([only]) &&
       field(only, "finding") is String(finding) &&
       field(only, "fix") is String(fix) else {
       fail("not one finding: \{out.stringify()}")

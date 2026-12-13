@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "An iOS app launched on a locked session, or with no session of this user on the console, never gets a scene.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:13",
+  "why": "what iOS on the Mac does: the reason for the refusal, registered as its own promise"
+}

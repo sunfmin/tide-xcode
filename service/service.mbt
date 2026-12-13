@@ -49,7 +49,8 @@ async fn answer(
               fix: "correct design/apple.jsonl and build again",
             }
           }) +
-          reviewer_findings(),
+          reviewer_findings() +
+          console_findings(),
         ),
       )
     Guidance(platform~, kind~, how~, group~, topic~, ids~) => {

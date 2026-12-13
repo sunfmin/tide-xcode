@@ -605,3 +605,35 @@ check = [
     "test every hostwire.Command has its fixture, and each reads back as the host wrote it",
     "test the host's reply, catalog and files read back as the host wrote them",
 ]
+
+[[promise]]
+name = "ios-app-ends-with-its-run"
+says = "tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold."
+source = "docs/adr/0022-ios-host-lifecycle.md:7"
+why = "a signal reaches one process at a known point of its run; the host test sends it mid-capture to the real binary, and nothing else runs at once"
+check = [
+    "test ClaimsTests/testEndingAllEndsOnlyThisProcesssAppsAndGivesUpTheirIdentifiers",
+    "test IOSHostTests/testARunEndedByTERMMidCaptureLeavesNoAppBehind",
+    "test IOSHostTests/testClosingEndsTheAppAndLeavesNothingBehind",
+]
+
+[[promise]]
+name = "stale-identifier-taken-back"
+says = "When no identifier is free, one whose owner is gone is taken back and its app ended; one a live owner holds never is, and the refusal names each owner."
+source = "docs/adr/0022-ios-host-lifecycle.md:9"
+check = [
+    "test ClaimsTests/testAFreeIdentifierIsTakenBeforeAStaleOneAndALiveOwnersNever",
+    "test ClaimsTests/testAnIdentifierWhoseOwnerIsGoneIsTakenBackEndingItsApp",
+    "test ClaimsTests/testEveryIdentifierHeldByALiveOwnerIsRefusedNamingEach",
+    "test IOSHostTests/testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext",
+]
+
+[[promise]]
+name = "unseen-session-refused-at-once"
+says = "tide-host refuses at once there, naming the lock and the fix, and `doctor` names it."
+source = "docs/adr/0022-ios-host-lifecycle.md:13"
+why = "a check made before the launch, of what ioreg says then; nothing runs at once or out of order"
+check = [
+    "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
+    "test doctor names a locked session or none of this user on the console, with the fix",
+]

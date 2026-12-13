@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:7"
+}
