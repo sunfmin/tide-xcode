@@ -1,4 +1,4 @@
-# 0018 · The hosts live in tide-xcode, the project carries TideScene
+# 0019 · The hosts live in tide-xcode, the project carries TideScene
 
 Accepted 2026-12-13. Claude, for Felix, by an arena of two designs that converged. It amends [ADR 0009](0009-generated-project.md) and, once built, [ADR 0012](0012-replay-and-budget.md)'s "The project carries its host".
 
