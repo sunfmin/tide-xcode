@@ -103,7 +103,7 @@ pub fn merged_paths(m : Manifest) -> Array[String] {
 ///|
 /// The string catalog's path in the project named `name`.
 fn strings_path(name : String) -> String {
-  "Sources/\{name}App/Localizable.xcstrings"
+  "\{app_sources(name)}/Localizable.xcstrings"
 }
 
 ///|
@@ -218,15 +218,7 @@ pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
     }
     let mut n = 0
     for s in strings {
-      let e = s.1
-      // A string with plural or device variations keeps its states in
-      // them: it counts as translated once the locale has it.
-      let translated = e.get("localizations") is Some(Object(ls)) &&
-        ls.get(locale) is Some(Object(l)) &&
-        !(l.get("stringUnit") is Some(Object(u)) &&
-        u.get("state") is Some(String(state)) &&
-        state != "translated")
-      if !translated {
+      if state_in(s.1, locale) != "translated" {
         n += 1
       }
     }

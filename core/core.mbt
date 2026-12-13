@@ -465,7 +465,7 @@ pub(all) enum Answer {
     kept~ : FixedArray[String],
   )
   /// `check`'s answer: each check run, in order, all passed.
-  Built(steps~ : FixedArray[Ran])
+  Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString])
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, and each host run.

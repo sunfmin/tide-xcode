@@ -988,7 +988,12 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
   ])
   let mac = manifest("macOS", [capture("mac-light-en-large", "macOS")])
-  let json = @project.evidence("r1", [ios, mac], variants)
+  // `Items` has no Chinese yet: its text is lacked in zh-Hans alone.
+  let strings = @project.Strings::new(
+    catalog=Some("{\"sourceLanguage\": \"en\", \"strings\": {\"Items\": {}}}"),
+    sources=[],
+  )
+  let json = @project.evidence("r1", [ios, mac], variants, strings~)
   let e = @review.Evidence::read(json, "the evidence")
   assert_eq(e.revision(), "r1")
   assert_eq(e.historical(), [])
@@ -1002,7 +1007,14 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     "navigation-bar", "navigation-title", "add", "container",
   ])
   assert_eq(read[0].role, "toolbar")
-  assert_eq((read[1].heading, read[1].text), (true, Some("Items")))
+  assert_eq(
+    (read[1].heading, read[1].text, read[1].localized),
+    (true, Some("Items"), false),
+  )
+  assert_true(
+    e.captures()[1].elements[1].localized,
+    msg="English is the source",
+  )
   assert_eq(
     (read[2].prominent, read[2].enabled, read[2].y, read[2].height),
     (true, false, Some(100.0), Some(44.0)),
@@ -1013,7 +1025,8 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     elements: None,
   }
   let unread = try {
-    @project.evidence("r1", [manifest("iOS", [bare])], variants) |> ignore
+    @project.evidence("r1", [manifest("iOS", [bare])], variants, strings~)
+    |> ignore
     false
   } catch {
     _ => true
@@ -1024,6 +1037,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
       "r1",
       [manifest("iOS", [capture("iphone-light", "iOS")])],
       variants,
+      strings~,
     )
     |> ignore
     false
@@ -1031,6 +1045,84 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     _ => true
   }
   assert_true(refused)
+}
+
+///|
+test "evidence: a German Mac capture of a title the catalog has only in English is a `localized` error" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "de"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  let title : @hostwire.Element = {
+    id: "navigation-title",
+    role: "text",
+    label: Some("New Item"),
+    text: Some("New Item"),
+    frame: [400, 8, 80, 16],
+    enabled: true,
+    prominent: false,
+    heading: true,
+    background: None,
+  }
+  let captures = ["mac-light-en-large", "mac-light-de-large"].map(variant => {
+    let c : @hostwire.Capture = {
+      path: "/tmp/\{variant}.png",
+      sha256: variant,
+      width: 2880,
+      height: 1800,
+      scale: 2,
+      session: variant,
+      scenario: "add-form",
+      screen: "add",
+      variant,
+      platform: "Mac",
+      host: "macOS",
+      presentation: { focus: None, scroll: None, },
+      revision: "r1",
+      semantics: [],
+      elements: Some([title]),
+      approximations: [],
+      runtime: None,
+    }
+    c
+  })
+  let manifest : @hostwire.CapturesManifest = {
+    host_build: None,
+    prototype: "Pantry",
+    revision: "r1",
+    host: "macOS",
+    captures,
+    uncovered: [],
+    failing: {},
+  }
+  let strings = @project.Strings::new(
+    catalog=Some(
+      "{\"sourceLanguage\": \"en\", \"strings\": {\"New Item\": {}}}",
+    ),
+    sources=[
+      (
+        "Sources/PantryApp/Screens.swift", "        .navigationTitle(Text(\"New Item\", bundle: .module))",
+      ),
+    ],
+  )
+  let e = @review.Evidence::read(
+    @project.evidence("r1", [manifest], variants, strings~),
+    "the evidence",
+  )
+  let found = @review.run(e.captures(), e.captures().map(c => c.id()), system)
+  assert_eq(
+    found.map(f => f.finding().key()).filter(k => k.has_prefix("localized")),
+    ["localized:add/add-form#navigation-title"],
+  )
+  assert_eq(
+    found
+    .filter(f => f.finding().key().has_prefix("localized"))
+    .map(f => f.captures()),
+    [["add/add-form@macOS,1440x900,light,de,large"]],
+  )
 }
 
 ///|

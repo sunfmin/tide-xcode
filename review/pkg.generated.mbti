@@ -114,6 +114,7 @@ pub(all) struct DrawnElement {
   role : String
   label : String?
   text : String?
+  localized : Bool
   frame : Array[Double]
   enabled : Bool
   prominent : Bool

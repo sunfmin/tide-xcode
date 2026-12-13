@@ -303,13 +303,16 @@ pub impl ToJson for Capture with fn to_json(self) {
 
 ///|
 /// One element as a host read it, for `drawn`: `Element`'s fields the host
-/// fills, its frame `[x, y, width, height]` in the window's points.
+/// fills, its frame `[x, y, width, height]` in the window's points, and
+/// whether its text is in the capture's locale, as the project's strings
+/// tell.
 #derive(Eq, Debug)
 pub(all) struct DrawnElement {
   id : String
   role : String
   label : String?
   text : String?
+  localized : Bool
   frame : Array[Double]
   enabled : Bool
   prominent : Bool
@@ -319,7 +322,7 @@ pub(all) struct DrawnElement {
 
 ///|
 /// The element as the evidence writes it; what the host left out is left
-/// out.
+/// out, and `localized` but when it is `false`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -338,6 +341,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
     if pair.1 is Some(v) {
       o[pair.0] = Json::string(v)
     }
+  }
+  if !self.localized {
+    o["localized"] = Json::boolean(false)
   }
   Json::object(o)
 }
