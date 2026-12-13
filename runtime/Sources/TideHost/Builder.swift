@@ -45,13 +45,15 @@ extension Builder {
     nonisolated(unsafe) private static var binPaths: [[String]: URL] = [:]
 
     /// Where SwiftPM puts the package's products: asked once per package
-    /// and arguments, as it differs between SwiftPM's build systems.
+    /// and arguments, as it differs between SwiftPM's build systems. Read
+    /// from its stdout alone: while another process builds in the same
+    /// scratch path, SwiftPM waits for it, saying so on stderr.
     func binPath() throws -> URL {
         let key = [package.path] + arguments
         if let known = Builder.binPaths[key] { return known }
-        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments)
+        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true)
         guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
-            throw HostError.build("`swift build --show-bin-path` failed: \(asked.output)")
+            throw HostError.build("`swift build --show-bin-path` failed: \(asked.errors)\(asked.output)")
         }
         let path = URL(fileURLWithPath: String(line))
         Builder.binPaths[key] = path

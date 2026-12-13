@@ -78,7 +78,7 @@ async fn webdriver(
           @core.Answer::refuse(
             NoHost,
             "\{options.tide_host} serve did not start: \{host_failure(e)}",
-            "build it with `swift build --package-path runtime` and pass its path as `--tide-host`; check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`)",
+            "check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`); without `--tide-host`, tide-xcode builds the host itself (ADR 0019)",
           ),
         )
         return
