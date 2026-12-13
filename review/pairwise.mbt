@@ -86,13 +86,14 @@ pub fn settle(new_first : Side, approved_first : Side) -> Taste {
 
 ///|
 /// One comparison asked of the reviewer: a changed capture and its
-/// approved one, in one order, sealed by a digest.
+/// approved one, in one order, sealed by a digest; `text` is its JSON as the
+/// reviewer reads it.
 #derive(Eq, Debug)
 pub struct Comparison {
   capture : String
   order : Order
   digest : String
-  body : Map[String, Json]
+  text : String
 }
 
 ///|
@@ -102,10 +103,9 @@ pub fn Comparison::digest(self : Comparison) -> String {
 }
 
 ///|
-pub impl ToJson for Comparison with fn to_json(self) {
-  let body = self.body.copy()
-  body["digest"] = Json::string(self.digest)
-  Json::object(body)
+/// The comparison's JSON, its digest last, as the reviewer reads it.
+pub fn Comparison::text(self : Comparison) -> String {
+  self.text
 }
 
 ///|
@@ -152,11 +152,13 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
         "second": second,
         "critiques": critiques,
       }
+      let sealed_by = digest(Json::object(body).stringify())
+      body["digest"] = Json::string(sealed_by)
       asked.push({
         capture,
         order,
-        digest: digest(Json::object(body).stringify()),
-        body,
+        digest: sealed_by,
+        text: Json::object(body).stringify(),
       })
     }
   }

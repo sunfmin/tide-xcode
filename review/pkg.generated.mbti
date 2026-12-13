@@ -81,10 +81,10 @@ pub struct Comparison {
   capture : String
   order : Order
   digest : String
-  body : Map[String, @json.Json]
+  text : String
 }
 pub fn Comparison::digest(Self) -> String
-pub impl @json.ToJson for Comparison
+pub fn Comparison::text(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub struct Critique {
@@ -193,6 +193,13 @@ pub fn Preference::read(@json.Json, Comparison) -> Self raise @input.InputError
 pub impl @json.ToJson for Preference
 
 #derive(Eq, @debug.Debug)
+pub struct Recalled {
+  capture : String
+  critiques : FixedArray[Critique]
+}
+pub impl @json.ToJson for Recalled
+
+#derive(Eq, @debug.Debug)
 pub struct Record {
   request : String
   revision : String
@@ -222,7 +229,7 @@ pub struct Request {
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
   approved : FixedArray[Capture]
-  critiques : @json.Json
+  critiques : FixedArray[Recalled]
   recurring : FixedArray[Recurring]
 }
 pub fn Request::comparisons(Self) -> Array[Comparison]

@@ -106,7 +106,7 @@ pub struct Request {
   /// The base's capture of each changed id: what taste is compared with.
   approved : FixedArray[Capture]
   /// The owner's critiques recalled for each capture of scope.
-  critiques : Json
+  critiques : FixedArray[Recalled]
   /// The owner's reasons said more than once.
   recurring : FixedArray[Recurring]
 }
@@ -165,7 +165,7 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "guidance": ToJson::to_json(self.guidance),
     "rubric": rubric(self.guidance),
     "approved": ToJson::to_json(self.approved),
-    "critiques": self.critiques,
+    "critiques": ToJson::to_json(self.critiques),
     "recurring": ToJson::to_json(self.recurring),
   }
 }
@@ -256,7 +256,7 @@ pub fn request(
         None => []
       },
     ),
-    critiques: recalled(captures, critiques),
+    critiques: FixedArray::from_array(recalled(captures, critiques)),
     recurring: FixedArray::from_array(recurring(critiques)),
   }
   { ..r, digest: digest(Json::object(r.body()).stringify()), }

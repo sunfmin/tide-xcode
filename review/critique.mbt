@@ -132,22 +132,35 @@ fn recall(capture : Capture, critiques : Array[Critique]) -> Array[Critique] {
 }
 
 ///|
+/// The critiques recalled for one capture of scope.
+#derive(Eq, Debug)
+pub struct Recalled {
+  capture : String
+  critiques : FixedArray[Critique]
+}
+
+///|
+pub impl ToJson for Recalled with fn to_json(self) {
+  {
+    "capture": Json::string(self.capture),
+    "critiques": ToJson::to_json(self.critiques),
+  }
+}
+
+///|
 /// The critiques recalled for each capture of `captures` that recalls any.
-fn recalled(captures : Array[Capture], critiques : Array[Critique]) -> Json {
+fn recalled(
+  captures : Array[Capture],
+  critiques : Array[Critique],
+) -> Array[Recalled] {
   let out = []
   for c in captures {
     let found = recall(c, critiques)
     if !found.is_empty() {
-      out.push(
-        (
-          {
-            "capture": Json::string(c.id()),
-            "critiques": ToJson::to_json(found),
-          } : Json),
-      )
+      out.push({ capture: c.id(), critiques: FixedArray::from_array(found), })
     }
   }
-  Json::array(out)
+  out
 }
 
 ///|

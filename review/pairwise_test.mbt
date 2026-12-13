@@ -9,7 +9,7 @@ fn prefer(
   r
   .comparisons()
   .map(c => {
-    guard ToJson::to_json(c) is Object(o) &&
+    guard @input.parse(c.text(), "the comparison") is Object(o) &&
       o.get("order") is Some(String(order)) else {
       fail("no order")
     }
@@ -70,8 +70,8 @@ test "each changed capture is compared with its approved one in both orders, eac
   let asked = r.comparisons()
   // Four changed variants, two orders each.
   assert_eq(asked.length(), 8)
-  guard ToJson::to_json(asked[0]) is Object(first) &&
-    ToJson::to_json(asked[1]) is Object(second) else {
+  guard @input.parse(asked[0].text(), "the comparison") is Object(first) &&
+    @input.parse(asked[1].text(), "the comparison") is Object(second) else {
     fail("not objects")
   }
   assert_eq(first.get("kind"), Some("tide-xcode.comparison"))
@@ -234,7 +234,7 @@ test "a kept owner critique is recalled for a similar capture and is in the revi
   // Each of the four variants recalls it.
   assert_eq(recalled.length(), 4)
   // The pairwise judge is given it too.
-  let compared = ToJson::to_json(r.comparisons()[0]).stringify()
+  let compared = r.comparisons()[0].text()
   assert_true(compared.contains("Add button floating"), msg=compared)
   // Without the critique, the request is another.
   assert_true(

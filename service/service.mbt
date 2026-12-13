@@ -310,7 +310,7 @@ async fn run_reviewer(path : String) -> @review.Record {
   }
   let preferences = []
   for asked in @review.comparisons(request) {
-    let out = ask(reviewer, ToJson::to_json(asked).stringify())
+    let out = ask(reviewer, asked.text())
     preferences.push(
       @review.Preference::read(@input.parse(out, "the preference"), asked) catch {
         e =>
