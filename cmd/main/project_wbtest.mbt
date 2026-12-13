@@ -459,6 +459,7 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains("_build") ||
     path.contains(".build") ||
     path.contains(".git") ||
+    path.contains(".slimfit") ||
     path.contains("node_modules")
   }
   // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
