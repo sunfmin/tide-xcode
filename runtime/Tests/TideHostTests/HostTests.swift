@@ -433,6 +433,9 @@ final class HostTests: XCTestCase {
         assertTasteFields(failure: failure, list: list, detail: elements("detail"))
         let toolbar = failure.first { $0.id == "toolbar" }
         XCTAssertEqual(toolbar.map { [$0.frame[0], $0.frame[1], $0.frame[2]] }, [0, 0, 1024], "the window's toolbar, across its top: \(failure)")
+        let title = failure.first { $0.id == "navigation-title" }
+        XCTAssertEqual(title.map { [$0.text, $0.role] }, [Optional("Tasks"), Optional("text")],
+                       "the window's title, as the drawn text the `localized` rule reads: \(failure)")
         let settings = failure.first { $0.role == "button" && $0.label == "Settings" }
         if let settings, let toolbar {
             XCTAssertTrue(settings.frame[1] >= toolbar.frame[1] && settings.frame[1] + settings.frame[3] <= toolbar.frame[1] + toolbar.frame[3],

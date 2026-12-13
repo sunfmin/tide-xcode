@@ -141,6 +141,33 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
 }
 
 ///|
+/// The project's localizable strings: its string catalog, and every Swift
+/// file under the app's own sources, each by its path in the project.
+async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
+  let sources = []
+  async fn walk(path : String) -> Unit {
+    let names = @fs.readdir(at(dir, path))
+    names.sort()
+    for name in names {
+      let child = "\{path}/\{name}"
+      if @fs.kind(at(dir, child)) == Directory {
+        walk(child)
+      } else if name.has_suffix(".swift") &&
+        existing(at(dir, child)) is Some(text) {
+        sources.push((child, text))
+      }
+    }
+  }
+  if @fs.exists(at(dir, @project.strings_dir(m))) {
+    walk(@project.strings_dir(m))
+  }
+  @project.Strings::new(
+    catalog=existing(at(dir, @project.strings_catalog(m))),
+    sources~,
+  )
+}
+
+///|
 /// `inspect`: where the project stands, and each core flow's integration,
 /// changing nothing.
 async fn inspect(
