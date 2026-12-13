@@ -1,0 +1,42 @@
+{
+  "tree": "b4b377b77ef6fea4d42f40d14ce8ff3d4f20b204+d15d51d488c56cac",
+  "picker": "codex:01a26f0a-cec5-7b13-b8be-77dba080b462:default",
+  "author": "claude-code:8c5102e9-5d0c-59e8-9f92-3486b84ba407:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "approval/approval.mbt:307:10: replace uncovered.iter().any(k => k.variant == u.variant) with false in combine [m-75c03b20963afa93]",
+        "why": "The merge tests leave distinct variants uncovered, so they may miss duplicate gaps when both manifests list the same unresolved variant.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/project.mbt:333:12: replace h.1.length() > n with true in apply [m-b5b02b306f103208]",
+        "why": "Returning the last host's scenario count instead of the maximum only shows when an earlier host replays more scenarios.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/project.mbt:446:8: replace hosts.length() == 1 with true in measure [m-96e9eac8a3a4f6d2]",
+        "why": "Single-host measurements still return the expected shape, so only a successful multi-host run can expose the missing host-keyed reports.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/release.mbt:212:10: replace o.get(\"uncovered\") is Some(Array([_, ..])) with false in screenshots [m-b9aea7bf98a03ed8]",
+        "why": "The release tests cover an unsigned host and an unknown scenario, leaving a successful host reply that refuses a planned shot unchecked.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/IOSHost.swift:234:37: replace + with - in IOSHost.assemble",
+        "why": "The iOS tests assert capture and replay results, which can stay correct while the reported build duration subtracts the app build time.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 526
+}

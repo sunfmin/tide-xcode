@@ -1291,12 +1291,14 @@ let template_files : Array[(String, String)] = [
       #|    /// capture is bound to, the same for the same sources wherever built.
       #|    public static func digest(_ package: URL) throws -> String {
       #|        var hash = SHA256()
-      #|        let files = (FileManager.default.enumerator(at: package.appendingPathComponent("Sources"), includingPropertiesForKeys: nil)?
-      #|            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? [])
-      #|            .map { $0.standardizedFileURL.path }.sorted()
-      #|        for path in [package.appendingPathComponent("Package.swift").path] + files {
-      #|            hash.update(data: Data(path.dropFirst(package.path.count).utf8))
-      #|            hash.update(data: try Data(contentsOf: URL(fileURLWithPath: path)))
+      #|        // Each file named relative to the package as listed, never cut from a
+      #|        // path the file system resolved: a package reached through a link
+      #|        // is the same revision.
+      #|        let sources = (FileManager.default.subpaths(atPath: package.appendingPathComponent("Sources").path) ?? [])
+      #|            .filter { $0.hasSuffix(".swift") }.map { "/Sources/" + $0 }.sorted()
+      #|        for name in ["/Package.swift"] + sources {
+      #|            hash.update(data: Data(name.utf8))
+      #|            hash.update(data: try Data(contentsOf: package.appendingPathComponent(String(name.dropFirst()))))
       #|        }
       #|        return hash.finalize().prefix(6).map { String(format: "%02x", $0) }.joined()
       #|    }
@@ -1606,14 +1608,21 @@ let template_files : Array[(String, String)] = [
       #|        try files.createDirectory(at: directory, withIntermediateDirectories: true)
       #|        var seconds = 0.0
       #|        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
-      #|            let built = try library.build()
-      #|            let (executable, appSeconds) = try app.executable()
-      #|            seconds = built.seconds + appSeconds
-      #|            return try bundle(built.library, executable, bundleID: bundleID, revision: revision, in: directory)
+      #|            let built = try build(library: library.build, app: app.executable)
+      #|            seconds = built.seconds
+      #|            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, in: directory)
       #|        }
       #|        let wrapper = directory.appendingPathComponent("TideHost.app")
       #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
       #|        return (wrapper, seconds)
+      #|    }
+      #|
+      #|    /// Builds the library, then the app's executable; answers both and the
+      #|    /// seconds their builds took together.
+      #|    static func build(library: () throws -> (library: URL, seconds: Double), app: () throws -> (URL, Double)) throws -> (library: URL, executable: URL, seconds: Double) {
+      #|        let built = try library()
+      #|        let (executable, seconds) = try app()
+      #|        return (built.library, executable, built.seconds + seconds)
       #|    }
       #|
       #|    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
