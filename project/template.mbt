@@ -7129,6 +7129,18 @@ let template_files : Array[(String, String)] = [
       #|        XCTAssertNotEqual(account.purchaseToken, AccountFixtures.chinaAccount.purchaseToken)
       #|    }
       #|
+      #|    /// Each buy button the screen shows sends the product it names, read
+      #|    /// from its semantic ID: what a tap on it buys.
+      #|    @MainActor
+      #|    func testABuyButtonsTapBuysItsProduct() throws {
+      #|        var sent: [PurchaseFlow.Action] = []
+      #|        let screen = try XCTUnwrap(PurchaseFlow.view(PurchaseFlow.signedIn) { sent.append($0) } as? CapabilityScreen)
+      #|        let buttons = screen.items.filter { $0.id.hasPrefix("\(PurchaseID.buy).") }
+      #|        XCTAssertEqual(buttons.count, PurchaseFixtures.catalog.count)
+      #|        for button in buttons { screen.tap(button.id) }
+      #|        XCTAssertEqual(sent, PurchaseFixtures.catalog.map { .buy($0.id) })
+      #|    }
+      #|
       #|    func testTheFixtureClientRestoresWhatWasBought() async {
       #|        let client = FixturePurchaseClient(.success)
       #|        let before = await client.entitlement()

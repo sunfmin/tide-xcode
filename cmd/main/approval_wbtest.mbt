@@ -402,4 +402,20 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     fail("an edited image judged")
   }
   assert_true(edited.contains("is not the one its capture names"), msg=edited)
+  // A recorded flow whose script is gone is judged on nothing, and says so.
+  @fs.remove("\{dir}/e2e/complete-item.spec.ts")
+  guard integration(exe, dir, file, captures).get("complete-item")
+    is Some(("closed", why, _)) else {
+    fail("a flow without its script judged")
+  }
+  assert_true(
+    why
+    .iter()
+    .any(w => {
+      w.contains(
+        "names the script `e2e/complete-item.spec.ts`, which is missing",
+      )
+    }),
+    msg=why.join("; "),
+  )
 }

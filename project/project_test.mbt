@@ -493,6 +493,20 @@ test "a PNG's size and alpha are read from its header" {
   assert_eq(@project.png_size(header(b'\x02')), Some((1179, 2556, false)))
   assert_eq(@project.png_size(header(b'\x06')), Some((1179, 2556, true)))
   assert_eq(@project.png_size(b"GIF89a, not a PNG at all"), None)
+  // A PNG's signature with another chunk first is no header to read.
+  let other = header(b'\x02')
+  assert_eq(
+    @project.png_size(
+      Bytes::makei(26, i => {
+        if i >= 12 && i < 16 {
+          b"IDAT"[i - 12]
+        } else {
+          other[i]
+        }
+      }),
+    ),
+    None,
+  )
 }
 
 ///|
