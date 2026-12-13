@@ -3106,55 +3106,6 @@ let runtime_files : Array[(String, String)] = [
       #|    func restore() { try? original() }
       #|}
       #|
-      #|/// Lines read from a handle on a thread of their own, waited for with a
-      #|/// deadline.
-      #|final class Lines: @unchecked Sendable {
-      #|    private var buffered: [String] = []
-      #|    private var ended = false
-      #|    private let lock = NSCondition()
-      #|
-      #|    init(_ handle: FileHandle) {
-      #|        Thread.detachNewThread { [weak self] in
-      #|            var pending = Data()
-      #|            while true {
-      #|                let chunk = handle.availableData
-      #|                if chunk.isEmpty {
-      #|                    self?.lock.lock()
-      #|                    self?.ended = true
-      #|                    self?.lock.broadcast()
-      #|                    self?.lock.unlock()
-      #|                    return
-      #|                }
-      #|                // Only the new bytes are searched: a line can be megabytes
-      #|                // (a PNG, base64).
-      #|                var start = pending.count
-      #|                pending.append(chunk)
-      #|                while let newline = pending[start...].firstIndex(of: 10) {
-      #|                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
-      #|                    pending = Data(pending[(newline + 1)...])
-      #|                    start = 0
-      #|                    guard let self else { return }
-      #|                    self.lock.lock()
-      #|                    self.buffered.append(line)
-      #|                    self.lock.signal()
-      #|                    self.lock.unlock()
-      #|                }
-      #|            }
-      #|        }
-      #|    }
-      #|
-      #|    /// The next line, or nil when none comes within `seconds` or the
-      #|    /// output ended.
-      #|    func next(within seconds: TimeInterval = .infinity) -> String? {
-      #|        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
-      #|        lock.lock()
-      #|        defer { lock.unlock() }
-      #|        while buffered.isEmpty {
-      #|            if ended || !lock.wait(until: deadline) { return nil }
-      #|        }
-      #|        return buffered.removeFirst()
-      #|    }
-      #|}
       #|#endif
       #|
     ),
@@ -4651,6 +4602,14 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|
+      #|    /// Answers each line `lines` holds on the main actor, as `start` does
+      #|    /// stdin's.
+      #|    public static func start(_ lines: Lines, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+      #|        Thread.detachNewThread {
+      #|            while let line = lines.next() { answerLine(line, answer) }
+      #|        }
+      #|    }
+      #|
       #|    /// The argument that has a device's app read its commands from the
       #|    /// file `Documents/command` of its container, which `devicectl device
       #|    /// copy to` overwrites with each, as `devicectl`'s console carries no
@@ -4757,6 +4716,57 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
+      #|/// Lines read from a handle on a thread of their own from its start, held
+      #|/// until taken, waited for with a deadline; at the handle's end `ended`
+      #|/// runs on that thread, whatever the main thread is doing.
+      #|public final class Lines: @unchecked Sendable {
+      #|    private var buffered: [String] = []
+      #|    private var ended = false
+      #|    private let lock = NSCondition()
+      #|
+      #|    public init(_ handle: FileHandle, ended: (@Sendable () -> Void)? = nil) {
+      #|        Thread.detachNewThread { [weak self] in
+      #|            var pending = Data()
+      #|            while true {
+      #|                let chunk = handle.availableData
+      #|                if chunk.isEmpty {
+      #|                    self?.lock.lock()
+      #|                    self?.ended = true
+      #|                    self?.lock.broadcast()
+      #|                    self?.lock.unlock()
+      #|                    ended?()
+      #|                    return
+      #|                }
+      #|                // Only the new bytes are searched: a line can be megabytes
+      #|                // (a PNG, base64).
+      #|                var start = pending.count
+      #|                pending.append(chunk)
+      #|                while let newline = pending[start...].firstIndex(of: 10) {
+      #|                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+      #|                    pending = Data(pending[(newline + 1)...])
+      #|                    start = 0
+      #|                    guard let self else { return }
+      #|                    self.lock.lock()
+      #|                    self.buffered.append(line)
+      #|                    self.lock.signal()
+      #|                    self.lock.unlock()
+      #|                }
+      #|            }
+      #|        }
+      #|    }
+      #|
+      #|    /// The next line, or nil when none comes within `seconds` or the
+      #|    /// output ended.
+      #|    public func next(within seconds: TimeInterval = .infinity) -> String? {
+      #|        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
+      #|        lock.lock()
+      #|        defer { lock.unlock() }
+      #|        while buffered.isEmpty {
+      #|            if ended || !lock.wait(until: deadline) { return nil }
+      #|        }
+      #|        return buffered.removeFirst()
+      #|    }
+      #|}
       #|
     ),
   ),
@@ -5928,9 +5938,16 @@ let runtime_files : Array[(String, String)] = [
       #|            }
       #|            return reply
       #|        }
-      #|        if let inbox { CommandLoop.start(inbox: inbox, answer) } else { CommandLoop.start(answer) }
+      #|        if let inbox { CommandLoop.start(inbox: inbox, answer) } else if let input { CommandLoop.start(input, answer) }
       #|    }
       #|}
+      #|
+      #|/// The host's commands on this Mac, read from launch: the app ends at once
+      #|/// at their end, its host closed or gone however it ended, whatever its main
+      #|/// thread is doing, even before its scene connects. On 2026-12-14 apps hung
+      #|/// before serving outlived their killed hosts and held every identifier for
+      #|/// 40 min. A device's come in the inbox.
+      #|let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : Lines(.standardInput) { _exit(0) }
       #|
       #|UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
       #|#else
@@ -5944,4 +5961,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "14c72e3f17b0fd73"
+pub let runtime_digest : String = "9c0d2249b9b5e9e2"
