@@ -33,6 +33,8 @@ pub fn runtime_name(@protocol.Runtime) -> String
 
 pub fn select(Array[Entry], platform? : Platform, kind? : Kind, how? : Method, group? : String, topic? : String, ids? : Array[String]) -> Array[Entry]
 
+pub let sources : Array[Source]
+
 pub fn taste(Array[Entry]) -> String
 
 // Errors
@@ -145,17 +147,12 @@ pub impl @json.ToJson for Severity
 pub impl @help.Table for Severity
 
 #derive(Eq, @debug.Debug)
-pub(all) enum Source {
-  Apple
-  Impeccable
-  FrontendDesign
-  MacDesign
-  AppleDesignMotion
-  WebInterfaceGuidelines
-  SwiftuiDesignPrinciples
-  GoldenGate
+pub struct Source {
+  code : String
+  prefix : String
+  licence : String?
+  what : String
 }
-pub fn Source::all() -> Array[Self]
 pub fn Source::licence(Self) -> String?
 pub fn Source::of_url(String) -> Self?
 pub fn Source::prefix(Self) -> String

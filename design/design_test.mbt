@@ -308,11 +308,10 @@ test "the catalog names each defect TodoTide's captures showed, on the platforms
 }
 
 ///|
-test "the manual lists taste entries by platform, every platform first" {
+test "the manual lists taste entries by platform, in catalog order" {
   let (entries, _) = @design.read(
     [
       line,
-      taste_line,
       taste_line
       .replace(old="AD-950", new="AD-951")
       .replace(old="\"macOS\"", new="\"通用\"")
@@ -320,6 +319,7 @@ test "the manual lists taste entries by platform, every platform first" {
         old="https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/design-rules.md",
         new="https://developer.apple.com/videos/play/wwdc2026/250/",
       ),
+      taste_line,
     ].join("\n"),
   )
   assert_eq(

@@ -673,7 +673,7 @@ fn manual() -> @help.Help[Command] {
   .table("method", @design.Method::all())
   .table("platform", @design.Platform::all())
   .table("basis", @design.Basis::all())
-  .table("source", @design.Source::all())
+  .table("source", @design.sources)
   .constant("taste", @design.taste(catalog))
   .table("severity", @design.Severity::all())
   .table("token_rule", @tokens.Rule::all())

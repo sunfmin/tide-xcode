@@ -103,124 +103,99 @@ pub impl @help.Table for Basis with fn help(self) {
 }
 
 ///|
-/// A source the catalog paraphrases: its links share a prefix, and its
-/// licence is the source's, never an entry's. Each one other than Apple's
-/// is named in NOTICE with its licence and what was taken.
+/// A source the catalog paraphrases: its links share `prefix`, and its
+/// licence (an SPDX id, none for Apple's, paraphrased and never quoted) is
+/// the source's, never an entry's. Each with a licence is named in NOTICE
+/// with what was taken.
 #derive(Eq, Debug)
-pub(all) enum Source {
-  /// Apple's developer site: guidelines and sessions, paraphrased, never
-  /// quoted.
-  Apple
-  Impeccable
-  FrontendDesign
-  MacDesign
-  AppleDesignMotion
-  WebInterfaceGuidelines
-  SwiftuiDesignPrinciples
-  GoldenGate
+pub struct Source {
+  code : String
+  prefix : String
+  licence : String?
+  what : String
 }
 
 ///|
-/// Every source, in the order the manual lists them.
-pub fn Source::all() -> Array[Source] {
-  [
-    Apple,
-    Impeccable,
-    MacDesign,
-    AppleDesignMotion,
-    WebInterfaceGuidelines,
-    FrontendDesign,
-    SwiftuiDesignPrinciples,
-    GoldenGate,
-  ]
+/// Every source, in the order the manual lists them; Apple's first.
+pub let sources : Array[Source] = [
+  {
+    code: "apple",
+    prefix: "https://developer.apple.com/",
+    licence: None,
+    what: "Apple's Human Interface Guidelines, App Review Guidelines, documentation and WWDC sessions, paraphrased with links, never quoted",
+  },
+  {
+    code: "impeccable",
+    prefix: "https://github.com/pbakaus/impeccable/",
+    licence: Some("Apache-2.0"),
+    what: "Impeccable's native layer by Paul Bakaus: the iOS and iPadOS rules, the \"ported from a website\" test, the five-dimension native audit",
+  },
+  {
+    code: "mac-design",
+    prefix: "https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/",
+    licence: Some("MIT"),
+    what: "bama's mac-design rules by Dave Ebbelaar: the Mac source, on structure, toolbars, menus, settings and windows",
+  },
+  {
+    code: "apple-design",
+    prefix: "https://github.com/emilkowalski/skills/blob/main/skills/apple-design/",
+    licence: Some("MIT"),
+    what: "Emil Kowalski's apple-design: motion and gestures after WWDC18 Designing Fluid Interfaces, in SwiftUI terms here",
+  },
+  {
+    code: "web-interface-guidelines",
+    prefix: "https://github.com/vercel-labs/web-interface-guidelines/",
+    licence: Some("MIT"),
+    what: "Vercel's Web Interface Guidelines, only the platform-neutral rules on states, errors, recovery, undo and copy",
+  },
+  {
+    code: "frontend-design",
+    prefix: "https://github.com/anthropics/skills/blob/main/skills/frontend-design/",
+    licence: Some("Apache-2.0"),
+    what: "Anthropic's frontend-design skill, only its plan-then-critique process, \"spend boldness in one place\", its copy guidance and its list of generated-design defaults",
+  },
+  {
+    code: "swiftui-design-principles",
+    prefix: "https://github.com/arjitj2/swiftui-design-principles/",
+    licence: Some("MIT"),
+    what: "arjitj2's swiftui-design-principles: one headline without repeated explanation, the spacing scale",
+  },
+  {
+    code: "macos-golden-gate-design",
+    prefix: "https://github.com/gambadio/macos-golden-gate-design/",
+    licence: Some("MIT"),
+    what: "gambadio's macos-golden-gate-design: the window is the container, no cards in it",
+  },
+]
+
+///|
+/// The source's licence; none for Apple's.
+pub fn Source::licence(self : Source) -> String? {
+  self.licence
 }
 
 ///|
 /// The prefix every link of the source has.
 pub fn Source::prefix(self : Source) -> String {
-  match self {
-    Apple => "https://developer.apple.com/"
-    Impeccable => "https://github.com/pbakaus/impeccable/"
-    FrontendDesign =>
-      "https://github.com/anthropics/skills/blob/main/skills/frontend-design/"
-    MacDesign =>
-      "https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/"
-    AppleDesignMotion =>
-      "https://github.com/emilkowalski/skills/blob/main/skills/apple-design/"
-    WebInterfaceGuidelines =>
-      "https://github.com/vercel-labs/web-interface-guidelines/"
-    SwiftuiDesignPrinciples =>
-      "https://github.com/arjitj2/swiftui-design-principles/"
-    GoldenGate => "https://github.com/gambadio/macos-golden-gate-design/"
-  }
-}
-
-///|
-/// The source's licence, its SPDX id; none for Apple's, which is
-/// paraphrased and never quoted.
-pub fn Source::licence(self : Source) -> String? {
-  match self {
-    Apple => None
-    Impeccable | FrontendDesign => Some("Apache-2.0")
-    MacDesign
-    | AppleDesignMotion
-    | WebInterfaceGuidelines
-    | SwiftuiDesignPrinciples
-    | GoldenGate => Some("MIT")
-  }
+  self.prefix
 }
 
 ///|
 /// The source whose prefix `url` has, if any.
 pub fn Source::of_url(url : String) -> Source? {
-  for source in Source::all() {
-    let prefix = source.prefix()
-    if url.has_prefix(prefix) && url.length() > prefix.length() {
-      return Some(source)
-    }
-  }
-  None
+  sources
+  .search_by(s => url.has_prefix(s.prefix) && url.length() > s.prefix.length())
+  .map(i => sources[i])
 }
 
 ///|
 pub impl @help.Table for Source with fn code(self) {
-  match self {
-    Apple => "apple"
-    Impeccable => "impeccable"
-    FrontendDesign => "frontend-design"
-    MacDesign => "mac-design"
-    AppleDesignMotion => "apple-design"
-    WebInterfaceGuidelines => "web-interface-guidelines"
-    SwiftuiDesignPrinciples => "swiftui-design-principles"
-    GoldenGate => "macos-golden-gate-design"
-  }
+  self.code
 }
 
 ///|
 pub impl @help.Table for Source with fn help(self) {
-  let what = match self {
-    Apple =>
-      "Apple's Human Interface Guidelines, App Review Guidelines, documentation and WWDC sessions, paraphrased with links, never quoted"
-    Impeccable =>
-      "Impeccable's native layer by Paul Bakaus: the iOS and iPadOS rules, the \"ported from a website\" test, the five-dimension native audit"
-    FrontendDesign =>
-      "Anthropic's frontend-design skill, only its plan-then-critique process, \"spend boldness in one place\", its copy guidance and its list of generated-design defaults"
-    MacDesign =>
-      "bama's mac-design rules by Dave Ebbelaar: the Mac source, its sourced rules on structure, toolbars, menus, settings and windows"
-    AppleDesignMotion =>
-      "Emil Kowalski's apple-design: motion and gestures after WWDC18 Designing Fluid Interfaces, in SwiftUI terms here"
-    WebInterfaceGuidelines =>
-      "Vercel's Web Interface Guidelines, only the platform-neutral rules on states, errors, recovery, undo and copy"
-    SwiftuiDesignPrinciples =>
-      "arjitj2's swiftui-design-principles: one headline without repeated explanation, the spacing scale"
-    GoldenGate =>
-      "gambadio's macos-golden-gate-design: the window is the container, no cards in it"
-  }
-  let licence = match self.licence() {
-    Some(l) => l
-    None => "paraphrased"
-  }
-  "\{what}; \{licence}, <\{self.prefix()}>."
+  "\{self.what}; \{self.licence.unwrap_or("paraphrased")}, <\{self.prefix}>."
 }
 
 ///|
@@ -711,7 +686,7 @@ fn entry(json : Json) -> Entry raise @input.InputError {
   }
   let url = o.string("url")
   guard Source::of_url(url) is Some(source) && !url.contains(" ") else {
-    let under = Source::all().map(s => s.prefix()).join(", ")
+    let under = sources.map(s => s.prefix).join(", ")
     raise @input.BadInput(
       "\{id}: url `\{url}` is not a page under any of \{under}",
     )
@@ -729,7 +704,7 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     )
   }
   let kind = Kind::all()[k]
-  guard source is Apple || kind is Taste else {
+  guard source.licence is None || kind is Taste else {
     raise @input.BadInput(
       "\{id}: only a taste entry (`品味`) cites a source other than Apple's, and `\{url}` is not Apple's",
     )
@@ -868,7 +843,7 @@ pub fn pages(entries : Array[Entry]) -> Int32 {
 
 ///|
 /// The taste entries of `entries` as the manual lists them: under a heading
-/// for each set of platforms they hold for, every platform first, each with
+/// for each set of platforms they hold for, in catalog order, each with
 /// its topic, method, basis, licence and source.
 pub fn taste(entries : Array[Entry]) -> String {
   let order : Array[String] = []
@@ -900,14 +875,7 @@ pub fn taste(entries : Array[Entry]) -> String {
       "- `\{e.id}` \{e.topic}: method `\{@help.Table::code(e.how)}`, basis `\{basis}`, \{licence}, <\{e.url}>",
     )
   }
-  let first = order.search("Every platform")
-  let headings = match first {
-    Some(i) => [order[i], ..order.filter(h => h != order[i])]
-    None => order
-  }
-  headings
-  .map(h => "### \{h}\n\n" + lines.get(h).unwrap().join("\n"))
-  .join("\n\n")
+  order.map(h => "### \{h}\n\n" + lines.get(h).unwrap().join("\n")).join("\n\n")
 }
 
 ///|
