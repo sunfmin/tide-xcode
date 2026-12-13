@@ -261,7 +261,7 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
   )
   @fs.write_text(
     system,
-    @fs.read_text(system).replace_all(old="#1C1C1E", new="#FFFFFF"),
+    @fs.read_text(system).replace_all(old="\"#000000\"", new="\"#FFFFFF\""),
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["upgrade", dir])
