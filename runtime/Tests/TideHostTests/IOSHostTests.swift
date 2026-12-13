@@ -153,17 +153,12 @@ final class IOSHostSetupTests: XCTestCase {
     /// answered, and its end is said at once, nothing waiting on it.
     func testTheAppsInputIsHeldFromItsStartAndItsEndIsSaidAtOnce() throws {
         let pipe = Pipe()
-        let reader = pipe.fileHandleForReading
         let ended = expectation(description: "ended")
-        let input = CommandLoop.Input({
-            var line = Data()
-            while let byte = reader.readData(ofLength: 1).first, byte != 10 { line.append(byte) }
-            return line.isEmpty ? nil : String(decoding: line, as: UTF8.self)
-        }, ended: { ended.fulfill() })
+        let input = Lines(pipe.fileHandleForReading) { ended.fulfill() }
         pipe.fileHandleForWriting.write(Data("one\ntwo\n".utf8))
         try pipe.fileHandleForWriting.close()
         wait(for: [ended], timeout: 5)
-        XCTAssertEqual([input.next(), input.next()], ["one", "two"], "held though no one answered them before the end")
+        XCTAssertEqual([input.next(), input.next(), input.next()], ["one", "two", nil], "held though no one took them before the end")
     }
 
     /// Only an app of the identifiers given whose host is gone, its input a

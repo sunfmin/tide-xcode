@@ -95,9 +95,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 /// The host's commands on this Mac, read from launch: the app ends at once
-/// at their end, its host closed or gone, whatever its main thread is doing
-/// (`CommandLoop.Input`). A device's come in the inbox.
-let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : CommandLoop.Input { _exit(0) }
+/// at their end, its host closed or gone however it ended, whatever its main
+/// thread is doing, even before its scene connects. On 2026-12-14 apps hung
+/// before serving outlived their killed hosts and held every identifier for
+/// 40 min. A device's come in the inbox.
+let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : Lines(.standardInput) { _exit(0) }
 
 UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
 #else

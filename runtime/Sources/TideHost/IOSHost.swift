@@ -110,21 +110,19 @@ public final class IOSHost: Hosting {
     /// are ended first (`reclaim`), and their identifiers tried.
     static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
                        assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
-        var reclaimed: [String] = []
-        for pass in 0..<2 {
-            for (index, candidate) in (device == nil ? candidates : [candidates[0]]).enumerated()
-            where device != nil || (pass == 0 ? (index == 0 && first != nil) || !IOSHost.running(candidate) : reclaimed.contains(candidate)) {
-                let bundle = try index == 0 ? first ?? assemble(candidate) : assemble(candidate)
+        func launch(_ tried: [String]) throws -> (Launched, String, Double)? {
+            for candidate in tried {
+                let bundle = try candidate == candidates[0] ? first ?? assemble(candidate) : assemble(candidate)
                 do {
                     return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
                 } catch let error where "\(error)".contains(Launched.alreadyRunning) {
                     continue
                 }
             }
-            if device != nil { break }
-            reclaimed = reclaim(candidates)
-            if reclaimed.isEmpty { break }
+            return nil
         }
+        let free = device != nil ? [candidates[0]] : candidates.filter { ($0 == candidates[0] && first != nil) || !IOSHost.running($0) }
+        if let launched = try launch(free) ?? (device == nil ? launch(reclaim(candidates)) : nil) { return launched }
         throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
     }
 

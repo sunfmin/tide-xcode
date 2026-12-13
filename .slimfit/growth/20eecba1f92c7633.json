@@ -1,0 +1,10 @@
+{
+  "tree": "ad64055054e94780e75c300153cda7c4f50a5554+8b4506ddf012cb4e",
+  "lines": 38,
+  "serves": "tide-xcode#56",
+  "considered": "Measure.swift's Lines (now reused for the app's input, moved to Wire.swift with an ended callback, in place of a new Input class); CommandLoop.start's readLine loop; a host-pid argument to the app (not added: the stdin pipe already says whether the host is gone)",
+  "reviewer": "codex:01a270e2-e6cb-72e3-bc12-d81861822f9b:default",
+  "author": "claude-code:c315a7b2-1e87-5980-9d46-6f6c1dea3265:opus",
+  "cut": "In runtime/Sources/TideHost/IOSHost.swift, use one pass on a device and compute reclaimed identifiers only at the start of the Mac retry, deleting the mutable retry state and post-pass checks. In runtime/Sources/TideHost/Wire.swift, back Input with an unbounded AsyncStream to remove the manual queue and NSCondition, keep the launch-time reader and immediate EOF callback, and feed the stream through the existing answerLine. In runtime/Tests/TideHostTests/IOSHostTests.swift, drain the stream in the buffering test after the EOF expectation fires.",
+  "answer": "launch: done, one local launch(_:) tried on the free identifiers, then on reclaim's, no retry state. Input: deleted instead of moved to AsyncStream; the existing Lines reader (thread, buffer, NSCondition) now serves the app's stdin with an ended callback, so there is one line reader, not two; an AsyncStream would have to be drained by an async loop blocking a cooperative thread on DispatchQueue.main.sync. Test: reads the held lines then nil after the end."
+}

@@ -357,44 +357,11 @@ public enum CommandLoop {
         }
     }
 
-    /// Answers each line `input` holds on the main actor, as `start` does
+    /// Answers each line `lines` holds on the main actor, as `start` does
     /// stdin's.
-    public static func start(_ input: Input, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+    public static func start(_ lines: Lines, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
         Thread.detachNewThread {
-            while true { answerLine(input.next(), answer) }
-        }
-    }
-
-    /// Input read from its start on, on a thread of its own, each line held
-    /// for `start(_:_:)`; at its end `ended` runs on that thread, whatever
-    /// the main thread is doing. The iOS host's app reads its stdin so from
-    /// launch and exits at its end: its host closes it to end the app, and
-    /// it ends with its host however the host ended (SIGTERM, SIGKILL, a
-    /// crash), even while the app has not yet served: on 2026-12-14 apps
-    /// hung before serving outlived their killed hosts and held every
-    /// identifier for 40 min.
-    public final class Input: @unchecked Sendable {
-        private var lines: [String] = []
-        private let lock = NSCondition()
-
-        public init(_ read: @escaping @Sendable () -> String? = { readLine() }, ended: @escaping @Sendable () -> Void) {
-            Thread.detachNewThread { [self] in
-                while let line = read() {
-                    lock.lock()
-                    lines.append(line)
-                    lock.signal()
-                    lock.unlock()
-                }
-                ended()
-            }
-        }
-
-        /// The next line, waited for.
-        public func next() -> String {
-            lock.lock()
-            defer { lock.unlock() }
-            while lines.isEmpty { lock.wait() }
-            return lines.removeFirst()
+            while let line = lines.next() { answerLine(line, answer) }
         }
     }
 
@@ -504,3 +471,54 @@ public struct HostRuntime: Codable, Equatable {
     }
 }
 
+/// Lines read from a handle on a thread of their own from its start, held
+/// until taken, waited for with a deadline; at the handle's end `ended`
+/// runs on that thread, whatever the main thread is doing.
+public final class Lines: @unchecked Sendable {
+    private var buffered: [String] = []
+    private var ended = false
+    private let lock = NSCondition()
+
+    public init(_ handle: FileHandle, ended: (@Sendable () -> Void)? = nil) {
+        Thread.detachNewThread { [weak self] in
+            var pending = Data()
+            while true {
+                let chunk = handle.availableData
+                if chunk.isEmpty {
+                    self?.lock.lock()
+                    self?.ended = true
+                    self?.lock.broadcast()
+                    self?.lock.unlock()
+                    ended?()
+                    return
+                }
+                // Only the new bytes are searched: a line can be megabytes
+                // (a PNG, base64).
+                var start = pending.count
+                pending.append(chunk)
+                while let newline = pending[start...].firstIndex(of: 10) {
+                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+                    pending = Data(pending[(newline + 1)...])
+                    start = 0
+                    guard let self else { return }
+                    self.lock.lock()
+                    self.buffered.append(line)
+                    self.lock.signal()
+                    self.lock.unlock()
+                }
+            }
+        }
+    }
+
+    /// The next line, or nil when none comes within `seconds` or the
+    /// output ended.
+    public func next(within seconds: TimeInterval = .infinity) -> String? {
+        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
+        lock.lock()
+        defer { lock.unlock() }
+        while buffered.isEmpty {
+            if ended || !lock.wait(until: deadline) { return nil }
+        }
+        return buffered.removeFirst()
+    }
+}
