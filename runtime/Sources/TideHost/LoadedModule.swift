@@ -14,26 +14,6 @@ public final class LoadedModule {
     private let draw: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     private let release: @convention(c) (UnsafeMutablePointer<CChar>) -> Void
 
-    /// The four functions of a library: loaded, or linked into the host.
-    public struct Functions {
-        public var describe: @convention(c) () -> UnsafeMutablePointer<CChar>
-        public var call: @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>
-        public var render: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
-        public var free: @convention(c) (UnsafeMutablePointer<CChar>) -> Void
-
-        public init(
-            describe: @escaping @convention(c) () -> UnsafeMutablePointer<CChar>,
-            call: @escaping @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>,
-            render: @escaping @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?,
-            free: @escaping @convention(c) (UnsafeMutablePointer<CChar>) -> Void
-        ) {
-            self.describe = describe
-            self.call = call
-            self.render = render
-            self.free = free
-        }
-    }
-
     /// Loads the library at `path` through a copy at `copy`.
     public convenience init(_ path: URL, copy: URL) throws {
         try? FileManager.default.removeItem(at: copy)
@@ -47,21 +27,28 @@ public final class LoadedModule {
             }
             return unsafeBitCast(found, to: type)
         }
-        try self.init(Functions(
+        try self.init(
             describe: try symbol(ModuleSymbol.describe, as: (@convention(c) () -> UnsafeMutablePointer<CChar>).self),
             call: try symbol(ModuleSymbol.call, as: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>).self),
             render: try symbol(ModuleSymbol.render, as: (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?).self),
-            free: try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self)
-        ), from: path.path)
+            free: try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self),
+            from: path.path
+        )
     }
 
-    /// The library whose functions are `functions`; `source` names it in
-    /// errors.
-    public init(_ functions: Functions, from source: String) throws {
-        call = functions.call
-        draw = functions.render
-        release = functions.free
-        let text = functions.describe()
+    /// The library of these four functions, loaded or linked into the host;
+    /// `source` names it in errors.
+    public init(
+        describe: @convention(c) () -> UnsafeMutablePointer<CChar>,
+        call: @escaping @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>,
+        render: @escaping @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?,
+        free: @escaping @convention(c) (UnsafeMutablePointer<CChar>) -> Void,
+        from source: String
+    ) throws {
+        self.call = call
+        draw = render
+        release = free
+        let text = describe()
         let json = String(cString: text)
         release(text)
         let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))

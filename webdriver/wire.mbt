@@ -188,6 +188,13 @@ let extensions : Array[@protocol.Extension] = [
 ]
 
 ///|
+/// Every route: the support matrix's endpoints, then the extensions'.
+let routes : Array[(String, String, Command)] = [
+  ..endpoints,
+  ..extensions.map(x => (x.http_method(), x.path(), Extension(x))),
+]
+
+///|
 /// A request, routed: its command and the session and element its path
 /// names.
 #derive(Eq, Debug)
@@ -203,13 +210,7 @@ pub(all) struct Routed {
 pub fn route(verb : String, path : String) -> Routed raise WireError {
   let path = trim_slash(path)
   let given = path.split("/").collect()
-  let candidates = endpoints.map(e => (e.0, e.1, e.2))
-  for extension in extensions {
-    candidates.push(
-      (extension.http_method(), extension.path(), Extension(extension)),
-    )
-  }
-  for candidate in candidates {
+  for candidate in routes {
     let (want, template, command) = candidate
     if want != verb {
       continue

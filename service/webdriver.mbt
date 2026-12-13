@@ -48,7 +48,6 @@ priv struct Provider {
   mut digest : String
   mut subscriptions : Int32
   /// Per request: its total milliseconds and the host's.
-  timings : Array[(Int64, Double)]
 }
 
 ///|
@@ -67,7 +66,6 @@ pub async fn webdriver(
     revision: 1,
     digest: "",
     subscriptions: 0,
-    timings: [],
   }
   let mut served = 0
   let mut refused = None
@@ -116,13 +114,7 @@ pub async fn webdriver(
       "provider": Json::string(options.provider),
       "profile": Json::string(@protocol.profile_version),
       "prototypes": Json::array(
-        host.catalogs.filter_map(c => {
-          if c is Object(o) {
-            o.get("prototype")
-          } else {
-            None
-          }
-        }),
+        host.catalogs.map(c => Json::string(c.prototype)),
       ),
     })
     group.spawn_bg(no_wait=true, () => {
@@ -211,7 +203,6 @@ async fn Provider::serve(
   conn.write(@utf8.encode(text))
   conn.end_response()
   let ms = @async.now() - start
-  self.timings.push((ms, host_ms))
   @stdio.stderr.text.write(
     Json::object({
       "method": Json::string(verb),
@@ -518,7 +509,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
       }),
     )
   }
-  let (variant_id, variant) = variants(catalog)[0]
+  let (variant_id, variant) = catalog.variants[0]
   let id = random_id()
   let opened = self
     .host()
@@ -533,7 +524,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
   }
   let scene : Scene = {
     id,
-    prototype: prototype_of(catalog),
+    prototype: catalog.prototype,
     scenario,
     variant,
     generation: 1,
@@ -762,7 +753,7 @@ async fn Provider::step(
       if reply is Object(o) && o.get("error") is Some(String(why)) {
         raise @webdriver.fail(NoSuchElement, why, MissingTarget)
       }
-      self.look(scene, ask)
+      take(scene, reply)
       self.framed(scene)
     }
   }
@@ -786,11 +777,11 @@ async fn Provider::select(
       UnknownScenario,
     )
   }
-  let offered = variants(catalog)
+  let offered = catalog.variants
   let wanted = match variant {
     Some(v) => v
     None =>
-      if prototype_of(catalog) == scene.prototype {
+      if catalog.prototype == scene.prototype {
         scene.variant
       } else {
         offered[0].1
@@ -809,7 +800,7 @@ async fn Provider::select(
       raise @webdriver.WireError(UnknownError, why, None)
     }
   }
-  if prototype_of(catalog) == scene.prototype {
+  if catalog.prototype == scene.prototype {
     check(ask({ "command": "scenario", "scenario": Json::string(scenario) }))
     check(ask({ "command": "variant", "variant": Json::string(variant_id) }))
     check(ask({ "command": "focus" }))
@@ -822,7 +813,7 @@ async fn Provider::select(
         "variant": Json::string(variant_id),
       }),
     )
-    scene.prototype = prototype_of(catalog)
+    scene.prototype = catalog.prototype
   }
   scene.scenario = scenario
   scene.variant = variant
@@ -1132,75 +1123,28 @@ fn Provider::reference(self : Provider, scene : Scene, index : Int32) -> Json {
 fn Provider::scenarios(self : Provider) -> @protocol.ScenarioList {
   let scenarios = []
   for catalog in self.host().catalogs {
-    let offered = variants(catalog).map(v => v.1)
-    if catalog is Object(o) && o.get("scenarios") is Some(Array(entries)) {
-      for entry in entries {
-        if entry is Object(e) &&
-          e.get("id") is Some(String(id)) &&
-          e.get("title") is Some(String(title)) {
-          scenarios.push(
-            ({ id, title, variants: offered, } : @protocol.Scenario),
-          )
-        }
-      }
+    let variants = catalog.variants.map(v => v.1)
+    for scenario in catalog.scenarios {
+      scenarios.push(
+        ({ id: scenario.0, title: scenario.1, variants, } : @protocol.Scenario),
+      )
     }
   }
   { scenarios, }
 }
 
 ///|
-fn Provider::catalog_of(self : Provider, scenario : String) -> Json? {
-  for catalog in self.host().catalogs {
-    if catalog is Object(o) && o.get("scenarios") is Some(Array(entries)) {
-      for entry in entries {
-        if entry is Object(e) &&
-          e.get("id") is Some(String(id)) &&
-          id == scenario {
-          return Some(catalog)
-        }
-      }
-    }
-  }
-  None
+fn Provider::catalog_of(self : Provider, scenario : String) -> Catalog? {
+  self.host().catalogs
+  .search_by(c => c.scenarios.iter().any(s => s.0 == scenario))
+  .map(i => self.host().catalogs[i])
 }
 
 ///|
 fn Provider::first_scenario(self : Provider) -> String {
   match self.host().catalogs {
-    [Object(o), ..] =>
-      match o.get("scenarios") {
-        Some(Array([Object(e), ..])) =>
-          match e.get("id") {
-            Some(String(id)) => id
-            _ => ""
-          }
-        _ => ""
-      }
+    [{ scenarios: [(id, _), ..], .. }, ..] => id
     _ => ""
-  }
-}
-
-///|
-fn prototype_of(catalog : Json) -> String {
-  match catalog {
-    Object(o) =>
-      match o.get("prototype") {
-        Some(String(p)) => p
-        _ => ""
-      }
-    _ => ""
-  }
-}
-
-///|
-fn variants(catalog : Json) -> Array[(String, @protocol.Variant)] {
-  match catalog {
-    Object(o) =>
-      match o.get("variants") {
-        Some(Array(all)) => all.filter_map(@webdriver.wire_variant)
-        _ => []
-      }
-    _ => []
   }
 }
 

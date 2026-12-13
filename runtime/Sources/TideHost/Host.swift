@@ -172,10 +172,10 @@ public final class SceneHost {
         let revision = try SceneHost.digest(builder.package)
         let (library, _) = try builder.build()
         module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
-        linked = [try LoadedModule(LoadedModule.Functions(
+        linked = [try LoadedModule(
             describe: ConformanceLibrary.describe, call: ConformanceLibrary.call,
-            render: ConformanceLibrary.render, free: ConformanceLibrary.free
-        ), from: "the conformance scene")]
+            render: ConformanceLibrary.render, free: ConformanceLibrary.free, from: "the conformance scene"
+        )]
         self.revision = revision
     }
 

@@ -129,7 +129,8 @@ extension Session {
         guard let root = window.contentView else { return [] }
         let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
         let scene = window.frame
-        return Accessibility.identified(under: root).filter { declared[$0.id] != nil }.map { id, element in
+        return Accessibility.identified(under: root).compactMap { id, element in
+            guard let declaredRole = declared[id] else { return nil }
             let role = Accessibility.string(element, "Role") ?? ""
             let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
             let field = role == "AXTextField" || role == "AXTextArea"
@@ -143,16 +144,17 @@ extension Session {
             if secure { traits.append("secure") }
             if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
             if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
-            if declared[id] == "row" { traits.append("row") }
+            if declaredRole == "row" { traits.append("row") }
             if presentation.focus == id { traits.append("focused") }
-            let rect = Accessibility.frame(element).map { frame in
+            let frame = Accessibility.frame(element)
+            let rect = frame.map { frame in
                 Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
                      width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
             } ?? .none
             // Laid out, but where the scene does not show it.
-            if Accessibility.frame(element).map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
+            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
             let control = Control(
-                id: id, role: declared[id] ?? Session.role(of: role), label: explicit ?? (field ? "" : shown ?? ""),
+                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
                 value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
             )
             return (control, element)
@@ -165,15 +167,6 @@ extension Session {
         return semantics.filter { !drawn.contains($0.id) }.map { item in
             Control(id: item.id, role: item.role, label: item.label, value: nil,
                     traits: (item.role == "row" ? ["row"] : []) + ["offscreen"], rect: .none)
-        }
-    }
-
-    private static func role(of element: String) -> String {
-        switch element {
-        case "AXButton": return "button"
-        case "AXTextField", "AXTextArea": return "textbox"
-        case "AXRow", "AXCell": return "row"
-        default: return "text"
         }
     }
 

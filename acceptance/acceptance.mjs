@@ -8,7 +8,7 @@ Exits 0 when every case passes, 1 when one fails. Each case is one line, ok or n
 the transport case also prints {"transport": …}.`
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -72,6 +72,15 @@ function watch(browser) {
   for (const e of profile.bidi.events) browser.on(e.name, (params) => events.push({ method: e.name, params }))
   browser.events = events
   return addExtensionCommands(browser)
+}
+
+// A second WebdriverIO client on `browser`'s session.
+async function attachTo(url, browser) {
+  const u = new URL(url)
+  return watch(await attach({
+    sessionId: browser.sessionId, capabilities: browser.capabilities,
+    options: { hostname: u.hostname, port: Number(u.port), protocol: 'http', path: '/', logLevel: 'silent' },
+  }))
 }
 
 // One command over raw HTTP: { status, value }, for what WebdriverIO does not surface.
@@ -233,7 +242,7 @@ const cases = [
   ['pushes each frame to every attached client, and a reload starts a new generation', async (ctx) => {
     const e = await ctx.endpoint()
     const a = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
-    const b = watch(await attach({ sessionId: a.sessionId, capabilities: a.capabilities, options: { hostname: '127.0.0.1', port: Number(new URL(e.url).port), protocol: 'http', path: '/', logLevel: 'silent' } }))
+    const b = await attachTo(e.url, a)
     await b.sessionSubscribe({ events: ['moonlight:scene.frame', 'moonlight:scene.reloaded'] })
     const start = (await a.moonlightGetState()).frame
     const handle = await find(a, 'task-dentist')
@@ -283,7 +292,7 @@ const cases = [
     assert.notEqual(selected.png, unselected.png, 'a selected row looks selected')
     // Another client toggles the row while this one pins: each pin's PNG is the
     // one its frame shows, never a frame before or after it.
-    const b = watch(await attach({ sessionId: a.sessionId, capabilities: a.capabilities, options: { hostname: '127.0.0.1', port: Number(new URL(e.url).port), protocol: 'http', path: '/', logLevel: 'silent' } }))
+    const b = await attachTo(e.url, a)
     let toggling = true
     const toggles = (async () => { while (toggling) await b.elementClick(row) })()
     const pins = []

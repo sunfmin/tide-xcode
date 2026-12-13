@@ -11,16 +11,53 @@ priv suberror HostFailed {
 /// place that builds tide-host's command line.
 priv struct Host {
   process : @process.Process
-  /// Each command's reply, by its id, until it comes.
-  waiting : Map[Int32, @aqueue.Queue[Json]]
+  /// The replies the host writes, in order. The lock lets one command at a
+  /// time be waiting, so the next reply is its own; `next` numbers them.
+  replies : @aqueue.Queue[Json]
   mut next : Int32
   /// One command on the wire at a time: the host answers in order, and a
   /// reply read with the frame it shows is consistent.
   lock : @async.Mutex
   /// What the host said it shows when it started: every prototype's catalog.
-  catalogs : Array[Json]
+  catalogs : Array[Catalog]
   /// The digest of the sources the loaded prototype was built from, then.
   mut revision : String
+}
+
+///|
+/// One prototype the host shows, read once from its catalog: its scenarios,
+/// id and title, and its variants, as the host names them and as the profile
+/// writes them.
+priv struct Catalog {
+  prototype : String
+  scenarios : Array[(String, String)]
+  variants : Array[(String, @protocol.Variant)]
+}
+
+///|
+fn Catalog::read(json : Json) -> Catalog? {
+  guard json is Object(o) && o.get("prototype") is Some(String(prototype)) else {
+    return None
+  }
+  let scenarios = match o.get("scenarios") {
+    Some(Array(entries)) =>
+      entries.filter_map(e => {
+        match e {
+          Object(e) =>
+            match (e.get("id"), e.get("title")) {
+              (Some(String(id)), Some(String(title))) => Some((id, title))
+              _ => None
+            }
+          _ => None
+        }
+      })
+    _ => []
+  }
+  let variants = match o.get("variants") {
+    Some(Array(all)) => all.filter_map(@webdriver.wire_variant)
+    _ => []
+  }
+  Some({ prototype, scenarios, variants, })
 }
 
 ///|
@@ -64,7 +101,7 @@ async fn Host::start(
   }
   let host = {
     process,
-    waiting: {},
+    replies: @aqueue.Queue(kind=Unbounded),
     next: 1,
     lock: @async.Mutex(),
     catalogs: [],
@@ -82,7 +119,9 @@ async fn Host::start(
   let listed = host.ask({ "command": "catalog" })
   if listed is Object(o) && o.get("catalogs") is Some(Array(all)) {
     for catalog in all {
-      host.catalogs.push(catalog)
+      if Catalog::read(catalog) is Some(catalog) {
+        host.catalogs.push(catalog)
+      }
     }
   }
   if listed is Object(o) && o.get("revision") is Some(String(digest)) {
@@ -98,10 +137,7 @@ async fn Host::read(self : Host, unasked : async (Json) -> Unit) -> Unit {
   while self.process.stdout.text.read_line() is Some(line) {
     let reply = @json.parse(line) catch { _ => continue }
     match reply {
-      Object(o) if o.get("id") is Some(Number(id, ..)) =>
-        if self.waiting.get(id.to_int()) is Some(queue) {
-          queue.put(reply)
-        }
+      Object(o) if o.get("id") is Some(_) => self.replies.put(reply)
       _ => unasked(reply)
     }
   }
@@ -114,14 +150,20 @@ async fn Host::ask(self : Host, command : Map[String, Json]) -> Json {
   defer self.lock.release()
   let id = self.next
   self.next = id + 1
-  let queue : @aqueue.Queue[Json] = @aqueue.Queue(kind=Unbounded)
-  self.waiting[id] = queue
-  defer self.waiting.remove(id)
   command["id"] = Json::number(id.to_double())
   self.process.stdin.text.write(Json::object(command).stringify() + "\n") catch {
     _ => raise HostFailed("the host stopped taking commands")
   }
-  queue.get()
+  // A reply to an earlier command, abandoned when its caller was cancelled,
+  // is passed over.
+  for ;; {
+    let reply = self.replies.get()
+    if reply is Object(o) &&
+      o.get("id") is Some(Number(n, ..)) &&
+      n.to_int() == id {
+      return reply
+    }
+  }
 }
 
 ///|
