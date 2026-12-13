@@ -61,6 +61,7 @@ pub fn resolve(
         matches: None,
         generation: Some(generation),
         supported: None,
+        runtimes: None,
       }),
     )
   }
@@ -191,6 +192,7 @@ pub fn locate_one(
           matches: Some(n),
           generation: None,
           supported: None,
+          runtimes: None,
         }),
       )
   }
@@ -279,7 +281,27 @@ pub fn action(
     } else {
       text
     },
+    delta_x: None,
+    delta_y: None,
     redacted: secure && text is Some(_),
+  }
+}
+
+///|
+/// The stable action of a wheel scroll: the scroll container it scrolled, by
+/// its semantic ID when it carries one, and the deltas asked for.
+pub fn scroll_action(
+  container : String?,
+  dx : Int32,
+  dy : Int32,
+) -> @protocol.Action {
+  {
+    kind: Scroll,
+    semantic_id: container,
+    text: None,
+    delta_x: Some(dx),
+    delta_y: Some(dy),
+    redacted: false,
   }
 }
 
@@ -355,10 +377,18 @@ pub fn steps(body : Json) -> Array[Step] raise WireError {
       guard a is Object(a) && a.get("type") is Some(String(type_)) else {
         continue
       }
+      // A coordinate or a delta is a whole number of points, as WebDriver
+      // writes it; any other is `invalid argument`.
       let int = (name : String) => {
         match a.get(name) {
-          Some(Number(n, ..)) => n.to_int()
-          _ => 0
+          None => 0
+          Some(Number(n, ..)) if n == n.to_int().to_double() => n.to_int()
+          Some(v) =>
+            raise fail(
+              InvalidArgument,
+              "\{name} must be an integer, not \{v.stringify()}",
+              UnsupportedFeature,
+            )
         }
       }
       let origin = match a.get("origin") {
@@ -402,4 +432,35 @@ pub let element_key : String = "element-6066-11e4-a52e-4f735466cecf"
 /// An element reference, as a command answers one.
 pub fn reference(handle : String) -> Json {
   Json::object(Map::from_array([(element_key, Json::string(handle))]))
+}
+
+///|
+/// Pixels a point of every frame the endpoint asks the host for: a
+/// screenshot's, a pinned frame's, a capture's, and its observation's scale.
+pub let frame_scale : Int32 = 2
+
+///|
+/// The scroll container under `x, y`: the smallest control there that is
+/// `scrollable`, by its semantic ID, if one carries one.
+pub fn scroll_container(
+  controls : Array[HostControl],
+  x : Int32,
+  y : Int32,
+) -> String? {
+  let mut best : HostControl? = None
+  for control in controls {
+    let r = control.rect
+    if !control.has("scrollable") ||
+      x < r.x ||
+      y < r.y ||
+      x >= r.x + r.width ||
+      y >= r.y + r.height {
+      continue
+    }
+    if best is Some(b) && b.rect.width * b.rect.height <= r.width * r.height {
+      continue
+    }
+    best = Some(control)
+  }
+  best.map(c => c.id)
 }

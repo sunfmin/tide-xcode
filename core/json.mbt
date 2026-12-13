@@ -406,10 +406,12 @@ pub impl ToJson for Answer with fn to_json(self) {
                 flow: f.id,
                 open: false,
                 why: [integration_closed],
+                environments: [],
                 review: [],
               })
             o["integration"] = if i.open { "open" } else { "closed" }
             o["why"] = ToJson::to_json(i.why)
+            o["environments"] = ToJson::to_json(i.environments)
             o["review"] = ToJson::to_json(i.review)
             Json::object(o)
           }),

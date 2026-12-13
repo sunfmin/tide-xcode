@@ -230,16 +230,39 @@ final class Canvas {
         return FieldEditor(editor)
     }
 
-    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`;
-    /// false when none is there.
+    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`,
+    /// held to its content; false when none is there.
     func scroll(x: Double, y: Double, dx: Double, dy: Double) -> Bool {
         guard let root = window.contentView else { return false }
         let point = NSPoint(x: x, y: root.bounds.height - y)
         guard let scroll = root.hitTest(point)?.enclosingScrollView else { return false }
         let clip = scroll.contentView
-        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
+        let most = NSPoint(x: max(0, (scroll.documentView?.frame.width ?? 0) - clip.bounds.width),
+                           y: max(0, (scroll.documentView?.frame.height ?? 0) - clip.bounds.height))
+        let to = NSPoint(x: min(max(clip.bounds.origin.x + dx, 0), most.x),
+                         y: min(max(clip.bounds.origin.y + (clip.isFlipped ? dy : -dy), 0), most.y))
+        clip.scroll(to: to)
         scroll.reflectScrolledClipView(clip)
         return true
+    }
+
+    /// Every scroll view of the window: its content and the part shown.
+    func scrollAreas() -> [ScrollArea] {
+        guard let root = window.contentView else { return [] }
+        func all(_ view: NSView) -> [NSScrollView] {
+            ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+        }
+        // Window points, from the bottom left, made the scene's as `readings`
+        // makes an element's screen frame.
+        let scene = window.frame
+        func inScene(_ view: NSView, _ rect: NSRect) -> CGRect {
+            let frame = window.convertToScreen(view.convert(rect, to: nil))
+            return CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+        }
+        return all(root).compactMap { scroll in
+            guard let content = scroll.documentView else { return nil }
+            return ScrollArea(content: inScene(content, content.bounds), shown: inScene(scroll.contentView, scroll.contentView.bounds))
+        }
     }
 
     /// The editable AppKit field drawn where `frame` (screen points) is.
@@ -252,6 +275,20 @@ final class Canvas {
             let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
             return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
         }
+    }
+}
+
+extension HostRuntime {
+    /// The Mac the macOS host runs on: macOS, of the Mac idiom, drawing
+    /// every text size as Large (macOS has no Dynamic Type).
+    @MainActor static func measure() -> HostRuntime {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let screen = NSScreen.main
+        return HostRuntime(
+            pid: getpid(), system: "macOS \(os.majorVersion).\(os.minorVersion)", model: Sysctl.string("hw.model"),
+            iOSAppOnMac: false, idiom: "mac", screenScale: Double(screen?.backingScaleFactor ?? 0),
+            screenWidth: Double(screen?.frame.width ?? 0), screenHeight: Double(screen?.frame.height ?? 0), textScales: false
+        )
     }
 }
 

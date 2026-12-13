@@ -7,6 +7,7 @@ import {
   "tide-xcode/design",
   "tide-xcode/help",
   "tide-xcode/input",
+  "tide-xcode/protocol",
   "tide-xcode/tokens",
 }
 
@@ -103,6 +104,8 @@ pub fn storekit_scheme(Manifest) -> String
 
 pub fn supported_locales() -> Array[String]
 
+pub fn target_name(@protocol.Target) -> String
+
 pub fn targets(Manifest) -> Array[Target]
 
 pub fn template_text(String) -> String
@@ -187,7 +190,9 @@ pub(all) struct Flow {
   id : String
   summary : String
   scenarios : FixedArray[String]
+  flows : FixedArray[(String, String)]
 }
+pub fn Flow::recorded(Self, @protocol.Target) -> String
 pub impl @json.ToJson for Flow
 
 #derive(Eq, @debug.Debug)

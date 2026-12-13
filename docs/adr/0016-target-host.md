@@ -20,7 +20,9 @@ Every run over a project's scenes is partitioned by the hosts its platforms need
 
 ## Old evidence
 
-A mobile capture another host drew, or naming none, is historical even when its PNG is an approved one. It opens no flow and passes no review. An iPhone or iPad store screenshot is a blocking gap until an iOS host draws it, whatever file sits at its path. Mac verdicts on unchanged images still hold.
+A mobile capture another host drew, or naming none, is historical even when its PNG is approved: it opens no flow and passes no review. An iPhone or iPad store screenshot is a blocking gap until an iOS host draws it, whatever file sits at its path. Mac verdicts on unchanged images still hold.
+
+Amended 2026-12-13 by [ADR 0017](0017-ios-host.md), Felix: "Mac 上的 iOS host 算数".
 
 ## Measured
 

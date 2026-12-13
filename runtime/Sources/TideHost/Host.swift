@@ -88,6 +88,7 @@ public final class SceneHost {
             reply.catalogs = catalogs.map(SceneHost.shown)
             reply.uncovered = SceneHost.uncovered(module.catalog.variants)
             reply.revision = revision
+            reply.runtime = .current
             return reply
         case .reload:
             #if os(macOS)
@@ -146,11 +147,12 @@ public final class SceneHost {
         case .controls:
             var reply = HostReply(session: session.summary)
             reply.controls = session.controls()
+            reply.observe(session)
             return reply
         case .shot:
             let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
             var reply = HostReply(session: session.summary)
-            reply.png = try session.png(rect).png.base64EncodedString()
+            reply.png = try session.png(rect, scale: command.scale ?? 2).png.base64EncodedString()
             return reply
         case .press, .type, .clear, .wheel:
             return try input(command, session, module)
@@ -184,6 +186,7 @@ public final class SceneHost {
         let after = session.controls()
         var reply = HostReply(session: session.summary)
         reply.controls = after
+        reply.observe(session)
         // A field typed into changed, whether or not its text may be shown.
         let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
         reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()
@@ -388,3 +391,14 @@ final class SourceWatcher {
     }
 }
 #endif
+
+extension HostReply {
+    /// What a frame of `session` is, beside its controls: the scene's
+    /// bounds, its variant's text size, and what it does not show as the
+    /// platform would.
+    @MainActor mutating func observe(_ session: Session) {
+        bounds = session.bounds
+        textSize = session.variant.textSize
+        approximations = Canvas.approximations(of: session.variant)
+    }
+}
