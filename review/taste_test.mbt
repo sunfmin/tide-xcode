@@ -97,6 +97,10 @@ test "mac_toolbar: actions in the content and none in the toolbar trips it" {
   let tool = button("add")
   tool["frame"] = [300, 14, 60, 24]
   assert_eq(finds("mac_toolbar", [toolbar, tool], platform="macOS"), [])
+  // Flush with the toolbar's bottom edge is still in it.
+  let flush = button("add")
+  flush["frame"] = [300, 28, 60, 24]
+  assert_eq(finds("mac_toolbar", [toolbar, flush], platform="macOS"), [])
   assert_eq(finds("mac_toolbar", [add]), [])
 }
 

@@ -123,6 +123,7 @@ test "preferred in both orders is better; the approved one preferred in both is 
     fail("no compared")
   }
   assert_eq(c.get("result"), Some("better"))
+  assert_eq(c.get("decided_by"), Some("reviewer"))
   let worse = recorded(r, prefer(r, "second", "first"))
   let o = outcome(r, Some(worse))
   assert_eq(o.get("status"), Some("blocked"))
