@@ -60,7 +60,16 @@
       "reason": "these picks sit in UIKitCanvas.swift, compiled only for iOS (#if os(iOS)): no macOS test builds them, and only the signed IOSHostTests reach them; tide-xcode#68 gives their text, sidebar and container decisions a fast seam"
     }
   ],
-  "kept": [],
+  "kept": [
+    {
+      "suite": "runtime",
+      "test": "TideHostTests.HostTests::testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut",
+      "kind": "slow-test",
+      "seconds": 27.22159316710973,
+      "suite_seconds": 170.217,
+      "reason": "its time is the real macOS host drawing every scenario in every Mac variant into captures and their manifest, three times (all, declared targets, given variants): what it checks is what that host writes"
+    }
+  ],
   "kept_spans": [
     {
       "suite": "moonbit",
