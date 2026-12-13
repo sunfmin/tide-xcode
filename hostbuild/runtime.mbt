@@ -475,6 +475,7 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|        let drawn = try make(alpha: true)
       #|        frame.cacheDisplay(in: bounds, to: drawn)
+      #|        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
       #|        var bitmap = drawn
       #|        if opaque {
       #|            bitmap = try make(alpha: false)
@@ -491,6 +492,32 @@ let runtime_files : Array[(String, String)] = [
       #|            throw HostError.refused("the frame does not encode as PNG")
       #|        }
       #|        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+      #|    }
+      #|
+      #|    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
+      #|    /// button's) with its tint, its content over it, as a focused window
+      #|    /// does: the window server composites the tint, `cacheDisplay` not.
+      #|    @available(macOS 26, *)
+      #|    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+      #|        func glasses(_ view: NSView) -> [NSGlassEffectView] {
+      #|            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
+      #|        }
+      #|        NSGraphicsContext.saveGraphicsState()
+      #|        defer { NSGraphicsContext.restoreGraphicsState() }
+      #|        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      #|        NSRect(origin: .zero, size: bounds.size).clip()
+      #|        // Frame points: the bitmap starts at `bounds`.
+      #|        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
+      #|        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+      #|            let shape = glass.convert(glass.bounds, to: frame)
+      #|            let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
+      #|            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+      #|            NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
+      #|            guard let content = glass.contentView,
+      #|                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+      #|            content.cacheDisplay(in: content.bounds, to: label)
+      #|            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      #|        }
       #|    }
       #|
       #|    func close() {
@@ -6050,4 +6077,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "42eee94586c6587e"
+pub let runtime_digest : String = "eec5d231d63b5cf1"
