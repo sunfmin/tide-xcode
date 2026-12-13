@@ -69,6 +69,14 @@
       "end": 656,
       "hash": "1ecffddbc12d193f",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (the WebdriverIO conformance suite and the webdriver cases against the real binary's endpoint)"
+    },
+    {
+      "suite": "moonbit",
+      "file": "cmd/main/main.mbt",
+      "start": 768,
+      "end": 1098,
+      "hash": "5565e77772ac50d0",
+      "reason": "the binary's main, its request parsing and exit: run through the built program by cmd/main/main_wbtest.mbt and every cmd/main test that runs `tide` on the real binary and asserts its answer and exit code"
     }
   ],
   "measured": {
