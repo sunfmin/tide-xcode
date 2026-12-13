@@ -13,6 +13,8 @@ import PackageDescription
 let tests: [Target] = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests") ? [
     .testTarget(name: "TideSceneTests", dependencies: ["TideScene"]),
     .testTarget(name: "TideHostTests", dependencies: ["TideHost"]),
+    // truefit's simulation of the iOS host's app lifecycle (runtime/sim.sh).
+    .executableTarget(name: "tide-host-sim", dependencies: ["TideHost"], path: "Tests/TideHostSim"),
 ] : []
 
 let package = Package(
