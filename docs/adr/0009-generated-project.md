@@ -8,7 +8,9 @@ The app template is a Swift package in `templates/app`, built and tested by the 
 
 ## Ownership
 
-The manifest tide-xcode.json, the design system and the string catalog belong to the project from the moment they are written. Every other file belongs to tide-xcode until it is edited. The ledger .tide/ledger.json records the digest of each file as tide-xcode wrote it. An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write. Where it would write that file otherwise, it writes its text beside it and blocks until the owner resolves it. A file the owner deleted stays deleted.
+The manifest tide-xcode.json, the design system and the string catalog belong to the project from the moment they are written. An upgrade adds to the last two only a locale the manifest declares and they lack, every edit kept; a string the template has no words for in a locale is written in English, marked for translation, so a project takes any locale Xcode names.
+
+Every other file belongs to tide-xcode until it is edited. The ledger .tide/ledger.json records the digest of each file as tide-xcode wrote it. An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write. Where it would write that file otherwise, it writes its text beside it and blocks until the owner resolves it. A file the owner deleted stays deleted.
 
 ## Recovery
 

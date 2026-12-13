@@ -643,3 +643,13 @@ check = [
     "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
     "test doctor names a locked session or none of this user on the console, with the fix",
 ]
+
+[[promise]]
+name = "upgrade-adds-locale-keeping-edits"
+says = "An upgrade adds to the last two only a locale the manifest declares and they lack, every edit kept; a string the template has no words for in a locale is written in English, marked for translation, so a project takes any locale Xcode names."
+source = "docs/adr/0009-generated-project.md:11"
+check = [
+    "test a locale added to the manifest is added to the catalog and design system, every edit kept",
+    "test a locale the template has no words for is written in English, to translate",
+    "test new takes a locale the template has no words for, and upgrade adds one keeping every edit",
+]

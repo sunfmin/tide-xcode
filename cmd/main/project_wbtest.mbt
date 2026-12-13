@@ -93,7 +93,7 @@ async test "new refuses a directory that holds something, and options a project 
     "--platforms",
     "ios,watchos",
     "--locales",
-    "en,fr",
+    "en,French",
   ])
   assert_eq((code, code_of(out)), (11, "bad_project"))
   guard field(out, "faults") is Array(faults) else { fail("no faults") }
@@ -239,7 +239,8 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
     actions(out).get("Sources/TodoApp/DesignTokens.swift"),
     Some("update"),
   )
-  assert_eq(actions(out).get("design/design-system.json"), Some("kept"))
+  // The project's own, as it is: no locale to add.
+  assert_eq(actions(out).get("design/design-system.json"), Some("unchanged"))
   assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
   // A color edited, the test of the tokens follows it.
   let tokens_test = "\{dir}/Tests/TodoAppTests/DesignTokensTests.swift"
@@ -976,4 +977,63 @@ async test "a project whose scenes library speaks module ABI 1 is refused outdat
   assert_eq((code, code_of(out)), (24, "outdated_runtime"), msg=out.stringify())
   let fix = out.stringify()
   assert_true(fix.contains("tide-xcode upgrade \{dir}"), msg=fix)
+}
+
+///|
+async test "new takes a locale the template has no words for, and upgrade adds one keeping every edit" {
+  let exe = binary()
+  let dir = "\{scratch()}/Plants"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Plants", "--bundle-id", "com.example.plants", "--locales",
+    "en,ja",
+  ])
+  guard code == 0 else { fail("new exited \{code}: \{out.stringify()}") }
+  guard field(out, "untranslated") is Array([ja]) &&
+    field(ja, "locale") == "ja" &&
+    field(ja, "strings") is Number(strings, ..) &&
+    strings > 0.0 else {
+    fail("no strings of `ja` to translate: \{out.stringify()}")
+  }
+  let catalog = "\{dir}/Sources/PlantsApp/Localizable.xcstrings"
+  let written = @fs.read_text(catalog)
+  assert_true(written.contains("\"needs_review\""))
+  // The owner translates one string, then adds French.
+  guard @json.parse(written) is Object(o) &&
+    o.get("strings") is Some(Object(s)) &&
+    s.get("Add") is Some(Object(add)) &&
+    add.get("localizations") is Some(Object(ls)) else {
+    fail("no `Add` in the catalog: \{written}")
+  }
+  ls["ja"] = { "stringUnit": { "state": "translated", "value": "追加" } }
+  @fs.write_text(
+    catalog,
+    Json::object(o).stringify(indent=2),
+    create_mode=CreateOrTruncate,
+  )
+  redeclare(dir, "locales", ToJson::to_json(["en", "ja", "fr"]))
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(
+    actions(out).get("Sources/PlantsApp/Localizable.xcstrings"),
+    Some("update"),
+  )
+  assert_eq(actions(out).get("design/design-system.json"), Some("update"))
+  let after = @fs.read_text(catalog)
+  assert_true(after.contains("追加"))
+  guard @json.parse(after) is Object(o) &&
+    o.get("strings") is Some(Object(s)) &&
+    s.get("Add") is Some(Object(add)) &&
+    add.get("localizations") is Some(Object(ls)) else {
+    fail("no `Add` in the catalog")
+  }
+  assert_eq(
+    ls.get("fr"),
+    Some({ "stringUnit": { "state": "needs_review", "value": "Add" } }),
+  )
+  assert_true(
+    @fs.read_text("\{dir}/design/design-system.json").contains("\"fr\""),
+  )
+  let (code, out) = tide(exe, ["inspect", dir])
+  assert_eq(code, 0)
+  assert_eq(field(out, "status"), "current", msg=out.stringify())
 }
