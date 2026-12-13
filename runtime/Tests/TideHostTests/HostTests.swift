@@ -342,12 +342,10 @@ final class HostTests: XCTestCase {
             ok(HostCommand(.open, session: scenario, scenario: scenario, finished: true))
             return capture(scenario, scenario).elements
         }
-        func one(_ found: [Element], _ id: String) -> Element? { found.first { $0.id == id } }
-        let failure = elements("list-failure")
-        XCTAssertEqual(one(failure, "tasks.retry")?.prominent, true, "`.borderedProminent`: \(failure)")
-        let toolbar = one(failure, "toolbar")
-        XCTAssertEqual(toolbar?.role, "toolbar", "\(failure)")
-        XCTAssertEqual(toolbar.map { [$0.frame[0], $0.frame[1], $0.frame[2]] }, [0, 0, 1024], "the window's toolbar, across its top")
+        let failure = elements("list-failure"), list = elements("list-loaded")
+        assertTasteFields(failure: failure, list: list, detail: elements("detail"))
+        let toolbar = failure.first { $0.id == "toolbar" }
+        XCTAssertEqual(toolbar.map { [$0.frame[0], $0.frame[1], $0.frame[2]] }, [0, 0, 1024], "the window's toolbar, across its top: \(failure)")
         let settings = failure.first { $0.role == "button" && $0.label == "Settings" }
         if let settings, let toolbar {
             XCTAssertTrue(settings.frame[1] >= toolbar.frame[1] && settings.frame[1] + settings.frame[3] <= toolbar.frame[1] + toolbar.frame[3],
@@ -355,23 +353,28 @@ final class HostTests: XCTestCase {
         } else {
             XCTFail("no Settings button: \(failure)")
         }
-
-        let list = elements("list-loaded")
-        XCTAssertEqual(one(list, "tasks.add").map { [$0.prominent, $0.enabled] }, [false, false], "a bordered button, disabled with no draft: \(list)")
         XCTAssertNil(list.first { $0.role == "sidebar" }, "no split view")
-        XCTAssertTrue(list.allSatisfy { $0.frame.count == 4 && $0.frame[2] > 0 && $0.frame[3] > 0 })
-        XCTAssertNotNil(list.first { $0.role == "container" && $0.background != nil }, "\(list)")
-
-        let detail = elements("detail")
-        XCTAssertEqual(one(detail, "detail.title")?.heading, true, "the header trait: \(detail)")
-        XCTAssertEqual(one(detail, "detail.toggle")?.heading, false)
-        XCTAssertEqual(detail.filter { $0.role == "back" }.count, 1, "the pushed level's back button: \(detail)")
-        XCTAssertNil(list.first { $0.role == "back" }, "none at the root")
-
         let split = elements("list-sidebar")
         let sidebar = split.first { $0.role == "sidebar" }
         XCTAssertEqual(sidebar.map { [$0.frame[0], $0.frame[1]] }, [0, 0], "the leading column: \(split)")
         XCTAssertLessThan(sidebar?.frame[2] ?? 1024, 512)
         XCTAssertNotNil(sidebar?.background)
     }
+}
+
+/// What both hosts read alike of Tasks' list failed, its list loaded with
+/// no draft and a task opened: the `.borderedProminent` retry prominent,
+/// the disabled `Add` neither, a container's background, every frame
+/// `[x, y, width, height]`, the header trait a heading, and one back
+/// button, on the pushed level alone.
+func assertTasteFields(failure: [Element], list: [Element], detail: [Element], file: StaticString = #filePath, line: UInt = #line) {
+    func one(_ found: [Element], _ id: String) -> Element? { found.first { $0.id == id } }
+    XCTAssertEqual(one(failure, "tasks.retry")?.prominent, true, "`.borderedProminent`: \(failure)", file: file, line: line)
+    XCTAssertEqual(one(list, "tasks.add").map { [$0.prominent, $0.enabled] }, [false, false], "disabled with no draft: \(list)", file: file, line: line)
+    XCTAssertTrue((failure + list + detail).allSatisfy { $0.frame.count == 4 && $0.frame[2] > 0 && $0.frame[3] > 0 }, file: file, line: line)
+    XCTAssertNotNil(list.first { $0.role == "container" && $0.background != nil }, "\(list)", file: file, line: line)
+    XCTAssertEqual(one(detail, "detail.title")?.heading, true, "the header trait: \(detail)", file: file, line: line)
+    XCTAssertEqual(one(detail, "detail.toggle")?.heading, false, file: file, line: line)
+    XCTAssertEqual(detail.filter { $0.role == "back" }.count, 1, "the pushed level's back button: \(detail)", file: file, line: line)
+    XCTAssertNil(list.first { $0.role == "back" }, "none at the root", file: file, line: line)
 }

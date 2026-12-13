@@ -428,23 +428,10 @@ final class IOSHostTests: XCTestCase {
             defer { _ = host.handle(HostCommand(.close, session: session)) }
             return capture(session, "\(scenario)-\(variant)").elements
         }
-        func one(_ found: [Element], _ id: String) -> Element? { found.first { $0.id == id } }
         let failure = elements("a", "list-failure", "iphone-light")
-        XCTAssertEqual(one(failure, "tasks.retry")?.prominent, true, "`.borderedProminent`: \(failure)")
+        assertTasteFields(failure: failure, list: elements("a", "list-loaded", "iphone-light"), detail: elements("a", "detail", "iphone-light"))
         let bar = failure.first { $0.role == "toolbar" }
         XCTAssertEqual(bar.map { [$0.frame[0], $0.frame[2]] }, [0, 393], "the navigation bar, across the window: \(failure)")
-
-        let list = elements("a", "list-loaded", "iphone-light")
-        XCTAssertEqual(one(list, "tasks.add").map { [$0.prominent, $0.enabled] }, [false, false], "a plain button, disabled with no draft: \(list)")
-        XCTAssertTrue(list.allSatisfy { $0.frame.count == 4 && $0.frame[2] > 0 && $0.frame[3] > 0 })
-        XCTAssertNotNil(list.first { $0.role == "container" && $0.background != nil }, "\(list)")
-        XCTAssertNil(list.first { $0.role == "back" }, "none at the root")
-
-        let detail = elements("a", "detail", "iphone-light")
-        XCTAssertEqual(one(detail, "detail.title")?.heading, true, "the header trait: \(detail)")
-        XCTAssertEqual(one(detail, "detail.toggle")?.heading, false)
-        XCTAssertEqual(detail.filter { $0.role == "back" }.count, 1, "the pushed level's back button: \(detail)")
-
         let split = elements("b", "list-sidebar", "ipad-light")
         let sidebar = split.first { $0.role == "sidebar" }
         XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")

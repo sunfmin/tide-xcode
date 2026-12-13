@@ -74,7 +74,7 @@ enum Evidence {
                 let inside = item.role == "sidebar" ? [] : shown.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
                     planes.contains(role) && frame != own && own.contains(frame)
                 }.map(\.1)
-                background = pixels?.dominant(in: item.frame, excluding: inside + bars)?.hex
+                background = pixels?.dominant(in: own, excluding: inside + bars)
             }
             var prominent = false
             if item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
@@ -125,36 +125,24 @@ struct Pixels {
         self.bytes = bytes
     }
 
-    struct Fill {
-        var hex: String
-        /// The share of the area's pixels drawn in it.
-        var share: Double
-        /// `Pixels.chroma` of it.
-        var chroma: Double
-    }
-
-    /// The color most of `rect` shows outside `excluding`; nil when none
-    /// of it is left. Colors a dither apart are one: counted by `bucket`,
-    /// the winning bucket answers its commonest exact color.
-    func dominant(in rect: CGRect, excluding: [CGRect]) -> Fill? {
+    /// The color most of `rect` shows outside `excluding`, `#RRGGBB`; nil
+    /// when none of it is left. Colors a dither apart are one: counted by
+    /// `bucket`, the winning bucket answers its commonest exact color.
+    func dominant(in rect: CGRect, excluding: [CGRect]) -> String? {
         var counts: [UInt32: Int] = [:]
-        let total = sample(rect, excluding: excluding) { counts[$0, default: 0] += 1 }
+        _ = sample(rect, excluding: excluding) { counts[$0, default: 0] += 1 }
         var buckets: [UInt32: Int] = [:]
         for (rgb, n) in counts { buckets[Pixels.bucket(rgb), default: 0] += n }
-        func most<K: Comparable>(_ tally: [K: Int]) -> (key: K, value: Int)? {
-            tally.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }
+        func most<K: Comparable>(_ tally: [K: Int]) -> K? {
+            tally.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
         }
-        guard total > 0, let (won, n) = most(buckets),
-              let (rgb, _) = most(counts.filter { Pixels.bucket($0.key) == won }) else { return nil }
-        return Fill(hex: String(format: "#%06X", rgb), share: Double(n) / Double(total), chroma: Pixels.chroma(rgb))
+        guard let won = most(buckets), let rgb = most(counts.filter { Pixels.bucket($0.key) == won }) else { return nil }
+        return String(format: "#%06X", rgb)
     }
 
     /// `rgb` with each channel to within 4 levels: a dither's neighbours
     /// share one.
-    static func bucket(_ rgb: UInt32) -> UInt32 {
-        let mask: UInt32 = 0xFC
-        return (rgb >> 16 & mask) << 16 | (rgb >> 8 & mask) << 8 | (rgb & mask)
-    }
+    static func bucket(_ rgb: UInt32) -> UInt32 { rgb & 0xFCFCFC }
 
     /// The share of `rect`'s pixels that are saturated; nil when none is in
     /// the frame.
