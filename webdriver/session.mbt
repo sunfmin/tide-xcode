@@ -199,12 +199,13 @@ pub fn requested(
 }
 
 ///|
-/// The host command that opens a session's scene on `scenario` from its
-/// start, in the variant the host knows as `variant_id`.
+/// The host command that opens a session's scene on `scenario` after its
+/// steps, as the host's captures draw it, in the variant the host knows as
+/// `variant_id`.
 pub fn open(scenario : String, variant_id : String) -> @hostwire.Command {
   Open(
     scenario~,
-    finished=None,
+    finished=Some(true),
     variant=Some(variant_id),
     restore=None,
     store=None,
@@ -675,8 +676,9 @@ pub fn Session::selection(
 }
 
 ///|
-/// A Select or Reset planned: the host commands that show the scenario from
-/// its start, and what the session is once they have.
+/// A Select or Reset planned: the host commands that show the scenario after
+/// its steps, as the host's captures draw it, and what the session is once
+/// they have.
 #derive(Eq, Debug)
 pub(all) struct Selected {
   commands : Array[@hostwire.Command]
@@ -722,7 +724,7 @@ pub fn Session::select(
   let { id: variant_id, variant, .. } = offered[found]
   let commands : Array[@hostwire.Command] = if same {
     [
-      Scenario(scenario~, finished=None),
+      Scenario(scenario~, finished=Some(true)),
       Variant(variant=variant_id),
       Focus(target=None),
     ]

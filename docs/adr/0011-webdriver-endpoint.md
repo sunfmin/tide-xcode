@@ -20,7 +20,7 @@ Input reaches a session only through its own views: a press is the control's acc
 
 ## Frames
 
-A frame is drawn in memory and answered in the reply; the endpoint and the host write none to disk. A pin answers one frame's PNG with the state it was drawn at, under the session's lock, so no other frame comes between them. A frame becomes durable only when a client captures it.
+A frame is drawn in memory and answered in the reply; the endpoint and the host write none to disk. A pin answers one frame's PNG with the state it was drawn at, under the session's lock, so no other frame comes between them. A frame becomes durable only when a client captures it. A session shows a scenario after its steps, nothing focused, whether it opens on it, selects it or resets it, as the host's captures draw it (ADR 0021): a frame the owner approves in Moonlight is the frame `inspect` judges by its digest. A scenario that starts where a flow acts its steps out is one without steps. Amended 2026-12-14 for tide-xcode#59, where a select drew a scenario before its steps and no approvable version matched the manifest.
 
 ## The profile
 

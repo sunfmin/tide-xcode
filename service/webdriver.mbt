@@ -515,7 +515,7 @@ async fn Provider::step(
 }
 
 ///|
-/// Select, and Reset: shows `scenario` from its start in `variant`, as
+/// Select, and Reset: shows `scenario` after its steps in `variant`, as
 /// `@webdriver.Session::select` plans it. A new generation starts: earlier
 /// handles are stale.
 async fn Provider::select(

@@ -227,7 +227,7 @@ test "a session opens its scenario, or the first, in its prototype's first varia
     open,
     Open(
       scenario="list-two",
-      finished=None,
+      finished=Some(true),
       variant=Some("mac-light"),
       restore=None,
       store=None,
@@ -498,7 +498,7 @@ test "Select within a prototype switches scenario and variant; another prototype
   let session = opened()
   let same = session.select(catalogs, "empty", None)
   assert_eq(same.commands, [
-    Scenario(scenario="empty", finished=None),
+    Scenario(scenario="empty", finished=Some(true)),
     Variant(variant="mac-light"),
     Focus(target=None),
   ])
@@ -518,7 +518,7 @@ test "Select within a prototype switches scenario and variant; another prototype
     Close,
     Open(
       scenario="notes",
-      finished=None,
+      finished=Some(true),
       variant=Some("notes-light"),
       restore=None,
       store=None,
