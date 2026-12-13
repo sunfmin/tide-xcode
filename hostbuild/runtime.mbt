@@ -1447,6 +1447,27 @@ let runtime_files : Array[(String, String)] = [
       #|            )
       #|        }
       #|    }
+      #|
+      #|    /// The text a found element carries: a text field's is its input's, a
+      #|    /// `text`'s its label, and no other role carries any.
+      #|    static func text(role: String, input: String?, label: String?) -> String? {
+      #|        role == "text_field" ? input : (role == "text" ? label : nil)
+      #|    }
+      #|
+      #|    /// A split view's primary column as the `sidebar`, in the window's
+      #|    /// points: the part of `column` the window shows, when it is drawn
+      #|    /// narrower than the window; nil for a full-width or unshown column.
+      #|    static func sidebar(_ column: CGRect, in window: CGRect) -> CGRect? {
+      #|        let frame = column.intersection(window)
+      #|        return !frame.isNull && frame.width < window.width ? frame : nil
+      #|    }
+      #|
+      #|    /// Whether a view is a `container`, from what kind of view it is: the
+      #|    /// controller's drawn view, a scroll view that is not a text view (a
+      #|    /// text view scrolls, and is its field's), or a cell.
+      #|    static func isContainer(controllersView: Bool, scrollView: Bool, textView: Bool, cell: Bool) -> Bool {
+      #|        controllersView || (scrollView && !textView) || cell
+      #|    }
       #|}
       #|
       #|/// A frame's pixels, 8-bit RGBA in sRGB, read in the window's points.
@@ -4091,8 +4112,10 @@ let runtime_files : Array[(String, String)] = [
       #|                if view is UINavigationBar || view is UIToolbar {
       #|                    found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
       #|                    bar = true
-      #|                } else if view === controller?.view || (view is UIScrollView && !(view is UITextView))
-      #|                            || view is UICollectionViewCell || view is UITableViewCell {
+      #|                } else if Evidence.isContainer(
+      #|                    controllersView: view === controller?.view, scrollView: view is UIScrollView,
+      #|                    textView: view is UITextView, cell: view is UICollectionViewCell || view is UITableViewCell
+      #|                ) {
       #|                    found.append(Found(id: id, role: "container", frame: box(view)))
       #|                }
       #|            }
@@ -4109,7 +4132,9 @@ let runtime_files : Array[(String, String)] = [
       #|                else if traits.contains(.image) { role = "image" }
       #|                else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
       #|                if let role {
-      #|                    let text = role == "text_field" ? ((input as? UITextField)?.text ?? (input as? UITextView)?.text) : (role == "text" ? label : nil)
+      #|                    let text = Evidence.text(
+      #|                        role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
+      #|                    )
       #|                    found.append(Found(
       #|                        id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
       #|                        role: role, label: label, text: text, frame: frame,
@@ -4133,8 +4158,7 @@ let runtime_files : Array[(String, String)] = [
       #|        return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
       #|            guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
       #|                  !primary.isHidden else { return nil }
-      #|            let frame = primary.convert(primary.bounds, to: window).intersection(window.bounds)
-      #|            return !frame.isNull && frame.width < window.bounds.width ? frame : nil
+      #|            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
       #|        }
       #|    }
       #|
@@ -6053,4 +6077,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "98d8bdb928b43737"
+pub let runtime_digest : String = "eec5d231d63b5cf1"
