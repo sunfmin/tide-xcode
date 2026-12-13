@@ -11,7 +11,13 @@ let p256_prefix : Bytes = b"\x30\x59\x30\x13\x06\x07\x2a\x86\x48\xce\x3d\x02\x01
 ///|
 /// The SHA-256 of `data`, lowercase hex.
 pub fn sha256_hex(data : Bytes) -> String {
-  @crypto.sha256(data).iter().map(b => b.to_hex()).join("")
+  sha256(data).iter().map(b => b.to_hex()).join("")
+}
+
+///|
+/// The SHA-256 of `data`.
+pub fn sha256(data : Bytes) -> Bytes {
+  Bytes::from_array(@crypto.sha256(data).iter().collect())
 }
 
 ///|
@@ -44,13 +50,6 @@ pub fn owner_key(pinned : String) -> Result[Bytes, String] {
         "the manifest's owner_key is no P-256 public key: it is the base64 DER SubjectPublicKeyInfo of the owner's passkey",
       )
   }
-}
-
-///|
-/// The key's fingerprint, as Moonlight's `verdicts` names the owner: the
-/// SHA-256 of the DER public key.
-pub fn fingerprint(key : Bytes) -> String {
-  sha256_hex(key)
 }
 
 ///|
@@ -106,10 +105,7 @@ pub fn Verdict::id(self : Verdict) -> Int32 {
 /// data followed by the SHA-256 of the client data.
 pub fn Verdict::message(self : Verdict) -> Bytes {
   Bytes::from_array(
-    [
-      ..self.authenticator.to_array(),
-      ..@crypto.sha256(self.client).iter().collect(),
-    ],
+    [..self.authenticator.to_array(), ..sha256(self.client).to_array()],
   )
 }
 
@@ -208,9 +204,7 @@ pub fn Verdict::ceremony(self : Verdict) -> String {
   let data = Some(@json.parse(@utf8.decode(self.client))) catch { _ => None }
   guard data is Some(Object(o)) else { return "its client data is not JSON" }
   let challenge = @base64.encode(
-    Bytes::from_array(
-      @crypto.sha256(@utf8.encode(self.statement)).iter().collect(),
-    ),
+    sha256(@utf8.encode(self.statement)),
     padding=false,
     url_safe=true,
   )
@@ -227,9 +221,7 @@ pub fn Verdict::ceremony(self : Verdict) -> String {
     o.get("crossOrigin") is (None | Some(False)) else {
     return "it was not made on Moonlight at http://localhost"
   }
-  let rp = Bytes::from_array(
-    @crypto.sha256(@utf8.encode(rp_id)).iter().collect(),
-  )
+  let rp = sha256(@utf8.encode(rp_id))
   guard self.authenticator.length() >= 37 &&
     self.authenticator[0:32] == rp[:] &&
     (self.authenticator[32].to_int() & 0x05) == 0x05 else {
@@ -303,11 +295,7 @@ pub fn revision(manifest : Bytes, sources : Array[(String, Bytes)]) -> String {
     all.append(@utf8.encode(file.0).to_array())
     all.append(file.1.to_array())
   }
-  @crypto.sha256(Bytes::from_array(all))
-  .iter()
-  .take(6)
-  .map(b => b.to_hex())
-  .join("")
+  sha256(Bytes::from_array(all)).iter().take(6).map(b => b.to_hex()).join("")
 }
 
 ///|
@@ -470,18 +458,21 @@ pub fn decide(
           }
         }
     }
-    match facts.ledger.get(f.id) {
-      Some(Ok(recorded)) => check(Flow(f.id), Steps(recorded))
-      Some(Err(why)) => {
-        reasons.push("flow `\{f.id}`: qa/flows/\{f.id}/flow.json \{why}")
-        review.push(review_item(facts.project, Flow(f.id), None))
+    let unrecorded = match facts.ledger.get(f.id) {
+      Some(Ok(recorded)) => {
+        check(Flow(f.id), Steps(recorded))
+        None
       }
-      None => {
-        reasons.push(
+      Some(Err(why)) =>
+        Some("flow `\{f.id}`: qa/flows/\{f.id}/flow.json \{why}")
+      None =>
+        Some(
           "flow `\{f.id}` is not recorded: record qa/flows/\{f.id}/flow.json with trot-cli (`trot-cli explore --help`)",
         )
-        review.push(review_item(facts.project, Flow(f.id), None))
-      }
+    }
+    if unrecorded is Some(why) {
+      reasons.push(why)
+      review.push(review_item(facts.project, Flow(f.id), None))
     }
     { flow: f.id, open: reasons.is_empty(), reasons, review, }
   })

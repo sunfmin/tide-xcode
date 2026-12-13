@@ -39,7 +39,7 @@ fn b64(bytes : Bytes) -> String {
 fn authenticator(flags~ : Int32 = 0x05) -> Bytes {
   Bytes::from_array(
     [
-      ..@crypto.sha256(@utf8.encode("localhost")).iter().collect(),
+      ..sha256(@utf8.encode("localhost")).to_array(),
       flags.to_byte(),
       b'\x00',
       b'\x00',
@@ -55,7 +55,7 @@ fn client_data(
   origin~ : String = "http://localhost:8123",
 ) -> Bytes {
   let challenge = @base64.encode(
-    Bytes::from_array(@crypto.sha256(@utf8.encode(statement)).iter().collect()),
+    sha256(@utf8.encode(statement)),
     padding=false,
     url_safe=true,
   )
@@ -416,7 +416,6 @@ test "approval reads a pinned owner key and recomputes the host's source revisio
   )
   guard owner_key(@base64.encode(key)) is Ok(read) else { fail("a key") }
   assert_eq(read, key)
-  assert_eq(fingerprint(key).length(), 64)
   // Ordered by path as Swift orders it, not by length.
   let a = revision(b"m", [
     ("/Sources/B.swift", b"b"),

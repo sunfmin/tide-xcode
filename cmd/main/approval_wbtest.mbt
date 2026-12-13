@@ -50,16 +50,6 @@ priv struct Verdicts {
 }
 
 ///|
-fn sha256(data : Bytes) -> Bytes {
-  Bytes::from_array(@crypto.sha256(data).iter().collect())
-}
-
-///|
-fn hex(data : Bytes) -> String {
-  data.iter().map(b => b.to_hex()).join("")
-}
-
-///|
 /// Adds the verdict `decision` on `subject` covering `covers`, signed by
 /// `key`.
 async fn Verdicts::sign(
@@ -81,7 +71,11 @@ async fn Verdicts::sign(
   let client : Json = {
     "type": "webauthn.get",
     "challenge": Json::string(
-      @base64.encode(sha256(@utf8.encode(text)), padding=false, url_safe=true),
+      @base64.encode(
+        @approval.sha256(@utf8.encode(text)),
+        padding=false,
+        url_safe=true,
+      ),
     ),
     "origin": "http://localhost:8123",
     "crossOrigin": false,
@@ -89,7 +83,7 @@ async fn Verdicts::sign(
   let client = @utf8.encode(client.stringify())
   let authenticator = Bytes::from_array(
     [
-      ..sha256(@utf8.encode("localhost")).to_array(),
+      ..@approval.sha256(@utf8.encode("localhost")).to_array(),
       b'\x05',
       b'\x00',
       b'\x00',
@@ -100,7 +94,9 @@ async fn Verdicts::sign(
   let message = "\{self.root}/message"
   @fs.write_binary(
     message,
-    Bytes::from_array([..authenticator.to_array(), ..sha256(client).to_array()]),
+    Bytes::from_array(
+      [..authenticator.to_array(), ..@approval.sha256(client).to_array()],
+    ),
     create_mode=CreateOrTruncate,
   )
   openssl([
@@ -128,7 +124,7 @@ async fn Verdicts::sign(
       ),
     },
   })
-  self.last[subject.stringify()] = hex(sha256(@utf8.encode(text)))
+  self.last[subject.stringify()] = @approval.sha256_hex(@utf8.encode(text))
 }
 
 ///|

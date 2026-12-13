@@ -2,24 +2,14 @@
 /// Each core flow's integration, judged from the owner's verdicts that
 /// `moonlight verdicts` answered into `verdicts`, the captures of
 /// `tide-host captures` at `captures`, and the project's trot-cli ledger
-/// (ADR 0005). Without `verdicts` every core flow stays closed.
+/// (ADR 0005). Without `verdicts`, none: `inspect` answers each closed.
 async fn integration(
   dir : String,
   m : @project.Manifest,
   verdicts~ : String?,
   captures~ : String?,
 ) -> Array[@approval.Decision] {
-  guard verdicts is Some(path) else {
-    return m.core_flows
-      .iter()
-      .map(f => @approval.Decision::{
-        flow: f.id,
-        open: false,
-        reasons: [@core.integration_closed],
-        review: [],
-      })
-      .collect()
-  }
+  guard verdicts is Some(path) else { return [] }
   let verdicts = read(path, "the verdicts", json => {
     match @approval.verdicts(json) {
       Ok(list) => list
