@@ -84,6 +84,12 @@ pub impl ToJson for Request with fn to_json(self) {
         "product": optional_json(product),
         "idle": ToJson::to_json(idle),
       }
+    Add(dir~, capability~) =>
+      {
+        "command": "add",
+        "dir": Json::string(dir),
+        "module": Json::string(@help.Table::code(capability)),
+      }
   }
 }
 
@@ -259,6 +265,13 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         idle=idle.to_int(),
       )
     }
+    ("add", _) => {
+      let code = field(object, "module", path)
+      guard @project.Module::parse(code) is Some(capability) else {
+        raise path.error("no module `\{code}`")
+      }
+      Add(dir=field(object, "dir", path), capability~)
+    }
     _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
@@ -373,6 +386,9 @@ pub impl ToJson for Answer with fn to_json(self) {
             Json::object(o)
           }),
         ),
+        "modules": Json::array(
+          Array::from_fixed_array(manifest.modules).map(module_json),
+        ),
         "checks": ToJson::to_json(checks),
       }
     RolledBack(restored~, removed~, kept~) =>
@@ -422,6 +438,33 @@ pub impl ToJson for Answer with fn to_json(self) {
       }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
+  }
+}
+
+///|
+/// A declared module as `inspect` answers it: what it needs, its
+/// dependency, fixtures and scenarios, and where its integration stands.
+fn module_json(m : @project.Module) -> Json {
+  let code = @help.Table::code(m)
+  let (dependency, live) = m.dependency()
+  let environment = m.environment()
+  let configured = if environment.is_empty() {
+    ""
+  } else {
+    ", with \{environment.join(", ")} set in the environment"
+  }
+  {
+    "module": Json::string(code),
+    "requires": ToJson::to_json(m.requires().map(r => @help.Table::code(r))),
+    "dependency": Json::string(dependency),
+    "live": Json::string(live),
+    "environment": ToJson::to_json(environment),
+    "fixtures": ToJson::to_json(@project.fixtures),
+    "scenarios": ToJson::to_json(@project.fixtures.map(f => "\{code}-\{f}")),
+    "integration": "fixtures",
+    "why": Json::string(
+      "its flow runs on its fixtures; the app integrates it by passing `\{live}` where it takes a `\{dependency}`\{configured}",
+    ),
   }
 }
 

@@ -1,0 +1,168 @@
+import SwiftUI
+import TideScene
+
+/// Turning on notifications: only with the user's consent and an account,
+/// the app's own question first, then the system's, then APNs.
+public enum PushFlow: Prototype {
+    public struct State: Codable, Equatable {
+        public enum Phase: Codable, Equatable {
+            case offering
+            case asking
+            case registering
+            case registered(token: String)
+            case notNow
+            case denied
+            case failed(String)
+        }
+
+        public var consent: ConsentState
+        public var account: Account?
+        public var phase: Phase
+        /// How many times the system's prompt was shown.
+        public var prompts: Int
+
+        public init(consent: ConsentState, account: Account?, phase: Phase = .offering, prompts: Int = 0) {
+            self.consent = consent
+            self.account = account
+            self.phase = phase
+            self.prompts = prompts
+        }
+    }
+
+    public enum Action: Codable, Equatable {
+        case enable
+        case notNow
+        case authorized(Bool)
+        case registered(RegistrationOutcome)
+        case retry
+    }
+
+    public static let name = "Push"
+
+    public static func screen(of state: State) -> String { "notifications" }
+
+    public static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, PushFixtures>) {
+        switch action {
+        case .enable:
+            guard state.consent.permits(.notifications), state.account != nil else { return }
+            state.phase = .asking
+            state.prompts += 1
+            world.schedule(.authorized(world.fixtures.authorizes), after: world.fixtures.latency)
+        case .notNow:
+            state.phase = .notNow
+        case .authorized(let granted):
+            guard granted else {
+                state.phase = .denied
+                return
+            }
+            register(&state, &world)
+        case .registered(.token(let token)):
+            state.phase = .registered(token: token)
+        case .registered(.failed(let reason)):
+            state.phase = .failed(reason)
+        case .retry:
+            if case .failed = state.phase { register(&state, &world) }
+        }
+    }
+
+    private static func register(_ state: inout State, _ world: inout World<Action, PushFixtures>) {
+        state.phase = .registering
+        world.schedule(.registered(world.fixtures.nextRegistration()), after: world.fixtures.latency)
+    }
+
+    public static func semantics(of state: State) -> [SemanticItem] {
+        var shown = [SemanticItem(PushID.title, role: "title", label: "Notifications")]
+        guard state.consent.permits(.notifications) else {
+            shown.append(SemanticItem(PushID.needsConsent, role: "banner", label: "Allow notifications in Privacy Choices first."))
+            return shown
+        }
+        guard state.account != nil else {
+            shown.append(SemanticItem(PushID.needsAccount, role: "banner", label: "Sign in to get notifications."))
+            return shown
+        }
+        switch state.phase {
+        case .offering:
+            shown.append(SemanticItem(PushID.explain, role: "banner", label: "Get a notification when an item is shared with you."))
+            shown.append(SemanticItem(PushID.enable, role: "button", label: "Turn On Notifications"))
+            shown.append(SemanticItem(PushID.notNow, role: "button", label: "Not Now"))
+        case .asking, .registering:
+            shown.append(SemanticItem(PushID.working, role: "banner", label: "Turning on notifications"))
+        case .registered:
+            shown.append(SemanticItem(PushID.registered, role: "banner", label: "Notifications are on."))
+        case .notNow:
+            shown.append(SemanticItem(PushID.later, role: "banner", label: "You can turn notifications on later."))
+        case .denied:
+            shown.append(SemanticItem(PushID.denied, role: "banner", label: "Notifications are off. Turn them on in Settings."))
+        case .failed(let reason):
+            shown.append(SemanticItem(PushID.failure, role: "banner", label: reason))
+            shown.append(SemanticItem(PushID.retry, role: "button", label: "Try Again"))
+        }
+        return shown
+    }
+
+    @MainActor
+    public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
+        CapabilityScreen(semantics(of: state)) { id in
+            switch id {
+            case PushID.enable: send(.enable)
+            case PushID.notNow: send(.notNow)
+            case PushID.retry: send(.retry)
+            default: break
+            }
+        }
+    }
+
+    static let allowed = ConsentState.decided(granted: [.notifications], at: Date(timeIntervalSince1970: 1_767_258_000))
+    static let ready = State(consent: allowed, account: AccountFixtures.appleAccount)
+
+    public static let scenarios: [Scenario<PushFlow>] = [
+        Scenario(
+            "push-success", "Turns on notifications for the account", state: ready, fixtures: .success,
+            steps: [.send(.enable), .advance(300), .advance(300)],
+            expect: [.shows(PushID.registered)]
+        ),
+        Scenario(
+            "push-cancellation", "Not now: the system is never asked", state: ready, fixtures: .cancellation,
+            steps: [.send(.notNow)],
+            expect: [.shows(PushID.later), .hides(PushID.registered)]
+        ),
+        Scenario(
+            "push-denial", "The user refuses the system's prompt", state: ready, fixtures: .denial,
+            steps: [.send(.enable), .advance(300)],
+            expect: [.shows(PushID.denied), .hides(PushID.registered)]
+        ),
+        Scenario(
+            "push-recovery", "Registration fails once, then succeeds on retry", state: ready, fixtures: .recovery,
+            steps: [.send(.enable), .advance(600), .send(.retry), .advance(300)],
+            expect: [.shows(PushID.registered), .hides(PushID.failure)]
+        ),
+        Scenario(
+            "push-no-consent", "Without consent, nothing is asked", state: State(consent: .undecided, account: AccountFixtures.appleAccount),
+            fixtures: .success,
+            steps: [.send(.enable), .advance(600)],
+            expect: [.shows(PushID.needsConsent), .hides(PushID.registered)]
+        ),
+        Scenario(
+            "push-signed-out", "Without an account, nothing is asked", state: State(consent: allowed, account: nil),
+            fixtures: .success,
+            steps: [.send(.enable), .advance(600)],
+            expect: [.shows(PushID.needsAccount), .hides(PushID.registered)]
+        ),
+    ]
+}
+
+/// The notifications screen's semantic IDs.
+public enum PushID {
+    public static let title = "push.title"
+    public static let needsConsent = "push.needs-consent"
+    public static let needsAccount = "push.needs-account"
+    public static let explain = "push.explain"
+    public static let enable = "push.enable"
+    public static let notNow = "push.not-now"
+    public static let working = "push.working"
+    public static let registered = "push.registered"
+    public static let later = "push.later"
+    public static let denied = "push.denied"
+    public static let failure = "push.failure"
+    public static let retry = "push.retry"
+}

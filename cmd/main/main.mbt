@@ -17,6 +17,7 @@ enum Command {
   Check
   Measure
   Release
+  Add
   Guidance
   Tokens
   Review
@@ -101,8 +102,8 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|## What a project holds
     #|
-    #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios"}]}`. It is the project's: edit it, then run `upgrade`. `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
-    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, the native host `tide-host` that loads it (`swift run tide-host serve --package . --product <Name>Scenes`; `measure` and `upgrade --replay` run it), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
+    #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios"}], "modules": ["<module>"]}`. It is the project's: edit it, then run `upgrade`. `modules` are those `add` wrote (`tide-xcode help modules`). `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
+    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, the native host `tide-host` that loads it (`swift run tide-host serve --package . --product <Name>Scenes`; `measure` and `upgrade --replay` run it), one `<Name><Module>Scenes` for each module's flow, the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
     #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
     #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
@@ -133,13 +134,78 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Building without a simulator
     #|
-    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`. None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`; with the purchase module, `xcodebuild test` runs its StoreKit tests on this Mac (`tide-xcode help modules`). None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+  ),
+)
+
+///|
+/// The help's own topic on capability modules.
+let modules_topic : @help.Topic = @help.Topic::new(
+  "modules",
+  (
+    #|Capability modules `tide-xcode add` writes into a project: data, its service's API, privacy consent, accounts, purchases, analytics, support and push, each production Swift in the app library on deterministic fixtures. Read the topic [project](help:project) first.
+    #|
+    #|## What a module is
+    #|
+    #|Each module's Swift is in `Sources/<Name>App/<Module>/`: its model, a replaceable dependency (a protocol), the live implementation of it on Apple's frameworks, a fixture implementation, and its flow, a prototype whose screen draws what the flow shows. The flow has a scenario on each fixture, `<module>-<fixture>`:
+    #|
+    #|{const:fixtures}
+    #|
+    #|`swift test` runs every scenario (`Tests/<Name>AppTests/<Module>Tests.swift`), and the native host loads each module's flow from its own library, `<Name><Module>Scenes`: `swift run --package-path runtime tide-host` with that library. The app runs a module on its fixtures until the owner passes the live implementation where the app takes the dependency; `inspect` answers each module's integration `fixtures`, what it needs and the environment its live implementation reads.
+    #|
+    #|Real credentials and endpoints never enter the project or its fixtures: a live implementation reads them from the process environment or the app's Info.plist (`Configuration.value`), which a build setting fills (`optokens env <project>` locally, CI secrets in a pipeline). No fixture holds one.
+    #|
+    #|## The modules
+    #|
+    #|{table:module}
+    #|
+    #|What each needs first, which `add` refuses without (`missing_module`):
+    #|
+    #|{const:requires}
+    #|
+    #|## Generated from the project's documents
+    #|
+    #|`api/openapi.json` is the project's OpenAPI 3 document, in JSON. `upgrade` writes `Sources/<Name>App/API/APIClient.swift` from it: each schema of `components.schemas` (an object of properties of `string`, `integer`, `number`, `boolean`, arrays of them, and `$ref`s to other schemas) a `Codable` struct under `API`, each operation (`get`, `put`, `post`, `delete`, `patch`, with an `operationId`) a method of `APIClient`, its `path` and `query` parameters its arguments, a JSON request body `body:`, and the first 2xx response's JSON schema what it answers. 401 and 403 throw `APIError.denied`, 5xx, 408 and 429 `.unavailable`. What it does not read (an inline object schema, `oneOf`, a header parameter, a non-JSON body) is refused with `module_document`, every fault at once, each naming the file and a JSON pointer to where.
+    #|
+    #|`analytics/tracking-plan.json` is the tracking plan, `{"kind": "tide-xcode.tracking-plan", "version": 1, "events": [{"name": "item_completed", "summary": "…", "properties": {"item_id": "string", "position": "integer"}}]}`: names in snake case, property types `string`, `integer`, `number`, `boolean`. `upgrade` writes `Sources/<Name>App/Analytics/Events.swift` from it, one case of `AnalyticsEvent` for each event; an event is queued only while consent permits analytics.
+    #|
+    #|Both documents, and `StoreKit/Products.storekit`, belong to the project from the moment they are written: edit them, then run `upgrade`. The Swift written from them is tide-xcode's.
+    #|
+    #|## Purchases on this Mac
+    #|
+    #|StoreKit answers a test session only inside an app, not under `swift test`. The purchase module adds to `project.yml` a macOS app, `<Name>StoreKitHost`, and the tests it hosts, `<Name>StoreKitTests`, which run the live client against `StoreKit/Products.storekit` with `SKTestSession`: products, a purchase, a subscription, Ask to Buy, a purchase StoreKit refuses (`setSimulatedError`) and a refund. An app that sells starts `LivePurchaseClient.listenForUpdates()` at launch, as the host does. `checks` gains `xcodebuild test -scheme <Name>StoreKitTests -destination platform=macOS`, each test held to 60 s so a hang fails rather than waits: it runs on this Mac, signed to run locally, makes no real purchase and needs no App Store account. A unit test holds the fixtures' products and prices to the same file.
+    #|
+    #|## Apple's documentation
+    #|
+    #|The constraints each module keeps, from these pages:
+    #|
+    #|{const:sources}
   ),
 )
 
 ///|
 impl @help.Command for Command with fn help(self) {
   match self {
+    Add =>
+      @help.CommandHelp::new(
+        "add",
+        group=by_the_agent,
+        text=(
+          #|Adds a capability module to a project: declares it in the manifest's `modules` and writes its files as `upgrade` writes them. Read the topic [modules](help:modules) first.
+          #|
+          #|It answers what `upgrade` answers. A module the project declares already is an upgrade: a rerun writes nothing. It refuses with `missing_module`, writing nothing, when the module needs one the project does not declare, and with `module_document` when a document it writes Swift from does not read. `upgrade --rollback` undoes it, the manifest with it. To remove a module, take it out of `modules` and run `upgrade`: its files not edited since are removed.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::positional(
+            "module",
+            help="The module to add.",
+            values=@project.Module::all().map(m => {
+              (@help.Table::code(m), @help.Table::help(m))
+            }),
+          ),
+        ],
+      )
     New =>
       @help.CommandHelp::new(
         "new",
@@ -188,7 +254,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers where a project stands: run it before an upgrade, and to read its core flows. It reads everything and changes nothing.
           #|
-          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "closed", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project` or `design_system` when its manifest or design system has a problem.
+          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "closed", "why"}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
         ),
         args=[@help.Arg::positional("dir", help="The project's directory.")],
       )
@@ -524,6 +590,7 @@ fn manual() -> @help.Help[Command] {
       New,
       Inspect,
       Upgrade,
+      Add,
       Version,
       Check,
       Measure,
@@ -536,6 +603,28 @@ fn manual() -> @help.Help[Command] {
     ],
   )
   .topic(project_topic)
+  .topic(modules_topic)
+  .table("module", @project.Module::all())
+  .constant("fixtures", @project.fixtures.map(f => "- `\{f}`").join("\n"))
+  .constant(
+    "requires",
+    @project.Module::all()
+    .filter(m => !m.requires().is_empty())
+    .map(m => {
+      "- `\{@help.Table::code(m)}` needs " +
+      m.requires().map(r => "`\{@help.Table::code(r)}`").join(" and ")
+    })
+    .join("\n"),
+  )
+  .constant(
+    "sources",
+    @project.Module::all()
+    .map(m => {
+      "- `\{@help.Table::code(m)}`: " +
+      m.sources().map(u => "<\{u}>").join(", ")
+    })
+    .join("\n"),
+  )
   .topic(design_topic)
   .table("action", @project.Action::all())
   .table("weight", [@project.Weight::Blocking, Pending])
@@ -721,6 +810,11 @@ fn request(
               replay=args.flags.get("replay").unwrap_or(false),
             ),
           )
+      }
+    Add =>
+      match (some("dir"), some("module").bind(@project.Module::parse)) {
+        (Some(dir), Some(capability)) => Ok(Add(dir~, capability~))
+        _ => Err("`add` takes the project's directory, then a module")
       }
     Upgrade => {
       let flag = (name : String) => args.flags.get(name).unwrap_or(false)

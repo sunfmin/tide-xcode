@@ -3,8 +3,22 @@
 // scene runtime they declare their scenarios with, the library the native
 // host loads, and the host itself (`swift run tide-host`). `tide-xcode
 // upgrade` keeps it current; edit it freely, and an upgrade keeps your
-// edits.
+// edits. A line marked `tide-module` is a module's
+// (`tide-xcode add`): it is written only while the manifest declares it.
 import PackageDescription
+
+/// The modules the project declares: each one's flow is a library the
+/// native host loads, `TideStarter<Module>Scenes`.
+let modules: [String] = [
+    "Data", // tide-module: data
+    "API", // tide-module: api
+    "Consent", // tide-module: consent
+    "Account", // tide-module: account
+    "Purchase", // tide-module: purchase
+    "Analytics", // tide-module: analytics
+    "Support", // tide-module: support
+    "Push", // tide-module: push
+].map { "TideStarter\($0)Scenes" }
 
 let package = Package(
     name: "TideStarter",
@@ -15,7 +29,7 @@ let package = Package(
         .library(name: "TideStarterScenes", type: .dynamic, targets: ["TideStarterScenes"]),
         .executable(name: "TideStarter", targets: ["TideStarter"]),
         .executable(name: "tide-host", targets: ["tide-host"]),
-    ],
+    ] + modules.map { .library(name: $0, type: .dynamic, targets: [$0]) },
     targets: [
         .target(name: "TideScene"),
         .target(name: "TideConformance", dependencies: ["TideScene"]),
@@ -25,6 +39,6 @@ let package = Package(
         .target(name: "TideStarterScenes", dependencies: ["TideStarterApp", "TideScene"]),
         .executableTarget(name: "TideStarter", dependencies: ["TideStarterApp"], path: "App"),
         .testTarget(name: "TideStarterAppTests", dependencies: ["TideStarterApp", "TideScene"]),
-    ],
+    ] + modules.map { .target(name: $0, dependencies: ["TideStarterApp", "TideScene"]) },
     swiftLanguageModes: [.v5]
 )

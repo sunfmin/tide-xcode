@@ -1,0 +1,27 @@
+{
+  "kind": "tide-xcode.tracking-plan",
+  "version": 1,
+  "events": [
+    {
+      "name": "app_opened",
+      "summary": "The app came to the foreground.",
+      "properties": {}
+    },
+    {
+      "name": "item_completed",
+      "summary": "The user marked an item done.",
+      "properties": {
+        "item_id": "string",
+        "position": "integer"
+      }
+    },
+    {
+      "name": "purchase_started",
+      "summary": "The user asked to buy a product.",
+      "properties": {
+        "product_id": "string",
+        "from_paywall": "boolean"
+      }
+    }
+  ]
+}
