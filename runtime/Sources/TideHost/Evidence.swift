@@ -88,6 +88,27 @@ enum Evidence {
             )
         }
     }
+
+    /// The text a found element carries: a text field's is its input's, a
+    /// `text`'s its label, and no other role carries any.
+    static func text(role: String, input: String?, label: String?) -> String? {
+        role == "text_field" ? input : (role == "text" ? label : nil)
+    }
+
+    /// A split view's primary column as the `sidebar`, in the window's
+    /// points: the part of `column` the window shows, when it is drawn
+    /// narrower than the window; nil for a full-width or unshown column.
+    static func sidebar(_ column: CGRect, in window: CGRect) -> CGRect? {
+        let frame = column.intersection(window)
+        return !frame.isNull && frame.width < window.width ? frame : nil
+    }
+
+    /// Whether a view is a `container`, from what kind of view it is: the
+    /// controller's drawn view, a scroll view that is not a text view (a
+    /// text view scrolls, and is its field's), or a cell.
+    static func isContainer(controllersView: Bool, scrollView: Bool, textView: Bool, cell: Bool) -> Bool {
+        controllersView || (scrollView && !textView) || cell
+    }
 }
 
 /// A frame's pixels, 8-bit RGBA in sRGB, read in the window's points.

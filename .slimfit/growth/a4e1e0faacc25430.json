@@ -1,0 +1,10 @@
+{
+  "tree": "8b00c5c5921f060fbf7b4b558d77a4b7493d2d13+9e5be2b243573908",
+  "lines": 49,
+  "serves": "tide-xcode#66",
+  "considered": "Canvas.png's cacheDisplay path (kept; the tint is added after it), HostWindow's key-appearance overrides (they already make AppKit set the glass tintColor; nothing there draws it), and a window-server capture of an on-screen window (refused by ADR 0007: the host's windows are never ordered in)",
+  "reviewer": "codex:01a27160-d501-70c0-809e-e7f77561951e:default",
+  "author": "claude-code:c7fe07ee-6fc5-5aac-8182-bebf197713da:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, translate the bitmap context by the negative capture bounds origin after clipping, then use the view-converted rectangles directly for both the platter and its content, deleting the local drawn helper. Regenerate hostbuild/runtime.mbt from that change. In runtime/Tests/TideHostTests/HostTests.swift, keep the platter rectangles in AppKit coordinates and flip only the sampled midpoint in fill, deleting the second rectangle map.",
+  "answer": "Done as named: the context is translated by -bounds.origin and the drawn helper is gone; the test keeps AppKit's rectangles and flips only the sampled point; hostbuild/runtime.mbt regenerated. The test is still red without the tint (Save 0.988 grey) and green with it."
+}

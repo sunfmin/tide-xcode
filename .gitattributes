@@ -1,0 +1,4 @@
+# The trees scripts/templates.sh embeds, byte for byte on every checkout:
+# runtime_digest names their bytes.
+runtime/** -text
+templates/** -text
