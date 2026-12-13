@@ -429,12 +429,21 @@ async test "rehearse archives unsigned and names what it would upload, uploading
     fail("not one upload: \{out.stringify()}")
   }
   assert_eq(field(sent, "sends"), "Mac.pkg")
-  // And the screenshots it would send beside it: the Mac display, in English.
-  guard field(out, "screenshots") is Array([shot]) else {
-    fail("not one screenshot: \{out.stringify()}")
+  // And the screenshots it would send beside it: one of each core flow's
+  // scenario, as the listing starts, on the Mac display, in English.
+  guard field(out, "screenshots") is Array(shots) else {
+    fail("no screenshots: \{out.stringify()}")
   }
-  assert_eq(field(shot, "display"), "mac")
-  assert_eq(field(shot, "store_locale"), "en-US")
+  assert_eq(shots.map(s => field(s, "scenario")), [
+    "add-item", "edit-item", "complete-item",
+  ])
+  assert_true(
+    shots
+    .iter()
+    .all(s => {
+      field(s, "display") == "mac" && field(s, "store_locale") == "en-US"
+    }),
+  )
   assert_eq(field(sent, "bundle_id"), "com.example.mac")
   assert_eq((field(sent, "app_version"), field(sent, "build")), ("1.2.0", "2"))
   guard field(sent, "archive") is String(archive) else { fail("no archive") }
