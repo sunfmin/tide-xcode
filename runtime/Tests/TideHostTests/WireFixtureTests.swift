@@ -146,7 +146,16 @@ enum Samples {
         path: "list-two/iphone-dark-xxl.png", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         width: 786, height: 1704, scale: 2, session: "capture-list-two-iphone-dark-xxl", scenario: "list-two", screen: "list",
         variant: "iphone-dark-xxl", platform: "iPhone", host: "iOS", presentation: presentation, revision: "r1",
-        semantics: items, approximations: ["text drawn at the Mac's text size"], runtime: runtime
+        semantics: items,
+        elements: [
+            Element(id: "navigation-bar", role: "toolbar", label: nil, text: nil, frame: [0, 0, 393, 96], enabled: true,
+                    prominent: false, heading: false, background: nil),
+            Element(id: "add", role: "button", label: "Add", text: nil, frame: [16, 40, 88, 44], enabled: true,
+                    prominent: true, heading: false, background: nil),
+            Element(id: "container", role: "container", label: nil, text: nil, frame: [0, 0, 393, 852], enabled: true,
+                    prominent: false, heading: false, background: "#F2F2F7"),
+        ],
+        approximations: ["text drawn at the Mac's text size"], runtime: runtime
     )
     static let uncovered = Uncovered(variant: "mac-light", platform: "Mac", reason: "only a macOS host renders macOS")
 

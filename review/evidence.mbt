@@ -302,9 +302,50 @@ pub impl ToJson for Capture with fn to_json(self) {
 }
 
 ///|
+/// One element as a host read it, for `drawn`: `Element`'s fields the host
+/// fills, its frame `[x, y, width, height]` in the window's points.
+#derive(Eq, Debug)
+pub(all) struct DrawnElement {
+  id : String
+  role : String
+  label : String?
+  text : String?
+  frame : Array[Double]
+  enabled : Bool
+  prominent : Bool
+  heading : Bool
+  background : String?
+}
+
+///|
+/// The element as the evidence writes it; what the host left out is left
+/// out.
+fn DrawnElement::to_json(self : DrawnElement) -> Json {
+  let o : Map[String, Json] = {
+    "id": Json::string(self.id),
+    "role": Json::string(self.role),
+    "frame": Json::array(self.frame.map(n => Json::number(n))),
+    "enabled": Json::boolean(self.enabled),
+    "prominent": Json::boolean(self.prominent),
+    "heading": Json::boolean(self.heading),
+  }
+  let optional : Array[(String, String?)] = [
+    ("label", self.label),
+    ("text", self.text),
+    ("background", self.background),
+  ]
+  for pair in optional {
+    if pair.1 is Some(v) {
+      o[pair.0] = Json::string(v)
+    }
+  }
+  Json::object(o)
+}
+
+///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, the host that drew it, its image and that image's SHA-256, and
-/// each semantic item the host read, `(id, role, label)`.
+/// each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -313,45 +354,14 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
-  semantics : Array[(String, String, String)]
-}
-
-///|
-/// The role a host's semantic item takes as an element: its own when it is
-/// one of `roles`, a field as `text_field`, a title, banner or status as
-/// `text`, anything else (a row, a list) as `container`.
-fn semantic_role(role : String) -> String {
-  if roles.contains(role) {
-    return role
-  }
-  match role {
-    "field" | "textbox" | "secure" => "text_field"
-    "title" | "banner" | "status" | "label" => "text"
-    _ => "container"
-  }
+  elements : Array[DrawnElement]
 }
 
 ///|
 /// The evidence file of `revision` holding `captures`, as `Evidence::read`
-/// reads it: each semantic item an element with its id, role and label (its
-/// text, for text). What a host does not read, it leaves out.
+/// reads it. What a host does not read, it leaves out.
 pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
   let file = captures.map(c => {
-    let elements = c.semantics.map(item => {
-      let (id, role, label) = item
-      let role = semantic_role(role)
-      let element : Map[String, Json] = {
-        "id": Json::string(id),
-        "role": Json::string(role),
-      }
-      if label != "" {
-        element["label"] = Json::string(label)
-        if role == "text" {
-          element["text"] = Json::string(label)
-        }
-      }
-      Json::object(element)
-    })
     let capture : Json = {
       "screen": Json::string(c.screen),
       "state": Json::string(c.state),
@@ -359,7 +369,7 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
       "host": Json::string(c.host),
       "digest": Json::string("sha256:\{c.sha256}"),
       "image": Json::string(c.image),
-      "elements": Json::array(elements),
+      "elements": Json::array(c.elements.map(e => e.to_json())),
     }
     capture
   })

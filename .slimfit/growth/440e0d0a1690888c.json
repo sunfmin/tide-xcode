@@ -1,0 +1,10 @@
+{
+  "tree": "4271f44a842119bdbfe22d8fff6007cab5ef9f5b+dc7c1c8714293173",
+  "lines": 573,
+  "serves": "tide-xcode#44",
+  "considered": "Session.located/Reading (semantic controls only, kept for input; the evidence needs every element incl. unnamed bars, back, containers), review.drawn's semantic_role mapping (deleted: hosts now write evidence roles), Canvas.identified (kept for input)",
+  "reviewer": "codex:01a27082-69e4-7a43-b94a-f1ed39fc10ac:default",
+  "author": "claude-code:25a6b316-5da3-5bc0-888b-810cca3ca933:opus",
+  "cut": "In runtime/Sources/TideHost/Evidence.swift, delete Pixels.Fill and have dominant return the winning hex string directly. Drop the sample total there because an empty tally already yields no winner, and replace the per-channel bucket masks with rgb & 0xFCFCFC. Regenerate hostbuild/runtime.mbt. In runtime/Tests/TideHostTests/HostTests.swift and runtime/Tests/TideHostTests/IOSHostTests.swift, share the repeated prominence, enabled-state, frame, background, heading and back-button assertions while keeping each host’s bar and sidebar checks.",
+  "answer": "Did all three: Pixels.Fill deleted, dominant answers the hex and ignores the sample count, bucket is rgb & 0xFCFCFC; hostbuild/runtime.mbt regenerated; the shared assertions are one helper, assertTasteFields, used by both host tests, each keeping its bar and sidebar checks."
+}
