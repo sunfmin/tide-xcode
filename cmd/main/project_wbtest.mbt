@@ -519,6 +519,37 @@ async test "no request can reach App Store Connect: no package imports a network
 }
 
 ///|
+async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
+  let found = []
+  let skipped = (path : String) => {
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains(".mooncakes") ||
+    path.contains("node_modules")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    if !names.contains("moon.pkg") ||
+      path == "./service" ||
+      path == "./cmd/main" {
+      return
+    }
+    // Each import block, and what follows its brace: ` for "test"` or
+    // ` for "wbtest"` marks a test's.
+    let blocks = @fs.read_text("\{path}/moon.pkg").split("import {").drop(1)
+    for block in blocks {
+      guard block.find("}") is Some(end) else { continue }
+      let after = block[end + 1:].trim_start()
+      if !after.has_prefix("for \"") &&
+        block[:end].contains("moonbitlang/core/async") {
+        found.push(path)
+      }
+    }
+  })
+  assert_eq(found, [])
+}
+
+///|
 /// The listing of the project at `dir`, each locale of its main edition
 /// naming `names` for its screenshots.
 async fn name_screenshots(dir : String, names : Array[String]) -> Unit {
