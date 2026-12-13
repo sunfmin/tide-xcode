@@ -1678,10 +1678,7 @@ let template_files : Array[(String, String)] = [
       #|                sent += 1
       #|                try device.send(String(decoding: line, as: UTF8.self), sent, to: bundleID, staging: directory)
       #|            }
-      #|            close = {
-      #|                sent += 1
-      #|                try? device.send(CommandLoop.end, sent, to: bundleID, staging: directory)
-      #|            }
+      #|            close = { [send] in try? send(Data(CommandLoop.end.utf8)) }
       #|            alive = { process.isRunning }
       #|            stop = {
       #|                process.terminate()
@@ -1710,38 +1707,29 @@ let template_files : Array[(String, String)] = [
       #|                while kill(pid, 0) == 0 { usleep(10_000) }
       #|            }
       #|        }
-      #|        let runtime = try Launched.runtime(lines, errors)
-      #|        if device == nil { pid = runtime.pid }
-      #|        (catalog, catalogs) = try Launched.catalog(lines, errors, stop)
-      #|        (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
-      #|    }
-      #|
-      #|    /// The runtime the app writes first. On a device, `devicectl`'s own
-      #|    /// lines come before it.
-      #|    private static func runtime(_ lines: Lines, _ errors: URL) throws -> HostRuntime {
-      #|        let deadline = Date().addingTimeInterval(patience)
+      #|        // On a device, `devicectl`'s own lines come before the runtime.
       #|        var said: [String] = []
-      #|        while let line = lines.next(within: max(0, deadline.timeIntervalSinceNow)) {
-      #|            if let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(line.utf8)) { return runtime }
-      #|            if line.hasPrefix("{") { throw HostError.load("the iOS host's app did not start: \(line) \(tail(errors))") }
-      #|            said.append(line)
+      #|        guard let first = Launched.next(lines, skipped: &said) else {
+      #|            throw HostError.load("the iOS host's app wrote nothing within \(Int(Launched.patience)) s: \((said.suffix(3) + [Launched.tail(errors)]).joined(separator: " | "))")
       #|        }
-      #|        throw HostError.load("the iOS host's app wrote nothing within \(Int(patience)) s: \((said.suffix(3) + [tail(errors)]).joined(separator: " | "))")
-      #|    }
-      #|
-      #|    private static func catalog(_ lines: Lines, _ errors: URL, _ stop: () -> Void) throws -> (Catalog, [Catalog]) {
-      #|        guard let line = next(lines), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
+      #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
+      #|            throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
+      #|        }
+      #|        if device == nil { pid = runtime.pid }
+      #|        guard let line = Launched.next(lines, skipped: &said), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
       #|              let catalog = ready.catalog
       #|        else {
       #|            stop()
-      #|            throw HostError.load("the iOS host's app answered no catalog: \(tail(errors))")
+      #|            throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
       #|        }
-      #|        return (catalog, ready.catalogs ?? [catalog])
+      #|        (self.catalog, catalogs) = (catalog, ready.catalogs ?? [catalog])
+      #|        (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
       #|    }
       #|
       #|    func ask(_ command: HostCommand) -> HostReply {
       #|        do { try send((try? JSONEncoder().encode(command)) ?? Data()) } catch { return HostReply(error: "\(error)") }
-      #|        guard let answer = Launched.next(lines) else {
+      #|        var skipped: [String] = []
+      #|        guard let answer = Launched.next(lines, skipped: &skipped) else {
       #|            return HostReply(error: "the iOS host's app \(alive() ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
       #|        }
       #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
@@ -1757,11 +1745,12 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// The app's next line within `patience`. Lines that are no JSON are
-      #|    /// `devicectl`'s own, said between the app's, and skipped.
-      #|    private static func next(_ lines: Lines) -> String? {
+      #|    /// `devicectl`'s own, said between the app's: kept in `skipped`.
+      #|    private static func next(_ lines: Lines, skipped: inout [String]) -> String? {
       #|        let deadline = Date().addingTimeInterval(patience)
       #|        while let line = lines.next(within: max(0, deadline.timeIntervalSinceNow)) {
       #|            if line.hasPrefix("{") { return line }
+      #|            skipped.append(line)
       #|        }
       #|        return nil
       #|    }
@@ -2883,11 +2872,9 @@ let template_files : Array[(String, String)] = [
       #|        if variant.dynamicTypeSize != .large, !Canvas.textScales {
       #|            found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
       #|        }
-      #|        if variant.platform == "iPhone", idiom != .phone {
-      #|            found.append("the iPhone idiom and compact width are trait overrides on the session's window; the process's device idiom is iPad")
-      #|        }
-      #|        if variant.platform == "iPad", idiom == .phone {
-      #|            found.append("the iPad idiom and regular width are trait overrides on the session's window; the process's device idiom is iPhone")
+      #|        if variant.platform != "Mac", variant.platform != device {
+      #|            let width = variant.platform == "iPhone" ? "compact" : "regular"
+      #|            found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
       #|        }
       #|        return found
       #|    }

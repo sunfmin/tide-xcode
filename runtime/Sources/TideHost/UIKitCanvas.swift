@@ -69,11 +69,9 @@ final class Canvas {
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
             found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
         }
-        if variant.platform == "iPhone", idiom != .phone {
-            found.append("the iPhone idiom and compact width are trait overrides on the session's window; the process's device idiom is iPad")
-        }
-        if variant.platform == "iPad", idiom == .phone {
-            found.append("the iPad idiom and regular width are trait overrides on the session's window; the process's device idiom is iPhone")
+        if variant.platform != "Mac", variant.platform != device {
+            let width = variant.platform == "iPhone" ? "compact" : "regular"
+            found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
         return found
     }
