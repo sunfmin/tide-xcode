@@ -277,9 +277,9 @@ pub fn combine(
   targets : Array[@design.Platform],
   manifests : Array[(String, String?, Captured)],
 ) -> Result[Captured, String] {
-  let seen : Array[String] = []
+  let seen : Map[String, Array[Shot]] = Map([])
   for m in manifests {
-    let (path, host, _) = m
+    let (path, host, captured) = m
     match host {
       None if manifests.length() > 1 =>
         return Err(
@@ -296,7 +296,7 @@ pub fn combine(
           "two manifests of the \{h} host are named\{none.join("")}: pass `--captures` once per host",
         )
       }
-      Some(h) => seen.push(h)
+      Some(h) => seen[h] = captured.shots
     }
   }
   let shots = []
@@ -307,21 +307,16 @@ pub fn combine(
       if uncovered.iter().any(k => k.variant == u.variant) {
         continue
       }
-      let host = @design.Platform::of_device(u.platform).map(p => {
-        p.host().name()
-      })
-      if host is Some(h) &&
-        manifests
-        .iter()
-        .any(o => {
-          o.1 == Some(h) && o.2.shots.iter().any(s => s.variant == u.variant)
-        }) {
-        continue
-      }
-      let reason = match host {
-        Some(h) if !seen.contains(h) =>
-          "\{u.reason}: pass the \{h} host's manifest too, `--captures` once per host"
-        _ => u.reason
+      let reason = match
+        @design.Platform::of_device(u.platform).map(p => p.host().name()) {
+        Some(h) =>
+          match seen.get(h) {
+            Some(own) if own.iter().any(s => s.variant == u.variant) => continue
+            Some(_) => u.reason
+            None =>
+              "\{u.reason}: pass the \{h} host's manifest too, `--captures` once per host"
+          }
+        None => u.reason
       }
       uncovered.push({ ..u, reason, })
     }

@@ -37,12 +37,13 @@ async fn integration(
       ledger[f.id] = r
     }
   }
+  let targets = Array::from_fixed_array(m.platforms)
   @approval.decide(m.core_flows, {
     project: m.name,
     unpinned,
     signed,
-    targets: Array::from_fixed_array(m.platforms),
-    shots: shots(dir, Array::from_fixed_array(m.platforms), captures),
+    targets,
+    shots: shots(dir, targets, captures),
     ledger,
     verdicts,
   })
