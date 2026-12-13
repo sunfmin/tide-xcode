@@ -9,17 +9,20 @@ import TideScene
 @MainActor
 public final class Session {
     public let id: String
+    /// The prototype whose library draws it.
+    public let prototype: String
     public private(set) var scenario: String
     public private(set) var run: JSONValue
     public private(set) var screen: String
     public private(set) var semantics: [SemanticItem]
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
-    private let window: NSWindow
+    let window: NSWindow
     private var view: NSView?
 
-    init(id: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
+    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
         self.id = id
+        self.prototype = prototype
         self.scenario = scenario
         self.variant = variant
         (run, screen, semantics) = try Session.read(reply)
@@ -66,11 +69,15 @@ public final class Session {
         }
     }
 
-    /// The window as drawn, written to `path` as a PNG at 2x.
-    func capture(to path: URL, revision: String) throws -> Capture {
+    /// The window as drawn, or the part of it `rect` (scene points) covers,
+    /// as a PNG at 2x, in memory: a frame is written nowhere unless a
+    /// capture asks (ADR 0004).
+    func png(_ rect: Rect? = nil) throws -> (png: Data, width: Int, height: Int) {
         let frame = window.contentView?.superview ?? window.contentView!
-        let bounds = frame.bounds
-        guard let bitmap = NSBitmapImageRep(
+        let whole = frame.bounds
+        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
+            .map { $0.intersection(whole) } ?? whole
+        guard bounds.width >= 1, bounds.height >= 1, let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2),
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -80,12 +87,18 @@ public final class Session {
         guard let png = bitmap.representation(using: .png, properties: [:]) else {
             throw HostError.refused("the frame does not encode as PNG")
         }
+        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    /// The window as drawn, written to `path` as a PNG at 2x.
+    func capture(to path: URL, revision: String) throws -> Capture {
+        let (png, width, height) = try png()
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try png.write(to: path, options: .atomic)
         return Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
-            width: bitmap.pixelsWide, height: bitmap.pixelsHigh, scale: 2,
+            width: width, height: height, scale: 2,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             presentation: presentation, revision: revision, semantics: semantics,
             approximations: variant.approximations + Capture.hostApproximations
@@ -100,7 +113,7 @@ public final class Session {
 
     /// What a client sees of the session.
     public var summary: SessionSummary {
-        SessionSummary(id: id, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
+        SessionSummary(id: id, prototype: prototype, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
     }
 
     private static func read(_ reply: ModuleReply) throws -> (JSONValue, String, [SemanticItem]) {
@@ -113,6 +126,7 @@ public final class Session {
 /// A session, as a client reads it.
 public struct SessionSummary: Codable, Equatable {
     public var id: String
+    public var prototype: String
     public var scenario: String
     public var screen: String
     public var variant: String

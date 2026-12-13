@@ -6,8 +6,14 @@ priv suberror Stop {
 
 ///|
 /// Answers every command: the one function the binary carries a `Request` to.
-pub async fn handle(request : @core.Request) -> @core.Answer {
-  answer(request) catch {
+/// A stream command's lines before its answer go to `emit`; `provider` is
+/// the name and version the binary answers clients with.
+pub async fn handle(
+  request : @core.Request,
+  emit~ : async (Json) -> Unit = _ => (),
+  provider~ : String = @core.binary,
+) -> @core.Answer {
+  answer(request, emit, provider) catch {
     Stop(answer) => answer
     e =>
       @core.Answer::refuse(Unreadable, e.to_string(), "check the paths given")
@@ -15,8 +21,19 @@ pub async fn handle(request : @core.Request) -> @core.Answer {
 }
 
 ///|
-async fn answer(request : @core.Request) -> @core.Answer {
+async fn answer(
+  request : @core.Request,
+  emit : async (Json) -> Unit,
+  provider : String,
+) -> @core.Answer {
   match request {
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
+      @endpoint.webdriver(
+        (
+          { port, tide_host, package_dir, product, idle, provider, } :
+          @endpoint.WebdriverOptions),
+        emit,
+      )
     Doctor =>
       Doctor(
         findings=FixedArray::from_array(

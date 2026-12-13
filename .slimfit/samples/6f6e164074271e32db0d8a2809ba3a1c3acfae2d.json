@@ -1,0 +1,29 @@
+{
+  "tip": "6f6e164074271e32db0d8a2809ba3a1c3acfae2d",
+  "from": "5c7e07b6932ec90bb97e713937e20d8fa9cd223f",
+  "pool": 774,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:304:54: replace && with || in run [m-231ad0ba3ba73daa]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/manifest.mbt:173:17: replace == with != in identifier [m-6e91385365dd587b]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/json.mbt:342:13: replace object.get(\"findings\") is Some(findings) && object.get(\"design_system\") is None with true in from_json [m-03ee08724b480936]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "tokens/color.mbt:55:10: replace * with / in Rgb::value [m-bc5c0f03f24721a2]",
+        "outcome": "survived"
+      },
+      {
+        "name": "design/design.mbt:464:20: replace || with && in select [m-86e70bcb410e7f43]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

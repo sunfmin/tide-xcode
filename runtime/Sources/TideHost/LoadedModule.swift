@@ -18,7 +18,7 @@ public final class LoadedModule {
     /// bundles stay where it was built: SwiftPM's `Bundle.module` finds
     /// them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the copy's
     /// directory nor the host's holds them.
-    public init(_ path: URL, copy: URL) throws {
+    public convenience init(_ path: URL, copy: URL) throws {
         setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.copyItem(at: path, to: copy)
@@ -31,16 +31,33 @@ public final class LoadedModule {
             }
             return unsafeBitCast(found, to: type)
         }
-        let describe = try symbol(ModuleSymbol.describe, as: (@convention(c) () -> UnsafeMutablePointer<CChar>).self)
-        call = try symbol(ModuleSymbol.call, as: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>).self)
-        draw = try symbol(ModuleSymbol.render, as: (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?).self)
-        release = try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self)
+        try self.init(
+            describe: try symbol(ModuleSymbol.describe, as: (@convention(c) () -> UnsafeMutablePointer<CChar>).self),
+            call: try symbol(ModuleSymbol.call, as: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>).self),
+            render: try symbol(ModuleSymbol.render, as: (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?).self),
+            free: try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self),
+            from: path.path
+        )
+    }
+
+    /// The library of these four functions, loaded or linked into the host;
+    /// `source` names it in errors.
+    public init(
+        describe: @convention(c) () -> UnsafeMutablePointer<CChar>,
+        call: @escaping @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>,
+        render: @escaping @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?,
+        free: @escaping @convention(c) (UnsafeMutablePointer<CChar>) -> Void,
+        from source: String
+    ) throws {
+        self.call = call
+        draw = render
+        release = free
         let text = describe()
         let json = String(cString: text)
         release(text)
         let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
         guard found.abi == Catalog.abi else {
-            throw HostError.load("\(path.path) speaks module ABI \(found.abi), this host \(Catalog.abi): rebuild it against this TideScene")
+            throw HostError.load("\(source) speaks module ABI \(found.abi), this host \(Catalog.abi): rebuild it against this TideScene")
         }
         catalog = found
     }

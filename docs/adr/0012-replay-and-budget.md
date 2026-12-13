@@ -1,10 +1,10 @@
-# 0011 · An upgrade is replayed, and the budget timed, on the generated app
+# 0012 · An upgrade is replayed, and the budget timed, on the generated app
 
 Accepted 2026-12-13. Decided by the implementing agent for Felix, under his brief of that day: “replay every scenario before and after an upgrade and compare the semantics; time the ADR 0002 budget on the generated app”, “No simulator.”
 
 ## The project carries its host
 
-The template links the runtime's `TideHost` and `tide-host` beside `TideScene`, so every project runs `swift run tide-host` on its own scenes library, offline, with no checkout of tide-xcode. The host and the library still share no Swift type (ADR 0007).
+The template links the runtime's `TideHost`, `TideConformance` and `tide-host` beside `TideScene`, so every project runs `swift run tide-host` on its own scenes library, offline, with no checkout of tide-xcode. The host and the library still share no Swift type (ADR 0007).
 
 ## Replay
 

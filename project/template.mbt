@@ -83,7 +83,8 @@ let template_files : Array[(String, String)] = [
       #|    ],
       #|    targets: [
       #|        .target(name: "TideScene"),
-      #|        .target(name: "TideHost", dependencies: ["TideScene"]),
+      #|        .target(name: "TideConformance", dependencies: ["TideScene"]),
+      #|        .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"]),
       #|        .executableTarget(name: "tide-host", dependencies: ["TideHost"]),
       #|        .target(name: "TideStarterApp", dependencies: ["TideScene"], resources: [.process("Localizable.xcstrings")]),
       #|        .target(name: "TideStarterScenes", dependencies: ["TideStarterApp", "TideScene"]),
@@ -92,6 +93,208 @@ let template_files : Array[(String, String)] = [
       #|    ],
       #|    swiftLanguageModes: [.v5]
       #|)
+      #|
+    ),
+  ),
+  (
+    "Sources/TideConformance/Conformance.swift",
+    (
+      #|import Foundation
+      #|import SwiftUI
+      #|import TideScene
+      #|
+      #|/// The conformance scenario of the Moonlight profile, `moonlight.conformance`
+      #|/// (profile/moonlight.profile.json, `conformanceScenario`): the scene every
+      #|/// provider ships so one suite runs against any of them. The host links it
+      #|/// in beside the prototype it loads, so every endpoint it serves answers the
+      #|/// shared suite. Its controls, labels, traits and places are the profile's.
+      #|public enum Conformance: Prototype {
+      #|    public struct State: Codable, Equatable {
+      #|        public var name = ""
+      #|        public var secret = ""
+      #|        /// Who signed in, once submit was clicked.
+      #|        public var signedIn: String?
+      #|        /// The rows selected, by their stable identity.
+      #|        public var selected: [String] = []
+      #|        /// Most recent first: the order is not the rows' identity.
+      #|        public var rows = ["row:42", "row:7"]
+      #|    }
+      #|
+      #|    public enum Action: Codable, Equatable {
+      #|        case name(String)
+      #|        case secret(String)
+      #|        case submit
+      #|        case toggle(String)
+      #|        case delete(Int)
+      #|    }
+      #|
+      #|    public struct Fixtures: Codable, Equatable {}
+      #|
+      #|    public static let name = "Moonlight conformance"
+      #|
+      #|    public static let scenarios = [
+      #|        Scenario<Conformance>("moonlight.conformance", "Conformance", state: State(), fixtures: Fixtures()),
+      #|    ]
+      #|
+      #|    /// The profile's two variants: English in light, Simplified Chinese in
+      #|    /// dark, both 390 by 844 points.
+      #|    public static let variants = [
+      #|        Variant("en", platform: "iPhone", width: 390, height: 844, locale: "en"),
+      #|        Variant("zh-Hans", platform: "iPhone", width: 390, height: 844, dark: true, locale: "zh-Hans"),
+      #|    ]
+      #|
+      #|    public static func screen(of state: State) -> String { "conformance" }
+      #|
+      #|    public static func semantics(of state: State) -> [SemanticItem] {
+      #|        Control.all(state).map { SemanticItem($0.id, role: $0.role, label: $0.label.en) }
+      #|    }
+      #|
+      #|    public static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, Fixtures>) {
+      #|        switch action {
+      #|        case .name(let text): state.name = text
+      #|        case .secret(let text): state.secret = text
+      #|        case .submit: state.signedIn = state.name
+      #|        case .toggle(let row):
+      #|            if state.selected.contains(row) { state.selected.removeAll { $0 == row } } else { state.selected.append(row) }
+      #|        case .delete: break
+      #|        }
+      #|    }
+      #|
+      #|    @MainActor
+      #|    public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
+      #|        ConformanceScreen(state: state, send: send)
+      #|    }
+      #|
+      #|    /// One control of the scene: the profile's table, in its order.
+      #|    struct Control {
+      #|        var id: String
+      #|        var role: String
+      #|        var label: Label
+      #|        var rect: CGRect
+      #|
+      #|        struct Label {
+      #|            var en: String
+      #|            var zh: String
+      #|
+      #|            func callAsFunction(_ locale: Locale) -> String {
+      #|                locale.identifier.hasPrefix("zh") ? zh : en
+      #|            }
+      #|        }
+      #|
+      #|        static let name = Control(id: "name", role: "textbox", label: Label(en: "Name", zh: "姓名"), rect: CGRect(x: 16, y: 100, width: 358, height: 44))
+      #|        static let secret = Control(id: "secret", role: "textbox", label: Label(en: "Password", zh: "密码"), rect: CGRect(x: 16, y: 160, width: 358, height: 44))
+      #|        static let submit = Control(id: "submit", role: "button", label: Label(en: "Sign in", zh: "登录"), rect: CGRect(x: 16, y: 220, width: 358, height: 44))
+      #|        static let status = Control(id: "status", role: "status", label: Label(en: "Status", zh: "状态"), rect: CGRect(x: 16, y: 280, width: 358, height: 24))
+      #|        static let archived = Control(id: "archived", role: "button", label: Label(en: "Archive", zh: "归档"), rect: CGRect(x: 16, y: 320, width: 358, height: 44))
+      #|        static let twins = [
+      #|            Control(id: "twin", role: "button", label: Label(en: "Delete", zh: "删除"), rect: CGRect(x: 16, y: 500, width: 170, height: 44)),
+      #|            Control(id: "twin", role: "button", label: Label(en: "Delete", zh: "删除"), rect: CGRect(x: 204, y: 500, width: 170, height: 44)),
+      #|        ]
+      #|
+      #|        /// A row, placed by its position in the list.
+      #|        static func row(_ id: String, at position: Int) -> Control {
+      #|            let number = id.dropFirst("row:".count)
+      #|            return Control(id: id, role: "row", label: Label(en: "Invoice \(number)", zh: "发票 \(number)"),
+      #|                           rect: CGRect(x: 0, y: 380 + 56 * position, width: 390, height: 56))
+      #|        }
+      #|
+      #|        static func all(_ state: State) -> [Control] {
+      #|            [name, secret, submit, status, archived] + state.rows.enumerated().map { row($1, at: $0) } + twins
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// The scene: each control at the profile's place.
+      #|struct ConformanceScreen: View {
+      #|    typealias Control = Conformance.Control
+      #|    let state: Conformance.State
+      #|    let send: (Conformance.Action) -> Void
+      #|    @Environment(\.locale) private var locale
+      #|
+      #|    var body: some View {
+      #|        ZStack(alignment: .topLeading) {
+      #|            Color.clear
+      #|            field(Control.name, text: state.name) { send(.name($0)) }
+      #|            field(Control.secret, text: state.secret, secure: true) { send(.secret($0)) }
+      #|            Button { send(.submit) } label: { Text(Control.submit.label(locale)).frame(maxWidth: .infinity) }
+      #|                .buttonStyle(.borderedProminent)
+      #|                .accessibilityAddTraits(state.signedIn != nil ? .isSelected : [])
+      #|                .place(Control.submit)
+      #|            Text(status)
+      #|                .frame(maxWidth: .infinity, alignment: .leading)
+      #|                .accessibilityElement(children: .ignore)
+      #|                .accessibilityLabel(Control.status.label(locale))
+      #|                .accessibilityValue(status)
+      #|                .place(Control.status)
+      #|            Button(Control.archived.label(locale)) {}
+      #|                .disabled(true)
+      #|                .place(Control.archived)
+      #|            ForEach(Array(state.rows.enumerated()), id: \.element) { position, id in
+      #|                let row = Control.row(id, at: position)
+      #|                Button { send(.toggle(id)) } label: {
+      #|                    Text(row.label(locale))
+      #|                        .padding(.horizontal, 16)
+      #|                        .frame(width: row.rect.width, height: row.rect.height, alignment: .leading)
+      #|                        .contentShape(Rectangle())
+      #|                        // A selected row looks selected, so a frame shows
+      #|                        // which state it was drawn from.
+      #|                        .background(state.selected.contains(id) ? Color.accentColor.opacity(0.25) : Color.clear)
+      #|                }
+      #|                .buttonStyle(.plain)
+      #|                .accessibilityAddTraits(state.selected.contains(id) ? .isSelected : [])
+      #|                .place(row)
+      #|            }
+      #|            ForEach(Control.twins.indices, id: \.self) { index in
+      #|                Button(Control.twins[index].label(locale), role: .destructive) { send(.delete(index)) }
+      #|                    .place(Control.twins[index])
+      #|            }
+      #|        }
+      #|        // The profile places controls from the scene's top: the window's
+      #|        // title bar takes none of it.
+      #|        .ignoresSafeArea()
+      #|    }
+      #|
+      #|    private var status: String {
+      #|        guard let name = state.signedIn else { return "" }
+      #|        return locale.identifier.hasPrefix("zh") ? "已登录：\(name)" : "Signed in as \(name)"
+      #|    }
+      #|
+      #|    @ViewBuilder
+      #|    private func field(_ control: Control, text: String, secure: Bool = false, edit: @escaping (String) -> Void) -> some View {
+      #|        let binding = Binding(get: { text }, set: edit)
+      #|        Group {
+      #|            if secure {
+      #|                SecureField(control.label(locale), text: binding)
+      #|            } else {
+      #|                TextField(control.label(locale), text: binding)
+      #|            }
+      #|        }
+      #|        .textFieldStyle(.roundedBorder)
+      #|        .accessibilityLabel(control.label(locale))
+      #|        .place(control)
+      #|    }
+      #|}
+      #|
+      #|extension View {
+      #|    /// Draws this control at its place in the scene, named by its semantic
+      #|    /// ID.
+      #|    fileprivate func place(_ control: Conformance.Control) -> some View {
+      #|        frame(width: control.rect.width, height: control.rect.height)
+      #|            .semantic(control.id)
+      #|            .offset(x: control.rect.minX, y: control.rect.minY)
+      #|    }
+      #|}
+      #|
+      #|/// The scene's four functions, as `TideScene.Module` exports them from a
+      #|/// prototype's library, linked into the host instead of loaded.
+      #|public enum ConformanceLibrary {
+      #|    public static let describe: @convention(c) () -> UnsafeMutablePointer<CChar> = { Module<Conformance>.describe() }
+      #|    public static let call: @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar> = { Module<Conformance>.call($0) }
+      #|    public static let render: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer? = { view, request in
+      #|        MainActor.assumeIsolated { Module<Conformance>.render(view, request) }
+      #|    }
+      #|    public static let free: @convention(c) (UnsafeMutablePointer<CChar>) -> Void = { Foundation.free($0) }
+      #|}
       #|
     ),
   ),
@@ -254,11 +457,304 @@ let template_files : Array[(String, String)] = [
     ),
   ),
   (
+    "Sources/TideHost/Controls.swift",
+    (
+      #|import AppKit
+      #|import Foundation
+      #|import TideScene
+      #|
+      #|/// One control of a session's frame, as its production views draw it: read
+      #|/// from the accessibility elements SwiftUI makes for the session's own
+      #|/// window, never from the desktop. A control is any element carrying a
+      #|/// semantic ID (`View.semantic(_:)`).
+      #|public struct Control: Codable, Equatable {
+      #|    /// Its semantic ID: what a test, a replay or a reviewer names.
+      #|    public var id: String
+      #|    /// What the prototype declares it is (`SemanticItem.role`), or else what
+      #|    /// its element is: `button`, `textbox`, `text`, `row`.
+      #|    public var role: String
+      #|    /// What it reads as, in the session's variant: translated.
+      #|    public var label: String
+      #|    /// What a field holds, or a labelled element shows. Never a secure
+      #|    /// field's.
+      #|    public var value: String?
+      #|    /// Of `button`, `textField`, `secure`, `disabled`, `selected`, `focused`,
+      #|    /// `row`, `offscreen`.
+      #|    public var traits: [String]
+      #|    /// Where it is in the scene, in points from its top left. A control
+      #|    /// scrolled out of view, or not yet drawn, is `offscreen` and has none.
+      #|    public var rect: Rect
+      #|}
+      #|
+      #|/// A rectangle in scene points.
+      #|public struct Rect: Codable, Equatable {
+      #|    public var x: Int
+      #|    public var y: Int
+      #|    public var width: Int
+      #|    public var height: Int
+      #|
+      #|    public static let none = Rect(x: 0, y: 0, width: 0, height: 0)
+      #|}
+      #|
+      #|/// Why an input was refused, for a client to map onto its own errors.
+      #|public enum InputRefusal: String, Codable {
+      #|    /// No control carries the semantic ID (or not that many do).
+      #|    case missingTarget = "missing-target"
+      #|    /// The control is disabled, or does not take that input.
+      #|    case notInteractable = "not-interactable"
+      #|}
+      #|
+      #|/// An input refused, with what the client is told.
+      #|struct InputError: Error, CustomStringConvertible {
+      #|    var refusal: InputRefusal
+      #|    var description: String
+      #|}
+      #|
+      #|/// The accessibility elements of a window: SwiftUI's own (the
+      #|/// `NSAccessibility` protocol, read by selector) and AppKit's (the attribute
+      #|/// API), in one reading. In-process only: the cross-process API, which
+      #|/// reaches other apps, is never used.
+      #|@MainActor
+      #|enum Accessibility {
+      #|    /// Asks AppKit to build the accessibility elements of every window the
+      #|    /// host draws: SwiftUI makes them only when something reads them, and an
+      #|    /// offscreen window is never read by the system.
+      #|    static func enable() {
+      #|        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+      #|    }
+      #|
+      #|    static func attribute(_ element: NSObject, _ name: String) -> Any? {
+      #|        let selector = NSSelectorFromString("accessibility" + name)
+      #|        if element.responds(to: selector), let value = element.value(forKey: "accessibility" + name) { return value }
+      #|        return element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name))
+      #|    }
+      #|
+      #|    static func string(_ element: NSObject, _ name: String) -> String? {
+      #|        (attribute(element, name) as? String).flatMap { $0.isEmpty ? nil : $0 }
+      #|    }
+      #|
+      #|    static func flag(_ element: NSObject, _ name: String) -> Bool? {
+      #|        let selector = NSSelectorFromString("isAccessibility" + name)
+      #|        if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
+      #|        return (element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name)) as? NSNumber)?.boolValue
+      #|    }
+      #|
+      #|    static func children(_ element: NSObject) -> [NSObject] {
+      #|        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
+      #|    }
+      #|
+      #|    /// Every element under `root` that carries an identifier, in reading
+      #|    /// order, with the element's screen frame.
+      #|    static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
+      #|        var found: [(String, NSObject)] = []
+      #|        func walk(_ element: NSObject) {
+      #|            if let id = string(element, "Identifier") { found.append((id, element)) }
+      #|            for child in children(element) { walk(child) }
+      #|        }
+      #|        walk(root)
+      #|        return found
+      #|    }
+      #|
+      #|    static func frame(_ element: NSObject) -> NSRect? {
+      #|        if let frame = attribute(element, "Frame") as? NSRect { return frame }
+      #|        guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
+      #|              let size = (attribute(element, "Size") as? NSValue)?.sizeValue else { return nil }
+      #|        return NSRect(origin: position, size: size)
+      #|    }
+      #|
+      #|    /// Presses `element` as an assistive client would: the view's own
+      #|    /// action runs.
+      #|    static func press(_ element: NSObject) {
+      #|        let selector = NSSelectorFromString("accessibilityPerformPress")
+      #|        if element.responds(to: selector) {
+      #|            _ = element.perform(selector)
+      #|        } else {
+      #|            element.accessibilityPerformAction(.press)
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|extension Session {
+      #|    /// The controls the session's window shows, in reading order, then those
+      #|    /// the prototype declares that no element draws (scrolled away, or drawn
+      #|    /// by the platform, such as a navigation title): the latter `offscreen`.
+      #|    /// An identifier the prototype does not declare (AppKit names some of
+      #|    /// its own) is no control.
+      #|    func controls() -> [Control] {
+      #|        let drawn = located()
+      #|        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
+      #|    }
+      #|
+      #|    /// Each drawn control with the element it was read from.
+      #|    func located() -> [(control: Control, element: NSObject)] {
+      #|        guard let root = window.contentView else { return [] }
+      #|        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
+      #|        let scene = window.frame
+      #|        return Accessibility.identified(under: root).compactMap { id, element in
+      #|            guard let declaredRole = declared[id] else { return nil }
+      #|            let role = Accessibility.string(element, "Role") ?? ""
+      #|            let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
+      #|            let field = role == "AXTextField" || role == "AXTextArea"
+      #|            let explicit = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+      #|            // SwiftUI answers `accessibilityValue(_:)` as the value's
+      #|            // description; a field's text is its value.
+      #|            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
+      #|            var traits: [String] = []
+      #|            if role == "AXButton" { traits.append("button") }
+      #|            if field { traits.append("textField") }
+      #|            if secure { traits.append("secure") }
+      #|            if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
+      #|            if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
+      #|            if declaredRole == "row" { traits.append("row") }
+      #|            if presentation.focus == id { traits.append("focused") }
+      #|            let frame = Accessibility.frame(element)
+      #|            let rect = frame.map { frame in
+      #|                Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
+      #|                     width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
+      #|            } ?? .none
+      #|            // Laid out, but where the scene does not show it.
+      #|            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
+      #|            let control = Control(
+      #|                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
+      #|                value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
+      #|            )
+      #|            return (control, element)
+      #|        }
+      #|    }
+      #|
+      #|    /// The declared items no element of the window carries.
+      #|    private func offscreen(_ ids: [String]) -> [Control] {
+      #|        let drawn = Set(ids)
+      #|        return semantics.filter { !drawn.contains($0.id) }.map { item in
+      #|            Control(id: item.id, role: item.role, label: item.label, value: nil,
+      #|                    traits: (item.role == "row" ? ["row"] : []) + ["offscreen"], rect: .none)
+      #|        }
+      #|    }
+      #|
+      #|    /// The `index`th drawn control carrying `id`, scrolled into view first
+      #|    /// when the prototype declares it but it is not drawn.
+      #|    func element(_ id: String, index: Int, module: LoadedModule) throws -> (control: Control, element: NSObject) {
+      #|        func find() -> (control: Control, element: NSObject)? {
+      #|            let matching = located().filter { $0.control.id == id }
+      #|            return index < matching.count ? matching[index] : nil
+      #|        }
+      #|        if let found = find(), !found.control.traits.contains("offscreen") { return found }
+      #|        if semantics.contains(where: { $0.id == id }) {
+      #|            present(Presentation(focus: presentation.focus, scroll: id))
+      #|            try draw(module)
+      #|            if let found = find() { return found }
+      #|        }
+      #|        throw InputError(refusal: .missingTarget, description: "no control \(id)\(index > 0 ? " #\(index + 1)" : "") in session \(self.id)")
+      #|    }
+      #|}
+      #|
+      #|/// The keys of WebDriver's key table that edit a field; any other
+      #|/// character is typed as it is.
+      #|enum EditKey {
+      #|    static let enter: Character = "\u{E007}"
+      #|    static let returnKey: Character = "\u{E006}"
+      #|    static let backspace: Character = "\u{E003}"
+      #|}
+      #|
+      #|extension Session {
+      #|    /// Presses the control as the user would: a field takes focus; any
+      #|    /// other control's view runs its own action, and each action it sends
+      #|    /// is applied to the run. Answers the actions applied.
+      #|    func press(_ id: String, index: Int, module: LoadedModule) throws -> [JSONValue] {
+      #|        let (control, element) = try element(id, index: index, module: module)
+      #|        guard !control.traits.contains("disabled") else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) is disabled")
+      #|        }
+      #|        if control.traits.contains("textField") {
+      #|            present(Presentation(focus: id, scroll: presentation.scroll))
+      #|            try draw(module)
+      #|            return []
+      #|        }
+      #|        _ = try module.ask(ModuleRequest(.sent))
+      #|        Accessibility.press(element)
+      #|        return try applySent(module)
+      #|    }
+      #|
+      #|    /// Types `text` into the field, after what it holds or in its place
+      #|    /// (`replace`), through the window's own field editor: the view's
+      #|    /// binding sends each edit as it would for the user. The field takes
+      #|    /// focus. Answers the actions applied.
+      #|    func type(_ id: String, index: Int, text: String, replace: Bool, module: LoadedModule) throws -> [JSONValue] {
+      #|        let (control, element) = try element(id, index: index, module: module)
+      #|        guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
+      #|        }
+      #|        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
+      #|              let editor = window.fieldEditor(false, for: field) as? NSTextView
+      #|        else { throw InputError(refusal: .notInteractable, description: "\(id) has no editable field") }
+      #|        _ = try module.ask(ModuleRequest(.sent))
+      #|        present(Presentation(focus: id, scroll: presentation.scroll))
+      #|        var applied: [JSONValue] = []
+      #|        // Each edit is taken and drawn before the next: a view drawn from
+      #|        // the run's old text would write it back into the field.
+      #|        func edit(_ change: () -> Void) throws {
+      #|            change()
+      #|            applied += try applySent(module)
+      #|        }
+      #|        let length = (editor.string as NSString).length
+      #|        editor.setSelectedRange(replace ? NSRange(location: 0, length: length) : NSRange(location: length, length: 0))
+      #|        if replace { try edit { editor.insertText("", replacementRange: editor.selectedRange()) } }
+      #|        for character in text {
+      #|            switch character {
+      #|            case EditKey.enter, EditKey.returnKey: try edit { editor.insertNewline(nil) }
+      #|            case EditKey.backspace: try edit { editor.deleteBackward(nil) }
+      #|            default: try edit { editor.insertText(String(character), replacementRange: editor.selectedRange()) }
+      #|            }
+      #|        }
+      #|        return applied
+      #|    }
+      #|
+      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`
+      #|    /// points, as a wheel would, without an event.
+      #|    func wheel(x: Double, y: Double, dx: Double, dy: Double, module: LoadedModule) throws {
+      #|        guard let root = window.contentView else { return }
+      #|        let point = NSPoint(x: x, y: root.bounds.height - y)
+      #|        guard let scroll = root.hitTest(point)?.enclosingScrollView else {
+      #|            throw InputError(refusal: .missingTarget, description: "nothing scrolls at \(Int(x)),\(Int(y))")
+      #|        }
+      #|        let clip = scroll.contentView
+      #|        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
+      #|        scroll.reflectScrolledClipView(clip)
+      #|        try draw(module)
+      #|    }
+      #|
+      #|    /// Applies each action the views sent, in order, then draws.
+      #|    private func applySent(_ module: LoadedModule) throws -> [JSONValue] {
+      #|        let actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+      #|        for action in actions {
+      #|            try take(try module.ask(ModuleRequest(.send, run: run, action: action)))
+      #|        }
+      #|        try draw(module)
+      #|        return actions
+      #|    }
+      #|
+      #|    /// The editable AppKit field drawn where `frame` (screen points) is.
+      #|    private func textField(at frame: NSRect?) -> NSTextField? {
+      #|        guard let frame, let root = window.contentView else { return nil }
+      #|        func fields(_ view: NSView) -> [NSTextField] {
+      #|            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
+      #|        }
+      #|        return fields(root).filter(\.isEditable).first { field in
+      #|            let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
+      #|            return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
+      #|        }
+      #|    }
+      #|}
+      #|
+    ),
+  ),
+  (
     "Sources/TideHost/Host.swift",
     (
       #|import AppKit
       #|import CryptoKit
       #|import Foundation
+      #|import TideConformance
       #|import TideScene
       #|
       #|/// What a client asks the host: one JSON object per line on `tide-host
@@ -291,8 +787,26 @@ let template_files : Array[(String, String)] = [
       #|        case close
       #|        /// Answers the catalog: scenarios and variants.
       #|        case catalog
+      #|        /// Answers `session`'s controls as its views draw them.
+      #|        case controls
+      #|        /// Presses the `index`th control carrying the semantic ID `target`:
+      #|        /// its view's own action runs. A field takes focus.
+      #|        case press
+      #|        /// Types `text` into the field `target` (`index`), after what it
+      #|        /// holds.
+      #|        case type
+      #|        /// Empties the field `target` (`index`).
+      #|        case clear
+      #|        /// Scrolls what is under the scene point `x, y` by `dx, dy`.
+      #|        case wheel
+      #|        /// Answers `session`'s frame as a PNG, in the reply, with the
+      #|        /// session it shows: of the control `target` (`index`), when given.
+      #|        case shot
       #|    }
       #|
+      #|    /// Echoed in the reply, so a client tells it from the lines the host
+      #|    /// writes unasked (a reload on a saved source).
+      #|    public var id: Int?
       #|    public var command: Name
       #|    public var session: String?
       #|    public var scenario: String?
@@ -302,11 +816,17 @@ let template_files : Array[(String, String)] = [
       #|    public var milliseconds: Int?
       #|    public var target: String?
       #|    public var path: String?
+      #|    public var index: Int?
+      #|    public var text: String?
+      #|    public var x: Double?
+      #|    public var y: Double?
+      #|    public var dx: Double?
+      #|    public var dy: Double?
       #|
       #|    public init(
       #|        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
       #|        variant: String? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
-      #|        target: String? = nil, path: String? = nil
+      #|        target: String? = nil, path: String? = nil, index: Int? = nil, text: String? = nil
       #|    ) {
       #|        self.command = command
       #|        self.session = session
@@ -317,16 +837,38 @@ let template_files : Array[(String, String)] = [
       #|        self.milliseconds = milliseconds
       #|        self.target = target
       #|        self.path = path
+      #|        self.index = index
+      #|        self.text = text
       #|    }
       #|}
       #|
       #|/// The host's answer to one command, and how long it took to the frame.
       #|public struct HostReply: Codable, Equatable {
+      #|    /// The command's `id`.
+      #|    public var id: Int?
       #|    public var error: String?
+      #|    /// Why an input was refused, when it was.
+      #|    public var refusal: InputRefusal?
       #|    public var session: SessionSummary?
       #|    public var capture: Capture?
       #|    public var reload: ReloadReport?
       #|    public var catalog: Catalog?
+      #|    /// Every prototype the host shows: the one it loaded, then those linked
+      #|    /// in (the Moonlight conformance scene).
+      #|    public var catalogs: [Catalog]?
+      #|    /// `catalog`'s answer: the digest of the sources the loaded library was
+      #|    /// built from, as a reload reports it.
+      #|    public var revision: String?
+      #|    /// The session's controls after the command.
+      #|    public var controls: [Control]?
+      #|    /// The semantic IDs whose label, value or traits the input changed, or
+      #|    /// that it showed or hid: its observable outcome.
+      #|    public var changed: [String]?
+      #|    /// The actions the views sent and the run took, encoded from the
+      #|    /// prototype's typed actions.
+      #|    public var actions: [JSONValue]?
+      #|    /// `shot`'s PNG, base64.
+      #|    public var png: String?
       #|    /// Milliseconds from reading the command to the frame drawn or the file
       #|    /// written.
       #|    public var ms: Double = 0
@@ -362,9 +904,11 @@ let template_files : Array[(String, String)] = [
       #|public final class SceneHost {
       #|    public let builder: Builder
       #|    public private(set) var module: LoadedModule
+      #|    /// The prototypes linked into the host, shown beside `module`.
+      #|    public let linked: [LoadedModule]
       #|    /// The digest of the sources the loaded library was built from.
       #|    public private(set) var revision: String
-      #|    private var sessions: [String: Session] = [:]
+      #|    var sessions: [String: Session] = [:]
       #|    private let scratch: URL
       #|    private var loads = 0
       #|    private var watcher: SourceWatcher?
@@ -374,14 +918,22 @@ let template_files : Array[(String, String)] = [
       #|    public init(_ builder: Builder, scratch: URL) throws {
       #|        _ = NSApplication.shared
       #|        NSApp.setActivationPolicy(.prohibited)
+      #|        Accessibility.enable()
       #|        self.builder = builder
       #|        self.scratch = scratch
       #|        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
       #|        let revision = try SceneHost.digest(builder.package)
       #|        let (library, _) = try builder.build()
       #|        module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
+      #|        linked = [try LoadedModule(
+      #|            describe: ConformanceLibrary.describe, call: ConformanceLibrary.call,
+      #|            render: ConformanceLibrary.render, free: ConformanceLibrary.free, from: "the conformance scene"
+      #|        )]
       #|        self.revision = revision
       #|    }
+      #|
+      #|    /// Every prototype shown: the loaded one first.
+      #|    public var catalogs: [Catalog] { ([module] + linked).map(\.catalog) }
       #|
       #|    public var sessionIDs: [String] { sessions.keys.sorted() }
       #|
@@ -391,25 +943,34 @@ let template_files : Array[(String, String)] = [
       #|        var reply: HostReply
       #|        do {
       #|            reply = try answer(command)
+      #|        } catch let error as InputError {
+      #|            reply = HostReply(error: error.description)
+      #|            reply.refusal = error.refusal
       #|        } catch {
       #|            reply = HostReply(error: "\(error)")
       #|        }
       #|        reply.ms = Monotonic.since(start)
+      #|        reply.id = command.id
       #|        return reply
       #|    }
       #|
       #|    private func answer(_ command: HostCommand) throws -> HostReply {
       #|        switch command.command {
       #|        case .catalog:
-      #|            return HostReply(catalog: module.catalog)
+      #|            var reply = HostReply(catalog: module.catalog)
+      #|            reply.catalogs = catalogs
+      #|            reply.revision = revision
+      #|            return reply
       #|        case .reload:
       #|            return HostReply(reload: reload())
       #|        case .open:
       #|            let id = try need(command.session, "session")
       #|            guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first or pick another name") }
       #|            let scenario = try need(command.scenario, "scenario")
+      #|            let module = self.module(showing: scenario)
       #|            let reply = try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario))
-      #|            let session = try Session(id: id, scenario: scenario, variant: try variant(command.variant), reply: reply)
+      #|            let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario,
+      #|                                      variant: try variant(command.variant, of: module), reply: reply)
       #|            try session.draw(module)
       #|            sessions[id] = session
       #|            return HostReply(session: session.summary)
@@ -417,9 +978,13 @@ let template_files : Array[(String, String)] = [
       #|            break
       #|        }
       #|        let session = try open(command.session)
+      #|        let module = self.module(of: session)
       #|        switch command.command {
       #|        case .scenario:
       #|            let scenario = try need(command.scenario, "scenario")
+      #|            guard self.module(showing: scenario) === module else {
+      #|                throw HostError.refused("\(scenario) is not a scenario of \(session.prototype): open a session on it")
+      #|            }
       #|            try session.take(try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario)), scenario: scenario)
       #|        case .send:
       #|            try session.take(try module.ask(ModuleRequest(.send, run: session.run, action: try need(command.action, "action"))))
@@ -430,12 +995,23 @@ let template_files : Array[(String, String)] = [
       #|        case .scroll:
       #|            session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
       #|        case .variant:
-      #|            session.show(try variant(command.variant))
+      #|            session.show(try variant(command.variant, of: module))
       #|        case .capture:
       #|            let capture = try session.capture(to: URL(fileURLWithPath: try need(command.path, "path")), revision: revision)
       #|            return HostReply(session: session.summary, capture: capture)
       #|        case .inspect:
       #|            return HostReply(session: session.summary)
+      #|        case .controls:
+      #|            var reply = HostReply(session: session.summary)
+      #|            reply.controls = session.controls()
+      #|            return reply
+      #|        case .shot:
+      #|            let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
+      #|            var reply = HostReply(session: session.summary)
+      #|            reply.png = try session.png(rect).png.base64EncodedString()
+      #|            return reply
+      #|        case .press, .type, .clear, .wheel:
+      #|            return try input(command, session, module)
       #|        case .close:
       #|            session.close()
       #|            sessions[session.id] = nil
@@ -445,6 +1021,45 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|        try session.draw(module)
       #|        return HostReply(session: session.summary)
+      #|    }
+      #|
+      #|    /// Gives `session` the input `command` names; answers the controls after
+      #|    /// it, what it changed and the actions the run took.
+      #|    private func input(_ command: HostCommand, _ session: Session, _ module: LoadedModule) throws -> HostReply {
+      #|        let before = session.controls()
+      #|        let index = command.index ?? 0
+      #|        var actions: [JSONValue] = []
+      #|        switch command.command {
+      #|        case .press:
+      #|            actions = try session.press(try need(command.target, "target"), index: index, module: module)
+      #|        case .type:
+      #|            actions = try session.type(try need(command.target, "target"), index: index, text: try need(command.text, "text"), replace: false, module: module)
+      #|        case .clear:
+      #|            actions = try session.type(try need(command.target, "target"), index: index, text: "", replace: true, module: module)
+      #|        default:
+      #|            try session.wheel(x: try need(command.x, "x"), y: try need(command.y, "y"), dx: command.dx ?? 0, dy: command.dy ?? 0, module: module)
+      #|        }
+      #|        let after = session.controls()
+      #|        var reply = HostReply(session: session.summary)
+      #|        reply.controls = after
+      #|        // A field typed into changed, whether or not its text may be shown.
+      #|        let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
+      #|        reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()
+      #|        reply.actions = actions
+      #|        return reply
+      #|    }
+      #|
+      #|    /// The semantic IDs whose label, value or traits differ between two
+      #|    /// readings, or that only one shows. Focus is not a change of the
+      #|    /// control: the reply's session names it.
+      #|    static func changed(_ before: [Control], _ after: [Control]) -> [String] {
+      #|        func seen(_ controls: [Control]) -> [String: [String]] {
+      #|            Dictionary(grouping: controls, by: \.id).mapValues { group in
+      #|                group.map { "\($0.label)|\($0.value ?? "")|\($0.traits.filter { $0 != "focused" }.sorted())" }
+      #|            }
+      #|        }
+      #|        let (old, new) = (seen(before), seen(after))
+      #|        return Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
       #|    }
       #|
       #|    /// Rebuilds and loads the library, then carries every session over:
@@ -471,7 +1086,8 @@ let template_files : Array[(String, String)] = [
       #|        var outcomes: [ReloadReport.Outcome] = []
       #|        for id in sessionIDs {
       #|            let session = sessions[id]!
-      #|            outcomes.append(carry(session))
+      #|            let module = self.module(of: session)
+      #|            outcomes.append(module === self.module ? carry(session) : .init(session: id, kept: true))
       #|            try? session.draw(module, fresh: true)
       #|        }
       #|        return ReloadReport(revision: revision, buildSeconds: built.seconds, loadMs: loadMs, sessions: outcomes)
@@ -510,7 +1126,17 @@ let template_files : Array[(String, String)] = [
       #|        return session
       #|    }
       #|
-      #|    private func variant(_ id: String?) throws -> Variant {
+      #|    /// The module that shows `scenario`: a linked one that has it, else the
+      #|    /// loaded one, which refuses it if it has it not.
+      #|    private func module(showing scenario: String) -> LoadedModule {
+      #|        linked.first { $0.catalog.scenarios.contains { $0.id == scenario } } ?? module
+      #|    }
+      #|
+      #|    private func module(of session: Session) -> LoadedModule {
+      #|        linked.first { $0.catalog.prototype == session.prototype } ?? module
+      #|    }
+      #|
+      #|    private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
       #|        let variants = module.catalog.variants
       #|        guard let id else { return variants[0] }
       #|        guard let found = variants.first(where: { $0.id == id }) else {
@@ -600,7 +1226,7 @@ let template_files : Array[(String, String)] = [
       #|    /// bundles stay where it was built: SwiftPM's `Bundle.module` finds
       #|    /// them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the copy's
       #|    /// directory nor the host's holds them.
-      #|    public init(_ path: URL, copy: URL) throws {
+      #|    public convenience init(_ path: URL, copy: URL) throws {
       #|        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
       #|        try? FileManager.default.removeItem(at: copy)
       #|        try FileManager.default.copyItem(at: path, to: copy)
@@ -613,16 +1239,33 @@ let template_files : Array[(String, String)] = [
       #|            }
       #|            return unsafeBitCast(found, to: type)
       #|        }
-      #|        let describe = try symbol(ModuleSymbol.describe, as: (@convention(c) () -> UnsafeMutablePointer<CChar>).self)
-      #|        call = try symbol(ModuleSymbol.call, as: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>).self)
-      #|        draw = try symbol(ModuleSymbol.render, as: (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?).self)
-      #|        release = try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self)
+      #|        try self.init(
+      #|            describe: try symbol(ModuleSymbol.describe, as: (@convention(c) () -> UnsafeMutablePointer<CChar>).self),
+      #|            call: try symbol(ModuleSymbol.call, as: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>).self),
+      #|            render: try symbol(ModuleSymbol.render, as: (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?).self),
+      #|            free: try symbol(ModuleSymbol.free, as: (@convention(c) (UnsafeMutablePointer<CChar>) -> Void).self),
+      #|            from: path.path
+      #|        )
+      #|    }
+      #|
+      #|    /// The library of these four functions, loaded or linked into the host;
+      #|    /// `source` names it in errors.
+      #|    public init(
+      #|        describe: @convention(c) () -> UnsafeMutablePointer<CChar>,
+      #|        call: @escaping @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>,
+      #|        render: @escaping @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?,
+      #|        free: @escaping @convention(c) (UnsafeMutablePointer<CChar>) -> Void,
+      #|        from source: String
+      #|    ) throws {
+      #|        self.call = call
+      #|        draw = render
+      #|        release = free
       #|        let text = describe()
       #|        let json = String(cString: text)
       #|        release(text)
       #|        let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
       #|        guard found.abi == Catalog.abi else {
-      #|            throw HostError.load("\(path.path) speaks module ABI \(found.abi), this host \(Catalog.abi): rebuild it against this TideScene")
+      #|            throw HostError.load("\(source) speaks module ABI \(found.abi), this host \(Catalog.abi): rebuild it against this TideScene")
       #|        }
       #|        catalog = found
       #|    }
@@ -1042,17 +1685,20 @@ let template_files : Array[(String, String)] = [
       #|@MainActor
       #|public final class Session {
       #|    public let id: String
+      #|    /// The prototype whose library draws it.
+      #|    public let prototype: String
       #|    public private(set) var scenario: String
       #|    public private(set) var run: JSONValue
       #|    public private(set) var screen: String
       #|    public private(set) var semantics: [SemanticItem]
       #|    public private(set) var presentation = Presentation()
       #|    public private(set) var variant: Variant
-      #|    private let window: NSWindow
+      #|    let window: NSWindow
       #|    private var view: NSView?
       #|
-      #|    init(id: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
+      #|    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
       #|        self.id = id
+      #|        self.prototype = prototype
       #|        self.scenario = scenario
       #|        self.variant = variant
       #|        (run, screen, semantics) = try Session.read(reply)
@@ -1099,11 +1745,15 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|
-      #|    /// The window as drawn, written to `path` as a PNG at 2x.
-      #|    func capture(to path: URL, revision: String) throws -> Capture {
+      #|    /// The window as drawn, or the part of it `rect` (scene points) covers,
+      #|    /// as a PNG at 2x, in memory: a frame is written nowhere unless a
+      #|    /// capture asks (ADR 0004).
+      #|    func png(_ rect: Rect? = nil) throws -> (png: Data, width: Int, height: Int) {
       #|        let frame = window.contentView?.superview ?? window.contentView!
-      #|        let bounds = frame.bounds
-      #|        guard let bitmap = NSBitmapImageRep(
+      #|        let whole = frame.bounds
+      #|        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
+      #|            .map { $0.intersection(whole) } ?? whole
+      #|        guard bounds.width >= 1, bounds.height >= 1, let bitmap = NSBitmapImageRep(
       #|            bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2),
       #|            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
       #|            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -1113,12 +1763,18 @@ let template_files : Array[(String, String)] = [
       #|        guard let png = bitmap.representation(using: .png, properties: [:]) else {
       #|            throw HostError.refused("the frame does not encode as PNG")
       #|        }
+      #|        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+      #|    }
+      #|
+      #|    /// The window as drawn, written to `path` as a PNG at 2x.
+      #|    func capture(to path: URL, revision: String) throws -> Capture {
+      #|        let (png, width, height) = try png()
       #|        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
       #|        try png.write(to: path, options: .atomic)
       #|        return Capture(
       #|            path: path.path,
       #|            sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
-      #|            width: bitmap.pixelsWide, height: bitmap.pixelsHigh, scale: 2,
+      #|            width: width, height: height, scale: 2,
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
       #|            presentation: presentation, revision: revision, semantics: semantics,
       #|            approximations: variant.approximations + Capture.hostApproximations
@@ -1133,7 +1789,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// What a client sees of the session.
       #|    public var summary: SessionSummary {
-      #|        SessionSummary(id: id, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
+      #|        SessionSummary(id: id, prototype: prototype, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
       #|    }
       #|
       #|    private static func read(_ reply: ModuleReply) throws -> (JSONValue, String, [SemanticItem]) {
@@ -1146,6 +1802,7 @@ let template_files : Array[(String, String)] = [
       #|/// A session, as a client reads it.
       #|public struct SessionSummary: Codable, Equatable {
       #|    public var id: String
+      #|    public var prototype: String
       #|    public var scenario: String
       #|    public var screen: String
       #|    public var variant: String
@@ -1200,8 +1857,9 @@ let template_files : Array[(String, String)] = [
       #|/// remote client or replay reads (ADR 0002, "Generate any interchange
       #|/// representation from Swift").
       #|public struct Catalog: Codable, Equatable {
-      #|    /// The version of the module boundary this catalog came through.
-      #|    public static let abi = 1
+      #|    /// The version of the module boundary this catalog came through: 2
+      #|    /// since a library answers what its views sent (`sent`).
+      #|    public static let abi = 2
       #|
       #|    public var abi: Int
       #|    public var prototype: String
@@ -1344,6 +2002,10 @@ let template_files : Array[(String, String)] = [
       #|        /// `run`, as the prototype now reads it: after a reload, the run a
       #|        /// previous build left, or a refusal naming why it no longer reads.
       #|        case adopt
+      #|        /// The actions the drawn views sent since last asked, oldest first,
+      #|        /// each encoded from its typed action: what a press or an edit on
+      #|        /// a production view asked for.
+      #|        case sent
       #|    }
       #|
       #|    public var op: Op
@@ -1366,12 +2028,15 @@ let template_files : Array[(String, String)] = [
       #|    public var run: JSONValue?
       #|    public var screen: String?
       #|    public var semantics: [SemanticItem]?
+      #|    /// `sent`'s answer.
+      #|    public var actions: [JSONValue]?
       #|    public var error: String?
       #|
-      #|    public init(run: JSONValue? = nil, screen: String? = nil, semantics: [SemanticItem]? = nil, error: String? = nil) {
+      #|    public init(run: JSONValue? = nil, screen: String? = nil, semantics: [SemanticItem]? = nil, actions: [JSONValue]? = nil, error: String? = nil) {
       #|        self.run = run
       #|        self.screen = screen
       #|        self.semantics = semantics
+      #|        self.actions = actions
       #|        self.error = error
       #|    }
       #|}
@@ -1388,6 +2053,11 @@ let template_files : Array[(String, String)] = [
       #|        self.variant = variant
       #|    }
       #|}
+      #|
+      #|/// What the drawn views sent, until the host asks (`ModuleRequest.Op.sent`).
+      #|/// One list for the library: the host asks right after each input it
+      #|/// gives, on the main thread, so each action is of the session it touched.
+      #|nonisolated(unsafe) var sentActions: [JSONValue] = []
       #|
       #|/// The library side of the boundary, for prototype `P`.
       #|public enum Module<P: Prototype> {
@@ -1412,6 +2082,9 @@ let template_files : Array[(String, String)] = [
       #|    static func reply(to request: ModuleRequest) throws -> ModuleReply {
       #|        var run: Run<P>
       #|        switch request.op {
+      #|        case .sent:
+      #|            defer { sentActions.removeAll() }
+      #|            return ModuleReply(actions: sentActions)
       #|        case .start, .finish:
       #|            guard let scenario = P.scenarios.first(where: { $0.id == request.scenario }) else {
       #|                let known = P.scenarios.map(\.id).joined(separator: ", ")
@@ -1473,7 +2146,9 @@ let template_files : Array[(String, String)] = [
       #|              let run = try? request.run.decode(Run<P>.self)
       #|        else { return nil }
       #|        let root = AnyView(
-      #|            P.view(run.state) { _ in }
+      #|            P.view(run.state) { action in
+      #|                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
+      #|            }
       #|                .environment(\.presentation, request.presentation)
       #|                .variant(request.variant)
       #|        )
@@ -1527,7 +2202,8 @@ let template_files : Array[(String, String)] = [
       #|
       #|extension View {
       #|    /// Names this view by its semantic ID, for accessibility, scrolling and
-      #|    /// focus.
+      #|    /// focus. Name a control, never a container: SwiftUI gives a
+      #|    /// container's identifier to every element inside it, over their own.
       #|    public func semantic(_ id: String) -> some View {
       #|        self.id(id).accessibilityIdentifier(id)
       #|    }
@@ -1596,6 +2272,9 @@ let template_files : Array[(String, String)] = [
       #|    static var name: String { get }
       #|    /// Every scenario, each a repeatable start, actions and expectations.
       #|    static var scenarios: [Scenario<Self>] { get }
+      #|    /// The variants it is shown and captured in: `Variant.standard` unless
+      #|    /// it names its own.
+      #|    static var variants: [Variant] { get }
       #|    /// The screen `state` shows.
       #|    static func screen(of state: State) -> String
       #|    /// The semantic items `state` shows, each with its stable ID: what a

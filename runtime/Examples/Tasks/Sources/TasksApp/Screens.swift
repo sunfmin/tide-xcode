@@ -63,7 +63,6 @@ public struct TaskListScreen: View {
         .toolbar {
             Button("Settings", systemImage: "gearshape") { send(.openSettings) }
         }
-        .semantic(TasksID.title)
     }
 
     private var composer: some View {
@@ -146,6 +145,5 @@ public struct SettingsScreen: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
-        .semantic(TasksID.settingsTitle)
     }
 }

@@ -1,6 +1,6 @@
 # tide-xcode
 
-A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It generates and upgrades a project, checks its design system, and records the independent review of each UI change. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
+A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It generates and upgrades a project, checks its design system, records the independent review of each UI change, and serves a prototype's sessions to WebDriver clients. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
 
 ## Use
 
@@ -20,7 +20,8 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The recorded independent review](docs/adr/0008-review-workflow.md)
 - [The generated project](docs/adr/0009-generated-project.md)
 - [Delivery](docs/adr/0010-delivery.md)
-- [Replay and the budget on the generated app](docs/adr/0011-replay-and-budget.md)
+- [The WebDriver endpoint](docs/adr/0011-webdriver-endpoint.md)
+- [Replay and the budget on the generated app](docs/adr/0012-replay-and-budget.md)
 
 ## Native host
 
@@ -29,3 +30,7 @@ The [Swift runtime](runtime/Package.swift) runs a prototype's production screens
 ## App template
 
 [`templates/app`](templates/app/Package.swift) is the package `new` writes. After editing it, run `sh scripts/templates.sh templates/app project/template.mbt`.
+
+## WebDriver endpoint
+
+`tide-xcode webdriver --tide-host <path> --package <dir> --product <name>` serves the prototype's sessions over the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) on 127.0.0.1, with no desktop driver and no Appium. WebdriverIO connects to the URL it prints. Its [acceptance suite](acceptance/acceptance.mjs) runs the shared conformance suite and the Tasks views through the pinned client: `npm ci --prefix acceptance --ignore-scripts`, then `node acceptance/acceptance.mjs --help`. `moon test` runs it.

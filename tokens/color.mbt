@@ -50,12 +50,6 @@ pub fn Rgb::hex(self : Rgb) -> String {
 }
 
 ///|
-/// The color as a 24-bit integer, `0xRRGGBB`.
-pub fn Rgb::value(self : Rgb) -> Int32 {
-  self.r * 65536 + self.g * 256 + self.b
-}
-
-///|
 /// One channel's linear value, as WCAG 2 defines relative luminance.
 fn linear(channel : Int32) -> Double {
   let c = channel.to_double() / 255.0

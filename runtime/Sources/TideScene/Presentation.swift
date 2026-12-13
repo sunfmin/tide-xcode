@@ -29,7 +29,8 @@ extension EnvironmentValues {
 
 extension View {
     /// Names this view by its semantic ID, for accessibility, scrolling and
-    /// focus.
+    /// focus. Name a control, never a container: SwiftUI gives a
+    /// container's identifier to every element inside it, over their own.
     public func semantic(_ id: String) -> some View {
         self.id(id).accessibilityIdentifier(id)
     }

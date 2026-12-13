@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import TideConformance
 import TideScene
 
 /// What a client asks the host: one JSON object per line on `tide-host
@@ -33,8 +34,26 @@ public struct HostCommand: Codable, Equatable {
         case close
         /// Answers the catalog: scenarios and variants.
         case catalog
+        /// Answers `session`'s controls as its views draw them.
+        case controls
+        /// Presses the `index`th control carrying the semantic ID `target`:
+        /// its view's own action runs. A field takes focus.
+        case press
+        /// Types `text` into the field `target` (`index`), after what it
+        /// holds.
+        case type
+        /// Empties the field `target` (`index`).
+        case clear
+        /// Scrolls what is under the scene point `x, y` by `dx, dy`.
+        case wheel
+        /// Answers `session`'s frame as a PNG, in the reply, with the
+        /// session it shows: of the control `target` (`index`), when given.
+        case shot
     }
 
+    /// Echoed in the reply, so a client tells it from the lines the host
+    /// writes unasked (a reload on a saved source).
+    public var id: Int?
     public var command: Name
     public var session: String?
     public var scenario: String?
@@ -44,11 +63,17 @@ public struct HostCommand: Codable, Equatable {
     public var milliseconds: Int?
     public var target: String?
     public var path: String?
+    public var index: Int?
+    public var text: String?
+    public var x: Double?
+    public var y: Double?
+    public var dx: Double?
+    public var dy: Double?
 
     public init(
         _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
         variant: String? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
-        target: String? = nil, path: String? = nil
+        target: String? = nil, path: String? = nil, index: Int? = nil, text: String? = nil
     ) {
         self.command = command
         self.session = session
@@ -59,16 +84,38 @@ public struct HostCommand: Codable, Equatable {
         self.milliseconds = milliseconds
         self.target = target
         self.path = path
+        self.index = index
+        self.text = text
     }
 }
 
 /// The host's answer to one command, and how long it took to the frame.
 public struct HostReply: Codable, Equatable {
+    /// The command's `id`.
+    public var id: Int?
     public var error: String?
+    /// Why an input was refused, when it was.
+    public var refusal: InputRefusal?
     public var session: SessionSummary?
     public var capture: Capture?
     public var reload: ReloadReport?
     public var catalog: Catalog?
+    /// Every prototype the host shows: the one it loaded, then those linked
+    /// in (the Moonlight conformance scene).
+    public var catalogs: [Catalog]?
+    /// `catalog`'s answer: the digest of the sources the loaded library was
+    /// built from, as a reload reports it.
+    public var revision: String?
+    /// The session's controls after the command.
+    public var controls: [Control]?
+    /// The semantic IDs whose label, value or traits the input changed, or
+    /// that it showed or hid: its observable outcome.
+    public var changed: [String]?
+    /// The actions the views sent and the run took, encoded from the
+    /// prototype's typed actions.
+    public var actions: [JSONValue]?
+    /// `shot`'s PNG, base64.
+    public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file
     /// written.
     public var ms: Double = 0
@@ -104,9 +151,11 @@ public struct ReloadReport: Codable, Equatable {
 public final class SceneHost {
     public let builder: Builder
     public private(set) var module: LoadedModule
+    /// The prototypes linked into the host, shown beside `module`.
+    public let linked: [LoadedModule]
     /// The digest of the sources the loaded library was built from.
     public private(set) var revision: String
-    private var sessions: [String: Session] = [:]
+    var sessions: [String: Session] = [:]
     private let scratch: URL
     private var loads = 0
     private var watcher: SourceWatcher?
@@ -116,14 +165,22 @@ public final class SceneHost {
     public init(_ builder: Builder, scratch: URL) throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
+        Accessibility.enable()
         self.builder = builder
         self.scratch = scratch
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let revision = try SceneHost.digest(builder.package)
         let (library, _) = try builder.build()
         module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
+        linked = [try LoadedModule(
+            describe: ConformanceLibrary.describe, call: ConformanceLibrary.call,
+            render: ConformanceLibrary.render, free: ConformanceLibrary.free, from: "the conformance scene"
+        )]
         self.revision = revision
     }
+
+    /// Every prototype shown: the loaded one first.
+    public var catalogs: [Catalog] { ([module] + linked).map(\.catalog) }
 
     public var sessionIDs: [String] { sessions.keys.sorted() }
 
@@ -133,25 +190,34 @@ public final class SceneHost {
         var reply: HostReply
         do {
             reply = try answer(command)
+        } catch let error as InputError {
+            reply = HostReply(error: error.description)
+            reply.refusal = error.refusal
         } catch {
             reply = HostReply(error: "\(error)")
         }
         reply.ms = Monotonic.since(start)
+        reply.id = command.id
         return reply
     }
 
     private func answer(_ command: HostCommand) throws -> HostReply {
         switch command.command {
         case .catalog:
-            return HostReply(catalog: module.catalog)
+            var reply = HostReply(catalog: module.catalog)
+            reply.catalogs = catalogs
+            reply.revision = revision
+            return reply
         case .reload:
             return HostReply(reload: reload())
         case .open:
             let id = try need(command.session, "session")
             guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first or pick another name") }
             let scenario = try need(command.scenario, "scenario")
+            let module = self.module(showing: scenario)
             let reply = try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario))
-            let session = try Session(id: id, scenario: scenario, variant: try variant(command.variant), reply: reply)
+            let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario,
+                                      variant: try variant(command.variant, of: module), reply: reply)
             try session.draw(module)
             sessions[id] = session
             return HostReply(session: session.summary)
@@ -159,9 +225,13 @@ public final class SceneHost {
             break
         }
         let session = try open(command.session)
+        let module = self.module(of: session)
         switch command.command {
         case .scenario:
             let scenario = try need(command.scenario, "scenario")
+            guard self.module(showing: scenario) === module else {
+                throw HostError.refused("\(scenario) is not a scenario of \(session.prototype): open a session on it")
+            }
             try session.take(try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario)), scenario: scenario)
         case .send:
             try session.take(try module.ask(ModuleRequest(.send, run: session.run, action: try need(command.action, "action"))))
@@ -172,12 +242,23 @@ public final class SceneHost {
         case .scroll:
             session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
         case .variant:
-            session.show(try variant(command.variant))
+            session.show(try variant(command.variant, of: module))
         case .capture:
             let capture = try session.capture(to: URL(fileURLWithPath: try need(command.path, "path")), revision: revision)
             return HostReply(session: session.summary, capture: capture)
         case .inspect:
             return HostReply(session: session.summary)
+        case .controls:
+            var reply = HostReply(session: session.summary)
+            reply.controls = session.controls()
+            return reply
+        case .shot:
+            let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
+            var reply = HostReply(session: session.summary)
+            reply.png = try session.png(rect).png.base64EncodedString()
+            return reply
+        case .press, .type, .clear, .wheel:
+            return try input(command, session, module)
         case .close:
             session.close()
             sessions[session.id] = nil
@@ -187,6 +268,45 @@ public final class SceneHost {
         }
         try session.draw(module)
         return HostReply(session: session.summary)
+    }
+
+    /// Gives `session` the input `command` names; answers the controls after
+    /// it, what it changed and the actions the run took.
+    private func input(_ command: HostCommand, _ session: Session, _ module: LoadedModule) throws -> HostReply {
+        let before = session.controls()
+        let index = command.index ?? 0
+        var actions: [JSONValue] = []
+        switch command.command {
+        case .press:
+            actions = try session.press(try need(command.target, "target"), index: index, module: module)
+        case .type:
+            actions = try session.type(try need(command.target, "target"), index: index, text: try need(command.text, "text"), replace: false, module: module)
+        case .clear:
+            actions = try session.type(try need(command.target, "target"), index: index, text: "", replace: true, module: module)
+        default:
+            try session.wheel(x: try need(command.x, "x"), y: try need(command.y, "y"), dx: command.dx ?? 0, dy: command.dy ?? 0, module: module)
+        }
+        let after = session.controls()
+        var reply = HostReply(session: session.summary)
+        reply.controls = after
+        // A field typed into changed, whether or not its text may be shown.
+        let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
+        reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()
+        reply.actions = actions
+        return reply
+    }
+
+    /// The semantic IDs whose label, value or traits differ between two
+    /// readings, or that only one shows. Focus is not a change of the
+    /// control: the reply's session names it.
+    static func changed(_ before: [Control], _ after: [Control]) -> [String] {
+        func seen(_ controls: [Control]) -> [String: [String]] {
+            Dictionary(grouping: controls, by: \.id).mapValues { group in
+                group.map { "\($0.label)|\($0.value ?? "")|\($0.traits.filter { $0 != "focused" }.sorted())" }
+            }
+        }
+        let (old, new) = (seen(before), seen(after))
+        return Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
     }
 
     /// Rebuilds and loads the library, then carries every session over:
@@ -213,7 +333,8 @@ public final class SceneHost {
         var outcomes: [ReloadReport.Outcome] = []
         for id in sessionIDs {
             let session = sessions[id]!
-            outcomes.append(carry(session))
+            let module = self.module(of: session)
+            outcomes.append(module === self.module ? carry(session) : .init(session: id, kept: true))
             try? session.draw(module, fresh: true)
         }
         return ReloadReport(revision: revision, buildSeconds: built.seconds, loadMs: loadMs, sessions: outcomes)
@@ -252,7 +373,17 @@ public final class SceneHost {
         return session
     }
 
-    private func variant(_ id: String?) throws -> Variant {
+    /// The module that shows `scenario`: a linked one that has it, else the
+    /// loaded one, which refuses it if it has it not.
+    private func module(showing scenario: String) -> LoadedModule {
+        linked.first { $0.catalog.scenarios.contains { $0.id == scenario } } ?? module
+    }
+
+    private func module(of session: Session) -> LoadedModule {
+        linked.first { $0.catalog.prototype == session.prototype } ?? module
+    }
+
+    private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
         let variants = module.catalog.variants
         guard let id else { return variants[0] }
         guard let found = variants.first(where: { $0.id == id }) else {
