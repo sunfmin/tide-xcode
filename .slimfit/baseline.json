@@ -173,6 +173,15 @@
       "function": "$s14TideStarterApp0C4RootV4bodyQrvg",
       "hash": "a06b4a09387ed792",
       "reason": "the app template's SwiftUI view bodies: drawn by the hosts (the webdriver and captures tests drive and capture them); a fast test could only call body, not assert what it draws"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Purchase/Purchase.swift",
+      "start": 88,
+      "end": 156,
+      "function": "$s14TideStarterApp18LivePurchaseClientVACycfC",
+      "hash": "fce1ce9ef9ea10b1",
+      "reason": "the live StoreKit client: Product.products and purchase run only against the App Store or a StoreKit configuration in a signed app; the fixture client stands in at the seam the tests assert"
     }
   ],
   "measured": {
