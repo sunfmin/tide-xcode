@@ -4688,15 +4688,22 @@ let template_files : Array[(String, String)] = [
       #|
       #|    func testARefundRevokesTheEntitlement() async throws {
       #|        _ = await client.purchase("pro.lifetime", for: account)
-      #|        let transaction = try XCTUnwrap(session.allTransactions().first)
-      #|        try session.refundTransaction(identifier: UInt(transaction.identifier))
-      #|        // The refund reaches the entitlements asynchronously: judge the
-      #|        // settled state, waiting at most 3 s for it.
-      #|        var entitlement = await client.entitlement()
-      #|        for _ in 0..<30 where entitlement.unlocks {
-      #|            try await Task.sleep(for: .milliseconds(100))
-      #|            entitlement = await client.entitlement()
+      #|        for transaction in try session.allTransactions() where transaction.productIdentifier == "pro.lifetime" {
+      #|            try session.refundTransaction(identifier: UInt(transaction.identifier))
       #|        }
+      #|        // StoreKit records a refund the session makes some time later (once
+      #|        // 3 s were not enough): judge the entitlement once StoreKit's own
+      #|        // latest transaction is revoked, waiting at most 30 s for it.
+      #|        let started = Date()
+      #|        var revoked = false
+      #|        while !revoked, Date().timeIntervalSince(started) < 30 {
+      #|            if case .verified(let latest)? = await Transaction.latest(for: "pro.lifetime") {
+      #|                revoked = latest.revocationDate != nil
+      #|            }
+      #|            if !revoked { try await Task.sleep(for: .milliseconds(100)) }
+      #|        }
+      #|        XCTAssertTrue(revoked, "StoreKit recorded no refund within 30 s")
+      #|        let entitlement = await client.entitlement()
       #|        XCTAssertFalse(entitlement.unlocks, "\(entitlement)")
       #|    }
       #|}
