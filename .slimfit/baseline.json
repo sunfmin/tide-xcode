@@ -77,6 +77,14 @@
       "end": 1098,
       "hash": "5565e77772ac50d0",
       "reason": "the binary's main, its request parsing and exit: run through the built program by cmd/main/main_wbtest.mbt and every cmd/main test that runs `tide` on the real binary and asserts its answer and exit code"
+    },
+    {
+      "suite": "moonbit",
+      "file": "protocol/profile.generated.mbt",
+      "start": 727,
+      "end": 906,
+      "hash": "6d1280c3148b9eb4",
+      "reason": "generated from the pinned Moonlight profile; its codecs are what the built binary's webdriver endpoint writes, asserted by the shared Moonlight conformance suite and the webdriver cases cmd/main/webdriver_wbtest.mbt runs against the real binary"
     }
   ],
   "measured": {
