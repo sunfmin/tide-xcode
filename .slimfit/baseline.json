@@ -84,6 +84,14 @@
       "seconds": 12.094597514154058,
       "suite_seconds": 170.217,
       "reason": "its time is the real macOS host drawing every scenario at the given Mac variant (2880 px wide): it checks the captures that host writes"
+    },
+    {
+      "suite": "runtime",
+      "test": "TideHostTests.HostTests::testTwoSessionsKeepTheirOwnNavigationFocusAndWindow",
+      "kind": "slow-test",
+      "seconds": 6.303688428267931,
+      "suite_seconds": 170.217,
+      "reason": "its time is real captures of two live sessions in the macOS host, compared by their pixels' digests: what it checks is that the drawn windows stay apart"
     }
   ],
   "kept_spans": [
