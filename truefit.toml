@@ -675,3 +675,11 @@ check = [
     "test a locale the template has no words for is written in English, to translate",
     "test new takes a locale the template has no words for, and upgrade adds one keeping every edit",
 ]
+
+[[promise]]
+name = "crashing-scenario-costs-only-itself"
+says = "A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash."
+source = "docs/adr/0021-captures.md:23"
+check = ["test IOSHostTests/testAScenarioThatCrashesTheAppCostsCapturesOnlyItself"]
+why = "captures draws one scenario at a time on the main actor: the crash ends the app between two commands of one run, and the test crashes a real app mid-captures, so no interleaving is left to search"
+why_forever = true

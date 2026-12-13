@@ -188,7 +188,8 @@ enum Samples {
     }
 
     static let manifest = Captures.Manifest(prototype: "Tasks", revision: "r1", host: "iOS", captures: [capture],
-                                            uncovered: [uncovered], failing: ["list-two": ["screen is list, not detail"]])
+                                            uncovered: [uncovered], failing: ["list-two": ["screen is list, not detail"]],
+                                            crashed: ["add-sheet": "the iOS host's app has ended in `open`, of session capture-add-sheet-iphone-light, scenario add-sheet, variant iphone-light: EXC_BAD_ACCESS (SIGSEGV); report: /Users/me/Library/Logs/DiagnosticReports/tide-ios-host-2026-12-14-050000.ips"])
 
     static let replay = Replay.Record(prototype: "Tasks", revision: "r1", host: "iOS", scenarios: [
         Replay.Scenario(id: "list-two", title: "Two tasks", screen: "list", ends: "detail", expect: expect,
