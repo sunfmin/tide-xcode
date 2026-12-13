@@ -26,6 +26,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The integration boundary](docs/adr/0014-integration-boundary.md)
 - [Recordable starter flows](docs/adr/0015-recordable-starter.md)
 - [The target platform picks the host](docs/adr/0016-target-host.md)
+- [Taste judged in pairs](docs/adr/0020-pairwise-taste.md)
 
 ## Native host
 
