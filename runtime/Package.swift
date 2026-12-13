@@ -13,7 +13,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "TideScene"),
-        .target(name: "TideHost", dependencies: ["TideScene"]),
+        .target(name: "TideConformance", dependencies: ["TideScene"]),
+        .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"]),
         .executableTarget(name: "tide-host", dependencies: ["TideHost"]),
         .testTarget(name: "TideSceneTests", dependencies: ["TideScene"]),
         .testTarget(name: "TideHostTests", dependencies: ["TideHost"]),

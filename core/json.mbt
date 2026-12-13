@@ -46,26 +46,43 @@ pub impl ToJson for Request with fn to_json(self) {
         "editions": ToJson::to_json(options.editions),
       }
     Inspect(dir~) => { "command": "inspect", "dir": Json::string(dir) }
-    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
       {
         "command": "upgrade",
         "verb": "apply",
         "dir": Json::string(dir),
         "dry_run": Json::boolean(dry_run),
         "resolved": ToJson::to_json(resolved),
+        "replay": Json::boolean(replay),
       }
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
     Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Measure(dir~, samples~) =>
+      {
+        "command": "measure",
+        "dir": Json::string(dir),
+        "samples": Json::number(samples.to_double()),
+      }
     Release(verb~, dir~) =>
       { "command": "release", "verb": code(verb), "dir": Json::string(dir) }
-    Version(dir~, bump~, to~, dry_run~) =>
+    Version(dir~, bump~, to~, dry_run~, replay~) =>
       {
         "command": "version",
         "dir": Json::string(dir),
         "bump": bump.map(b => code(b)).unwrap_or(Json::null()),
         "to": optional_json(to),
         "dry_run": Json::boolean(dry_run),
+        "replay": Json::boolean(replay),
+      }
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
+      {
+        "command": "webdriver",
+        "port": ToJson::to_json(port),
+        "tide_host": ToJson::to_json(tide_host),
+        "package": optional_json(package_dir),
+        "product": optional_json(product),
+        "idle": ToJson::to_json(idle),
       }
   }
 }
@@ -201,11 +218,20 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
             object.get("resolved").unwrap_or(Json::array([])),
             path~,
           ),
+          replay=object.get("replay") is Some(True),
         ),
       )
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("check", _) => Check(dir=field(object, "dir", path))
+    ("measure", _) =>
+      Measure(
+        dir=field(object, "dir", path),
+        samples=match object.get("samples") {
+          Some(Number(n, ..)) => n.to_int()
+          _ => raise path.error("`measure` names its `samples`")
+        },
+      )
     ("release", _) =>
       match coded(ReleaseVerb::all(), object.get("verb"), path) {
         Some(verb) => Release(verb~, dir=field(object, "dir", path))
@@ -217,7 +243,22 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         bump=coded(@project.Bump::all(), object.get("bump"), path),
         to=optional_from(object.get("to"), path),
         dry_run=object.get("dry_run") is Some(True),
+        replay=object.get("replay") is Some(True),
       )
+    ("webdriver", _) => {
+      guard object.get("port") is Some(Number(port, ..)) &&
+        object.get("tide_host") is Some(String(tide_host)) &&
+        object.get("idle") is Some(Number(idle, ..)) else {
+        raise path.error("webdriver takes `port`, `tide_host` and `idle`")
+      }
+      Webdriver(
+        port=port.to_int(),
+        tide_host~,
+        package_dir=optional_from(object.get("package"), path),
+        product=optional_from(object.get("product"), path),
+        idle=idle.to_int(),
+      )
+    }
     _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
@@ -277,6 +318,8 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
+    Stopped(url~, requests~) =>
+      { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
     Guidance(entries~, total~) =>
       {
         "count": Json::number(entries.length().to_double()),
@@ -292,9 +335,17 @@ pub impl ToJson for Answer with fn to_json(self) {
     Asked(request) => ToJson::to_json(request)
     Recorded(record) => ToJson::to_json(record)
     Checked(outcome, ..) => ToJson::to_json(outcome)
-    Upgraded(dry_run~, steps~, checks~, app_version~, build~, blocked~) =>
+    Upgraded(dry_run~, steps~, checks~, app_version~, build~, replay~, blocked~) =>
       {
-        "status": Json::string(if blocked { "conflict" } else { "current" }),
+        "status": Json::string(
+          if !conflicts(steps).is_empty() {
+            "conflict"
+          } else if blocked {
+            "changed"
+          } else {
+            "current"
+          },
+        ),
         "dry_run": Json::boolean(dry_run),
         "skeleton": Json::number(@project.skeleton.to_double()),
         "app_version": Json::string(app_version),
@@ -302,6 +353,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "files": ToJson::to_json(steps),
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),
+        "replay": optional_json(replay),
       }
     Inspected(manifest~, skeleton~, steps~, checks~) =>
       {
@@ -330,6 +382,20 @@ pub impl ToJson for Answer with fn to_json(self) {
         "kept": ToJson::to_json(kept),
       }
     Built(steps~) => { "status": "pass", "steps": ToJson::to_json(steps) }
+    Measured(report~, over~, blocked~) =>
+      {
+        "status": Json::string(
+          if blocked {
+            "over_budget"
+          } else {
+            "within_budget"
+          },
+        ),
+        "over": ToJson::to_json(over),
+        "report": @json.parse(report) catch {
+          _ => Json::string(report)
+        },
+      }
     Ready(signing~, gaps~, blocked~) =>
       {
         "status": Json::string(if blocked { "blocked" } else { "ready" }),
@@ -383,6 +449,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   } else if object.get("findings") is Some(findings) &&
     object.get("design_system") is None {
     Doctor(findings=@json.from_json(findings, path~))
+  } else if object.get("stopped") is Some(String(url)) &&
+    object.get("requests") is Some(Number(requests, ..)) {
+    Stopped(url~, requests=requests.to_int())
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))

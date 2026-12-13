@@ -1,0 +1,146 @@
+///|
+/// One acceptance run at a time: moon runs a package's async tests at once,
+/// and each endpoint's host builds the same prototype package.
+let one_at_a_time : @async.Mutex = @async.Mutex()
+
+///|
+/// The `tide-host` the runtime package builds, built now: its path.
+async fn tide_host() -> String {
+  let built = @process.run(
+    "swift",
+    ["build", "--package-path", "runtime", "--product", "tide-host"],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  if built.exit_code != 0 {
+    fail("`swift build` of tide-host failed: \{built.stderr_text()}")
+  }
+  let bin = @process.run(
+    "swift",
+    ["build", "--package-path", "runtime", "--show-bin-path"],
+    stdout=Collect,
+    stderr=Discard,
+  )
+  bin.stdout_text().trim().to_owned() + "/tide-host"
+}
+
+///|
+/// Runs the WebdriverIO acceptance cases of acceptance/acceptance.mjs whose
+/// name holds `only`, against this binary's `webdriver` and the Tasks
+/// prototype: fails with what they printed unless every one passes. The
+/// pinned client is installed first unless the lock it was installed from is
+/// the lock now (`npm ci`, scripts off).
+async fn acceptance(only : String) -> Unit {
+  one_at_a_time.acquire()
+  defer one_at_a_time.release()
+  let exe = binary()
+  let host = tide_host()
+  let installed = @process.run(
+    "sh",
+    [
+      "-c", "cmp -s acceptance/package-lock.json acceptance/node_modules/.installed-lock || { npm ci --prefix acceptance --ignore-scripts --no-audit --no-fund && cp acceptance/package-lock.json acceptance/node_modules/.installed-lock; }",
+    ],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  if installed.exit_code != 0 {
+    fail("`npm ci` in acceptance/ failed: \{installed.stderr_text()}")
+  }
+  let ran = @process.run(
+    "node",
+    [
+      "acceptance/acceptance.mjs", "--binary", exe, "--tide-host", host, "--package",
+      "runtime/Examples/Tasks", "--only", only,
+    ],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  if ran.exit_code != 0 {
+    fail("\{ran.stdout_text()}\{ran.stderr_text()}")
+  }
+}
+
+///|
+async test "webdriver passes the shared Moonlight conformance suite and refuses an incompatible client" {
+  acceptance("passes the shared Moonlight conformance suite")
+}
+
+///|
+async test "the vendored Moonlight binding says what the pinned profile says" {
+  acceptance("holds the vendored MoonBit binding")
+}
+
+///|
+async test "webdriver discovers, selects, resets and changes the variant of the Tasks views, and inspects them" {
+  acceptance("discovers, selects, resets")
+}
+
+///|
+async test "webdriver clicks, types and scrolls the Tasks list through its own views" {
+  acceptance("clicks, types and scrolls")
+}
+
+///|
+async test "webdriver keeps an action on its semantic identity through a row reorder and a translation" {
+  acceptance("through a row reorder and a translation")
+}
+
+///|
+async test "webdriver pushes each frame to every attached client, and a reload starts a new generation" {
+  acceptance("pushes each frame")
+}
+
+///|
+async test "webdriver reloads on a saved source without a restart" {
+  acceptance("reloads on a saved source")
+}
+
+///|
+async test "webdriver pins a frame with the state it was drawn at while another client makes frames" {
+  acceptance("pins a frame")
+}
+
+///|
+async test "webdriver keeps the owner session and an agent session apart" {
+  acceptance("owner session and an agent session")
+}
+
+///|
+async test "webdriver reconnects a socket, and tears a session and then the endpoint down" {
+  acceptance("reconnects a socket")
+}
+
+///|
+async test "webdriver ends a session left unused for its lifetime" {
+  acceptance("unused for its lifetime")
+}
+
+///|
+async test "webdriver listens on loopback alone, and its host neither listens nor takes global input" {
+  acceptance("listens on loopback alone")
+}
+
+///|
+async test "webdriver leaks no secret typed into a secure field or held in its environment" {
+  acceptance("leaks no secret")
+}
+
+///|
+async test "webdriver writes no live image anywhere" {
+  acceptance("writes no live image")
+}
+
+///|
+async test "webdriver measures transport apart from the host" {
+  acceptance("measures transport")
+}
+
+///|
+async test "webdriver refuses a port it cannot take: usage, exit 2" {
+  let (code, out, _) = run(["webdriver", "--port", "70000"])
+  assert_eq(code, 2)
+  assert_true(out.contains("--port"), msg=out)
+}

@@ -2,11 +2,12 @@
 package "tide-xcode/service"
 
 import {
+  "moonbitlang/core/json",
   "tide-xcode/core",
 }
 
 // Values
-pub async fn handle(@core.Request) -> @core.Answer
+pub async fn handle(@core.Request, emit? : async (@json.Json) -> Unit, provider? : String) -> @core.Answer
 
 // Errors
 

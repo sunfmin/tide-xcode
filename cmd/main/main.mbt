@@ -15,10 +15,12 @@ enum Command {
   Upgrade
   Version
   Check
+  Measure
   Release
   Guidance
   Tokens
   Review
+  Webdriver
   Help
 }
 
@@ -100,7 +102,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|## What a project holds
     #|
     #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios"}]}`. It is the project's: edit it, then run `upgrade`. `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
-    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes` the native host loads (`swift run --package-path runtime tide-host`), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
+    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, the native host `tide-host` that loads it (`swift run tide-host serve --package . --product <Name>Scenes`; `measure` and `upgrade --replay` run it), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
     #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
     #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
@@ -198,6 +200,8 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. A rerun with nothing to do writes nothing.
           #|
+          #|`--replay` rehearses the upgrade against the scenarios: before it writes and after, the host the project carries replays every scenario (`swift run tide-host replay`), and `replay` answers `{"scenarios", "changed": [{"scenario", "title", "what": ["<each difference>"]}], "seconds"}`. A scenario's semantics are its expectations and what they found, the screens it starts and ends on, the run it reaches and the elements shown; pixels and titles are not. Each changed scenario blocks, `"status": "changed"`, exit {const:blocked}, the upgrade written: `--rollback` undoes it. `replay` is `null` when nothing was written. A replay that fails is `build_failed`, before the upgrade (nothing written) or after it. It takes no `--dry-run`.
+          #|
           #|`--rollback` answers `{"restored": [<path>], "removed": [<path>], "kept": [<path>]}`, `kept` the files the upgrade created and that were edited since. It refuses with `no_rollback` when there is nothing to undo, and an upgrade that could not write with `write_failed`, once it has put everything back.
         ),
         args=[
@@ -213,6 +217,10 @@ impl @help.Command for Command with fn help(self) {
             "rollback",
             help="Undo the last upgrade that wrote anything.",
           ),
+          @help.Arg::flag(
+            "replay",
+            help="Replay every scenario before it writes and after, and block on each whose semantics changed.",
+          ),
         ],
       )
     Version =>
@@ -222,7 +230,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Moves the project to its next build: raises `build` in the manifest by one, and the app version as `--bump` says or to `--to`, then upgrades. Run it before each build you deliver: App Store Connect takes each build number once per version.
           #|
-          #|It answers what `upgrade` answers, `app_version` and `build` the new ones, and exits {const:blocked} on a conflict as `upgrade` does: the manifest is written, the edited file left as it is, this build's text beside it. `upgrade --rollback` undoes it whole, the manifest with it. It refuses with `bad_project` a version lower than the project's or one App Store Connect does not take, and what `inspect` refuses.
+          #|It answers what `upgrade` answers, `app_version` and `build` the new ones, and exits {const:blocked} on a conflict as `upgrade` does: the manifest is written, the edited file left as it is, this build's text beside it. `upgrade --rollback` undoes it whole, the manifest with it. `--replay` replays the scenarios before and after, and blocks on a change in their semantics, as `upgrade --replay` does. It refuses with `bad_project` a version lower than the project's or one App Store Connect does not take, and what `inspect` refuses.
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -238,6 +246,10 @@ impl @help.Command for Command with fn help(self) {
             help="The app version to set, such as `1.2.0`, in place of `--bump`.",
           ),
           @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+          @help.Arg::flag(
+            "replay",
+            help="Replay every scenario before it writes and after, as `upgrade --replay` does.",
+          ),
         ],
       )
     Release =>
@@ -264,6 +276,24 @@ impl @help.Command for Command with fn help(self) {
             }),
           ),
           @help.Arg::positional("dir", help="The project's directory."),
+        ],
+      )
+    Measure =>
+      @help.CommandHelp::new(
+        "measure",
+        group=by_the_agent,
+        text=(
+          #|Times the performance budget of ADR 0002 on the project's scenes, on this Mac: run it after a change to the screens, and before a release.
+          #|
+          #|The host the project carries (`swift run tide-host measure`) times, on a copy of the project in the user's cache, a new host's cold start, warm switches of screen and of state, PNG export, and a saved edit to the visible frame (it edits the label `"Add"` in `Sources/<Name>App/Screens.swift` and adds a field after the state's `draft`; the project itself is never written). It answers `{"status": "within_budget" | "over_budget", "over": ["<measure>: p95 … ms … over … ms"], "report": {"coldStart", "switchScreen", "switchState", "png", "editToVisible": {"count", "failures", "median", "p95", "min", "max", "samples"}, "edits", "budget", "met", "over", "machine", "os", "notes"}}`, milliseconds, exit {const:blocked} when a budget is not met. Its log is `.build/tide/logs/measure.log`, its report `.build/tide/measure.json`. A device's budget is not timed here: `release readiness` keeps it pending. A host that fails is `build_failed`, and what `inspect` refuses.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "samples",
+            help="How many of each warm measure to time.",
+            default="20",
+          ),
         ],
       )
     Check =>
@@ -410,6 +440,50 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Webdriver =>
+      @help.CommandHelp::new(
+        "webdriver",
+        group=by_the_agent,
+        stream=true,
+        text=(
+          #|Serves isolated SwiftUI sessions over the Moonlight WebDriver profile (W3C WebDriver Classic and a BiDi socket per session) on 127.0.0.1, with no desktop driver and no Appium. It starts `tide-host serve` as its child and drives each session's views through it.
+          #|
+          #|Once it listens it prints `{"serving": "<url>", "provider", "profile", "prototypes"}` on a line of its own; a client (WebdriverIO, the Moonlight conformance suite) connects to that URL. It serves until its stdin closes, then ends every session and the host and answers `{"stopped": "<url>", "requests": <n>}`.
+          #|
+          #|A session's id, which New Session answers, is 128 random bits: the one capability to drive that session, read its frames or subscribe to its events. A session unused for `--idle` seconds ends, as Delete Session ends it. Frames are answered in memory and written nowhere. Each request is one JSON line on stderr, `{"method", "path", "status", "ms", "host_ms"}`, never a body.
+        ),
+        args=[
+          @help.Arg::option(
+            "port",
+            help="The port on 127.0.0.1; 0 takes a free one.",
+            value_name="PORT",
+            default="0",
+          ),
+          @help.Arg::option(
+            "tide-host",
+            help="The `tide-host` program to start (`swift build --package-path runtime` builds it).",
+            value_name="PATH",
+            default="tide-host",
+            env="TIDE_XCODE_TIDE_HOST",
+          ),
+          @help.Arg::option(
+            "package",
+            help="The Swift package of the prototype the host loads; the host's own default when not given.",
+            value_name="DIR",
+          ),
+          @help.Arg::option(
+            "product",
+            help="The prototype's library product in that package.",
+            value_name="NAME",
+          ),
+          @help.Arg::option(
+            "idle",
+            help="Seconds a session lives without a command; 0 keeps it until it is deleted.",
+            value_name="SECONDS",
+            default="600",
+          ),
+        ],
+      )
     Help =>
       @help.CommandHelp::new(
         "help",
@@ -433,7 +507,7 @@ fn manual() -> @help.Help[Command] {
   @help.Help::new(
     @core.binary,
     text=(
-      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, and the independent review of every UI change.
+      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, the independent review of every UI change, and a prototype's sessions served to WebDriver clients.
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -450,10 +524,12 @@ fn manual() -> @help.Help[Command] {
       Upgrade,
       Version,
       Check,
+      Measure,
       Release,
       Guidance,
       Tokens,
       Review,
+      Webdriver,
       Help,
     ],
   )
@@ -530,7 +606,14 @@ async fn main {
     Run(Help, args) => help(manual, args)
     Run(command, args) =>
       match request(command, args) {
-        Ok(request) => finish(@service.handle(request))
+        Ok(request) =>
+          finish(
+            @service.handle(
+              request,
+              emit=line => @stdio.stdout.text.write(line.stringify() + "\n"),
+              provider="\{@core.binary}/\{version}",
+            ),
+          )
         Err(why) => finish(@core.Answer::usage(why))
       }
   }
@@ -561,6 +644,7 @@ fn request(
   }
   match command {
     Doctor | Help => Ok(Doctor)
+    Webdriver => webdriver(args)
     New =>
       match (some("dir"), some("name"), some("bundle-id")) {
         (Some(dir), Some(name), Some(bundle_id)) =>
@@ -589,6 +673,15 @@ fn request(
         Some(dir) => Ok(Check(dir~))
         None => Err("`check` takes the project's directory")
       }
+    Measure => {
+      let samples = @string.parse_int(value(args, "samples")) catch { _ => 0 }
+      match some("dir") {
+        None => Err("`measure` takes the project's directory")
+        Some(_) if samples <= 0 =>
+          Err("`measure --samples` takes a positive number")
+        Some(dir) => Ok(Measure(dir~, samples~))
+      }
+    }
     Release =>
       match (some("verb"), some("dir")) {
         (Some(verb), Some(dir)) =>
@@ -607,6 +700,11 @@ fn request(
         (None, _, _) => Err("`version` takes the project's directory")
         (Some(_), Some(_), Some(_)) =>
           Err("`version` takes `--bump` or `--to`, not both")
+        (Some(_), _, _) if args.flags.get("replay").unwrap_or(false) &&
+          args.flags.get("dry-run").unwrap_or(false) =>
+          Err(
+            "`--replay` replays what a version writes, and `--dry-run` writes nothing: give one",
+          )
         (Some(dir), bump, to) =>
           Ok(
             Version(
@@ -618,6 +716,7 @@ fn request(
               }),
               to~,
               dry_run=args.flags.get("dry-run").unwrap_or(false),
+              replay=args.flags.get("replay").unwrap_or(false),
             ),
           )
       }
@@ -626,11 +725,19 @@ fn request(
       match some("dir") {
         None => Err("`upgrade` takes the project's directory")
         Some(dir) if flag("rollback") =>
-          if flag("dry-run") || args.values.get("resolved") is Some(_) {
-            Err("`upgrade --rollback` takes no `--dry-run` or `--resolved`")
+          if flag("dry-run") ||
+            flag("replay") ||
+            args.values.get("resolved") is Some(_) {
+            Err(
+              "`upgrade --rollback` takes no `--dry-run`, `--replay` or `--resolved`",
+            )
           } else {
             Ok(Upgrade(dir~, verb=Rollback))
           }
+        Some(_) if flag("replay") && flag("dry-run") =>
+          Err(
+            "`--replay` replays what an upgrade writes, and `--dry-run` writes nothing: give one",
+          )
         Some(dir) =>
           Ok(
             Upgrade(
@@ -640,6 +747,7 @@ fn request(
                 resolved=FixedArray::from_array(
                   args.values.get("resolved").unwrap_or([]),
                 ),
+                replay=flag("replay"),
               ),
             ),
           )
@@ -698,6 +806,41 @@ fn request(
           })
       }
     }
+  }
+}
+
+///|
+/// `webdriver`'s request from its arguments, or why they do not make one.
+fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
+  let number = (name : String) => {
+    let text = value(args, name)
+    let n = @string.parse_int(text) catch { _ => -1 }
+    if n < 0 || (n > 65535 && name == "port") {
+      Err("--\{name} takes a number, not `\{text}`")
+    } else {
+      Ok(n)
+    }
+  }
+  let given = (name : String) => {
+    match value(args, name) {
+      "" => None
+      v => Some(v)
+    }
+  }
+  let port = number("port")
+  let idle = number("idle")
+  match (port, idle) {
+    (Ok(port), Ok(idle)) =>
+      Ok(
+        Webdriver(
+          port~,
+          tide_host=value(args, "tide-host"),
+          package_dir=given("package"),
+          product=given("product"),
+          idle~,
+        ),
+      )
+    (Err(why), _) | (_, Err(why)) => Err(why)
   }
 }
 

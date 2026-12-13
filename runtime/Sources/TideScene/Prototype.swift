@@ -19,6 +19,9 @@ public protocol Prototype {
     static var name: String { get }
     /// Every scenario, each a repeatable start, actions and expectations.
     static var scenarios: [Scenario<Self>] { get }
+    /// The variants it is shown and captured in: `Variant.standard` unless
+    /// it names its own.
+    static var variants: [Variant] { get }
     /// The screen `state` shows.
     static func screen(of state: State) -> String
     /// The semantic items `state` shows, each with its stable ID: what a

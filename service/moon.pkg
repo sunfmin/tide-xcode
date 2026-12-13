@@ -8,6 +8,7 @@ import {
   "tide-xcode/project",
   "tide-xcode/review",
   "tide-xcode/tokens",
+  "tide-xcode/endpoint",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",

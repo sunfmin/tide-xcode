@@ -28,3 +28,7 @@
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
+- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives the host over stdio.
+- A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
+- A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
+- A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.

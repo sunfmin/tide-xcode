@@ -1,7 +1,7 @@
 ///|
 /// The skeleton this build writes: the ledger records the one that last
 /// wrote a project, and a project a newer skeleton wrote is refused.
-pub let skeleton : Int32 = 2
+pub let skeleton : Int32 = 3
 
 ///|
 /// The design system's path in a project.
@@ -286,6 +286,30 @@ pub let check_dir : String = ".build/tide"
 pub fn checks(dir : String, m : Manifest) -> Array[Array[String]] {
   [["swift", "test", "--package-path", dir], xcodegen(dir)] +
   targets(m).map(t => xcodebuild(dir, m, t, "build"))
+}
+
+///|
+/// The command that runs `verb` of the native host the project at `dir`
+/// carries, `tide-host`, on its scenes library, `extra` after.
+pub fn host(
+  dir : String,
+  m : Manifest,
+  verb : String,
+  extra~ : Array[String] = [],
+) -> Array[String] {
+  [
+    "swift",
+    "run",
+    "--package-path",
+    dir,
+    "tide-host",
+    verb,
+    "--package",
+    dir,
+    "--product",
+    "\{m.name}Scenes",
+  ] +
+  extra
 }
 
 ///|

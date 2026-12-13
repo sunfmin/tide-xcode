@@ -38,11 +38,31 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
   Check(dir~ : String)
+  /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
+  /// scenes, `samples` of each warm measure.
+  Measure(dir~ : String, samples~ : Int32)
   /// `tide-xcode version <dir>`: the next build, its app version raised as
-  /// `bump` says or set `to`.
-  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  /// `bump` says or set `to`; with `replay`, its scenarios replayed before
+  /// and after.
+  Version(
+    dir~ : String,
+    bump~ : @project.Bump?,
+    to~ : String?,
+    dry_run~ : Bool,
+    replay~ : Bool,
+  )
   /// `tide-xcode release <verb> <dir>`.
   Release(verb~ : ReleaseVerb, dir~ : String)
+  /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
+  /// (0 takes a free one) with `tide_host serve` on the prototype's package
+  /// and product; a session unused for `idle` seconds ends (0: never).
+  Webdriver(
+    port~ : Int32,
+    tide_host~ : String,
+    package_dir~ : String?,
+    product~ : String?,
+    idle~ : Int32,
+  )
 }
 
 ///|
@@ -106,8 +126,10 @@ pub(all) struct NewOptions {
 #derive(Eq, Debug)
 pub(all) enum UpgradeVerb {
   /// Brings the project to this build's files; with `dry_run`, only answers
-  /// the plan. Each of `resolved` is a conflict the owner merged.
-  Apply(dry_run~ : Bool, resolved~ : FixedArray[String])
+  /// the plan. Each of `resolved` is a conflict the owner merged. With
+  /// `replay`, the scenarios are replayed before it writes and after, and
+  /// each whose semantics changed blocks.
+  Apply(dry_run~ : Bool, resolved~ : FixedArray[String], replay~ : Bool)
   /// Undoes the last upgrade that wrote anything.
   Rollback
 }
@@ -191,6 +213,10 @@ pub(all) enum Refusal {
   BuildFailed
   /// An irreversible store action, which only the owner takes.
   OwnerOnly
+  /// The native host did not start.
+  NoHost
+  /// The endpoint could not listen on its port.
+  ListenFailed
 }
 
 ///|
@@ -214,6 +240,8 @@ pub fn Refusal::all() -> Array[Refusal] {
     NoRollback,
     BuildFailed,
     OwnerOnly,
+    NoHost,
+    ListenFailed,
   ]
 }
 
@@ -237,6 +265,8 @@ pub impl @help.Table for Refusal with fn code(self) {
     NoRollback => "no_rollback"
     BuildFailed => "build_failed"
     OwnerOnly => "owner_only"
+    NoHost => "no_host"
+    ListenFailed => "listen_failed"
   }
 }
 
@@ -277,6 +307,10 @@ pub impl @help.Table for Refusal with fn help(self) {
       "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
     OwnerOnly =>
       "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
+    NoHost =>
+      "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
+    ListenFailed =>
+      "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
   }
 }
 
@@ -287,6 +321,17 @@ pub(all) struct Ran {
   command : String
   seconds : Double
   log : String
+}
+
+///|
+/// The scenarios replayed before an upgrade wrote and after: how many the
+/// project declares after it, each whose semantics changed, and the
+/// seconds both replays took.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Replay {
+  scenarios : Int32
+  changed : Array[@project.Changed]
+  seconds : Double
 }
 
 ///|
@@ -337,15 +382,18 @@ pub(all) enum Answer {
   /// `review check`'s answer, blocked unless it passes. Made by
   /// `Answer::checked`.
   Checked(@review.Outcome, blocked~ : Bool)
-  /// `new`'s and `upgrade`'s answer: the plan, done unless `dry_run`;
-  /// blocked when a file is in conflict. Made by `Answer::upgraded`, which
-  /// derives `blocked` from the steps: `exit_code`, proved, may not.
+  /// `new`'s and `upgrade`'s answer: the plan, done unless `dry_run`, and
+  /// the replay around it when one was asked and it wrote; blocked when a
+  /// file is in conflict or a scenario's semantics changed. Made by
+  /// `Answer::upgraded`, which derives `blocked`: `exit_code`, proved, may
+  /// not.
   Upgraded(
     dry_run~ : Bool,
     steps~ : FixedArray[@project.Step],
     checks~ : FixedArray[String],
     app_version~ : String,
     build~ : Int32,
+    replay~ : Replay?,
     blocked~ : Bool,
   )
   /// `inspect`'s answer: the manifest, the skeleton that last wrote the
@@ -365,6 +413,10 @@ pub(all) enum Answer {
   )
   /// `check`'s answer: each check run, in order, all passed.
   Built(steps~ : FixedArray[Ran])
+  /// `measure`'s answer: the host's report, its JSON text (`moon prove`
+  /// cannot read a `Json` here), and each budget it found not met; blocked
+  /// when one is not. Made by `Answer::measured`.
+  Measured(report~ : String, over~ : FixedArray[String], blocked~ : Bool)
   /// `release readiness`'s answer, blocked while a gap blocks. Made by
   /// `Answer::ready`, which derives `blocked` from the gaps.
   Ready(
@@ -381,6 +433,9 @@ pub(all) enum Answer {
     locales~ : FixedArray[String],
     blocked~ : Bool,
   )
+  /// `webdriver`'s answer once its stdin closed: where it served and how many
+  /// requests it answered.
+  Stopped(url~ : String, requests~ : Int32)
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -443,6 +498,8 @@ pub fn Refusal::exit_code(
     NoRollback => ExitCode::new(16)
     BuildFailed => ExitCode::new(17)
     OwnerOnly => ExitCode::new(18)
+    NoHost => ExitCode::new(19)
+    ListenFailed => ExitCode::new(21)
   }
 }
 
@@ -505,7 +562,10 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
-    Upgraded(blocked~, ..) | Ready(blocked~, ..) | Rehearsed(blocked~, ..) =>
+    Upgraded(blocked~, ..)
+    | Ready(blocked~, ..)
+    | Rehearsed(blocked~, ..)
+    | Measured(blocked~, ..) =>
       if blocked {
         blocked_exit()
       } else {
@@ -562,12 +622,14 @@ pub fn conflicts(steps : FixedArray[@project.Step]) -> Array[String] {
 }
 
 ///|
-/// `new`'s and `upgrade`'s answer: blocked when a file is in conflict.
+/// `new`'s and `upgrade`'s answer: blocked when a file is in conflict or
+/// the replay found a scenario changed.
 pub fn Answer::upgraded(
   steps : Array[@project.Step],
   dry_run~ : Bool,
   checks~ : Array[String],
   manifest~ : @project.Manifest,
+  replay? : Replay,
 ) -> Answer {
   let steps = FixedArray::from_array(steps)
   Upgraded(
@@ -576,7 +638,19 @@ pub fn Answer::upgraded(
     checks=FixedArray::from_array(checks),
     app_version=manifest.app_version,
     build=manifest.build,
-    blocked=!conflicts(steps).is_empty(),
+    replay~,
+    blocked=!conflicts(steps).is_empty() ||
+      (replay is Some(r) && !r.changed.is_empty()),
+  )
+}
+
+///|
+/// `measure`'s answer: blocked when a budget is not met.
+pub fn Answer::measured(report : Json, over : Array[String]) -> Answer {
+  Measured(
+    report=report.stringify(),
+    over=FixedArray::from_array(over),
+    blocked=!over.is_empty(),
   )
 }
 
