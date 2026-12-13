@@ -16,3 +16,4 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Remote interaction and replay](docs/adr/0004-remote.md)
 - [Approval and integration](docs/adr/0005-approval.md)
 - [End-to-end acceptance](docs/adr/0006-reference-app.md)
+- [The recorded independent review](docs/adr/0007-review-workflow.md)

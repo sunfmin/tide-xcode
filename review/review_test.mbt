@@ -410,7 +410,7 @@ fn explanation(finding : String) -> @review.Explanation raise {
 }
 
 ///|
-test "an error blocks, and an explanation does not clear it" {
+test "an error blocks and an explanation does not clear it" {
   let unnamed = button("close")
   unnamed.remove("label")
   let r = @review.request(

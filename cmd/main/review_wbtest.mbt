@@ -258,7 +258,7 @@ async test "changed-screen scope: only the variants that changed since the base 
 }
 
 ///|
-async test "a fresh reviewer's record lets the change pass: warnings explained or corrected, review items carried" {
+async test "a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried" {
   let exe = binary()
   let dir = @fs.tmpdir(prefix="tide-xcode-review")
   defer (@fs.remove(dir, recursive=true) catch { _ => () })
@@ -334,7 +334,7 @@ async test "a fresh reviewer's record lets the change pass: warnings explained o
 }
 
 ///|
-async test "the author cannot assert the review: an edited, stale or partial record blocks" {
+async test "the author cannot assert the review: an edited or stale or partial record blocks" {
   let exe = binary()
   let dir = @fs.tmpdir(prefix="tide-xcode-forged")
   defer (@fs.remove(dir, recursive=true) catch { _ => () })
@@ -408,7 +408,7 @@ async test "the author cannot assert the review: an edited, stale or partial rec
 }
 
 ///|
-async test "an unavailable reviewer is refused, and the change stays blocked" {
+async test "an unavailable reviewer is refused and the change stays blocked" {
   let exe = binary()
   let dir = @fs.tmpdir(prefix="tide-xcode-unavailable")
   defer (@fs.remove(dir, recursive=true) catch { _ => () })
