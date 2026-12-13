@@ -1371,6 +1371,11 @@ let template_files : Array[(String, String)] = [
       #|            max = sorted.last ?? 0
       #|            self.samples = samples.map { ($0 * 10).rounded() / 10 }
       #|        }
+      #|
+      #|        /// True when every sample was taken and the p95 is within `budget`, in milliseconds.
+      #|        public func meets(_ budget: Double) -> Bool {
+      #|            failures == 0 && count > 0 && p95 <= budget
+      #|        }
       #|    }
       #|
       #|    public struct Edit: Codable, Equatable {
@@ -1428,7 +1433,7 @@ let template_files : Array[(String, String)] = [
       #|        var over: [String] = []
       #|        for (name, stats) in [("switch_screen", switchScreen), ("switch_state", switchState), ("png", png), ("edit_to_visible", editStats)] {
       #|            let budget = Measure.budget[name]!
-      #|            met[name] = stats.failures == 0 && stats.count > 0 && stats.p95 <= budget
+      #|            met[name] = stats.meets(budget)
       #|            if met[name] == false {
       #|                over.append("\(name): p95 \((stats.p95 * 10).rounded() / 10) ms of \(stats.count) samples, \(stats.failures) failed, over \(Int(budget)) ms")
       #|            }
@@ -6905,6 +6910,34 @@ let template_files : Array[(String, String)] = [
       #|        guard case .opened(_, migratedFrom: nil) = try DataStore(storage: storage).open() else { return XCTFail("migrated twice") }
       #|    }
       #|}
+      #|
+    ),
+  ),
+  (
+    "Tests/TideStarterAppTests/DesignTokensTests.swift",
+    (
+      #|#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+      #|import AppKit
+      #|import SwiftUI
+      #|import XCTest
+      #|
+      #|@testable import TideStarterApp
+      #|
+      #|final class DesignTokensTests: XCTestCase {
+      #|    /// A token resolves to its light value in light mode and its dark value in dark mode.
+      #|    func testAColorTokenFollowsTheAppearance() {
+      #|        func rgb(_ color: Color, _ appearance: NSAppearance.Name) -> [Int] {
+      #|            var resolved: NSColor?
+      #|            NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+      #|                resolved = NSColor(color).usingColorSpace(.sRGB)
+      #|            }
+      #|            return [resolved!.redComponent, resolved!.greenComponent, resolved!.blueComponent].map { Int(($0 * 255).rounded()) }
+      #|        }
+      #|        XCTAssertEqual(rgb(DesignTokens.Colors.textPrimary, .aqua), [0x1C, 0x1C, 0x1E])
+      #|        XCTAssertEqual(rgb(DesignTokens.Colors.textPrimary, .darkAqua), [0xF2, 0xF2, 0xF7])
+      #|    }
+      #|}
+      #|#endif
       #|
     ),
   ),

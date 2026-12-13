@@ -1,0 +1,32 @@
+{
+  "tree": "f4193bacc3ad9c817c2c73db0a8dcb3b4d982b35+cb3ba9c7f3144307",
+  "picker": "codex:01a26e01-6f24-7ca0-a66d-0a5803d02f94:default",
+  "author": "claude:tide-xcode-11-1:claude-opus-5-5",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Measure.swift:50:47: replace <= with >= in Measure.Stats.meets",
+        "why": "Reversing the p95 budget comparison flips the reported verdict while leaving every timing sample intact.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/DesignTokens.swift:46:78: replace == with != in adaptive",
+        "why": "Swapping the macOS light and dark colors preserves the starter's scenario semantics and translation coverage.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "tasks": [
+      {
+        "name": "Sources/TasksApp/Tasks.swift:126:58: replace == with != in Tasks.reduce",
+        "why": "The completion scenario checks that the task is still visible after returning to the list, so toggling every other task can satisfy its expectations.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 7868
+}
