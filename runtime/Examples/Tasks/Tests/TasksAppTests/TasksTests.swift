@@ -82,4 +82,14 @@ final class TasksTests: XCTestCase {
         let old = String(decoding: try! JSONEncoder().encode(ModuleRequest(.adopt, run: .object(fields))), as: UTF8.self)
         XCTAssertEqual(Module<Tasks>.answer(old).error, "the run does not read as Tasks's state: no draft at state")
     }
+
+    func testTogglingATaskChangesThatTaskAlone() {
+        var run = Tasks.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.toggle(id: "task-groceries"))
+        XCTAssertEqual(run.state.items, [
+            TaskItem("task-groceries", "Buy groceries", done: true),
+            TaskItem("task-dentist", "Call the dentist", done: true),
+            TaskItem("task-report", "Send the quarterly report"),
+        ])
+    }
 }

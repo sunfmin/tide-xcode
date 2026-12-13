@@ -47,6 +47,11 @@ public struct Measure {
             max = sorted.last ?? 0
             self.samples = samples.map { ($0 * 10).rounded() / 10 }
         }
+
+        /// True when every sample was taken and the p95 is within `budget`, in milliseconds.
+        public func meets(_ budget: Double) -> Bool {
+            failures == 0 && count > 0 && p95 <= budget
+        }
     }
 
     public struct Edit: Codable, Equatable {
@@ -104,7 +109,7 @@ public struct Measure {
         var over: [String] = []
         for (name, stats) in [("switch_screen", switchScreen), ("switch_state", switchState), ("png", png), ("edit_to_visible", editStats)] {
             let budget = Measure.budget[name]!
-            met[name] = stats.failures == 0 && stats.count > 0 && stats.p95 <= budget
+            met[name] = stats.meets(budget)
             if met[name] == false {
                 over.append("\(name): p95 \((stats.p95 * 10).rounded() / 10) ms of \(stats.count) samples, \(stats.failures) failed, over \(Int(budget)) ms")
             }
