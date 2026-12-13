@@ -1,0 +1,10 @@
+{
+  "tree": "26417502a3ff3221ae95833480a0181fd45998eb+4bc4fd7a0a2353c9",
+  "lines": 115,
+  "serves": "tide-xcode#36",
+  "considered": "endpoint/webdriver.mbt and endpoint/host.mbt (deleted, their code moved), hostbuild/host.mbt's ensure (moved to service), webdriver's existing route/resolve/locate/steps (reused, not duplicated); the growth is the pure Session's public seams (Requested, Selected, Revision, read/select/message) that let the translation be unit-tested apart from the server",
+  "reviewer": "codex:01a27016-9f35-7023-9fc0-69abc8fbf6d6:default",
+  "author": "claude-code:13f594c6-dba5-5e34-80bf-ca312544a487:opus",
+  "cut": "In service/host.mbt, call ensure_files directly from host_built and delete the single-caller ensure wrapper. In service/webdriver.mbt, share the host selection and state response between Select and Reset, and make publish a free function to drop its unused Provider receiver. In webdriver/session.mbt, reuse fail for the unknown-scenario New Session error instead of spelling out the empty error-data fields. In webdriver/session_test.mbt, table-drive the BiDi refusal cases through the existing error helper, keeping each input and expected reply.",
+  "answer": "Made every cut: ensure deleted (host_built calls ensure_files), Select and Reset share one arm, publish is a free function, the unknown-scenario error uses fail, and the BiDi refusals are one table; net source growth fell from 132 to 115 lines"
+}

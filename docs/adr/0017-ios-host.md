@@ -26,4 +26,4 @@ Amended 2026-12-13. Felix, control session: tide-xcode is a demo project and is 
 
 Each capture records the runtime that drew it. One the iOS host's app drew on the Mac, in compatibility mode, counts for iPhone and iPad, and `inspect` names its environment and limitations. A simulator, a virtual machine or the macOS host never counts. [Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) still serves these targets from a device alone, so a Moonlight session for one is refused until a client may accept compatibility mode.
 
-SwiftUI here crashes on a Stepper: [0020](0020-captures.md).
+SwiftUI here crashes on a Stepper: [0021](0021-captures.md).

@@ -6,6 +6,9 @@ import TideScene
 /// review and hand-off: `<out>/<scenario>/<variant>.png`, and
 /// `<out>/manifest.json` binding each to its screen, state, variant, host,
 /// digest and source revision, and naming the variants left to another host, and the host build that drew them.
+/// The variants are the catalog's, or those given in its place (tide-xcode's
+/// `evidence` gives the design system's), each drawn as a store screenshot's
+/// session is: the whole window the variant's size.
 public enum Captures {
     public struct Manifest: Codable {
         public var prototype: String
@@ -26,14 +29,22 @@ public enum Captures {
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
     /// capture.
     @MainActor
-    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, targets: Set<String>? = nil) throws -> Manifest {
+    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
+                             targets: Set<String>? = nil) throws -> Manifest {
         let catalog = host.catalog
         let listed = host.handle(HostCommand(.catalog))
         let declared = { (device: String) -> Bool in
             guard let targets, let target = Variant.devices[device]?.target else { return true }
             return targets.contains(target)
         }
-        let drawable = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) }
+        let asked = (given ?? catalog.variants).filter { declared($0.platform) }
+        let refused: [Uncovered]
+        if given != nil {
+            refused = asked.compactMap { v in v.refusal(on: host.platform).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+        } else {
+            refused = (listed.uncovered ?? []).filter { declared($0.platform) }
+        }
+        let drawable = asked.filter { $0.refusal(on: host.platform) == nil }
         // A text size the runtime draws as Large would be a capture no
         // larger than the base one: owed by a runtime where text grows.
         let textScales = listed.runtime?.textScales ?? true
@@ -42,11 +53,11 @@ public enum Captures {
         for scenario in catalog.scenarios {
             for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
+                captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: (listed.uncovered ?? []).filter { declared($0.platform) } + unscaled.map(Captures.unscaled), failing: failing(catalog))
+                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog))
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
@@ -71,7 +82,7 @@ public enum Captures {
     /// Why `variant` is left to a runtime where text grows.
     static func unscaled(_ variant: Variant) -> Uncovered {
         Uncovered(variant: variant.id, platform: variant.platform,
-                  reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0020-captures.md)")
+                  reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0021-captures.md)")
     }
 
     static func failing(_ catalog: Catalog) -> [String: [String]] {

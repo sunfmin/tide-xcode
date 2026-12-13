@@ -1,4 +1,4 @@
-# 0020 · Captures fail honestly and draw what a user sees
+# 0021 · Captures fail honestly and draw what a user sees
 
 Accepted 2026-12-14. Claude, for Felix, from the reading-log trial of 2026-12-13: two iOS capture runs failed naming an unrelated Info.plist warning, a third named nothing, and an unchanged fourth passed. It amends [ADR 0017](0017-ios-host.md).
 

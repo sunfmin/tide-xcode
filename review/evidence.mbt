@@ -5,7 +5,7 @@ pub let evidence_kind : String = "tide-xcode.evidence"
 ///|
 /// The rendering environment of one capture.
 #derive(Eq, Debug)
-pub struct Variant {
+pub(all) struct Variant {
   platform : @design.Platform
   size : String
   appearance : String
@@ -34,11 +34,18 @@ pub struct Element {
   weight : String
   foreground : String?
   background : String?
+  x : Double?
+  y : Double?
   width : Double?
   height : Double?
   truncated : Bool
   hidden : Bool
   enabled : Bool
+  /// Drawn as the screen's prominent action (`.borderedProminent`, the
+  /// default action).
+  prominent : Bool
+  /// Read as a heading (the accessibility header trait).
+  heading : Bool
 }
 
 ///|
@@ -102,7 +109,7 @@ pub fn Evidence::captures(self : Evidence) -> Array[Capture] {
 ///|
 /// The roles a person acts on, each needing a name VoiceOver reads.
 let interactive : FixedArray[String] = [
-  "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker",
+  "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker", "back",
 ]
 
 ///|
@@ -117,6 +124,8 @@ let roles : Array[String] = [
   "text",
   "image",
   "container",
+  "toolbar",
+  "sidebar",
   ..Array::from_fixed_array(interactive),
 ]
 
@@ -124,7 +133,7 @@ let roles : Array[String] = [
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground",
-    "background", "frame", "truncated", "hidden", "enabled",
+    "background", "frame", "truncated", "hidden", "enabled", "prominent", "heading",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -133,9 +142,10 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     )
   }
   let frame = o.items("frame")
-  let (width, height) = match frame {
-    [] => (None, None)
-    [_, _, Number(w, ..), Number(h, ..)] => (Some(w), Some(h))
+  let (x, y, width, height) = match frame {
+    [] => (None, None, None, None)
+    [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] =>
+      (Some(x), Some(y), Some(w), Some(h))
     _ =>
       raise @input.BadInput("\{o.at("frame")} is not `[x, y, width, height]`")
   }
@@ -150,11 +160,15 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     weight: o.string_or_none("weight").unwrap_or("regular"),
     foreground: o.string_or_none("foreground"),
     background: o.string_or_none("background"),
+    x,
+    y,
     width,
     height,
     truncated: o.flag("truncated", false),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
+    prominent: o.flag("prominent", false),
+    heading: o.flag("heading", false),
   }
 }
 
@@ -255,11 +269,15 @@ pub impl ToJson for Element with fn to_json(self) {
     "weight": Json::string(self.weight),
     "foreground": opt(self.foreground),
     "background": opt(self.background),
+    "x": num(self.x),
+    "y": num(self.y),
     "width": num(self.width),
     "height": num(self.height),
     "truncated": Json::boolean(self.truncated),
     "hidden": Json::boolean(self.hidden),
     "enabled": Json::boolean(self.enabled),
+    "prominent": Json::boolean(self.prominent),
+    "heading": Json::boolean(self.heading),
   }
 }
 
@@ -269,13 +287,7 @@ pub impl ToJson for Capture with fn to_json(self) {
     "capture": Json::string(self.id()),
     "screen": Json::string(self.screen),
     "state": Json::string(self.state),
-    "variant": {
-      "platform": Json::string(self.variant.platform.name()),
-      "size": Json::string(self.variant.size),
-      "appearance": Json::string(self.variant.appearance),
-      "locale": Json::string(self.variant.locale),
-      "text_size": Json::string(self.variant.text_size),
-    },
+    "variant": ToJson::to_json(self.variant),
     "host": match self.host {
       Some(h) => Json::string(h)
       None => Json::null()
@@ -286,5 +298,87 @@ pub impl ToJson for Capture with fn to_json(self) {
       None => Json::null()
     },
     "elements": ToJson::to_json(self.elements),
+  }
+}
+
+///|
+/// One capture as a host drew it, for `drawn`: its screen and state, its
+/// variant, the host that drew it, its image and that image's SHA-256, and
+/// each semantic item the host read, `(id, role, label)`.
+#derive(Eq, Debug)
+pub(all) struct Drawn {
+  screen : String
+  state : String
+  variant : Variant
+  host : String
+  sha256 : String
+  image : String
+  semantics : Array[(String, String, String)]
+}
+
+///|
+/// The role a host's semantic item takes as an element: its own when it is
+/// one of `roles`, a field as `text_field`, a title, banner or status as
+/// `text`, anything else (a row, a list) as `container`.
+fn semantic_role(role : String) -> String {
+  if roles.contains(role) {
+    return role
+  }
+  match role {
+    "field" | "textbox" | "secure" => "text_field"
+    "title" | "banner" | "status" | "label" => "text"
+    _ => "container"
+  }
+}
+
+///|
+/// The evidence file of `revision` holding `captures`, as `Evidence::read`
+/// reads it: each semantic item an element with its id, role and label (its
+/// text, for text). What a host does not read, it leaves out.
+pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
+  let file = captures.map(c => {
+    let elements = c.semantics.map(item => {
+      let (id, role, label) = item
+      let role = semantic_role(role)
+      let element : Map[String, Json] = {
+        "id": Json::string(id),
+        "role": Json::string(role),
+      }
+      if label != "" {
+        element["label"] = Json::string(label)
+        if role == "text" {
+          element["text"] = Json::string(label)
+        }
+      }
+      Json::object(element)
+    })
+    let capture : Json = {
+      "screen": Json::string(c.screen),
+      "state": Json::string(c.state),
+      "variant": ToJson::to_json(c.variant),
+      "host": Json::string(c.host),
+      "digest": Json::string("sha256:\{c.sha256}"),
+      "image": Json::string(c.image),
+      "elements": Json::array(elements),
+    }
+    capture
+  })
+  {
+    "kind": Json::string(evidence_kind),
+    "version": 1,
+    "revision": Json::string(revision),
+    "captures": Json::array(file),
+  }
+}
+
+///|
+/// The variant as the evidence and the review request write it.
+pub impl ToJson for Variant with fn to_json(self) {
+  {
+    "platform": Json::string(self.platform.name()),
+    "size": Json::string(self.size),
+    "appearance": Json::string(self.appearance),
+    "locale": Json::string(self.locale),
+    "text_size": Json::string(self.text_size),
   }
 }

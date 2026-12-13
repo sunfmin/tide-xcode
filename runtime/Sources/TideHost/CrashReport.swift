@@ -3,7 +3,7 @@ import Foundation
 
 /// What macOS wrote of a process that crashed: the newest report of it in
 /// `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
-/// it (docs/adr/0020-captures.md). The app's own console seldom says why
+/// it (docs/adr/0021-captures.md). The app's own console seldom says why
 /// it ended; this does.
 public struct CrashReport: Equatable {
     /// `EXC_BAD_ACCESS (SIGSEGV) KERN_PROTECTION_FAILURE at 0x…`.

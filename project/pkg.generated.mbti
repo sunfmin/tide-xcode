@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/json",
   "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
   "tide-xcode/tokens",
@@ -33,6 +34,12 @@ pub fn digest(String) -> String
 pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
+
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)]) -> @json.Json raise @input.InputError
+
+pub let evidence_dir : String
+
+pub fn evidence_variants(Manifest, @tokens.DesignSystem) -> Array[(Display, @hostwire.Variant)]
 
 pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
 
@@ -74,7 +81,7 @@ pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
 
-pub fn read_replay(@json.Json, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
+pub fn read_replay(@hostwire.ReplayRecord, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
 
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
@@ -113,8 +120,6 @@ pub fn target_name(@protocol.Target) -> String
 pub fn targets(Manifest) -> Array[Target]
 
 pub fn template_text(String) -> String
-
-pub fn template_tokens() -> (String, String)
 
 pub fn tracking_events(String) -> String raise DocumentError
 
@@ -304,7 +309,7 @@ pub(all) struct Shot {
   path : String
 }
 pub fn Shot::undrawable(Self) -> String
-pub fn Shot::variant(Self) -> @json.Json
+pub fn Shot::variant(Self) -> @hostwire.Variant
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {

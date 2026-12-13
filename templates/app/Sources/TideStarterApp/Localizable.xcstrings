@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A title can’t be empty.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题不能为空。"
+          }
+        }
+      }
+    },
+    "Access Needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要访问权限"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "zh-Hans": {
@@ -11,12 +31,42 @@
         }
       }
     },
+    "Add the first thing you want to get done.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加你想完成的第一件事。"
+          }
+        }
+      }
+    },
+    "Add the item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加此项目"
+          }
+        }
+      }
+    },
     "Allow Access": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "允许访问"
+          }
+        }
+      }
+    },
+    "Couldn’t Load Items": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法载入项目"
           }
         }
       }
@@ -41,12 +91,12 @@
         }
       }
     },
-    "Loading": {
+    "Loading your items…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在载入"
+            "value": "正在载入你的项目…"
           }
         }
       }
@@ -81,7 +131,17 @@
         }
       }
     },
-    "No items yet": {
+    "No Item Selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择项目"
+          }
+        }
+      }
+    },
+    "No Items Yet": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -107,6 +167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
+          }
+        }
+      }
+    },
+    "Select an item to rename it or mark it done.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一个项目来重命名或标记为完成。"
           }
         }
       }
@@ -137,6 +207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试"
+          }
+        }
+      }
+    },
+    "Type a title first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先输入标题。"
           }
         }
       }

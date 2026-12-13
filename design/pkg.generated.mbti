@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
 }
 
@@ -17,6 +18,8 @@ pub fn catalog() -> Array[Entry]
 
 pub fn find(Array[Entry], String) -> Entry?
 
+pub fn host_runtime(@hostwire.HostRuntime) -> @protocol.Runtime
+
 pub let hosts : Array[Platform]
 
 pub fn pages(Array[Entry]) -> Int32
@@ -24,8 +27,6 @@ pub fn pages(Array[Entry]) -> Int32
 pub fn problems() -> Array[Problem]
 
 pub fn read(String) -> (Array[Entry], Array[Problem])
-
-pub fn read_runtime(@json.Json) -> @protocol.Runtime?
 
 pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool) -> @protocol.Runtime
 
@@ -63,6 +64,7 @@ pub struct Entry {
   basis : Basis?
   guidance : String
   evidence : String
+  question : String?
   url : String
   licence : String?
   section : String
@@ -72,6 +74,7 @@ pub fn Entry::how(Self) -> Method
 pub fn Entry::id(Self) -> String
 pub fn Entry::kind(Self) -> Kind
 pub fn Entry::platforms(Self) -> Array[String]
+pub fn Entry::question(Self) -> String?
 pub impl @json.ToJson for Entry
 
 #derive(Eq, @debug.Debug)
@@ -120,6 +123,7 @@ pub(all) enum Platform {
 pub fn Platform::accepts(Self, @protocol.Runtime) -> Bool
 pub fn Platform::all() -> Array[Self]
 pub fn Platform::device(Self) -> String
+pub fn Platform::dynamic_type(Self) -> Bool
 pub fn Platform::host(Self) -> Self
 pub fn Platform::name(Self) -> String
 pub fn Platform::of_device(String) -> Self?

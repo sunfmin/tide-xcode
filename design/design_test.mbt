@@ -73,6 +73,7 @@ test "an entry answers its platforms, release, kind, method, evidence and source
     "basis": Json::null(),
     "guidance": "do",
     "evidence": "look",
+    "question": Json::null(),
     "source": {
       "url": "https://developer.apple.com/design/x",
       "section": "X · y",
@@ -372,22 +373,66 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
     @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",
   )
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS"), runtime=mac), "")
+  let measured : @hostwire.HostRuntime = {
+    pid: 1,
+    system: "iPadOS 27.2",
+    model: "Mac16,10",
+    ios_app_on_mac: true,
+    idiom: "pad",
+    screen_scale: 2,
+    screen_width: 820,
+    screen_height: 1180,
+    text_scales: false,
+  }
+  assert_eq(@design.host_runtime(measured), on_mac)
   assert_eq(
-    @design.read_runtime({
-      "system": "iPadOS 27.2",
-      "idiom": "pad",
-      "iOSAppOnMac": true,
-      "pid": 1,
+    @design.host_runtime({
+      ..measured,
+      system: "macOS 27.2",
+      idiom: "mac",
+      ios_app_on_mac: false,
     }),
-    Some(on_mac),
+    mac,
   )
-  assert_eq(
-    @design.read_runtime({
-      "system": "macOS 27.2",
-      "idiom": "mac",
-      "iOSAppOnMac": false,
-    }),
-    Some(mac),
+}
+
+///|
+test "a yes/no question puts a taste entry the reviewer judges in the rubric" {
+  let asked = taste_line.replace(
+    old="\"check\":\"look\"",
+    new="\"check\":\"look\",\"question\":\"像原生应用吗？\"",
   )
-  assert_eq(@design.read_runtime({ "idiom": "pad" }), None)
+  let (entries, problems) = @design.read(asked)
+  assert_eq(problems, [])
+  assert_eq(entries[0].question(), Some("像原生应用吗？"))
+  guard ToJson::to_json(entries[0]) is Object(o) else { fail("not an object") }
+  assert_eq(o.get("question"), Some("像原生应用吗？"))
+  let refused = [
+    asked
+    .replace(old="品味", new="指南")
+    .replace(old="daveebbelaar/bama", new="x"),
+    asked.replace(old="\"辅助\"", new="\"自动\""),
+    asked.replace(old="像原生应用吗？", new="像原生应用"),
+  ]
+  let (entries, problems) = @design.read(refused.join("\n"))
+  assert_eq(entries.length(), 0)
+  let messages = problems.map(p => p.message)
+  assert_true(
+    messages[1].contains("a question asks the reviewer"),
+    msg=messages[1],
+  )
+  assert_true(messages[2].contains("ends in `？`"), msg=messages[2])
+}
+
+///|
+test "the rubric asks whether a screen is native, not a ported website, and on the Mac not a stretched iOS layout" {
+  let entries = @design.catalog()
+  let asked = entries.filter(e => e.question() is Some(_))
+  let on = (p : @design.Platform) => {
+    asked.filter(e => e.applies(p)).map(e => e.id())
+  }
+  assert_true(on(IOS).contains("AD-165"))
+  assert_true(!on(MacOS).contains("AD-165"))
+  assert_true(on(MacOS).contains("AD-166"))
+  assert_true(!on(IOS).contains("AD-166"))
 }

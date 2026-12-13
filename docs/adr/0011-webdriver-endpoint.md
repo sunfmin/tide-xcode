@@ -6,6 +6,10 @@ Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint:
 
 `tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. It starts `tide-host serve` as its child and drives it over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It follows that capability's rules where they apply. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
 
+## Boundary
+
+Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async`, holds the server and the host child.
+
 ## Sessions
 
 It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the only way in from another machine. A session's id is 128 random bits, and holding it is the only way to drive that session, read its frames or open its socket. A session unused for its lifetime ends, as Delete Session ends it. The owner's session and an agent's are two sessions, and one's input, focus and events never reach the other. Amended 2026-12-13 by [ADR 0016](0016-target-host.md): an endpoint serves the variants of one platform's host, which `--platform` names.

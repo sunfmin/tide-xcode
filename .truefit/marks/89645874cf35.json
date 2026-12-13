@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Every process that reads or builds a digest holds a shared lock on `<digest>.use` for its life and writes the time of that use in it.",
+  "source": "docs/adr/0019-host-in-tide-xcode.md:25",
+  "why": "the mechanism behind host-cache-shared, kept by its test"
+}

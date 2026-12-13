@@ -1,0 +1,10 @@
+{
+  "tree": "1f0db7785f7677689eec062d88ab703c8c2fdfb7+4a0fb6c340435704",
+  "lines": 331,
+  "serves": "tide-xcode#29",
+  "considered": "reusing @input.Obj readers instead of hostwire's typed codecs (they spell field names outside hostwire, which the issue removes); project.Element in place of hostwire.SemanticItem (kept: moon prove cannot read a hostwire type through project); approval.Uncovered (deleted, approval takes hostwire.Uncovered); webdriver.HostControl and its decoder (deleted, hostwire.Control)",
+  "reviewer": "codex:01a26fdf-4907-7c83-8cde-32bd5e22ac01:default",
+  "author": "claude-code:669eac58-69cc-5096-9e0d-d3b412a968b6:opus",
+  "cut": "In hostwire/hostwire_test.mbt, let round_trip delegate the JSON comparison to hostwire.read, which already rejects any change after canonicalization. In hostwire/wire.mbt, reuse protocol.Rect and its JSON codec for bounds and control rectangles, then delete the field copies in endpoint/webdriver.mbt and webdriver/scene.mbt. In endpoint/webdriver.mbt, share the identical Open construction between new_session and select, and have shot select the diagnostic text before raising a single WireError.",
+  "answer": "made all four: round_trip only reads through hostwire.read (canonical is now private to it); hostwire.Control.rect and Reply.bounds are @protocol.Rect, the copies in webdriver/scene.mbt and endpoint/webdriver.mbt deleted; one fn open builds both Open commands; shot picks its message, then raises once. The rest is the issue's new package: one constructor per command, one type per host file, and their fixtures."
+}

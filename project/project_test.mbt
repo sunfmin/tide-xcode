@@ -128,6 +128,17 @@ test "a seed is the project's once written: edited, it is kept" {
 }
 
 ///|
+test "a new project starts with the starter's design plan, the project's to rewrite" {
+  let plan = @project.files(manifest(), system()).filter(f => {
+    f.path == "design/plan.md"
+  })
+  assert_eq(plan.length(), 1)
+  assert_true(plan[0].ownership is Seed)
+  assert_true(plan[0].content.has_prefix("# Design plan\n"))
+  assert_true(plan[0].content.contains("## The one bold place"))
+}
+
+///|
 test "a deleted file stays deleted; a retired one is removed unless edited" {
   let files = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(files, None, Map([]))
@@ -201,9 +212,18 @@ test "project.yml has a target per edition and platform, iPhone and iPad in one"
 }
 
 ///|
-test "the template's DesignTokens.swift is what `tokens swift` writes of its design system" {
-  let (system, swift) = @project.template_tokens()
-  assert_eq(@tokens.read(@json.parse(system)).swift(), swift)
+test "the template's DesignTokens.swift and its test are what its design system writes" {
+  let system = @tokens.read(
+    @json.parse(@project.template_text(@project.design_system_path)),
+  )
+  assert_eq(
+    system.swift(),
+    @project.template_text("Sources/TideStarterApp/DesignTokens.swift"),
+  )
+  assert_eq(
+    system.swift_test("TideStarterApp"),
+    @project.template_text("Tests/TideStarterAppTests/DesignTokensTests.swift"),
+  )
 }
 
 ///|
@@ -269,7 +289,7 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
     locales=["en"],
     editions=["main"],
   )
-  let (text, _) = @project.template_tokens()
+  let text = @project.template_text(@project.design_system_path)
   let system = @tokens.read(@json.parse(text))
   let files = @project.files(m, system)
   let content = (path : String) => {
@@ -407,7 +427,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     "mac",
   ])
   assert_eq(
-    shots[0].variant().stringify(),
+    ToJson::to_json(shots[0].variant()).stringify(),
     (
       #|{"id":"iphone-6.3-en","platform":"iPhone","width":393,"height":852,"dark":false,"textSize":"large","locale":"en"}
     ),
@@ -559,13 +579,14 @@ test "a PNG's size and alpha are read from its header" {
 /// A replay record of the scenarios `scenarios`, as `tide-host replay`
 /// writes it.
 fn replay_of(scenarios : Array[Json]) -> Array[@project.Replayed] raise {
+  let record : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "host": "macOS",
+    "scenarios": Json::array(scenarios),
+  }
   @project.read_replay(
-    {
-      "prototype": "Todo",
-      "revision": "abc",
-      "host": "macOS",
-      "scenarios": Json::array(scenarios),
-    },
+    @hostwire.read(record.stringify(), "the replay"),
     on=MacOS,
   )
 }
@@ -579,7 +600,7 @@ fn scenario(id : String, rows~ : Array[String], draft~ : String = "") -> Json {
     "title": "A title",
     "screen": "list",
     "ends": "list",
-    "expect": [{ "screen": { "_0": "list" } }],
+    "expect": [{ "screen": "list" }],
     "failures": [],
     "run": { "state": { "draft": Json::string(draft) }, "world": { "now": 0 } },
     "elements": Json::array(
@@ -645,36 +666,44 @@ test "a replay record with a field the host does not write is refused" {
   let bad : Json = {
     "prototype": "Todo",
     "revision": "abc",
+    "host": "macOS",
     "scenarios": [],
     "extra": 1,
   }
-  let read = Ok(@project.read_replay(bad, on=MacOS)) catch { e => Err(e) }
+  let read = Ok(
+    (@hostwire.read(bad.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
   assert_true(read is Err(@input.UnknownField(_)))
 }
 
 ///|
-test "a replay is read only as the host it was asked of: another's, or one naming none, is refused" {
-  let record = (host : Json?) => {
-    let o : Map[String, Json] = {
-      "prototype": "Todo",
-      "revision": "abc",
-      "scenarios": [],
-    }
-    if host is Some(h) {
-      o["host"] = h
-    }
-    Json::object(o)
+test "a replay is read only as the host it was asked of: another's is refused, and one naming none does not read" {
+  let record = (host : String) => @hostwire.ReplayRecord::{
+    host_build: None,
+    prototype: "Todo",
+    revision: "abc",
+    host,
+    scenarios: [],
   }
-  assert_eq(@project.read_replay(record(Some("iOS")), on=IPadOS), [])
-  for found in [Some(Json::string("macOS")), None] {
-    let read = Ok(@project.read_replay(record(found), on=IOS)) catch {
-      e => Err(e)
-    }
-    guard read is Err(@input.BadInput(why)) else {
-      fail("read without refusal")
-    }
-    assert_true(why.contains("asked of the iOS host"), msg=why)
+  assert_eq(@project.read_replay(record("iOS"), on=IPadOS), [])
+  let read = Ok(@project.read_replay(record("macOS"), on=IOS)) catch {
+    e => Err(e)
   }
+  guard read is Err(@input.BadInput(why)) else { fail("read without refusal") }
+  assert_true(why.contains("asked of the iOS host"), msg=why)
+  let unnamed : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "scenarios": [],
+  }
+  let read = Ok(
+    (@hostwire.read(unnamed.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(read is Err(@input.BadInput(_)))
 }
 
 ///|
@@ -716,4 +745,84 @@ test "a change replayed on two hosts names the host of each difference; on one, 
     two[0].what.iter().all(w => w.has_prefix("on the iOS host: ")),
     msg=two[0].what.join("; "),
   )
+}
+
+///|
+test "evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales" {
+  let ids = @project.evidence_variants(manifest(), system()).map(v => v.1.id)
+  // The template's system: light and dark, English and Chinese, `large`
+  // and `accessibility3`.
+  assert_eq(ids.length(), 8 + 8 + 4)
+  assert_true(ids.contains("iphone-6.3-dark-zh-Hans-accessibility3"))
+  assert_true(ids.contains("ipad-13-light-en-large"))
+  assert_true(ids.contains("mac-dark-zh-Hans-large"))
+  assert_false(ids.contains("mac-light-en-accessibility3"))
+  let mac = @project.Manifest::{ ..manifest(), platforms: [MacOS], }
+  assert_eq(@project.evidence_variants(mac, system()).length(), 4)
+}
+
+///|
+test "evidence: the hosts' captures manifests read as the evidence `review request` reads" {
+  let variants = @project.evidence_variants(manifest(), system())
+  let capture = (variant : String, host : String) => {
+    let c : @hostwire.Capture = {
+      path: "/tmp/x.png",
+      sha256: "ab12",
+      width: 786,
+      height: 1704,
+      scale: 2,
+      session: "s",
+      scenario: "list-loaded",
+      screen: "list",
+      variant,
+      platform: "iPhone",
+      host,
+      presentation: { focus: None, scroll: None, },
+      revision: "r1",
+      semantics: [
+        { id: "add", role: "button", label: "Add", },
+        { id: "title", role: "title", label: "Items", },
+        { id: "row-1", role: "row", label: "Milk", },
+        { id: "draft", role: "field", label: "", },
+      ],
+      approximations: [],
+      runtime: None,
+    }
+    c
+  }
+  let manifest = (host : String, captures : Array[@hostwire.Capture]) => {
+    let m : @hostwire.CapturesManifest = {
+      host_build: None,
+      prototype: "Todo",
+      revision: "r1",
+      host,
+      captures,
+      uncovered: [],
+      failing: {},
+    }
+    m
+  }
+  let ios = manifest("iOS", [
+    capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
+  ])
+  let mac = manifest("macOS", [capture("mac-light-en-large", "macOS")])
+  let json = @project.evidence("r1", [ios, mac], variants)
+  let e = @review.Evidence::read(json, "the evidence")
+  assert_eq(e.revision(), "r1")
+  assert_eq(e.historical(), [])
+  assert_eq(e.captures().map(c => c.id()), [
+    "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,1440x900,light,en,large",
+  ])
+  let refused = try {
+    @project.evidence(
+      "r1",
+      [manifest("iOS", [capture("iphone-light", "iOS")])],
+      variants,
+    )
+    |> ignore
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(refused)
 }

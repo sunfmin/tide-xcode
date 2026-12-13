@@ -309,7 +309,8 @@ let module_seeds : Array[String] = ["StoreKit/Products.storekit"]
 
 ///|
 /// Every file this build writes for `m`, by path. `system` is the project's
-/// design system, which DesignTokens.swift is written from; `docs` holds
+/// design system, which DesignTokens.swift and its test are written from;
+/// `docs` holds
 /// the project's text of each of `documents()` it has, the rest read from
 /// the template. A document a declared module needs and that does not read
 /// is refused, each fault naming where.
@@ -321,6 +322,7 @@ pub fn files(
   let found : Array[File] = []
   let faults = []
   let tokens_path = "Sources/\{template_name}App/DesignTokens.swift"
+  let tokens_test_path = "Tests/\{template_name}AppTests/DesignTokensTests.swift"
   let catalog_path = "Sources/\{template_name}App/Localizable.xcstrings"
   for entry in template_files {
     let (path, text) = entry
@@ -337,7 +339,10 @@ pub fn files(
         }
       }
       found.push({ path: named, content, ownership: Owned, })
-    } else if documents().contains(path) || module_seeds.contains(path) {
+    } else if documents().contains(path) ||
+      module_seeds.contains(path) ||
+      // The design plan: the project's from the moment it is written.
+      path == "design/plan.md" {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
       found.push({ path, content: seed_design_system(m), ownership: Seed, })
@@ -349,6 +354,12 @@ pub fn files(
       })
     } else if path == tokens_path {
       found.push({ path: named, content: system.swift(), ownership: Owned, })
+    } else if path == tokens_test_path {
+      found.push({
+        path: named,
+        content: system.swift_test("\{m.name}App"),
+        ownership: Owned,
+      })
     } else {
       found.push({
         path: named,
@@ -373,16 +384,6 @@ pub fn files(
   found.append(delivery_seeds(m))
   found.sort_by((a, b) => a.path.compare(b.path))
   found
-}
-
-///|
-/// The template's design system and its DesignTokens.swift: the test that
-/// keeps the template's own copy what `tokens swift` writes reads them.
-pub fn template_tokens() -> (String, String) {
-  (
-    template(design_system_path),
-    template("Sources/\{template_name}App/DesignTokens.swift"),
-  )
 }
 
 ///|

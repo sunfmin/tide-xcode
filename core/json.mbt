@@ -64,6 +64,7 @@ pub impl ToJson for Request with fn to_json(self) {
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
     Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Evidence(dir~) => { "command": "evidence", "dir": Json::string(dir) }
     Measure(dir~, samples~) =>
       {
         "command": "measure",
@@ -130,6 +131,7 @@ fn change_json(verb : String, change : Change) -> Json {
     "base": optional_json(change.base),
     "system": Json::string(change.system),
     "revision": Json::string(change.revision),
+    "critiques": optional_json(change.critiques),
   }
 }
 
@@ -163,7 +165,13 @@ fn change_from(
     object.get("revision") is Some(String(revision)) else {
     raise path.error("a review names its `evidence`, `system` and `revision`")
   }
-  { evidence, base: optional_from(object.get("base"), path), system, revision, }
+  {
+    evidence,
+    base: optional_from(object.get("base"), path),
+    system,
+    revision,
+    critiques: optional_from(object.get("critiques"), path),
+  }
 }
 
 ///|
@@ -252,6 +260,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("check", _) => Check(dir=field(object, "dir", path))
+    ("evidence", _) => Evidence(dir=field(object, "dir", path))
     ("measure", _) =>
       Measure(
         dir=field(object, "dir", path),
@@ -449,6 +458,14 @@ pub impl ToJson for Answer with fn to_json(self) {
         "kept": ToJson::to_json(kept),
       }
     Built(steps~) => { "status": "pass", "steps": ToJson::to_json(steps) }
+    Captured(evidence~, revision~, captures~, failing~, steps~) =>
+      {
+        "evidence": Json::string(evidence),
+        "revision": Json::string(revision),
+        "captures": Json::number(captures.to_double()),
+        "failing": ToJson::to_json(failing),
+        "steps": ToJson::to_json(steps),
+      }
     Measured(report~, over~, blocked~) =>
       {
         "status": Json::string(

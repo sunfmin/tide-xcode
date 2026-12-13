@@ -26,7 +26,7 @@ async fn answer(
   emit : async (Json) -> Unit,
   provider : String,
 ) -> @core.Answer {
-  match request {
+  match absolute(request, @env.current_dir().unwrap_or(".")) {
     Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) => {
       // No `--tide-host`: the host this tide-xcode builds (ADR 0019).
       let tide_host = if tide_host == "" {
@@ -34,10 +34,8 @@ async fn answer(
       } else {
         tide_host
       }
-      @endpoint.webdriver(
-        (
-          { port, tide_host, package_dir, product, idle, provider, platform, } :
-          @endpoint.WebdriverOptions),
+      webdriver(
+        { port, tide_host, package_dir, product, idle, provider, platform, },
         emit,
       )
     }
@@ -46,11 +44,12 @@ async fn answer(
         findings=FixedArray::from_array(
           @design.problems().map(p => {
             let line = ToJson::to_json(p).stringify()
-            {
+            @core.Finding::{
               finding: "the built-in design catalog does not read: \{line}",
               fix: "correct design/apple.jsonl and build again",
             }
-          }),
+          }) +
+          reviewer_findings(),
         ),
       )
     Guidance(platform~, kind~, how~, group~, topic~, ids~) => {
@@ -92,6 +91,7 @@ async fn answer(
       )
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~) => check(dir)
+    Evidence(dir~) => evidence(dir, tool=provider)
     Measure(dir~, samples~) => measure(dir, samples, tool=provider)
     Host(dir~, verb~, args~) =>
       hosted(dir, verb, Array::from_fixed_array(args), tool=provider)
@@ -219,7 +219,15 @@ async fn review_request(
       )
     None => None
   }
-  (@review.request(evidence, base, system, @design.catalog()), system, base)
+  let critiques = match change.critiques {
+    Some(path) => read(path, "the critiques", @review.critiques)
+    None => []
+  }
+  (
+    @review.request(evidence, base, system, @design.catalog(), critiques~),
+    system,
+    base,
+  )
 }
 
 ///|
@@ -235,23 +243,14 @@ fn unavailable(why : String) -> Stop {
 }
 
 ///|
-/// Starts the reviewer on the request at `path`, given nothing but the
-/// request on stdin, and answers the record of its verdict.
-async fn run_reviewer(path : String) -> @review.Record {
-  let request_text = text(path)
-  let (digest, revision) = @review.Request::read(
-    @input.parse(request_text, "the review request"),
-  ) catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
-  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
-    reviewer != "" else {
-    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
-  }
+/// Starts `reviewer`, fresh, with `text` alone on stdin, and answers what it
+/// printed: refused as unavailable when it fails, overruns or prints no
+/// UTF-8.
+async fn ask(reviewer : String, text : String) -> String {
   let dir = @fs.tmpdir(prefix="tide-xcode-review")
   let input = "\{dir}/request.json"
   defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
-  @fs.write_text(input, request_text)
+  @fs.write_text(input, text)
   let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
     @process.run(
       reviewer,
@@ -275,9 +274,30 @@ async fn run_reviewer(path : String) -> @review.Record {
       "the reviewer `\{reviewer}` exited \{ran.exit_code}: \{err.trim()}",
     )
   }
-  let out = ran.stdout_text() catch {
+  ran.stdout_text() catch {
     _ => raise unavailable("the reviewer `\{reviewer}` answered no UTF-8")
   }
+}
+
+///|
+/// Starts the reviewer on the request at `path`, given nothing but the
+/// request on stdin, then once more, fresh, on each comparison of a changed
+/// capture with its approved one, in each order; answers the record of its
+/// verdict and preferences.
+async fn run_reviewer(path : String) -> @review.Record {
+  let request_text = text(path)
+  let (request, digest, revision) = try {
+    let json = @input.parse(request_text, "the review request")
+    let (digest, revision) = @review.Request::read(json)
+    (json, digest, revision)
+  } catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
+    reviewer != "" else {
+    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
+  }
+  let out = ask(reviewer, request_text)
   let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
     e =>
       raise unavailable(
@@ -289,5 +309,59 @@ async fn run_reviewer(path : String) -> @review.Record {
       "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
     )
   }
-  @review.Record::new(digest, revision, reviewer, verdict)
+  let preferences = []
+  for asked in @review.comparisons(request) {
+    let out = ask(reviewer, asked.text())
+    preferences.push(
+      @review.Preference::read(@input.parse(out, "the preference"), asked) catch {
+        e =>
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered no preference on comparison \{asked.digest()}: \{e.message()}",
+          )
+      },
+    )
+  }
+  @review.Record::new(digest, revision, reviewer, verdict, preferences~)
+}
+
+///|
+/// `request` with the directory it names, a project's or a prototype's
+/// package, made absolute against `here`, the current directory: the one
+/// place it is resolved. Every path a command builds from it, and every host
+/// it starts is given, is then absolute too; the iOS host's app, which
+/// `open` starts in another directory, finds nothing at a relative one.
+fn absolute(request : @core.Request, here : String) -> @core.Request {
+  let resolve = (dir : String) => {
+    if dir.has_prefix("/") {
+      dir
+    } else if dir == "." {
+      here
+    } else {
+      "\{here}/\{dir}"
+    }
+  }
+  match request {
+    New(dir~, options~) => New(dir=resolve(dir), options~)
+    Inspect(dir~, verdicts~, captures~) =>
+      Inspect(dir=resolve(dir), verdicts~, captures~)
+    Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
+    Check(dir~) => Check(dir=resolve(dir))
+    Evidence(dir~) => Evidence(dir=resolve(dir))
+    Measure(dir~, samples~) => Measure(dir=resolve(dir), samples~)
+    Host(dir~, verb~, args~) => Host(dir=resolve(dir), verb~, args~)
+    Version(dir~, bump~, to~, dry_run~, replay~) =>
+      Version(dir=resolve(dir), bump~, to~, dry_run~, replay~)
+    Release(verb~, dir~) => Release(verb~, dir=resolve(dir))
+    Add(dir~, capability~) => Add(dir=resolve(dir), capability~)
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
+      Webdriver(
+        port~,
+        tide_host~,
+        package_dir=package_dir.map(resolve),
+        product~,
+        idle~,
+        platform~,
+      )
+    Doctor | Guidance(..) | Tokens(..) | Review(_) => request
+  }
 }

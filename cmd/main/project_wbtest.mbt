@@ -223,7 +223,7 @@ async test "a project a newer tide-xcode wrote is refused" {
 }
 
 ///|
-async test "a changed design system rewrites DesignTokens.swift; one with an error is refused" {
+async test "a changed design system rewrites DesignTokens.swift and its test; one with an error is refused" {
   let exe = binary()
   let dir = todo(exe, scratch())
   let system = "\{dir}/design/design-system.json"
@@ -241,9 +241,27 @@ async test "a changed design system rewrites DesignTokens.swift; one with an err
   )
   assert_eq(actions(out).get("design/design-system.json"), Some("kept"))
   assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
+  // A color edited, the test of the tokens follows it.
+  let tokens_test = "\{dir}/Tests/TodoAppTests/DesignTokensTests.swift"
   @fs.write_text(
     system,
-    @fs.read_text(system).replace_all(old="#1C1C1E", new="#FFFFFF"),
+    @fs.read_text(system).replace_all(old="#1C1C1E", new="#000000"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_eq(
+    actions(out).get("Tests/TodoAppTests/DesignTokensTests.swift"),
+    Some("update"),
+  )
+  assert_true(
+    @fs.read_text(tokens_test).contains(
+      "rgba(DesignTokens.Colors.textPrimary, .aqua), [0, 0, 0, 255], \"text.primary in light\")",
+    ),
+  )
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="\"#000000\"", new="\"#FFFFFF\""),
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["upgrade", dir])
@@ -483,10 +501,10 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains(".slimfit") ||
     path.contains("node_modules")
   }
-  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
-  // package that may import a network library: its sources open no
-  // connection of their own, which the loop below holds it to.
-  let listener = "./endpoint"
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is served by
+  // service, the one package that may import a network library: its sources
+  // open no connection of their own, which the loop below holds it to.
+  let listener = "./service"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
@@ -516,6 +534,37 @@ async test "no request can reach App Store Connect: no package imports a network
   })
   assert_eq(found, [])
   assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}
+
+///|
+async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
+  let found = []
+  let skipped = (path : String) => {
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains(".mooncakes") ||
+    path.contains("node_modules")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    if !names.contains("moon.pkg") ||
+      path == "./service" ||
+      path == "./cmd/main" {
+      return
+    }
+    // Each import block, and what follows its brace: ` for "test"` or
+    // ` for "wbtest"` marks a test's.
+    let blocks = @fs.read_text("\{path}/moon.pkg").split("import {").drop(1)
+    for block in blocks {
+      guard block.find("}") is Some(end) else { continue }
+      let after = block[end + 1:].trim_start()
+      if !after.has_prefix("for \"") &&
+        block[:end].contains("moonbitlang/core/async") {
+        found.push(path)
+      }
+    }
+  })
+  assert_eq(found, [])
 }
 
 ///|
@@ -754,14 +803,14 @@ async test "a replay around a version that keeps every scenario passes; a templa
   let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
   assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
   assert_eq(field(field(out, "replay"), "changed"), [])
-  assert_eq(field(field(out, "replay"), "scenarios"), 10)
+  assert_eq(field(field(out, "replay"), "scenarios"), 12)
   // An older template added another item in `add-item`: this build's
   // template changes what that scenario reaches.
-  let path = "Sources/MacApp/Scenarios.swift"
+  let path = "Sources/MacApp/Sample.swift"
   let current = @fs.read_text("\{dir}/\{path}")
   let older = current.replace(
-    old="Write the release notes",
-    new="Write the notes",
+    old="Pick up the birthday cake",
+    new="Pick up the cake",
   )
   as_written(dir, path, older)
   let (code, out) = tide(exe, ["upgrade", dir, "--replay"])
@@ -771,7 +820,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
   }
   assert_eq(field(changed, "scenario"), "add-item")
   let what = field(changed, "what").stringify()
-  assert_true(what.contains("Write the release notes"), msg=what)
+  assert_true(what.contains("Pick up the birthday cake"), msg=what)
   assert_true(what.contains("element `item-1`"), msg=what)
   assert_eq(@fs.read_text("\{dir}/\{path}"), current)
   let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
@@ -814,8 +863,8 @@ async test "measure times the budget on a fresh generated app with its samples a
   @fs.write_text(
     screens,
     @fs.read_text(screens).replace(
-      old="        Form {\n",
-      new="        let _ = usleep(250_000)\n        Form {\n",
+      old="        content\n            .toolbar {\n",
+      new="        let _ = usleep(250_000)\n        content\n            .toolbar {\n",
     ),
     create_mode=CreateOrTruncate,
   )

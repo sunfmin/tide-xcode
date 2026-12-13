@@ -395,7 +395,7 @@ final class IOSHostTests: XCTestCase {
     /// again on its run where the new state reads it, else on its
     /// scenario's start with the reason.
     func testAnEditRelaunchesTheAppKeepingEachRunThatStillReads() throws {
-        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes")
+        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes", shown: ["Add"])
         defer {
             plan.restore()
             _ = host.reload()
@@ -456,7 +456,7 @@ final class IOSHostTests: XCTestCase {
     /// iOS's SwiftUI on this Mac overflows the main thread's stack drawing
     /// a `Stepper` in a grouped Form section with a clear row background,
     /// the reading-log trial's detail screen (2026-12-13), reproduced here
-    /// on 2026-12-14 (docs/adr/0020-captures.md): the error names it.
+    /// on 2026-12-14 (docs/adr/0021-captures.md): the error names it.
     func testAStepperInAGroupedFormCrashesIOSOnThisMacAndTheErrorNamesIt() throws {
         let undo = try detail(drawing: """
                     Section {

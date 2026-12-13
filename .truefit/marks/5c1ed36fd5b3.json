@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "The iOS host's app on the Mac draws every text size as Large, so it leaves the largest uncovered, saying why, rather than draw it no larger.",
-  "source": "docs/adr/0020-captures.md:15"
+  "source": "docs/adr/0021-captures.md:15"
 }

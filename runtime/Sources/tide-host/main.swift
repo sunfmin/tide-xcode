@@ -7,7 +7,7 @@ import TideScene
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
-           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+           [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
            [--targets <iOS,iPadOS,macOS>]
 
@@ -18,8 +18,10 @@ let usage = """
                 host draws to --out (default ./captures), with manifest.json
                 binding each to its evidence and its host and naming in
                 `uncovered` each variant only the other host draws, none
-                drawn here; with --targets, only the variants of those
-                target platforms, drawn or uncovered
+                drawn here; with --variants <file> (a JSON array of
+                Variant), in those variants in place of the catalog's, each
+                drawn whole as a store screenshot is; with --targets, only
+                the variants of those target platforms, drawn or uncovered
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
@@ -75,6 +77,7 @@ struct Options {
     var out: URL?
     var samples = 20
     var plan: URL?
+    var variants: URL?
     var arguments: [String] = []
     var platform = HostPlatform.macOS
     var device: Device?
@@ -92,6 +95,7 @@ struct Options {
             case "--product": product = value
             case "--out": out = URL(fileURLWithPath: value)
             case "--plan": plan = URL(fileURLWithPath: value)
+            case "--variants": variants = URL(fileURLWithPath: value)
             case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
             case "--scratch-path": self.arguments += ["--scratch-path", value]
             case "--platform":
@@ -176,7 +180,8 @@ func main() {
             emit(try loaded().module.catalog)
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, targets: options.targets), by: options.hostBuild)
+            let given = try options.variants.map { try JSONDecoder().decode([Variant].self, from: Data(contentsOf: $0)) }
+            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given, targets: options.targets), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))

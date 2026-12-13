@@ -5,6 +5,7 @@ import {
   "tide-xcode/help",
   "tide-xcode/input",
   "moonbitlang/core/math",
+  "moonbitlang/core/cmp",
 }
 
 proof_enabled = true

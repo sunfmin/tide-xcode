@@ -444,7 +444,7 @@ final class Launched {
     /// Launches `app` as `init` does, and once more when it writes nothing
     /// at launch, saying so on stderr: on a loaded Mac its first write of a
     /// preference has hung in cfprefsd for 20 minutes, while the next
-    /// launch started at once (docs/adr/0020-captures.md).
+    /// launch started at once (docs/adr/0021-captures.md).
     static func start(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws -> Launched {
         do {
             return try Launched(app, bundleID: bundleID, on: device, in: directory)

@@ -1,0 +1,724 @@
+///|
+let mac : @protocol.Runtime = {
+  platform: "macos",
+  device_family: "mac",
+  environment: Device,
+  os_version: "27.2",
+}
+
+///|
+let light : @protocol.Variant = {
+  locale: "en",
+  width: 1024,
+  height: 720,
+  appearance: Light,
+}
+
+///|
+let dark : @protocol.Variant = { ..light, appearance: Dark, }
+
+///|
+/// Two prototypes: Tasks, in light and dark, with two scenarios; Notes, in
+/// light, with one.
+let catalogs : Array[@webdriver.Catalog] = [
+  {
+    prototype: "Tasks",
+    scenarios: [("list-two", "Two tasks"), ("empty", "No tasks")],
+    variants: [("mac-light", light), ("mac-dark", dark)],
+  },
+  {
+    prototype: "Notes",
+    scenarios: [("notes", "Notes")],
+    variants: [("notes-light", light)],
+  },
+]
+
+///|
+fn row(
+  id : String,
+  x : Int32,
+  y : Int32,
+  traits~ : Array[String] = [],
+) -> @hostwire.Control {
+  {
+    id,
+    role: "row",
+    label: "Row \{id}",
+    value: Some("v-\{id}"),
+    traits,
+    rect: { x, y, width: 100, height: 40, },
+  }
+}
+
+///|
+/// A reply of the host's showing `controls`, `focus` focused.
+fn shows(
+  controls : Array[@hostwire.Control],
+  focus? : String,
+) -> @hostwire.Reply {
+  {
+    id: Some(1),
+    error: None,
+    refusal: None,
+    session: Some({
+      id: "s",
+      prototype: "Tasks",
+      scenario: "list-two",
+      screen: "list",
+      variant: "mac-light",
+      presentation: { focus, scroll: None, },
+      semantics: [],
+      run: Json::null(),
+    }),
+    capture: None,
+    reload: None,
+    catalog: None,
+    catalogs: None,
+    revision: None,
+    controls: Some(controls),
+    bounds: Some({ x: 0, y: 0, width: 800, height: 600, }),
+    text_size: Some("xxLarge"),
+    approximations: Some(["no Dynamic Type on the Mac"]),
+    changed: None,
+    actions: None,
+    uncovered: None,
+    runtime: None,
+    png: None,
+    ms: 3.0,
+  }
+}
+
+///|
+fn asked(body : Json) -> @webdriver.Requested raise @webdriver.WireError {
+  @webdriver.requested(body, mac)
+}
+
+///|
+/// A session `s` on the first scenario, showing two rows, a twin pair and a
+/// hidden one, `b` focused.
+fn opened() -> @webdriver.Session raise @webdriver.WireError {
+  let (session, _) = @webdriver.Session::new("s", asked(Json::null()), catalogs)
+  session.take(
+    shows(
+      [
+        row("a", 0, 0),
+        row("b", 0, 50, traits=["selected"]),
+        row("twin", 0, 100),
+        row("twin", 0, 150, traits=["disabled"]),
+        row("gone", 0, 900, traits=["offscreen"]),
+      ],
+      focus="b",
+    ),
+  )
+  session
+}
+
+///|
+fn error_of(f : () -> Unit raise @webdriver.WireError) -> Json {
+  try {
+    f()
+    Json::null()
+  } catch {
+    e =>
+      match e.value() {
+        Object(o) =>
+          {
+            "error": o.get("error").unwrap_or(Json::null()),
+            "data": o.get("data").unwrap_or(Json::null()),
+          }
+        v => v
+      }
+  }
+}
+
+///|
+test "a catalog keeps the variants the profile writes, and a scenario finds its prototype" {
+  let host : @hostwire.Catalog = {
+    abi: 2,
+    prototype: "Tasks",
+    screens: ["list"],
+    variants: [
+      {
+        id: "mac-light",
+        platform: "Mac",
+        locale: "en",
+        width: 1024,
+        height: 720,
+        dark: false,
+        text_size: "large",
+      },
+      {
+        id: "watch",
+        platform: "watch",
+        locale: "en",
+        width: 1,
+        height: 1,
+        dark: false,
+        text_size: "large",
+      },
+    ],
+    scenarios: [
+      {
+        id: "list-two",
+        title: "Two tasks",
+        screen: "list",
+        ends: "list",
+        steps: [],
+        expect: [],
+        failures: [],
+      },
+    ],
+  }
+  let read = @webdriver.Catalog::of(host)
+  assert_eq(read.scenarios, [("list-two", "Two tasks")])
+  assert_eq(read.variants.map(v => v.0), ["mac-light"])
+  assert_eq(
+    @webdriver.catalog_of(catalogs, "notes").map(c => c.prototype),
+    Some("Notes"),
+  )
+  assert_eq(@webdriver.catalog_of(catalogs, "nowhere"), None)
+  let listed = @webdriver.scenarios(catalogs).scenarios
+  assert_eq(listed.map(s => s.id), ["list-two", "empty", "notes"])
+  assert_eq(listed[0].variants, [light, dark])
+}
+
+///|
+test "New Session reads alwaysMatch under firstMatch, and binds the measured runtime" {
+  let body : Json = {
+    "capabilities": {
+      "alwaysMatch": { "moonlight:scenario": "empty", "webSocketUrl": true },
+      "firstMatch": [{ "moonlight:scenario": "notes" }],
+    },
+  }
+  let read = asked(body)
+  assert_eq(read.scenario, Some("notes"))
+  assert_true(read.socket)
+  assert_eq(read.target, None)
+  assert_eq(read.runtime, mac)
+  assert_eq(read.version, @protocol.profile_version)
+  assert_eq(asked(Json::null()).socket, false)
+  assert_eq(
+    error_of(() => {
+      ignore(
+        asked({
+          "capabilities": { "alwaysMatch": { "moonlight:target": "mac" } },
+        }),
+      )
+    }),
+    { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
+  )
+}
+
+///|
+test "a session opens its scenario, or the first, in its prototype's first variant" {
+  let (first, open) = @webdriver.Session::new(
+    "s",
+    asked(Json::null()),
+    catalogs,
+  )
+  assert_eq(first.scenario, "list-two")
+  assert_eq(first.prototype, "Tasks")
+  assert_eq(first.variant, light)
+  assert_eq(first.bounds, { x: 0, y: 0, width: 1024, height: 720, })
+  assert_eq(
+    open,
+    Open(
+      scenario="list-two",
+      finished=None,
+      variant=Some("mac-light"),
+      restore=None,
+      store=None,
+    ),
+  )
+  let named = asked({
+    "capabilities": { "alwaysMatch": { "moonlight:scenario": "notes" } },
+  })
+  let (notes, _) = @webdriver.Session::new("t", named, catalogs)
+  assert_eq(notes.prototype, "Notes")
+  let unknown = asked({
+    "capabilities": { "alwaysMatch": { "moonlight:scenario": "nowhere" } },
+  })
+  assert_eq(
+    error_of(() => ignore(@webdriver.Session::new("u", unknown, catalogs))),
+    { "error": "session not created", "data": { "reason": "unknown-scenario" } },
+  )
+  assert_eq(
+    error_of(() => ignore(@webdriver.Session::new("u", asked(Json::null()), []))),
+    { "error": "session not created", "data": { "reason": "unknown-scenario" } },
+  )
+}
+
+///|
+test "New Session's value names the session, its runtime and its own socket when asked" {
+  let read = asked({
+    "capabilities": { "alwaysMatch": { "webSocketUrl": true } },
+  })
+  let (session, _) = @webdriver.Session::new("s", read, catalogs)
+  guard session.created(read, provider="p", idle=60, url="http://127.0.0.1:9")
+    is Object(o) &&
+    o.get("capabilities") is Some(Object(caps)) else {
+    abort("no capabilities")
+  }
+  assert_eq(o.get("sessionId"), Some(Json::string("s")))
+  assert_eq(
+    caps.get("webSocketUrl"),
+    Some(Json::string("ws://127.0.0.1:9/session/s")),
+  )
+  assert_eq(caps.get("moonlight:scenario"), Some(Json::string("list-two")))
+  assert_eq(caps.get(@protocol.capability_runtime), Some(@json.to_json(mac)))
+  assert_eq(caps.get("tide-xcode:idle"), Some(Json::number(60.0)))
+  assert_eq(caps.get(@protocol.capability_target), None)
+  let quiet = asked(Json::null())
+  guard session.created(quiet, provider="p", idle=0, url="http://x")
+    is Object(q) &&
+    q.get("capabilities") is Some(Object(qcaps)) else {
+    abort("no capabilities")
+  }
+  assert_eq(qcaps.get("webSocketUrl"), None)
+}
+
+///|
+test "a reply's controls are taken as shown: off screen ones left out, with focus, bounds and text size" {
+  let session = opened()
+  assert_eq(session.controls.map(c => c.id), ["a", "b", "twin", "twin"])
+  assert_eq(session.focus, Some("b"))
+  assert_eq(session.focused(), Some(1))
+  assert_eq(session.bounds, { x: 0, y: 0, width: 800, height: 600, })
+  let state = session.state(provider="p", revision=4)
+  assert_eq(state.revision, 4)
+  assert_eq(state.generation, 1)
+  guard state.observation is Some(seen) else { abort("no observation") }
+  assert_eq(seen.text_category, "xxLarge")
+  assert_eq(seen.limitations, ["no Dynamic Type on the Mac"])
+  assert_eq(seen.runtime, mac)
+  // A reply with no controls keeps those last read.
+  session.take({ ..shows([]), controls: None, session: None, })
+  assert_eq(session.controls.length(), 4)
+  assert_eq(session.focus, Some("b"))
+}
+
+///|
+test "an element command answers from the controls its handle names in this generation" {
+  let session = opened()
+  let handle = session.handle(3)
+  assert_eq(handle, "s.g1.1.twin")
+  let read = (command : @webdriver.Command, element : String?, body : Json) => {
+    session.read(command, element, body)
+  }
+  assert_eq(
+    read(IsElementSelected, Some(session.handle(1)), Json::null()),
+    Some(true),
+  )
+  assert_eq(read(IsElementEnabled, Some(handle), Json::null()), Some(false))
+  assert_eq(
+    read(GetElementText, Some(session.handle(0)), Json::null()),
+    Some(Json::string("v-a")),
+  )
+  assert_eq(
+    read(GetComputedRole, Some(handle), Json::null()),
+    Some(Json::string("row")),
+  )
+  assert_eq(
+    read(GetComputedLabel, Some(handle), Json::null()),
+    Some(Json::string("Row twin")),
+  )
+  assert_eq(
+    read(GetElementRect, Some(handle), Json::null()),
+    Some({ "x": 0, "y": 150, "width": 100, "height": 40 }),
+  )
+  assert_eq(
+    read(GetActiveElement, None, Json::null()),
+    Some(@webdriver.reference("s.g1.0.b")),
+  )
+  assert_eq(
+    read(FindElements, None, {
+      "using": @protocol.semantic_id_strategy,
+      "value": "twin",
+    }),
+    Some([
+      @webdriver.reference("s.g1.0.twin"),
+      @webdriver.reference("s.g1.1.twin"),
+    ]),
+  )
+  assert_eq(
+    read(FindElement, None, {
+      "using": @protocol.semantic_id_strategy,
+      "value": "a",
+    }),
+    Some(@webdriver.reference("s.g1.0.a")),
+  )
+  assert_eq(error_of(() => ignore(read(FindElement, None, { "using": 1 }))), {
+    "error": "invalid argument",
+    "data": { "reason": "unsupported-feature" },
+  })
+  assert_eq(
+    error_of(() => {
+      ignore(read(GetElementText, Some("s.g1.0.gone"), Json::null()))
+    }),
+    { "error": "no such element", "data": { "reason": "missing-target" } },
+  )
+  // What the host must answer is not read here.
+  assert_eq(read(ElementClick, Some(handle), Json::null()), None)
+  assert_eq(read(TakeScreenshot, None, Json::null()), None)
+  // A reload starts a generation: the handle is stale.
+  assert_eq(session.reloaded(), 1)
+  assert_eq(
+    error_of(() => ignore(read(GetElementText, Some(handle), Json::null()))),
+    {
+      "error": "stale element reference",
+      "data": { "reason": "stale-generation", "generation": 2 },
+    },
+  )
+}
+
+///|
+test "timeouts and the window are the session's own" {
+  let session = opened()
+  assert_eq(
+    session.read(GetTimeouts, None, Json::null()),
+    Some({ "script": 30000, "pageLoad": 300000, "implicit": 0 }),
+  )
+  session.read(SetTimeouts, None, { "implicit": 500 }) |> ignore
+  assert_eq(
+    session.read(GetTimeouts, None, Json::null()),
+    Some({ "script": 30000, "pageLoad": 300000, "implicit": 500 }),
+  )
+  assert_eq(
+    session.read(GetWindowHandle, None, Json::null()),
+    Some(Json::string("scene-s")),
+  )
+  assert_eq(
+    session.read(GetWindowHandles, None, Json::null()),
+    Some([Json::string("scene-s")]),
+  )
+  let blurred = opened()
+  blurred.take({
+    ..shows(blurred.controls),
+    session: Some({
+      ..shows([]).session.unwrap(),
+      presentation: { focus: None, scroll: None, },
+    }),
+  })
+  assert_eq(
+    error_of(() => ignore(blurred.read(GetActiveElement, None, Json::null()))),
+    { "error": "no such element", "data": { "reason": "missing-target" } },
+  )
+}
+
+///|
+test "an input is the host command on the control's ID and occurrence; a scroll is never one" {
+  let session = opened()
+  assert_eq(session.input(Click, 3, None), Press(target="twin", index=Some(1)))
+  assert_eq(session.input(Press, 0, None), Press(target="a", index=Some(0)))
+  assert_eq(session.input(Clear, 2, None), Clear(target="twin", index=Some(0)))
+  assert_eq(
+    session.input(Type, 1, Some("hi")),
+    Type(target="b", index=Some(0), text="hi"),
+  )
+  assert_eq(
+    session.input(Key, 1, None),
+    Type(target="b", index=Some(0), text=""),
+  )
+  assert_eq(error_of(() => ignore(session.input(Scroll, 0, None))), {
+    "error": "unknown error",
+    "data": Json::null(),
+  })
+  assert_eq(@webdriver.keys({ "text": "abc" }), "abc")
+  assert_eq(error_of(() => ignore(@webdriver.keys({ "text": 1 }))), {
+    "error": "invalid argument",
+    "data": { "reason": "unsupported-feature" },
+  })
+}
+
+///|
+test "a refused input is not interactable or no such element, anything else unknown" {
+  let code = (refusal : @hostwire.InputRefusal?) => {
+    @webdriver.refused({ error: "why", refusal, }).value()
+  }
+  guard code(Some(NotInteractable)) is Object(o) else { abort("no value") }
+  assert_eq(o.get("error"), Some(Json::string("element not interactable")))
+  guard code(Some(MissingTarget)) is Object(o) else { abort("no value") }
+  assert_eq(o.get("error"), Some(Json::string("no such element")))
+  assert_eq(o.get("data"), Some({ "reason": "missing-target" }))
+  guard code(None) is Object(o) else { abort("no value") }
+  assert_eq(o.get("error"), Some(Json::string("unknown error")))
+  assert_eq(o.get("message"), Some(Json::string("why")))
+}
+
+///|
+test "a pointer moves to a point, or from the centre of the control its origin names" {
+  let session = opened()
+  session.point(5, 7, None)
+  assert_eq(session.pointer, (5, 7))
+  session.point(10, -5, Some(session.handle(1)))
+  assert_eq(session.pointer, (60, 65))
+  assert_eq(error_of(() => session.point(0, 0, Some("t.g1.0.a"))), {
+    "error": "no such element",
+    "data": { "reason": "foreign-handle" },
+  })
+}
+
+///|
+test "Select reads its scenario and variant, and refuses another target" {
+  let session = opened()
+  assert_eq(session.selection({ "scenario": "empty" }), ("empty", None))
+  assert_eq(
+    session.selection({
+      "scenario": "empty",
+      "variant": @json.to_json(dark),
+      "target": Json::null(),
+    }),
+    ("empty", Some(dark)),
+  )
+  assert_eq(error_of(() => ignore(session.selection({ "variant": 1 }))), {
+    "error": "invalid argument",
+    "data": { "reason": "unknown-scenario" },
+  })
+  assert_eq(
+    error_of(() => {
+      ignore(session.selection({ "scenario": "empty", "variant": 1 }))
+    }),
+    { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
+  )
+  let target : Json = { "platform": "ios", "deviceFamily": "iphone" }
+  guard error_of(() => {
+      ignore(session.selection({ "scenario": "empty", "target": target }))
+    })
+    is Object(o) else {
+    abort("not refused")
+  }
+  assert_eq(o.get("error"), Some(Json::string("invalid argument")))
+}
+
+///|
+test "Select within a prototype switches scenario and variant; another prototype's scene is opened anew" {
+  let session = opened()
+  let same = session.select(catalogs, "empty", None)
+  assert_eq(same.commands, [
+    Scenario(scenario="empty", finished=None),
+    Variant(variant="mac-light"),
+    Focus(target=None),
+  ])
+  assert_eq(same.variant, light)
+  let darker = session.select(catalogs, "empty", Some(dark))
+  assert_eq(darker.commands[1], Variant(variant="mac-dark"))
+  // Not applied until the host has shown it.
+  assert_eq(session.scenario, "list-two")
+  session.selected(darker)
+  assert_eq(
+    (session.scenario, session.variant, session.generation),
+    ("empty", dark, 2),
+  )
+  // Another prototype: its first variant, whatever the session showed.
+  let other = session.select(catalogs, "notes", None)
+  assert_eq(other.commands, [
+    Close,
+    Open(
+      scenario="notes",
+      finished=None,
+      variant=Some("notes-light"),
+      restore=None,
+      store=None,
+    ),
+  ])
+  assert_eq(other.prototype, "Notes")
+  assert_eq(
+    error_of(() => ignore(session.select(catalogs, "notes", Some(dark)))),
+    { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
+  )
+  assert_eq(error_of(() => ignore(session.select(catalogs, "nowhere", None))), {
+    "error": "invalid argument",
+    "data": { "reason": "unknown-scenario" },
+  })
+}
+
+///|
+test "the inspection hands each shown control with its handle" {
+  let session = opened()
+  let inspection = session.inspection(session.state(provider="p", revision=1))
+  assert_eq(inspection.controls.length(), 4)
+  assert_eq(inspection.state.session, "s")
+}
+
+///|
+test "BiDi subscribes to the profile's events or their module, and an event reaches only a subscriber" {
+  let session = opened()
+  let counter = Ref(0)
+  let say = (message : Json) => session.message(message.stringify(), counter)
+  assert_eq(session.event(@protocol.event_frame, Json::null()), None)
+  assert_eq(
+    say({
+      "id": 1,
+      "method": "session.subscribe",
+      "params": { "events": ["moonlight:scene"] },
+    }),
+    { "type": "success", "id": 1, "result": { "subscription": "sub-1" } },
+  )
+  assert_eq(
+    session.event(@protocol.event_frame, { "frame": 2 }),
+    Some(
+      Json::object({
+        "type": "event",
+        "method": Json::string(@protocol.event_frame),
+        "params": { "frame": 2 },
+      }).stringify(),
+    ),
+  )
+  assert_eq(
+    say({
+      "id": 2,
+      "method": "session.subscribe",
+      "params": { "events": [@protocol.event_action] },
+    }),
+    { "type": "success", "id": 2, "result": { "subscription": "sub-2" } },
+  )
+  // By subscription: sub-1 ends, the module's frames with it.
+  assert_eq(
+    say({
+      "id": 3,
+      "method": "session.unsubscribe",
+      "params": { "subscriptions": ["sub-1"] },
+    }),
+    { "type": "success", "id": 3, "result": {} },
+  )
+  assert_eq(session.event(@protocol.event_frame, Json::null()), None)
+  assert_true(session.event(@protocol.event_action, Json::null()) is Some(_))
+  // By event: the last one ends sub-2.
+  assert_eq(
+    say({
+      "id": 4,
+      "method": "session.unsubscribe",
+      "params": { "events": [@protocol.event_action] },
+    }),
+    { "type": "success", "id": 4, "result": {} },
+  )
+  assert_eq(session.event(@protocol.event_action, Json::null()), None)
+  assert_eq(counter.val, 2)
+}
+
+///|
+test "BiDi refuses what the profile has not: unknown events, contexts, methods and non-JSON" {
+  let session = opened()
+  let counter = Ref(0)
+  let error = (text : String) => {
+    guard session.message(text, counter) is Object(o) else {
+      return Json::null()
+    }
+    {
+      "id": o.get("id").unwrap_or(Json::null()),
+      "error": o.get("error").unwrap_or(Json::null()),
+    }
+  }
+  let refusals : Array[(String, Json)] = [
+    ("not json", { "id": Json::null(), "error": "invalid argument" }),
+    (
+      "{\"id\":1,\"method\":\"session.subscribe\",\"params\":{\"events\":[\"log.entryAdded\"]}}",
+      { "id": 1, "error": "invalid argument" },
+    ),
+    (
+      "{\"id\":2,\"method\":\"session.subscribe\",\"params\":{\"events\":[\"moonlight:scene\"],\"contexts\":[]}}",
+      { "id": 2, "error": "invalid argument" },
+    ),
+    (
+      "{\"id\":3,\"method\":\"session.unsubscribe\",\"params\":{\"subscriptions\":[\"sub-9\"]}}",
+      { "id": 3, "error": "invalid argument" },
+    ),
+    (
+      "{\"id\":4,\"method\":\"session.unsubscribe\",\"params\":{\"events\":[\"moonlight:scene.frame\"]}}",
+      { "id": 4, "error": "invalid argument" },
+    ),
+    (
+      "{\"id\":5,\"method\":\"browsingContext.navigate\"}",
+      { "id": 5, "error": "unknown command" },
+    ),
+    ("{\"id\":6}", { "id": 6, "error": "invalid argument" }),
+  ]
+  for refusal in refusals {
+    assert_eq(error(refusal.0), refusal.1, msg=refusal.0)
+  }
+  assert_eq(
+    session.message("{\"id\":7,\"method\":\"session.status\"}", counter),
+    {
+      "type": "success",
+      "id": 7,
+      "result": { "ready": true, "message": "ready" },
+    },
+  )
+  assert_eq(counter.val, 0)
+}
+
+///|
+test "a request's body is JSON or nothing, and its response is the value or the error's" {
+  assert_eq(@webdriver.body(""), Json::null())
+  assert_eq(@webdriver.body("{\"a\":1}"), { "a": 1 })
+  assert_eq(error_of(() => ignore(@webdriver.body("{"))), {
+    "error": "invalid argument",
+    "data": { "reason": "unsupported-feature" },
+  })
+  assert_eq(@webdriver.response(Ok(Json::null())), (200, "{\"value\":null}"))
+  let (status, text) = @webdriver.response(
+    Err(@webdriver.WireError(InvalidSessionId, "no session x", None)),
+  )
+  assert_eq(status, 404)
+  assert_true(text.contains("\"invalid session id\""), msg=text)
+  let (status, text) = @webdriver.response(Err(Failure("boom")))
+  assert_eq(status, 500)
+  assert_true(text.contains("\"unknown error\""), msg=text)
+  assert_eq(
+    @webdriver.logged("GET", "/status", 200, ms=12L, host_ms=1.5),
+    "{\"method\":\"GET\",\"path\":\"/status\",\"status\":200,\"ms\":12,\"host_ms\":1.5}",
+  )
+}
+
+///|
+test "the host's reply is its frame or its fault, and Open names scenario and variant" {
+  let empty = shows([])
+  assert_eq(@webdriver.shot(Ok({ ..empty, png: Some("iVBOR"), })), "iVBOR")
+  assert_eq(error_of(() => ignore(@webdriver.shot(Ok(empty)))), {
+    "error": "unknown error",
+    "data": Json::null(),
+  })
+  assert_eq(
+    error_of(() => ignore(@webdriver.shot(Err({ error: "x", refusal: None, })))),
+    { "error": "unknown error", "data": Json::null() },
+  )
+  assert_eq(@webdriver.answered(Ok(empty)), empty)
+  assert_eq(
+    error_of(() => {
+      ignore(@webdriver.answered(Err({ error: "x", refusal: None, })))
+    }),
+    { "error": "unknown error", "data": Json::null() },
+  )
+}
+
+///|
+test "a session id is its random bytes in hex, and a revision counts builds of other sources" {
+  assert_eq(@webdriver.hex(b"\x00\x0f\xa5\xff"), "000fa5ff")
+  let revision = @webdriver.Revision::new("d1")
+  revision.built("d1")
+  assert_eq(revision.count, 1)
+  revision.built("d2")
+  assert_eq((revision.count, revision.digest), (2, "d2"))
+}
+
+///|
+test "Status and the serving line name the provider, the profile and what the host shows" {
+  guard @webdriver.status("p", mac) is Object(o) else { abort("no status") }
+  assert_eq(o.get("moonlight:provider"), Some(Json::string("p")))
+  assert_eq(o.get("moonlight:runtimes"), Some([@json.to_json(mac)]))
+  assert_eq(
+    @webdriver.serving(
+      "http://127.0.0.1:9",
+      provider="p",
+      host="macOS",
+      catalogs~,
+    ),
+    {
+      "serving": "http://127.0.0.1:9",
+      "provider": "p",
+      "profile": Json::string(@protocol.profile_version),
+      "host": "macOS",
+      "prototypes": ["Tasks", "Notes"],
+    },
+  )
+}

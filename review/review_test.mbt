@@ -16,6 +16,7 @@ fn system() -> @tokens.DesignSystem raise {
       "text.faint": { "light": "#8E8E93", "dark": "#8E8E93" },
       "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
     },
+    "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
     "controls": { "minimum_target": 44 },
   })
 }
@@ -35,13 +36,14 @@ fn text(id : String, label~ : String = "Hello") -> Map[String, Json] {
 }
 
 ///|
-/// A labelled 44 by 44 pt button.
+/// A labelled 44 by 44 pt button, the screen's prominent action.
 fn button(id : String) -> Map[String, Json] {
   {
     "id": Json::string(id),
     "role": "button",
     "label": "Sign in",
     "frame": [16, 700, 44, 44],
+    "prominent": true,
   }
 }
 
@@ -226,7 +228,7 @@ test "localization: text the locale lacks is an error; verbatim or same-reading 
 ///|
 test "text scaling: text the same size at an accessibility size, or cut off, is a warning" {
   let fixed = text("title")
-  let cut = text("caption")
+  let cut = text("caption", label="Cut off")
   cut["truncated"] = true
   let captures = covered("S", "s", [fixed])
   // The accessibility capture keeps 17 pt: it does not scale.
@@ -246,9 +248,14 @@ test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
     [("target_size:S/s#close", "warning")],
   )
   let mac = button("close")
-  mac["frame"] = [0, 0, 24, 24]
+  mac["frame"] = [8, 8, 24, 24]
+  let toolbar : Map[String, Json] = {
+    "id": "toolbar",
+    "role": "toolbar",
+    "frame": [0, 0, 390, 40],
+  }
   assert_eq(
-    found([capture("S", "s", [mac], platform="macOS")]).filter(f => {
+    found([capture("S", "s", [toolbar, mac], platform="macOS")]).filter(f => {
       !f.0.has_prefix("coverage")
     }),
     [],
@@ -283,6 +290,29 @@ test "coverage: a screen in scope without dark, Chinese or a large text size is 
   )
   // Out of scope, an unchanged screen is not held to coverage.
   assert_eq(@review.run(e.captures(), [], system()), [])
+}
+
+///|
+test "coverage: a Mac screen owes no text size, as macOS has no Dynamic Type" {
+  let mac = (appearance : String, locale : String) => {
+    capture(
+      "S",
+      "s",
+      [text("t")],
+      appearance~,
+      locale~,
+      platform="macOS",
+      host="macOS",
+    )
+  }
+  let keys = found([
+    mac("light", "en"),
+    mac("dark", "en"),
+    mac("light", "zh-Hans"),
+  ])
+  assert_eq(keys.filter(k => k.0.has_prefix("coverage")), [])
+  // Its locales and appearances it still owes.
+  assert_eq(found([mac("light", "en")]), [("coverage:S/s", "error")])
 }
 
 ///|
@@ -438,7 +468,7 @@ test "an error blocks and an explanation does not clear it" {
 
 ///|
 test "a warning passes once explained, or is counted corrected when it goes" {
-  let cut = text("caption")
+  let cut = text("caption", label="Cut off")
   cut["truncated"] = true
   let before = evidence("r1", covered("S", "s", [cut]))
   let r = @review.request(before, None, system(), @design.catalog())
@@ -460,12 +490,7 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   // Corrected: the next revision no longer shows it.
   let after = evidence("r2", covered("S", "s", [text("caption")], digest="d2"))
   let r2 = @review.request(after, Some(before), system(), @design.catalog())
-  let record2 = @review.Record::new(
-    r2.digest(),
-    r2.revision(),
-    "reviewer",
-    verdict(r2, []),
-  )
+  let record2 = recorded(r2, prefer(r2, "first", "second"))
   let base = r.findings().map(f => f.finding())
   let o = outcome(r2, Some(record2), base~)
   assert_eq(o.get("status"), Some("pass"))
@@ -632,4 +657,83 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
     Json::object(o)
   })
   assert_eq(evidence("r3", unnamed).captures(), [])
+}
+
+///|
+test "target size: with iOS and macOS declared, a 28 pt control passes on the Mac and is a warning on iPhone" {
+  let system = @tokens.read({
+    "kind": "tide-xcode.design-system",
+    "version": 1,
+    "platforms": ["iOS", "macOS"],
+    "variants": {
+      "locales": ["en"],
+      "appearances": ["light", "dark"],
+      "text_sizes": ["large", "accessibility3"],
+    },
+    "controls": { "minimum_target": 44, "mac_control_size": "regular" },
+  })
+  let control = button("page.next")
+  control["frame"] = [8, 8, 28, 28]
+  let targets = (platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [control], platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system)
+    .map(f => f.finding().key())
+    .filter(k => k.has_prefix("target_size"))
+  }
+  assert_eq(targets("macOS"), [])
+  assert_eq(targets("iOS"), ["target_size:S/s#page.next"])
+}
+
+///|
+test "light/dark: a token naming a system color matches what the platform draws, and the fix names a system color" {
+  let system = @tokens.read({
+    "kind": "tide-xcode.design-system",
+    "version": 1,
+    "platforms": ["iOS", "macOS"],
+    "variants": {
+      "locales": ["en"],
+      "appearances": ["light", "dark"],
+      "text_sizes": ["large", "accessibility3"],
+    },
+    "colors": {
+      "text.primary": { "light": "label", "dark": "label" },
+      "text.secondary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
+      "surface.row": {
+        "light": "secondarySystemGroupedBackground",
+        "dark": "secondarySystemGroupedBackground",
+      },
+    },
+    "controls": { "minimum_target": 44 },
+  })
+  let row = (fg : String, bg : String) => {
+    let e = text("row")
+    e["foreground"] = Json::string(fg)
+    e["background"] = Json::string(bg)
+    e
+  }
+  let off = (element, platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [element], appearance="dark", platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system)
+    .filter(f => f.finding().key().has_prefix("off_token"))
+    .map(f => f.finding())
+  }
+  // iOS dark: label white on the grouped row's #1C1C1E; secondaryLabel,
+  // 235,235,245 at 0.6 over it, is #98989F.
+  assert_eq(off(row("#FFFFFF", "#1C1C1E"), "iOS"), [])
+  assert_eq(off(row("#98989F", "#1C1C1E"), "iOS"), [])
+  // The Mac's dark row is #1E1E1E, its label white at 0.847: #DDDDDD.
+  assert_eq(off(row("#DDDDDD", "#1E1E1E"), "macOS"), [])
+  // Black rows in dark are no token: #000000 is the system's
+  // `systemBackground` there, which the fix names.
+  let found = off(row("#FFFFFF", "#000000"), "iOS")
+  assert_eq(found.map(f => f.key()), ["off_token:S/s#row"])
+  guard ToJson::to_json(found[0]) is Object(o) &&
+    o.get("fix") is Some(String(fix)) else {
+    fail("no fix")
+  }
+  assert_true(fix.contains("`systemBackground`"), msg=fix)
 }

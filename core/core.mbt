@@ -38,6 +38,10 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
   Check(dir~ : String)
+  /// `tide-xcode evidence <dir>`: captures the project's screens in every
+  /// variant its design system requires, on each host its platforms need,
+  /// and writes the evidence `review request` reads.
+  Evidence(dir~ : String)
   /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
   /// scenes, `samples` of each warm measure.
   Measure(dir~ : String, samples~ : Int32)
@@ -159,13 +163,15 @@ pub(all) enum TokensVerb {
 
 ///|
 /// The files a review reads: the evidence of this revision, the evidence
-/// last reviewed, the design system, and the revision the change is at.
+/// last reviewed, the design system, the revision the change is at, and
+/// the owner's critiques.
 #derive(Eq, Debug)
 pub(all) struct Change {
   evidence : String
   base : String?
   system : String
   revision : String
+  critiques : String?
 }
 
 ///|
@@ -456,6 +462,16 @@ pub(all) enum Answer {
   )
   /// `check`'s answer: each check run, in order, all passed.
   Built(steps~ : FixedArray[Ran])
+  /// `evidence`'s answer: where it wrote the evidence, the revision it is
+  /// of, how many captures it holds, the scenarios whose expectations did
+  /// not hold, and each host run.
+  Captured(
+    evidence~ : String,
+    revision~ : String,
+    captures~ : Int32,
+    failing~ : FixedArray[String],
+    steps~ : FixedArray[Ran],
+  )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`
   /// cannot read a `Json` here), and each budget it found not met; blocked
   /// when one is not. Made by `Answer::measured`.
@@ -849,32 +865,23 @@ pub(all) struct ReviewSubject {
 /// (ADR 0019). `outdated_runtime` below the range, fixed by upgrading the
 /// project at `dir`; `outdated_tool` above it, by upgrading tide-xcode.
 pub fn Answer::module_fault(said : String, dir : String) -> Answer? {
-  for line in said.split("\n") {
-    let line = line.trim()
-    guard line.has_prefix("{") else { continue }
-    guard (Some(@json.parse(line)) catch { _ => None }) is Some(Object(o)) &&
-      o.get("fault") is Some(String("module_abi")) &&
-      o.get("library") is Some(Number(library, ..)) &&
-      o.get("host") is Some(Array([Number(lo, ..), Number(hi, ..)])) else {
-      continue
-    }
-    let (library, lo, hi) = (library.to_int(), lo.to_int(), hi.to_int())
-    let speaks = "the project's scenes library speaks module ABI \{library}, and the host this \{binary} built reads \{lo} to \{hi}"
-    return Some(
-      if library < lo {
-        Answer::refuse(
-          OutdatedRuntime,
-          "\{speaks}: its TideScene is older than this \{binary}",
-          "run `\{binary} upgrade \{dir}`, which brings its TideScene current, then run the command again",
-        )
-      } else {
-        Answer::refuse(
-          OutdatedTool,
-          "\{speaks}: a newer \{binary} wrote its TideScene",
-          "upgrade \{binary} (`brew upgrade \{binary}`), then run the command again",
-        )
-      },
-    )
+  guard @hostwire.module_fault(said) is Some({ library, host: [lo, hi], .. }) else {
+    return None
   }
-  None
+  let speaks = "the project's scenes library speaks module ABI \{library}, and the host this \{binary} built reads \{lo} to \{hi}"
+  Some(
+    if library < lo {
+      Answer::refuse(
+        OutdatedRuntime,
+        "\{speaks}: its TideScene is older than this \{binary}",
+        "run `\{binary} upgrade \{dir}`, which brings its TideScene current, then run the command again",
+      )
+    } else {
+      Answer::refuse(
+        OutdatedTool,
+        "\{speaks}: a newer \{binary} wrote its TideScene",
+        "upgrade \{binary} (`brew upgrade \{binary}`), then run the command again",
+      )
+    },
+  )
 }
