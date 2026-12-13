@@ -4,9 +4,11 @@ Accepted 2026-12-13, so that Moonlight ([ADR 0007](https://github.com/sunfmin/mo
 
 ## Decision
 
-The endpoint serves Moonlight profile 1.2 ([moonlight-protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md)), pinned at 5407cc4, which brings 1.1's wheel scrolling with it. Status lists the host's runtime, as the host measured it at launch. The macOS host is `macos/mac` on device. The iOS host's app on a Mac is its idiom's platform on a `mac`, in compatibility mode.
+The endpoint serves Moonlight profile 1.3 ([moonlight-protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md), amended by [its ADR 0007](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0007-compatibility-opt-in.md)), pinned at caf026e, which brings 1.1's wheel scrolling with it.
 
-A session asking `moonlight:target` opens only on a runtime that satisfies it. Otherwise it is refused `target-unavailable`, naming the runtime there is. The owner counts the iOS host on the Mac ([ADR 0017](0017-ios-host.md)), but the profile serves it only once a client may accept compatibility mode for a target, which the profile at 5407cc4 does not. Until then such a session is refused.
+Status lists the host's runtime, as the host measured it at launch. The macOS host is `macos/mac` on device. The iOS host's app on a Mac is its idiom's platform on a `mac`, in compatibility mode, and Status lists it as the other platform the iOS host renders too: iPadOS and iOS, both on a `mac` in compatibility mode.
+
+A session asking `moonlight:target` opens only on a runtime that satisfies it. Otherwise it is refused `target-unavailable`, naming the runtimes there are. The owner counts the iOS host on the Mac ([ADR 0017](0017-ios-host.md)), so a session for `ios/iphone` or `ipados/ipad` opens on it when its client accepts compatibility mode for that target, and is refused, naming that opt-in, when it does not. The session's runtime is then its target's platform on a `mac` in compatibility mode, for its whole life.
 
 ## Observation
 

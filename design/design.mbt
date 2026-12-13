@@ -202,6 +202,7 @@ pub fn Platform::target(self : Platform) -> @protocol.Target {
   {
     platform: @help.Table::code(self),
     device_family: self.device().to_lower(),
+    accept: None,
   }
 }
 
@@ -210,8 +211,9 @@ pub fn Platform::target(self : Platform) -> @protocol.Target {
 /// launch: the system it runs (`iPadOS 27.2`), its idiom (`phone`, `pad`,
 /// `mac`) and whether it is an iOS app on a Mac. The macOS host runs on a
 /// Mac. The iOS host's app runs on the device of its idiom, or on a Mac in
-/// compatibility mode, which profile 1.2 serves for no iPhone or iPad
-/// target, though its captures count for them here (ADR 0017).
+/// compatibility mode, which serves an iPhone or iPad target to a client
+/// that accepts compatibility mode for it (ADR 0018), and whose captures
+/// count for them here (ADR 0017).
 pub fn runtime(
   host : Platform,
   system~ : String,
