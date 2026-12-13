@@ -736,12 +736,14 @@ let runtime_files : Array[(String, String)] = [
       #|            guard let targets, let target = Variant.devices[device]?.target else { return true }
       #|            return targets.contains(target)
       #|        }
+      #|        let drawable = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) }
       #|        // A text size the runtime draws as Large would be a capture no
       #|        // larger than the base one: owed by a runtime where text grows.
-      #|        let unscaled = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) && $0.dynamicTypeSize != .large && !host.textScales }
+      #|        let textScales = listed.runtime?.textScales ?? true
+      #|        let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
-      #|            for variant in catalog.variants where variant.refusal(on: host.platform) == nil && declared(variant.platform) && !unscaled.contains(variant) {
+      #|            for variant in drawable where !unscaled.contains(variant) {
       #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
       #|                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
       #|            }
@@ -1495,9 +1497,6 @@ let runtime_files : Array[(String, String)] = [
       #|    var revision: String { get }
       #|    /// Answers `command`; a refusal is a reply with `error`, never a throw.
       #|    func handle(_ command: HostCommand) -> HostReply
-      #|    /// Whether the runtime that draws draws text larger at a larger text
-      #|    /// size (measured at launch).
-      #|    var textScales: Bool { get }
       #|    /// Reloads whenever a source of the prototype is saved, telling
       #|    /// `changed` what each reload did.
       #|    func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
@@ -1506,8 +1505,6 @@ let runtime_files : Array[(String, String)] = [
       #|extension SceneHost: Hosting {
       #|    public var platform: HostPlatform { Session.host }
       #|    public var catalog: Catalog { module.catalog }
-      #|    /// macOS has no Dynamic Type: a Mac variant keeps `large`.
-      #|    public var textScales: Bool { true }
       #|}
       #|
       #|/// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -1546,7 +1543,6 @@ let runtime_files : Array[(String, String)] = [
       #|    public private(set) var revision: String
       #|    /// The runtime the app reported at its last launch.
       #|    public private(set) var runtime: HostRuntime
-      #|    public var textScales: Bool { runtime.textScales }
       #|    /// The seconds the last build took, the library's and the app's.
       #|    public private(set) var buildSeconds: Double = 0
       #|    private var running: Launched?
@@ -1578,27 +1574,32 @@ let runtime_files : Array[(String, String)] = [
       #|                               arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios))
       #|        revision = try SceneHost.digest(package)
       #|        let directory = scratch.appendingPathComponent("app-0")
-      #|        var launched: Launched?
-      #|        var bundleID = IOSHost.bundleIDs[0]
-      #|        // A device runs the first identifier, ending what ran under it: the
-      #|        // device is one host's at a time.
-      #|        for candidate in device == nil ? IOSHost.bundleIDs : [IOSHost.bundleIDs[0]] where device != nil || !IOSHost.running(candidate) {
-      #|            bundleID = candidate
-      #|            let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
-      #|            buildSeconds = bundle.seconds
+      #|        let (builder, app, signing, revision) = (builder, app, signing, revision)
+      #|        let (launched, bundleID, seconds) = try IOSHost.launch(IOSHost.bundleIDs, on: device, in: directory) {
+      #|            try IOSHost.assemble(builder, app, signing, bundleID: $0, revision: revision, in: directory)
+      #|        }
+      #|        (self.bundleID, buildSeconds) = (bundleID, seconds)
+      #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
+      #|        running = launched
+      #|    }
+      #|
+      #|    /// The app launched under the first of `candidates` no app runs, built
+      #|    /// and signed for it by `assemble`, the first's given as `first` when
+      #|    /// built already; with the identifier and the build's seconds. A device
+      #|    /// runs the first alone, ending what ran under it: it is one host's at
+      #|    /// a time.
+      #|    static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
+      #|                       assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
+      #|        for (index, candidate) in (device == nil ? candidates : [candidates[0]]).enumerated()
+      #|        where device != nil || (index == 0 && first != nil) || !IOSHost.running(candidate) {
+      #|            let bundle = try index == 0 ? first ?? assemble(candidate) : assemble(candidate)
       #|            do {
-      #|                launched = try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory)
-      #|                break
+      #|                return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
       #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
       #|                continue
       #|            }
       #|        }
-      #|        guard let launched else {
-      #|            throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
-      #|        }
-      #|        self.bundleID = bundleID
-      #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
-      #|        running = launched
+      #|        throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
       #|    }
       #|
       #|    /// Whether an app `bundleID` runs on this Mac now.
@@ -1677,24 +1678,13 @@ let runtime_files : Array[(String, String)] = [
       #|        // An app that crashed is listed as running a while after it ended,
       #|        // more than 30 s, while macOS writes its report: then the app is
       #|        // launched under another identifier no app holds.
-      #|        let candidates = device != nil ? [bundleID] : [bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID && !IOSHost.running($0) }
-      #|        var launched: Launched?
-      #|        var current = bundle
-      #|        for (index, candidate) in candidates.enumerated() {
-      #|            do {
-      #|                if index > 0 { current = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory) }
-      #|                launched = try Launched.start(current.app, bundleID: candidate, on: device, in: directory)
-      #|                bundleID = candidate
-      #|                break
-      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-      #|                continue
-      #|            } catch {
-      #|                return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+      #|        let launched: Launched
+      #|        do {
+      #|            (launched, bundleID, _) = try IOSHost.launch([bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID }, first: bundle, on: device, in: directory) {
+      #|                try IOSHost.assemble(self.builder, self.app, self.signing, bundleID: $0, revision: revision, in: directory)
       #|            }
-      #|        }
-      #|        guard let launched else {
-      #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [],
-      #|                                error: "every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
+      #|        } catch {
+      #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
       #|        }
       #|        running = launched
       #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
@@ -5338,4 +5328,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "46116a56062fe623"
+pub let runtime_digest : String = "c897c1cf2b896e93"

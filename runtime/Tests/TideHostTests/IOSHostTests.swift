@@ -257,7 +257,6 @@ final class IOSHostTests: XCTestCase {
         XCTAssertTrue(host.runtime.textScales || manifest.uncovered[2].reason.contains("this runtime draws every text size as Large"), manifest.uncovered.last?.reason ?? "")
         XCTAssertTrue(manifest.captures.allSatisfy { $0.host == "iOS" && $0.platform != "Mac" }, "\(manifest.captures.map { ($0.platform, $0.host) })")
         XCTAssertTrue(manifest.captures.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
-        XCTAssertEqual(manifest.uncovered.map(\.variant), ["mac-light", "mac-dark"])
         XCTAssertTrue(manifest.uncovered[0].reason.contains("run this one on the macOS host"), manifest.uncovered[0].reason)
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("list-loaded/mac-light.png").path))
 

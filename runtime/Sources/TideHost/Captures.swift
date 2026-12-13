@@ -33,12 +33,14 @@ public enum Captures {
             guard let targets, let target = Variant.devices[device]?.target else { return true }
             return targets.contains(target)
         }
+        let drawable = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) }
         // A text size the runtime draws as Large would be a capture no
         // larger than the base one: owed by a runtime where text grows.
-        let unscaled = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) && $0.dynamicTypeSize != .large && !host.textScales }
+        let textScales = listed.runtime?.textScales ?? true
+        let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
         for scenario in catalog.scenarios {
-            for variant in catalog.variants where variant.refusal(on: host.platform) == nil && declared(variant.platform) && !unscaled.contains(variant) {
+            for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
                 captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
             }
