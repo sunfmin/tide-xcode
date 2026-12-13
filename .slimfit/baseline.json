@@ -119,6 +119,15 @@
       "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
       "hash": "a58901c966d2cd5b",
       "reason": "a device's devicectl staging and the launched iOS app's lifecycle: runs only against a real device or the signed iOS host app (IOSHostTests, skipped without the development signing credentials)"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 165,
+      "end": 309,
+      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
+      "hash": "128c6a6c835198a5",
+      "reason": "the iOS host's handle, reload and relaunch run only with the signed iOS host app running (IOSHostTests assert them, skipped without the development signing credentials); no fast test reaches a running app"
     }
   ],
   "measured": {
