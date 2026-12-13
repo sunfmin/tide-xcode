@@ -146,6 +146,98 @@ pub impl @help.Table for Platform with fn help(self) {
 }
 
 ///|
+/// A host: the process that renders one platform's screens natively.
+#derive(Eq, Debug)
+pub(all) enum Host {
+  IOSHost
+  MacHost
+}
+
+///|
+/// The host's name, as a capture's `host` writes it.
+pub fn Host::name(self : Host) -> String {
+  match self {
+    IOSHost => "iOS"
+    MacHost => "macOS"
+  }
+}
+
+///|
+/// The hosts this tide-xcode drives: the macOS host alone. iOS and iPadOS
+/// wait for an iOS host, and nothing stands in for it (ADR 0002).
+pub let hosts : Array[Host] = [MacHost]
+
+///|
+/// The one host that renders `self`'s screens (ADR 0002), as
+/// fixtures/platforms.json holds it for both sides. Nothing else, not a
+/// size, a name, a phase or which host is at hand, moves a platform to
+/// another host.
+pub fn Platform::host(self : Platform) -> Host {
+  match self {
+    IOS | IPadOS => IOSHost
+    MacOS => MacHost
+  }
+}
+
+///|
+/// The device a host's variant names for `self`: `iPhone`, `iPad`, `Mac`.
+pub fn Platform::device(self : Platform) -> String {
+  match self {
+    IOS => "iPhone"
+    IPadOS => "iPad"
+    MacOS => "Mac"
+  }
+}
+
+///|
+/// The platform of the device `name` a host's variant names, if any.
+pub fn Platform::of_device(name : String) -> Platform? {
+  for platform in Platform::all() {
+    if platform.device() == name {
+      return Some(platform)
+    }
+  }
+  None
+}
+
+///|
+/// `word` after its indefinite article, as a platform's names take one.
+pub fn a(word : String) -> String {
+  if word.has_prefix("i") {
+    "an \{word}"
+  } else {
+    "a \{word}"
+  }
+}
+
+///|
+/// Why a capture of `self`'s screens rendered by `host` is no evidence of
+/// them, or "" when it is: only the platform's own host's captures are. One
+/// another host drew, or naming none, is historical, even when its image
+/// is one an owner approved.
+pub fn Platform::provenance(self : Platform, host : String?) -> String {
+  let mine = self.host().name()
+  match host {
+    Some(h) if h == mine => ""
+    Some(h) =>
+      "\{a(self.device())} screen the \{h} host drew, where only \{a(mine)} host renders \{self.name()}: historical, evidence of nothing now"
+    None =>
+      "\{a(self.device())} screen that names no host: without provenance it is historical, evidence of nothing now"
+  }
+}
+
+///|
+/// Why `self`'s screens cannot be rendered here, or "" when they can: the
+/// remedy when its host is not one this tide-xcode drives.
+pub fn Platform::unavailable(self : Platform) -> String {
+  let host = self.host()
+  if hosts.contains(host) {
+    return ""
+  }
+  "\{self.name()} screens are rendered only by \{a(host.name())} host, and this tide-xcode has none yet: the macOS host renders macOS alone, so \{self.device()} coverage stays missing until an \{host.name()} host runs them. Nothing falls back to drawing them on the Mac"
+}
+
+///|
 /// The platform named `name` as Apple writes it (`iOS`) or by its code
 /// (`ios`).
 pub fn Platform::parse(name : String) -> Platform? {

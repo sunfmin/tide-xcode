@@ -163,3 +163,25 @@ test "select narrows by platform, kind, method, group and id" {
     ["AD-075", "AD-082"],
   )
 }
+
+///|
+test "only a platform's own host makes evidence of its screens, and no iOS host is driven yet" {
+  assert_eq(@design.Platform::of_device("iPhone"), Some(IOS))
+  assert_eq(@design.Platform::of_device("watch"), None)
+  assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
+  assert_eq(@design.Platform::provenance(IOS, Some("iOS")), "")
+  assert_eq(
+    @design.Platform::provenance(IOS, Some("macOS")),
+    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+  )
+  assert_eq(
+    @design.Platform::provenance(IPadOS, None),
+    "an iPad screen that names no host: without provenance it is historical, evidence of nothing now",
+  )
+  assert_eq(@design.Platform::unavailable(MacOS), "")
+  assert_true(
+    @design.Platform::unavailable(IPadOS).has_prefix(
+      "iPadOS screens are rendered only by an iOS host, and this tide-xcode has none yet",
+    ),
+  )
+}

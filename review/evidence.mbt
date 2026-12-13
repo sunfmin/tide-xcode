@@ -49,6 +49,8 @@ pub struct Capture {
   screen : String
   state : String
   variant : Variant
+  /// The host that drew it, as the capture names it: its provenance.
+  host : String?
   digest : String
   image : String?
   elements : FixedArray[Element]
@@ -68,11 +70,21 @@ fn Capture::at(self : Capture, element : String) -> String {
 }
 
 ///|
-/// The evidence of one source revision: every capture the host made of it.
+/// The evidence of one source revision: every capture its platform's own
+/// host made of it. A capture another host drew, or naming none, is kept
+/// apart as historical (ADR 0002): no rule, scope or review reads it.
 #derive(Eq, Debug)
 pub struct Evidence {
   revision : String
   captures : FixedArray[Capture]
+  /// Each historical capture's id, and why it is no evidence.
+  historical : FixedArray[(String, String)]
+}
+
+///|
+/// The evidence's historical captures: each id, and why it is no evidence.
+pub fn Evidence::historical(self : Evidence) -> Array[(String, String)] {
+  Array::from_fixed_array(self.historical)
 }
 
 ///|
@@ -149,7 +161,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
 ///|
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "screen", "state", "variant", "digest", "image", "elements",
+    "screen", "state", "variant", "host", "digest", "image", "elements",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -174,6 +186,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       locale: v.string("locale"),
       text_size: v.string("text_size"),
     },
+    host: o.string_or_none("host"),
     digest: o.string("digest"),
     image: o.string_or_none("image"),
     elements: FixedArray::from_array(
@@ -204,9 +217,18 @@ pub fn Evidence::read(
     }
     seen.push(c.id())
   }
+  let historical = captures.filter_map(c => {
+    match c.variant.platform.provenance(c.host) {
+      "" => None
+      why => Some((c.id(), why))
+    }
+  })
   {
     revision: o.string("revision"),
-    captures: FixedArray::from_array(captures),
+    captures: FixedArray::from_array(
+      captures.filter(c => c.variant.platform.provenance(c.host) == ""),
+    ),
+    historical: FixedArray::from_array(historical),
   }
 }
 
@@ -255,6 +277,10 @@ pub impl ToJson for Capture with fn to_json(self) {
       "appearance": Json::string(self.variant.appearance),
       "locale": Json::string(self.variant.locale),
       "text_size": Json::string(self.variant.text_size),
+    },
+    "host": match self.host {
+      Some(h) => Json::string(h)
+      None => Json::null()
     },
     "digest": Json::string(self.digest),
     "image": match self.image {

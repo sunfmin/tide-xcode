@@ -173,11 +173,16 @@ async fn revision_of(dir : String) -> String {
 }
 
 ///|
-/// Writes the captures of `complete-item` in two variants, as `tide-host
-/// captures` writes them, of the sources as they are: the manifest's path.
-async fn capture(dir : String, out : String) -> String {
+/// Writes the captures of `complete-item` in two Mac variants, as the macOS
+/// host's `tide-host captures` writes them, of the sources as they are, and
+/// `uncovered`, the variants it left to an iOS host: the manifest's path.
+async fn capture(
+  dir : String,
+  out : String,
+  uncovered~ : Array[Json] = [],
+) -> String {
   let captures = []
-  for variant in [("iphone-light", b"PNG light"), ("iphone-dark", b"PNG dark")] {
+  for variant in [("mac-light", b"PNG light"), ("mac-dark", b"PNG dark")] {
     let path = "\{out}/complete-item/\{variant.0}.png"
     @fs.mkdir("\{out}/complete-item", recursive=true, allow_existing=true)
     @fs.write_binary(path, variant.1, create_mode=CreateOrTruncate)
@@ -189,13 +194,17 @@ async fn capture(dir : String, out : String) -> String {
           "scenario": "complete-item",
           "screen": "detail",
           "variant": Json::string(variant.0),
+          "platform": "Mac",
+          "host": "macOS",
         } : Json),
     )
   }
   let manifest : Json = {
     "prototype": "Todo",
     "revision": Json::string(revision_of(dir)),
+    "host": "macOS",
     "captures": Json::array(captures),
+    "uncovered": Json::array(uncovered),
     "failing": {},
   }
   @fs.write_text(
@@ -317,14 +326,16 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     },
     { "id": "add-item", "summary": "Add an item.", "scenarios": ["add-item"] },
   ])
+  // A Mac app: the macOS host's captures are all its evidence.
+  redeclare(dir, "platforms", ["macOS"])
   record_flow(dir)
   let captures = capture(dir, "\{root}/captures")
   let v : Verdicts = { root, rows: [], last: Map([]), }
-  v.sign(owner, visual("iphone-light"), {
+  v.sign(owner, visual("mac-light"), {
     "version": 1,
     "digest": Json::string(@approval.sha256_hex(b"PNG light")),
   })
-  v.sign(owner, visual("iphone-dark"), {
+  v.sign(owner, visual("mac-dark"), {
     "version": 2,
     "digest": Json::string(@approval.sha256_hex(b"PNG dark")),
   })
@@ -393,7 +404,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
   )
   // An edited image under an unchanged manifest judges nothing.
   @fs.write_binary(
-    "\{root}/captures-3/complete-item/iphone-dark.png",
+    "\{root}/captures-3/complete-item/mac-dark.png",
     b"edited",
     create_mode=CreateOrTruncate,
   )
@@ -402,4 +413,26 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     fail("an edited image judged")
   }
   assert_true(edited.contains("is not the one its capture names"), msg=edited)
+  // The app targets iOS too: its Mac approvals hold, and the iPhone variant
+  // the macOS host left uncovered keeps the flow closed, with the remedy.
+  redeclare(dir, "platforms", ["iOS", "macOS"])
+  let mixed = capture(dir, "\{root}/captures-4", uncovered=[
+    {
+      "variant": "iphone-light",
+      "platform": "iPhone",
+      "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+    },
+  ])
+  assert_eq(
+    integration(exe, dir, file, mixed).get("complete-item"),
+    Some(
+      (
+        "closed",
+        [
+          "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+        ],
+        0,
+      ),
+    ),
+  )
 }

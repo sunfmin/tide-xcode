@@ -118,7 +118,9 @@ async fn screenshots(dir : String) -> @core.Answer {
   let failing : Array[String] = []
   let mut revision = ""
   for edition in m.editions {
-    let mine = shots.filter(s => s.edition == edition)
+    // Only what the macOS host draws: a display of another platform's is
+    // a readiness gap, never drawn here (ADR 0002).
+    let mine = shots.filter(s => s.edition == edition && s.undrawable() == "")
     if mine.is_empty() {
       continue
     }
@@ -192,6 +194,15 @@ async fn screenshots(dir : String) -> @core.Answer {
         ),
       )
     }
+    if o.get("uncovered") is Some(Array([_, ..])) {
+      raise Stop(
+        @core.Answer::refuse(
+          BuildFailed,
+          "the host refused shots of `\{edition}` as another platform's: \{o.get("uncovered").unwrap().stringify()}",
+          "only the platform's own host draws its screenshots: nothing is taken in their place",
+        ),
+      )
+    }
     if o.get("revision") is Some(String(r)) {
       revision = r
     }
@@ -222,6 +233,10 @@ async fn screenshots(dir : String) -> @core.Answer {
         height: number("height"),
         sha256: match c.get("sha256") {
           Some(String(d)) => d
+          _ => ""
+        },
+        host: match c.get("host") {
+          Some(String(h)) => h
           _ => ""
         },
         approximations: FixedArray::from_array(strings(c.get("approximations"))),

@@ -2,6 +2,7 @@
 // controls a locator or a pointer finds, and what an action or an error
 // tells a client. The effect package serves it (service/webdriver.mbt).
 import {
+  "tide-xcode/design",
   "tide-xcode/protocol",
   "moonbitlang/core/json",
   "moonbitlang/core/encoding/percent",

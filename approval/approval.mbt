@@ -238,8 +238,31 @@ pub(all) struct Shot {
   screen : String
   scenario : String
   variant : String
+  /// The variant's device, as the host names it: `iPhone`, `iPad`, `Mac`.
+  platform : String
+  /// The host that drew it, as its capture names it; none named, none.
+  host : String?
   /// The PNG's SHA-256, hex.
   digest : String
+}
+
+///|
+/// A variant the host did not draw, being another host's, and why.
+#derive(Eq, Debug)
+pub(all) struct Uncovered {
+  variant : String
+  /// The variant's device, as the host names it.
+  platform : String
+  reason : String
+}
+
+///|
+/// What `tide-host captures` wrote of the project now: the captures it drew
+/// and the variants it left to another host.
+#derive(Eq, Debug)
+pub(all) struct Captured {
+  shots : Array[Shot]
+  uncovered : Array[Uncovered]
 }
 
 ///|
@@ -308,8 +331,10 @@ pub(all) struct Facts {
   unpinned : String
   /// The ids of the verdicts whose signature verifies under the pinned key.
   signed : Array[Int32]
+  /// The platforms the project targets, as its manifest names them.
+  targets : Array[@design.Platform]
   /// The captures of the sources as they are, or why there are none.
-  shots : Result[Array[Shot], String]
+  shots : Result[Captured, String]
   /// Each flow of the project's ledger, or why it cannot be read.
   ledger : Map[String, Result[Recorded, String]]
   verdicts : Array[Verdict]
@@ -404,6 +429,31 @@ fn judge(facts : Facts, subject : Subject, now : Now) -> String {
 }
 
 ///|
+/// Why a variant of the device `device` conflicts with the project's
+/// `targets`, or "": its platform must be one the project targets.
+fn conflict(targets : Array[@design.Platform], device : String) -> String {
+  guard @design.Platform::of_device(device) is Some(p) else {
+    return "its platform `\{device}` is none of iPhone, iPad, Mac: no host can be judged its own"
+  }
+  if targets.contains(p) {
+    return ""
+  }
+  "\{@design.a(device)} variant, and the project does not target \{p.name()}: remove the variant from the prototype, or add \{p.name()} to the manifest's platforms"
+}
+
+///|
+/// Why `shot` is no evidence of the project now, or "": a platform the
+/// project targets, drawn by that platform's own host (ADR 0002).
+fn evidence(targets : Array[@design.Platform], shot : Shot) -> String {
+  match conflict(targets, shot.platform) {
+    "" => ()
+    why => return why
+  }
+  guard @design.Platform::of_device(shot.platform) is Some(p) else { return "" }
+  p.provenance(shot.host)
+}
+
+///|
 /// Each core flow's integration, judged by itself: a flow whose evidence is
 /// missing, stale, forged, replayed or insufficient stays closed with the
 /// reason and what the owner is to review, and leaves every other flow as
@@ -429,15 +479,39 @@ pub fn decide(
     }
     match facts.shots {
       Err(why) => reasons.push("its screens cannot be judged: \{why}")
-      Ok(shots) =>
+      Ok({ shots, uncovered, }) => {
+        for target in facts.targets {
+          if !shots.iter().any(s => s.platform == target.device()) &&
+            !uncovered.iter().any(u => u.platform == target.device()) {
+            reasons.push(
+              "the project targets \{target.name()} and no variant of the prototype covers it: declare \{@design.a(target.device())} variant, which \{@design.a(target.host().name())} host renders",
+            )
+          }
+        }
         for scenario in f.scenarios {
           let mine = shots.filter(s => s.scenario == scenario)
-          if mine.is_empty() {
+          if mine.is_empty() && uncovered.is_empty() {
             reasons.push(
               "scenario `\{scenario}` has no capture: run `tide-host captures` on the project",
             )
           }
+          for u in uncovered {
+            let why = match conflict(facts.targets, u.platform) {
+              "" => u.reason
+              why => why
+            }
+            reasons.push(
+              "scenario `\{scenario}` has no capture in variant `\{u.variant}`: \{why}",
+            )
+          }
           for shot in mine {
+            let why = evidence(facts.targets, shot)
+            if why != "" {
+              reasons.push(
+                "\{Visual(screen=shot.screen, scenario=shot.scenario, variant=shot.variant).describe()}: \{why}",
+              )
+              continue
+            }
             check(
               Visual(
                 screen=shot.screen,
@@ -449,6 +523,7 @@ pub fn decide(
             )
           }
         }
+      }
     }
     match facts.ledger.get(f.id) {
       Some(Ok(recorded)) => check(Flow(f.id), Steps(recorded), None)
