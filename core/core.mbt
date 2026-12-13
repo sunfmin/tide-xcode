@@ -41,6 +41,10 @@ pub(all) enum Request {
   /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
   /// scenes, `samples` of each warm measure.
   Measure(dir~ : String, samples~ : Int32)
+  /// `tide-xcode host <dir> <verb> [args…]`: `verb` of the host this
+  /// tide-xcode builds, run on the project at `dir`, `args` passed to it
+  /// as given (docs/adr/0019-host-in-tide-xcode.md).
+  Host(dir~ : String, verb~ : String, args~ : FixedArray[String])
   /// `tide-xcode version <dir>`: the next build, its app version raised as
   /// `bump` says or set `to`; with `replay`, its scenarios replayed before
   /// and after.
@@ -231,6 +235,12 @@ pub(all) enum Refusal {
   /// A module's document (the OpenAPI document, the tracking plan) does not
   /// read.
   ModuleDocument
+  /// The project's scenes library speaks a module ABI older than the host
+  /// reads: its TideScene predates this tide-xcode.
+  OutdatedRuntime
+  /// The project's scenes library speaks a module ABI newer than the host
+  /// reads: a newer tide-xcode last wrote its TideScene.
+  OutdatedTool
 }
 
 ///|
@@ -258,6 +268,8 @@ pub fn Refusal::all() -> Array[Refusal] {
     ListenFailed,
     MissingModule,
     ModuleDocument,
+    OutdatedRuntime,
+    OutdatedTool,
   ]
 }
 
@@ -285,6 +297,8 @@ pub impl @help.Table for Refusal with fn code(self) {
     ListenFailed => "listen_failed"
     MissingModule => "missing_module"
     ModuleDocument => "module_document"
+    OutdatedRuntime => "outdated_runtime"
+    OutdatedTool => "outdated_tool"
   }
 }
 
@@ -333,6 +347,10 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The module needs another the project does not declare: the message names it. Run `add` with that one first."
     ModuleDocument =>
       "A module's document does not read: each fault names the file and where in it (a JSON pointer for the OpenAPI document). Correct it, then run the command again; nothing was written."
+    OutdatedRuntime =>
+      "The project's scenes library speaks a module ABI older than the host this tide-xcode built reads (its TideScene predates it; ADR 0019): run `tide-xcode upgrade <dir>`, which brings TideScene current."
+    OutdatedTool =>
+      "The project's scenes library speaks a module ABI newer than the host this tide-xcode built reads (a newer tide-xcode wrote its TideScene; ADR 0019): upgrade tide-xcode, then run the command again."
   }
 }
 
@@ -474,6 +492,9 @@ pub(all) enum Answer {
   /// `webdriver`'s answer once its stdin closed: where it served and how many
   /// requests it answered.
   Stopped(url~ : String, requests~ : Int32)
+  /// `host`'s answer, once the host it ran ended: its command line and its
+  /// exit code, which the binary exits with.
+  Hosted(argv~ : FixedArray[String], code~ : Int32)
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -540,6 +561,8 @@ pub fn Refusal::exit_code(
     ListenFailed => ExitCode::new(21)
     MissingModule => ExitCode::new(22)
     ModuleDocument => ExitCode::new(23)
+    OutdatedRuntime => ExitCode::new(24)
+    OutdatedTool => ExitCode::new(25)
   }
 }
 
@@ -601,6 +624,14 @@ pub fn Answer::exit_code(
         blocked_exit()
       } else {
         ExitCode::new(0)
+      }
+    Hosted(code~, ..) =>
+      if code > 0 && code <= 125 {
+        ExitCode::new(code)
+      } else if code == 0 {
+        ExitCode::new(0)
+      } else {
+        ExitCode::new(1)
       }
     Upgraded(blocked~, ..)
     | Ready(blocked~, ..)
@@ -686,27 +717,8 @@ pub fn Answer::upgraded(
 }
 
 ///|
-/// `measure`'s answer from each host's measurement, by the host's name:
-/// with one host the report is its own; with several, each host's by its
-/// name, and each budget not met names its host. Blocked when a budget is
-/// not met on one of them.
-pub fn Answer::measured(
-  reports : Array[(String, @hostwire.Measurement)],
-) -> Answer {
-  let several = reports.length() > 1
-  let over = []
-  let by_host : Map[String, Json] = Map([])
-  for r in reports {
-    let (host, measured) = r
-    for miss in measured.over {
-      over.push(if several { "\{host} host: \{miss}" } else { miss })
-    }
-    by_host[host] = ToJson::to_json(measured)
-  }
-  let report = match reports {
-    [(_, only)] => ToJson::to_json(only)
-    _ => Json::object(by_host)
-  }
+/// `measure`'s answer: blocked when a budget is not met.
+pub fn Answer::measured(report : Json, over : Array[String]) -> Answer {
   Measured(
     report=report.stringify(),
     over=FixedArray::from_array(over),
@@ -828,4 +840,32 @@ pub(all) struct ReviewSubject {
   variant : String
   flow : String
   digest : String
+}
+
+///|
+/// The refusal a host's typed fault in `said`, what it printed, asks for,
+/// when it printed one: `{"fault": "module_abi", "library": n, "host": [lo,
+/// hi]}`, a project's library of a module ABI the host does not read
+/// (ADR 0019). `outdated_runtime` below the range, fixed by upgrading the
+/// project at `dir`; `outdated_tool` above it, by upgrading tide-xcode.
+pub fn Answer::module_fault(said : String, dir : String) -> Answer? {
+  guard @hostwire.module_fault(said) is Some({ library, host: [lo, hi], .. }) else {
+    return None
+  }
+  let speaks = "the project's scenes library speaks module ABI \{library}, and the host this \{binary} built reads \{lo} to \{hi}"
+  Some(
+    if library < lo {
+      Answer::refuse(
+        OutdatedRuntime,
+        "\{speaks}: its TideScene is older than this \{binary}",
+        "run `\{binary} upgrade \{dir}`, which brings its TideScene current, then run the command again",
+      )
+    } else {
+      Answer::refuse(
+        OutdatedTool,
+        "\{speaks}: a newer \{binary} wrote its TideScene",
+        "upgrade \{binary} (`brew upgrade \{binary}`), then run the command again",
+      )
+    },
+  )
 }

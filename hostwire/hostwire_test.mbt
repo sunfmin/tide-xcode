@@ -60,6 +60,12 @@ async test "the host's reply, catalog and files read back as the host wrote them
   assert_true(measured.over.length() == 1)
   let _ : @hostwire.ScreenshotsTaken = round_trip("screenshots.json")
   let _ : @hostwire.ScreenshotsPlan = round_trip("screenshots-plan.json")
+  let fault : @hostwire.ModuleFault = round_trip("module-fault.json")
+  assert_eq(
+    @hostwire.module_fault("building\n\{ToJson::to_json(fault).stringify()}\n"),
+    Some(fault),
+  )
+  assert_eq(@hostwire.module_fault("error: x\n{\"error\":\"y\"}"), None)
 }
 
 ///|

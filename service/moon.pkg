@@ -11,6 +11,7 @@ import {
   "tide-xcode/review",
   "tide-xcode/tokens",
   "tide-xcode/endpoint",
+  "tide-xcode/hostbuild",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",

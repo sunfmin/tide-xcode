@@ -8,9 +8,11 @@ The [runtime package](../../runtime/Package.swift) holds TideScene, the macOS ho
 
 The iOS host draws into a `UIViewController` instead, and relaunches its app on each rebuild. A loaded image stays in memory until the host exits.
 
+The library's catalog names the module ABI it speaks, `Catalog.abi`. A host reads the range `Catalog.readable` and answers a library outside it with a typed fault, `{"fault": "module_abi", "library", "host": [lo, hi]}`, which tide-xcode refuses as `outdated_runtime` or `outdated_tool` (ADR 0019). Golden fixtures of the boundary, one directory per ABI under `fixtures/module/`, turn the gate red on a change to a boundary type without a new ABI, and the host's tests read every ABI in its range from them.
+
 Amended 2026-12-13. Between the host and the CLI, [Wire.swift](../../runtime/Sources/TideHost/Wire.swift) declares the commands and replies, and the host's files the records it writes. MoonBit reads them only through the `hostwire` package.
 
-Fixtures bind the two sides, not a generator: a Swift test encodes a sample of each command and output into `fixtures/wire/`, and hostwire decodes each and writes it back unchanged. A field one side lacks turns the gate red. Which library a host loads is said by the module ABI, gated by its own fixtures ([ADR 0019](0019-host-in-tide-xcode.md)), not by the ledger or a version number.
+Fixtures bind the two sides, not a generator: a Swift test encodes a sample of each command and output into `fixtures/wire/`, and hostwire decodes each and writes it back unchanged. A field one side lacks turns the gate red.
 
 ## State
 

@@ -1,0 +1,24 @@
+{
+  "kind": "tide-xcode.listing",
+  "version": 1,
+  "privacy_url": "",
+  "support_url": "",
+  "marketing_url": "",
+  "editions": {
+    "main": {
+      "en": {
+        "name": "MacApp",
+        "subtitle": "",
+        "description": "",
+        "keywords": "",
+        "promotional_text": "",
+        "whats_new": "",
+        "screenshots": [
+          "add-item",
+          "edit-item",
+          "complete-item"
+        ]
+      }
+    }
+  }
+}

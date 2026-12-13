@@ -163,8 +163,12 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(catalog.catalog!.variants.map(\.id), ["mac-light", "mac-dark"])
         XCTAssertEqual(catalog.uncovered!.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
 
-        let manifest = try Captures.write(host, to: out)
+        let build = HostBuild(tool: "tide-xcode/test", digest: "0123456789abcdef")
+        let manifest = try Captures.write(host, to: out, by: build)
         XCTAssertEqual(manifest.host, "macOS")
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: out.appendingPathComponent("manifest.json"))) as! [String: Any]
+        XCTAssertEqual(written["host_build"] as? [String: String], ["tool": "tide-xcode/test", "digest": "0123456789abcdef"])
+        XCTAssertEqual(written["host"] as? String, "macOS")
         XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["mac-light", "mac-dark"])
         XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
         XCTAssertTrue(manifest.uncovered[0].reason.hasPrefix(phone))
@@ -180,6 +184,19 @@ final class HostTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("fixtures/revision")
         let expected = try String(contentsOf: fixture.appendingPathComponent("revision.txt"), encoding: .utf8)
         XCTAssertEqual(try SceneHost.digest(fixture), expected.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// The same sources reached through a link (a mutation tool's tree,
+    /// /tmp for /private/tmp) are the same revision.
+    func testTheRevisionIsTheSameThroughALink() throws {
+        let fixture = HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/revision")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let link = dir.appendingPathComponent("fixtures")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.deletingLastPathComponent())
+        XCTAssertEqual(try SceneHost.digest(link.appendingPathComponent("revision")), try SceneHost.digest(fixture))
     }
 
     func testWhatTheHostCannotDoIsRefusedWithTheFix() {
@@ -264,6 +281,25 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add 2\", bundle: .module)\n")
         todo.restore()
         XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add\", bundle: .module)\n")
+    }
+
+    func testTheMeasurementsFramesLiveInADirectoryOfTheirOwnRemovedWhateverTheEnd() throws {
+        struct Failed: Error {}
+        var seen: [URL] = []
+        let kept = try Measure.withFrames { frames in
+            seen.append(frames)
+            try Data([0x89]).write(to: frames.appendingPathComponent("cold.png"))
+            return frames
+        }
+        XCTAssertThrowsError(try Measure.withFrames { frames -> Void in
+            seen.append(frames)
+            try Data([0x89]).write(to: frames.appendingPathComponent("cold.png"))
+            throw Failed()
+        })
+        XCTAssertEqual(seen.count, 2)
+        XCTAssertNotEqual(seen[0], seen[1])
+        XCTAssertEqual(kept, seen[0])
+        for frames in seen { XCTAssertFalse(FileManager.default.fileExists(atPath: frames.path), frames.path) }
     }
 
     func testMeasurementStatisticsAreNearestRank() {

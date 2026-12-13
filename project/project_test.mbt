@@ -661,6 +661,7 @@ test "a replay record with a field the host does not write is refused" {
 ///|
 test "a replay is read only as the host it was asked of: another's is refused, and one naming none does not read" {
   let record = (host : String) => @hostwire.ReplayRecord::{
+    host_build: None,
     prototype: "Todo",
     revision: "abc",
     host,
@@ -692,7 +693,7 @@ test "every run over a project's scenes is partitioned by the hosts its platform
   assert_eq({ ..m, platforms: [MacOS, IPadOS], }.hosts(), [MacOS, IOS])
   assert_eq({ ..m, platforms: [IPadOS], }.hosts(), [IOS])
   for platform in @design.Platform::all() {
-    let argv = @project.host("/p", m, "replay", on=platform, extra=[
+    let argv = @project.host("/h", {}, "/p", m, "replay", on=platform, extra=[
       "--out", "o",
     ])
     assert_eq(argv[argv.length() - 4:].to_owned(), [

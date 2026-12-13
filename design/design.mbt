@@ -10,12 +10,14 @@ pub(all) enum Kind {
   ReviewRequirement
   /// A restriction of the platform's technology or tools (`技术`).
   TechnicalRestriction
+  /// Taste: what makes a screen good beyond conformance (`品味`).
+  Taste
 }
 
 ///|
 /// Every kind, in the order the manual lists them.
 pub fn Kind::all() -> Array[Kind] {
-  [Recommendation, ReviewRequirement, TechnicalRestriction]
+  [Recommendation, ReviewRequirement, TechnicalRestriction, Taste]
 }
 
 ///|
@@ -25,6 +27,7 @@ fn Kind::word(self : Kind) -> String {
     Recommendation => "指南"
     ReviewRequirement => "审核"
     TechnicalRestriction => "技术"
+    Taste => "品味"
   }
 }
 
@@ -34,6 +37,7 @@ pub impl @help.Table for Kind with fn code(self) {
     Recommendation => "recommendation"
     ReviewRequirement => "review_requirement"
     TechnicalRestriction => "technical_restriction"
+    Taste => "taste"
   }
 }
 
@@ -46,7 +50,140 @@ pub impl @help.Table for Kind with fn help(self) {
       "A requirement of the App Review Guidelines (`审核`): an app that breaks it is expected to be rejected."
     TechnicalRestriction =>
       "A restriction of Apple's frameworks or tools (`技术`): what the platform does or does not support."
+    Taste =>
+      "Taste (`品味`): what makes a screen good beyond conformance, its hierarchy, redundancy, platform idiom, copy, sample content and motion, from Apple's design principles and sessions and the open sources below. A departure is argued in the review, not forbidden."
   }
+}
+
+///|
+/// What a taste entry can be checked from: the candidate review rules are
+/// those checkable from captures.
+#derive(Eq, Debug)
+pub(all) enum Basis {
+  /// The captures and the view tree the host reads (`截图`).
+  Captures
+  /// The project's source (`代码`).
+  Code
+  /// A reviewer's judgement only (`判断`).
+  Judgement
+}
+
+///|
+/// Every basis, in the order the manual lists them.
+pub fn Basis::all() -> Array[Basis] {
+  [Captures, Code, Judgement]
+}
+
+///|
+fn Basis::word(self : Basis) -> String {
+  match self {
+    Captures => "截图"
+    Code => "代码"
+    Judgement => "判断"
+  }
+}
+
+///|
+pub impl @help.Table for Basis with fn code(self) {
+  match self {
+    Captures => "captures"
+    Code => "code"
+    Judgement => "judgement"
+  }
+}
+
+///|
+pub impl @help.Table for Basis with fn help(self) {
+  match self {
+    Captures =>
+      "Checkable from the captures and the view tree the host reads (`截图`): a candidate review rule."
+    Code => "Checkable from the project's source (`代码`)."
+    Judgement => "Judged by a reviewer only (`判断`)."
+  }
+}
+
+///|
+/// A source the catalog paraphrases: its links share `prefix`, and its
+/// licence (an SPDX id, none for Apple's, paraphrased and never quoted) is
+/// the source's, never an entry's. Each with a licence is named in NOTICE
+/// with what was taken.
+#derive(Eq, Debug)
+pub struct Source {
+  code : String
+  prefix : String
+  licence : String?
+  what : String
+}
+
+///|
+/// Every source, in the order the manual lists them; Apple's first.
+pub let sources : Array[Source] = [
+  {
+    code: "apple",
+    prefix: "https://developer.apple.com/",
+    licence: None,
+    what: "Apple's Human Interface Guidelines, App Review Guidelines, documentation and WWDC sessions, paraphrased with links, never quoted",
+  },
+  {
+    code: "impeccable",
+    prefix: "https://github.com/pbakaus/impeccable/",
+    licence: Some("Apache-2.0"),
+    what: "Impeccable's native layer by Paul Bakaus: the iOS and iPadOS rules, the \"ported from a website\" test, the five-dimension native audit",
+  },
+  {
+    code: "mac-design",
+    prefix: "https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/",
+    licence: Some("MIT"),
+    what: "bama's mac-design rules by Dave Ebbelaar: the Mac source, on structure, toolbars, menus, settings and windows",
+  },
+  {
+    code: "apple-design",
+    prefix: "https://github.com/emilkowalski/skills/blob/main/skills/apple-design/",
+    licence: Some("MIT"),
+    what: "Emil Kowalski's apple-design: motion and gestures after WWDC18 Designing Fluid Interfaces, in SwiftUI terms here",
+  },
+  {
+    code: "web-interface-guidelines",
+    prefix: "https://github.com/vercel-labs/web-interface-guidelines/",
+    licence: Some("MIT"),
+    what: "Vercel's Web Interface Guidelines, only the platform-neutral rules on states, errors, recovery, undo and copy",
+  },
+  {
+    code: "frontend-design",
+    prefix: "https://github.com/anthropics/skills/blob/main/skills/frontend-design/",
+    licence: Some("Apache-2.0"),
+    what: "Anthropic's frontend-design skill, only its plan-then-critique process, \"spend boldness in one place\", its copy guidance and its list of generated-design defaults",
+  },
+  {
+    code: "swiftui-design-principles",
+    prefix: "https://github.com/arjitj2/swiftui-design-principles/",
+    licence: Some("MIT"),
+    what: "arjitj2's swiftui-design-principles: one headline without repeated explanation, the spacing scale",
+  },
+  {
+    code: "macos-golden-gate-design",
+    prefix: "https://github.com/gambadio/macos-golden-gate-design/",
+    licence: Some("MIT"),
+    what: "gambadio's macos-golden-gate-design: the window is the container, no cards in it",
+  },
+]
+
+///|
+/// The source whose prefix `url` has, if any.
+fn Source::of_url(url : String) -> Source? {
+  sources
+  .search_by(s => url.has_prefix(s.prefix) && url.length() > s.prefix.length())
+  .map(i => sources[i])
+}
+
+///|
+pub impl @help.Table for Source with fn code(self) {
+  self.code
+}
+
+///|
+pub impl @help.Table for Source with fn help(self) {
+  "\{self.what}; \{self.licence.unwrap_or("paraphrased")}, <\{self.prefix}>."
 }
 
 ///|
@@ -305,7 +442,7 @@ pub fn Platform::provenance(
       "drawn by \{runtime_name(r)}, which no \{self.name()} target accepts"
     (Some(_), _) => return ""
   }
-  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-xcode host <dir> captures --platform \{mine}`)"
 }
 
 ///|
@@ -394,10 +531,14 @@ pub struct Entry {
   since : String?
   kind : Kind
   how : Method
+  /// What a taste entry can be checked from; required of taste.
+  basis : Basis?
   guidance : String
   /// How to gather the evidence (the catalog's `check`).
   evidence : String
   url : String
+  /// The licence of the source `url` belongs to; none for Apple.s.
+  licence : String?
   section : String
 }
 
@@ -450,9 +591,17 @@ pub impl ToJson for Entry with fn to_json(self) {
     "method": Json::string(@help.Table::code(self.how)),
     "guidance": Json::string(self.guidance),
     "evidence": Json::string(self.evidence),
+    "basis": match self.basis {
+      Some(basis) => Json::string(@help.Table::code(basis))
+      None => Json::null()
+    },
     "source": {
       "url": Json::string(self.url),
       "section": Json::string(self.section),
+      "licence": match self.licence {
+        Some(licence) => Json::string(licence)
+        None => Json::null()
+      },
     },
   }
 }
@@ -475,14 +624,10 @@ pub impl ToJson for Problem with fn to_json(self) {
 }
 
 ///|
-/// The prefix every source link has: Apple's developer site, over HTTPS.
-pub let source_prefix : String = "https://developer.apple.com/"
-
-///|
 /// The fields a catalog line may hold.
 let fields : Array[String] = [
   "id", "group", "topic", "platform", "sourceKind", "method", "guidance", "check",
-  "url", "section", "since",
+  "url", "section", "since", "basis",
 ]
 
 ///|
@@ -521,11 +666,10 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     raise @input.BadInput("id `\{id}` is not `AD-` and three or more digits")
   }
   let url = o.string("url")
-  guard url.has_prefix(source_prefix) &&
-    !url.contains(" ") &&
-    url.length() > source_prefix.length() else {
+  guard Source::of_url(url) is Some(source) && !url.contains(" ") else {
+    let under = sources.map(s => s.prefix).join(", ")
     raise @input.BadInput(
-      "\{id}: url `\{url}` is not a page under \{source_prefix}",
+      "\{id}: url `\{url}` is not a page under any of \{under}",
     )
   }
   let platform = o.string("platform")
@@ -537,7 +681,29 @@ fn entry(json : Json) -> Entry raise @input.InputError {
   let word = o.string("sourceKind")
   guard Kind::all().search_by(k => k.word() == word) is Some(k) else {
     raise @input.BadInput(
-      "\{id}: sourceKind `\{word}` is none of 指南, 审核, 技术",
+      "\{id}: sourceKind `\{word}` is none of 指南, 审核, 技术, 品味",
+    )
+  }
+  let kind = Kind::all()[k]
+  guard source.licence is None || kind is Taste else {
+    raise @input.BadInput(
+      "\{id}: only a taste entry (`品味`) cites a source other than Apple's, and `\{url}` is not Apple's",
+    )
+  }
+  let basis = match o.string_or_none("basis") {
+    None => None
+    Some(word) =>
+      match Basis::all().search_by(b => b.word() == word) {
+        Some(b) => Some(Basis::all()[b])
+        None =>
+          raise @input.BadInput(
+            "\{id}: basis `\{word}` is none of 截图, 代码, 判断",
+          )
+      }
+  }
+  guard basis is Some(_) || !(kind is Taste) else {
+    raise @input.BadInput(
+      "\{id}: a taste entry names its basis, one of 截图, 代码, 判断",
     )
   }
   let word = o.string("method")
@@ -554,11 +720,13 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     ipados,
     macos,
     since: o.string_or_none("since"),
-    kind: Kind::all()[k],
+    kind,
     how: Method::all()[m],
+    basis,
     guidance: o.string("guidance"),
     evidence: o.string("check"),
     url,
+    licence: source.licence,
     section: o.string("section"),
   }
 }
@@ -652,6 +820,30 @@ pub fn pages(entries : Array[Entry]) -> Int32 {
     seen.insert(page)
   }
   seen.length()
+}
+
+///|
+/// The taste entries of `entries` as the manual lists them: under a heading
+/// for each set of platforms they hold for, in catalog order, each with
+/// its topic, method, basis, licence and source.
+pub fn taste(entries : Array[Entry]) -> String {
+  let lines : Map[String, Array[String]] = Map([])
+  for e in select(entries, kind=Taste) {
+    let platforms = e.platforms()
+    let heading = if platforms.length() == Platform::all().length() {
+      "Every platform"
+    } else {
+      platforms.join(" and ")
+    }
+    let basis = e.basis.map(b => @help.Table::code(b)).unwrap_or("none")
+    let licence = e.licence.unwrap_or("Apple, paraphrased")
+    let line = "- `\{e.id}` \{e.topic}: method `\{@help.Table::code(e.how)}`, basis `\{basis}`, \{licence}, <\{e.url}>"
+    match lines.get(heading) {
+      Some(l) => l.push(line)
+      None => lines.set(heading, [line])
+    }
+  }
+  lines.iter().map(hl => "### \{hl.0}\n\n" + hl.1.join("\n")).join("\n\n")
 }
 
 ///|

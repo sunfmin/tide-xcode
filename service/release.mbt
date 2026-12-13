@@ -101,7 +101,7 @@ async fn screenshots_taken(dir : String) -> Array[@project.Screenshot] {
 /// the edition's compilation condition, and draws each shot the listing names
 /// into a staging directory. Only once every edition is drawn does it take
 /// the place of the project's screenshots, with their record.
-async fn screenshots(dir : String) -> @core.Answer {
+async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
   let seen = see(dir)
   let m = seen.manifest
   let listing_path = at(dir, @project.listing_path)
@@ -149,8 +149,8 @@ async fn screenshots(dir : String) -> @core.Answer {
       }
       let plan_path = "\{staging}/\{drawn_by}.plan.json"
       put(plan_path, ToJson::to_json(plan).stringify())
-      // The host the project carries (ADR 0012) draws the edition's shots.
-      let argv = @project.host(dir, m, "screenshots", on=host, extra=[
+      // The host this tide-xcode built (ADR 0019) draws the edition's shots.
+      let argv = host_command(tool, dir, m, "screenshots", on=host, extra=[
         "--plan",
         plan_path,
         "--define",
@@ -173,7 +173,7 @@ async fn screenshots(dir : String) -> @core.Answer {
             log,
             failure=(
               "the \{host.name()} host drew nothing for `\{edition}`",
-              "correct what the log names",
+              "correct what the log names, then run it again",
             ),
           ),
         )
@@ -184,23 +184,8 @@ async fn screenshots(dir : String) -> @core.Answer {
       ) catch {
         e => raise Stop(@core.Answer::input(e))
       }
-      if !answer.unknown.is_empty() {
-        raise Stop(
-          @core.Answer::refuse(
-            BadProject,
-            "the listing names \{answer.unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{answer.declared.join(", ")}",
-            "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
-          ),
-        )
-      }
-      if !answer.uncovered.is_empty() {
-        raise Stop(
-          @core.Answer::refuse(
-            BuildFailed,
-            "the host refused shots of `\{edition}` as another platform's: \{ToJson::to_json(answer.uncovered).stringify()}",
-            "only the platform's own host draws its screenshots: nothing is taken in their place",
-          ),
-        )
+      if refusal(answer, edition~, project=m.name) is Some(refused) {
+        raise Stop(refused)
       }
       revision = answer.revision
       for scenario, _ in answer.failing {
@@ -243,6 +228,36 @@ async fn screenshots(dir : String) -> @core.Answer {
     gaps=@project.screenshot_gaps(shots, drawn(dir, shots)),
     steps=ran,
   )
+}
+
+///|
+/// The refusal of the host's screenshots `answer` for `edition` of
+/// `project`, if it is one: a scenario the project does not declare, or a
+/// shot refused as another platform's.
+fn refusal(
+  answer : @hostwire.ScreenshotsTaken,
+  edition~ : String,
+  project~ : String,
+) -> @core.Answer? {
+  if !answer.unknown.is_empty() {
+    return Some(
+      @core.Answer::refuse(
+        BadProject,
+        "the listing names \{answer.unknown.map(n => "`\{n}`").join(", ")}, which `\{project}` declares no scenario of; it declares \{answer.declared.join(", ")}",
+        "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{project}App",
+      ),
+    )
+  }
+  if !answer.uncovered.is_empty() {
+    return Some(
+      @core.Answer::refuse(
+        BuildFailed,
+        "the host refused shots of `\{edition}` as another platform's: \{ToJson::to_json(answer.uncovered).stringify()}",
+        "only the platform's own host draws its screenshots: nothing is taken in their place",
+      ),
+    )
+  }
+  None
 }
 
 ///|

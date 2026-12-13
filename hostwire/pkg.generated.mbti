@@ -11,6 +11,8 @@ import {
 // Values
 pub let command_names : Array[String]
 
+pub fn module_fault(String) -> ModuleFault?
+
 pub fn[T : @json.FromJson + @json.ToJson] read(String, String) -> T raise @input.InputError
 
 pub fn reply(String) -> Reply?
@@ -49,6 +51,7 @@ pub(all) struct Capture {
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct CapturesManifest {
+  host_build : HostBuild?
   prototype : String
   revision : String
   host : String
@@ -132,6 +135,12 @@ pub(all) enum Expectation {
 pub impl @json.FromJson for Expectation
 pub impl @json.ToJson for Expectation
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct HostBuild {
+  tool : String
+  digest : String
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct HostFault {
   error : String
@@ -161,6 +170,7 @@ pub impl @json.ToJson for InputRefusal
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Measurement {
+  host_build : HostBuild?
   platform : String
   runtime : HostRuntime?
   machine : String
@@ -177,6 +187,13 @@ pub(all) struct Measurement {
   met : Map[String, Bool]
   over : Array[String]
   notes : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ModuleFault {
+  fault : String
+  library : Int32
+  host : Array[Int32]
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
@@ -217,6 +234,7 @@ pub(all) struct ReloadReport {
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ReplayRecord {
+  host_build : HostBuild?
   prototype : String
   revision : String
   host : String
@@ -266,6 +284,7 @@ pub(all) struct ScreenshotsPlan {
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ScreenshotsTaken {
+  host_build : HostBuild?
   prototype : String
   revision : String
   unknown : Array[String]

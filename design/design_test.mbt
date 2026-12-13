@@ -4,22 +4,23 @@ let line : String =
   #|{"id":"AD-900","group":"g","topic":"t","platform":"通用","sourceKind":"指南","method":"人工","guidance":"do","check":"look","url":"https://developer.apple.com/design/x","section":"X · y"}
 
 ///|
-test "the built catalog reads whole: 142 entries from 52 pages" {
+test "the built catalog reads whole: 207 entries from 67 pages: the survey and the taste entries" {
   // `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]'
-  // design/apple.jsonl` answered [142,52] on the survey.
+  // design/apple.jsonl` answered [142,52] on the survey, [207,67] with taste.
   let entries = @design.catalog()
   assert_eq(@design.problems(), [])
-  assert_eq(entries.length(), 142)
-  assert_eq(@design.pages(entries), 52)
+  assert_eq(entries.length(), 207)
+  assert_eq(@design.pages(entries), 67)
 }
 
 ///|
 test "recommendations, review requirements and technical restrictions stay apart" {
-  // jq counts by sourceKind: 指南 105, 审核 22, 技术 15.
+  // jq counts by sourceKind: 指南 105, 审核 22, 技术 15, 品味 65.
   let entries = @design.catalog()
   assert_eq(@design.select(entries, kind=Recommendation).length(), 105)
   assert_eq(@design.select(entries, kind=ReviewRequirement).length(), 22)
   assert_eq(@design.select(entries, kind=TechnicalRestriction).length(), 15)
+  assert_eq(@design.select(entries, kind=Taste).length(), 65)
   assert_eq(
     @design.find(entries, "AD-100").map(e => e.kind()),
     Some(ReviewRequirement),
@@ -48,10 +49,12 @@ test "an id keeps its source: pinned entries cite the page and section they did"
   assert_eq(source("AD-001"), {
     "url": "https://developer.apple.com/design/human-interface-guidelines/design-principles",
     "section": "Design principles · Purpose",
+    "licence": Json::null(),
   })
   assert_eq(source("AD-100"), {
     "url": "https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage",
     "section": "App Review Guidelines · 5.1.1(i)",
+    "licence": Json::null(),
   })
 }
 
@@ -67,11 +70,13 @@ test "an entry answers its platforms, release, kind, method, evidence and source
     "since": Json::null(),
     "kind": "recommendation",
     "method": "manual",
+    "basis": Json::null(),
     "guidance": "do",
     "evidence": "look",
     "source": {
       "url": "https://developer.apple.com/design/x",
       "section": "X · y",
+      "licence": Json::null(),
     },
   })
   let (entries, _) = @design.read(
@@ -144,12 +149,12 @@ test "a catalog line that breaks a rule is named by its line and its fault" {
 ///|
 test "select narrows by platform, kind, method, group and id" {
   let entries = @design.catalog()
-  // jq: 129 entries are 通用 or name macOS; 130 通用 or name iOS.
+  // jq: 184 entries are 通用 or name macOS; 172 通用 or name iOS.
   let mac = @design.select(entries, platform=MacOS)
-  assert_eq(mac.length(), 129)
+  assert_eq(mac.length(), 184)
   assert_true(@design.find(mac, "AD-069") is Some(_))
   assert_true(@design.find(mac, "AD-068") is None)
-  assert_eq(@design.select(entries, platform=IOS).length(), 130)
+  assert_eq(@design.select(entries, platform=IOS).length(), 172)
   assert_eq(
     @design.select(entries, platform=MacOS, kind=ReviewRequirement).length(),
     22,
@@ -171,14 +176,70 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("macOS")),
-    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   assert_eq(
     @design.Platform::provenance(IPadOS, None),
-    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   for platform in @design.Platform::all() {
     assert_eq(@design.Platform::unavailable(platform), "")
+  }
+}
+
+///|
+/// A taste line, as apple.jsonl writes one, citing an MIT source.
+let taste_line : String =
+  #|{"id":"AD-950","group":"g","topic":"t","platform":"macOS","sourceKind":"品味","method":"辅助","basis":"截图","guidance":"do","check":"look","url":"https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/design-rules.md","section":"S"}
+
+///|
+test "a taste entry names its basis and its source's licence; only taste cites a source not Apple's" {
+  let (entries, problems) = @design.read(taste_line)
+  assert_eq(problems, [])
+  guard ToJson::to_json(entries[0]) is Object(o) else { fail("not an object") }
+  assert_eq(o.get("kind"), Some("taste"))
+  assert_eq(o.get("basis"), Some("captures"))
+  assert_eq(o.get("platforms"), Some(["macOS"]))
+  guard o.get("source") is Some(Object(source)) else { fail("no source") }
+  assert_eq(source.get("licence"), Some("MIT"))
+  let lines = [
+    taste_line.replace(old=",\"basis\":\"截图\"", new=""),
+    taste_line.replace(old="\"截图\"", new="\"随便\""),
+    taste_line.replace(old="品味", new="指南"),
+    taste_line.replace(old="daveebbelaar/bama", new="someone/else"),
+  ]
+  let (entries, problems) = @design.read(lines.join("\n"))
+  assert_eq(entries.length(), 0)
+  let messages = problems.map(p => {
+    guard ToJson::to_json(p) is Object(o) && o.get("message") is Some(String(m)) else {
+      ""
+    }
+    m
+  })
+  assert_true(messages[0].contains("names its basis"), msg=messages[0])
+  assert_true(messages[1].contains("basis `随便`"), msg=messages[1])
+  assert_true(messages[2].contains("only a taste entry"), msg=messages[2])
+  assert_true(messages[3].contains("is not a page under"), msg=messages[3])
+}
+
+///|
+test "every taste entry of the built catalog has a basis and its licence, Apple's paraphrased" {
+  for e in @design.select(@design.catalog(), kind=Taste) {
+    guard ToJson::to_json(e) is Object(o) &&
+      o.get("source") is Some(Object(source)) &&
+      source.get("url") is Some(String(url)) else {
+      fail("no source")
+    }
+    assert_true(!(o.get("basis") is Some(Null)), msg=e.id())
+    let licence = source.get("licence")
+    if url.has_prefix("https://developer.apple.com/") {
+      assert_eq(licence, Some(Json::null()))
+    } else {
+      assert_true(
+        licence == Some("MIT") || licence == Some("Apache-2.0"),
+        msg=e.id(),
+      )
+    }
   }
 }
 
@@ -226,6 +287,56 @@ test "a runtime is the platform and device family its host measured, an iOS app 
 }
 
 ///|
+test "the catalog names each defect TodoTide's captures showed, on the platforms it holds for" {
+  let entries = @design.catalog()
+  let named = (id : String) => {
+    guard @design.find(entries, id) is Some(e) && e.kind() is Taste else {
+      return []
+    }
+    e.platforms()
+  }
+  // Repeated text; a primary action disabled at rest; developer-speak sample content.
+  assert_eq(named("AD-143"), ["iOS", "iPadOS", "macOS"])
+  assert_eq(named("AD-196"), ["iOS", "iPadOS", "macOS"])
+  assert_eq(named("AD-188"), ["iOS", "iPadOS", "macOS"])
+  // Mismatched backgrounds, on iOS and on the Mac.
+  assert_eq(named("AD-162"), ["iOS", "iPadOS"])
+  assert_eq(named("AD-171"), ["macOS"])
+  // The iOS layout stretched on the Mac; an unbounded text-field width.
+  assert_eq(named("AD-166"), ["macOS"])
+  assert_eq(named("AD-168"), ["macOS"])
+}
+
+///|
+test "the manual lists taste entries by platform, in catalog order" {
+  let (entries, _) = @design.read(
+    [
+      line,
+      taste_line
+      .replace(old="AD-950", new="AD-951")
+      .replace(old="\"macOS\"", new="\"通用\"")
+      .replace(
+        old="https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/design-rules.md",
+        new="https://developer.apple.com/videos/play/wwdc2026/250/",
+      ),
+      taste_line,
+    ].join("\n"),
+  )
+  assert_eq(
+    @design.taste(entries),
+    (
+      #|### Every platform
+      #|
+      #|- `AD-951` t: method `assisted`, basis `captures`, Apple, paraphrased, <https://developer.apple.com/videos/play/wwdc2026/250/>
+      #|
+      #|### macOS
+      #|
+      #|- `AD-950` t: method `assisted`, basis `captures`, MIT, <https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/design-rules.md>
+    ),
+  )
+}
+
+///|
 test "an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform" {
   let iphone = @design.runtime(
     IOS,
@@ -255,7 +366,7 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
   assert_eq(@design.Platform::provenance(IPadOS, Some("iOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("iOS"), runtime=simulator),
-    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   assert_true(
     @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",

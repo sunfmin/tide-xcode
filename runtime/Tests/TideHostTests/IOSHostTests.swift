@@ -23,6 +23,15 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertEqual(Array(Command.ran.dropFirst(before)), [], "nothing built, signed or launched")
     }
 
+    func testTheBuildSecondsAreTheLibrarysPlusTheApps() throws {
+        let library = URL(fileURLWithPath: "/b/libTasksScenes.dylib")
+        let executable = URL(fileURLWithPath: "/b/tide-ios-host")
+        let built = try IOSHost.build(library: { (library, 2.5) }, app: { (executable, 4.0) })
+        XCTAssertEqual(built.library, library)
+        XCTAssertEqual(built.executable, executable)
+        XCTAssertEqual(built.seconds, 6.5)
+    }
+
     func testAProfileLetsTheIdentityRunTheAppOnlyUnexpiredForItsTeamOnAMacItLists() {
         // The plist a profile decodes to, with one certificate.
         let certificate = Data("the identity's certificate".utf8)

@@ -47,6 +47,10 @@
     }
   ],
   "firstBuildSeconds" : 41.5,
+  "host_build" : {
+    "digest" : "3f9a0c1d",
+    "tool" : "tide-xcode/0.1.0"
+  },
   "machine" : "Mac16,10",
   "met" : {
     "png" : true,

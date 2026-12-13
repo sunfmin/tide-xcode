@@ -31,11 +31,12 @@ final class WireFixtureTests: XCTestCase {
     func testEveryOutputHasItsFixture() throws {
         try check("reply.json", Samples.reply)
         try check("catalog.json", Samples.catalog)
-        try check("captures.json", Samples.manifest)
-        try check("replay.json", Samples.replay)
-        try check("measurement.json", Samples.measurement)
-        try check("screenshots.json", Samples.taken)
+        try check("captures.json", Stamped(Samples.manifest, by: Samples.hostBuild))
+        try check("replay.json", Stamped(Samples.replay, by: Samples.hostBuild))
+        try check("measurement.json", Stamped(Samples.measurement, by: Samples.hostBuild))
+        try check("screenshots.json", Stamped(Samples.taken, by: Samples.hostBuild))
         try check("screenshots-plan.json", Samples.plan)
+        try check("module-fault.json", ModuleFault(library: 1, host: 2...3))
     }
 
     /// No fixture is left that no sample writes: a command removed here is
@@ -43,7 +44,7 @@ final class WireFixtureTests: XCTestCase {
     func testNoFixtureIsStale() throws {
         let written = Set(HostCommand.Name.allCases.map { "command-\($0.rawValue).json" } + [
             "reply.json", "catalog.json", "captures.json", "replay.json", "measurement.json",
-            "screenshots.json", "screenshots-plan.json",
+            "screenshots.json", "screenshots-plan.json", "module-fault.json",
         ])
         let found = Set(try FileManager.default.contentsOfDirectory(atPath: Self.directory.path).filter { $0.hasSuffix(".json") })
         XCTAssertEqual(found.subtracting(written).sorted(), [], "fixtures no sample writes")
@@ -72,6 +73,7 @@ final class WireFixtureTests: XCTestCase {
 /// One sample of each, every optional field set, so that every field is in
 /// a fixture.
 enum Samples {
+    static let hostBuild = HostBuild(tool: "tide-xcode/0.1.0", digest: "3f9a0c1d")
     static let variant = Variant("iphone-dark-xxl", platform: "iPhone", width: 393, height: 852, dark: true, textSize: "xxxLarge", locale: "ja_JP")
     static let items = [SemanticItem("add", role: "button", label: "Add"), SemanticItem("task-1", role: "row", label: "Buy milk")]
     static let presentation = Presentation(focus: "title", scroll: "task-1")

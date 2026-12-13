@@ -16,6 +16,7 @@ enum Command {
   Version
   Check
   Measure
+  Host
   Release
   Add
   Guidance
@@ -34,7 +35,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The catalog
     #|
-    #|`tide-xcode` carries a catalog of {const:entries} entries paraphrasing Apple's Human Interface Guidelines, App Review Guidelines and developer documentation, from {const:pages} pages. Each entry has a stable id (`AD-` and three or more digits, never reused for another meaning), its group and topic, the platforms it applies to, the first release when its source names one (`since`, else `null`: recheck the source for each release), its kind, its method, the guidance, how to gather its `evidence`, and its `source`: the page under `https://developer.apple.com/` and its section. Run `tide-xcode guidance` to read entries, filtered.
+    #|`tide-xcode` carries a catalog of {const:entries} entries paraphrasing Apple's Human Interface Guidelines, App Review Guidelines and developer documentation, and taste guidance (below), from {const:pages} pages. Each entry has a stable id (`AD-` and three or more digits, never reused for another meaning), its group and topic, the platforms it applies to, the first release when its source names one (`since`, else `null`: recheck the source for each release), its kind, its method, the guidance, how to gather its `evidence`, and its `source`: the page, under `https://developer.apple.com/` or for a taste entry one of the sources below, its section and its licence. Run `tide-xcode guidance` to read entries, filtered.
     #|
     #|Its kinds keep three things apart:
     #|
@@ -47,6 +48,20 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|The platforms, as `--platform` takes them:
     #|
     #|{table:platform}
+    #|
+    #|## Taste
+    #|
+    #|Conformance is not enough: a screen can pass every rule and still repeat its title three times, grey out its main action, or stretch an iPhone layout across a Mac window. The catalog's taste entries (`--kind taste`) name what makes a screen good, so what tide-xcode builds has taste by default. Each says what it can be checked from, its `basis`:
+    #|
+    #|{table:basis}
+    #|
+    #|Their sources, each other than Apple's named in the repository's NOTICE with its licence and what was taken (`source.licence` of an entry):
+    #|
+    #|{table:source}
+    #|
+    #|A rule for iOS and iPadOS (44 pt targets, Dynamic Type styles) is not a Mac rule (13 pt body, `.controlSize`, toolbar, sidebar and menus): each entry names the platforms it holds for. The taste entries by platform:
+    #|
+    #|{const:taste}
     #|
     #|## The design system
     #|
@@ -103,7 +118,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|## What a project holds
     #|
     #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios", "flows": {"<target>": "<flow>"}}], "modules": ["<module>"]}`. It is the project's: edit it, then run `upgrade`. A core flow's `flows`, which it may leave out, names the trot-cli flow recorded for each target its platforms need (`ios/iphone`, `ipados/ipad`, `macos/mac`), one per target sharing one script; a target it does not name is the flow named by its `id`. `modules` are those `add` wrote (`tide-xcode help modules`). `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
-    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, the native host `tide-host` that loads it (`swift run tide-host serve --package . --product <Name>Scenes`, `--platform iOS` for the iOS host; `measure`, `upgrade --replay` and `release screenshots` run it on each platform's own host), the iOS host's app `tide-ios-host`, which it builds for iOS and signs, one `<Name><Module>Scenes` for each module's flow, the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
+    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, which the native host loads, one `<Name><Module>Scenes` for each module's flow, the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario. The project carries no host: the macOS host and the iOS host are tide-xcode's own, built from the runtime it carries into the user's cache the first time a command needs one (ADR 0019); `tide-xcode host <dir> <verb>` runs one on the project, and `measure`, `upgrade --replay` and `release screenshots` run each platform's own. A project an older tide-xcode wrote carries `Sources/TideHost`, `TideConformance`, `tide-host` and `tide-ios-host`: nothing runs them, and its next `upgrade` removes each one unedited and names each edited one in `no_longer_run`.
     #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
     #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
@@ -151,7 +166,7 @@ let modules_topic : @help.Topic = @help.Topic::new(
     #|
     #|{const:fixtures}
     #|
-    #|`swift test` runs every scenario (`Tests/<Name>AppTests/<Module>Tests.swift`), and the native host loads each module's flow from its own library, `<Name><Module>Scenes`: `swift run --package-path runtime tide-host` with that library. The app runs a module on its fixtures until the owner passes the live implementation where the app takes the dependency; `inspect` answers each module's integration `fixtures`, what it needs and the environment its live implementation reads.
+    #|`swift test` runs every scenario (`Tests/<Name>AppTests/<Module>Tests.swift`), and the native host loads each module's flow from its own library, `<Name><Module>Scenes`: `tide-xcode host <dir> serve --product <Name><Module>Scenes`. The app runs a module on its fixtures until the owner passes the live implementation where the app takes the dependency; `inspect` answers each module's integration `fixtures`, what it needs and the environment its live implementation reads.
     #|
     #|Real credentials and endpoints never enter the project or its fixtures: a live implementation reads them from the process environment or the app's Info.plist (`Configuration.value`), which a build setting fills (`optokens env <project>` locally, CI secrets in a pipeline). No fixture holds one.
     #|
@@ -256,7 +271,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "open" | "closed", "why": ["<reason>"], "environments": ["<capture drawn off a device, its runtime and limitations>"], "review": [<subject>]}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
           #|
-          #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-host captures` wrote for the project's sources as they are, once per host the project's platforms need: an iOS and Mac project passes the iOS host's and the macOS host's. Each is checked by itself; of several, each must name its host and no two the same one. It trusts a verdict only when its statement chains to the one before it on its subject, its passkey assertion was made on Moonlight at `http://localhost` with the owner present and verified, and the key the manifest's `owner_key` pins (the base64 DER public key of the owner's passkey) signed it, checked by `/usr/bin/openssl`. The latest trusted verdict must approve the subject as it is: each capture's PNG digest, and the steps and script of `qa/flows/<flow>/flow.json` in the trot-cli ledger, for the flow the core flow's `flows` names for each target its platforms need. That flow counts only bound to its target (the flow's `target`), with its last replay, `qa/flows/<flow>/replay.json`, `green` on that target and on a runtime of that platform and family: on iPhone and iPad, the iOS host's app on this Mac counts (ADR 0017). A flow bound to no target or another, never replayed, or last replayed otherwise keeps the core flow closed with the remedy. A capture counts only when its platform's own host drew it (ADR 0016): an iPhone or iPad capture the macOS host drew, or naming no host, is historical and approves nothing, even with an approved digest, and its reason names the host to capture it on. Each capture's `runtime`, as the host measured it, is judged too: an iPhone or iPad capture drawn by the iOS host's app on this Mac, in compatibility mode, counts (ADR 0017), and each such capture is listed in the flow's `environments` with the runtime and what it does not show; a simulator, a virtual machine or another platform's runtime is historical. A variant counts as captured when the manifest of its platform's host captured it, so one host's `uncovered` variant is no gap once the other host's manifest is passed. Each variant no manifest captured that one names `uncovered` (naming the host whose manifest is missing), each platform the project targets that no variant covers, and each variant of a platform it does not target keeps the flow closed with the remedy; Mac verdicts on unchanged images hold. A changed image reopens only its variant; a changed route, state, action or expected outcome reopens the flow even when every image is the same; a change elsewhere keeps both. Each reason in `why` names its subject; `review` lists the subjects to ask the owner about: run `moonlight request` for each, and leave the decision to the owner. Nothing here, and no agent, can approve.
+          #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-xcode host <dir> captures` wrote for the project's sources as they are, once per host the project's platforms need: an iOS and Mac project passes the iOS host's and the macOS host's. Each is checked by itself; of several, each must name its host and no two the same one. It trusts a verdict only when its statement chains to the one before it on its subject, its passkey assertion was made on Moonlight at `http://localhost` with the owner present and verified, and the key the manifest's `owner_key` pins (the base64 DER public key of the owner's passkey) signed it, checked by `/usr/bin/openssl`. The latest trusted verdict must approve the subject as it is: each capture's PNG digest, and the steps and script of `qa/flows/<flow>/flow.json` in the trot-cli ledger, for the flow the core flow's `flows` names for each target its platforms need. That flow counts only bound to its target (the flow's `target`), with its last replay, `qa/flows/<flow>/replay.json`, `green` on that target and on a runtime of that platform and family: on iPhone and iPad, the iOS host's app on this Mac counts (ADR 0017). A flow bound to no target or another, never replayed, or last replayed otherwise keeps the core flow closed with the remedy. A capture counts only when its platform's own host drew it (ADR 0016): an iPhone or iPad capture the macOS host drew, or naming no host, is historical and approves nothing, even with an approved digest, and its reason names the host to capture it on. Each capture's `runtime`, as the host measured it, is judged too: an iPhone or iPad capture drawn by the iOS host's app on this Mac, in compatibility mode, counts (ADR 0017), and each such capture is listed in the flow's `environments` with the runtime and what it does not show; a simulator, a virtual machine or another platform's runtime is historical. A variant counts as captured when the manifest of its platform's host captured it, so one host's `uncovered` variant is no gap once the other host's manifest is passed. Each variant no manifest captured that one names `uncovered` (naming the host whose manifest is missing), each platform the project targets that no variant covers, and each variant of a platform it does not target keeps the flow closed with the remedy; Mac verdicts on unchanged images hold. A changed image reopens only its variant; a changed route, state, action or expected outcome reopens the flow even when every image is the same; a change elsewhere keeps both. Each reason in `why` names its subject; `review` lists the subjects to ask the owner about: run `moonlight request` for each, and leave the decision to the owner. Nothing here, and no agent, can approve.
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -266,7 +281,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "captures",
-            help="The manifest.json a host's `tide-host captures` wrote for the project; once per host the project's platforms need.",
+            help="The manifest.json a host's `tide-xcode host <dir> captures` wrote for the project; once per host the project's platforms need.",
             repeatable=true,
           ),
         ],
@@ -278,9 +293,9 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it after editing the manifest or the design system, and after updating tide-xcode. Read the topic [project](help:project) first.
           #|
-          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. A rerun with nothing to do writes nothing.
+          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "no_longer_run": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. `no_longer_run` names each file of a host an older tide-xcode wrote into the project that was edited since, so kept and forgotten: tide-xcode's own host runs in its place (ADR 0019); the unedited ones are retired. A rerun with nothing to do writes nothing.
           #|
-          #|`--replay` rehearses the upgrade against the scenarios: before it writes and after, each host the project's platforms need replays every scenario on its own platform's variants (`swift run tide-host replay --platform <host>`), and `replay` answers `{"scenarios", "changed": [{"scenario", "title", "what": ["<each difference>"]}], "seconds"}`; with several hosts, each difference starts with `on the <host> host: `. A replay record must name the host it was asked of: one of another host, or naming none, is `build_failed` before anything is written; upgrade without `--replay` first. A scenario's semantics are its expectations and what they found, the screens it starts and ends on, the run it reaches and the elements shown; pixels and titles are not. Each changed scenario blocks, `"status": "changed"`, exit {const:blocked}, the upgrade written: `--rollback` undoes it. `replay` is `null` when nothing was written. A replay that fails is `build_failed`, before the upgrade (nothing written) or after it. It takes no `--dry-run`.
+          #|`--replay` rehearses the upgrade against the scenarios: before it writes and after, each host the project's platforms need replays every scenario on its own platform's variants (`tide-xcode host <dir> replay --platform <host>`), and `replay` answers `{"scenarios", "changed": [{"scenario", "title", "what": ["<each difference>"]}], "seconds"}`; with several hosts, each difference starts with `on the <host> host: `. A replay record must name the host it was asked of: one of another host, or naming none, is `build_failed`. A scenario's semantics are its expectations and what they found, the screens it starts and ends on, the run it reaches and the elements shown; pixels and titles are not. Each changed scenario blocks, `"status": "changed"`, exit {const:blocked}, the upgrade written: `--rollback` undoes it. `replay` is `null` when nothing was written. A replay that fails is `build_failed`, before the upgrade (nothing written) or after it. It takes no `--dry-run`.
           #|
           #|`--rollback` answers `{"restored": [<path>], "removed": [<path>], "kept": [<path>]}`, `kept` the files the upgrade created and that were edited since. It refuses with `no_rollback` when there is nothing to undo, and an upgrade that could not write with `write_failed`, once it has put everything back.
         ),
@@ -366,7 +381,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Times the performance budget of ADR 0002 on the project's scenes, on this Mac: run it after a change to the screens, and before a release.
           #|
-          #|The host the project carries (`swift run tide-host measure`) times, on a copy of the project in the user's cache, a new host's cold start, warm switches of screen and of state, PNG export, and a saved edit to the visible frame (it edits the label `"Add"` in `Sources/<Name>App/Screens.swift` and adds a field after the state's `draft`; the project itself is never written). It answers `{"status": "within_budget" | "over_budget", "over": ["<measure>: p95 … ms … over … ms"], "report": {"coldStart", "switchScreen", "switchState", "png", "editToVisible": {"count", "failures", "median", "p95", "min", "max", "samples"}, "edits", "budget", "met", "over", "machine", "os", "notes"}}`, milliseconds, exit {const:blocked} when a budget is not met. It times each host the project's platforms need, apart, on its own platform's variants: the iOS host for iOS and iPadOS, signed for development and run as an iOS app on this Mac, and the macOS host for macOS (ADR 0016). With several hosts, `report` holds each host's by its name (`{"iOS": {…}, "macOS": {…}}`) and each line of `over` starts with its host. Each host's log is `.build/tide/logs/measure-<host>.log`, its report `.build/tide/measure-<host>.json`. A device's budget is not timed here: `release readiness` keeps it pending. A host that fails is `build_failed`, and what `inspect` refuses.
+          #|The host this tide-xcode built (`tide-xcode host <dir> measure`, ADR 0019) times, on a copy of the project in the user's cache, a new host's cold start, warm switches of screen and of state, PNG export, and a saved edit to the visible frame (it edits the label `"Add"` in `Sources/<Name>App/Screens.swift` and adds a field after the state's `draft`; the project itself is never written). It answers `{"status": "within_budget" | "over_budget", "over": ["<measure>: p95 … ms … over … ms"], "report": {"coldStart", "switchScreen", "switchState", "png", "editToVisible": {"count", "failures", "median", "p95", "min", "max", "samples"}, "edits", "budget", "met", "over", "machine", "os", "notes"}}`, milliseconds, exit {const:blocked} when a budget is not met. It times each host the project's platforms need, apart, on its own platform's variants: the iOS host for iOS and iPadOS, signed for development and run as an iOS app on this Mac, and the macOS host for macOS (ADR 0016). With several hosts, `report` holds each host's by its name (`{"iOS": {…}, "macOS": {…}}`) and each line of `over` starts with its host. Each host's log is `.build/tide/logs/measure-<host>.log`, its report `.build/tide/measure-<host>.json`. A device's budget is not timed here: `release readiness` keeps it pending. A host that fails is `build_failed`, and what `inspect` refuses.
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -374,6 +389,25 @@ impl @help.Command for Command with fn help(self) {
             "samples",
             help="How many of each warm measure to time.",
             default="20",
+          ),
+        ],
+      )
+    Host =>
+      @help.CommandHelp::new(
+        "host",
+        group=by_the_agent,
+        text=(
+          #|Runs one verb of the native host on the project, as `measure`, `upgrade --replay` and `release screenshots` run it: for a verb they do not run themselves (`serve`, `export`, `captures`), or to see a run whole.
+          #|
+          #|The host is this tide-xcode's own, never the project's: the first command that needs it builds it from the runtime this binary carries, into `~/Library/Caches/tide-xcode/runtime/<digest>/`, in the debug configuration, and one build is kept there (ADR 0019). Every record the host writes names it in `host_build`, `{"tool": "tide-xcode/<version>", "digest": "<runtime digest>"}`. It loads the project's scenes library, `<Name>Scenes`, on the host of the project's first platform; pass `--platform iOS` or `--platform macOS` after the verb for another.
+          #|
+          #|Every argument after the verb is the host's own, passed to it as given; `tide-xcode host <dir> help` prints the host's verbs and flags. The host reads this process's stdin and writes its stdout and stderr; once it ends, `host` answers `{"host": ["<its command line>"], "exit": <its exit code>}` and exits with that code. A host that does not build is `build_failed`, naming its log.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::positional(
+            "verb",
+            help="The host's verb (`serve`, `export`, `captures`, `screenshots`, `replay`, `measure`), then its own arguments.",
           ),
         ],
       )
@@ -405,7 +439,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers the design catalog's entries matching every filter given, offline: run it before designing a screen, and to read what a finding cites.
           #|
-          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 142, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…"}}]}`; with no filter, every entry. `kind`, `method` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
+          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 207, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "basis": null, "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…", "licence": null}}]}`; with no filter, every entry. A taste entry names its `basis` and, when its source is not Apple's, the source's `licence`. `kind`, `method`, `basis` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
         ),
         args=[
           @help.Arg::option(
@@ -542,9 +576,8 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "tide-host",
-            help="The `tide-host` program to start (`swift build --package-path runtime` builds it).",
+            help="The `tide-host` program to start; by default the one this tide-xcode builds from the runtime it carries, in the user's cache (ADR 0019). Give one for runtime development (`swift build --package-path runtime` builds it).",
             value_name="PATH",
-            default="tide-host",
             env="TIDE_XCODE_TIDE_HOST",
           ),
           @help.Arg::option(
@@ -615,6 +648,7 @@ fn manual() -> @help.Help[Command] {
       Version,
       Check,
       Measure,
+      Host,
       Release,
       Guidance,
       Tokens,
@@ -658,6 +692,9 @@ fn manual() -> @help.Help[Command] {
   .table("kind", @design.Kind::all())
   .table("method", @design.Method::all())
   .table("platform", @design.Platform::all())
+  .table("basis", @design.Basis::all())
+  .table("source", @design.sources)
+  .constant("taste", @design.taste(catalog))
   .table("severity", @design.Severity::all())
   .table("token_rule", @tokens.Rule::all())
   .table("review_rule", @review.Rule::all())
@@ -710,6 +747,20 @@ async fn main {
   if argv == ["--version"] {
     @output.markdown("\{@core.binary} \{version}")
     return
+  }
+  // `host`'s arguments after its verb are the host's own: passed on as
+  // given, never read here.
+  if argv is ["host", dir, verb, _, ..] &&
+    !argv.contains("--help") &&
+    !argv.contains("-h") &&
+    !dir.has_prefix("-") &&
+    !verb.has_prefix("-") {
+    return finish(
+      @service.handle(
+        Host(dir~, verb~, args=FixedArray::from_array(argv[3:].to_owned())),
+        provider="\{@core.binary}/\{version}",
+      ),
+    )
   }
   let manual = manual()
   match manual.parse(argv, env=@env.get_env_vars()) {
@@ -801,6 +852,11 @@ fn request(
         Some(dir) => Ok(Measure(dir~, samples~))
       }
     }
+    Host =>
+      match (some("dir"), some("verb")) {
+        (Some(dir), Some(verb)) => Ok(Host(dir~, verb~, args=[]))
+        _ => Err("`host` takes the project's directory and the host's verb")
+      }
     Release =>
       match (some("verb"), some("dir")) {
         (Some(verb), Some(dir)) =>

@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/hostbuild"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn cache_root() -> String
+
+pub async fn ensure(tool~ : String, root? : String) -> Host
+
+pub let runtime_digest : String
+
+// Errors
+pub suberror BuildFailed {
+  BuildFailed(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Build {
+  tool : String
+  digest : String
+}
+
+pub(all) struct Host {
+  exe : String
+  build : Build
+}
+
+// Type aliases
+
+// Traits

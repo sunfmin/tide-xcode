@@ -268,7 +268,7 @@ pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
 }
 
 ///|
-/// What `tide-host captures` wrote of the project now: the captures it drew
+/// What `tide-xcode host <dir> captures` wrote of the project now: the captures it drew
 /// and the variants it left to another host.
 #derive(Eq, Debug)
 pub(all) struct Captured {
@@ -278,7 +278,7 @@ pub(all) struct Captured {
 }
 
 ///|
-/// What each host's `tide-host captures` wrote of the project now, as one,
+/// What each host's `tide-xcode host <dir> captures` wrote of the project now, as one,
 /// for a project targeting `targets`: each manifest is its path, the host
 /// it names (none when it names none) and what it holds. A variant one
 /// manifest leaves uncovered is no gap when the manifest of its platform's
@@ -295,7 +295,7 @@ pub fn combine(
     match host {
       None if manifests.length() > 1 =>
         return Err(
-          "\{path} names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
+          "\{path} names no host: of several manifests, each must be one host's, as `tide-xcode host <dir> captures` writes it",
         )
       None => ()
       Some(h) if seen.contains(h) => {
@@ -427,7 +427,7 @@ pub fn recorded(
 /// The host's source revision of a package: the first six bytes of the
 /// SHA-256 over each file's path from the package's root (`/Package.swift`
 /// first, then every `/Sources/**.swift` in order of path) followed by its
-/// bytes, as `tide-host captures` stamps its manifest.
+/// bytes, as `tide-xcode host <dir> captures` stamps its manifest.
 pub fn revision(manifest : Bytes, sources : Array[(String, Bytes)]) -> String {
   let sorted = sources.copy()
   sorted.sort_by((a, b) => String::lexical_compare(a.0, b.0))
@@ -642,7 +642,7 @@ pub fn decide(
           let mine = shots.filter(s => s.scenario == scenario)
           if mine.is_empty() && uncovered.is_empty() {
             reasons.push(
-              "scenario `\{scenario}` has no capture: run `tide-host captures` on the project",
+              "scenario `\{scenario}` has no capture: run `tide-xcode host <dir> captures` on the project",
             )
           }
           for u in uncovered {

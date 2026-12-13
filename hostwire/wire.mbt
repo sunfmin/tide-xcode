@@ -293,10 +293,21 @@ pub(all) struct Reply {
 }
 
 ///|
+/// The host that made a record (`HostBuild`): the tide-xcode that built it
+/// and the digest of the runtime it built it from.
+#derive(Eq, Debug, ToJson, FromJson)
+pub(all) struct HostBuild {
+  tool : String
+  digest : String
+}
+
+///|
 /// What `tide-host captures` writes as `manifest.json`
 /// (`Captures.Manifest`).
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct CapturesManifest {
+  /// The host that wrote it (`Stamped`, ADR 0019).
+  host_build : HostBuild?
   prototype : String
   revision : String
   /// The host that drew every capture.
@@ -324,6 +335,8 @@ pub(all) struct ReplayScenario {
 /// What `tide-host replay` writes (`Replay.Record`).
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct ReplayRecord {
+  /// The host that wrote it (`Stamped`, ADR 0019).
+  host_build : HostBuild?
   prototype : String
   revision : String
   /// The host that replayed it.
@@ -361,6 +374,8 @@ pub(all) struct Edit {
 /// 0002 timed on one host, and `over`, each measure not met.
 #derive(Eq, Debug, ToJson(fields(first_build_seconds(rename="firstBuildSeconds"), cold_start(rename="coldStart"), switch_screen(rename="switchScreen"), switch_state(rename="switchState"), edit_to_visible(rename="editToVisible"))), FromJson(fields(first_build_seconds(rename="firstBuildSeconds"), cold_start(rename="coldStart"), switch_screen(rename="switchScreen"), switch_state(rename="switchState"), edit_to_visible(rename="editToVisible"))))
 pub(all) struct Measurement {
+  /// The host that wrote it (`Stamped`, ADR 0019).
+  host_build : HostBuild?
   platform : String
   runtime : HostRuntime?
   machine : String
@@ -410,6 +425,8 @@ pub(all) struct Refused {
 /// captures, in the plan's order, or the scenarios it does not declare.
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct ScreenshotsTaken {
+  /// The host that wrote it (`Stamped`, ADR 0019).
+  host_build : HostBuild?
   prototype : String
   revision : String
   /// The scenarios the plan names that the prototype does not declare.
@@ -485,4 +502,31 @@ pub fn Reply::fault(self : Reply) -> Result[Reply, HostFault] {
     Some(error) => Err({ error, refusal: self.refusal, })
     None => Ok(self)
   }
+}
+
+///|
+/// What a host prints in place of an error when a project's library speaks
+/// a module ABI it does not read (`ModuleFault`, ADR 0019): `fault` is
+/// `module_abi`, `host` the lowest and highest ABI it reads.
+#derive(Eq, Debug, ToJson, FromJson)
+pub(all) struct ModuleFault {
+  fault : String
+  library : Int32
+  host : Array[Int32]
+}
+
+///|
+/// The module fault a host printed in `said`, its log, if it printed one.
+pub fn module_fault(said : String) -> ModuleFault? {
+  for line in said.split("\n") {
+    let line = line.trim()
+    guard line.has_prefix("{") else { continue }
+    let fault : ModuleFault? = Some(read(line.to_owned(), "the host's fault")) catch {
+      _ => None
+    }
+    if fault is Some(f) && f.fault == "module_abi" && f.host.length() == 2 {
+      return Some(f)
+    }
+  }
+  None
 }

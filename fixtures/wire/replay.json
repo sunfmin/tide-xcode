@@ -1,5 +1,9 @@
 {
   "host" : "iOS",
+  "host_build" : {
+    "digest" : "3f9a0c1d",
+    "tool" : "tide-xcode/0.1.0"
+  },
   "prototype" : "Tasks",
   "revision" : "r1",
   "scenarios" : [

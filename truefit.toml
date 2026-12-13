@@ -100,13 +100,13 @@ check = ["test HostTests/testAReloadKeepsEverySessionsRunWhenTheStateStillReads"
 [[promise]]
 name = "no-desktop-input-or-capture"
 says = "The host captures only its own windows and synthesizes no input events."
-source = "docs/adr/0007-native-host.md:15"
+source = "docs/adr/0007-native-host.md:17"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
 
 [[promise]]
 name = "no-listener-no-simulator"
 says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
-source = "docs/adr/0007-native-host.md:15"
+source = "docs/adr/0007-native-host.md:17"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
 
 [[promise]]
@@ -197,19 +197,33 @@ check = [
 
 [[promise]]
 name = "budget-on-generated-app"
-says = "`measure` times ADR 0002's budget with the project's host on a copy of the project, and blocks when a measure's p95 is over its target."
+says = "`measure` times ADR 0002's budget with tide-xcode's host on a copy of the project, and blocks when a measure's p95 is over its target."
 source = "docs/adr/0012-replay-and-budget.md:15"
 check = ["test measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget"]
 
 [[promise]]
-name = "project-carries-host"
-says = "The template links the runtime's `TideHost`, `TideConformance` and `tide-host` beside `TideScene`, so every project runs `swift run tide-host` on its own scenes library, offline, with no checkout of tide-xcode."
+name = "host-in-tide-xcode"
+says = "Every host verb runs the host tide-xcode builds from the runtime its binary carries, in the user's cache, on the project's scenes library, offline, with no checkout of tide-xcode."
 source = "docs/adr/0012-replay-and-budget.md:7"
-check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
+check = [
+    "test a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back",
+    "test ensure builds a digest once, stamps it, and removes every other digest",
+]
+
+[[promise]]
+name = "module-abi-fixtures"
+says = "Golden fixtures of the boundary, one directory per ABI under `fixtures/module/`, turn the gate red on a change to a boundary type without a new ABI, and the host's tests read every ABI in its range from them."
+source = "docs/adr/0007-native-host.md:11"
+check = [
+    "test BoundaryTests/testTheBoundaryEncodesAsItsABIsFixtures",
+    "test ModuleABITests/testTheHostReadsEveryFixtureOfEachABIItReads",
+    "test ModuleABITests/testALibraryOfAnotherABIIsRefusedWithATypedFault",
+    "test a host's module_abi fault is outdated_runtime below its range, outdated_tool above it",
+]
 
 [[promise]]
 name = "replay-before-and-after"
-says = "`upgrade --replay` and `version --replay` replay every scenario through the project's host before writing and again after."
+says = "`upgrade --replay` and `version --replay` replay every scenario through its own platform's host before writing and again after."
 source = "docs/adr/0012-replay-and-budget.md:11"
 check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
 
@@ -484,7 +498,7 @@ check = ["test the endpoint offers a variant of a platform whose host is driven 
 [[promise]]
 name = "mac-host-draws-macos-alone"
 says = "This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy."
-source = "docs/adr/0007-native-host.md:19"
+source = "docs/adr/0007-native-host.md:21"
 check = ["test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut"]
 
 [[promise]]
