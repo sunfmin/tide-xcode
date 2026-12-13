@@ -150,6 +150,14 @@ final class Canvas {
         window.layoutIfNeeded()
     }
 
+    /// One turn of the run loop, waiting a few milliseconds for work queued
+    /// on it (a binding's update, a field's text reaching its element),
+    /// then the frame laid out.
+    func turn() {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
+        window.layoutIfNeeded()
+    }
+
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole

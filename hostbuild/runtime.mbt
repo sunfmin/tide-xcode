@@ -447,12 +447,17 @@ let runtime_files : Array[(String, String)] = [
       #|    /// A turn of the run loop lets SwiftUI apply the change and run its
       #|    /// onAppear and onChange (focus, scroll); then the frame is laid out
       #|    /// and drawn.
-      #|    private func settle() {
+      #|    private func settle(waiting: TimeInterval = 0) {
       #|        let frame = window.contentView?.superview ?? window.contentView!
-      #|        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+      #|        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
       #|        frame.layoutSubtreeIfNeeded()
       #|        frame.display()
       #|    }
+      #|
+      #|    /// One turn of the run loop, waiting a few milliseconds for work queued
+      #|    /// on it (a binding's update, a field's text reaching its element),
+      #|    /// then the frame laid out and drawn.
+      #|    func turn() { settle(waiting: 0.005) }
       #|
       #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
       #|        let frame = window.contentView?.superview ?? window.contentView!
@@ -1672,8 +1677,9 @@ let runtime_files : Array[(String, String)] = [
       #|        return HostReply(session: session.summary)
       #|    }
       #|
-      #|    /// Gives `session` the input `command` names; answers the controls after
-      #|    /// it, what it changed and the actions the run took.
+      #|    /// Gives `session` the input `command` names; answers the controls once
+      #|    /// the window has settled after it, what it changed and the actions the
+      #|    /// run took.
       #|    private func input(_ command: HostCommand, _ session: Session, _ module: LoadedModule) throws -> HostReply {
       #|        let before = session.controls()
       #|        let index = command.index ?? 0
@@ -1688,7 +1694,7 @@ let runtime_files : Array[(String, String)] = [
       #|        default:
       #|            try session.wheel(x: try need(command.x, "x"), y: try need(command.y, "y"), dx: command.dx ?? 0, dy: command.dy ?? 0, module: module)
       #|        }
-      #|        let after = session.controls()
+      #|        let after = session.settledControls()
       #|        var reply = HostReply(session: session.summary)
       #|        reply.controls = after
       #|        reply.observe(session)
@@ -3344,6 +3350,23 @@ let runtime_files : Array[(String, String)] = [
       #|        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
       #|    }
       #|
+      #|    /// The controls once the window has settled: read after each turn of
+      #|    /// the run loop until two readings in a row agree with the one before
+      #|    /// them, for at most a second. An input answers these, so what it
+      #|    /// changed is in its reply and an inspection after it reads the same.
+      #|    func settledControls() -> [Control] {
+      #|        var last = controls()
+      #|        var agreeing = 0
+      #|        let deadline = Date().addingTimeInterval(1)
+      #|        while agreeing < 2, Date() < deadline {
+      #|            canvas.turn()
+      #|            let now = controls()
+      #|            agreeing = now == last ? agreeing + 1 : 0
+      #|            last = now
+      #|        }
+      #|        return last
+      #|    }
+      #|
       #|    /// Each drawn control with the element it was read from: a control
       #|    /// that shows nothing of itself, its frame missing the scene or, inside
       #|    /// a scroll container, the part of the container shown, is `offscreen`;
@@ -3917,6 +3940,14 @@ let runtime_files : Array[(String, String)] = [
       #|        while transitioning(container), Date() < deadline {
       #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
       #|        }
+      #|        window.layoutIfNeeded()
+      #|    }
+      #|
+      #|    /// One turn of the run loop, waiting a few milliseconds for work queued
+      #|    /// on it (a binding's update, a field's text reaching its element),
+      #|    /// then the frame laid out.
+      #|    func turn() {
+      #|        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
       #|        window.layoutIfNeeded()
       #|    }
       #|
@@ -5961,4 +5992,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "9c0d2249b9b5e9e2"
+pub let runtime_digest : String = "efd4d20fb5748cd1"
