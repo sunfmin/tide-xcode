@@ -413,27 +413,20 @@ async fn measure(dir : String, samples : Int32) -> @core.Answer {
       "--samples",
       samples.to_string(),
     ])
-    let (report, missed) = read(out, "the measurement", json => {
+    let prefix = if hosts.length() > 1 { "\{host.name()} host: " } else { "" }
+    reports[host.name()] = read(out, "the measurement", json => {
       guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
         raise @input.InputError::BadInput(
           "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
         )
       }
-      (
-        json,
-        missed.filter_map(line => if line is String(s) { Some(s) } else { None }),
-      )
+      for line in missed {
+        if line is String(s) {
+          over.push(prefix + s)
+        }
+      }
+      json
     })
-    reports[host.name()] = report
-    for line in missed {
-      over.push(
-        if hosts.length() > 1 {
-          "\{host.name()} host: \{line}"
-        } else {
-          line
-        },
-      )
-    }
   }
   @core.Answer::measured(
     if hosts.length() == 1 {
