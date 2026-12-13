@@ -393,7 +393,16 @@ pub impl ToJson for Answer with fn to_json(self) {
     Asked(request) => ToJson::to_json(request)
     Recorded(record) => ToJson::to_json(record)
     Checked(outcome, ..) => ToJson::to_json(outcome)
-    Upgraded(dry_run~, steps~, checks~, app_version~, build~, replay~, blocked~) =>
+    Upgraded(
+      dry_run~,
+      steps~,
+      checks~,
+      app_version~,
+      build~,
+      replay~,
+      untranslated~,
+      blocked~,
+    ) =>
       {
         "status": Json::string(
           if !conflicts(steps).is_empty() {
@@ -411,12 +420,20 @@ pub impl ToJson for Answer with fn to_json(self) {
         "files": ToJson::to_json(steps),
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),
+        "untranslated": ToJson::to_json(untranslated),
         "replay": optional_json(replay),
         "no_longer_run": ToJson::to_json(
           @project.no_longer_run(Array::from_fixed_array(steps)),
         ),
       }
-    Inspected(manifest~, skeleton~, steps~, checks~, integration~) =>
+    Inspected(
+      manifest~,
+      skeleton~,
+      steps~,
+      checks~,
+      untranslated~,
+      integration~,
+    ) =>
       {
         "project": ToJson::to_json(manifest),
         "skeleton": {
@@ -426,6 +443,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "status": Json::string(project_status(steps)),
         "files": ToJson::to_json(steps),
         "conflicts": ToJson::to_json(conflicts(steps)),
+        "untranslated": ToJson::to_json(untranslated),
         "core_flows": Json::array(
           Array::from_fixed_array(manifest.core_flows).map(f => {
             guard ToJson::to_json(f) is Object(o) else { Json::null() }

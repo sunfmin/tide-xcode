@@ -16,6 +16,10 @@ pub(all) enum Ownership {
   /// The project's from the moment it is written: written when missing,
   /// never rewritten.
   Seed
+  /// The project's, as a seed is; this build's text is the project's own
+  /// with what the manifest declares and it lacks added (a locale), every
+  /// edit kept: written when that adds something.
+  Merged
 }
 
 ///|
@@ -54,6 +58,27 @@ pub fn seed_design_system(m : Manifest) -> String {
 }
 
 ///|
+/// The project's design system `text` with each of the manifest's locales
+/// its `variants.locales` lacks appended, everything else as it is: `text`
+/// itself when it lacks none or does not read.
+fn merged_design_system(m : Manifest, text : String) -> String {
+  guard parsed(text) is Some(Object(o)) &&
+    o.get("variants") is Some(Object(v)) &&
+    v.get("locales") is Some(Array(had)) else {
+    return text
+  }
+  let missing = m.locales
+    .iter()
+    .filter(l => !had.contains(Json::string(l)))
+    .collect()
+  if missing.is_empty() {
+    return text
+  }
+  v["locales"] = Json::array(had + missing.map(l => Json::string(l)))
+  Json::object(o).stringify(indent=2) + "\n"
+}
+
+///|
 /// Each string's localizations in the template's string catalog `o`.
 fn localizations(o : Map[String, Json]) -> Array[Map[String, Json]] {
   guard o.get("strings") is Some(Object(strings)) else { return [] }
@@ -69,17 +94,149 @@ fn localizations(o : Map[String, Json]) -> Array[Map[String, Json]] {
 }
 
 ///|
-/// The template's string catalog, holding only the manifest's locales.
-fn string_catalog(m : Manifest, text : String) -> String {
-  guard parsed(text) is Some(Object(o)) else { return text }
-  for ls in localizations(o) {
-    for locale in ls.keys().collect() {
-      if !m.locales.contains(locale) {
-        ls.remove(locale)
+/// The paths of the project's own files this build merges what the
+/// manifest declares into: the design system and the string catalog.
+pub fn merged_paths(m : Manifest) -> Array[String] {
+  [design_system_path, strings_path(m.name)]
+}
+
+///|
+/// The string catalog's path in the project named `name`.
+fn strings_path(name : String) -> String {
+  "Sources/\{name}App/Localizable.xcstrings"
+}
+
+///|
+/// The state a String Catalog gives a string written for a translator to
+/// replace: what `untranslated` counts.
+let needs_review : String = "needs_review"
+
+///|
+/// The string catalog of `m`: the project's `own`, or the template's
+/// holding only the manifest's locales. Each string that is to be
+/// translated and lacks one of the manifest's locales gets it: the
+/// template's words when it has them, else its English, marked
+/// `needs_review`. `own` itself when it lacks nothing or does not read, so
+/// every edit is kept.
+fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
+  let words = match parsed(text) {
+    Some(Object(o)) => o
+    _ => Map([])
+  }
+  let base = match own {
+    Some(own) => own
+    None => text
+  }
+  guard parsed(base) is Some(Object(o)) else { return base }
+  if own is None {
+    for ls in localizations(o) {
+      for locale in ls.keys().collect() {
+        if !m.locales.contains(locale) {
+          ls.remove(locale)
+        }
       }
     }
   }
+  let source = match o.get("sourceLanguage") {
+    Some(String(l)) => l
+    _ => "en"
+  }
+  let mut added = false
+  if o.get("strings") is Some(Object(strings)) {
+    for key, entry in strings {
+      guard entry is Object(e) && !(e.get("shouldTranslate") is Some(False)) else {
+        continue
+      }
+      let ls = match e.get("localizations") {
+        Some(Object(ls)) => ls
+        _ => {
+          let ls = Map([])
+          e["localizations"] = Json::object(ls)
+          ls
+        }
+      }
+      for locale in m.locales {
+        if locale == source || ls.contains(locale) {
+          continue
+        }
+        ls[locale] = template_words(words, key, locale).unwrap_or({
+          "stringUnit": { "state": needs_review, "value": key },
+        })
+        added = true
+      }
+    }
+  }
+  if own is Some(own) && !added {
+    return own
+  }
   Json::object(o).stringify(indent=2) + "\n"
+}
+
+///|
+/// The template catalog `words`' localization of `key` in `locale`, if it
+/// has one.
+fn template_words(
+  words : Map[String, Json],
+  key : String,
+  locale : String,
+) -> Json? {
+  guard words.get("strings") is Some(Object(strings)) &&
+    strings.get(key) is Some(Object(e)) &&
+    e.get("localizations") is Some(Object(ls)) else {
+    return None
+  }
+  ls.get(locale)
+}
+
+///|
+/// How many strings of a project's string catalog are still to be
+/// translated in one locale: missing there, or not `translated`.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Untranslated {
+  locale : String
+  strings : Int32
+}
+
+///|
+/// Each of the manifest's locales, but the catalog's source language, in
+/// which `files` (as this build writes them) leave strings of the string
+/// catalog to translate; none when every string is translated.
+pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
+  guard files.iter().find_first(f => f.path == strings_path(m.name)) is Some(f) &&
+    parsed(f.content) is Some(Object(o)) &&
+    o.get("strings") is Some(Object(strings)) else {
+    return []
+  }
+  let source = match o.get("sourceLanguage") {
+    Some(String(l)) => l
+    _ => "en"
+  }
+  let found = []
+  for locale in m.locales {
+    if locale == source {
+      continue
+    }
+    let mut n = 0
+    for _, entry in strings {
+      guard entry is Object(e) && !(e.get("shouldTranslate") is Some(False)) else {
+        continue
+      }
+      // A string with plural or device variations keeps its states in
+      // them: it counts as translated once the locale has it.
+      let translated = e.get("localizations") is Some(Object(ls)) &&
+        ls.get(locale) is Some(Object(l)) &&
+        !(l.get("stringUnit") is Some(Object(u)) &&
+        u.get("state") is Some(String(state)) &&
+        state != "translated")
+      if !translated {
+        n += 1
+      }
+    }
+    if n > 0 {
+      found.push({ locale, strings: n, })
+    }
+  }
+  found
 }
 
 ///|
@@ -312,18 +469,19 @@ let module_seeds : Array[String] = ["StoreKit/Products.storekit"]
 /// design system, which DesignTokens.swift and its test are written from;
 /// `docs` holds
 /// the project's text of each of `documents()` it has, the rest read from
-/// the template. A document a declared module needs and that does not read
-/// is refused, each fault naming where.
+/// the template; `own` the project's text of each file this build merges
+/// into (`merged_paths`), by path. A document a declared module needs and
+/// that does not read is refused, each fault naming where.
 pub fn files(
   m : Manifest,
   system : @tokens.DesignSystem,
   docs~ : Map[String, String] = Map([]),
+  own~ : Map[String, String] = Map([]),
 ) -> Array[File] raise DocumentError {
   let found : Array[File] = []
   let faults = []
   let tokens_path = "Sources/\{template_name}App/DesignTokens.swift"
   let tokens_test_path = "Tests/\{template_name}AppTests/DesignTokensTests.swift"
-  let catalog_path = "Sources/\{template_name}App/Localizable.xcstrings"
   for entry in template_files {
     let (path, text) = entry
     if module_of(path) is Some(owner) && !m.modules.contains(owner) {
@@ -345,12 +503,16 @@ pub fn files(
       path == "design/plan.md" {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
-      found.push({ path, content: seed_design_system(m), ownership: Seed, })
-    } else if path == catalog_path {
+      let content = match own.get(path) {
+        Some(had) => merged_design_system(m, had)
+        None => seed_design_system(m)
+      }
+      found.push({ path, content, ownership: Merged, })
+    } else if path == strings_path(template_name) {
       found.push({
         path: named,
-        content: string_catalog(m, text),
-        ownership: Seed,
+        content: string_catalog(m, text, own=own.get(named)),
+        ownership: Merged,
       })
     } else if path == tokens_path {
       found.push({ path: named, content: system.swift(), ownership: Owned, })
