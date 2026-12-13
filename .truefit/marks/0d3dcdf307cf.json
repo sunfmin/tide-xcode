@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Host and library share no Swift type ([ADR 0007](0007-native-host.md)). 25 commits touch TideHost, 7 TideScene (`git log --oneline -- runtime/Sources/<dir> | wc -l`). Carried, a host fix reached a project only by `upgrade` and staled its captures, as the revision hashes every `Sources/**.swift`. The CLI met an older host it guessed at from a missing field, and `upgrade --replay` swapped hosts between its replays.",
+  "source": "docs/adr/0018-host-in-tide-xcode.md:11"
+}
