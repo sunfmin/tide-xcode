@@ -142,9 +142,9 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: other))
     }
 
-    /// tide-xcode#41: `captures` draws the variants it is given in place of
-    /// the catalog's, those of this host's platform alone, naming the rest
-    /// uncovered.
+    /// `captures --variants`: the variants given are drawn in place of the
+    /// catalog's, those of this host's platform alone, the rest named
+    /// uncovered (tide-xcode's `evidence` gives the design system's).
     func testCapturesDrawTheVariantsGivenInPlaceOfTheCatalogs() throws {
         let given = [
             Variant("mac-dark-zh-Hans", platform: "Mac", width: 1440, height: 900, dark: true, locale: "zh-Hans"),
