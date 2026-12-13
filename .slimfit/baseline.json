@@ -182,6 +182,15 @@
       "function": "$s14TideStarterApp18LivePurchaseClientVACycfC",
       "hash": "fce1ce9ef9ea10b1",
       "reason": "the live StoreKit client: Product.products and purchase run only against the App Store or a StoreKit configuration in a signed app; the fixture client stands in at the seam the tests assert"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Account/Account.swift",
+      "start": 71,
+      "end": 120,
+      "function": "$s14TideStarterApp17LiveAccountClientV5chinaAcA10ChinaLogin_p_tcfC",
+      "hash": "949c5443e8187be5",
+      "reason": "the live account client: Sign in with Apple and the linked China login run only in a signed app against Apple's and the provider's services; the fixture client stands in at the seam the tests assert"
     }
   ],
   "measured": {
