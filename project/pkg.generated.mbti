@@ -34,6 +34,12 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
+pub fn evidence(String, Array[@json.Json], Array[EvidenceVariant]) -> @json.Json raise @input.InputError
+
+pub let evidence_dir : String
+
+pub fn evidence_variants(Manifest, @tokens.DesignSystem) -> Array[EvidenceVariant]
+
 pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
 
 pub let fixtures : Array[String]
@@ -181,6 +187,16 @@ pub struct Element {
   role : String
   label : String
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EvidenceVariant {
+  display : Display
+  appearance : String
+  locale : String
+  text_size : String
+}
+pub fn EvidenceVariant::id(Self) -> String
+pub fn EvidenceVariant::to_host(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) struct File {

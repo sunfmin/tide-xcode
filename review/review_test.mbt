@@ -286,6 +286,29 @@ test "coverage: a screen in scope without dark, Chinese or a large text size is 
 }
 
 ///|
+test "coverage: a Mac screen owes no text size, as macOS has no Dynamic Type" {
+  let mac = (appearance : String, locale : String) => {
+    capture(
+      "S",
+      "s",
+      [text("t")],
+      appearance~,
+      locale~,
+      platform="macOS",
+      host="macOS",
+    )
+  }
+  let keys = found([
+    mac("light", "en"),
+    mac("dark", "en"),
+    mac("light", "zh-Hans"),
+  ])
+  assert_eq(keys.filter(k => k.0.has_prefix("coverage")), [])
+  // Its locales and appearances it still owes.
+  assert_eq(found([mac("light", "en")]), [("coverage:S/s", "error")])
+}
+
+///|
 test "scope: only captures added or changed since the base are reviewed" {
   let base = evidence(
     "r1",

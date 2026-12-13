@@ -696,6 +696,9 @@ let runtime_files : Array[(String, String)] = [
       #|/// review and hand-off: `<out>/<scenario>/<variant>.png`, and
       #|/// `<out>/manifest.json` binding each to its screen, state, variant, host,
       #|/// digest and source revision, and naming the variants left to another host, and the host build that drew them.
+      #|/// The variants are the catalog's, or those given in its place (tide-xcode's
+      #|/// `evidence` gives the design system's), each drawn as a store screenshot's
+      #|/// session is: the whole window the variant's size.
       #|public enum Captures {
       #|    public struct Manifest: Codable {
       #|        public var prototype: String
@@ -713,18 +716,23 @@ let runtime_files : Array[(String, String)] = [
       #|    /// answers alike: each in a session of its own, opened finished,
       #|    /// captured and closed.
       #|    @MainActor
-      #|    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil) throws -> Manifest {
+      #|    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil) throws -> Manifest {
       #|        let catalog = host.catalog
-      #|        let listed = host.handle(HostCommand(.catalog))
+      #|        let uncovered: [Uncovered]
+      #|        if let given {
+      #|            uncovered = given.compactMap { v in v.refusal(on: host.platform).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+      #|        } else {
+      #|            uncovered = host.handle(HostCommand(.catalog)).uncovered ?? []
+      #|        }
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
-      #|            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+      #|            for variant in given ?? catalog.variants where variant.refusal(on: host.platform) == nil {
       #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-      #|                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
+      #|                captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
       #|            }
       #|        }
       #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-      #|                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
+      #|                                uncovered: uncovered, failing: failing(catalog))
       #|        try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
       #|    }
@@ -4744,7 +4752,7 @@ let runtime_files : Array[(String, String)] = [
       #|/// prints JSON on stdout; `serve` one reply per command line.
       #|let usage = """
       #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
-      #|           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+      #|           [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
       #|           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
@@ -4754,7 +4762,9 @@ let runtime_files : Array[(String, String)] = [
       #|                host draws to --out (default ./captures), with manifest.json
       #|                binding each to its evidence and its host and naming in
       #|                `uncovered` each variant only the other host draws, none
-      #|                drawn here
+      #|                drawn here; with --variants <file> (a JSON array of
+      #|                Variant), in those variants in place of the catalog's, each
+      #|                drawn whole as a store screenshot is
       #|      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
       #|                scenario, variant, scale and path), opaque, and prints what
       #|                it took, to the file --out when given; a scenario the
@@ -4805,6 +4815,7 @@ let runtime_files : Array[(String, String)] = [
       #|    var out: URL?
       #|    var samples = 20
       #|    var plan: URL?
+      #|    var variants: URL?
       #|    var arguments: [String] = []
       #|    var platform = HostPlatform.macOS
       #|    var device: Device?
@@ -4821,6 +4832,7 @@ let runtime_files : Array[(String, String)] = [
       #|            case "--product": product = value
       #|            case "--out": out = URL(fileURLWithPath: value)
       #|            case "--plan": plan = URL(fileURLWithPath: value)
+      #|            case "--variants": variants = URL(fileURLWithPath: value)
       #|            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
       #|            case "--scratch-path": self.arguments += ["--scratch-path", value]
       #|            case "--platform":
@@ -4900,7 +4912,8 @@ let runtime_files : Array[(String, String)] = [
       #|            emit(try loaded().module.catalog)
       #|        case "captures":
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-      #|            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild)
+      #|            let given = try options.variants.map { try JSONDecoder().decode([Variant].self, from: Data(contentsOf: $0)) }
+      #|            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given), by: options.hostBuild)
       #|        case "screenshots":
       #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
       #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
@@ -5033,4 +5046,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "26815f3dad3f49d4"
+pub let runtime_digest : String = "0cb5c4cb9da4fddb"

@@ -712,3 +712,65 @@ test "a change replayed on two hosts names the host of each difference; on one, 
     msg=two[0].what.join("; "),
   )
 }
+
+///|
+test "evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales" {
+  let ids = @project.evidence_variants(manifest(), system()).map(v => v.id())
+  // The template's system: light and dark, English and Chinese, `large`
+  // and `accessibility3`.
+  assert_eq(ids.length(), 8 + 8 + 4)
+  assert_true(ids.contains("iphone-6.3-dark-zh-Hans-accessibility3"))
+  assert_true(ids.contains("ipad-13-light-en-large"))
+  assert_true(ids.contains("mac-dark-zh-Hans-large"))
+  assert_false(ids.contains("mac-light-en-accessibility3"))
+  let mac = @project.Manifest::{ ..manifest(), platforms: [MacOS], }
+  assert_eq(@project.evidence_variants(mac, system()).length(), 4)
+}
+
+///|
+test "evidence: the hosts' captures manifests read as the evidence `review request` reads" {
+  let variants = @project.evidence_variants(manifest(), system())
+  let host_capture = (variant : String, host : String) => {
+    let c : Json = {
+      "screen": "list",
+      "scenario": "list-loaded",
+      "variant": Json::string(variant),
+      "platform": "iPhone",
+      "host": Json::string(host),
+      "sha256": "ab12",
+      "path": "/tmp/x.png",
+      "semantics": [
+        { "id": "add", "role": "button", "label": "Add" },
+        { "id": "title", "role": "title", "label": "Items" },
+        { "id": "row-1", "role": "row", "label": "Milk" },
+        { "id": "draft", "role": "field", "label": "" },
+      ],
+    }
+    c
+  }
+  let ios : Json = {
+    "revision": "r1",
+    "host": "iOS",
+    "captures": [host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS")],
+  }
+  let mac : Json = {
+    "revision": "r1",
+    "host": "macOS",
+    "captures": [host_capture("mac-light-en-large", "macOS")],
+  }
+  let json = @project.evidence("r1", [ios, mac], variants)
+  let e = @review.Evidence::read(json, "the evidence")
+  assert_eq(e.revision(), "r1")
+  assert_eq(e.historical(), [])
+  assert_eq(e.captures().map(c => c.id()), [
+    "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,1440x900,light,en,large",
+  ])
+  let unknown : Json = { "captures": [host_capture("iphone-light", "iOS")] }
+  let refused = try {
+    @project.evidence("r1", [unknown], variants) |> ignore
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(refused)
+}

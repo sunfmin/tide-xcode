@@ -120,6 +120,7 @@ pub(all) enum Platform {
 pub fn Platform::accepts(Self, @protocol.Runtime) -> Bool
 pub fn Platform::all() -> Array[Self]
 pub fn Platform::device(Self) -> String
+pub fn Platform::dynamic_type(Self) -> Bool
 pub fn Platform::host(Self) -> Self
 pub fn Platform::name(Self) -> String
 pub fn Platform::of_device(String) -> Self?

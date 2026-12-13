@@ -46,11 +46,12 @@ async fn answer(
         findings=FixedArray::from_array(
           @design.problems().map(p => {
             let line = ToJson::to_json(p).stringify()
-            {
+            @core.Finding::{
               finding: "the built-in design catalog does not read: \{line}",
               fix: "correct design/apple.jsonl and build again",
             }
-          }),
+          }) +
+          reviewer_findings(),
         ),
       )
     Guidance(platform~, kind~, how~, group~, topic~, ids~) => {
@@ -92,6 +93,7 @@ async fn answer(
       )
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~) => check(dir)
+    Evidence(dir~) => evidence(dir, tool=provider)
     Measure(dir~, samples~) => measure(dir, samples, tool=provider)
     Host(dir~, verb~, args~) =>
       hosted(dir, verb, Array::from_fixed_array(args), tool=provider)

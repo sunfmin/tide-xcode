@@ -6,6 +6,9 @@ import TideScene
 /// review and hand-off: `<out>/<scenario>/<variant>.png`, and
 /// `<out>/manifest.json` binding each to its screen, state, variant, host,
 /// digest and source revision, and naming the variants left to another host, and the host build that drew them.
+/// The variants are the catalog's, or those given in its place (tide-xcode's
+/// `evidence` gives the design system's), each drawn as a store screenshot's
+/// session is: the whole window the variant's size.
 public enum Captures {
     public struct Manifest: Codable {
         public var prototype: String
@@ -23,18 +26,23 @@ public enum Captures {
     /// answers alike: each in a session of its own, opened finished,
     /// captured and closed.
     @MainActor
-    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil) throws -> Manifest {
+    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil) throws -> Manifest {
         let catalog = host.catalog
-        let listed = host.handle(HostCommand(.catalog))
+        let uncovered: [Uncovered]
+        if let given {
+            uncovered = given.compactMap { v in v.refusal(on: host.platform).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+        } else {
+            uncovered = host.handle(HostCommand(.catalog)).uncovered ?? []
+        }
         var captures: [Capture] = []
         for scenario in catalog.scenarios {
-            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+            for variant in given ?? catalog.variants where variant.refusal(on: host.platform) == nil {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
+                captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
+                                uncovered: uncovered, failing: failing(catalog))
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
