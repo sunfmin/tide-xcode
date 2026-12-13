@@ -21,6 +21,7 @@ test "every request reads back from its JSON" {
     Review(Run(request="-")),
     Review(Check(change, record=Some("r.json"), explanations=None)),
     Check(dir="Todo"),
+    Release(verb=Rehearse, dir="Todo"),
     Version(dir="Todo", bump=Some(Minor), to=None, dry_run=true),
     Version(dir="Todo", bump=None, to=Some("2.0"), dry_run=false),
   ]

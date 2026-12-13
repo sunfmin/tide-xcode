@@ -15,7 +15,7 @@ let template_name : String = "TideStarter"
 /// The fields a manifest holds, besides `kind` and `version`.
 let manifest_fields : Array[String] = [
   "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version",
-  "build", "core_flows",
+  "build", "core_flows", "team",
 ]
 
 ///|
@@ -42,6 +42,9 @@ pub(all) struct Manifest {
   app_version : String
   build : Int32
   core_flows : FixedArray[Flow]
+  /// The owner's Apple Developer Team ID the targets sign with; none until
+  /// the owner names it.
+  team : String?
 }
 
 ///|
@@ -77,6 +80,7 @@ pub fn Manifest::new(
     app_version: "1.0.0",
     build: 1,
     core_flows: starter_flows(),
+    team: None,
   }
 }
 
@@ -91,7 +95,7 @@ pub impl ToJson for Flow with fn to_json(self) {
 
 ///|
 pub impl ToJson for Manifest with fn to_json(self) {
-  {
+  let json : Json = {
     "kind": Json::string(manifest_kind),
     "version": Json::number(1),
     "name": Json::string(self.name),
@@ -104,6 +108,9 @@ pub impl ToJson for Manifest with fn to_json(self) {
     "build": Json::number(self.build.to_double()),
     "core_flows": ToJson::to_json(self.core_flows),
   }
+  guard json is Object(o) && self.team is Some(team) else { return json }
+  o["team"] = Json::string(team)
+  json
 }
 
 ///|
@@ -156,6 +163,7 @@ pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
         }
       }),
     ),
+    team: o.string_or_none("team"),
   }
 }
 
@@ -294,6 +302,13 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
   if !app_version(self.app_version) {
     found.push(
       "the app version `\{self.app_version}` is not one to three integers joined by `.`, such as `1.2.3`",
+    )
+  }
+  if self.team is Some(team) &&
+    !(team.length() == 10 &&
+    team.iter().all(c => (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) {
+    found.push(
+      "the team `\{team}` is no Team ID: ten upper-case letters and digits, as the account's Membership details give it",
     )
   }
   if self.build < 1 {

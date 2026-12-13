@@ -44,6 +44,8 @@ pub(all) enum Answer {
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran])
+  Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
+  Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], locales~ : FixedArray[String], blocked~ : Bool)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
@@ -51,12 +53,27 @@ pub fn Answer::checked(@review.Outcome) -> Self
 pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
+pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
+pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String]) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
 pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Archive {
+  target : String
+  platform : String
+  archive : String
+  seconds : Double
+  sends : String
+  bundle_id : String
+  app_version : String
+  build : String
+  kilobytes : Int32
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Change {
@@ -125,12 +142,23 @@ pub(all) enum Refusal {
   WriteFailed
   NoRollback
   BuildFailed
+  OwnerOnly
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
 pub impl @json.FromJson for Refusal
 pub impl @json.ToJson for Refusal
 pub impl @help.Table for Refusal
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ReleaseVerb {
+  Readiness
+  Rehearse
+  Submit
+  Publish
+}
+pub fn ReleaseVerb::all() -> Array[Self]
+pub impl @help.Table for ReleaseVerb
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
@@ -143,6 +171,7 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String)
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  Release(verb~ : ReleaseVerb, dir~ : String)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request

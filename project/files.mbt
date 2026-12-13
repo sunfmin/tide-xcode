@@ -159,7 +159,11 @@ fn target_yaml(m : Manifest, t : Target, accent~ : Bool) -> String {
     "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$(inherited) EDITION_\{t.edition.to_upper()}\"",
     "        CODE_SIGN_STYLE: Automatic",
     "        ENABLE_PREVIEWS: YES",
+    "        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO",
   ]
+  if m.team is Some(team) {
+    lines.push("        DEVELOPMENT_TEAM: \{team}")
+  }
   if accent {
     lines.push("        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon")
     lines.push(
@@ -245,6 +249,7 @@ pub fn files(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
   })
   found.push({ path: ".gitignore", content: gitignore, ownership: Owned, })
   found.append(assets(m, system))
+  found.append(delivery_seeds(m))
   found.sort_by((a, b) => a.path.compare(b.path))
   found
 }

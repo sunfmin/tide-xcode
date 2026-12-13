@@ -81,18 +81,28 @@ async fn check(dir : String) -> @core.Answer {
   for i, argv in @project.checks(dir, seen.manifest) {
     let log = "\{logs}/\{i + 1}-\{argv[0]}.log"
     let (seconds, code) = step(argv, log)
-    let command = argv.join(" ")
     if code != 0 {
-      let said = existing(log).unwrap_or("")
-      raise Stop(
-        @core.Answer::refuse(
-          BuildFailed,
-          "`\{command}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
-          "read the log, correct what it names, then run `\{@core.binary} check \{dir}` again",
-        ),
-      )
+      raise Stop(failed(dir, argv, code, seconds, log))
     }
-    ran.push({ command, seconds, log, })
+    ran.push({ command: argv.join(" "), seconds, log, })
   }
   Built(steps=FixedArray::from_array(ran))
+}
+
+///|
+/// The refusal of `argv`, a step that exited `code` after `seconds`: its
+/// last error, and its log.
+async fn failed(
+  dir : String,
+  argv : Array[String],
+  code : Int32,
+  seconds : Double,
+  log : String,
+) -> @core.Answer {
+  let said = existing(log).unwrap_or("")
+  @core.Answer::refuse(
+    BuildFailed,
+    "`\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
+    "read the log, correct what it names, then run the command again on `\{dir}`",
+  )
 }

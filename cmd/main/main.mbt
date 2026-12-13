@@ -15,6 +15,7 @@ enum Command {
   Upgrade
   Version
   Check
+  Release
   Guidance
   Tokens
   Review
@@ -107,6 +108,17 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
     #|
     #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified, and this build reads no approval, so `inspect` answers each core flow's integration `closed`.
+    #|
+    #|## Delivery
+    #|
+    #|`release` rehearses the delivery to TestFlight and the App Store; it uploads nothing, and submitting and publishing stay the owner's, in App Store Connect. What it reads:
+    #|
+    #|- `team` in the manifest, the owner's 10-character Team ID: absent until the owner writes it. `upgrade` writes it into each target as `DEVELOPMENT_TEAM`; every target signs automatically.
+    #|- `App/PrivacyInfo.xcprivacy`, the privacy manifest, the project's from the moment it is written: no tracking, no data collected and no required-reason API, as the template uses none. Declare there what the app collects, and each required-reason API its code uses: `release readiness` names each it finds undeclared.
+    #|- `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO` on each target: the template uses no encryption. Set it `YES` once the app does.
+    #|- `store/listing.json`, the store listing, the project's: `{"kind": "tide-xcode.listing", "version": 1, "privacy_url", "support_url", "marketing_url", "editions": {"<edition>": {"<locale>": {"name", "subtitle", "description", "keywords", "promotional_text", "whats_new", "screenshots": ["<scenario>"]}}}}`, each edition in each of the manifest's locales (`en` is App Store Connect's `en-US`). `readiness` holds it to App Store Connect's limits: a name of 2 to 30 characters, a subtitle of 30, a description of 1 to 4000, keywords of 100 bytes, promotional text of 170, what's new of 4000, and the privacy policy and support URLs.
+    #|
+    #|What only a device or the owner's account can settle stays a `pending` gap: launch on an iPhone and iPad, the performance budget on a device, touch and sensors, a signed install, the App Privacy answers and the store screenshots.
     #|
     #|## An upgrade keeps your edits
     #|
@@ -226,6 +238,32 @@ impl @help.Command for Command with fn help(self) {
             help="The app version to set, such as `1.2.0`, in place of `--bump`.",
           ),
           @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+        ],
+      )
+    Release =>
+      @help.CommandHelp::new(
+        "release",
+        group=by_the_agent,
+        text=(
+          #|Rehearses a project's delivery to TestFlight and the App Store on this Mac, uploading nothing. Read the topic [project](help:project), its section on delivery, first.
+          #|
+          #|- `readiness` answers `{"status": "ready" | "blocked", "signing": [{"target", "platform", "bundle_id", "team", "style": "automatic", "entitlements", "capabilities"}], "gaps": [{"key", "weight", "message", "fix"}]}`, exit {const:blocked} while a gap is `blocking`. It reads the project and changes nothing.
+          #|- `rehearse` archives each target unsigned into `.build/tide/archives/`, checks each archive's bundle identifier, version, build, privacy manifest and icon against the manifest, and answers `{"status", "uploaded": false, "would_upload": [{"target", "platform", "sends", "bundle_id", "app_version", "build", "kilobytes", "archive", "seconds"}], "listing_locales", "gaps"}`, exit {const:blocked} while a gap is `blocking`. A failed archive is `build_failed`.
+          #|- `submit` and `publish` are refused, always, with `owner_only`: they cannot be undone, and the owner takes them in App Store Connect.
+          #|
+          #|Each gap weighs:
+          #|
+          #|{table:weight}
+        ),
+        args=[
+          @help.Arg::positional(
+            "verb",
+            help="What to do.",
+            values=@core.ReleaseVerb::all().map(v => {
+              (@help.Table::code(v), @help.Table::help(v))
+            }),
+          ),
+          @help.Arg::positional("dir", help="The project's directory."),
         ],
       )
     Check =>
@@ -412,6 +450,7 @@ fn manual() -> @help.Help[Command] {
       Upgrade,
       Version,
       Check,
+      Release,
       Guidance,
       Tokens,
       Review,
@@ -421,6 +460,7 @@ fn manual() -> @help.Help[Command] {
   .topic(project_topic)
   .topic(design_topic)
   .table("action", @project.Action::all())
+  .table("weight", [@project.Weight::Blocking, Pending])
   .constant(
     "locales",
     @project.supported_locales().map(l => "`\{l}`").join(", "),
@@ -548,6 +588,19 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Check(dir~))
         None => Err("`check` takes the project's directory")
+      }
+    Release =>
+      match (some("verb"), some("dir")) {
+        (Some(verb), Some(dir)) =>
+          match
+            @core.ReleaseVerb::all()
+            .iter()
+            .find_first(v => @help.Table::code(v) == verb) {
+            Some(verb) => Ok(Release(verb~, dir~))
+            None =>
+              Err("`release` takes readiness, rehearse, submit or publish")
+          }
+        _ => Err("`release` takes its verb and the project's directory")
       }
     Version =>
       match (some("dir"), some("bump"), some("to")) {

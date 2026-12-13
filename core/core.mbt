@@ -41,6 +41,52 @@ pub(all) enum Request {
   /// `tide-xcode version <dir>`: the next build, its app version raised as
   /// `bump` says or set `to`.
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  /// `tide-xcode release <verb> <dir>`.
+  Release(verb~ : ReleaseVerb, dir~ : String)
+}
+
+///|
+/// What `release` does.
+#derive(Eq, Debug)
+pub(all) enum ReleaseVerb {
+  /// Answers what each target needs to sign, and every gap to delivery.
+  Readiness
+  /// Archives each target unsigned and answers what an upload would send.
+  Rehearse
+  /// Refused: the owner submits.
+  Submit
+  /// Refused: the owner publishes.
+  Publish
+}
+
+///|
+/// Every verb of `release`, in the order the manual lists them.
+pub fn ReleaseVerb::all() -> Array[ReleaseVerb] {
+  [Readiness, Rehearse, Submit, Publish]
+}
+
+///|
+pub impl @help.Table for ReleaseVerb with fn code(self) {
+  match self {
+    Readiness => "readiness"
+    Rehearse => "rehearse"
+    Submit => "submit"
+    Publish => "publish"
+  }
+}
+
+///|
+pub impl @help.Table for ReleaseVerb with fn help(self) {
+  match self {
+    Readiness =>
+      "Answers what each target needs to sign, and every gap between the project and its delivery."
+    Rehearse =>
+      "Archives each target unsigned, checks each archive, and answers what an upload would send. Sends nothing."
+    Submit =>
+      "Refused: the owner submits a build for review, in App Store Connect."
+    Publish =>
+      "Refused: the owner releases an approved version, in App Store Connect."
+  }
 }
 
 ///|
@@ -143,6 +189,8 @@ pub(all) enum Refusal {
   NoRollback
   /// A check of the project failed.
   BuildFailed
+  /// An irreversible store action, which only the owner takes.
+  OwnerOnly
 }
 
 ///|
@@ -165,6 +213,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     WriteFailed,
     NoRollback,
     BuildFailed,
+    OwnerOnly,
   ]
 }
 
@@ -187,6 +236,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     WriteFailed => "write_failed"
     NoRollback => "no_rollback"
     BuildFailed => "build_failed"
+    OwnerOnly => "owner_only"
   }
 }
 
@@ -225,6 +275,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
     BuildFailed =>
       "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
+    OwnerOnly =>
+      "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
   }
 }
 
@@ -235,6 +287,23 @@ pub(all) struct Ran {
   command : String
   seconds : Double
   log : String
+}
+
+///|
+/// One target's archive, as `release rehearse` made and checked it, and
+/// what an upload of it would send.
+#derive(Eq, Debug)
+pub(all) struct Archive {
+  target : String
+  platform : String
+  archive : String
+  seconds : Double
+  /// The file an upload would send: `<Name>.ipa` or `<Name>.pkg`.
+  sends : String
+  bundle_id : String
+  app_version : String
+  build : String
+  kilobytes : Int32
 }
 
 ///|
@@ -296,6 +365,22 @@ pub(all) enum Answer {
   )
   /// `check`'s answer: each check run, in order, all passed.
   Built(steps~ : FixedArray[Ran])
+  /// `release readiness`'s answer, blocked while a gap blocks. Made by
+  /// `Answer::ready`, which derives `blocked` from the gaps.
+  Ready(
+    signing~ : FixedArray[@project.Signing],
+    gaps~ : FixedArray[@project.Gap],
+    blocked~ : Bool,
+  )
+  /// `release rehearse`'s answer: each archive, what an upload would send
+  /// of it, and every gap; blocked while a gap blocks. Made by
+  /// `Answer::rehearsed`.
+  Rehearsed(
+    gaps~ : FixedArray[@project.Gap],
+    archives~ : FixedArray[Archive],
+    locales~ : FixedArray[String],
+    blocked~ : Bool,
+  )
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -357,6 +442,7 @@ pub fn Refusal::exit_code(
     WriteFailed => ExitCode::new(15)
     NoRollback => ExitCode::new(16)
     BuildFailed => ExitCode::new(17)
+    OwnerOnly => ExitCode::new(18)
   }
 }
 
@@ -420,6 +506,12 @@ pub fn Answer::exit_code(
         ExitCode::new(0)
       }
     Upgraded(blocked~, ..) =>
+      if blocked {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
+    Ready(blocked~, ..) | Rehearsed(blocked~, ..) =>
       if blocked {
         blocked_exit()
       } else {
@@ -506,5 +598,39 @@ pub fn Answer::bad_project(problems : Array[String]) -> Answer {
         fix: "correct it in tide-xcode.json (or `new`'s options) as the message says",
       }),
     ),
+  )
+}
+
+///|
+/// Whether any of `gaps` blocks a delivery.
+fn blocking(gaps : Array[@project.Gap]) -> Bool {
+  gaps.iter().any(g => g.weight == Blocking)
+}
+
+///|
+/// `release readiness`'s answer: blocked while a gap blocks.
+pub fn Answer::ready(
+  signing : Array[@project.Signing],
+  gaps : Array[@project.Gap],
+) -> Answer {
+  Ready(
+    signing=FixedArray::from_array(signing),
+    gaps=FixedArray::from_array(gaps),
+    blocked=blocking(gaps),
+  )
+}
+
+///|
+/// `release rehearse`'s answer: blocked while a gap blocks.
+pub fn Answer::rehearsed(
+  gaps : Array[@project.Gap],
+  archives : Array[Archive],
+  locales : Array[String],
+) -> Answer {
+  Rehearsed(
+    gaps=FixedArray::from_array(gaps),
+    archives=FixedArray::from_array(archives),
+    locales=FixedArray::from_array(locales),
+    blocked=blocking(gaps),
   )
 }

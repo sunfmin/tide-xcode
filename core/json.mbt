@@ -57,6 +57,8 @@ pub impl ToJson for Request with fn to_json(self) {
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
     Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Release(verb~, dir~) =>
+      { "command": "release", "verb": code(verb), "dir": Json::string(dir) }
     Version(dir~, bump~, to~, dry_run~) =>
       {
         "command": "version",
@@ -204,6 +206,11 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("check", _) => Check(dir=field(object, "dir", path))
+    ("release", _) =>
+      match coded(ReleaseVerb::all(), object.get("verb"), path) {
+        Some(verb) => Release(verb~, dir=field(object, "dir", path))
+        None => raise path.error("`release` names its `verb`")
+      }
     ("version", _) =>
       Version(
         dir=field(object, "dir", path),
@@ -332,6 +339,32 @@ pub impl ToJson for Answer with fn to_json(self) {
             "log": Json::string(s.log),
           }),
         ),
+      }
+    Ready(signing~, gaps~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "blocked" } else { "ready" }),
+        "signing": ToJson::to_json(signing),
+        "gaps": ToJson::to_json(gaps),
+      }
+    Rehearsed(gaps~, archives~, locales~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "blocked" } else { "ready" }),
+        "uploaded": false,
+        "would_upload": Json::array(
+          Array::from_fixed_array(archives).map(a => {
+            "target": Json::string(a.target),
+            "platform": Json::string(a.platform),
+            "sends": Json::string(a.sends),
+            "bundle_id": Json::string(a.bundle_id),
+            "app_version": Json::string(a.app_version),
+            "build": Json::string(a.build),
+            "kilobytes": Json::number(a.kilobytes.to_double()),
+            "archive": Json::string(a.archive),
+            "seconds": Json::number(a.seconds),
+          }),
+        ),
+        "listing_locales": ToJson::to_json(locales),
+        "gaps": ToJson::to_json(gaps),
       }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }

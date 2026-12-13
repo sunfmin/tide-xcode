@@ -328,3 +328,144 @@ async test "version raises the build and app version and upgrades; a conflict in
   assert_eq((code, code_of(out)), (11, "bad_project"))
   assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), bumped)
 }
+
+///|
+/// The project at `dir` made ready to deliver: its team, and its listing's
+/// URLs and descriptions written.
+async fn fill_in(dir : String) -> Unit {
+  redeclare(dir, "team", "ABCDE12345")
+  let path = "\{dir}/store/listing.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("editions") is Some(Object(editions)) else {
+    fail("no listing")
+  }
+  o["privacy_url"] = "https://example.com/privacy"
+  o["support_url"] = "https://example.com/support"
+  for _, locales in editions {
+    guard locales is Object(locales) else { fail("no locales") }
+    for _, text in locales {
+      guard text is Object(text) else { fail("no text") }
+      text["description"] = "Keep track of what to do."
+    }
+  }
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq((code, field(out, "status")), (20, "blocked"), msg=out.stringify())
+  guard field(out, "signing") is Array(signing) else { fail("no signing") }
+  assert_eq(signing.length(), 2)
+  assert_eq(field(signing[0], "bundle_id"), "com.example.todo")
+  let blocking = (out : Json) => {
+    guard field(out, "gaps") is Array(gaps) else { return [] }
+    gaps
+    .filter(g => field(g, "weight") == "blocking")
+    .map(g => field(g, "key").stringify())
+  }
+  assert_eq(blocking(out), [
+    "\"signing.team\"", "\"listing.privacy_url\"", "\"listing.support_url\"", "\"listing.main.en.description\"",
+    "\"listing.main.zh-Hans.description\"",
+  ])
+  fill_in(dir)
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  // A required-reason API the privacy manifest does not declare blocks.
+  let model = "\{dir}/Sources/TodoApp/Model.swift"
+  @fs.write_text(
+    model,
+    @fs.read_text(model) +
+    "\nlet lastOpened = UserDefaults.standard.double(forKey: \"lastOpened\")\n",
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(code, 20)
+  assert_eq(blocking(out), [
+    "\"privacy.api.NSPrivacyAccessedAPICategoryUserDefaults\"",
+  ])
+  let privacy = "\{dir}/App/PrivacyInfo.xcprivacy"
+  @fs.write_text(
+    privacy,
+    @fs.read_text(privacy).replace(
+      old="<key>NSPrivacyAccessedAPITypes</key>\n\t<array/>",
+      new="<key>NSPrivacyAccessedAPITypes</key>\n\t<array><dict><key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string><key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array></dict></array>",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
+  assert_true(out.stringify().contains("\"device.launch\""))
+  assert_true(out.stringify().contains("\"store.screenshots\""))
+}
+
+///|
+async test "rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's" {
+  let exe = binary()
+  let dir = "\{scratch()}/Mac"
+  let (code, _) = tide(exe, [
+    "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
+    "macos",
+  ])
+  assert_eq(code, 0)
+  fill_in(dir)
+  let (code, out) = tide(exe, ["version", dir, "--to", "1.2.0"])
+  assert_eq(code, 0, msg=out.stringify())
+  let (code, out) = tide(exe, ["release", "rehearse", dir])
+  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
+  assert_eq(field(out, "uploaded"), false)
+  guard field(out, "would_upload") is Array([sent]) else {
+    fail("not one upload: \{out.stringify()}")
+  }
+  assert_eq(field(sent, "sends"), "Mac.pkg")
+  assert_eq(field(sent, "bundle_id"), "com.example.mac")
+  assert_eq((field(sent, "app_version"), field(sent, "build")), ("1.2.0", "2"))
+  guard field(sent, "archive") is String(archive) else { fail("no archive") }
+  assert_true(@fs.exists("\{archive}/Products/Applications/Mac.app"))
+  // An archive that disagrees with the manifest blocks.
+  redeclare(dir, "build", 9)
+  let (code, out) = tide(exe, ["release", "rehearse", dir])
+  assert_eq(code, 20)
+  assert_true(out.stringify().contains("export.Mac-macOS.version"))
+  for verb in ["submit", "publish"] {
+    let (code, out) = tide(exe, ["release", verb, dir], env={
+      "FACTORIUM_WORKER": "test",
+    })
+    assert_eq((code, code_of(out)), (18, "owner_only"))
+    guard field(out, "error") is String(error) else { fail("no error") }
+    assert_true(error.contains("FACTORIUM_WORKER"), msg=error)
+  }
+}
+
+///|
+async test "no request can reach App Store Connect: no package imports a network client" {
+  let found = []
+  let read = Ref(0)
+  let skipped = (path : String) => {
+    path.contains("_build") || path.contains(".build") || path.contains(".git")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    for name in names {
+      if name == "moon.pkg" {
+        read.val += 1
+        let text = @fs.read_text("\{path}/\{name}")
+        for
+          client in [
+            "async/http", "async/socket", "async/tls", "async/websocket",
+          ] {
+          if text.contains(client) {
+            found.push("\{path}: \{client}")
+          }
+        }
+      }
+    }
+  })
+  assert_eq(found, [])
+  assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}

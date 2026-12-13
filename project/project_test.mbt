@@ -307,3 +307,57 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
     .all(f => f.path != "project.yml" || !f.content.contains("AppIcon")),
   )
 }
+
+///|
+test "the listing is held to App Store Connect's limits, keywords counted in bytes" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS],
+    locales=["en", "zh-Hans"],
+    editions=["main"],
+  )
+  fn text(name : String, keywords : String) -> Json {
+    {
+      "name": Json::string(name),
+      "subtitle": "",
+      "description": "A list.",
+      "keywords": Json::string(keywords),
+      "promotional_text": "",
+      "whats_new": "",
+      "screenshots": ["complete-item"],
+    }
+  }
+  fn listing(en : Json, zh : Json?) -> Json {
+    let locales : Map[String, Json] = { "en": en }
+    if zh is Some(zh) {
+      locales["zh-Hans"] = zh
+    }
+    {
+      "kind": "tide-xcode.listing",
+      "version": 1,
+      "privacy_url": "https://example.com/p",
+      "support_url": "example.com/s",
+      "marketing_url": "",
+      "editions": { "main": Json::object(locales) },
+    }
+  }
+  let keys = (json : Json) => @project.listing_gaps(m, json).map(g => g.key)
+  // 34 CJK characters are 102 bytes: over keywords' 100.
+  let cjk = "待办".repeat(17)
+  assert_eq(
+    keys(listing(text("Todo", "todo,list"), Some(text("待办", cjk)))),
+    ["listing.support_url", "listing.main.zh-Hans.keywords"],
+  )
+  assert_eq(keys(listing(text("T", ""), Some(text("A".repeat(31), "todo")))), [
+    "listing.support_url", "listing.main.en.name", "listing.main.zh-Hans.name",
+  ])
+  assert_eq(keys(listing(text("Todo", ""), None)), [
+    "listing.support_url", "listing.main.zh-Hans",
+  ])
+  assert_eq(@project.store_locale("en"), "en-US")
+  let team = { ..m, team: Some("abc"), }.problems()
+  assert_true(team.iter().any(p => p.contains("no Team ID")))
+  assert_true({ ..m, team: Some("ABCDE12345"), }.problems().is_empty())
+}
