@@ -49,6 +49,7 @@ pub(all) enum Answer {
   Drawn(record~ : String, screenshots~ : FixedArray[@project.Screenshot], failing~ : FixedArray[String], gaps~ : FixedArray[@project.Gap], steps~ : FixedArray[Ran], blocked~ : Bool)
   Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], screenshots~ : FixedArray[@project.Screenshot], locales~ : FixedArray[String], blocked~ : Bool)
   Stopped(url~ : String, requests~ : Int32)
+  Hosted(argv~ : FixedArray[String], code~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
@@ -59,6 +60,7 @@ pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::measured(@json.Json, Array[String]) -> Self
 pub fn Answer::module_document(Array[String]) -> Self
+pub fn Answer::module_fault(String, String) -> Self?
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
@@ -162,6 +164,8 @@ pub(all) enum Refusal {
   ListenFailed
   MissingModule
   ModuleDocument
+  OutdatedRuntime
+  OutdatedTool
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -198,6 +202,7 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String)
   Measure(dir~ : String, samples~ : Int32)
+  Host(dir~ : String, verb~ : String, args~ : FixedArray[String])
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
   Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform)

@@ -1,0 +1,15 @@
+// The hosts, built from the runtime the binary carries
+// (docs/adr/0019-host-in-tide-xcode.md): runtime.mbt is runtime/Package.swift
+// and runtime/Sources as scripts/templates.sh writes them, committed, and
+// `ensure` builds them once per digest in the user's cache.
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+} for "wbtest"

@@ -1,0 +1,32 @@
+{
+  "presentation" : {
+    "focus" : "count"
+  },
+  "run" : {
+    "state" : {
+      "count" : 0,
+      "saved" : [
+
+      ]
+    },
+    "world" : {
+      "fixtures" : {
+        "latency" : 100
+      },
+      "nextID" : 1,
+      "now" : 0,
+      "pending" : [
+
+      ]
+    }
+  },
+  "variant" : {
+    "dark" : false,
+    "height" : 852,
+    "id" : "iphone-light",
+    "locale" : "en_US",
+    "platform" : "iPhone",
+    "textSize" : "large",
+    "width" : 393
+  }
+}

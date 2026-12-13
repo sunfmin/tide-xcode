@@ -117,6 +117,10 @@ async fn failed(
   failure? : (String, String),
 ) -> @core.Answer {
   let said = existing(log).unwrap_or("")
+  // A host that does not read the library's module ABI says so, typed.
+  if @core.Answer::module_fault(said, dir) is Some(refused) {
+    return refused
+  }
   let (when, fix) = match failure {
     Some((when, fix)) => ("\{when}: ", fix)
     None =>

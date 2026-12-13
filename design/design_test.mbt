@@ -176,11 +176,11 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("macOS")),
-    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   assert_eq(
     @design.Platform::provenance(IPadOS, None),
-    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   for platform in @design.Platform::all() {
     assert_eq(@design.Platform::unavailable(platform), "")
@@ -366,7 +366,7 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
   assert_eq(@design.Platform::provenance(IPadOS, Some("iOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("iOS"), runtime=simulator),
-    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
   )
   assert_true(
     @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",

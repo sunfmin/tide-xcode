@@ -40,7 +40,10 @@ public final class IOSHost: Hosting {
     /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
     /// so each host running at once takes one no other app of them holds.
     public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }
-    /// The runtime package, which holds `tide-ios-host`.
+    /// The runtime package the running host was built from, which holds
+    /// `tide-ios-host`: tide-xcode's cache, where it builds the hosts
+    /// (docs/adr/0019-host-in-tide-xcode.md), never the project; `runtime/`
+    /// for the host's own tests.
     public static let runtimePackage = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -475,9 +478,12 @@ final class Launched {
             throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
         }
         if device == nil { pid = runtime.pid }
-        guard let line = Launched.next(lines, skipped: &said), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
-              let catalog = ready.catalog
-        else {
+        let answered = Launched.next(lines, skipped: &said).flatMap { try? JSONDecoder().decode(HostReply.self, from: Data($0.utf8)) }
+        if let fault = answered?.fault {
+            stop()
+            throw fault
+        }
+        guard let ready = answered, let catalog = ready.catalog else {
             stop()
             throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
         }

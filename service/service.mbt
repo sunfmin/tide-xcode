@@ -27,13 +27,20 @@ async fn answer(
   provider : String,
 ) -> @core.Answer {
   match request {
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) => {
+      // No `--tide-host`: the host this tide-xcode builds (ADR 0019).
+      let tide_host = if tide_host == "" {
+        host_built(provider).exe
+      } else {
+        tide_host
+      }
       @endpoint.webdriver(
         (
           { port, tide_host, package_dir, product, idle, provider, platform, } :
           @endpoint.WebdriverOptions),
         emit,
       )
+    }
     Doctor =>
       Doctor(
         findings=FixedArray::from_array(
@@ -76,20 +83,28 @@ async fn answer(
     New(dir~, options~) => create(dir, options)
     Inspect(dir~, verdicts~, captures~) => inspect(dir, verdicts~, captures~)
     Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
-      apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved), replay~)
+      apply(
+        dir,
+        dry_run~,
+        resolved=Array::from_fixed_array(resolved),
+        replay~,
+        tool=provider,
+      )
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~) => check(dir)
-    Measure(dir~, samples~) => measure(dir, samples)
+    Measure(dir~, samples~) => measure(dir, samples, tool=provider)
+    Host(dir~, verb~, args~) =>
+      hosted(dir, verb, Array::from_fixed_array(args), tool=provider)
     Release(verb=Readiness, dir~) => {
       let (_, signing, gaps) = ready(dir)
       @core.Answer::ready(signing, gaps)
     }
-    Release(verb=Screenshots, dir~) => screenshots(dir)
+    Release(verb=Screenshots, dir~) => screenshots(dir, tool=provider)
     Release(verb=Rehearse, dir~) => rehearse(dir)
     Release(verb=Submit, ..) => owner_only("submit")
     Release(verb=Publish, ..) => owner_only("publish")
     Version(dir~, bump~, to~, dry_run~, replay~) =>
-      version(dir, bump~, to~, dry_run~, replay~)
+      version(dir, bump~, to~, dry_run~, replay~, tool=provider)
     Add(dir~, capability~) => add(dir, capability)
     Review(Ask(change)) => Asked(review_request(change).0)
     Review(Run(request~)) => Recorded(run_reviewer(request))

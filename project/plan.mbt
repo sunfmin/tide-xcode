@@ -264,3 +264,22 @@ pub fn Ledger::resolve(
 pub fn Ledger::empty() -> Ledger {
   { skeleton, files: [], }
 }
+
+///|
+/// The directories of the hosts a project carried before tide-xcode ran its
+/// own (ADR 0019): no build writes them, and no project builds them.
+pub let retired_hosts : Array[String] = [
+  "Sources/TideConformance/", "Sources/TideHost/", "Sources/tide-host/", "Sources/tide-ios-host/",
+]
+
+///|
+/// The files of `steps` an upgrade keeps in a retired host's directory, as
+/// they were edited: nothing runs them now, as tide-xcode's own host runs in
+/// their place.
+pub fn no_longer_run(steps : Array[Step]) -> Array[String] {
+  steps
+  .filter(s => {
+    s.action == Kept && retired_hosts.iter().any(d => s.path.has_prefix(d))
+  })
+  .map(s => s.path)
+}

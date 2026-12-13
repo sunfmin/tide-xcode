@@ -1,0 +1,21 @@
+{
+  "op" : "adopt",
+  "run" : {
+    "state" : {
+      "count" : 0,
+      "saved" : [
+
+      ]
+    },
+    "world" : {
+      "fixtures" : {
+        "latency" : 100
+      },
+      "nextID" : 1,
+      "now" : 0,
+      "pending" : [
+
+      ]
+    }
+  }
+}
