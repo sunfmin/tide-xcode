@@ -97,8 +97,23 @@ pub struct Request {
   digest : String
   scope : Scope
   captures : FixedArray[Capture]
+  /// The current evidence's historical captures: none may pass review.
+  historical : FixedArray[(String, String)]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
+}
+
+///|
+/// The historical captures as a request and an outcome answer them.
+fn historical_json(list : FixedArray[(String, String)]) -> Json {
+  Json::array(
+    list
+    .iter()
+    .map(h => {
+      ({ "capture": Json::string(h.0), "why": Json::string(h.1) } : Json)
+    })
+    .collect(),
+  )
 }
 
 ///|
@@ -137,6 +152,7 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "added": ToJson::to_json(self.scope.added),
     "changed": ToJson::to_json(self.scope.changed),
     "removed": ToJson::to_json(self.scope.removed),
+    "historical": historical_json(self.historical),
     "findings": ToJson::to_json(self.findings),
     "guidance": ToJson::to_json(self.guidance),
   }
@@ -176,6 +192,7 @@ pub fn request(
     digest: "",
     scope,
     captures: FixedArray::from_array(captures),
+    historical: current.historical,
     findings: FixedArray::from_array(
       run(Array::from_fixed_array(current.captures), ids, system),
     ),
@@ -359,8 +376,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
     raise @input.BadInput("the review request is not an object")
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
-    "revision", "instructions", "scope", "added", "changed", "removed", "findings",
-    "guidance", "digest",
+    "revision", "instructions", "scope", "added", "changed", "removed", "historical",
+    "findings", "guidance", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -495,6 +512,7 @@ pub struct Outcome {
 /// Whether the change passes: no error, every warning explained, the
 /// review done or not needed.
 pub fn Outcome::pass(self : Outcome) -> Bool {
+  self.request.historical.length() == 0 &&
   self.errors.length() == 0 &&
   self.warnings.iter().all(w => w.1 is Some(_)) &&
   (self.reviewer == Done || self.reviewer == NotNeeded)
@@ -504,6 +522,11 @@ pub fn Outcome::pass(self : Outcome) -> Bool {
 /// Each reason the change is blocked, with what to do.
 pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   let why = []
+  for h in self.request.historical {
+    why.push(
+      "`\{h.0}` is \{h.1}: capture it on its platform's own host, or leave it out of this revision's evidence",
+    )
+  }
   let errors = self.errors.length()
   if errors > 0 {
     why.push(
@@ -550,6 +573,7 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "request": Json::string(self.request.digest),
     "scope": ToJson::to_json(self.request.scope.ids()),
     "removed": ToJson::to_json(self.request.scope.removed),
+    "historical": historical_json(self.request.historical),
     "reviewer": Json::string(@help.Table::code(self.reviewer)),
     "errors": ToJson::to_json(self.errors),
     "warnings": Json::array(warnings),

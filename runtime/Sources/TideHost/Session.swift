@@ -20,9 +20,13 @@ public final class Session {
     public private(set) var variant: Variant
     let canvas: Canvas
 
+    /// The platform this host renders, and it alone (ADR 0016).
+    public static let host = HostPlatform.here
+
     /// `whole`: the whole window, its bars among it, is the variant's size,
     /// as a device's screen holds its bars (a store screenshot's).
     init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
+        try Session.admit(variant)
         self.id = id
         self.prototype = prototype
         self.scenario = scenario
@@ -39,7 +43,13 @@ public final class Session {
 
     func present(_ presentation: Presentation) { self.presentation = presentation }
 
-    func show(_ variant: Variant) {
+    /// Refuses a variant this host may not draw: no session is ever in one.
+    static func admit(_ variant: Variant) throws {
+        if let why = variant.refusal(on: host) { throw HostError.refused(why) }
+    }
+
+    func show(_ variant: Variant) throws {
+        try Session.admit(variant)
         self.variant = variant
         canvas.show(variant)
     }
@@ -61,13 +71,24 @@ public final class Session {
 
     /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
     /// it, with the capture it is when written to `path`.
+    /// Refused unless the frame is the variant's width (and, opaque, its
+    /// height) times `scale` and drawn in its appearance.
     func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
+        try Session.admit(variant)
         let (png, width, height) = try png(scale: scale, opaque: opaque)
+        let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
+        guard width == wide, opaque ? height == high : height >= high else {
+            throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
+        }
+        guard canvas.dark == variant.dark else {
+            throw HostError.refused("the frame of \(scenario) was drawn \(canvas.dark ? "dark" : "light"), not as \(variant.id) asks")
+        }
         let capture = Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
             width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
+            platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
             approximations: Canvas.approximations(of: variant)
         )

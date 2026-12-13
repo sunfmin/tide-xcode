@@ -8,7 +8,7 @@ Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint:
 
 ## Sessions
 
-It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the only way in from another machine. A session's id is 128 random bits, and holding it is the only way to drive that session, read its frames or open its socket. A session unused for its lifetime ends, as Delete Session ends it. The owner's session and an agent's are two sessions, and one's input, focus and events never reach the other.
+It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the only way in from another machine. A session's id is 128 random bits, and holding it is the only way to drive that session, read its frames or open its socket. A session unused for its lifetime ends, as Delete Session ends it. The owner's session and an agent's are two sessions, and one's input, focus and events never reach the other. Amended 2026-12-13 by [ADR 0016](0016-target-host.md): the endpoint offers only variants of a platform whose host it drives, the Mac's for now.
 
 ## Input and identity
 

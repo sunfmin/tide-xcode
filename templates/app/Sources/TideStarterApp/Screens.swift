@@ -15,7 +15,7 @@ struct AppRoot: View {
                     switch route {
                     case .detail(let id):
                         if let item = state.items.first(where: { $0.id == id }) {
-                            ItemDetailScreen(item: item, send: send)
+                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, send: send)
                         }
                     }
                 }
@@ -60,7 +60,6 @@ public struct ItemListScreen: View {
         }
         .background(DesignTokens.Colors.surfaceBase)
         .navigationTitle(Text("Items", bundle: .module))
-        .semantic(StarterID.title)
     }
 
     private var composer: some View {
@@ -90,6 +89,7 @@ public struct ItemListScreen: View {
                 }
                 .buttonStyle(.plain)
                 .frame(minHeight: DesignTokens.Controls.minimumTarget)
+                .accessibilityValue(doneness(item))
                 .semantic(item.id)
             }
             .scrolls(proxy)
@@ -116,25 +116,51 @@ public struct ItemListScreen: View {
     }
 }
 
-/// One item, opened.
+/// One item, opened: its typed inputs are the item and the title being
+/// typed for it.
 public struct ItemDetailScreen: View {
     let item: Item
+    let titleDraft: String
     let send: (AppAction) -> Void
 
-    public init(item: Item, send: @escaping (AppAction) -> Void) {
+    public init(item: Item, titleDraft: String, send: @escaping (AppAction) -> Void) {
         self.item = item
+        self.titleDraft = titleDraft
         self.send = send
+    }
+
+    private var canRename: Bool {
+        let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !title.isEmpty && title != item.title
     }
 
     public var body: some View {
         Form {
             Text(verbatim: item.title).font(DesignTokens.Fonts.title).semantic(StarterID.detailTitle)
+            HStack(spacing: DesignTokens.Spacing.s) {
+                TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) })) {
+                    Text("Title", bundle: .module)
+                }
+                .focusable(StarterID.titleField)
+                .onSubmit { send(.rename) }
+                Button { send(.rename) } label: { Text("Save", bundle: .module) }
+                    .frame(minHeight: DesignTokens.Controls.minimumTarget)
+                    .disabled(!canRename)
+                    .semantic(StarterID.rename)
+            }
             Button { send(.toggle(id: item.id)) } label: {
                 Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
             }
+            .accessibilityValue(doneness(item))
             .semantic(StarterID.toggle)
         }
         .formStyle(.grouped)
         .navigationTitle(Text(verbatim: item.title))
     }
+}
+
+/// Whether `item` is done, as assistive technologies read it on its row and
+/// its toggle.
+func doneness(_ item: Item) -> Text {
+    item.done ? Text("Done", bundle: .module) : Text("Not done", bundle: .module)
 }

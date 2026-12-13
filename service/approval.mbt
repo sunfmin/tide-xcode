@@ -41,6 +41,7 @@ async fn integration(
     project: m.name,
     unpinned,
     signed,
+    targets: Array::from_fixed_array(m.platforms),
     shots: shots(dir, captures),
     ledger,
     verdicts,
@@ -119,13 +120,13 @@ async fn recorded(
 }
 
 ///|
-/// The captures `tide-host captures` wrote into `manifest`, if they are of
-/// the project's sources as they are and each image is the one it names;
-/// else why they judge nothing.
+/// The captures `tide-host captures` wrote into `manifest`, and the variants
+/// it left to another host, if they are of the project's sources as they
+/// are and each image is the one it names; else why they judge nothing.
 async fn shots(
   dir : String,
   manifest : String?,
-) -> Result[Array[@approval.Shot], String] {
+) -> Result[@approval.Captured, String] {
   guard manifest is Some(path) else {
     return Err(
       "no captures named: pass `--captures` with the manifest.json `tide-host captures` wrote for the project",
@@ -170,9 +171,36 @@ async fn shots(
     if @approval.sha256_hex(bytes) != digest {
       return Err("the image \{image} is not the one its capture names")
     }
-    found.push(@approval.Shot::{ screen, scenario, variant, digest, })
+    found.push(@approval.Shot::{
+      screen,
+      scenario,
+      variant,
+      platform: match c.get("platform") {
+        Some(String(p)) => p
+        _ => ""
+      },
+      host: match c.get("host") {
+        Some(String(h)) => Some(h)
+        _ => None
+      },
+      digest,
+    })
   }
-  Ok(found)
+  let uncovered = []
+  if o.get("uncovered") is Some(Array(left)) {
+    for item in left {
+      guard item is Object(u) &&
+        u.get("variant") is Some(String(variant)) &&
+        u.get("platform") is Some(String(platform)) &&
+        u.get("reason") is Some(String(reason)) else {
+        return Err(
+          "\{path} holds an uncovered variant without its variant, platform and reason",
+        )
+      }
+      uncovered.push(@approval.Uncovered::{ variant, platform, reason, })
+    }
+  }
+  Ok({ shots: found, uncovered, })
 }
 
 ///|

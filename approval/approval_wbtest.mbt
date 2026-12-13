@@ -136,8 +136,10 @@ fn shot(
   scenario : String,
   variant : String,
   digest : String,
+  platform~ : String = "iPhone",
+  host~ : String? = Some("iOS"),
 ) -> Shot {
-  { screen, scenario, variant, digest, }
+  { screen, scenario, variant, platform, host, digest, }
 }
 
 ///|
@@ -197,6 +199,8 @@ fn approved() -> Store {
 fn facts(
   store : Store,
   shots~ : Array[Shot] = shots,
+  uncovered~ : Array[Uncovered] = [],
+  targets~ : Array[@design.Platform] = [IOS],
   edit~ : Recorded = edit_flow,
   unsigned~ : Array[Int32] = [],
   unpinned~ : String = "",
@@ -206,7 +210,8 @@ fn facts(
     project: "TodoTide",
     unpinned,
     signed: verdicts.map(v => v.id).filter(id => !unsigned.contains(id)),
-    shots: Ok(shots),
+    targets,
+    shots: Ok({ shots, uncovered, }),
     ledger: Map([("edit-item", Ok(edit)), ("complete-item", Ok(complete_flow))]),
     verdicts,
   }
@@ -457,4 +462,112 @@ test "approval reads a trot-cli flow as Moonlight covers it" {
     ),
   )
   assert_true(recorded({ "kind": "other" }, None) is Err(_))
+}
+
+///|
+test "approval takes no iPhone capture the macOS host drew, even with the approved image, and keeps Mac verdicts" {
+  let mac = shot(
+    "Editor",
+    "edit-item",
+    "mac-light",
+    "png-edit-mac",
+    platform="Mac",
+    host=Some("macOS"),
+  )
+  let appkit = shots.map(s => { ..s, host: Some("macOS"), })
+  let store = approved()
+  store.add(
+    Visual(screen="Editor", scenario="edit-item", variant="mac-light"),
+    image("png-edit-mac"),
+  )
+  |> ignore
+  let decisions = decide(
+    core,
+    facts(store, shots=[mac, ..appkit], targets=[IOS, MacOS]),
+  )
+  assert_eq(open_flows(decisions), [])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+  ])
+  // Nothing for the owner to approve: the evidence is wrong.
+  assert_eq(decisions[0].review, [])
+  // Without host provenance, the same.
+  let unnamed = shots.map(s => { ..s, host: None, })
+  assert_eq(open_flows(decide(core, facts(approved(), shots=unnamed))), [])
+  // The Mac's own verdicts hold: a Mac-only project opens on them.
+  let mac_only = facts(store, shots=[mac], targets=[MacOS])
+  assert_eq(open_flows(decide([core[0]], mac_only)), ["edit-item"])
+}
+
+///|
+test "approval names each variant left to an iOS host as missing coverage, a target no variant covers, and a conflicting variant" {
+  let mac = shot(
+    "Editor",
+    "edit-item",
+    "mac-light",
+    "png-edit-mac",
+    platform="Mac",
+    host=Some("macOS"),
+  )
+  let store = Store::new()
+  store.add(
+    Visual(screen="Editor", scenario="edit-item", variant="mac-light"),
+    image("png-edit-mac"),
+  )
+  |> ignore
+  store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
+  let missing = {
+    variant: "iphone-light",
+    platform: "iPhone",
+    reason: "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+  }
+  let decisions = decide(
+    [core[0]],
+    facts(store, shots=[mac], uncovered=[missing], targets=[IOS, MacOS]),
+  )
+  assert_eq(open_flows(decisions), [])
+  assert_eq(reasons(decisions, "edit-item"), [
+    "scenario `edit-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+  ])
+  // A target the project declares that no variant stands for.
+  assert_eq(
+    reasons(
+      decide([core[0]], facts(store, shots=[mac], targets=[IOS, MacOS])),
+      "edit-item",
+    ),
+    [
+      "the project targets iOS and no variant of the prototype covers it: declare an iPhone variant, which an iOS host renders",
+    ],
+  )
+  // An iPhone variant in a project that does not target iOS conflicts.
+  assert_eq(
+    reasons(
+      decide(
+        [core[0]],
+        facts(store, shots=[mac], uncovered=[missing], targets=[MacOS]),
+      ),
+      "edit-item",
+    ),
+    [
+      "scenario `edit-item` has no capture in variant `iphone-light`: an iPhone variant, and the project does not target iOS: remove the variant from the prototype, or add iOS to the manifest's platforms",
+    ],
+  )
+  let watch = shot(
+    "Editor",
+    "edit-item",
+    "w",
+    "png-w",
+    platform="watch",
+    host=Some("macOS"),
+  )
+  assert_eq(
+    reasons(
+      decide([core[0]], facts(store, shots=[mac, watch], targets=[MacOS])),
+      "edit-item",
+    ),
+    [
+      "screen `Editor` in scenario `edit-item`, variant `w`: its platform `watch` is none of iPhone, iPad, Mac: no host can be judged its own",
+    ],
+  )
 }

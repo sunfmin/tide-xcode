@@ -63,7 +63,7 @@ final class HostTests: XCTestCase {
 
     func testTwoSessionsKeepTheirOwnNavigationFocusAndWindow() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
-        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
+        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "mac-dark"))
         let before = capture("b", "b-before")
         XCTAssertEqual(capture("b", "b-again").sha256, before.sha256, "unchanged")
 
@@ -76,7 +76,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(b.screen, "list")
         XCTAssertEqual(b.presentation, Presentation(focus: "tasks.draft"))
         XCTAssertNotEqual(capture("a", "a").sha256, before.sha256)
-        XCTAssertEqual([capture("a", "a").width, capture("b", "b").width], [786, 1640])
+        XCTAssertEqual([capture("a", "a").width, capture("b", "b").width], [2048, 2048])
 
         ok(HostCommand(.close, session: "a"))
         XCTAssertEqual(host.sessionIDs, ["b"])
@@ -101,23 +101,30 @@ final class HostTests: XCTestCase {
     }
 
     func testTheCaptureIsBoundToItsEvidence() throws {
-        ok(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-dark-xxl"))
+        ok(HostCommand(.open, session: "a", scenario: "detail", variant: "mac-dark"))
         let capture = capture("a", "detail")
         XCTAssertEqual(capture.screen, "detail")
-        XCTAssertEqual(capture.variant, "iphone-dark-xxl")
+        XCTAssertEqual(capture.variant, "mac-dark")
+        XCTAssertEqual([capture.platform, capture.host], ["Mac", "macOS"])
         XCTAssertEqual(capture.revision, try SceneHost.digest(HostTests.package))
-        XCTAssertTrue(capture.approximations.contains("no software keyboard"))
+        XCTAssertEqual(capture.approximations, Canvas.approximations(of: try XCTUnwrap(Variant.standard.first { $0.id == "mac-dark" })))
         let png = try Data(contentsOf: URL(fileURLWithPath: capture.path))
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
     }
 
     func testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing() throws {
+        let mac = Variant("mac", platform: "Mac", width: 1440, height: 900, locale: "en")
         let iphone = Variant("iphone", platform: "iPhone", width: 393, height: 852, locale: "en")
         let path = out.appendingPathComponent("shot.png").path
-        let taken = try Screenshots.take(host, .init(shots: [.init(path: path, scenario: "detail", variant: iphone, scale: 3)]))
+        let phone = out.appendingPathComponent("phone.png").path
+        let taken = try Screenshots.take(host, .init(shots: [
+            .init(path: path, scenario: "detail", variant: mac, scale: 2),
+            .init(path: phone, scenario: "detail", variant: iphone, scale: 3),
+        ]))
         XCTAssertEqual(taken.unknown, [])
-        XCTAssertEqual(taken.captures.map { [$0.width, $0.height, $0.scale] }, [[1179, 2556, 3]])
-        XCTAssertTrue(taken.captures[0].approximations.contains("no software keyboard"))
+        XCTAssertEqual(taken.captures.map { [$0.width, $0.height, $0.scale] }, [[2880, 1800, 2]])
+        XCTAssertEqual(taken.uncovered.map(\.path), [phone], "the iPhone shot is reported, never drawn by AppKit")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: phone))
         let png = try Data(contentsOf: URL(fileURLWithPath: path))
         // IHDR: width and height big-endian at 16 and 20, the colour type at
         // 25: 2 is RGB, no alpha.
@@ -126,13 +133,43 @@ final class HostTests: XCTestCase {
 
         let other = out.appendingPathComponent("never.png").path
         let refused = try Screenshots.take(host, .init(shots: [
-            .init(path: other, scenario: "detail", variant: iphone, scale: 3),
-            .init(path: other, scenario: "nope", variant: iphone, scale: 3),
+            .init(path: other, scenario: "detail", variant: mac, scale: 2),
+            .init(path: other, scenario: "nope", variant: mac, scale: 2),
         ]))
         XCTAssertEqual(refused.unknown, ["nope"])
         XCTAssertTrue(refused.declared.contains("detail"))
         XCTAssertEqual(refused.captures, [])
         XCTAssertFalse(FileManager.default.fileExists(atPath: other))
+    }
+
+    /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
+    /// refused wherever it is asked for, by the session itself, and every
+    /// run over the catalog leaves it out and names it, keeping the Mac
+    /// results; nothing falls back to drawing it here.
+    func testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut() throws {
+        let phone = "variant iphone-light is an iPhone screen, and only an iOS host renders iOS"
+        XCTAssertTrue(host.handle(HostCommand(.open, session: "p", scenario: "list-loaded", variant: "iphone-light")).error!.hasPrefix(phone))
+        XCTAssertEqual(host.sessionIDs, [])
+        XCTAssertEqual(ok(HostCommand(.open, session: "a", scenario: "list-loaded")).session!.variant, "mac-light", "the first variant this host draws")
+        XCTAssertTrue(host.handle(HostCommand(.variant, session: "a", variant: "ipad-light")).error!.hasPrefix("variant ipad-light is an iPad screen"))
+        XCTAssertEqual(ok(HostCommand(.inspect, session: "a")).session!.variant, "mac-light")
+        let wrong = Variant("iphone", platform: "iPhone", width: 1024, height: 720)
+        XCTAssertThrowsError(try host.capture("detail", in: wrong, to: out.appendingPathComponent("x.png"))) { error in
+            XCTAssertTrue("\(error)".hasPrefix("variant iphone is an iPhone screen"), "\(error)")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("x.png").path))
+
+        let catalog = ok(HostCommand(.catalog))
+        XCTAssertEqual(catalog.catalog!.variants.map(\.id), ["mac-light", "mac-dark"])
+        XCTAssertEqual(catalog.uncovered!.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+
+        let manifest = try Captures.write(host, to: out)
+        XCTAssertEqual(manifest.host, "macOS")
+        XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["mac-light", "mac-dark"])
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+        XCTAssertTrue(manifest.uncovered[0].reason.hasPrefix(phone))
+        XCTAssertTrue(manifest.captures.allSatisfy { $0.platform == "Mac" && $0.host == "macOS" && $0.width == 2048 })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("list-loaded/iphone-light.png").path))
     }
 
     /// tide-xcode recomputes a project's revision to tell captures of its

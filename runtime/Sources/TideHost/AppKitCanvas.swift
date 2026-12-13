@@ -92,10 +92,10 @@ final class Canvas {
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
     }
 
-    /// What a capture of `variant` on this host does not show as the
-    /// platform would.
+    /// What a capture on this host leaves out, of the Mac it draws: it
+    /// draws Mac variants alone (ADR 0016).
     static func approximations(of variant: Variant) -> [String] {
-        variant.approximations + [
+        [
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
@@ -186,6 +186,9 @@ final class Canvas {
 
     /// The scene's size in points.
     var size: CGSize { window.contentView?.bounds.size ?? .zero }
+
+    /// Whether the window draws in the dark appearance.
+    var dark: Bool { window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.

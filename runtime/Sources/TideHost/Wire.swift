@@ -118,6 +118,9 @@ public struct HostReply: Codable, Equatable {
     /// The actions the views sent and the run took, encoded from the
     /// prototype's typed actions.
     public var actions: [JSONValue]?
+    /// `catalog`'s answer: the loaded prototype's variants this host does
+    /// not draw, each with why. The catalogs answered leave them out.
+    public var uncovered: [Uncovered]?
     /// `shot`'s PNG, base64.
     public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file
@@ -131,6 +134,13 @@ public struct HostReply: Codable, Equatable {
         self.reload = reload
         self.catalog = catalog
     }
+}
+
+/// A variant a host does not draw, and why: coverage another host owes.
+public struct Uncovered: Codable, Equatable {
+    public var variant: String
+    public var platform: String
+    public var reason: String
 }
 
 /// What a reload did: the build, the load, and each session kept or reset.
@@ -188,13 +198,17 @@ public struct Capture: Codable, Equatable {
     public var scenario: String
     public var screen: String
     public var variant: String
+    /// The variant's device, as `Variant.platform` names it.
+    public var platform: String
+    /// The host that rendered it: provenance, judged against the platform
+    /// (ADR 0014). A mobile capture the macOS host drew is never evidence.
+    public var host: String
     public var presentation: Presentation
     /// The digest of the prototype's sources the frame was built from.
     public var revision: String
     public var semantics: [SemanticItem]
     /// What the frame does not show as the platform would.
     public var approximations: [String]
-
 }
 
 /// One control of a session's frame, as its production views draw it: read
@@ -338,10 +352,3 @@ public struct HostRuntime: Codable, Equatable {
     }
 }
 
-/// The platform a host draws for: a target's platform picks it, at every
-/// stage. iPhone and iPad are drawn by the iOS host, macOS by the macOS
-/// host; neither stands in for the other.
-public enum Platform: String, Codable, Sendable {
-    case macOS
-    case iOS
-}

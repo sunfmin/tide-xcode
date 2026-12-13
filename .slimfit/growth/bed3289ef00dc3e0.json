@@ -1,0 +1,10 @@
+{
+  "tree": "9dd990016e89c90c03ecfe8811bbf5324be35ac1+2e94f05b021fddf0",
+  "lines": 57,
+  "serves": "tide-xcode#12",
+  "considered": "Reusing the existing complete-item path (open, toggle) for edit instead of a titleDraft state: SwiftUI's TextField needs a bound value in the state the reducer owns, so rename needs its own field and two actions; reusing the Tasks example's semantics (no container ID) instead of a new rule; deleting the presence test in ScenarioTests",
+  "reviewer": "codex:01a26e6b-4b0f-77d1-867e-5d315ea0eab1:default",
+  "author": "claude-code:f154e1a0-353a-5015-93b5-94347171aca0:opus",
+  "cut": "Reuse the scenario list already fetched in acceptance/acceptance.mjs to assert that add-item, edit-item, and complete-item exist, point truefit.toml at that WebdriverIO case, and delete the duplicate presence test from templates/app/Tests/TideStarterAppTests/ScenarioTests.swift and its copy in project/template.mbt.",
+  "answer": "Done: testTheStarterCoreFlowsHaveTheirScenarios deleted (and from template.mbt), the WebdriverIO case asserts add-item, edit-item, complete-item among the scenarios it fetches, truefit's starter-three-core-flows promise points at it; acceptance case ok, templates/app 48/48, truefit 51 checked 0 failing."
+}

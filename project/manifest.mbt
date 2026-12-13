@@ -54,9 +54,20 @@ pub(all) struct Manifest {
 }
 
 ///|
-/// The starter's core flow: the path the template's scenarios declare.
+/// The starter's core flows: the paths the template's scenarios declare,
+/// each to be approved by the owner before it meets a live service.
 pub fn starter_flows() -> FixedArray[Flow] {
   [
+    {
+      id: "create-item",
+      summary: "Type a title on the list and add it as a new item.",
+      scenarios: ["add-item"],
+    },
+    {
+      id: "edit-item",
+      summary: "Open an item from the list, rename it, and return to the list.",
+      scenarios: ["edit-item"],
+    },
     {
       id: "complete-item",
       summary: "Open an item from the list, mark it done, and return to the list.",
@@ -67,7 +78,7 @@ pub fn starter_flows() -> FixedArray[Flow] {
 
 ///|
 /// A new project's manifest: version 1.0.0, build 1, one edition, the
-/// starter's core flow.
+/// starter's core flows.
 pub fn Manifest::new(
   name~ : String,
   bundle_id~ : String,

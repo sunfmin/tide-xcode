@@ -1,12 +1,12 @@
-# 0015 · The target's platform picks the host
+# 0017 · The iOS host
 
-Accepted 2026-12-13. Felix, control session: “这个不是快速开发反馈和高保真画面评审两个区别。如果做 iOS 的话，一定要用 iOS host.如果做 Mac 的话，用 Mac 的 host。” This supersedes any split by speed or review phase. Codex, for Felix, chose to build the iOS host as an adapter behind the host's commands. Claude built it for him.
+Accepted 2026-12-13. [ADR 0016](0016-target-host.md) holds Felix's rule that the target platform picks the host; this is the host it asks for iPhone and iPad. Codex, for Felix, chose to build it as an adapter behind the host's commands. Claude built it for him.
 
 ## Decision
 
-The iOS host draws iPhone and iPad targets, and the macOS host draws macOS targets, at every stage, development included. When a target's host cannot run, that target stops with the fix. The other host never stands in, and neither does a simulator or a virtual machine.
+The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host. Without its signing credentials it stops with the fix, and no other host stands in for it.
 
-## The iOS host
+## How it runs
 
 `IOSHost` builds the prototype's library and the iOS host's app, `tide-ios-host`, for iOS with SwiftPM. It signs both for development with the host's credentials (`apple-dev-signing`) and a team profile on the Mac that lists the Mac. Each signing imports the identity into a keychain of its own, outside the search list, and deletes the keychain after. The app runs as an iOS app on a Mac with Apple silicon. iOS's UIKit and SwiftUI draw each session's production view in a `UIHostingController`, in a window of its own.
 

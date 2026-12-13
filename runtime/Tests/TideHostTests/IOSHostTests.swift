@@ -173,7 +173,11 @@ final class IOSHostTests: XCTestCase {
 
     func testAMacVariantIsRefusedNamingTheMacOSHost() {
         let refused = host.handle(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "mac-light"))
-        XCTAssertEqual(refused.error, "mac-light is a Mac variant: the macOS host draws it, never the iOS host (ADR 0015)")
+        XCTAssertEqual(refused.error, Variant.standard.first { $0.id == "mac-light" }?.refusal(on: .iOS))
+        XCTAssertTrue(refused.error?.contains("run this one on the macOS host") == true, refused.error ?? "")
+        let catalog = host.handle(HostCommand(.catalog))
+        XCTAssertEqual(catalog.catalog?.variants.map(\.platform).contains("Mac"), false, "the iOS host shows no Mac variant")
+        XCTAssertEqual(catalog.uncovered?.map(\.variant).contains("mac-light"), true)
         XCTAssertNotNil(host.handle(HostCommand(.inspect, session: "a")).error, "nothing opened")
     }
 

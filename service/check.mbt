@@ -51,7 +51,7 @@ async fn step(
       @core.Answer::refuse(
         BuildFailed,
         "`\{argv.join(" ")}` names a simulator, which no check may use",
-        "build for a generic device (`-destination generic/platform=iOS`) and run the scenarios on this Mac",
+        "build for a generic device (`-destination generic/platform=iOS`) and run the model tests on this Mac; iOS screens render only on an iOS host (ADR 0016)",
       ),
     )
   }

@@ -9,7 +9,8 @@ import AppKit
 /// A host: one loaded prototype, any number of sessions on it. The commands
 /// are answered alike on every platform; a `Session` draws in the
 /// platform's own toolkit, AppKit on the macOS host and UIKit in the iOS
-/// host's app (docs/adr/0007-native-host.md).
+/// host's app (docs/adr/0007-native-host.md). Each session is in a variant
+/// of the platform this host draws (ADR 0016).
 @MainActor
 public final class SceneHost {
     public private(set) var module: LoadedModule
@@ -101,8 +102,9 @@ public final class SceneHost {
     private func answer(_ command: HostCommand) throws -> HostReply {
         switch command.command {
         case .catalog:
-            var reply = HostReply(catalog: module.catalog)
-            reply.catalogs = catalogs
+            var reply = HostReply(catalog: SceneHost.shown(module.catalog))
+            reply.catalogs = catalogs.map(SceneHost.shown)
+            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
             reply.revision = revision
             return reply
         case .reload:
@@ -143,7 +145,7 @@ public final class SceneHost {
         case .scroll:
             session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
         case .variant:
-            session.show(try variant(command.variant, of: module))
+            try session.show(try variant(command.variant, of: module))
         case .capture:
             let path = URL(fileURLWithPath: try need(command.path, "path"))
             let (capture, png) = try session.capture(as: path, revision: revision)
@@ -305,18 +307,34 @@ public final class SceneHost {
         linked.first { $0.catalog.prototype == session.prototype } ?? module
     }
 
+    /// The variant `id` of `module`, refused unless this host draws it;
+    /// none: the first it draws.
     private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
         let variants = module.catalog.variants
-        guard let found = id.map({ id in variants.first { $0.id == id } }) ?? variants.first else {
-            throw HostError.refused("no variant \(id ?? ""); variants are \(variants.map(\.id).joined(separator: ", "))")
+        guard let id else {
+            guard let first = variants.first(where: { $0.refusal(on: Session.host) == nil }) else {
+                throw HostError.refused("\(module.catalog.prototype) declares no variant the \(Session.host.rawValue) host draws: \(SceneHost.uncovered(variants).map(\.reason).joined(separator: "; "))")
+            }
+            return first
         }
-        #if os(iOS)
-        // A target's platform picks its host (ADR 0015).
-        guard found.platform != "Mac" else {
-            throw HostError.refused("\(found.id) is a Mac variant: the macOS host draws it, never the iOS host (ADR 0015)")
+        guard let found = variants.first(where: { $0.id == id }) else {
+            throw HostError.refused("no variant \(id); variants are \(variants.map(\.id).joined(separator: ", "))")
         }
-        #endif
+        try Session.admit(found)
         return found
+    }
+
+    /// The variants of `variants` this host does not draw, each with why:
+    /// coverage another host owes, reported and never drawn here.
+    static func uncovered(_ variants: [Variant]) -> [Uncovered] {
+        variants.compactMap { v in v.refusal(on: Session.host).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+    }
+
+    /// `catalog` as this host shows it: the variants it draws alone.
+    static func shown(_ catalog: Catalog) -> Catalog {
+        var shown = catalog
+        shown.variants = catalog.variants.filter { $0.refusal(on: Session.host) == nil }
+        return shown
     }
 
     private func need<T>(_ value: T?, _ name: String) throws -> T {

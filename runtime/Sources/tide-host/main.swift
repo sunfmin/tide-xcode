@@ -13,20 +13,25 @@ let usage = """
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
-      captures  writes every scenario's finished frame in every variant to
-                --out (default ./captures), with manifest.json binding each
-                to its evidence
+      captures  writes every scenario's finished frame in every Mac variant
+                to --out (default ./captures), with manifest.json binding
+                each to its evidence and naming in `uncovered` each variant
+                only an iOS host draws, none drawn here
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
                 prototype does not declare is named in `unknown`, and
-                nothing is drawn
+                nothing is drawn; a shot of an iPhone or iPad variant is
+                named in `uncovered` with why, and not drawn
       replay    replays every scenario and prints what each means: its
                 expectations and failures, the screens and run it reaches,
                 the elements shown; to the file --out when given
       measure   times cold start, warm switches, PNG export and edit to
                 visible frame on a copy of the package, and prints the
                 report with its verdict; to the file --out when given
+
+    This host renders macOS alone (ADR 0002): an iPhone or iPad variant is
+    refused wherever it is asked for, with the remedy.
 
     The package defaults to the reference prototype, Examples/Tasks, and
     its product to TasksScenes. --define builds the library with that
@@ -50,7 +55,7 @@ struct Options {
     var samples = 20
     var plan: URL?
     var arguments: [String] = []
-    var platform = Platform.macOS
+    var platform = HostPlatform.macOS
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -66,7 +71,7 @@ struct Options {
             case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
             case "--scratch-path": self.arguments += ["--scratch-path", value]
             case "--platform":
-                guard let found = Platform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
+                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
                 platform = found
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }

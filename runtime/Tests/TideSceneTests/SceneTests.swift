@@ -134,9 +134,31 @@ final class SceneTests: XCTestCase {
         XCTAssertEqual(String(decoding: try JSONEncoder().encode(json), as: UTF8.self), #"[null,true,1.5,"s",{"k":[]}]"#)
     }
 
-    func testOnlyAMacVariantClaimsNoApproximation() {
-        XCTAssertEqual(Variant.standard.first { $0.platform == "Mac" }!.approximations, [])
-        XCTAssertTrue(Variant.standard[0].approximations.contains("no safe areas, status bar or home indicator"))
+    /// ADR 0002: a variant's platform alone picks its host. The table is
+    /// fixtures/platforms.json, which tide-xcode's own test reads too.
+    func testAVariantsPlatformAlonePicksItsTargetAndHost() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("fixtures/platforms.json")
+        struct Row: Decodable { var device: String; var target: String; var host: String }
+        struct Table: Decodable { var devices: [Row] }
+        let rows = try JSONDecoder().decode(Table.self, from: Data(contentsOf: fixture)).devices
+        XCTAssertEqual(rows.map(\.device).sorted(), Variant.devices.keys.sorted())
+        for row in rows {
+            let variant = Variant("v", platform: row.device, width: 1, height: 1)
+            XCTAssertEqual(variant.target, row.target)
+            XCTAssertEqual(variant.host?.rawValue, row.host)
+        }
+        // Neither size, name nor locale makes an iPhone variant a Mac one.
+        let phoneAtMacSize = Variant("mac-light", platform: "iPhone", width: 1024, height: 720)
+        XCTAssertEqual(phoneAtMacSize.refusal(on: .macOS),
+                       "variant mac-light is an iPhone screen, and only an iOS host renders iOS: the macOS host renders macOS alone. Select a Mac variant here, or run this one on the iOS host (`tide-host serve --platform iOS`)")
+        XCTAssertNil(phoneAtMacSize.refusal(on: .iOS))
+        XCTAssertEqual(Variant("w", platform: "watch", width: 1, height: 1).refusal(on: .macOS),
+                       "variant w names the platform `watch`, none of Mac, iPad, iPhone: its platform alone picks the host that renders it")
+        XCTAssertEqual(Variant("m", platform: "Mac", width: 1, height: 1, textSize: "xxxLarge").refusal(on: .macOS),
+                       "variant m asks macOS for the text size xxxLarge, which it would not take: macOS has no Dynamic Type, so a Mac variant keeps `large`")
+        XCTAssertNil(Variant.standard.first { $0.platform == "Mac" }!.refusal(on: .macOS))
+        XCTAssertEqual(Variant.standard.filter { $0.host == .macOS }.map(\.id), ["mac-light", "mac-dark"])
         XCTAssertEqual(Variant("x", platform: "iPhone", width: 1, height: 1, textSize: "accessibility3").dynamicTypeSize, .accessibility3)
         XCTAssertEqual(Variant("x", platform: "iPhone", width: 1, height: 1, textSize: "huge").dynamicTypeSize, .large)
     }

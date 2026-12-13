@@ -159,7 +159,7 @@ pub(all) struct Changed {
 pub(all) struct Display {
   id : String
   name : String
-  platform : String
+  platform : @design.Platform
   width : Int32
   height : Int32
   scale : Int32
@@ -279,6 +279,7 @@ pub(all) struct Screenshot {
   width : Int32
   height : Int32
   sha256 : String
+  host : String
   approximations : FixedArray[String]
 }
 
@@ -290,6 +291,7 @@ pub(all) struct Shot {
   scenario : String
   path : String
 }
+pub fn Shot::undrawable(Self) -> String
 pub fn Shot::variant(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)

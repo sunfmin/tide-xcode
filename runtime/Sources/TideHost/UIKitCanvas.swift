@@ -8,7 +8,7 @@ import UIKit
 /// under a container that sets the variant's traits. Its accessibility
 /// elements are read in process; its fields are edited through UIKit's own
 /// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
-/// (docs/adr/0015-platform-host.md).
+/// (docs/adr/0017-ios-host.md).
 @MainActor
 final class Canvas {
     /// The scene every session's window is placed in: the app's, set as it
@@ -161,6 +161,9 @@ final class Canvas {
 
     /// The scene's size in points.
     var size: CGSize { window.bounds.size }
+
+    /// Whether the drawn view takes the dark appearance.
+    var dark: Bool { (controller ?? container).traitCollection.userInterfaceStyle == .dark }
 
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.

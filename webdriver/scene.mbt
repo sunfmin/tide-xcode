@@ -285,14 +285,19 @@ pub fn action(
 
 ///|
 /// A variant of the host's catalog as the profile writes it, with the id
-/// the host knows it by.
+/// the host knows it by; none for a variant no host here renders.
 pub fn wire_variant(json : Json) -> (String, @protocol.Variant)? {
   guard json is Object(o) &&
     o.get("id") is Some(String(id)) &&
     o.get("locale") is Some(String(locale)) &&
     o.get("width") is Some(Number(width, ..)) &&
     o.get("height") is Some(Number(height, ..)) &&
-    o.get("dark") is Some(dark) else {
+    o.get("dark") is Some(dark) &&
+    // Only a variant of a platform whose host this tide-xcode drives: the
+    // endpoint offers no session another host owes (ADR 0002).
+    o.get("platform") is Some(String(device)) &&
+    @design.Platform::of_device(device) is Some(platform) &&
+    platform.unavailable() == "" else {
     return None
   }
   Some(

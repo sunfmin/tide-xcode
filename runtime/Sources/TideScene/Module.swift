@@ -184,7 +184,9 @@ public enum Module<P: Prototype> {
     @MainActor
     public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
         guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
-              let run = try? request.run.decode(Run<P>.self)
+              let run = try? request.run.decode(Run<P>.self),
+              // This library draws on its own platform: never another's variant.
+              request.variant.refusal(on: .here) == nil
         else { return nil }
         let root = AnyView(
             P.view(run.state) { action in

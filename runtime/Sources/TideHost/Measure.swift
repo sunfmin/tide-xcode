@@ -16,12 +16,12 @@ public struct Measure {
     public var product: String
     public var samples: Int
     /// The host measured: the macOS host, or the iOS host's app.
-    public var platform: Platform
+    public var platform: HostPlatform
 
     /// ADR 0002's targets, in milliseconds.
     public static let budget = ["switch_screen": 100.0, "switch_state": 100.0, "png": 500.0, "edit_to_visible": 3000.0]
 
-    public init(package: URL, product: String, samples: Int, platform: Platform = .macOS) {
+    public init(package: URL, product: String, samples: Int, platform: HostPlatform = .macOS) {
         self.package = package.standardizedFileURL
         self.product = product
         self.samples = samples
@@ -69,7 +69,7 @@ public struct Measure {
 
     public struct Report: Codable {
         /// The host measured.
-        public var platform: Platform
+        public var platform: HostPlatform
         /// The runtime the iOS host's app reported; none for the macOS host.
         public var runtime: HostRuntime?
         public var machine: String

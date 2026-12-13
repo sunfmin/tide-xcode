@@ -8,7 +8,7 @@ Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0001
 
 ## Owner actions
 
-`release submit` and `release publish` are refused always. The binary carries no App Store Connect client. No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), added 2026-12-13, which only listens on loopback. The owner uploads, submits and publishes in App Store Connect, signed in to their own account. `release rehearse` archives each target unsigned and reports what an upload would send.
+`release submit` and `release publish` are refused always. The binary carries no App Store Connect client. No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), which only listens on loopback. The owner uploads, submits and publishes in App Store Connect, signed in to their own account. `release rehearse` archives each target unsigned and reports what an upload would send.
 
 ## What a project declares
 
@@ -29,7 +29,7 @@ Recheck them before each release of tide-xcode that changes `release`.
 
 ## Store screenshots
 
-`release screenshots` draws the scenarios the listing names through the native host, never a simulator. Each display a platform requires is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x. The window, bars included, is the display; the image is opaque.
+`release screenshots` draws the scenarios the listing names on each display's own host ([ADR 0016](0016-target-host.md)). Each required display is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x. The window, bars included, is the display; the image is opaque.
 
 Each screenshot records its approximations. A listing naming an undeclared scenario is refused.
 

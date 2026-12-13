@@ -153,8 +153,8 @@ let template_files : Array[(String, String)] = [
       #|    /// The profile's two variants: English in light, Simplified Chinese in
       #|    /// dark, both 390 by 844 points.
       #|    public static let variants = [
-      #|        Variant("en", platform: "iPhone", width: 390, height: 844, locale: "en"),
-      #|        Variant("zh-Hans", platform: "iPhone", width: 390, height: 844, dark: true, locale: "zh-Hans"),
+      #|        Variant("en", platform: "Mac", width: 390, height: 844, locale: "en"),
+      #|        Variant("zh-Hans", platform: "Mac", width: 390, height: 844, dark: true, locale: "zh-Hans"),
       #|    ]
       #|
       #|    public static func screen(of state: State) -> String { "conformance" }
@@ -409,10 +409,10 @@ let template_files : Array[(String, String)] = [
       #|        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
       #|    }
       #|
-      #|    /// What a capture of `variant` on this host does not show as the
-      #|    /// platform would.
+      #|    /// What a capture on this host leaves out, of the Mac it draws: it
+      #|    /// draws Mac variants alone (ADR 0016).
       #|    static func approximations(of variant: Variant) -> [String] {
-      #|        variant.approximations + [
+      #|        [
       #|            "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
       #|            "the window's title is resolved by AppKit in the host's language, not the variant's locale",
       #|            "a focused field draws its caret but no focus ring",
@@ -503,6 +503,9 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// The scene's size in points.
       #|    var size: CGSize { window.contentView?.bounds.size ?? .zero }
+      #|
+      #|    /// Whether the window draws in the dark appearance.
+      #|    var dark: Bool { window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
       #|
       #|    /// What the window's accessibility elements carrying an identifier
       #|    /// read, in reading order.
@@ -672,14 +675,19 @@ let template_files : Array[(String, String)] = [
       #|import Foundation
       #|import TideScene
       #|
-      #|/// Every scenario's finished frame in every variant, for review and
-      #|/// hand-off: `<out>/<scenario>/<variant>.png`, and `<out>/manifest.json`
-      #|/// binding each to its screen, state, variant, digest and source revision.
+      #|/// Every scenario's finished frame in every variant this host draws, for
+      #|/// review and hand-off: `<out>/<scenario>/<variant>.png`, and
+      #|/// `<out>/manifest.json` binding each to its screen, state, variant, host,
+      #|/// digest and source revision, and naming the variants left to another host.
       #|public enum Captures {
       #|    public struct Manifest: Codable {
       #|        public var prototype: String
       #|        public var revision: String
+      #|        /// The host that drew every capture.
+      #|        public var host: String
       #|        public var captures: [Capture]
+      #|        /// The variants another host owes, none drawn: missing coverage.
+      #|        public var uncovered: [Uncovered]
       #|        /// Scenarios whose expectations did not hold, with what was found.
       #|        public var failing: [String: [String]]
       #|    }
@@ -689,12 +697,13 @@ let template_files : Array[(String, String)] = [
       #|        let catalog = host.module.catalog
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
-      #|            for variant in catalog.variants {
+      #|            for variant in catalog.variants where variant.refusal(on: Session.host) == nil {
       #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png")
       #|                captures.append(try host.capture(scenario.id, in: variant, to: path))
       #|            }
       #|        }
-      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, captures: captures, failing: failing(catalog))
+      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: Session.host.rawValue, captures: captures,
+      #|                                uncovered: SceneHost.uncovered(catalog.variants), failing: failing(catalog))
       #|        try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
       #|    }
@@ -744,8 +753,15 @@ let template_files : Array[(String, String)] = [
       #|        /// Every scenario the prototype declares.
       #|        public var declared: [String]
       #|        public var captures: [Capture]
+      #|        /// The shots this host does not draw, none written, each with why.
+      #|        public var uncovered: [Refused]
       #|        /// Scenarios whose expectations did not hold, with what was found.
       #|        public var failing: [String: [String]]
+      #|    }
+      #|
+      #|    public struct Refused: Codable, Equatable {
+      #|        public var path: String
+      #|        public var reason: String
       #|    }
       #|
       #|    @MainActor
@@ -757,13 +773,18 @@ let template_files : Array[(String, String)] = [
       #|            unknown.append(shot.scenario)
       #|        }
       #|        var captures: [Capture] = []
+      #|        var uncovered: [Refused] = []
       #|        if unknown.isEmpty {
       #|            for shot in plan.shots {
+      #|                if let why = shot.variant.refusal(on: Session.host) {
+      #|                    uncovered.append(Refused(path: shot.path, reason: why))
+      #|                    continue
+      #|                }
       #|                captures.append(try host.capture(shot.scenario, in: shot.variant, scale: shot.scale, store: true, to: URL(fileURLWithPath: shot.path)))
       #|            }
       #|        }
       #|        return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
-      #|                     captures: captures, failing: Captures.failing(catalog))
+      #|                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog))
       #|    }
       #|}
       #|#endif
@@ -835,7 +856,8 @@ let template_files : Array[(String, String)] = [
       #|/// A host: one loaded prototype, any number of sessions on it. The commands
       #|/// are answered alike on every platform; a `Session` draws in the
       #|/// platform's own toolkit, AppKit on the macOS host and UIKit in the iOS
-      #|/// host's app (docs/adr/0007-native-host.md).
+      #|/// host's app (docs/adr/0007-native-host.md). Each session is in a variant
+      #|/// of the platform this host draws (ADR 0016).
       #|@MainActor
       #|public final class SceneHost {
       #|    public private(set) var module: LoadedModule
@@ -927,8 +949,9 @@ let template_files : Array[(String, String)] = [
       #|    private func answer(_ command: HostCommand) throws -> HostReply {
       #|        switch command.command {
       #|        case .catalog:
-      #|            var reply = HostReply(catalog: module.catalog)
-      #|            reply.catalogs = catalogs
+      #|            var reply = HostReply(catalog: SceneHost.shown(module.catalog))
+      #|            reply.catalogs = catalogs.map(SceneHost.shown)
+      #|            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
       #|            reply.revision = revision
       #|            return reply
       #|        case .reload:
@@ -969,7 +992,7 @@ let template_files : Array[(String, String)] = [
       #|        case .scroll:
       #|            session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
       #|        case .variant:
-      #|            session.show(try variant(command.variant, of: module))
+      #|            try session.show(try variant(command.variant, of: module))
       #|        case .capture:
       #|            let path = URL(fileURLWithPath: try need(command.path, "path"))
       #|            let (capture, png) = try session.capture(as: path, revision: revision)
@@ -1131,18 +1154,34 @@ let template_files : Array[(String, String)] = [
       #|        linked.first { $0.catalog.prototype == session.prototype } ?? module
       #|    }
       #|
+      #|    /// The variant `id` of `module`, refused unless this host draws it;
+      #|    /// none: the first it draws.
       #|    private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
       #|        let variants = module.catalog.variants
-      #|        guard let found = id.map({ id in variants.first { $0.id == id } }) ?? variants.first else {
-      #|            throw HostError.refused("no variant \(id ?? ""); variants are \(variants.map(\.id).joined(separator: ", "))")
+      #|        guard let id else {
+      #|            guard let first = variants.first(where: { $0.refusal(on: Session.host) == nil }) else {
+      #|                throw HostError.refused("\(module.catalog.prototype) declares no variant the \(Session.host.rawValue) host draws: \(SceneHost.uncovered(variants).map(\.reason).joined(separator: "; "))")
+      #|            }
+      #|            return first
       #|        }
-      #|        #if os(iOS)
-      #|        // A target's platform picks its host (ADR 0015).
-      #|        guard found.platform != "Mac" else {
-      #|            throw HostError.refused("\(found.id) is a Mac variant: the macOS host draws it, never the iOS host (ADR 0015)")
+      #|        guard let found = variants.first(where: { $0.id == id }) else {
+      #|            throw HostError.refused("no variant \(id); variants are \(variants.map(\.id).joined(separator: ", "))")
       #|        }
-      #|        #endif
+      #|        try Session.admit(found)
       #|        return found
+      #|    }
+      #|
+      #|    /// The variants of `variants` this host does not draw, each with why:
+      #|    /// coverage another host owes, reported and never drawn here.
+      #|    static func uncovered(_ variants: [Variant]) -> [Uncovered] {
+      #|        variants.compactMap { v in v.refusal(on: Session.host).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+      #|    }
+      #|
+      #|    /// `catalog` as this host shows it: the variants it draws alone.
+      #|    static func shown(_ catalog: Catalog) -> Catalog {
+      #|        var shown = catalog
+      #|        shown.variants = catalog.variants.filter { $0.refusal(on: Session.host) == nil }
+      #|        return shown
       #|    }
       #|
       #|    private func need<T>(_ value: T?, _ name: String) throws -> T {
@@ -1720,12 +1759,12 @@ let template_files : Array[(String, String)] = [
       #|    public var product: String
       #|    public var samples: Int
       #|    /// The host measured: the macOS host, or the iOS host's app.
-      #|    public var platform: Platform
+      #|    public var platform: HostPlatform
       #|
       #|    /// ADR 0002's targets, in milliseconds.
       #|    public static let budget = ["switch_screen": 100.0, "switch_state": 100.0, "png": 500.0, "edit_to_visible": 3000.0]
       #|
-      #|    public init(package: URL, product: String, samples: Int, platform: Platform = .macOS) {
+      #|    public init(package: URL, product: String, samples: Int, platform: HostPlatform = .macOS) {
       #|        self.package = package.standardizedFileURL
       #|        self.product = product
       #|        self.samples = samples
@@ -1773,7 +1812,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    public struct Report: Codable {
       #|        /// The host measured.
-      #|        public var platform: Platform
+      #|        public var platform: HostPlatform
       #|        /// The runtime the iOS host's app reported; none for the macOS host.
       #|        public var runtime: HostRuntime?
       #|        public var machine: String
@@ -2153,9 +2192,13 @@ let template_files : Array[(String, String)] = [
       #|    public private(set) var variant: Variant
       #|    let canvas: Canvas
       #|
+      #|    /// The platform this host renders, and it alone (ADR 0016).
+      #|    public static let host = HostPlatform.here
+      #|
       #|    /// `whole`: the whole window, its bars among it, is the variant's size,
       #|    /// as a device's screen holds its bars (a store screenshot's).
       #|    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
+      #|        try Session.admit(variant)
       #|        self.id = id
       #|        self.prototype = prototype
       #|        self.scenario = scenario
@@ -2172,7 +2215,13 @@ let template_files : Array[(String, String)] = [
       #|
       #|    func present(_ presentation: Presentation) { self.presentation = presentation }
       #|
-      #|    func show(_ variant: Variant) {
+      #|    /// Refuses a variant this host may not draw: no session is ever in one.
+      #|    static func admit(_ variant: Variant) throws {
+      #|        if let why = variant.refusal(on: host) { throw HostError.refused(why) }
+      #|    }
+      #|
+      #|    func show(_ variant: Variant) throws {
+      #|        try Session.admit(variant)
       #|        self.variant = variant
       #|        canvas.show(variant)
       #|    }
@@ -2194,13 +2243,24 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
       #|    /// it, with the capture it is when written to `path`.
+      #|    /// Refused unless the frame is the variant's width (and, opaque, its
+      #|    /// height) times `scale` and drawn in its appearance.
       #|    func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
+      #|        try Session.admit(variant)
       #|        let (png, width, height) = try png(scale: scale, opaque: opaque)
+      #|        let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
+      #|        guard width == wide, opaque ? height == high : height >= high else {
+      #|            throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
+      #|        }
+      #|        guard canvas.dark == variant.dark else {
+      #|            throw HostError.refused("the frame of \(scenario) was drawn \(canvas.dark ? "dark" : "light"), not as \(variant.id) asks")
+      #|        }
       #|        let capture = Capture(
       #|            path: path.path,
       #|            sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
       #|            width: width, height: height, scale: scale,
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
+      #|            platform: variant.platform, host: Session.host.rawValue,
       #|            presentation: presentation, revision: revision, semantics: semantics,
       #|            approximations: Canvas.approximations(of: variant)
       #|        )
@@ -2617,7 +2677,7 @@ let template_files : Array[(String, String)] = [
       #|/// under a container that sets the variant's traits. Its accessibility
       #|/// elements are read in process; its fields are edited through UIKit's own
       #|/// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
-      #|/// (docs/adr/0015-platform-host.md).
+      #|/// (docs/adr/0017-ios-host.md).
       #|@MainActor
       #|final class Canvas {
       #|    /// The scene every session's window is placed in: the app's, set as it
@@ -2770,6 +2830,9 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// The scene's size in points.
       #|    var size: CGSize { window.bounds.size }
+      #|
+      #|    /// Whether the drawn view takes the dark appearance.
+      #|    var dark: Bool { (controller ?? container).traitCollection.userInterfaceStyle == .dark }
       #|
       #|    /// What the window's accessibility elements carrying an identifier
       #|    /// read, in reading order.
@@ -3072,6 +3135,9 @@ let template_files : Array[(String, String)] = [
       #|    /// The actions the views sent and the run took, encoded from the
       #|    /// prototype's typed actions.
       #|    public var actions: [JSONValue]?
+      #|    /// `catalog`'s answer: the loaded prototype's variants this host does
+      #|    /// not draw, each with why. The catalogs answered leave them out.
+      #|    public var uncovered: [Uncovered]?
       #|    /// `shot`'s PNG, base64.
       #|    public var png: String?
       #|    /// Milliseconds from reading the command to the frame drawn or the file
@@ -3085,6 +3151,13 @@ let template_files : Array[(String, String)] = [
       #|        self.reload = reload
       #|        self.catalog = catalog
       #|    }
+      #|}
+      #|
+      #|/// A variant a host does not draw, and why: coverage another host owes.
+      #|public struct Uncovered: Codable, Equatable {
+      #|    public var variant: String
+      #|    public var platform: String
+      #|    public var reason: String
       #|}
       #|
       #|/// What a reload did: the build, the load, and each session kept or reset.
@@ -3142,13 +3215,17 @@ let template_files : Array[(String, String)] = [
       #|    public var scenario: String
       #|    public var screen: String
       #|    public var variant: String
+      #|    /// The variant's device, as `Variant.platform` names it.
+      #|    public var platform: String
+      #|    /// The host that rendered it: provenance, judged against the platform
+      #|    /// (ADR 0014). A mobile capture the macOS host drew is never evidence.
+      #|    public var host: String
       #|    public var presentation: Presentation
       #|    /// The digest of the prototype's sources the frame was built from.
       #|    public var revision: String
       #|    public var semantics: [SemanticItem]
       #|    /// What the frame does not show as the platform would.
       #|    public var approximations: [String]
-      #|
       #|}
       #|
       #|/// One control of a session's frame, as its production views draw it: read
@@ -3292,13 +3369,6 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// The platform a host draws for: a target's platform picks it, at every
-      #|/// stage. iPhone and iPad are drawn by the iOS host, macOS by the macOS
-      #|/// host; neither stands in for the other.
-      #|public enum Platform: String, Codable, Sendable {
-      #|    case macOS
-      #|    case iOS
-      #|}
       #|
     ),
   ),
@@ -3602,7 +3672,9 @@ let template_files : Array[(String, String)] = [
       #|    @MainActor
       #|    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
       #|        guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
-      #|              let run = try? request.run.decode(Run<P>.self)
+      #|              let run = try? request.run.decode(Run<P>.self),
+      #|              // This library draws on its own platform: never another's variant.
+      #|              request.variant.refusal(on: .here) == nil
       #|        else { return nil }
       #|        let root = AnyView(
       #|            P.view(run.state) { action in
@@ -3965,12 +4037,25 @@ let template_files : Array[(String, String)] = [
     (
       #|import SwiftUI
       #|
-      #|/// A rendering environment (GLOSSARY.md): size, appearance, text scale and
-      #|/// locale. A variant on the macOS host approximates its platform; what it
-      #|/// cannot reproduce is named in `approximations`.
+      #|/// A host: the process that renders one platform's screens natively.
+      #|public enum HostPlatform: String, Codable, Sendable {
+      #|    case iOS
+      #|    case macOS
+      #|
+      #|    /// The host this code is built into: the macOS host on macOS, the iOS
+      #|    /// host's app on iOS.
+      #|    #if os(macOS)
+      #|    public static let here = HostPlatform.macOS
+      #|    #else
+      #|    public static let here = HostPlatform.iOS
+      #|    #endif
+      #|}
+      #|
+      #|/// A rendering environment (GLOSSARY.md): platform, size, appearance, text
+      #|/// scale and locale. Its platform picks the one host that renders it.
       #|public struct Variant: Codable, Equatable, Hashable, Sendable {
       #|    public var id: String
-      #|    /// The platform the size stands for: `iPhone`, `iPad` or `Mac`.
+      #|    /// The device it is drawn for: `iPhone`, `iPad` or `Mac` (`devices`).
       #|    public var platform: String
       #|    public var width: Double
       #|    public var height: Double
@@ -3992,31 +4077,51 @@ let template_files : Array[(String, String)] = [
       #|        self.locale = locale
       #|    }
       #|
-      #|    /// The variants every prototype is captured in unless it names its own.
+      #|    /// The variants every prototype is captured in unless it names its own:
+      #|    /// each target's, of which a host draws only its own platform's.
       #|    public static let standard: [Variant] = [
       #|        Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
       #|        Variant("iphone-dark-xxl", platform: "iPhone", width: 393, height: 852, dark: true, textSize: "xxxLarge"),
       #|        Variant("ipad-light", platform: "iPad", width: 820, height: 1180),
       #|        Variant("mac-light", platform: "Mac", width: 1024, height: 720),
+      #|        Variant("mac-dark", platform: "Mac", width: 1024, height: 720, dark: true),
       #|    ]
       #|
-      #|    /// What the macOS host draws differently from the platform this
-      #|    /// variant stands for: a capture is evidence of layout and content, not
-      #|    /// of these. Physical-device checks stay pending for them (ADR 0002).
-      #|    public var approximations: [String] {
-      #|        switch platform {
-      #|        case "Mac":
-      #|            return []
-      #|        default:
-      #|            return [
-      #|                "rendered by AppKit's SwiftUI on macOS, not \(platform)'s UIKit",
-      #|                "no safe areas, status bar or home indicator",
-      #|                "macOS system fonts and control styles stand in for \(platform)'s",
-      #|                "no software keyboard",
-      #|                "no touch, haptics or device sensors",
-      #|            ]
+      #|    /// Each device a variant names, the target platform it runs and the
+      #|    /// host that alone renders it (ADR 0002): fixtures/platforms.json, which
+      #|    /// tide-xcode's test reads too. Nothing else, not a size, a name, a
+      #|    /// phase or which host is at hand, moves a variant to another host.
+      #|    public static let devices: [String: (target: String, host: HostPlatform)] = [
+      #|        "iPhone": ("iOS", .iOS),
+      #|        "iPad": ("iPadOS", .iOS),
+      #|        "Mac": ("macOS", .macOS),
+      #|    ]
+      #|
+      #|    /// The target platform this variant's device runs; nil for a device
+      #|    /// none of `devices`.
+      #|    public var target: String? { Variant.devices[platform]?.target }
+      #|
+      #|    /// The one host that may render this variant.
+      #|    public var host: HostPlatform? { Variant.devices[platform]?.host }
+      #|
+      #|    /// Why `host` may not draw this variant, or nil when it may: another
+      #|    /// platform's, a device no table names, or a trait the platform would
+      #|    /// not take (macOS has no Dynamic Type).
+      #|    public func refusal(on host: HostPlatform) -> String? {
+      #|        guard let mine = self.host else {
+      #|            return "variant \(id) names the platform `\(platform)`, none of \(Variant.devices.keys.sorted().joined(separator: ", ")): its platform alone picks the host that renders it"
       #|        }
+      #|        guard mine == host else {
+      #|            let elsewhere = mine == .iOS ? "on the iOS host (`tide-host serve --platform iOS`)" : "on the macOS host"
+      #|            return "variant \(id) is \(Variant.a(platform)) screen, and only \(Variant.a(mine.rawValue)) host renders \(mine.rawValue): the \(host.rawValue) host renders \(host.rawValue) alone. Select \(Variant.a(host == .macOS ? "Mac" : "iPhone or iPad")) variant here, or run this one \(elsewhere)"
+      #|        }
+      #|        if mine == .macOS, textSize != "large" {
+      #|            return "variant \(id) asks macOS for the text size \(textSize), which it would not take: macOS has no Dynamic Type, so a Mac variant keeps `large`"
+      #|        }
+      #|        return nil
       #|    }
+      #|
+      #|    private static func a(_ word: String) -> String { (word.first == "i" ? "an " : "a ") + word }
       #|
       #|    public var dynamicTypeSize: DynamicTypeSize {
       #|        DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
@@ -6092,6 +6197,16 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
+      #|    "Done": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "已完成"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "Items": {
       #|      "localizations": {
       #|        "zh-Hans": {
@@ -6152,12 +6267,42 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
+      #|    "Not done": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "未完成"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Save": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "保存"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "This app needs access to your items.": {
       #|      "localizations": {
       #|        "zh-Hans": {
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "此应用需要访问你的项目。"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Title": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "标题"
       #|          }
       #|        }
       #|      }
@@ -6226,11 +6371,14 @@ let template_files : Array[(String, String)] = [
       #|    public var path: [Route]
       #|    public var list: ListPhase
       #|    public var draft: String
+      #|    /// What the user has typed for the opened item's title.
+      #|    public var titleDraft: String
       #|
-      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "") {
+      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "") {
       #|        self.path = path
       #|        self.list = list
       #|        self.draft = draft
+      #|        self.titleDraft = titleDraft
       #|    }
       #|
       #|    public var items: [Item] {
@@ -6246,6 +6394,8 @@ let template_files : Array[(String, String)] = [
       #|    case edit(text: String)
       #|    case add
       #|    case toggle(id: String)
+      #|    case editTitle(text: String)
+      #|    case rename
       #|    case open(id: String)
       #|    case back
       #|    case requestAccess
@@ -6306,8 +6456,16 @@ let template_files : Array[(String, String)] = [
       #|            state.draft = ""
       #|        case .toggle(id: let id):
       #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
+      #|        case .editTitle(text: let text):
+      #|            state.titleDraft = text
+      #|        case .rename:
+      #|            let title = state.titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|            guard !title.isEmpty, case .detail(let id)? = state.path.last else { return }
+      #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, title, done: $0.done) : $0 })
       #|        case .open(id: let id):
-      #|            if state.items.contains(where: { $0.id == id }) { state.path.append(.detail(id)) }
+      #|            guard let item = state.items.first(where: { $0.id == id }) else { return }
+      #|            state.path.append(.detail(id))
+      #|            state.titleDraft = item.title
       #|        case .back:
       #|            _ = state.path.popLast()
       #|        case .requestAccess:
@@ -6323,6 +6481,8 @@ let template_files : Array[(String, String)] = [
       #|            guard let item = state.items.first(where: { $0.id == id }) else { return [] }
       #|            return [
       #|                SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
+      #|                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+      #|                SemanticItem(StarterID.rename, role: "button", label: "Save"),
       #|                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
       #|            ]
       #|        case nil:
@@ -6365,6 +6525,8 @@ let template_files : Array[(String, String)] = [
       #|    public static let draft = "items.draft"
       #|    public static let add = "items.add"
       #|    public static let detailTitle = "detail.title"
+      #|    public static let titleField = "detail.title-field"
+      #|    public static let rename = "detail.rename"
       #|    public static let toggle = "detail.toggle"
       #|}
       #|
@@ -7124,15 +7286,25 @@ let template_files : Array[(String, String)] = [
       #|            expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
       #|        ),
       #|        Scenario(
+      #|            "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
+      #|            fixtures: loadsSample,
+      #|            steps: [
+      #|                .send(.open(id: "item-first")), .send(.editTitle(text: "Plan the first two screens")),
+      #|                .send(.rename), .send(.back),
+      #|            ],
+      #|            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
+      #|        ),
+      #|        Scenario(
       #|            "complete-item", "Opens an item, completes it, goes back", state: AppState(list: .loaded(sample)),
       #|            fixtures: loadsSample,
       #|            steps: [.send(.open(id: "item-third")), .send(.toggle(id: "item-third")), .send(.back)],
       #|            expect: [.screen("list"), .shows("item-third")]
       #|        ),
       #|        Scenario(
-      #|            "detail", "An item opened", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
+      #|            "detail", "An item opened",
+      #|            state: AppState(path: [.detail("item-first")], list: .loaded(sample), titleDraft: sample[0].title),
       #|            fixtures: loadsSample,
-      #|            expect: [.screen("detail"), .shows(StarterID.toggle)]
+      #|            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
       #|        ),
       #|    ]
       #|
@@ -7172,7 +7344,7 @@ let template_files : Array[(String, String)] = [
       #|                    switch route {
       #|                    case .detail(let id):
       #|                        if let item = state.items.first(where: { $0.id == id }) {
-      #|                            ItemDetailScreen(item: item, send: send)
+      #|                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, send: send)
       #|                        }
       #|                    }
       #|                }
@@ -7217,7 +7389,6 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|        .background(DesignTokens.Colors.surfaceBase)
       #|        .navigationTitle(Text("Items", bundle: .module))
-      #|        .semantic(StarterID.title)
       #|    }
       #|
       #|    private var composer: some View {
@@ -7247,6 +7418,7 @@ let template_files : Array[(String, String)] = [
       #|                }
       #|                .buttonStyle(.plain)
       #|                .frame(minHeight: DesignTokens.Controls.minimumTarget)
+      #|                .accessibilityValue(doneness(item))
       #|                .semantic(item.id)
       #|            }
       #|            .scrolls(proxy)
@@ -7273,27 +7445,53 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// One item, opened.
+      #|/// One item, opened: its typed inputs are the item and the title being
+      #|/// typed for it.
       #|public struct ItemDetailScreen: View {
       #|    let item: Item
+      #|    let titleDraft: String
       #|    let send: (AppAction) -> Void
       #|
-      #|    public init(item: Item, send: @escaping (AppAction) -> Void) {
+      #|    public init(item: Item, titleDraft: String, send: @escaping (AppAction) -> Void) {
       #|        self.item = item
+      #|        self.titleDraft = titleDraft
       #|        self.send = send
+      #|    }
+      #|
+      #|    private var canRename: Bool {
+      #|        let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|        return !title.isEmpty && title != item.title
       #|    }
       #|
       #|    public var body: some View {
       #|        Form {
       #|            Text(verbatim: item.title).font(DesignTokens.Fonts.title).semantic(StarterID.detailTitle)
+      #|            HStack(spacing: DesignTokens.Spacing.s) {
+      #|                TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) })) {
+      #|                    Text("Title", bundle: .module)
+      #|                }
+      #|                .focusable(StarterID.titleField)
+      #|                .onSubmit { send(.rename) }
+      #|                Button { send(.rename) } label: { Text("Save", bundle: .module) }
+      #|                    .frame(minHeight: DesignTokens.Controls.minimumTarget)
+      #|                    .disabled(!canRename)
+      #|                    .semantic(StarterID.rename)
+      #|            }
       #|            Button { send(.toggle(id: item.id)) } label: {
       #|                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
       #|            }
+      #|            .accessibilityValue(doneness(item))
       #|            .semantic(StarterID.toggle)
       #|        }
       #|        .formStyle(.grouped)
       #|        .navigationTitle(Text(verbatim: item.title))
       #|    }
+      #|}
+      #|
+      #|/// Whether `item` is done, as assistive technologies read it on its row and
+      #|/// its toggle.
+      #|func doneness(_ item: Item) -> Text {
+      #|    item.done ? Text("Done", bundle: .module) : Text("Not done", bundle: .module)
       #|}
       #|
     ),
@@ -7756,20 +7954,25 @@ let template_files : Array[(String, String)] = [
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
       #|      export    prints the catalog: every scenario, generated from Swift
-      #|      captures  writes every scenario's finished frame in every variant to
-      #|                --out (default ./captures), with manifest.json binding each
-      #|                to its evidence
+      #|      captures  writes every scenario's finished frame in every Mac variant
+      #|                to --out (default ./captures), with manifest.json binding
+      #|                each to its evidence and naming in `uncovered` each variant
+      #|                only an iOS host draws, none drawn here
       #|      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
       #|                scenario, variant, scale and path), opaque, and prints what
       #|                it took, to the file --out when given; a scenario the
       #|                prototype does not declare is named in `unknown`, and
-      #|                nothing is drawn
+      #|                nothing is drawn; a shot of an iPhone or iPad variant is
+      #|                named in `uncovered` with why, and not drawn
       #|      replay    replays every scenario and prints what each means: its
       #|                expectations and failures, the screens and run it reaches,
       #|                the elements shown; to the file --out when given
       #|      measure   times cold start, warm switches, PNG export and edit to
       #|                visible frame on a copy of the package, and prints the
       #|                report with its verdict; to the file --out when given
+      #|
+      #|    This host renders macOS alone (ADR 0002): an iPhone or iPad variant is
+      #|    refused wherever it is asked for, with the remedy.
       #|
       #|    The package defaults to the reference prototype, Examples/Tasks, and
       #|    its product to TasksScenes. --define builds the library with that
@@ -7793,7 +7996,7 @@ let template_files : Array[(String, String)] = [
       #|    var samples = 20
       #|    var plan: URL?
       #|    var arguments: [String] = []
-      #|    var platform = Platform.macOS
+      #|    var platform = HostPlatform.macOS
       #|
       #|    init(_ arguments: [String]) throws {
       #|        var rest = arguments[...]
@@ -7809,7 +8012,7 @@ let template_files : Array[(String, String)] = [
       #|            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
       #|            case "--scratch-path": self.arguments += ["--scratch-path", value]
       #|            case "--platform":
-      #|                guard let found = Platform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
+      #|                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
       #|                platform = found
       #|            case "--samples":
       #|                guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
@@ -8544,6 +8747,27 @@ let template_files : Array[(String, String)] = [
       #|        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
       #|        run.send(.edit(text: "   "))
       #|        run.send(.add)
+      #|        XCTAssertEqual(run.state.items, TideStarter.sample)
+      #|    }
+      #|
+      #|    func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
+      #|        let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
+      #|        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
+      #|        XCTAssertEqual(run.state.items.first?.title, "Plan the first two screens")
+      #|        XCTAssertEqual(run.state.items.first?.done, false)
+      #|    }
+      #|
+      #|    func testOpeningAnItemStartsItsTitleAsTheDraft() {
+      #|        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+      #|        run.send(.open(id: "item-second"))
+      #|        XCTAssertEqual(run.state.titleDraft, "Review it on the host")
+      #|        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
+      #|    }
+      #|
+      #|    func testABlankTitleKeepsTheOldOne() {
+      #|        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+      #|        run.send(.editTitle(text: "  "))
+      #|        run.send(.rename)
       #|        XCTAssertEqual(run.state.items, TideStarter.sample)
       #|    }
       #|

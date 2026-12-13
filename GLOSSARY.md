@@ -2,7 +2,7 @@
 
 - A **screen** is a named production SwiftUI view with typed inputs and actions.
 - A **scenario** defines a repeatable initial state, actions and observable expectations in Swift.
-- A **variant** selects a rendering environment, such as locale, size, appearance or text scale.
+- A **variant** selects a rendering environment: a platform's device, locale, size, appearance or text scale. Its platform alone picks its host.
 - A **flow** is an ordered path through screens and states that ends in an observable result.
 - A **core flow** is a product-critical path designated for the owner's approval before integration.
 - A **prototype** runs production views with replaceable local dependencies.
@@ -16,8 +16,10 @@
 - A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
-- The **host** loads a prototype's library and draws its runs. A target's platform picks it. The **macOS host** is a macOS process that draws offscreen. The **iOS host** is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild.
+- A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a macOS process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild.
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
+- An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
+- A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
 - An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.

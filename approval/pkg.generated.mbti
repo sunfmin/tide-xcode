@@ -4,6 +4,7 @@ package "tide-xcode/approval"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "tide-xcode/design",
   "tide-xcode/project",
 }
 
@@ -28,6 +29,12 @@ pub fn verdicts(@json.Json) -> Result[Array[Verdict], String]
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) struct Captured {
+  shots : Array[Shot]
+  uncovered : Array[Uncovered]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Decision {
   flow : String
   open : Bool
@@ -39,7 +46,8 @@ pub(all) struct Facts {
   project : String
   unpinned : String
   signed : Array[Int32]
-  shots : Result[Array[Shot], String]
+  targets : Array[@design.Platform]
+  shots : Result[Captured, String]
   ledger : Map[String, Result[Recorded, String]]
   verdicts : Array[Verdict]
 }
@@ -62,6 +70,8 @@ pub(all) struct Shot {
   screen : String
   scenario : String
   variant : String
+  platform : String
+  host : String?
   digest : String
 }
 
@@ -69,6 +79,13 @@ pub(all) struct Shot {
 pub(all) enum Subject {
   Visual(screen~ : String, scenario~ : String, variant~ : String)
   Flow(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Uncovered {
+  variant : String
+  platform : String
+  reason : String
 }
 
 #derive(@debug.Debug)

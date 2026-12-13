@@ -2,14 +2,19 @@
 import Foundation
 import TideScene
 
-/// Every scenario's finished frame in every variant, for review and
-/// hand-off: `<out>/<scenario>/<variant>.png`, and `<out>/manifest.json`
-/// binding each to its screen, state, variant, digest and source revision.
+/// Every scenario's finished frame in every variant this host draws, for
+/// review and hand-off: `<out>/<scenario>/<variant>.png`, and
+/// `<out>/manifest.json` binding each to its screen, state, variant, host,
+/// digest and source revision, and naming the variants left to another host.
 public enum Captures {
     public struct Manifest: Codable {
         public var prototype: String
         public var revision: String
+        /// The host that drew every capture.
+        public var host: String
         public var captures: [Capture]
+        /// The variants another host owes, none drawn: missing coverage.
+        public var uncovered: [Uncovered]
         /// Scenarios whose expectations did not hold, with what was found.
         public var failing: [String: [String]]
     }
@@ -19,12 +24,13 @@ public enum Captures {
         let catalog = host.module.catalog
         var captures: [Capture] = []
         for scenario in catalog.scenarios {
-            for variant in catalog.variants {
+            for variant in catalog.variants where variant.refusal(on: Session.host) == nil {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png")
                 captures.append(try host.capture(scenario.id, in: variant, to: path))
             }
         }
-        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, captures: captures, failing: failing(catalog))
+        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: Session.host.rawValue, captures: captures,
+                                uncovered: SceneHost.uncovered(catalog.variants), failing: failing(catalog))
         try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
@@ -74,8 +80,15 @@ public enum Screenshots {
         /// Every scenario the prototype declares.
         public var declared: [String]
         public var captures: [Capture]
+        /// The shots this host does not draw, none written, each with why.
+        public var uncovered: [Refused]
         /// Scenarios whose expectations did not hold, with what was found.
         public var failing: [String: [String]]
+    }
+
+    public struct Refused: Codable, Equatable {
+        public var path: String
+        public var reason: String
     }
 
     @MainActor
@@ -87,13 +100,18 @@ public enum Screenshots {
             unknown.append(shot.scenario)
         }
         var captures: [Capture] = []
+        var uncovered: [Refused] = []
         if unknown.isEmpty {
             for shot in plan.shots {
+                if let why = shot.variant.refusal(on: Session.host) {
+                    uncovered.append(Refused(path: shot.path, reason: why))
+                    continue
+                }
                 captures.append(try host.capture(shot.scenario, in: shot.variant, scale: shot.scale, store: true, to: URL(fileURLWithPath: shot.path)))
             }
         }
         return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
-                     captures: captures, failing: Captures.failing(catalog))
+                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog))
     }
 }
 #endif

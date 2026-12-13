@@ -56,15 +56,25 @@ extension TideStarter {
             expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
         ),
         Scenario(
+            "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
+            fixtures: loadsSample,
+            steps: [
+                .send(.open(id: "item-first")), .send(.editTitle(text: "Plan the first two screens")),
+                .send(.rename), .send(.back),
+            ],
+            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
+        ),
+        Scenario(
             "complete-item", "Opens an item, completes it, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [.send(.open(id: "item-third")), .send(.toggle(id: "item-third")), .send(.back)],
             expect: [.screen("list"), .shows("item-third")]
         ),
         Scenario(
-            "detail", "An item opened", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
+            "detail", "An item opened",
+            state: AppState(path: [.detail("item-first")], list: .loaded(sample), titleDraft: sample[0].title),
             fixtures: loadsSample,
-            expect: [.screen("detail"), .shows(StarterID.toggle)]
+            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
         ),
     ]
 
