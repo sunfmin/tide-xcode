@@ -24,8 +24,8 @@ pub fn hazards(
   let found = []
   for file in files {
     let (path, text) = file
-    // The depth of each open `Form`'s braces, innermost last.
-    let forms : Array[Int32] = []
+    // The depth of the outermost open `Form`'s braces.
+    let mut form : Int32? = None
     let mut depth = 0
     let mut form_next = false
     for i, raw in text.split("\n").to_array() {
@@ -52,7 +52,7 @@ pub fn hazards(
             (chars[next] == '{' || chars[next] == '(')
           if word == "Form" && opens {
             form_next = true
-          } else if word == "Stepper" && opens && !forms.is_empty() && !named {
+          } else if word == "Stepper" && opens && form is Some(_) && !named {
             named = true
             found.push({
               file: path,
@@ -66,12 +66,14 @@ pub fn hazards(
         if c == '{' {
           depth += 1
           if form_next {
-            forms.push(depth)
+            if form is None {
+              form = Some(depth)
+            }
             form_next = false
           }
         } else if c == '}' {
-          if forms.last() == Some(depth) {
-            forms.pop() |> ignore
+          if form == Some(depth) {
+            form = None
           }
           depth -= 1
         }

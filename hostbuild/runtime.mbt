@@ -2219,7 +2219,7 @@ let runtime_files : Array[(String, String)] = [
       #|    /// last command ended it (a crash): the sessions it held are gone with
       #|    /// it, none opened again, so the next command draws anew.
       #|    public func relaunched() throws -> Bool {
-      #|        guard let running, running.ended else { return false }
+      #|        guard let running, !running.alive() else { return false }
       #|        sessions = [:]
       #|        let report = reload()
       #|        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it ended: \(error)") }
@@ -2439,7 +2439,7 @@ let runtime_files : Array[(String, String)] = [
       #|    private let errors: URL
       #|    /// Whether the app still runs, and how it is stopped when it does not
       #|    /// end with its input.
-      #|    private let alive: () -> Bool
+      #|    fileprivate let alive: () -> Bool
       #|    private let stop: () -> Void
       #|    private let bundleID: String
       #|    /// When it was launched: a crash report of it is written after.
@@ -2573,9 +2573,6 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
       #|    }
-      #|
-      #|    /// Whether the app has ended.
-      #|    var ended: Bool { !alive() }
       #|
       #|    /// Ends the app: asked first, by the end of its input, then stopped;
       #|    /// waited for, so a relaunch never meets it.
@@ -5993,4 +5990,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "64244161cc305098"
+pub let runtime_digest : String = "c7c33abc54e667ad"
