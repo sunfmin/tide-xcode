@@ -6,7 +6,7 @@ async test "runtime.mbt is runtime/Package.swift and runtime/Sources as scripts/
   ])
   if @fs.read_text(out) != @fs.read_text("hostbuild/runtime.mbt") {
     fail(
-      "hostbuild/runtime.mbt is stale: run `sh scripts/templates.sh runtime hostbuild/runtime.mbt runtime_files Package.swift Sources`",
+      "hostbuild/runtime.mbt is stale: hostbuild/moon.pkg's pre-build no longer writes it on every build",
     )
   }
 }

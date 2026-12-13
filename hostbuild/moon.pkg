@@ -1,9 +1,23 @@
 // The hosts, built from the runtime the binary carries
 // (docs/adr/0019-host-in-tide-xcode.md): runtime.mbt is runtime/Package.swift
-// and runtime/Sources as scripts/templates.sh writes them, committed. Pure:
-// service's `ensure` builds them once per digest in the user's cache.
+// and runtime/Sources as scripts/templates.sh writes them. Pure: service's
+// `ensure` builds them once per digest in the user's cache.
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
 } for "wbtest"
+
+// runtime.mbt is written on every build, never committed: moon's pre-build
+// sees no edit inside a directory, so its second output, never written, makes
+// it run each time, and templates.sh leaves an unchanged runtime.mbt alone.
+
+options(
+  "pre-build": [
+    {
+      "input": "../runtime",
+      "output": [ "runtime.mbt", "runtime.mbt.always" ],
+      "command": "sh scripts/templates.sh runtime hostbuild/runtime.mbt runtime_files Package.swift Sources",
+    },
+  ],
+)
