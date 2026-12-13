@@ -93,6 +93,14 @@
       "end": 198,
       "hash": "7a51a3cc01e099e6",
       "reason": "run through the built program by cmd/main/approval_wbtest.mbt's inspect tests (signed, forged, stale verdicts; each host's manifest; per-target flows), which assert what it opens and keeps closed"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/release.mbt",
+      "start": 267,
+      "end": 411,
+      "hash": "7f85f0a6c11632b2",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', against real xcodebuild archives"
     }
   ],
   "measured": {
