@@ -225,37 +225,110 @@ test "a capture carries its image's digest and pixel size beside the state it wa
 }
 
 ///|
-test "a target is read as the profile writes it, else invalid argument" {
+test "a target is read as the profile writes it, its accepted environments with it, else invalid argument" {
   assert_eq(
     @webdriver.target({ "platform": "ios", "deviceFamily": "iphone" }),
-    { platform: "ios", device_family: "iphone", },
+    { platform: "ios", device_family: "iphone", accept: None, },
   )
-  assert_eq(refusal(() => @webdriver.target({ "platform": "ios" }) |> ignore), {
-    "error": "invalid argument",
-    "data": { "reason": "unsupported-feature" },
-  })
+  assert_eq(
+    @webdriver.target({
+      "platform": "ios",
+      "deviceFamily": "iphone",
+      "accept": ["device", "compatibility"],
+    }),
+    {
+      platform: "ios",
+      device_family: "iphone",
+      accept: Some([Device, Compatibility]),
+    },
+  )
+  for
+    wrong in [
+      Json::object({ "platform": "ios" }),
+      { "platform": "ios", "deviceFamily": "iphone", "accept": ["emulated"] },
+    ] {
+    assert_eq(refusal(() => @webdriver.target(wrong) |> ignore), {
+      "error": "invalid argument",
+      "data": { "reason": "unsupported-feature" },
+    })
+  }
 }
 
 ///|
-test "a target the provider's runtime does not serve is refused, naming its runtime and compatibility mode" {
+test "the iOS host's app on a Mac serves iPhone and iPad targets in compatibility mode, only to a client that accepts it" {
   let on_mac = @design.runtime(
     IOS,
     system="iPadOS 27.2",
     idiom="pad",
     on_mac=true,
   )
-  let e = @webdriver.target_unavailable(
-    { platform: "ios", device_family: "iphone", },
-    on_mac,
+  let as_ios = { ..on_mac, platform: "ios", }
+  assert_eq(@webdriver.runtimes(on_mac), [on_mac, as_ios])
+  let opt_in = Some([@protocol.Environment::Device, Compatibility])
+  let iphone : @protocol.Target = {
+    platform: "ios",
+    device_family: "iphone",
+    accept: opt_in,
+  }
+  let ipad : @protocol.Target = {
+    platform: "ipados",
+    device_family: "ipad",
+    accept: opt_in,
+  }
+  assert_eq(@webdriver.bind(on_mac, Some(iphone)), as_ios)
+  assert_eq(@webdriver.bind(on_mac, Some(ipad)), on_mac)
+  assert_eq(@webdriver.bind(on_mac, None), on_mac)
+  for
+    refused in [
+      { ..iphone, accept: None, },
+      { ..ipad, accept: Some([Device, Simulator]), },
+      { platform: "macos", device_family: "mac", accept: opt_in, },
+    ] {
+    let (code, message, data) = try {
+      @webdriver.bind(on_mac, Some(refused)) |> ignore
+      abort("\{@json.to_json(refused).stringify()} was served")
+    } catch {
+      @webdriver.WireError(code, message, data) => (code, message, data)
+    }
+    assert_eq(code, SessionNotCreated)
+    assert_eq(
+      data.map(d => (d.reason, d.runtimes)),
+      Some((TargetUnavailable, Some([on_mac, as_ios]))),
+    )
+    assert_true(message.contains(@design.a(refused.device_family)))
+    assert_true(message.contains("(compatibility, 27.2)"))
+    assert_true(message.contains("accepts compatibility mode"))
+  }
+}
+
+///|
+test "a device runtime serves its own target alone, and a target switch is refused" {
+  let iphone = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
   )
-  let WireError(code, message, data) = e
-  assert_eq(code, SessionNotCreated)
+  assert_eq(@webdriver.runtimes(iphone), [iphone])
+  let target : @protocol.Target = {
+    platform: "ios",
+    device_family: "iphone",
+    accept: None,
+  }
+  assert_eq(@webdriver.bind(iphone, Some(target)), iphone)
   assert_eq(
-    data.map(d => (d.reason, d.runtimes)),
-    Some((TargetUnavailable, Some([on_mac]))),
+    refusal(() => {
+      @webdriver.bind(iphone, Some({ ..target, device_family: "ipad", }))
+      |> ignore
+    }),
+    {
+      "error": "session not created",
+      "data": {
+        "reason": "target-unavailable",
+        "runtimes": [@json.to_json(iphone)],
+      },
+    },
   )
-  assert_true(message.contains("an iphone"))
-  assert_true(message.contains("(compatibility, 27.2), an iOS app on a Mac"))
   assert_eq(refusal(() => raise @webdriver.target_switch(None)), {
     "error": "invalid argument",
     "data": { "reason": "target-switch" },

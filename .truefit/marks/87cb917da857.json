@@ -1,5 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "The owner counts the iOS host on the Mac ([ADR 0017](0017-ios-host.md)), but the profile serves it only once a client may accept compatibility mode for a target, which the profile at 5407cc4 does not.",
-  "source": "docs/adr/0018-target-and-runtime.md:9"
-}

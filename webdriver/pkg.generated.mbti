@@ -10,6 +10,8 @@ import {
 // Values
 pub fn action(@protocol.ActionKind, HostControl, String?) -> @protocol.Action
 
+pub fn bind(@protocol.Runtime, @protocol.Target?) -> @protocol.Runtime raise WireError
+
 pub fn capture(@protocol.SceneState, String) -> @protocol.Capture raise WireError
 
 pub let element_key : String
@@ -36,6 +38,8 @@ pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise W
 
 pub fn route(String, String) -> Routed raise WireError
 
+pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
+
 pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
 pub fn scroll_container(Array[HostControl], Int32, Int32) -> String?
@@ -45,8 +49,6 @@ pub fn steps(@json.Json) -> Array[Step] raise WireError
 pub fn target(@json.Json) -> @protocol.Target raise WireError
 
 pub fn target_switch(@protocol.Target?) -> WireError
-
-pub fn target_unavailable(@protocol.Target, @protocol.Runtime) -> WireError
 
 pub fn wire_variant(@json.Json) -> (String, @protocol.Variant)?
 

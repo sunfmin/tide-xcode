@@ -1,44 +1,67 @@
-// What profile 1.2 binds a session to (moonlight-protocol ADR 0006): the
+// What profile 1.3 binds a session to (moonlight-protocol ADR 0006): the
 // target a client names, the runtime the host draws on, and a frame's capture
 // with the image's digest and pixel size.
 
 ///|
 /// The target `json` names, as `moonlight:target` or a Select's `target`
-/// write it; `invalid argument` when it is not `{platform, deviceFamily}`.
+/// write it; `invalid argument` when it is not `{platform, deviceFamily}`
+/// with, optionally, the environments its client accepts.
 pub fn target(json : Json) -> @protocol.Target raise WireError {
   (@json.from_json(json) : @protocol.Target) catch {
     _ =>
       raise fail(
         InvalidArgument,
-        "a target is {\"platform\", \"deviceFamily\"}, both strings, not \{json.stringify()}",
+        "a target is {\"platform\", \"deviceFamily\"}, both strings, and optionally \"accept\", a list of device, simulator, compatibility and virtual-machine; not \{json.stringify()}",
         UnsupportedFeature,
       )
   }
 }
 
 ///|
-/// New Session's refusal of `target`, which `runtime`, the one this
-/// provider has, does not serve: `session not created` (`target-unavailable`),
-/// naming the runtime and the provider to connect instead.
-pub fn target_unavailable(
-  target : @protocol.Target,
-  runtime : @protocol.Runtime,
-) -> WireError {
-  let why = match runtime.environment {
+/// The runtimes a host measured as `measured` serves, it first: itself, and
+/// for the iOS host's app on a Mac, that app as each platform the iOS host
+/// renders, iPadOS and iOS, both in compatibility mode on the Mac (ADR 0018).
+pub fn runtimes(measured : @protocol.Runtime) -> Array[@protocol.Runtime] {
+  guard measured.environment is Compatibility else { return [measured] }
+  let others = ["ipados", "ios"]
+    .filter(p => p != measured.platform)
+    .map(p => { ..measured, platform: p, })
+  [measured, ..others]
+}
+
+///|
+/// The runtime that serves a session bound to `target` on a host measured as
+/// `measured`: the first of its runtimes that satisfies it, the measured one
+/// for a session bound to none. A target none satisfies is refused
+/// `session not created` (`target-unavailable`), naming the runtimes there
+/// are and the opt-in a compatibility mode needs.
+pub fn bind(
+  measured : @protocol.Runtime,
+  target : @protocol.Target?,
+) -> @protocol.Runtime raise WireError {
+  let served = runtimes(measured)
+  guard target is Some(t) else { return measured }
+  for r in served {
+    if r.satisfies(t) {
+      return r
+    }
+  }
+  let why = match measured.environment {
     Compatibility =>
-      ", an iOS app on a Mac, which serves no iPhone or iPad target"
+      ", an iOS app on a Mac, which serves an iPhone or iPad target only to a client that accepts compatibility mode for it: ask with `\"accept\": [\"device\", \"compatibility\"]` in the target"
     Simulator | VirtualMachine => ", which stands in for no device"
     Device => ""
   }
-  WireError(
+  let names = served.map(@design.runtime_name).join(" or ")
+  raise WireError(
     SessionNotCreated,
-    "no runtime here serves \{target.platform} on \{@design.a(target.device_family)}: this provider runs \{@design.runtime_name(runtime)}\{why}. Profile 1.2 serves a target from a device of its family alone: connect a provider running on \{@design.a(target.device_family)}; no simulator or other host stands in, and compatibility mode only once the profile lets a client accept it",
+    "no runtime here serves \{t.platform} on \{@design.a(t.device_family)}: this provider runs \{names}\{why}. A target is served by a device of its family, or by its platform's compatibility mode where the client accepts compatibility for it; no simulator or other host stands in",
     Some({
       reason: TargetUnavailable,
       matches: None,
       generation: None,
       supported: None,
-      runtimes: Some([runtime]),
+      runtimes: Some(served),
     }),
   )
 }

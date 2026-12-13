@@ -35,6 +35,9 @@ priv struct Scene {
   /// runtime that satisfies it serves the session. None for a session
   /// started without one, which satisfies no target.
   target : @protocol.Target?
+  /// The runtime that serves the session, for its whole life: one of the
+  /// host's that satisfies its target, the host's measured one without.
+  runtime : @protocol.Runtime
   mut generation : Int32
   mut frame : Int32
   mut controls : Array[@webdriver.HostControl]
@@ -249,7 +252,9 @@ async fn Provider::answer(
           "message": "ready",
           "moonlight:provider": Json::string(self.options.provider),
           "moonlight:profiles": [Json::string(@protocol.profile_version)],
-          "moonlight:runtimes": [@json.to_json(self.host().runtime)],
+          "moonlight:runtimes": @json.to_json(
+            @webdriver.runtimes(self.host().runtime),
+          ),
         },
         0.0,
       )
@@ -527,14 +532,11 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     }
   }
   let version = @webdriver.negotiate(caps.get(@protocol.capability_profile))
-  let runtime = self.host().runtime
   let target = match caps.get(@protocol.capability_target) {
     Some(Null) | None => None
     Some(t) => Some(@webdriver.target(t))
   }
-  if target is Some(t) && !runtime.satisfies(t) {
-    raise @webdriver.target_unavailable(t, runtime)
-  }
+  let runtime = @webdriver.bind(self.host().runtime, target)
   let scenario = match caps.get(@protocol.capability_scenario) {
     Some(String(s)) => s
     _ => self.first_scenario()
@@ -574,6 +576,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     text_category: "large",
     limitations: [],
     target,
+    runtime,
     generation: 1,
     frame: 1,
     controls: [],
@@ -1191,7 +1194,7 @@ fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
     frame: scene.frame,
     observation: Some({
       target: scene.target,
-      runtime: self.host().runtime,
+      runtime: scene.runtime,
       text_category: scene.text_category,
       bounds: scene.bounds,
       scale: @webdriver.frame_scale.to_double(),
