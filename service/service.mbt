@@ -89,6 +89,7 @@ async fn answer(
     Release(verb=Publish, ..) => owner_only("publish")
     Version(dir~, bump~, to~, dry_run~, replay~) =>
       version(dir, bump~, to~, dry_run~, replay~)
+    Add(dir~, capability~) => add(dir, capability)
     Review(Ask(change)) => Asked(review_request(change).0)
     Review(Run(request~)) => Recorded(run_reviewer(request))
     Review(Check(change, record~, explanations~)) => {

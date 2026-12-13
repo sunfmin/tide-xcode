@@ -15,7 +15,7 @@ let template_name : String = "TideStarter"
 /// The fields a manifest holds, besides `kind` and `version`.
 let manifest_fields : Array[String] = [
   "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version",
-  "build", "core_flows", "team",
+  "build", "core_flows", "team", "modules",
 ]
 
 ///|
@@ -45,6 +45,8 @@ pub(all) struct Manifest {
   /// The owner's Apple Developer Team ID the targets sign with; none until
   /// the owner names it.
   team : String?
+  /// The capability modules `add` wrote, in `Module::all`'s order.
+  modules : FixedArray[Module]
 }
 
 ///|
@@ -81,6 +83,7 @@ pub fn Manifest::new(
     build: 1,
     core_flows: starter_flows(),
     team: None,
+    modules: [],
   }
 }
 
@@ -107,6 +110,7 @@ pub impl ToJson for Manifest with fn to_json(self) {
     "app_version": Json::string(self.app_version),
     "build": Json::number(self.build.to_double()),
     "core_flows": ToJson::to_json(self.core_flows),
+    "modules": ToJson::to_json(self.modules.map(m => @help.Table::code(m))),
   }
   guard json is Object(o) && self.team is Some(team) else { return json }
   o["team"] = Json::string(team)
@@ -136,6 +140,16 @@ pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
       }
       p
     })
+  let modules = o
+    .strings("modules")
+    .map(code => {
+      guard Module::parse(code) is Some(m) else {
+        raise @input.BadInput(
+          "the manifest's module `\{code}` is none of \{Module::all().map(m => @help.Table::code(m)).join(", ")}",
+        )
+      }
+      m
+    })
   let build = o.number("build")
   guard build == build.to_int().to_double() else {
     raise @input.BadInput("the manifest's `build` is not a whole number")
@@ -164,6 +178,7 @@ pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
       }),
     ),
     team: o.string_or_none("team"),
+    modules: FixedArray::from_array(modules),
   }
 }
 
@@ -313,6 +328,19 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
   }
   if self.build < 1 {
     found.push("the build `\{self.build}` is not a positive whole number")
+  }
+  for i, wanted in self.modules {
+    let code = @help.Table::code(wanted)
+    if self.modules[:i].contains(wanted) {
+      found.push("the module `\{code}` is declared twice")
+    }
+    for needed in wanted.requires() {
+      if !self.modules.contains(needed) {
+        found.push(
+          "the module `\{code}` needs `\{@help.Table::code(needed)}`, which the manifest does not declare: add it first",
+        )
+      }
+    }
   }
   for i, f in self.core_flows {
     if f.scenarios.is_empty() {
