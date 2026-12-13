@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/json",
   "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
   "tide-xcode/tokens",
@@ -34,7 +35,7 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
-pub fn evidence(String, Array[@json.Json], Array[EvidenceVariant]) -> @json.Json raise @input.InputError
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[EvidenceVariant]) -> @json.Json raise @input.InputError
 
 pub let evidence_dir : String
 
@@ -80,7 +81,7 @@ pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
 
-pub fn read_replay(@json.Json, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
+pub fn read_replay(@hostwire.ReplayRecord, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
 
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
@@ -196,7 +197,7 @@ pub(all) struct EvidenceVariant {
   text_size : String
 }
 pub fn EvidenceVariant::id(Self) -> String
-pub fn EvidenceVariant::to_host(Self) -> @json.Json
+pub fn EvidenceVariant::to_host(Self) -> @hostwire.Variant
 
 #derive(Eq, @debug.Debug)
 pub(all) struct File {
@@ -320,7 +321,7 @@ pub(all) struct Shot {
   path : String
 }
 pub fn Shot::undrawable(Self) -> String
-pub fn Shot::variant(Self) -> @json.Json
+pub fn Shot::variant(Self) -> @hostwire.Variant
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {

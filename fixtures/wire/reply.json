@@ -1,0 +1,288 @@
+{
+  "actions" : [
+    {
+      "add" : {
+        "title" : "Buy milk"
+      }
+    }
+  ],
+  "approximations" : [
+    "no Dynamic Type on the Mac"
+  ],
+  "bounds" : {
+    "height" : 852,
+    "width" : 393,
+    "x" : 0,
+    "y" : 0
+  },
+  "capture" : {
+    "approximations" : [
+      "text drawn at the Mac's text size"
+    ],
+    "height" : 1704,
+    "host" : "iOS",
+    "path" : "list-two/iphone-dark-xxl.png",
+    "platform" : "iPhone",
+    "presentation" : {
+      "focus" : "title",
+      "scroll" : "task-1"
+    },
+    "revision" : "r1",
+    "runtime" : {
+      "iOSAppOnMac" : true,
+      "idiom" : "pad",
+      "model" : "Mac16,10",
+      "pid" : 4242,
+      "screenHeight" : 1180,
+      "screenScale" : 2,
+      "screenWidth" : 820,
+      "system" : "iOS 27.2",
+      "textScales" : false
+    },
+    "scale" : 2,
+    "scenario" : "list-two",
+    "screen" : "list",
+    "semantics" : [
+      {
+        "id" : "add",
+        "label" : "Add",
+        "role" : "button"
+      },
+      {
+        "id" : "task-1",
+        "label" : "Buy milk",
+        "role" : "row"
+      }
+    ],
+    "session" : "capture-list-two-iphone-dark-xxl",
+    "sha256" : "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "variant" : "iphone-dark-xxl",
+    "width" : 786
+  },
+  "catalog" : {
+    "abi" : 2,
+    "prototype" : "Tasks",
+    "scenarios" : [
+      {
+        "ends" : "detail",
+        "expect" : [
+          {
+            "screen" : "list"
+          },
+          {
+            "items" : {
+              "ids" : [
+                "task-1"
+              ],
+              "role" : "row"
+            }
+          },
+          {
+            "shows" : "add"
+          },
+          {
+            "hides" : "error"
+          }
+        ],
+        "failures" : [
+          "screen is list, not detail"
+        ],
+        "id" : "list-two",
+        "screen" : "list",
+        "steps" : [
+          {
+            "send" : {
+              "_0" : {
+                "open" : {
+                  "id" : "task-1"
+                }
+              }
+            }
+          },
+          {
+            "advance" : {
+              "_0" : 300
+            }
+          }
+        ],
+        "title" : "Two tasks"
+      }
+    ],
+    "screens" : [
+      "list",
+      "detail"
+    ],
+    "variants" : [
+      {
+        "dark" : true,
+        "height" : 852,
+        "id" : "iphone-dark-xxl",
+        "locale" : "ja_JP",
+        "platform" : "iPhone",
+        "textSize" : "xxxLarge",
+        "width" : 393
+      }
+    ]
+  },
+  "catalogs" : [
+    {
+      "abi" : 2,
+      "prototype" : "Tasks",
+      "scenarios" : [
+        {
+          "ends" : "detail",
+          "expect" : [
+            {
+              "screen" : "list"
+            },
+            {
+              "items" : {
+                "ids" : [
+                  "task-1"
+                ],
+                "role" : "row"
+              }
+            },
+            {
+              "shows" : "add"
+            },
+            {
+              "hides" : "error"
+            }
+          ],
+          "failures" : [
+            "screen is list, not detail"
+          ],
+          "id" : "list-two",
+          "screen" : "list",
+          "steps" : [
+            {
+              "send" : {
+                "_0" : {
+                  "open" : {
+                    "id" : "task-1"
+                  }
+                }
+              }
+            },
+            {
+              "advance" : {
+                "_0" : 300
+              }
+            }
+          ],
+          "title" : "Two tasks"
+        }
+      ],
+      "screens" : [
+        "list",
+        "detail"
+      ],
+      "variants" : [
+        {
+          "dark" : true,
+          "height" : 852,
+          "id" : "iphone-dark-xxl",
+          "locale" : "ja_JP",
+          "platform" : "iPhone",
+          "textSize" : "xxxLarge",
+          "width" : 393
+        }
+      ]
+    }
+  ],
+  "changed" : [
+    "task-1"
+  ],
+  "controls" : [
+    {
+      "id" : "add",
+      "label" : "Add",
+      "rect" : {
+        "height" : 44,
+        "width" : 88,
+        "x" : 16,
+        "y" : 40
+      },
+      "role" : "button",
+      "traits" : [
+        "button",
+        "selected"
+      ],
+      "value" : "on"
+    }
+  ],
+  "error" : "no session b",
+  "id" : 7,
+  "ms" : 3.5,
+  "png" : "iVBORw0KGgo=",
+  "refusal" : "not-interactable",
+  "reload" : {
+    "buildSeconds" : 1.5,
+    "error" : "build failed",
+    "loadMs" : 12.25,
+    "revision" : "r2",
+    "sessions" : [
+      {
+        "kept" : true,
+        "session" : "a"
+      },
+      {
+        "kept" : false,
+        "reset" : "the state no longer decodes",
+        "session" : "b"
+      }
+    ]
+  },
+  "revision" : "r1",
+  "runtime" : {
+    "iOSAppOnMac" : true,
+    "idiom" : "pad",
+    "model" : "Mac16,10",
+    "pid" : 4242,
+    "screenHeight" : 1180,
+    "screenScale" : 2,
+    "screenWidth" : 820,
+    "system" : "iOS 27.2",
+    "textScales" : false
+  },
+  "session" : {
+    "id" : "a",
+    "presentation" : {
+      "focus" : "title",
+      "scroll" : "task-1"
+    },
+    "prototype" : "Tasks",
+    "run" : {
+      "state" : {
+        "draft" : "milk"
+      },
+      "world" : {
+        "now" : 1500
+      }
+    },
+    "scenario" : "list-two",
+    "screen" : "list",
+    "semantics" : [
+      {
+        "id" : "add",
+        "label" : "Add",
+        "role" : "button"
+      },
+      {
+        "id" : "task-1",
+        "label" : "Buy milk",
+        "role" : "row"
+      }
+    ],
+    "variant" : "iphone-light"
+  },
+  "textSize" : "xxxLarge",
+  "uncovered" : [
+    {
+      "platform" : "Mac",
+      "reason" : "only a macOS host renders macOS",
+      "variant" : "mac-light"
+    }
+  ]
+}

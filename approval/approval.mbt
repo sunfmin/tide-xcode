@@ -252,13 +252,19 @@ pub(all) struct Shot {
 }
 
 ///|
-/// A variant the host did not draw, being another host's, and why.
-#derive(Eq, Debug)
-pub(all) struct Uncovered {
-  variant : String
-  /// The variant's device, as the host names it.
-  platform : String
-  reason : String
+/// The capture as a visual verdict must cover it: the one place a capture
+/// the host wrote becomes a shot.
+pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
+  {
+    screen: capture.screen,
+    scenario: capture.scenario,
+    variant: capture.variant,
+    platform: capture.platform,
+    host: Some(capture.host),
+    runtime: capture.runtime.map(@design.host_runtime),
+    limitations: capture.approximations,
+    digest: capture.sha256,
+  }
 }
 
 ///|
@@ -267,7 +273,8 @@ pub(all) struct Uncovered {
 #derive(Eq, Debug)
 pub(all) struct Captured {
   shots : Array[Shot]
-  uncovered : Array[Uncovered]
+  /// The variants a host did not draw, being another host's, and why.
+  uncovered : Array[@hostwire.Uncovered]
 }
 
 ///|
@@ -305,7 +312,7 @@ pub fn combine(
     }
   }
   let shots = []
-  let uncovered : Array[Uncovered] = []
+  let uncovered : Array[@hostwire.Uncovered] = []
   for m in manifests {
     shots.append(m.2.shots)
     for u in m.2.uncovered {

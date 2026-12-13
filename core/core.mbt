@@ -863,32 +863,23 @@ pub(all) struct ReviewSubject {
 /// (ADR 0019). `outdated_runtime` below the range, fixed by upgrading the
 /// project at `dir`; `outdated_tool` above it, by upgrading tide-xcode.
 pub fn Answer::module_fault(said : String, dir : String) -> Answer? {
-  for line in said.split("\n") {
-    let line = line.trim()
-    guard line.has_prefix("{") else { continue }
-    guard (Some(@json.parse(line)) catch { _ => None }) is Some(Object(o)) &&
-      o.get("fault") is Some(String("module_abi")) &&
-      o.get("library") is Some(Number(library, ..)) &&
-      o.get("host") is Some(Array([Number(lo, ..), Number(hi, ..)])) else {
-      continue
-    }
-    let (library, lo, hi) = (library.to_int(), lo.to_int(), hi.to_int())
-    let speaks = "the project's scenes library speaks module ABI \{library}, and the host this \{binary} built reads \{lo} to \{hi}"
-    return Some(
-      if library < lo {
-        Answer::refuse(
-          OutdatedRuntime,
-          "\{speaks}: its TideScene is older than this \{binary}",
-          "run `\{binary} upgrade \{dir}`, which brings its TideScene current, then run the command again",
-        )
-      } else {
-        Answer::refuse(
-          OutdatedTool,
-          "\{speaks}: a newer \{binary} wrote its TideScene",
-          "upgrade \{binary} (`brew upgrade \{binary}`), then run the command again",
-        )
-      },
-    )
+  guard @hostwire.module_fault(said) is Some({ library, host: [lo, hi], .. }) else {
+    return None
   }
-  None
+  let speaks = "the project's scenes library speaks module ABI \{library}, and the host this \{binary} built reads \{lo} to \{hi}"
+  Some(
+    if library < lo {
+      Answer::refuse(
+        OutdatedRuntime,
+        "\{speaks}: its TideScene is older than this \{binary}",
+        "run `\{binary} upgrade \{dir}`, which brings its TideScene current, then run the command again",
+      )
+    } else {
+      Answer::refuse(
+        OutdatedTool,
+        "\{speaks}: a newer \{binary} wrote its TideScene",
+        "upgrade \{binary} (`brew upgrade \{binary}`), then run the command again",
+      )
+    },
+  )
 }

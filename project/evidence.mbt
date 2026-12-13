@@ -23,16 +23,16 @@ pub fn EvidenceVariant::id(self : EvidenceVariant) -> String {
 }
 
 ///|
-/// The variant as the host's `Variant` reads JSON.
-pub fn EvidenceVariant::to_host(self : EvidenceVariant) -> Json {
+/// The variant as the host draws it.
+pub fn EvidenceVariant::to_host(self : EvidenceVariant) -> @hostwire.Variant {
   {
-    "id": Json::string(self.id()),
-    "platform": Json::string(self.display.platform.device()),
-    "width": Json::number(self.display.width.to_double()),
-    "height": Json::number(self.display.height.to_double()),
-    "dark": Json::boolean(self.appearance == "dark"),
-    "textSize": Json::string(self.text_size),
-    "locale": Json::string(self.locale),
+    id: self.id(),
+    platform: self.display.platform.device(),
+    width: self.display.width.to_double(),
+    height: self.display.height.to_double(),
+    dark: self.appearance == "dark",
+    text_size: self.text_size,
+    locale: self.locale,
   }
 }
 
@@ -97,54 +97,34 @@ fn evidence_role(role : String) -> String {
 /// refused.
 pub fn evidence(
   revision : String,
-  manifests : Array[Json],
+  manifests : Array[@hostwire.CapturesManifest],
   variants : Array[EvidenceVariant],
 ) -> Json raise @input.InputError {
   let captures : Array[Json] = []
-  for i, manifest in manifests {
-    let what = "the host's captures manifest \{i + 1}"
-    guard manifest is Object(o) && o.get("captures") is Some(Array(drawn)) else {
-      raise @input.BadInput("\{what} lists no `captures`")
-    }
-    for j, c in drawn {
-      let at = "\{what}'s captures[\{j}]"
-      guard c is Object(c) else { raise @input.BadInput("\{at} is no object") }
-      let field = (key : String) => {
-        match c.get(key) {
-          Some(String(s)) => s
-          _ => raise @input.BadInput("\{at} lacks `\{key}`")
+  for manifest in manifests {
+    for c in manifest.captures {
+      guard variants.iter().find_first(v => v.id() == c.variant) is Some(v) else {
+        raise @input.BadInput(
+          "the \{manifest.host} host captured `\{c.scenario}` in the variant `\{c.variant}`, none asked for",
+        )
+      }
+      let elements = c.semantics.map(item => {
+        let role = evidence_role(item.role)
+        let element : Map[String, Json] = {
+          "id": Json::string(item.id),
+          "role": Json::string(role),
         }
-      }
-      let id = field("variant")
-      guard variants.iter().find_first(v => v.id() == id) is Some(v) else {
-        raise @input.BadInput("\{at} is of the variant `\{id}`, none asked for")
-      }
-      let elements = match c.get("semantics") {
-        Some(Array(items)) =>
-          items.filter_map(item => {
-            guard item is Object(item) &&
-              item.get("id") is Some(String(eid)) &&
-              item.get("role") is Some(String(role)) else {
-              return None
-            }
-            let role = evidence_role(role)
-            let element : Map[String, Json] = {
-              "id": Json::string(eid),
-              "role": Json::string(role),
-            }
-            if item.get("label") is Some(String(label)) && label != "" {
-              element["label"] = Json::string(label)
-              if role == "text" {
-                element["text"] = Json::string(label)
-              }
-            }
-            Some(Json::object(element))
-          })
-        _ => []
-      }
+        if item.label != "" {
+          element["label"] = Json::string(item.label)
+          if role == "text" {
+            element["text"] = Json::string(item.label)
+          }
+        }
+        Json::object(element)
+      })
       captures.push({
-        "screen": Json::string(field("screen")),
-        "state": Json::string(field("scenario")),
+        "screen": Json::string(c.screen),
+        "state": Json::string(c.scenario),
         "variant": {
           "platform": Json::string(v.display.platform.name()),
           "size": Json::string("\{v.display.width}x\{v.display.height}"),
@@ -152,9 +132,9 @@ pub fn evidence(
           "locale": Json::string(v.locale),
           "text_size": Json::string(v.text_size),
         },
-        "host": Json::string(field("host")),
-        "digest": Json::string("sha256:\{field("sha256")}"),
-        "image": Json::string(field("path")),
+        "host": Json::string(c.host),
+        "digest": Json::string("sha256:\{c.sha256}"),
+        "image": Json::string(c.path),
         "elements": Json::array(elements),
       })
     }

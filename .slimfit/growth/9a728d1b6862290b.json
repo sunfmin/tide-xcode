@@ -1,0 +1,10 @@
+{
+  "tree": "5d8395d158ab992044a115d052b9a50fe85217cb+d1fba762150c532c",
+  "lines": 511,
+  "serves": "tide-xcode#33",
+  "considered": "Reusing the existing per-element loop in run() for the taste checks (they need whole-capture views: siblings, containment, distinct styles, so they live in one taste() per capture); a separate Element tree type (the flat evidence with frames suffices, parents derived by containment); a smaller TodoTide fixture (four captures is the least that holds every defect the catalog issue lists)",
+  "reviewer": "codex:01a26ff7-ef6d-71e2-9404-263a2fb61ce1:default",
+  "author": "claude-code:a46b4af6-4047-582f-8caf-9322882c2b00:opus",
+  "cut": "In review/rules.mbt, use one ordered rule table for Rule::all, code and guidance, and return Warning for every rule outside the four Error cases. In review/taste.mbt, share the frame-containment check between toolbar detection and spacing exclusions, then use the original button list for the toolbar warning since every button is in content when none is in a toolbar. Compute the Mac field-width limit once per capture and fold the width comparison into the field guard. Combine identifier's two scans into one pass that checks both camel-case transitions and separators between letters.",
+  "answer": "Made every cut but the one table: severity is Warning for all but the four Error rules; held() is the one containment check for the toolbar rule and the spacing exclusions; the toolbar rule names the button list itself; the field limit is computed once and folded into the guard; identifier scans once. Kept code and guidance as exhaustive matches: the gate's moon check --deny-warn fails on a variant a match misses, which a lookup table would turn into a runtime gap."
+}

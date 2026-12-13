@@ -3,6 +3,7 @@
 import {
   "tide-xcode/help",
   "tide-xcode/input",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
   "moonbitlang/core/hashset",
 }

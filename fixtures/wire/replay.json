@@ -1,0 +1,59 @@
+{
+  "host" : "iOS",
+  "host_build" : {
+    "digest" : "3f9a0c1d",
+    "tool" : "tide-xcode/0.1.0"
+  },
+  "prototype" : "Tasks",
+  "revision" : "r1",
+  "scenarios" : [
+    {
+      "elements" : [
+        {
+          "id" : "add",
+          "label" : "Add",
+          "role" : "button"
+        },
+        {
+          "id" : "task-1",
+          "label" : "Buy milk",
+          "role" : "row"
+        }
+      ],
+      "ends" : "detail",
+      "expect" : [
+        {
+          "screen" : "list"
+        },
+        {
+          "items" : {
+            "ids" : [
+              "task-1"
+            ],
+            "role" : "row"
+          }
+        },
+        {
+          "shows" : "add"
+        },
+        {
+          "hides" : "error"
+        }
+      ],
+      "failures" : [
+        "screen is list, not detail"
+      ],
+      "id" : "list-two",
+      "run" : {
+        "state" : {
+          "draft" : "milk"
+        },
+        "world" : {
+          "now" : 1500
+        }
+      },
+      "screen" : "list",
+      "title" : "Two tasks"
+    }
+  ]
+}

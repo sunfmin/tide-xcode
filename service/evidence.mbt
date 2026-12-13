@@ -24,7 +24,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   @fs.remove(out, recursive=true, allow_missing=true)
   let revision = source_revision(dir)
   let ran : Array[@core.Ran] = []
-  let manifests : Array[Json] = []
+  let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
   for host in m.hosts() {
     let mine = variants.filter(v => v.display.platform.host() == host)
@@ -33,7 +33,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     }
     let name = host.name()
     let variants_path = "\{out}/\{name}.variants.json"
-    put(variants_path, Json::array(mine.map(v => v.to_host())).stringify())
+    put(variants_path, ToJson::to_json(mine.map(v => v.to_host())).stringify())
     // The host this tide-xcode built (ADR 0019) draws them.
     let argv = host_command(tool, dir, m, "captures", on=host, extra=[
       "--variants",
@@ -61,27 +61,25 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
         ),
       )
     }
-    let manifest = read(
-      "\{out}/\{name}/manifest.json",
+    let raw = text("\{out}/\{name}/manifest.json")
+    let manifest : @hostwire.CapturesManifest = @hostwire.read(
+      raw,
       "the \{name} host's captures manifest",
-      json => json,
-    )
-    if manifest is Object(o) &&
-      o.get("revision") is Some(String(drawn)) &&
-      drawn != revision {
+    ) catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+    if manifest.revision != revision {
       raise Stop(
         @core.Answer::refuse(
           StaleEvidence,
-          "the \{name} host drew revision `\{drawn}` of the sources, which are now at `\{revision}`: they changed while it drew",
+          "the \{name} host drew revision `\{manifest.revision}` of the sources, which are now at `\{revision}`: they changed while it drew",
           "leave the sources as they are while `\{@core.binary} evidence` runs, then run it again",
         ),
       )
     }
-    if manifest is Object(o) && o.get("failing") is Some(Object(f)) {
-      for scenario, _ in f {
-        if !failing.contains(scenario) {
-          failing.push(scenario)
-        }
+    for scenario, _ in manifest.failing {
+      if !failing.contains(scenario) {
+        failing.push(scenario)
       }
     }
     manifests.push(manifest)

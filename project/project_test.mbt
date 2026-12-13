@@ -407,7 +407,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     "mac",
   ])
   assert_eq(
-    shots[0].variant().stringify(),
+    ToJson::to_json(shots[0].variant()).stringify(),
     (
       #|{"id":"iphone-6.3-en","platform":"iPhone","width":393,"height":852,"dark":false,"textSize":"large","locale":"en"}
     ),
@@ -559,13 +559,14 @@ test "a PNG's size and alpha are read from its header" {
 /// A replay record of the scenarios `scenarios`, as `tide-host replay`
 /// writes it.
 fn replay_of(scenarios : Array[Json]) -> Array[@project.Replayed] raise {
+  let record : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "host": "macOS",
+    "scenarios": Json::array(scenarios),
+  }
   @project.read_replay(
-    {
-      "prototype": "Todo",
-      "revision": "abc",
-      "host": "macOS",
-      "scenarios": Json::array(scenarios),
-    },
+    @hostwire.read(record.stringify(), "the replay"),
     on=MacOS,
   )
 }
@@ -579,7 +580,7 @@ fn scenario(id : String, rows~ : Array[String], draft~ : String = "") -> Json {
     "title": "A title",
     "screen": "list",
     "ends": "list",
-    "expect": [{ "screen": { "_0": "list" } }],
+    "expect": [{ "screen": "list" }],
     "failures": [],
     "run": { "state": { "draft": Json::string(draft) }, "world": { "now": 0 } },
     "elements": Json::array(
@@ -645,36 +646,44 @@ test "a replay record with a field the host does not write is refused" {
   let bad : Json = {
     "prototype": "Todo",
     "revision": "abc",
+    "host": "macOS",
     "scenarios": [],
     "extra": 1,
   }
-  let read = Ok(@project.read_replay(bad, on=MacOS)) catch { e => Err(e) }
+  let read = Ok(
+    (@hostwire.read(bad.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
   assert_true(read is Err(@input.UnknownField(_)))
 }
 
 ///|
-test "a replay is read only as the host it was asked of: another's, or one naming none, is refused" {
-  let record = (host : Json?) => {
-    let o : Map[String, Json] = {
-      "prototype": "Todo",
-      "revision": "abc",
-      "scenarios": [],
-    }
-    if host is Some(h) {
-      o["host"] = h
-    }
-    Json::object(o)
+test "a replay is read only as the host it was asked of: another's is refused, and one naming none does not read" {
+  let record = (host : String) => @hostwire.ReplayRecord::{
+    host_build: None,
+    prototype: "Todo",
+    revision: "abc",
+    host,
+    scenarios: [],
   }
-  assert_eq(@project.read_replay(record(Some("iOS")), on=IPadOS), [])
-  for found in [Some(Json::string("macOS")), None] {
-    let read = Ok(@project.read_replay(record(found), on=IOS)) catch {
-      e => Err(e)
-    }
-    guard read is Err(@input.BadInput(why)) else {
-      fail("read without refusal")
-    }
-    assert_true(why.contains("asked of the iOS host"), msg=why)
+  assert_eq(@project.read_replay(record("iOS"), on=IPadOS), [])
+  let read = Ok(@project.read_replay(record("macOS"), on=IOS)) catch {
+    e => Err(e)
   }
+  guard read is Err(@input.BadInput(why)) else { fail("read without refusal") }
+  assert_true(why.contains("asked of the iOS host"), msg=why)
+  let unnamed : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "scenarios": [],
+  }
+  let read = Ok(
+    (@hostwire.read(unnamed.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(read is Err(@input.BadInput(_)))
 }
 
 ///|
@@ -730,34 +739,48 @@ test "evidence: each display the platforms require, in each appearance and local
 ///|
 test "evidence: the hosts' captures manifests read as the evidence `review request` reads" {
   let variants = @project.evidence_variants(manifest(), system())
-  let host_capture = (variant : String, host : String) => {
-    let c : Json = {
-      "screen": "list",
-      "scenario": "list-loaded",
-      "variant": Json::string(variant),
-      "platform": "iPhone",
-      "host": Json::string(host),
-      "sha256": "ab12",
-      "path": "/tmp/x.png",
-      "semantics": [
-        { "id": "add", "role": "button", "label": "Add" },
-        { "id": "title", "role": "title", "label": "Items" },
-        { "id": "row-1", "role": "row", "label": "Milk" },
-        { "id": "draft", "role": "field", "label": "" },
+  let capture = (variant : String, host : String) => {
+    let c : @hostwire.Capture = {
+      path: "/tmp/x.png",
+      sha256: "ab12",
+      width: 786,
+      height: 1704,
+      scale: 2,
+      session: "s",
+      scenario: "list-loaded",
+      screen: "list",
+      variant,
+      platform: "iPhone",
+      host,
+      presentation: { focus: None, scroll: None, },
+      revision: "r1",
+      semantics: [
+        { id: "add", role: "button", label: "Add", },
+        { id: "title", role: "title", label: "Items", },
+        { id: "row-1", role: "row", label: "Milk", },
+        { id: "draft", role: "field", label: "", },
       ],
+      approximations: [],
+      runtime: None,
     }
     c
   }
-  let ios : Json = {
-    "revision": "r1",
-    "host": "iOS",
-    "captures": [host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS")],
+  let manifest = (host : String, captures : Array[@hostwire.Capture]) => {
+    let m : @hostwire.CapturesManifest = {
+      host_build: None,
+      prototype: "Todo",
+      revision: "r1",
+      host,
+      captures,
+      uncovered: [],
+      failing: {},
+    }
+    m
   }
-  let mac : Json = {
-    "revision": "r1",
-    "host": "macOS",
-    "captures": [host_capture("mac-light-en-large", "macOS")],
-  }
+  let ios = manifest("iOS", [
+    capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
+  ])
+  let mac = manifest("macOS", [capture("mac-light-en-large", "macOS")])
   let json = @project.evidence("r1", [ios, mac], variants)
   let e = @review.Evidence::read(json, "the evidence")
   assert_eq(e.revision(), "r1")
@@ -765,9 +788,13 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(e.captures().map(c => c.id()), [
     "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,1440x900,light,en,large",
   ])
-  let unknown : Json = { "captures": [host_capture("iphone-light", "iOS")] }
   let refused = try {
-    @project.evidence("r1", [unknown], variants) |> ignore
+    @project.evidence(
+      "r1",
+      [manifest("iOS", [capture("iphone-light", "iOS")])],
+      variants,
+    )
+    |> ignore
     false
   } catch {
     _ => true
