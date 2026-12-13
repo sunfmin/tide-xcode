@@ -185,6 +185,7 @@ let extensions : Array[@protocol.Extension] = [
   Reload,
   GetState,
   Inspect,
+  Capture,
 ]
 
 ///|
@@ -300,7 +301,13 @@ pub fn fail(
   WireError(
     code,
     message,
-    Some({ reason, matches: None, generation: None, supported: None, }),
+    Some({
+      reason,
+      matches: None,
+      generation: None,
+      supported: None,
+      runtimes: None,
+    }),
   )
 }
 
@@ -319,6 +326,7 @@ pub fn negotiate(asked : Json?) -> String raise WireError {
         matches: None,
         generation: None,
         supported: Some([served]),
+        runtimes: None,
       }),
     )
   }

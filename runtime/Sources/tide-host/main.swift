@@ -148,7 +148,7 @@ func main() {
             let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
             var ready = HostReply(catalog: host.catalog)
-            ready.runtime = (host as? IOSHost)?.runtime
+            ready.runtime = (host as? IOSHost)?.runtime ?? .current
             CommandLoop.emit(ready)
             CommandLoop.start { host.handle($0) }
             RunLoop.main.run()

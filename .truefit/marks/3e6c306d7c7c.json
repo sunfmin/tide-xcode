@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A simulator, a virtual machine or the macOS host never counts.",
+  "source": "docs/adr/0017-ios-host.md:29"
+}

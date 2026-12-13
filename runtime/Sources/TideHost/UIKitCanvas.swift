@@ -229,6 +229,17 @@ final class Canvas {
         return true
     }
 
+    /// Every scroll view of the window: its content and the part shown.
+    func scrollAreas() -> [ScrollArea] {
+        func all(_ view: UIView) -> [UIScrollView] {
+            ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+        }
+        return all(window).map { scroll in
+            ScrollArea(content: scroll.convert(CGRect(origin: .zero, size: scroll.contentSize), to: window),
+                       shown: scroll.convert(scroll.bounds, to: window))
+        }
+    }
+
     /// The text input `element` is, or the one drawn where it is.
     private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
         (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
@@ -300,6 +311,28 @@ final class Canvas {
             children += view.subviews.filter { !listed.contains(ObjectIdentifier($0)) && !$0.isHidden }
         }
         return children
+    }
+}
+
+extension HostRuntime {
+    /// The device, or the Mac, the iOS host's app runs on, read from UIKit
+    /// once its window scene is set.
+    @MainActor static func measure() -> HostRuntime {
+        let device = UIDevice.current
+        let screen = Canvas.scene?.screen
+        let idiom: String
+        switch device.userInterfaceIdiom {
+        case .phone: idiom = "phone"
+        case .pad: idiom = "pad"
+        case .mac: idiom = "mac"
+        default: idiom = "\(device.userInterfaceIdiom.rawValue)"
+        }
+        return HostRuntime(
+            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: Sysctl.string("hw.machine"),
+            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom,
+            screenScale: Double(screen?.scale ?? 0), screenWidth: Double(screen?.bounds.width ?? 0), screenHeight: Double(screen?.bounds.height ?? 0),
+            textScales: Canvas.textScales
+        )
     }
 }
 

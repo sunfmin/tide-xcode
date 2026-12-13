@@ -5,6 +5,7 @@
 import {
   "tide-xcode/design",
   "tide-xcode/project",
+  "tide-xcode/protocol",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",

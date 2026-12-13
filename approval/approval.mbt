@@ -242,6 +242,11 @@ pub(all) struct Shot {
   platform : String
   /// The host that drew it, as its capture names it; none named, none.
   host : String?
+  /// The runtime that drew it, as its capture records it; none in a capture
+  /// recorded before captures carried it.
+  runtime : @protocol.Runtime?
+  /// What the frame does not show as the platform's device would.
+  limitations : Array[String]
   /// The PNG's SHA-256, hex.
   digest : String
 }
@@ -332,6 +337,46 @@ pub fn combine(
 pub(all) struct Recorded {
   steps : String
   script : String
+  /// The target its `flow.json` binds it to (trot-cli ADR 0012); none for
+  /// a flow recorded unbound.
+  target : @protocol.Target?
+  /// Its last replay, as `qa/flows/<flow>/replay.json` records it; none
+  /// before its first.
+  replay : Replay?
+}
+
+///|
+/// A flow's last replay: its verdict (`green` when every finding held) and
+/// the target and runtime it ran on.
+#derive(Eq, Debug)
+pub(all) struct Replay {
+  verdict : String
+  target : @protocol.Target?
+  runtime : @protocol.Runtime?
+}
+
+///|
+/// `json` decoded as the profile's `T`; none when it is not one.
+fn[T : @json.FromJson] decoded(json : Json) -> T? {
+  Some(@json.from_json(json)) catch {
+    _ => None
+  }
+}
+
+///|
+/// The replay record `json`, as trot-cli writes `replay.json`, or why it is
+/// none of its.
+pub fn replay(json : Json) -> Result[Replay, String] {
+  guard json is Object(o) &&
+    o.get("kind") == Some(Json::string("trot-cli.replay")) &&
+    o.get("verdict") is Some(String(verdict)) else {
+    return Err("is not a trot-cli replay record (`trot-cli help ledger`)")
+  }
+  Ok({
+    verdict,
+    target: o.get("target").bind(decoded),
+    runtime: o.get("runtime").bind(decoded),
+  })
 }
 
 ///|
@@ -347,8 +392,13 @@ pub fn script_path(definition : Json) -> String {
 
 ///|
 /// A flow's definition and its script's bytes, as Moonlight covers them,
-/// or why the definition is none of trot-cli's.
-pub fn recorded(definition : Json, script : Bytes?) -> Result[Recorded, String] {
+/// with the target it binds and its last `replay`, or why the definition is
+/// none of trot-cli's.
+pub fn recorded(
+  definition : Json,
+  script : Bytes?,
+  replay? : Replay,
+) -> Result[Recorded, String] {
   guard definition is Object(o) &&
     o.get("kind") == Some(Json::string("trot-cli.flow")) &&
     o.get("version") == Some(Json::number(1)) &&
@@ -361,6 +411,8 @@ pub fn recorded(definition : Json, script : Bytes?) -> Result[Recorded, String] 
       Some(bytes) => sha256_hex(bytes)
       None => ""
     },
+    target: o.get("target").bind(decoded),
+    replay,
   })
 }
 
@@ -408,6 +460,9 @@ pub(all) struct Decision {
   open : Bool
   /// Why it is closed, each naming its subject; none when open.
   reasons : Array[String]
+  /// Each capture that counts though no device of its family drew it: the
+  /// iOS host's app on a Mac (ADR 0017), its environment and limitations.
+  environments : Array[String]
   /// The subjects the owner is to review before it opens.
   review : Array[Review]
 }
@@ -508,6 +563,39 @@ fn targeted(
 }
 
 ///|
+/// Why `recorded` is no evidence of a flow on `platform`'s target, or ""
+/// when it is: it must be bound to that target, and its last replay green
+/// on it, on a runtime the platform accepts (on iPhone and iPad, the iOS
+/// host's app on a Mac counts, ADR 0017).
+fn bound(platform : @design.Platform, recorded : Recorded) -> String {
+  let target = platform.target()
+  let wire = @project.target_name(target)
+  let replay = "`trot-cli replay --flow <flow>` on the \{platform.host().name()} host"
+  match recorded.target {
+    None =>
+      return "it is bound to no target, so it judges none: record it again bound to \{wire} (`trot-cli explore begin --target \{wire}`)"
+    Some(t) if t != target =>
+      return "it is bound to \{@project.target_name(t)}, not \{wire}: name the flow recorded for \{wire} in the core flow's `flows`"
+    Some(_) => ()
+  }
+  guard recorded.replay is Some(last) else {
+    return "it has never been replayed: run \{replay}"
+  }
+  if last.verdict != "green" {
+    return "its last replay is \{last.verdict}, not green: fix it, then run \{replay}"
+  }
+  if last.target != Some(target) {
+    return "its last replay ran on no \{wire} target: run \{replay}"
+  }
+  match last.runtime {
+    None => "its last replay records no runtime: run \{replay}"
+    Some(r) if !platform.accepts(r) =>
+      "its last replay ran on \{@design.runtime_name(r)}, which no \{platform.name()} target accepts: run \{replay}"
+    Some(_) => ""
+  }
+}
+
+///|
 /// Each core flow's integration, judged by itself: a flow whose evidence is
 /// missing, stale, forged, replayed or insufficient stays closed with the
 /// reason and what the owner is to review, and leaves every other flow as
@@ -522,6 +610,7 @@ pub fn decide(
   .map(f => {
     let reasons = []
     let review = []
+    let environments = []
     let fail = (why : String, subject : Subject, digest : String?) => {
       reasons.push(why)
       review.push({ project: facts.project, subject, digest, })
@@ -561,44 +650,58 @@ pub fn decide(
           for shot in mine {
             // Only a targeted platform's own host makes evidence (ADR 0016).
             let why = match targeted(facts.targets, shot.platform) {
-              Ok(p) => p.provenance(shot.host)
+              Ok(p) => p.provenance(shot.host, runtime?=shot.runtime)
               Err(why) => why
             }
+            let subject = Visual(
+              screen=shot.screen,
+              scenario=shot.scenario,
+              variant=shot.variant,
+            )
             if why != "" {
-              reasons.push(
-                "\{Visual(screen=shot.screen, scenario=shot.scenario, variant=shot.variant).describe()}: \{why}",
-              )
+              reasons.push("\{subject.describe()}: \{why}")
               continue
             }
-            check(
-              Visual(
-                screen=shot.screen,
-                scenario=shot.scenario,
-                variant=shot.variant,
-              ),
-              Image(shot.digest),
-              Some(shot.digest),
-            )
+            if shot.runtime is Some(r) && !(r.environment is Device) {
+              let limits = if shot.limitations.is_empty() {
+                ""
+              } else {
+                "; it does not show \{shot.limitations.join("; ")}"
+              }
+              environments.push(
+                "\{subject.describe()}: drawn by \{@design.runtime_name(r)}\{limits}",
+              )
+            }
+            check(subject, Image(shot.digest), Some(shot.digest))
           }
         }
       }
     }
-    match facts.ledger.get(f.id) {
-      Some(Ok(recorded)) => check(Flow(f.id), Steps(recorded), None)
-      Some(Err(why)) =>
-        fail(
-          "flow `\{f.id}`: qa/flows/\{f.id}/flow.json \{why}",
-          Flow(f.id),
-          None,
-        )
-      None =>
-        fail(
-          "flow `\{f.id}` is not recorded: record qa/flows/\{f.id}/flow.json with trot-cli (`trot-cli explore --help`)",
-          Flow(f.id),
-          None,
-        )
+    for platform in facts.targets {
+      let target = platform.target()
+      let wire = @project.target_name(target)
+      let name = f.recorded(target)
+      match facts.ledger.get(name) {
+        Some(Ok(recorded)) =>
+          match bound(platform, recorded) {
+            "" => check(Flow(name), Steps(recorded), None)
+            why => reasons.push("flow `\{name}`, for \{wire}: \{why}")
+          }
+        Some(Err(why)) =>
+          fail(
+            "flow `\{name}`, for \{wire}: qa/flows/\{name}/flow.json \{why}",
+            Flow(name),
+            None,
+          )
+        None =>
+          fail(
+            "flow `\{name}`, for \{wire}, is not recorded: record qa/flows/\{name}/flow.json with trot-cli bound to \{wire} (`trot-cli explore begin --target \{wire}`), and name it in the core flow's `flows`",
+            Flow(name),
+            None,
+          )
+      }
     }
-    { flow: f.id, open: reasons.is_empty(), reasons, review, }
+    { flow: f.id, open: reasons.is_empty(), reasons, review, environments, }
   })
   .collect()
 }

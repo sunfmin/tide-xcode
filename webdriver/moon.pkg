@@ -6,4 +6,11 @@ import {
   "tide-xcode/protocol",
   "moonbitlang/core/json",
   "moonbitlang/core/encoding/percent",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x/crypto",
 }
+
+import {
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/x/crypto",
+} for "test"

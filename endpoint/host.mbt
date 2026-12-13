@@ -22,6 +22,8 @@ priv struct Host {
   catalogs : Array[Catalog]
   /// The digest of the sources the loaded prototype was built from, then.
   mut revision : String
+  /// The runtime it draws on, as it measured it at launch.
+  runtime : @protocol.Runtime
 }
 
 ///|
@@ -62,9 +64,10 @@ fn Catalog::read(json : Json) -> Catalog? {
 
 ///|
 /// Starts the host of `platform` on `prototype`'s package and product (its
-/// own defaults when not given) and waits for its first line, the catalog
-/// it built: only the variants that host draws.
-/// `unasked` gets each line it writes unasked.
+/// own defaults when not given) and waits for its first line: the catalog
+/// it built, only the variants that host draws, and the runtime it draws
+/// on. `unasked` gets each line it writes
+/// unasked.
 async fn Host::start(
   group : @async.TaskGroup,
   tide_host : String,
@@ -101,6 +104,12 @@ async fn Host::start(
   guard started is Object(o) && o.get("catalog") is Some(_) else {
     raise HostFailed("\{tide_host} serve could not start: \{first}")
   }
+  guard o.get("runtime") is Some(measured) &&
+    @design.read_runtime(measured) is Some(runtime) else {
+    raise HostFailed(
+      "\{tide_host} serve reported no runtime: it predates profile 1.2; build it again from this tide-xcode's runtime",
+    )
+  }
   let host = {
     process,
     replies: @aqueue.Queue(kind=Unbounded),
@@ -108,6 +117,7 @@ async fn Host::start(
     lock: @async.Mutex(),
     catalogs: [],
     revision: "",
+    runtime,
   }
   // What the host says unasked is handled apart from the reader: handling a
   // reload asks the host again, and only the reader can bring its reply.

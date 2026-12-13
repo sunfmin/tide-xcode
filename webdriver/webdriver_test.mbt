@@ -193,3 +193,109 @@ test "the endpoint offers a variant of a platform whose host is driven here, nev
   unnamed.remove("platform")
   assert_eq(@webdriver.wire_variant(Json::object(unnamed)), None)
 }
+
+///|
+/// A 2 by 3 pixel PNG's first bytes: signature and IHDR.
+let png_head : Bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x02\x00\x00\x00\x03\x08\x06\x00\x00\x00"
+
+///|
+test "a capture carries its image's digest and pixel size beside the state it was drawn at" {
+  let state : @protocol.SceneState = {
+    provider: "p",
+    session: "s",
+    scenario: "a",
+    variant: { locale: "en", width: 1, height: 1, appearance: Light, },
+    generation: 1,
+    revision: 1,
+    frame: 3,
+    observation: None,
+  }
+  let png = @base64.encode(png_head)
+  let capture = @webdriver.capture(state, png)
+  assert_eq((capture.pixel_width, capture.pixel_height), (2, 3))
+  assert_eq(
+    capture.digest,
+    "sha256:" + @crypto.sha256(png_head).iter().map(b => b.to_hex()).join(""),
+  )
+  assert_eq(capture.state, state)
+  assert_eq(refusal(() => @webdriver.capture(state, "aGVsbG8=") |> ignore), {
+    "error": "unknown error",
+    "data": Json::null(),
+  })
+}
+
+///|
+test "a target is read as the profile writes it, else invalid argument" {
+  assert_eq(
+    @webdriver.target({ "platform": "ios", "deviceFamily": "iphone" }),
+    { platform: "ios", device_family: "iphone", },
+  )
+  assert_eq(refusal(() => @webdriver.target({ "platform": "ios" }) |> ignore), {
+    "error": "invalid argument",
+    "data": { "reason": "unsupported-feature" },
+  })
+}
+
+///|
+test "a target the provider's runtime does not serve is refused, naming its runtime and compatibility mode" {
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  let e = @webdriver.target_unavailable(
+    { platform: "ios", device_family: "iphone", },
+    on_mac,
+  )
+  let WireError(code, message, data) = e
+  assert_eq(code, SessionNotCreated)
+  assert_eq(
+    data.map(d => (d.reason, d.runtimes)),
+    Some((TargetUnavailable, Some([on_mac]))),
+  )
+  assert_true(message.contains("an iphone"))
+  assert_true(message.contains("(compatibility, 27.2), an iOS app on a Mac"))
+  assert_eq(refusal(() => raise @webdriver.target_switch(None)), {
+    "error": "invalid argument",
+    "data": { "reason": "target-switch" },
+  })
+}
+
+///|
+test "a wheel's deltas are whole points, and its container is the smallest scrollable control under it" {
+  let wheel = fn(dy : Json) -> Json {
+    {
+      "actions": [
+        {
+          "type": "wheel",
+          "id": "w",
+          "actions": [
+            { "type": "scroll", "x": 1, "y": 2, "deltaX": 0, "deltaY": dy },
+          ],
+        },
+      ],
+    }
+  }
+  assert_eq(@webdriver.steps(wheel(112)), [
+    Scroll(x=1, y=2, dx=0, dy=112, origin=None),
+  ])
+  assert_eq(refusal(() => @webdriver.steps(wheel(0.5)) |> ignore), {
+    "error": "invalid argument",
+    "data": { "reason": "unsupported-feature" },
+  })
+  let feed = { ..control("feed", 0, 100, 100, 100), traits: ["scrollable"], }
+  let inner = { ..control("inner", 0, 100, 50, 50), traits: ["scrollable"], }
+  let controls = [feed, inner, control("row", 0, 120, 100, 20)]
+  assert_eq(@webdriver.scroll_container(controls, 10, 120), Some("inner"))
+  assert_eq(@webdriver.scroll_container(controls, 80, 180), Some("feed"))
+  assert_eq(@webdriver.scroll_container(controls, 10, 10), None)
+  assert_eq(@webdriver.scroll_action(Some("feed"), 0, 112), {
+    kind: Scroll,
+    semantic_id: Some("feed"),
+    text: None,
+    delta_x: Some(0),
+    delta_y: Some(112),
+    redacted: false,
+  })
+}

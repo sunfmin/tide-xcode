@@ -26,6 +26,26 @@ pub(all) struct Flow {
   id : String
   summary : String
   scenarios : FixedArray[String]
+  /// The trot-cli flow recorded for each target, `ios/iphone` to its name:
+  /// one flow per target, sharing one script (trot-cli ADR 0012). A target
+  /// it does not name is the flow named `id`.
+  flows : FixedArray[(String, String)]
+}
+
+///|
+/// The name of the trot-cli flow recorded for `target`, as `self` binds it.
+pub fn Flow::recorded(self : Flow, target : @protocol.Target) -> String {
+  let wire = target_name(target)
+  match self.flows.iter().find_first(f => f.0 == wire) {
+    Some((_, name)) => name
+    None => self.id
+  }
+}
+
+///|
+/// How a manifest writes `target`: `ios/iphone`.
+pub fn target_name(target : @protocol.Target) -> String {
+  "\{target.platform}/\{target.device_family}"
 }
 
 ///|
@@ -62,16 +82,19 @@ pub fn starter_flows() -> FixedArray[Flow] {
       id: "create-item",
       summary: "Type a title on the list and add it as a new item.",
       scenarios: ["add-item"],
+      flows: [],
     },
     {
       id: "edit-item",
       summary: "Open an item from the list, rename it, and return to the list.",
       scenarios: ["edit-item"],
+      flows: [],
     },
     {
       id: "complete-item",
       summary: "Open an item from the list, mark it done, and return to the list.",
       scenarios: ["complete-item"],
+      flows: [],
     },
   ]
 }
@@ -105,11 +128,19 @@ pub fn Manifest::new(
 
 ///|
 pub impl ToJson for Flow with fn to_json(self) {
-  {
+  let json : Json = {
     "id": Json::string(self.id),
     "summary": Json::string(self.summary),
     "scenarios": ToJson::to_json(self.scenarios),
   }
+  if !self.flows.is_empty() && json is Object(o) {
+    o["flows"] = Json::object(
+      Map::from_array(
+        self.flows.iter().map(f => (f.0, Json::string(f.1))).collect(),
+      ),
+    )
+  }
+  json
 }
 
 ///|
@@ -189,12 +220,32 @@ pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
       .items("core_flows")
       .mapi((i, item) => {
         let f = @input.Obj::new(item, "the manifest's core_flows[\{i}]", [
-          "id", "summary", "scenarios",
+          "id", "summary", "scenarios", "flows",
         ])
+        let flows = match f.get("flows") {
+          None => []
+          Some(Object(named)) => {
+            let flows = []
+            for target, name in named {
+              guard name is String(name) else {
+                raise @input.BadInput(
+                  "\{f.at("flows")}.\{target} is no flow's name: name the trot-cli flow recorded for that target",
+                )
+              }
+              flows.push((target, name))
+            }
+            flows
+          }
+          Some(_) =>
+            raise @input.BadInput(
+              "\{f.at("flows")} is not an object of each target's flow: {\"ios/iphone\": \"<flow>\"}",
+            )
+        }
         {
           id: f.string("id"),
           summary: f.string("summary"),
           scenarios: FixedArray::from_array(f.strings("scenarios")),
+          flows: FixedArray::from_array(flows),
         }
       }),
     ),
@@ -372,6 +423,18 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
     }
     if self.core_flows[:i].iter().any(g => g.id == f.id) {
       found.push("the core flow `\{f.id}` is declared twice")
+    }
+    let needed = self.platforms
+      .iter()
+      .map(p => target_name(p.target()))
+      .collect()
+    for named in f.flows {
+      let (target, _) = named
+      if !needed.contains(target) {
+        found.push(
+          "the core flow `\{f.id}` names a flow for `\{target}`, which none of the platforms needs: name one for each of \{needed.join(", ")}",
+        )
+      }
     }
   }
   found

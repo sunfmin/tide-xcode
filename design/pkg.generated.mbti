@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "tide-xcode/help",
+  "tide-xcode/protocol",
 }
 
 // Values
@@ -23,6 +24,12 @@ pub fn pages(Array[Entry]) -> Int32
 pub fn problems() -> Array[Problem]
 
 pub fn read(String) -> (Array[Entry], Array[Problem])
+
+pub fn read_runtime(@json.Json) -> @protocol.Runtime?
+
+pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool) -> @protocol.Runtime
+
+pub fn runtime_name(@protocol.Runtime) -> String
 
 pub fn select(Array[Entry], platform? : Platform, kind? : Kind, how? : Method, group? : String, topic? : String, ids? : Array[String]) -> Array[Entry]
 
@@ -108,13 +115,15 @@ pub(all) enum Platform {
   IPadOS
   MacOS
 }
+pub fn Platform::accepts(Self, @protocol.Runtime) -> Bool
 pub fn Platform::all() -> Array[Self]
 pub fn Platform::device(Self) -> String
 pub fn Platform::host(Self) -> Self
 pub fn Platform::name(Self) -> String
 pub fn Platform::of_device(String) -> Self?
 pub fn Platform::parse(String) -> Self?
-pub fn Platform::provenance(Self, String?) -> String
+pub fn Platform::provenance(Self, String?, runtime? : @protocol.Runtime) -> String
+pub fn Platform::target(Self) -> @protocol.Target
 pub fn Platform::unavailable(Self) -> String
 pub impl @help.Table for Platform
 

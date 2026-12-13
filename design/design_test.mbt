@@ -174,14 +174,13 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   assert_eq(@design.Platform::of_device("iPhone"), Some(IOS))
   assert_eq(@design.Platform::of_device("watch"), None)
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
-  assert_eq(@design.Platform::provenance(IOS, Some("iOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("macOS")),
-    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+    "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
   )
   assert_eq(
     @design.Platform::provenance(IPadOS, None),
-    "an iPad screen that names no host: without provenance it is historical, evidence of nothing now",
+    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
   )
   for platform in @design.Platform::all() {
     assert_eq(@design.Platform::unavailable(platform), "")
@@ -245,6 +244,49 @@ test "every taste entry of the built catalog has a basis and its licence, Apple'
 }
 
 ///|
+test "a runtime is the platform and device family its host measured, an iOS app on a Mac in compatibility mode" {
+  let mac = @design.runtime(
+    MacOS,
+    system="macOS 27.2",
+    idiom="mac",
+    on_mac=false,
+  )
+  assert_eq(mac, {
+    platform: "macos",
+    device_family: "mac",
+    environment: Device,
+    os_version: "27.2",
+  })
+  let iphone = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
+  )
+  let ipad = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=false,
+  )
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  assert_eq(on_mac.device_family, "mac")
+  assert_eq(on_mac.environment, Compatibility)
+  for platform in @design.Platform::all() {
+    let served = [mac, iphone, ipad, on_mac].filter(r => {
+      r.satisfies(platform.target())
+    })
+    assert_eq(served.length(), 1)
+    assert_eq(served[0].device_family, platform.device().to_lower())
+  }
+}
+
+///|
 test "the catalog names each defect TodoTide's captures showed, on the platforms it holds for" {
   let entries = @design.catalog()
   let named = (id : String) => {
@@ -292,4 +334,60 @@ test "the manual lists taste entries by platform, every platform first" {
       #|- `AD-950` t: method `assisted`, basis `captures`, MIT, <https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/design-rules.md>
     ),
   )
+}
+
+///|
+test "an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform" {
+  let iphone = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
+  )
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  let mac = @design.runtime(
+    MacOS,
+    system="macOS 27.2",
+    idiom="mac",
+    on_mac=false,
+  )
+  let simulator = { ..iphone, environment: Simulator, }
+  assert_eq(@design.Platform::provenance(IOS, Some("iOS"), runtime=iphone), "")
+  assert_eq(@design.Platform::provenance(IOS, Some("iOS"), runtime=on_mac), "")
+  assert_eq(
+    @design.Platform::provenance(IPadOS, Some("iOS"), runtime=on_mac),
+    "",
+  )
+  assert_eq(@design.Platform::provenance(IPadOS, Some("iOS")), "")
+  assert_eq(
+    @design.Platform::provenance(IOS, Some("iOS"), runtime=simulator),
+    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+  )
+  assert_true(
+    @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",
+  )
+  assert_eq(@design.Platform::provenance(MacOS, Some("macOS"), runtime=mac), "")
+  assert_eq(
+    @design.read_runtime({
+      "system": "iPadOS 27.2",
+      "idiom": "pad",
+      "iOSAppOnMac": true,
+      "pid": 1,
+    }),
+    Some(on_mac),
+  )
+  assert_eq(
+    @design.read_runtime({
+      "system": "macOS 27.2",
+      "idiom": "mac",
+      "iOSAppOnMac": false,
+    }),
+    Some(mac),
+  )
+  assert_eq(@design.read_runtime({ "idiom": "pad" }), None)
 }

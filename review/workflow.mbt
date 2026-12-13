@@ -523,9 +523,7 @@ pub fn Outcome::pass(self : Outcome) -> Bool {
 pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   let why = []
   for h in self.request.historical {
-    why.push(
-      "`\{h.0}` is \{h.1}: capture it on its platform's own host, or leave it out of this revision's evidence",
-    )
+    why.push("`\{h.0}` is \{h.1}, or leave it out of this revision's evidence")
   }
   let errors = self.errors.length()
   if errors > 0 {

@@ -33,8 +33,11 @@ async fn integration(
   }
   let ledger = Map([])
   for f in m.core_flows {
-    if recorded(dir, f.id) is Some(r) {
-      ledger[f.id] = r
+    for p in m.platforms {
+      let name = f.recorded(p.target())
+      if !ledger.contains(name) && recorded(dir, name) is Some(r) {
+        ledger[name] = r
+      }
     }
   }
   let targets = Array::from_fixed_array(m.platforms)
@@ -117,7 +120,18 @@ async fn recorded(
       Some(@fs.read_binary(at(dir, script)))
     }
   }
-  Some(@approval.recorded(definition, script))
+  let replay = match existing(at(dir, "qa/flows/\{flow}/replay.json")) {
+    None => None
+    Some(text) =>
+      match
+        (Ok(@json.parse(text)) catch { _ => Err("is not JSON") }).bind(
+          @approval.replay,
+        ) {
+        Ok(r) => Some(r)
+        Err(why) => return Some(Err("has a replay record that \{why}"))
+      }
+  }
+  Some(@approval.recorded(definition, script, replay?))
 }
 
 ///|
@@ -205,6 +219,12 @@ async fn manifest(
         Some(String(h)) => Some(h)
         _ => None
       },
+      runtime: c.get("runtime").bind(@design.read_runtime),
+      limitations: match c.get("approximations") {
+        Some(Array(list)) =>
+          list.filter_map(a => if a is String(a) { Some(a) } else { None })
+        _ => []
+      },
       digest,
     })
   }
@@ -254,6 +274,7 @@ fn answered(d : @approval.Decision) -> @core.Integration {
     flow: d.flow,
     open: d.open,
     why: FixedArray::from_array(d.reasons),
+    environments: FixedArray::from_array(d.environments),
     review: FixedArray::from_array(
       d.review.map(r => {
         let (kind, screen, scenario, variant, flow) = match r.subject {

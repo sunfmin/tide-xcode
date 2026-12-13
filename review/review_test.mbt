@@ -612,7 +612,7 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
   assert_eq(
     current.historical()[0],
     (
-      "S/s@iOS,390x844,light,en,large", "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+      "S/s@iOS,390x844,light,en,large", "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
     ),
   )
   let r = @review.request(current, Some(base), system(), @design.catalog())
@@ -622,7 +622,7 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
   guard o.get("blocking") is Some(Array(why)) else { fail("no blocking") }
   assert_eq(
     why[0],
-    "`S/s@iOS,390x844,light,en,large` is an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now: capture it on its platform's own host, or leave it out of this revision's evidence",
+    "`S/s@iOS,390x844,light,en,large` is an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`), or leave it out of this revision's evidence",
   )
   // Naming no host is no provenance either.
   let unnamed = covered("S", "s", [button("submit")]).map(c => {
