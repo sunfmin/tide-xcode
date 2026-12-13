@@ -246,3 +246,21 @@ async test "a changed design system rewrites DesignTokens.swift; one with an err
   let (code, out) = tide(exe, ["upgrade", dir])
   assert_eq((code, code_of(out)), (9, "design_system"))
 }
+
+///|
+async test "rollback of an upgrade left in conflict removes the text it offered beside" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = "\{dir}/project.yml"
+  let mine = @fs.read_text(yaml) + "# my own setting\n"
+  @fs.write_text(yaml, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "app_version", "1.1.0")
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 20)
+  assert_true(@fs.exists("\{yaml}.tide-new"))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "removed"), ["project.yml.tide-new"])
+  assert_false(@fs.exists("\{yaml}.tide-new"))
+  assert_eq(@fs.read_text(yaml), mine)
+}
