@@ -297,7 +297,9 @@ async fn Provider::answer(
       )
     }
     Extension(ListScenarios) =>
-      @json.to_json(@webdriver.scenarios(self.host().catalogs))
+      @json.to_json(
+        @webdriver.scenarios(self.host().catalogs, target=session.target),
+      )
     Extension(GetState) => @json.to_json(self.state(scene))
     Extension(Inspect) => {
       look(scene, ask)

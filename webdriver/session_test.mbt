@@ -24,12 +24,15 @@ let catalogs : Array[@webdriver.Catalog] = [
   {
     prototype: "Tasks",
     scenarios: [("list-two", "Two tasks"), ("empty", "No tasks")],
-    variants: [("mac-light", light), ("mac-dark", dark)],
+    variants: [
+      { id: "mac-light", platform: MacOS, variant: light, },
+      { id: "mac-dark", platform: MacOS, variant: dark, },
+    ],
   },
   {
     prototype: "Notes",
     scenarios: [("notes", "Notes")],
-    variants: [("notes-light", light)],
+    variants: [{ id: "notes-light", platform: MacOS, variant: light, }],
   },
 ]
 
@@ -171,13 +174,13 @@ test "a catalog keeps the variants the profile writes, and a scenario finds its 
   }
   let read = @webdriver.Catalog::of(host)
   assert_eq(read.scenarios, [("list-two", "Two tasks")])
-  assert_eq(read.variants.map(v => v.0), ["mac-light"])
+  assert_eq(read.variants.map(v => v.id), ["mac-light"])
   assert_eq(
     @webdriver.catalog_of(catalogs, "notes").map(c => c.prototype),
     Some("Notes"),
   )
   assert_eq(@webdriver.catalog_of(catalogs, "nowhere"), None)
-  let listed = @webdriver.scenarios(catalogs).scenarios
+  let listed = @webdriver.scenarios(catalogs, target=None).scenarios
   assert_eq(listed.map(s => s.id), ["list-two", "empty", "notes"])
   assert_eq(listed[0].variants, [light, dark])
 }
@@ -720,5 +723,143 @@ test "Status and the serving line name the provider, the profile and what the ho
       "host": "macOS",
       "prototypes": ["Tasks", "Notes"],
     },
+  )
+}
+
+///|
+let phone_light : @protocol.Variant = {
+  locale: "en",
+  width: 393,
+  height: 852,
+  appearance: Light,
+}
+
+///|
+let phone_dark : @protocol.Variant = { ..phone_light, appearance: Dark, }
+
+///|
+let pad_light : @protocol.Variant = {
+  locale: "en",
+  width: 820,
+  height: 1180,
+  appearance: Light,
+}
+
+///|
+/// The iOS host's catalog: Tasks in the iPhone's two variants and the
+/// iPad's one, as the host lists them, the iPhone's first.
+let ios_catalogs : Array[@webdriver.Catalog] = [
+  {
+    prototype: "Tasks",
+    scenarios: [("list-two", "Two tasks"), ("empty", "No tasks")],
+    variants: [
+      { id: "iphone-light", platform: IOS, variant: phone_light, },
+      { id: "iphone-dark", platform: IOS, variant: phone_dark, },
+      { id: "ipad-light", platform: IPadOS, variant: pad_light, },
+    ],
+  },
+]
+
+///|
+/// A session on the iOS host, run as an iOS app on a Mac, bound to `target`.
+fn bound(
+  target : @protocol.Target?,
+) -> (@webdriver.Session, @hostwire.Command) raise @webdriver.WireError {
+  let runtime : @protocol.Runtime = {
+    platform: "ipados",
+    device_family: "mac",
+    environment: Compatibility,
+    os_version: "27.2",
+  }
+  @webdriver.Session::new(
+    "s",
+    {
+      version: @protocol.profile_version,
+      target,
+      runtime,
+      scenario: None,
+      socket: false,
+    },
+    ios_catalogs,
+  )
+}
+
+///|
+fn message_of(f : () -> Unit raise @webdriver.WireError) -> (Json, String) {
+  try {
+    f()
+    (Json::null(), "")
+  } catch {
+    @webdriver.WireError(_, why, _) as e =>
+      match e.value() {
+        Object(o) =>
+          (
+            {
+              "error": o.get("error").unwrap_or(Json::null()),
+              "data": o.get("data").unwrap_or(Json::null()),
+            },
+            why,
+          )
+        v => (v, why)
+      }
+  }
+}
+
+///|
+test "a session bound to a target lists, opens and selects only its device's variants" {
+  let ipad = @design.Platform::IPadOS.target()
+  let iphone = @design.Platform::IOS.target()
+  let listed = (target : @protocol.Target?) => {
+    @webdriver.scenarios(ios_catalogs, target~).scenarios.map(s => s.variants)
+  }
+  assert_eq(listed(Some(ipad)), [[pad_light], [pad_light]])
+  assert_eq(listed(Some(iphone)), [
+    [phone_light, phone_dark],
+    [phone_light, phone_dark],
+  ])
+  // A target's `accept` does not change its device.
+  assert_eq(listed(Some({ ..ipad, accept: Some([Device, Compatibility]), })), [
+    [pad_light],
+    [pad_light],
+  ])
+  // A session bound to none lists every variant the host draws.
+  assert_eq(listed(None)[0], [phone_light, phone_dark, pad_light])
+  // Opened in its device's first variant, not the catalog's.
+  let (pad, open) = bound(Some(ipad))
+  assert_eq(pad.variant, pad_light)
+  assert_true(open is Open(variant=Some("ipad-light"), ..))
+  let (phone, _) = bound(Some(iphone))
+  assert_eq(phone.variant, phone_light)
+  let (any, _) = bound(None)
+  assert_eq(any.variant, phone_light)
+  // Another device's variant is refused, naming the target and its device.
+  let (error, why) = message_of(() => {
+    ignore(pad.select(ios_catalogs, "empty", Some(phone_light)))
+  })
+  assert_eq(error, {
+    "error": "invalid argument",
+    "data": { "reason": "target-mismatch" },
+  })
+  assert_true(why.contains("ipados/ipad") && why.contains("iPhone"), msg=why)
+  let (error, why) = message_of(() => {
+    ignore(phone.select(ios_catalogs, "empty", Some(pad_light)))
+  })
+  assert_eq(error, {
+    "error": "invalid argument",
+    "data": { "reason": "target-mismatch" },
+  })
+  assert_true(why.contains("ios/iphone") && why.contains("iPad"), msg=why)
+  // Its own device's variants are selected; an unbound session selects any.
+  assert_eq(
+    pad.select(ios_catalogs, "empty", Some(pad_light)).variant,
+    pad_light,
+  )
+  assert_eq(
+    phone.select(ios_catalogs, "empty", Some(phone_dark)).commands[1],
+    Variant(variant="iphone-dark"),
+  )
+  assert_eq(
+    any.select(ios_catalogs, "empty", Some(pad_light)).variant,
+    pad_light,
   )
 }
