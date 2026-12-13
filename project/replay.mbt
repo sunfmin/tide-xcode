@@ -35,58 +35,32 @@ pub(all) struct Changed {
 }
 
 ///|
-/// The scenarios of a replay record, as `tide-host replay` writes it:
-/// `{"prototype", "revision", "host", "scenarios": [{"id", "title",
-/// "screen", "ends", "expect", "failures", "run", "elements": [{"id",
-/// "role", "label"}]}]}`. Refused unless `on`'s host replayed it: a record
-/// of another host, or naming none (a tide-host older than its `--platform`
-/// for replays), is no replay on it.
+/// The scenarios of the replay record `tide-host replay` wrote. Refused
+/// unless `on`'s host replayed it: a record of another host is no replay
+/// on it.
 pub fn read_replay(
-  json : Json,
+  record : @hostwire.ReplayRecord,
   on~ : @design.Platform,
 ) -> Array[Replayed] raise @input.InputError {
-  let what = "the replay"
-  let o = @input.Obj::new(json, what, [
-    "prototype", "revision", "host", "scenarios",
-  ])
   let asked = on.host().name()
-  match o.get("host") {
-    Some(String(h)) if h == asked => ()
-    found =>
-      raise @input.InputError::BadInput(
-        "\{what} was asked of the \{asked} host, and \{match found { Some(String(h)) => "the \{h} host replayed it" ; _ => "it names no host: the project's tide-host is older than replays on each platform's host" }}; nothing stands in for a replay on the \{asked} host",
-      )
+  if record.host != asked {
+    raise @input.InputError::BadInput(
+      "the replay was asked of the \{asked} host, and the \{record.host} host replayed it; nothing stands in for a replay on the \{asked} host",
+    )
   }
-  o
-  .items("scenarios")
-  .map(item => {
-    let s = @input.Obj::new(item, "\{what}'s scenario", [
-      "id", "title", "screen", "ends", "expect", "failures", "run", "elements",
-    ])
-    let elements = s
-      .items("elements")
-      .map(e => {
-        let e = @input.Obj::new(e, "\{what}'s element", ["id", "role", "label"])
-        {
-          id: e.string("id"),
-          role: e.string("role"),
-          label: e.string("label"),
-        }
-      })
-    {
-      id: s.string("id"),
-      title: s.string("title"),
-      screen: s.string("screen"),
-      ends: s.string("ends"),
-      expect: s.get("expect").unwrap_or(Json::array([])).stringify(),
-      failures: s.strings("failures"),
-      run: {
-        let run = []
-        leaves(s.get("run").unwrap_or(Json::null()), "", run)
-        run
-      },
-      elements,
-    }
+  record.scenarios.map(s => {
+    id: s.id,
+    title: s.title,
+    screen: s.screen,
+    ends: s.ends,
+    expect: ToJson::to_json(s.expect).stringify(),
+    failures: s.failures,
+    run: {
+      let run = []
+      leaves(s.run, "", run)
+      run
+    },
+    elements: s.elements.map(e => { id: e.id, role: e.role, label: e.label, }),
   })
 }
 

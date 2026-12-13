@@ -397,20 +397,13 @@ pub fn runtime_name(runtime : @protocol.Runtime) -> String {
 }
 
 ///|
-/// The runtime `json` writes as a host measured it at launch (`HostRuntime`:
-/// `system`, `idiom`, `iOSAppOnMac`): the macOS host's when its idiom is
-/// `mac` and it is no iOS app, else the iOS host's app's; none when `json`
-/// is no runtime.
-pub fn read_runtime(json : Json) -> @protocol.Runtime? {
-  guard json is Object(r) &&
-    r.get("system") is Some(String(system)) &&
-    r.get("idiom") is Some(String(idiom)) &&
-    r.get("iOSAppOnMac") is Some(on_mac) else {
-    return None
-  }
-  let on_mac = on_mac is True
-  let host = if idiom == "mac" && !on_mac { MacOS } else { IOS }
-  Some(runtime(host, system~, idiom~, on_mac~))
+/// The runtime a host measured at launch, as the profile names it: the
+/// macOS host's when its idiom is `mac` and it is no iOS app, else the iOS
+/// host's app's.
+pub fn host_runtime(measured : @hostwire.HostRuntime) -> @protocol.Runtime {
+  let on_mac = measured.ios_app_on_mac
+  let host = if measured.idiom == "mac" && !on_mac { MacOS } else { IOS }
+  runtime(host, system=measured.system, idiom=measured.idiom, on_mac~)
 }
 
 ///|
@@ -449,7 +442,7 @@ pub fn Platform::provenance(
       "drawn by \{runtime_name(r)}, which no \{self.name()} target accepts"
     (Some(_), _) => return ""
   }
-  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-xcode host <dir> captures --platform \{mine}`)"
 }
 
 ///|
@@ -543,6 +536,9 @@ pub struct Entry {
   guidance : String
   /// How to gather the evidence (the catalog's `check`).
   evidence : String
+  /// The rubric's yes/no question, a yes meaning the screen holds to it:
+  /// only of a taste entry a reviewer judges.
+  question : String?
   url : String
   /// The licence of the source `url` belongs to; none for Apple.s.
   licence : String?
@@ -565,6 +561,12 @@ pub fn Entry::kind(self : Entry) -> Kind {
 /// The entry's method.
 pub fn Entry::how(self : Entry) -> Method {
   self.how
+}
+
+///|
+/// The entry's rubric question, when it has one.
+pub fn Entry::question(self : Entry) -> String? {
+  self.question
 }
 
 ///|
@@ -602,6 +604,10 @@ pub impl ToJson for Entry with fn to_json(self) {
       Some(basis) => Json::string(@help.Table::code(basis))
       None => Json::null()
     },
+    "question": match self.question {
+      Some(q) => Json::string(q)
+      None => Json::null()
+    },
     "source": {
       "url": Json::string(self.url),
       "section": Json::string(self.section),
@@ -634,7 +640,7 @@ pub impl ToJson for Problem with fn to_json(self) {
 /// The fields a catalog line may hold.
 let fields : Array[String] = [
   "id", "group", "topic", "platform", "sourceKind", "method", "guidance", "check",
-  "url", "section", "since", "basis",
+  "url", "section", "since", "basis", "question",
 ]
 
 ///|
@@ -719,6 +725,20 @@ fn entry(json : Json) -> Entry raise @input.InputError {
       "\{id}: method `\{word}` is none of 人工, 辅助, 自动",
     )
   }
+  let how = Method::all()[m]
+  let question = o.string_or_none("question")
+  if question is Some(q) {
+    guard kind is Taste && how != Automated else {
+      raise @input.BadInput(
+        "\{id}: only a taste entry asks a question: a question asks the reviewer, and no rule answers it, so its method is 人工 or 辅助",
+      )
+    }
+    guard q.has_suffix("？") || q.has_suffix("?") else {
+      raise @input.BadInput(
+        "\{id}: question `\{q}` is not one a yes or no answers: it ends in `？`",
+      )
+    }
+  }
   {
     id,
     group: o.string("group"),
@@ -728,10 +748,11 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     macos,
     since: o.string_or_none("since"),
     kind,
-    how: Method::all()[m],
+    how,
     basis,
     guidance: o.string("guidance"),
     evidence: o.string("check"),
+    question,
     url,
     licence: source.licence,
     section: o.string("section"),

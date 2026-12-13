@@ -1,0 +1,126 @@
+{
+  "abi" : 2,
+  "prototype" : "Counter",
+  "scenarios" : [
+    {
+      "ends" : "counter",
+      "expect" : [
+
+      ],
+      "failures" : [
+
+      ],
+      "id" : "zero",
+      "screen" : "counter",
+      "steps" : [
+
+      ],
+      "title" : "Zero"
+    },
+    {
+      "ends" : "counter",
+      "expect" : [
+        {
+          "screen" : "counter"
+        },
+        {
+          "items" : {
+            "ids" : [
+              "save-1",
+              "save-2"
+            ],
+            "role" : "save"
+          }
+        },
+        {
+          "shows" : "count"
+        },
+        {
+          "hides" : "none"
+        }
+      ],
+      "failures" : [
+
+      ],
+      "id" : "saved",
+      "screen" : "counter",
+      "steps" : [
+        {
+          "send" : {
+            "add" : {
+              "_0" : 2
+            }
+          }
+        },
+        {
+          "send" : {
+            "save" : {
+
+            }
+          }
+        },
+        {
+          "send" : {
+            "save" : {
+
+            }
+          }
+        },
+        {
+          "advance" : 100
+        }
+      ],
+      "title" : "Saved twice"
+    }
+  ],
+  "screens" : [
+    "counter"
+  ],
+  "variants" : [
+    {
+      "dark" : false,
+      "height" : 852,
+      "id" : "iphone-light",
+      "locale" : "en_US",
+      "platform" : "iPhone",
+      "textSize" : "large",
+      "width" : 393
+    },
+    {
+      "dark" : true,
+      "height" : 852,
+      "id" : "iphone-dark-xxl",
+      "locale" : "en_US",
+      "platform" : "iPhone",
+      "textSize" : "xxxLarge",
+      "width" : 393
+    },
+    {
+      "dark" : false,
+      "height" : 1180,
+      "id" : "ipad-light",
+      "locale" : "en_US",
+      "platform" : "iPad",
+      "textSize" : "large",
+      "width" : 820
+    },
+    {
+      "dark" : false,
+      "height" : 720,
+      "id" : "mac-light",
+      "locale" : "en_US",
+      "platform" : "Mac",
+      "textSize" : "large",
+      "width" : 1024
+    },
+    {
+      "dark" : true,
+      "height" : 720,
+      "id" : "mac-dark",
+      "locale" : "en_US",
+      "platform" : "Mac",
+      "textSize" : "large",
+      "width" : 1024
+    }
+  ]
+}

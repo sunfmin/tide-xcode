@@ -1,0 +1,232 @@
+///|
+/// An element of `role` with the frame `frame`, `fields` added.
+fn el(
+  id : String,
+  role : String,
+  frame : Array[Double],
+  fields~ : Map[String, Json] = {},
+) -> Map[String, Json] {
+  let e : Map[String, Json] = {
+    "id": Json::string(id),
+    "role": Json::string(role),
+    "frame": Json::array(frame.map(n => Json::number(n))),
+  }
+  for k, v in fields {
+    e[k] = v
+  }
+  e
+}
+
+///|
+/// A text element reading `said` at `points`, framed.
+fn line(
+  id : String,
+  said : String,
+  frame : Array[Double],
+  points~ : Double = 17.0,
+  weight~ : String = "regular",
+) -> Map[String, Json] {
+  el(id, "text", frame, fields={
+    "text": Json::string(said),
+    "points": Json::number(points),
+    "weight": Json::string(weight),
+  })
+}
+
+///|
+/// The keys `rule` finds in one capture of `elements` on `platform`.
+fn finds(
+  rule : String,
+  elements : Array[Map[String, Json]],
+  platform~ : String = "iOS",
+) -> Array[String] raise {
+  let host = if platform == "macOS" { "macOS" } else { "iOS" }
+  found([capture("S", "s", elements, platform~, host~)])
+  .filter(f => f.0.has_prefix("\{rule}:"))
+  .map(f => f.0)
+}
+
+///|
+test "repeated_text: a title and a field saying one thing trip it; different text does not" {
+  let title = line("title", "Plan the first screen", [16, 96, 358, 41])
+  let field = el("field", "text_field", [16, 160, 358, 44], fields={
+    "text": "Plan the first screen",
+    "label": "Title",
+  })
+  assert_eq(finds("repeated_text", [title, field]), ["repeated_text:S/s#title"])
+  field["text"] = "Buy oat milk"
+  assert_eq(finds("repeated_text", [title, field]), [])
+}
+
+///|
+test "primary_action: none prominent, too many, or one disabled at rest trips it" {
+  let save = button("save")
+  save.remove("prominent")
+  assert_eq(finds("primary_action", [save]), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [button("save")]), [])
+  let three = [button("a"), button("b"), button("c")]
+  assert_eq(finds("primary_action", three), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [button("a"), button("b")]), [])
+  let grey = button("save")
+  grey["enabled"] = false
+  assert_eq(finds("primary_action", [grey]), ["primary_action:S/s#save"])
+  // A disabled secondary action beside an enabled prominent one passes.
+  let secondary = button("delete")
+  secondary.remove("prominent")
+  secondary["enabled"] = false
+  assert_eq(finds("primary_action", [button("save"), secondary]), [])
+}
+
+///|
+test "mac_navigation: a back button and no sidebar on the Mac trips it" {
+  let back = el("back", "back", [8, 8, 24, 24], fields={ "label": "Back" })
+  assert_eq(finds("mac_navigation", [back], platform="macOS"), [
+    "mac_navigation:S/s#back",
+  ])
+  let sidebar = el("sidebar", "sidebar", [0, 0, 120, 844])
+  assert_eq(finds("mac_navigation", [sidebar, back], platform="macOS"), [])
+  assert_eq(finds("mac_navigation", [back]), [])
+}
+
+///|
+test "mac_toolbar: actions in the content and none in the toolbar trips it" {
+  let add = button("add")
+  add["frame"] = [300, 80, 60, 24]
+  assert_eq(finds("mac_toolbar", [add], platform="macOS"), ["mac_toolbar:S/s"])
+  let toolbar = el("toolbar", "toolbar", [0, 0, 390, 52])
+  let tool = button("add")
+  tool["frame"] = [300, 14, 60, 24]
+  assert_eq(finds("mac_toolbar", [toolbar, tool], platform="macOS"), [])
+  assert_eq(finds("mac_toolbar", [add]), [])
+}
+
+///|
+test "mac_sizing: a 44 pt control or 34 pt text on the Mac trips it; Mac sizes do not" {
+  let tall = button("add")
+  assert_eq(finds("mac_sizing", [tall], platform="macOS"), [
+    "mac_sizing:S/s#add",
+  ])
+  let big = line("title", "Items", [20, 60, 200, 41], points=34.0)
+  assert_eq(finds("mac_sizing", [big], platform="macOS"), [
+    "mac_sizing:S/s#title",
+  ])
+  let small = button("add")
+  small["frame"] = [300, 14, 60, 22]
+  let body = line("title", "Items", [20, 60, 200, 16], points=13.0)
+  assert_eq(finds("mac_sizing", [small, body], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [tall, big]), [])
+}
+
+///|
+test "readable_width: a Mac field over the readable width, or a line over 80 characters, trips it" {
+  // The capture's window is 390 pt wide: a field holds 312 pt at most.
+  let wide = el("draft", "text_field", [16, 80, 358, 22], fields={
+    "label": "New item",
+  })
+  assert_eq(finds("readable_width", [wide], platform="macOS"), [
+    "readable_width:S/s#draft",
+  ])
+  let bounded = el("draft", "text_field", [16, 80, 240, 22], fields={
+    "label": "New item",
+  })
+  assert_eq(finds("readable_width", [bounded], platform="macOS"), [])
+  assert_eq(finds("readable_width", [wide]), [])
+  let long = "A paragraph long enough to fill a line of the column, " +
+    "so its width decides how many characters a line holds."
+  // 374 pt at 8 pt: 93 characters a line.
+  let column = line("body", long, [8, 100, 374, 60], points=8.0)
+  assert_eq(finds("readable_width", [column]), ["readable_width:S/s#body"])
+  // 358 pt at 17 pt: 42 characters a line.
+  let narrow = line("body", long, [16, 100, 358, 60])
+  assert_eq(finds("readable_width", [narrow]), [])
+}
+
+///|
+test "card: a card in a card trips it, one card on iOS does not, any card on the Mac does" {
+  let page = el("page", "container", [0, 0, 390, 844], fields={
+    "background": "#F2F2F7",
+  })
+  let outer = el("outer", "container", [16, 100, 358, 300], fields={
+    "background": "#FFFFFF",
+  })
+  let inner = el("inner", "container", [32, 120, 326, 100], fields={
+    "background": "#F2F2F7",
+  })
+  assert_eq(finds("card", [page, outer, inner]), ["card:S/s#inner"])
+  assert_eq(finds("card", [page, outer]), [])
+  assert_eq(finds("card", [page, outer], platform="macOS"), ["card:S/s#outer"])
+}
+
+///|
+test "backgrounds: two full-width fills on one screen trip it; one does not" {
+  let band = el("header", "container", [0, 0, 390, 198], fields={
+    "background": "#FFFFFF",
+  })
+  let list = el("list", "container", [0, 198, 390, 646], fields={
+    "background": "#ECECEC",
+  })
+  assert_eq(finds("backgrounds", [band, list]), ["backgrounds:S/s"])
+  band["background"] = "#ECECEC"
+  assert_eq(finds("backgrounds", [band, list]), [])
+}
+
+///|
+test "spacing: a gap off the scale, or edges 1 to 4 pt apart, trips it" {
+  let a = line("a", "First", [16, 100, 200, 20])
+  let off = line("b", "Second", [16, 132, 200, 20])
+  assert_eq(finds("spacing", [a, off]), ["spacing:S/s#b"])
+  let on = line("b", "Second", [16, 136, 200, 20])
+  assert_eq(finds("spacing", [a, on]), [])
+  let nudged = line("b", "Second", [18, 136, 200, 20])
+  assert_eq(finds("spacing", [a, nudged]), ["spacing:S/s#b"])
+  // A gap wider than the scale's largest step is a flexible space.
+  let far = line("b", "Second", [16, 300, 200, 20])
+  assert_eq(finds("spacing", [a, far]), [])
+}
+
+///|
+test "type_scale: five text styles, or a heading not the largest, trips it" {
+  let styles = [
+    line("a", "One", [16, 100, 200, 20], points=34.0, weight="bold"),
+    line("b", "Two", [16, 140, 200, 20], points=22.0),
+    line("c", "Three", [16, 180, 200, 20], points=17.0),
+    line("d", "Four", [16, 220, 200, 20], points=15.0),
+  ]
+  assert_eq(finds("type_scale", styles), [])
+  styles.push(line("e", "Five", [16, 260, 200, 20], points=12.0))
+  assert_eq(finds("type_scale", styles), ["type_scale:S/s"])
+  let heading = line("title", "Items", [16, 60, 200, 20])
+  heading["heading"] = true
+  let big = line("hero", "Hello", [16, 100, 200, 40], points=34.0)
+  assert_eq(finds("type_scale", [heading, big]), ["type_scale:S/s#title"])
+  heading["points"] = 34.0
+  assert_eq(finds("type_scale", [heading, big]), [])
+}
+
+///|
+test "sample_content: developer text trips it; what a person would write does not" {
+  for
+    said in [
+      "Review it on the host", "Item 1", "Lorem ipsum dolor", "items.add", "itemFirst",
+      "Test",
+    ] {
+    assert_eq(
+      finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
+      ["sample_content:S/s#row"],
+    )
+  }
+  for
+    said in [
+      "Buy oat milk", "Call the dentist at 9", "Pick up the contest form",
+    ] {
+    assert_eq(
+      finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
+      [],
+    )
+  }
+  let row = el("row", "button", [16, 100, 358, 44], fields={
+    "label": "Review it on the host",
+    "prominent": true,
+  })
+  assert_eq(finds("sample_content", [row]), ["sample_content:S/s#row"])
+}

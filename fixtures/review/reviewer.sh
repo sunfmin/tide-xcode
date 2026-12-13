@@ -5,9 +5,16 @@
 # default) examines every capture and raises one review item; `warning`
 # raises a warning instead; `partial` examines the first capture alone;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
+# A comparison it answers with the capture shown first, whatever the order:
+# a tie, as a judge led by position makes.
 set -eu
 request=$(cat)
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
+case $request in
+    *'"kind":"tide-xcode.comparison"'*)
+        printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The first reads more calmly."}\n' "$digest"
+        exit 0 ;;
+esac
 captures=$(printf '%s' "$request" | grep -o '"capture":"[^"]*"' | sed 's/"capture"://')
 first=$(printf '%s\n' "$captures" | sed -n 1p)
 examined=$(printf '%s\n' "$captures" | paste -s -d, -)

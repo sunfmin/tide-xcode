@@ -73,10 +73,13 @@ public final class LoadedModule {
         let text = describe()
         let json = String(cString: text)
         release(text)
-        let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
-        guard found.abi == Catalog.abi else {
-            throw HostError.load("\(source) speaks module ABI \(found.abi), this host \(Catalog.abi): rebuild it against this TideScene")
+        // The ABI first: a catalog of another reads otherwise, if at all.
+        struct Spoken: Decodable { var abi: Int }
+        let abi = try JSONDecoder().decode(Spoken.self, from: Data(json.utf8)).abi
+        guard Catalog.readable.contains(abi) else {
+            throw ModuleFault(library: abi, host: Catalog.readable)
         }
+        let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
         catalog = found
     }
 

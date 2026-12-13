@@ -16,6 +16,7 @@ fn system() -> @tokens.DesignSystem raise {
       "text.faint": { "light": "#8E8E93", "dark": "#8E8E93" },
       "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
     },
+    "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
     "controls": { "minimum_target": 44 },
   })
 }
@@ -35,13 +36,14 @@ fn text(id : String, label~ : String = "Hello") -> Map[String, Json] {
 }
 
 ///|
-/// A labelled 44 by 44 pt button.
+/// A labelled 44 by 44 pt button, the screen's prominent action.
 fn button(id : String) -> Map[String, Json] {
   {
     "id": Json::string(id),
     "role": "button",
     "label": "Sign in",
     "frame": [16, 700, 44, 44],
+    "prominent": true,
   }
 }
 
@@ -226,7 +228,7 @@ test "localization: text the locale lacks is an error; verbatim or same-reading 
 ///|
 test "text scaling: text the same size at an accessibility size, or cut off, is a warning" {
   let fixed = text("title")
-  let cut = text("caption")
+  let cut = text("caption", label="Cut off")
   cut["truncated"] = true
   let captures = covered("S", "s", [fixed])
   // The accessibility capture keeps 17 pt: it does not scale.
@@ -246,9 +248,14 @@ test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
     [("target_size:S/s#close", "warning")],
   )
   let mac = button("close")
-  mac["frame"] = [0, 0, 24, 24]
+  mac["frame"] = [8, 8, 24, 24]
+  let toolbar : Map[String, Json] = {
+    "id": "toolbar",
+    "role": "toolbar",
+    "frame": [0, 0, 390, 40],
+  }
   assert_eq(
-    found([capture("S", "s", [mac], platform="macOS")]).filter(f => {
+    found([capture("S", "s", [toolbar, mac], platform="macOS")]).filter(f => {
       !f.0.has_prefix("coverage")
     }),
     [],
@@ -438,7 +445,7 @@ test "an error blocks and an explanation does not clear it" {
 
 ///|
 test "a warning passes once explained, or is counted corrected when it goes" {
-  let cut = text("caption")
+  let cut = text("caption", label="Cut off")
   cut["truncated"] = true
   let before = evidence("r1", covered("S", "s", [cut]))
   let r = @review.request(before, None, system(), @design.catalog())
@@ -460,12 +467,7 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   // Corrected: the next revision no longer shows it.
   let after = evidence("r2", covered("S", "s", [text("caption")], digest="d2"))
   let r2 = @review.request(after, Some(before), system(), @design.catalog())
-  let record2 = @review.Record::new(
-    r2.digest(),
-    r2.revision(),
-    "reviewer",
-    verdict(r2, []),
-  )
+  let record2 = recorded(r2, prefer(r2, "first", "second"))
   let base = r.findings().map(f => f.finding())
   let o = outcome(r2, Some(record2), base~)
   assert_eq(o.get("status"), Some("pass"))
@@ -612,7 +614,7 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
   assert_eq(
     current.historical()[0],
     (
-      "S/s@iOS,390x844,light,en,large", "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+      "S/s@iOS,390x844,light,en,large", "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
     ),
   )
   let r = @review.request(current, Some(base), system(), @design.catalog())
@@ -622,7 +624,7 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
   guard o.get("blocking") is Some(Array(why)) else { fail("no blocking") }
   assert_eq(
     why[0],
-    "`S/s@iOS,390x844,light,en,large` is an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`), or leave it out of this revision's evidence",
+    "`S/s@iOS,390x844,light,en,large` is an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`), or leave it out of this revision's evidence",
   )
   // Naming no host is no provenance either.
   let unnamed = covered("S", "s", [button("submit")]).map(c => {

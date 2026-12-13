@@ -70,6 +70,13 @@ pub impl ToJson for Request with fn to_json(self) {
         "dir": Json::string(dir),
         "samples": Json::number(samples.to_double()),
       }
+    Host(dir~, verb~, args~) =>
+      {
+        "command": "host",
+        "dir": Json::string(dir),
+        "verb": Json::string(verb),
+        "args": ToJson::to_json(args),
+      }
     Release(verb~, dir~) =>
       { "command": "release", "verb": code(verb), "dir": Json::string(dir) }
     Version(dir~, bump~, to~, dry_run~, replay~) =>
@@ -123,6 +130,7 @@ fn change_json(verb : String, change : Change) -> Json {
     "base": optional_json(change.base),
     "system": Json::string(change.system),
     "revision": Json::string(change.revision),
+    "critiques": optional_json(change.critiques),
   }
 }
 
@@ -156,7 +164,13 @@ fn change_from(
     object.get("revision") is Some(String(revision)) else {
     raise path.error("a review names its `evidence`, `system` and `revision`")
   }
-  { evidence, base: optional_from(object.get("base"), path), system, revision, }
+  {
+    evidence,
+    base: optional_from(object.get("base"), path),
+    system,
+    revision,
+    critiques: optional_from(object.get("critiques"), path),
+  }
 }
 
 ///|
@@ -251,6 +265,15 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         samples=match object.get("samples") {
           Some(Number(n, ..)) => n.to_int()
           _ => raise path.error("`measure` names its `samples`")
+        },
+      )
+    ("host", _) =>
+      Host(
+        dir=field(object, "dir", path),
+        verb=field(object, "verb", path),
+        args=match object.get("args") {
+          Some(args) => @json.from_json(args, path~)
+          None => []
         },
       )
     ("release", _) =>
@@ -351,6 +374,8 @@ pub impl ToJson for Answer with fn to_json(self) {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
+    Hosted(argv~, code~) =>
+      { "host": ToJson::to_json(argv), "exit": ToJson::to_json(code) }
     Guidance(entries~, total~) =>
       {
         "count": Json::number(entries.length().to_double()),
@@ -385,6 +410,9 @@ pub impl ToJson for Answer with fn to_json(self) {
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),
         "replay": optional_json(replay),
+        "no_longer_run": ToJson::to_json(
+          @project.no_longer_run(Array::from_fixed_array(steps)),
+        ),
       }
     Inspected(manifest~, skeleton~, steps~, checks~, integration~) =>
       {
@@ -500,7 +528,7 @@ fn module_json(m : @project.Module) -> Json {
 
 ///|
 /// Why a core flow's integration is closed when no verdicts were read.
-pub let integration_closed : String = "no owner verdicts read: pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with `tide-host captures`'s manifest.json (docs/adr/0005-approval.md); until then it stays on fixtures"
+pub let integration_closed : String = "no owner verdicts read: pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with `tide-xcode host <dir> captures`'s manifest.json (docs/adr/0005-approval.md); until then it stays on fixtures"
 
 ///|
 /// Where a project stands: `conflict` when a file is, `behind` when an
@@ -535,6 +563,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   } else if object.get("stopped") is Some(String(url)) &&
     object.get("requests") is Some(Number(requests, ..)) {
     Stopped(url~, requests=requests.to_int())
+  } else if object.get("host") is Some(argv) &&
+    object.get("exit") is Some(Number(code, ..)) {
+    Hosted(argv=@json.from_json(argv, path~), code=code.to_int())
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))

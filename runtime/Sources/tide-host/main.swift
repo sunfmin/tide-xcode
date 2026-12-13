@@ -8,7 +8,7 @@ import TideScene
 let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
-           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]]
+           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
@@ -47,6 +47,10 @@ let usage = """
     on this Mac with Apple silicon. Without them it stops with the fix; the
     macOS host never stands in for iOS.
 
+    --host-build {"tool", "digest"} names the host build in every record
+    it writes, as `host_build`: tide-xcode passes the one it built
+    (docs/adr/0019-host-in-tide-xcode.md).
+
     --device runs the iOS host's app on that iPhone or iPad instead of this
     Mac (with --platform iOS): signed for it, installed with `xcrun
     devicectl device install app` and launched with its console as the
@@ -67,6 +71,7 @@ struct Options {
     var arguments: [String] = []
     var platform = HostPlatform.macOS
     var device: Device?
+    var hostBuild: HostBuild?
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -85,6 +90,7 @@ struct Options {
                 guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
                 platform = found
             case "--device": device = try Device(value)
+            case "--host-build": hostBuild = try JSONDecoder().decode(HostBuild.self, from: Data(value.utf8))
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
@@ -94,12 +100,13 @@ struct Options {
     }
 }
 
-/// Prints `value` as one line of JSON, or several when `pretty`; writes it
-/// to the file `out` instead when given.
-func emit<T: Encodable>(_ value: T, pretty: Bool = true, to out: URL? = nil) {
+/// Prints `value` as one line of JSON, or several when `pretty`, with the
+/// host build that made it, `host_build`, when given; writes it to the file
+/// `out` instead when given.
+func emit<T: Encodable>(_ value: T, pretty: Bool = true, by hostBuild: HostBuild? = nil, to out: URL? = nil) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
-    let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+    let data = ((try? encoder.encode(Stamped(value, by: hostBuild))) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
     guard let out else { return FileHandle.standardOutput.write(data) }
     do {
         try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -156,18 +163,23 @@ func main() {
             emit(try loaded().module.catalog)
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-            emit(try Captures.write(try hosting(), to: out))
+            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-            emit(try Screenshots.take(try hosting(), shots), to: options.out)
+            emit(try Screenshots.take(try hosting(), shots), by: options.hostBuild, to: options.out)
         case "replay":
-            emit(try Replay.run(try hosting()), to: options.out)
+            emit(try Replay.run(try hosting()), by: options.hostBuild, to: options.out)
         case "measure":
-            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), to: options.out)
+            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), by: options.hostBuild, to: options.out)
         default:
             fail(usage)
         }
+    } catch let fault as ModuleFault {
+        // Typed, for tide-xcode to name the fix (`outdated_runtime`,
+        // `outdated_tool`).
+        emit(fault, pretty: false)
+        exit(1)
     } catch {
         fail("\(error)")
     }

@@ -9,6 +9,12 @@ public struct Catalog: Codable, Equatable {
     /// since a library answers what its views sent (`sent`).
     public static let abi = 2
 
+    /// The module ABIs a host built with this TideScene reads: a library
+    /// of another is refused with a typed fault, `module_abi`, naming both
+    /// (docs/adr/0007-native-host.md). Each one has its golden fixtures
+    /// under `fixtures/module/abi-<n>/`, which the tests hold the types to.
+    public static let readable: ClosedRange<Int> = 2...2
+
     public var abi: Int
     public var prototype: String
     public var screens: [String]

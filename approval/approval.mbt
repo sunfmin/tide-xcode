@@ -252,26 +252,33 @@ pub(all) struct Shot {
 }
 
 ///|
-/// A variant the host did not draw, being another host's, and why.
-#derive(Eq, Debug)
-pub(all) struct Uncovered {
-  variant : String
-  /// The variant's device, as the host names it.
-  platform : String
-  reason : String
+/// The capture as a visual verdict must cover it: the one place a capture
+/// the host wrote becomes a shot.
+pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
+  {
+    screen: capture.screen,
+    scenario: capture.scenario,
+    variant: capture.variant,
+    platform: capture.platform,
+    host: Some(capture.host),
+    runtime: capture.runtime.map(@design.host_runtime),
+    limitations: capture.approximations,
+    digest: capture.sha256,
+  }
 }
 
 ///|
-/// What `tide-host captures` wrote of the project now: the captures it drew
+/// What `tide-xcode host <dir> captures` wrote of the project now: the captures it drew
 /// and the variants it left to another host.
 #derive(Eq, Debug)
 pub(all) struct Captured {
   shots : Array[Shot]
-  uncovered : Array[Uncovered]
+  /// The variants a host did not draw, being another host's, and why.
+  uncovered : Array[@hostwire.Uncovered]
 }
 
 ///|
-/// What each host's `tide-host captures` wrote of the project now, as one,
+/// What each host's `tide-xcode host <dir> captures` wrote of the project now, as one,
 /// for a project targeting `targets`: each manifest is its path, the host
 /// it names (none when it names none) and what it holds. A variant one
 /// manifest leaves uncovered is no gap when the manifest of its platform's
@@ -288,7 +295,7 @@ pub fn combine(
     match host {
       None if manifests.length() > 1 =>
         return Err(
-          "\{path} names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
+          "\{path} names no host: of several manifests, each must be one host's, as `tide-xcode host <dir> captures` writes it",
         )
       None => ()
       Some(h) if seen.contains(h) => {
@@ -305,7 +312,7 @@ pub fn combine(
     }
   }
   let shots = []
-  let uncovered : Array[Uncovered] = []
+  let uncovered : Array[@hostwire.Uncovered] = []
   for m in manifests {
     shots.append(m.2.shots)
     for u in m.2.uncovered {
@@ -420,7 +427,7 @@ pub fn recorded(
 /// The host's source revision of a package: the first six bytes of the
 /// SHA-256 over each file's path from the package's root (`/Package.swift`
 /// first, then every `/Sources/**.swift` in order of path) followed by its
-/// bytes, as `tide-host captures` stamps its manifest.
+/// bytes, as `tide-xcode host <dir> captures` stamps its manifest.
 pub fn revision(manifest : Bytes, sources : Array[(String, Bytes)]) -> String {
   let sorted = sources.copy()
   sorted.sort_by((a, b) => String::lexical_compare(a.0, b.0))
@@ -635,7 +642,7 @@ pub fn decide(
           let mine = shots.filter(s => s.scenario == scenario)
           if mine.is_empty() && uncovered.is_empty() {
             reasons.push(
-              "scenario `\{scenario}` has no capture: run `tide-host captures` on the project",
+              "scenario `\{scenario}` has no capture: run `tide-xcode host <dir> captures` on the project",
             )
           }
           for u in uncovered {

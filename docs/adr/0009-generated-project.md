@@ -22,4 +22,4 @@ A new app starts on fixtures, and `inspect` answers every core flow's integratio
 
 Amended 2026-12-13 by [ADR 0019](0019-host-in-tide-xcode.md). A project carries TideScene alone, ledgered: the app's own code imports it and nothing else of the runtime (25 template files import `TideScene`, none `TideHost` or `TideConformance`: `grep -rl "import Tide" templates/app`), and the app builds from its commit, offline, with no tide-xcode installed.
 
-The macOS host and the iOS host live in tide-xcode: source in its binary, built on this Mac into a cache per release, the iOS host's app still signed per run with the project's library inside. Of the 4,558 runtime lines a project carried, 3,751 are host, the part that changes most. Until that move lands, ADR 0012's "The project carries its host" describes the code.
+The macOS host and the iOS host live in tide-xcode: source in its binary, built on this Mac into a cache per release, the iOS host's app still signed per run with the project's library inside. Of the 4,558 runtime lines a project carried, 3,751 are host, the part that changes most.

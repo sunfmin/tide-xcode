@@ -40,7 +40,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         do {
             try serve(scene)
         } catch {
-            CommandLoop.emit(HostReply(error: "\(error)"))
+            var reply = HostReply(error: "\(error)")
+            reply.fault = error as? ModuleFault
+            CommandLoop.emit(reply)
             exit(1)
         }
     }

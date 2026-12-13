@@ -163,8 +163,12 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(catalog.catalog!.variants.map(\.id), ["mac-light", "mac-dark"])
         XCTAssertEqual(catalog.uncovered!.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
 
-        let manifest = try Captures.write(host, to: out)
+        let build = HostBuild(tool: "tide-xcode/test", digest: "0123456789abcdef")
+        let manifest = try Captures.write(host, to: out, by: build)
         XCTAssertEqual(manifest.host, "macOS")
+        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: out.appendingPathComponent("manifest.json"))) as! [String: Any]
+        XCTAssertEqual(written["host_build"] as? [String: String], ["tool": "tide-xcode/test", "digest": "0123456789abcdef"])
+        XCTAssertEqual(written["host"] as? String, "macOS")
         XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["mac-light", "mac-dark"])
         XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
         XCTAssertTrue(manifest.uncovered[0].reason.hasPrefix(phone))

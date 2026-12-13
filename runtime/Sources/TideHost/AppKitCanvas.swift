@@ -323,8 +323,6 @@ struct FieldEditor {
     func backspace() { editor.deleteBackward(nil) }
 }
 
-/// An offscreen window that draws as the active one: it is never shown,
-/// never takes the user's focus, and its controls look as in a focused app.
 /// The host's application: drawn as the active app, as the app a capture
 /// stands for is when its window is in front, without ever taking the
 /// user's focus (its activation policy is `prohibited`). Otherwise AppKit
@@ -334,6 +332,8 @@ final class HostApplication: NSApplication {
     override var isActive: Bool { true }
 }
 
+/// An offscreen window that draws as the active one: it is never shown,
+/// never takes the user's focus, and its controls look as in a focused app.
 final class HostWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }

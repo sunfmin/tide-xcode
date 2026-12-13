@@ -1,0 +1,65 @@
+{
+  "abi" : 2,
+  "prototype" : "Tasks",
+  "scenarios" : [
+    {
+      "ends" : "detail",
+      "expect" : [
+        {
+          "screen" : "list"
+        },
+        {
+          "items" : {
+            "ids" : [
+              "task-1"
+            ],
+            "role" : "row"
+          }
+        },
+        {
+          "shows" : "add"
+        },
+        {
+          "hides" : "error"
+        }
+      ],
+      "failures" : [
+        "screen is list, not detail"
+      ],
+      "id" : "list-two",
+      "screen" : "list",
+      "steps" : [
+        {
+          "send" : {
+            "_0" : {
+              "open" : {
+                "id" : "task-1"
+              }
+            }
+          }
+        },
+        {
+          "advance" : {
+            "_0" : 300
+          }
+        }
+      ],
+      "title" : "Two tasks"
+    }
+  ],
+  "screens" : [
+    "list",
+    "detail"
+  ],
+  "variants" : [
+    {
+      "dark" : true,
+      "height" : 852,
+      "id" : "iphone-dark-xxl",
+      "locale" : "ja_JP",
+      "platform" : "iPhone",
+      "textSize" : "xxxLarge",
+      "width" : 393
+    }
+  ]
+}

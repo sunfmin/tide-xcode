@@ -6,6 +6,9 @@ import {
   "tide-xcode/help",
   "tide-xcode/input",
   "tide-xcode/tokens",
+  "moonbitlang/core/string",
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/hashset",
 }
 
 proof_enabled = true

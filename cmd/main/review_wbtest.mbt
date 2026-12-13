@@ -288,6 +288,11 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
   )
   assert_eq(code, 0)
   assert_eq(field(record, "request"), field(request, "digest"))
+  // Each of r2's four changed captures compared with r1's, in both orders.
+  guard field(record, "preferences") is Array(preferences) else {
+    fail("no preferences")
+  }
+  assert_eq(preferences.length(), 8)
   let record_path = save(dir, "review.json", record)
   // The help button's size is a warning: open, the change is blocked.
   let (code, json) = tide(
@@ -321,6 +326,10 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
   guard field(json, "warnings") is Array([warning]) else { fail("no warning") }
   assert_eq(field(warning, "resolution"), "explained")
   assert_eq(field(json, "corrected"), ["truncated:SignIn/empty#forgot"])
+  // The stand-in prefers whichever it is shown first: four ties, the owner's.
+  guard field(json, "compared") is Array(compared) else { fail("no compared") }
+  assert_eq(compared.map(c => field(c, "result")), ["tie", "tie", "tie", "tie"])
+  assert_eq(field(compared[0], "decided_by"), "owner")
   // The reviewer's review item is carried, judged by the reviewer alone.
   guard field(json, "review") is Array([item]) else { fail("no review item") }
   assert_eq(field(item, "judged_by"), "reviewer")
@@ -553,4 +562,45 @@ async test "NOTICE names every source but Apple's, with its licence" {
   assert_true(
     @fs.read_text("LICENSES/Apache-2.0.txt").contains("Apache License"),
   )
+}
+
+///|
+async test "taste: TodoTide's captures at 83b3ed7 name each defect its catalog issue saw" {
+  // fixtures/review/todo-tide.json transcribes four of TodoTide's captures
+  // (evidence/83b3ed7: iOS list-loaded and detail on iPhone, macOS
+  // list-loaded and detail), their frames measured on the PNGs.
+  let (code, json) = tide(binary(), [
+    "review",
+    "request",
+    "--evidence",
+    "\{fixtures}/todo-tide.json",
+    "--system",
+    "\{fixtures}/todo-tide-system.json",
+    "--revision",
+    "83b3ed7",
+  ])
+  assert_eq(code, 0)
+  let found = keys(field(json, "findings"))
+  for
+    defect in [
+      // "Plan the first screen" three times: navigation title, heading, field.
+      "repeated_text:list/detail#detail.navigation-title",
+      // `Save` grey at rest; `Add` grey at rest; neither screen has a
+      // prominent action.
+       "primary_action:list/detail#detail.rename", "primary_action:list/list-loaded#items.add",
+      "primary_action:list/detail", "primary_action:list/list-loaded",
+      // A white header band over a grey grouped background.
+       "backgrounds:list/list-loaded",
+      // Sample text "Review it on the host".
+       "sample_content:list/list-loaded#item-second",
+      // The iOS layout stretched on the Mac: an unbounded text field, no
+      // sidebar, no toolbar, iOS targets, a card shell.
+       "readable_width:list/list-loaded#items.draft", "mac_navigation:list/detail#detail.back",
+      "mac_toolbar:list/list-loaded", "mac_sizing:list/list-loaded#items.add", "card:list/detail#detail.form",
+    ] {
+    assert_true(
+      found.contains(defect),
+      msg="\{defect} not in \{found.join(", ")}",
+    )
+  }
 }

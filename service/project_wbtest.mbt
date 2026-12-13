@@ -6,17 +6,29 @@ test "an upgrade's scenarios are the most any one host replays, wherever it come
 }
 
 ///|
-test "one host's measurement is its own; several are keyed by host, each miss naming it" {
-  let mac : Json = { "over": ["scroll 20ms > 16ms"], "scenes": 2 }
-  let ios : Json = { "over": ["open 300ms > 250ms"], "scenes": 3 }
-  assert_eq(measurement([("mac", mac)]), (mac, ["scroll 20ms > 16ms"]))
+/// The measurement fixtures/wire holds, its misses `over`.
+async fn measured(over : Array[String]) -> @hostwire.Measurement {
+  let root = if @fs.exists("fixtures/wire") { "." } else { ".." }
+  let m : @hostwire.Measurement = @hostwire.read(
+    @fs.read_text("\{root}/fixtures/wire/measurement.json"),
+    "the measurement",
+  )
+  { ..m, over, }
+}
+
+///|
+async test "one host's measurement is its own; several are keyed by host, each miss naming it" {
+  let mac = measured(["scroll 20ms > 16ms"])
+  let ios = measured(["open 300ms > 250ms"])
+  assert_eq(
+    measurement([("mac", mac)]),
+    (ToJson::to_json(mac), ["scroll 20ms > 16ms"]),
+  )
   assert_eq(
     measurement([("mac", mac), ("ios", ios)]),
     (
-      { "mac": mac, "ios": ios },
+      { "mac": ToJson::to_json(mac), "ios": ToJson::to_json(ios) },
       ["mac host: scroll 20ms > 16ms", "ios host: open 300ms > 250ms"],
     ),
   )
-  let read = Some(measurement([("mac", { "scenes": 2 })])) catch { _ => None }
-  assert_eq(read, None)
 }

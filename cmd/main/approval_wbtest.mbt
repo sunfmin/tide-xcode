@@ -176,7 +176,7 @@ async fn revision_of(dir : String) -> String {
 
 ///|
 /// Writes the captures of `complete-item` in `variants` (each its name,
-/// PNG and device), as `host`'s `tide-host captures` writes them, of the
+/// PNG and device), as `host`'s `tide-xcode host <dir> captures` writes them, of the
 /// sources as they are, and `uncovered`, the variants it left to another
 /// host: the manifest's path. By default the macOS host's two Mac variants.
 /// Each capture records `runtime`, as the host measured it, and
@@ -201,11 +201,18 @@ async fn capture(
     let c : Map[String, Json] = {
       "path": Json::string(path),
       "sha256": Json::string(@approval.sha256_hex(variant.1)),
+      "width": 2048,
+      "height": 1440,
+      "scale": 2,
+      "session": Json::string("capture-complete-item-\{variant.0}"),
       "scenario": "complete-item",
       "screen": "detail",
       "variant": Json::string(variant.0),
       "platform": Json::string(variant.2),
       "host": Json::string(host),
+      "presentation": {},
+      "revision": Json::string(revision_of(dir)),
+      "semantics": [],
       "approximations": ToJson::to_json(approximations),
     }
     if runtime is Some(r) {
@@ -417,7 +424,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     fail("add-item open: \{now.keys().collect().join(", ")}")
   }
   assert_eq(why, [
-    "scenario `add-item` has no capture: run `tide-host captures` on the project",
+    "scenario `add-item` has no capture: run `tide-xcode host <dir> captures` on the project",
     "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json with trot-cli bound to macos/mac (`trot-cli explore begin --target macos/mac`), and name it in the core flow's `flows`",
   ])
   // No captures named: insufficient.
@@ -460,7 +467,10 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     is Some(("closed", [stale], 0)) else {
     fail("stale captures judged")
   }
-  assert_true(stale.contains("run `tide-host captures` again"), msg=stale)
+  assert_true(
+    stale.contains("run `tide-xcode host <dir> captures` again"),
+    msg=stale,
+  )
   let again = capture(dir, "\{root}/captures-3")
   assert_eq(
     integration(exe, dir, file, again).get("complete-item"),
@@ -605,7 +615,7 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     twice.contains("none of the iOS host's"),
     msg=twice,
   )
-  // A manifest that names no host, beside another: refused.
+  // A manifest that names no host is none a host wrote: refused.
   let bare = "\{root}/bare.json"
   guard @json.parse(@fs.read_text(ios)) is Object(o) else { fail("no ios") }
   o.remove("host")
@@ -618,7 +628,11 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     is Some(("closed", [hostless], 0)) else {
     fail("a manifest naming no host judged")
   }
-  assert_true(hostless.contains("names no host"), msg=hostless)
+  assert_true(
+    hostless.contains("bare.json is not what this tide-xcode's host writes") &&
+    hostless.contains("host"),
+    msg=hostless,
+  )
 }
 
 ///|
@@ -739,7 +753,7 @@ async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, nami
     assert_true(
       w.contains("the macOS host drew") &&
       w.contains("historical") &&
-      w.contains("`tide-host captures --platform iOS`"),
+      w.contains("`tide-xcode host <dir> captures --platform iOS`"),
       msg=w,
     )
   }

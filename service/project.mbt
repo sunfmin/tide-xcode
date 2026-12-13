@@ -245,6 +245,7 @@ async fn apply(
   resolved~ : Array[String],
   replay~ : Bool = false,
   manifest? : @project.Manifest,
+  tool~ : String = @core.binary,
 ) -> @core.Answer {
   let seen = see(dir, manifest?)
   let mut ledger = seen.ledger
@@ -284,7 +285,7 @@ async fn apply(
   }
   let start = @async.now()
   let before = if replay {
-    Some(replay_scenarios(dir, seen.manifest, "before"))
+    Some(replay_scenarios(dir, seen.manifest, "before", tool~))
   } else {
     None
   }
@@ -301,7 +302,10 @@ async fn apply(
         (Create | Update, Some(text)) => put(at(dir, s.path), text)
         (Conflict, Some(text)) =>
           put(at(dir, s.path + @project.offered_suffix), text)
-        (Retire, _) => @fs.remove(at(dir, s.path))
+        (Retire, _) => {
+          @fs.remove(at(dir, s.path))
+          prune(dir, parent(s.path))
+        }
         _ => ()
       }
     }
@@ -325,7 +329,7 @@ async fn apply(
     }
   }
   guard before is Some(before) else { return answer(false, None) }
-  let after = replay_scenarios(dir, seen.manifest, "after", written=true)
+  let after = replay_scenarios(dir, seen.manifest, "after", written=true, tool~)
   answer(
     false,
     Some({
@@ -343,8 +347,8 @@ fn[H, R] most_scenarios(replays : Array[(H, Array[R])]) -> Int32 {
 }
 
 ///|
-/// Runs `verb` of the host the project at `dir` carries, `extra` before
-/// `--out`: answers the file it wrote, `.build/tide/<name>.json`, its log
+/// Runs `verb` of the host this tide-xcode built, `tool` naming it, on the
+/// project at `dir`, `extra` before `--out`: answers the file it wrote, `.build/tide/<name>.json`, its log
 /// beside the checks' logs. A run that fails is refused as `failed` says,
 /// `failure` naming what it means and what to do, when given.
 async fn run_host(
@@ -355,12 +359,13 @@ async fn run_host(
   on~ : @design.Platform,
   extra~ : Array[String] = [],
   failure? : (String, String),
+  tool~ : String,
 ) -> String {
   let name = "\{name}-\{on.host().name()}"
   let out = at(dir, "\{@project.check_dir}/\{name}.json")
   let log = at(dir, "\{@project.check_dir}/logs/\{name}.log")
   @fs.remove(out, allow_missing=true)
-  let argv = @project.host(dir, m, verb, on~, extra=extra + ["--out", out])
+  let argv = host_command(tool, dir, m, verb, on~, extra=extra + ["--out", out])
   let (seconds, code) = step(argv, log)
   if code != 0 {
     raise Stop(failed(dir, argv, code, seconds, log, failure?))
@@ -378,6 +383,7 @@ async fn replay_scenarios(
   m : @project.Manifest,
   label : String,
   written~ : Bool = false,
+  tool~ : String,
 ) -> Array[(@design.Platform, Array[@project.Replayed])] {
   let failure = if written {
     (
@@ -391,10 +397,18 @@ async fn replay_scenarios(
   }
   let replays = []
   for host in m.hosts() {
-    let out = run_host(dir, m, "replay", "replay-\{label}", on=host, failure~)
-    let json = text(out)
+    let out = run_host(
+      dir,
+      m,
+      "replay",
+      "replay-\{label}",
+      on=host,
+      failure~,
+      tool~,
+    )
+    let raw = text(out)
     let replayed = @project.read_replay(
-      @input.parse(json, "the replay"),
+      @hostwire.read(raw, "the replay"),
       on=host,
     ) catch {
       e =>
@@ -402,7 +416,7 @@ async fn replay_scenarios(
           @core.Answer::refuse(
             BuildFailed,
             "\{failure.0}: \{e.message()}",
-            "run `\{@core.binary} upgrade \{dir}` without `--replay` first: it brings the tide-host that replays on each platform's own host; then upgrade with `--replay` again. \{failure.1}",
+            failure.1,
           ),
         )
     }
@@ -417,20 +431,28 @@ async fn replay_scenarios(
 /// budget when one is not met on one of them. With one host the report is
 /// its own; with several, each host's by its name, and each miss names its
 /// host.
-async fn measure(dir : String, samples : Int32) -> @core.Answer {
+async fn measure(dir : String, samples : Int32, tool~ : String) -> @core.Answer {
   let seen = see(dir)
-  let hosts = seen.manifest.hosts()
   let reports = []
-  for host in hosts {
-    let out = run_host(dir, seen.manifest, "measure", "measure", on=host, extra=[
-      "--samples",
-      samples.to_string(),
-    ])
-    reports.push((host.name(), read(out, "the measurement", json => json)))
+  for host in seen.manifest.hosts() {
+    let out = run_host(
+      dir,
+      seen.manifest,
+      "measure",
+      "measure",
+      on=host,
+      extra=["--samples", samples.to_string()],
+      tool~,
+    )
+    let raw = text(out)
+    let measured : @hostwire.Measurement = @hostwire.read(
+      raw, "the measurement",
+    ) catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+    reports.push((host.name(), measured))
   }
-  let (report, over) = measurement(reports) catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
+  let (report, over) = measurement(reports)
   @core.Answer::measured(report, over)
 }
 
@@ -439,27 +461,25 @@ async fn measure(dir : String, samples : Int32) -> @core.Answer {
 /// host's name: one host's report is its own; several are keyed by host,
 /// and each miss names its host.
 fn measurement(
-  reports : Array[(String, Json)],
-) -> (Json, Array[String]) raise @input.InputError {
+  reports : Array[(String, @hostwire.Measurement)],
+) -> (Json, Array[String]) {
+  let several = reports.length() > 1
   let over = []
   for report in reports {
-    let (host, json) = report
-    guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
-      raise @input.InputError::BadInput(
-        "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
-      )
-    }
-    let prefix = if reports.length() > 1 { "\{host} host: " } else { "" }
-    for line in missed {
-      if line is String(s) {
-        over.push(prefix + s)
-      }
+    let (host, measured) = report
+    for miss in measured.over {
+      over.push(if several { "\{host} host: \{miss}" } else { miss })
     }
   }
-  if reports.length() == 1 {
-    (reports[0].1, over)
-  } else {
-    (Json::object(Map::from_array(reports)), over)
+  match reports {
+    [(_, only)] => (ToJson::to_json(only), over)
+    _ =>
+      (
+        Json::object(
+          Map::from_array(reports.map(r => (r.0, ToJson::to_json(r.1)))),
+        ),
+        over,
+      )
   }
 }
 
@@ -611,10 +631,22 @@ async fn version(
   to~ : String?,
   dry_run~ : Bool,
   replay~ : Bool,
+  tool~ : String,
 ) -> @core.Answer {
   let now = see(dir).manifest
   match now.next(bump~, to~) {
-    Ok(next) => apply(dir, dry_run~, resolved=[], replay~, manifest=next)
+    Ok(next) => apply(dir, dry_run~, resolved=[], replay~, manifest=next, tool~)
     Err(problem) => raise Stop(@core.Answer::bad_project([problem]))
+  }
+}
+
+///|
+/// Removes the directory `path` of the project at `dir`, and each above it
+/// in the project, while it is empty: what retiring its last file leaves.
+async fn prune(dir : String, path : String) -> Unit {
+  let mut path = path
+  while path != "" && @fs.readdir(at(dir, path), include_hidden=true).is_empty() {
+    @fs.remove(at(dir, path))
+    path = parent(path)
   }
 }

@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "tide-xcode/design",
+  "tide-xcode/hostwire",
   "tide-xcode/project",
   "tide-xcode/protocol",
 }
@@ -36,7 +37,7 @@ pub fn verdicts(@json.Json) -> Result[Array[Verdict], String]
 #derive(Eq, @debug.Debug)
 pub(all) struct Captured {
   shots : Array[Shot]
-  uncovered : Array[Uncovered]
+  uncovered : Array[@hostwire.Uncovered]
 }
 
 #derive(Eq, @debug.Debug)
@@ -91,18 +92,12 @@ pub(all) struct Shot {
   limitations : Array[String]
   digest : String
 }
+pub fn Shot::of(@hostwire.Capture) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Subject {
   Visual(screen~ : String, scenario~ : String, variant~ : String)
   Flow(String)
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Uncovered {
-  variant : String
-  platform : String
-  reason : String
 }
 
 #derive(@debug.Debug)

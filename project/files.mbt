@@ -1,7 +1,7 @@
 ///|
 /// The skeleton this build writes: the ledger records the one that last
 /// wrote a project, and a project a newer skeleton wrote is refused.
-pub let skeleton : Int32 = 3
+pub let skeleton : Int32 = 4
 
 ///|
 /// The design system's path in a project.
@@ -443,11 +443,14 @@ fn storekit_test(dir : String, m : Manifest) -> Array[String] {
 }
 
 ///|
-/// The command that runs `verb` of the native host the project at `dir`
-/// carries, `tide-host`, on its scenes library, `extra` after: on the host
-/// of `on`'s platform, the iOS host for iOS and iPadOS, the macOS host for
-/// macOS (ADR 0016).
+/// The command that runs `verb` of the native host `exe`, the one this
+/// tide-xcode built, `build` naming it in every record it writes, on the
+/// scenes library of the project at `dir`, `extra` after: on the host of
+/// `on`'s platform, the iOS host for iOS and iPadOS, the macOS host for
+/// macOS (ADR 0016, ADR 0019).
 pub fn host(
+  exe : String,
+  build : Json,
   dir : String,
   m : Manifest,
   verb : String,
@@ -455,12 +458,10 @@ pub fn host(
   extra~ : Array[String] = [],
 ) -> Array[String] {
   [
-    "swift",
-    "run",
-    "--package-path",
-    dir,
-    "tide-host",
+    exe,
     verb,
+    "--host-build",
+    build.stringify(),
     "--package",
     dir,
     "--product",

@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/json",
   "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
   "tide-xcode/tokens",
@@ -42,7 +43,7 @@ pub let fixtures : Array[String]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
 
-pub fn host(String, Manifest, String, on~ : @design.Platform, extra? : Array[String]) -> Array[String]
+pub fn host(String, @json.Json, String, Manifest, String, on~ : @design.Platform, extra? : Array[String]) -> Array[String]
 
 pub let ledger_kind : String
 
@@ -57,6 +58,8 @@ pub let manifest_kind : String
 pub let manifest_path : String
 
 pub fn module_of(String) -> Module?
+
+pub fn no_longer_run(Array[Step]) -> Array[String]
 
 pub let offered_suffix : String
 
@@ -74,11 +77,13 @@ pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
 
-pub fn read_replay(@json.Json, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
+pub fn read_replay(@hostwire.ReplayRecord, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
 
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
+
+pub let retired_hosts : Array[String]
 
 pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?) -> Array[Gap]
 
@@ -302,7 +307,7 @@ pub(all) struct Shot {
   path : String
 }
 pub fn Shot::undrawable(Self) -> String
-pub fn Shot::variant(Self) -> @json.Json
+pub fn Shot::variant(Self) -> @hostwire.Variant
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {

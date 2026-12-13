@@ -483,10 +483,10 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains(".slimfit") ||
     path.contains("node_modules")
   }
-  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
-  // package that may import a network library: its sources open no
-  // connection of their own, which the loop below holds it to.
-  let listener = "./endpoint"
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is served by
+  // service, the one package that may import a network library: its sources
+  // open no connection of their own, which the loop below holds it to.
+  let listener = "./service"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
@@ -516,6 +516,37 @@ async test "no request can reach App Store Connect: no package imports a network
   })
   assert_eq(found, [])
   assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}
+
+///|
+async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
+  let found = []
+  let skipped = (path : String) => {
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains(".mooncakes") ||
+    path.contains("node_modules")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    if !names.contains("moon.pkg") ||
+      path == "./service" ||
+      path == "./cmd/main" {
+      return
+    }
+    // Each import block, and what follows its brace: ` for "test"` or
+    // ` for "wbtest"` marks a test's.
+    let blocks = @fs.read_text("\{path}/moon.pkg").split("import {").drop(1)
+    for block in blocks {
+      guard block.find("}") is Some(end) else { continue }
+      let after = block[end + 1:].trim_start()
+      if !after.has_prefix("for \"") &&
+        block[:end].contains("moonbitlang/core/async") {
+        found.push(path)
+      }
+    }
+  })
+  assert_eq(found, [])
 }
 
 ///|
@@ -802,6 +833,7 @@ async test "measure times the budget on a fresh generated app with its samples a
   assert_true(code == 0 || code == 20, msg=out.stringify())
   let report = field(out, "report")
   assert_eq(field(field(report, "switchScreen"), "count"), 3)
+  assert_eq(built_by(report), Json::string(@hostbuild.runtime_digest))
   assert_eq(field(field(report, "switchState"), "failures"), 0)
   assert_eq(field(field(report, "budget"), "switch_screen"), 100)
   guard field(field(report, "editToVisible"), "samples") is Array(edits) else {
@@ -846,4 +878,84 @@ async test "rollback of an upgrade left in conflict removes the text it offered 
   assert_eq(field(out, "removed"), ["project.yml.tide-new"])
   assert_false(@fs.exists("\{yaml}.tide-new"))
   assert_eq(@fs.read_text(yaml), mine)
+}
+
+///|
+/// The `host_build` a host's record names: this tide-xcode's runtime digest.
+fn built_by(record : Json) -> Json {
+  field(field(record, "host_build"), "digest")
+}
+
+///|
+async test "new writes no host into a project: it carries TideScene alone" {
+  let exe = binary()
+  let dir = mac(exe)
+  for host in @project.retired_hosts {
+    assert_false(@fs.exists("\{dir}/\{host}"), msg=host)
+  }
+  assert_true(@fs.exists("\{dir}/Sources/TideScene/Catalog.swift"))
+  let manifest = @fs.read_text("\{dir}/Package.swift")
+  assert_false(manifest.contains("TideHost"), msg=manifest)
+  assert_false(manifest.contains("tide-host"), msg=manifest)
+}
+
+///|
+async test "a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back" {
+  let exe = binary()
+  let dir = "\{scratch()}/MacApp"
+  let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", dir])
+  let host_file = "Sources/TideHost/Host.swift"
+  assert_true(@fs.exists("\{dir}/\{host_file}"))
+  let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
+  assert_true(code == 0 || code == 20, msg=out.stringify())
+  assert_eq(
+    built_by(field(out, "report")),
+    Json::string(@hostbuild.runtime_digest),
+    msg=out.stringify(),
+  )
+  let record = "\{dir}/replay.json"
+  let (code, out) = tide(exe, ["host", dir, "replay", "--out", record])
+  assert_eq((code, field(out, "exit")), (0, 0), msg=out.stringify())
+  let replay = @json.parse(@fs.read_text(record))
+  assert_eq(built_by(replay), Json::string(@hostbuild.runtime_digest))
+  assert_eq(field(replay, "host"), "macOS")
+  // An edited host file is kept, and named as no longer run.
+  let conformance = "Sources/TideConformance/Conformance.swift"
+  @fs.write_text(
+    "\{dir}/\{conformance}",
+    @fs.read_text("\{dir}/\{conformance}") + "// mine\n",
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(actions(out).get(host_file), Some("retire"))
+  assert_eq(field(out, "no_longer_run"), [Json::string(conformance)])
+  assert_false(@fs.exists("\{dir}/\{host_file}"))
+  assert_false(@fs.exists("\{dir}/Sources/tide-host"))
+  assert_true(@fs.exists("\{dir}/\{conformance}"))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_true(@fs.exists("\{dir}/\{host_file}"))
+  assert_true(@fs.exists("\{dir}/Sources/tide-host/main.swift"))
+}
+
+///|
+async test "a project whose scenes library speaks module ABI 1 is refused outdated_runtime naming upgrade" {
+  let exe = binary()
+  let dir = mac(exe)
+  let catalog = "\{dir}/Sources/TideScene/Catalog.swift"
+  let text = @fs.read_text(catalog)
+  assert_true(text.contains("public static let abi = 2"))
+  @fs.write_text(
+    catalog,
+    text.replace(
+      old="public static let abi = 2",
+      new="public static let abi = 1",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["measure", dir, "--samples", "1"])
+  assert_eq((code, code_of(out)), (24, "outdated_runtime"), msg=out.stringify())
+  let fix = out.stringify()
+  assert_true(fix.contains("tide-xcode upgrade \{dir}"), msg=fix)
 }

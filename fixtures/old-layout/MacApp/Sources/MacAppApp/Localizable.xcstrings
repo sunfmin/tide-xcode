@@ -1,0 +1,48 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Add": {
+      "localizations": {}
+    },
+    "Allow Access": {
+      "localizations": {}
+    },
+    "Done": {
+      "localizations": {}
+    },
+    "Items": {
+      "localizations": {}
+    },
+    "Loading": {
+      "localizations": {}
+    },
+    "Mark as done": {
+      "localizations": {}
+    },
+    "Mark as not done": {
+      "localizations": {}
+    },
+    "New item": {
+      "localizations": {}
+    },
+    "No items yet": {
+      "localizations": {}
+    },
+    "Not done": {
+      "localizations": {}
+    },
+    "Save": {
+      "localizations": {}
+    },
+    "This app needs access to your items.": {
+      "localizations": {}
+    },
+    "Title": {
+      "localizations": {}
+    },
+    "Try Again": {
+      "localizations": {}
+    }
+  },
+  "version": "1.0"
+}
