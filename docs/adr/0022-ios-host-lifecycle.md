@@ -4,7 +4,7 @@ Accepted 2026-12-14. Claude, for Felix, from the plant-care trial of 2026-12-14:
 
 ## A run's app ends with the run
 
-The app runs apart from the tide-host that launched it: macOS makes launchd its parent. tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold. Only SIGKILL leaves it.
+The app runs apart from the tide-host that launched it: macOS makes launchd its parent. tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold. After SIGKILL the app ends itself: it reads its input from launch, even before its scene connects, and exits when the input ends with the tide-host.
 
 Each launch records its owner, the tide-host's pid, beside its identifier in the user's cache. When no identifier is free, one whose owner is gone is taken back and its app ended; one a live owner holds never is, and the refusal names each owner. An app no owner recorded, left by a tide-host before this, counts as gone.
 

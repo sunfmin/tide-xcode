@@ -170,6 +170,23 @@ extension Session {
         return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
     }
 
+    /// The controls once the window has settled: read after each turn of
+    /// the run loop until two readings in a row agree with the one before
+    /// them, for at most a second. An input answers these, so what it
+    /// changed is in its reply and an inspection after it reads the same.
+    func settledControls() -> [Control] {
+        var last = controls()
+        var agreeing = 0
+        let deadline = Date().addingTimeInterval(1)
+        while agreeing < 2, Date() < deadline {
+            canvas.turn()
+            let now = controls()
+            agreeing = now == last ? agreeing + 1 : 0
+            last = now
+        }
+        return last
+    }
+
     /// Each drawn control with the element it was read from: a control
     /// that shows nothing of itself, its frame missing the scene or, inside
     /// a scroll container, the part of the container shown, is `offscreen`;
@@ -263,11 +280,16 @@ extension Session {
         guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
             throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
         }
+        // The field takes focus and is drawn focused before its editor is
+        // taken: a view that follows focus, made first responder by the
+        // draw after the first edit, would select what was typed so far
+        // and the next character would replace it.
+        _ = try module.ask(ModuleRequest(.sent))
+        present(Presentation(focus: id, scroll: presentation.scroll))
+        try draw(module)
         guard let editor = canvas.editor(for: element) else {
             throw InputError(refusal: .notInteractable, description: "\(id) has no editable field")
         }
-        _ = try module.ask(ModuleRequest(.sent))
-        present(Presentation(focus: id, scroll: presentation.scroll))
         var applied: [JSONValue] = []
         // Each edit is taken and drawn before the next: a view drawn from
         // the run's old text would write it back into the field.

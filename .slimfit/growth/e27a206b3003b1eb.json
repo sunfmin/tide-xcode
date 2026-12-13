@@ -1,0 +1,10 @@
+{
+  "tree": "5ed559684a0034fe29beec2a6622c0f3c43c9d1a+d1fba762150c532c",
+  "lines": 186,
+  "serves": "tide-xcode#65",
+  "considered": "service/release.mbt's swift_sources (reused for check, not duplicated); IOSHost.reload (reused for the relaunch instead of a new launch path); the existing historical-capture blocking in review/workflow.mbt (uncovered follows its shape)",
+  "reviewer": "codex:01a27140-21dd-72f1-9d37-2739faa83b50:default",
+  "author": "claude-code:8a34c222-8c76-5057-8e07-2c62b25f0942:opus",
+  "cut": "In project/hazards.mbt, track only the outermost open Form’s brace depth and clear it at its matching close. Nested Forms cannot change whether a Stepper is inside a Form. In runtime/Sources/TideHost/IOSHost.swift, make Launched.alive() file-private and call it directly from relaunched(), deleting the forwarding ended property. Regenerate hostbuild/runtime.mbt.",
+  "answer": "Done both: hazards.mbt keeps one optional depth of the outermost Form; Launched.alive is fileprivate and relaunched() calls it, the ended property deleted; hostbuild/runtime.mbt regenerated."
+}

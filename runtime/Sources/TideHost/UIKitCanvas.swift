@@ -150,6 +150,14 @@ final class Canvas {
         window.layoutIfNeeded()
     }
 
+    /// One turn of the run loop, waiting a few milliseconds for work queued
+    /// on it (a binding's update, a field's text reaching its element),
+    /// then the frame laid out.
+    func turn() {
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
+        window.layoutIfNeeded()
+    }
+
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
@@ -229,8 +237,10 @@ final class Canvas {
                 if view is UINavigationBar || view is UIToolbar {
                     found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
                     bar = true
-                } else if view === controller?.view || (view is UIScrollView && !(view is UITextView))
-                            || view is UICollectionViewCell || view is UITableViewCell {
+                } else if Evidence.isContainer(
+                    controllersView: view === controller?.view, scrollView: view is UIScrollView,
+                    textView: view is UITextView, cell: view is UICollectionViewCell || view is UITableViewCell
+                ) {
                     found.append(Found(id: id, role: "container", frame: box(view)))
                 }
             }
@@ -247,7 +257,9 @@ final class Canvas {
                 else if traits.contains(.image) { role = "image" }
                 else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
                 if let role {
-                    let text = role == "text_field" ? ((input as? UITextField)?.text ?? (input as? UITextView)?.text) : (role == "text" ? label : nil)
+                    let text = Evidence.text(
+                        role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
+                    )
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
                         role: role, label: label, text: text, frame: frame,
@@ -271,8 +283,7 @@ final class Canvas {
         return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden else { return nil }
-            let frame = primary.convert(primary.bounds, to: window).intersection(window.bounds)
-            return !frame.isNull && frame.width < window.bounds.width ? frame : nil
+            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
         }
     }
 

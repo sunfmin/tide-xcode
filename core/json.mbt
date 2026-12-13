@@ -475,13 +475,20 @@ pub impl ToJson for Answer with fn to_json(self) {
         "removed": ToJson::to_json(removed),
         "kept": ToJson::to_json(kept),
       }
-    Built(steps~) => { "status": "pass", "steps": ToJson::to_json(steps) }
-    Captured(evidence~, revision~, captures~, failing~, steps~) =>
+    Built(steps~, warnings~, strings~) =>
+      {
+        "status": "pass",
+        "steps": ToJson::to_json(steps),
+        "warnings": ToJson::to_json(warnings),
+        "strings": ToJson::to_json(strings),
+      }
+    Captured(evidence~, revision~, captures~, failing~, uncovered~, steps~) =>
       {
         "evidence": Json::string(evidence),
         "revision": Json::string(revision),
         "captures": Json::number(captures.to_double()),
         "failing": ToJson::to_json(failing),
+        "uncovered": ToJson::to_json(uncovered),
         "steps": ToJson::to_json(steps),
       }
     Measured(report~, over~, blocked~) =>

@@ -74,7 +74,8 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     }
     manifests.push(manifest)
   }
-  let json = @project.evidence(revision, manifests, variants) catch {
+  let strings = strings(dir, m)
+  let json = @project.evidence(revision, manifests, variants, strings~) catch {
     e => raise Stop(@core.Answer::input(e))
   }
   // What it writes reads as `review request` reads it.
@@ -88,6 +89,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     revision~,
     captures=written.captures().length(),
     failing=FixedArray::from_array(failing),
+    uncovered=FixedArray::from_array(written.uncovered()),
     steps=FixedArray::from_array(ran),
   )
 }

@@ -150,12 +150,17 @@ final class Canvas {
     /// A turn of the run loop lets SwiftUI apply the change and run its
     /// onAppear and onChange (focus, scroll); then the frame is laid out
     /// and drawn.
-    private func settle() {
+    private func settle(waiting: TimeInterval = 0) {
         let frame = window.contentView?.superview ?? window.contentView!
-        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
     }
+
+    /// One turn of the run loop, waiting a few milliseconds for work queued
+    /// on it (a binding's update, a field's text reaching its element),
+    /// then the frame laid out and drawn.
+    func turn() { settle(waiting: 0.005) }
 
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let frame = window.contentView?.superview ?? window.contentView!
@@ -173,6 +178,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
+        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
         var bitmap = drawn
         if opaque {
             bitmap = try make(alpha: false)
@@ -189,6 +195,32 @@ final class Canvas {
             throw HostError.refused("the frame does not encode as PNG")
         }
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
+    /// button's) with its tint, its content over it, as a focused window
+    /// does: the window server composites the tint, `cacheDisplay` not.
+    @available(macOS 26, *)
+    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        func glasses(_ view: NSView) -> [NSGlassEffectView] {
+            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
+        }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSRect(origin: .zero, size: bounds.size).clip()
+        // Frame points: the bitmap starts at `bounds`.
+        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
+        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+            let shape = glass.convert(glass.bounds, to: frame)
+            let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
+            guard let content = glass.contentView,
+                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+            content.cacheDisplay(in: content.bounds, to: label)
+            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
     }
 
     func close() {

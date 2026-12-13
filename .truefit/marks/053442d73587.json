@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.",
+  "source": "docs/adr/0021-captures.md:23"
+}

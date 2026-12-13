@@ -286,6 +286,7 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
   assert_eq((code, field(out, "status")), (0, "pass"), msg=out.stringify())
   guard field(out, "steps") is Array(steps) else { fail("no steps") }
   assert_eq(steps.length(), 3, msg=out.stringify())
+  assert_eq(field(out, "warnings"), Json::array([]), msg=out.stringify())
   for s in steps {
     guard field(s, "seconds") is Number(seconds, ..) &&
       field(s, "log") is String(log) else {
@@ -496,21 +497,26 @@ async test "rehearse archives unsigned and names what it would upload, uploading
 }
 
 ///|
+/// Whether `path` is none of the repo's own source: a build's, a tool's
+/// copy of the tree (slimfit's `.slimfit/out`) or a dependency's.
+fn not_source(path : String) -> Bool {
+  path.contains("_build") ||
+  path.contains(".build") ||
+  path.contains(".git") ||
+  path.contains(".slimfit") ||
+  path.contains(".mooncakes") ||
+  path.contains("node_modules")
+}
+
+///|
 async test "no request can reach App Store Connect: no package imports a network client" {
   let found = []
   let read = Ref(0)
-  let skipped = (path : String) => {
-    path.contains("_build") ||
-    path.contains(".build") ||
-    path.contains(".git") ||
-    path.contains(".slimfit") ||
-    path.contains("node_modules")
-  }
   // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is served by
   // service, the one package that may import a network library: its sources
   // open no connection of their own, which the loop below holds it to.
   let listener = "./service"
-  @fs.walk(".", exclude=skipped, (path, names) => {
+  @fs.walk(".", exclude=not_source, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
         read.val += 1
@@ -544,15 +550,7 @@ async test "no request can reach App Store Connect: no package imports a network
 ///|
 async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
   let found = []
-  let skipped = (path : String) => {
-    path.contains("_build") ||
-    path.contains(".build") ||
-    path.contains(".git") ||
-    path.contains(".slimfit") ||
-    path.contains(".mooncakes") ||
-    path.contains("node_modules")
-  }
-  @fs.walk(".", exclude=skipped, (path, names) => {
+  @fs.walk(".", exclude=not_source, (path, names) => {
     if !names.contains("moon.pkg") ||
       path == "./service" ||
       path == "./cmd/main" {

@@ -1,0 +1,10 @@
+{
+  "tree": "45b2f2564a0e68dffcee1db7fa9bc7f90c8f5d1a+d1fba762150c532c",
+  "lines": 483,
+  "serves": "tide-xcode#71",
+  "considered": "help/request.mbt is tide-cli skeleton 23's file, written whole by tide-cli upgrade (task 37's step); the two new tests (CrashReportTests, the live transport test) replace no existing test, as no test reached that code",
+  "reviewer": "codex:01a2717c-3d83-7542-9839-f92adf5d42b0:default",
+  "author": "claude-code:ef7a3219-5b21-5fa5-af69-360fad779668:opus",
+  "cut": "In help/request.mbt, build cases per command and carry each verb’s help text into its case, so enum emission can drop the scan of all cases and the second verb lookup. Reuse Fields::take in Fields::command and Fields::verb to remove duplicate read tracking. In templates/app/Tests/TideStarterAppTests/APITests.swift, reuse the GET request across the success and failure checks and keep only the latest request in StubService, since every assertion reads .last. Mirror those test cuts in project/template.mbt.",
+  "answer": "Made the test cuts: the GET request is reused and StubService keeps only the last request, mirrored in project/template.mbt (45b2f25). Not help/request.mbt: it is tide-cli's skeleton file, headed so that tide-cli upgrade rewrites it while its hash holds; an edit under the header makes it neither the skeleton's nor the tool's, so the cut belongs in tide-cli's skeleton, not here"
+}

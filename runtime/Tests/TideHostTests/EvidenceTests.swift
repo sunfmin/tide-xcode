@@ -1,13 +1,57 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import TideScene
 import XCTest
 
 @testable import TideHost
 
-/// What the evidence reads from a frame's pixels: the color a rect shows.
+/// The evidence read from what a canvas found and a frame's pixels, on
+/// frames drawn here: no host, no window.
 final class EvidenceTests: XCTestCase {
+    /// A PNG of `colors`, one point each in a row, at scale 1.
+    static func png(_ colors: [UInt32]) throws -> Data {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: colors.count, height: 1, bitsPerComponent: 8, bytesPerRow: colors.count * 4,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        for (x, rgb) in colors.enumerated() {
+            context.setFillColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
+                                 blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+            context.fill(CGRect(x: x, y: 0, width: 1, height: 1))
+        }
+        let image = try XCTUnwrap(context.makeImage())
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    /// An element the window does not show, however large its frame, is
+    /// left out of the evidence; one it shows is kept.
+    func testAnElementOutsideTheWindowIsNoneOfTheEvidence() throws {
+        let found = [
+            Found(id: "shown", role: "button", frame: CGRect(x: 0, y: 0, width: 1, height: 1)),
+            Found(id: "offscreen", role: "button", frame: CGRect(x: 10, y: 10, width: 5, height: 5)),
+        ]
+        let elements = Evidence.elements(found, png: try EvidenceTests.png([0xFFFFFF, 0xFFFFFF]), scale: 1,
+                                         window: CGSize(width: 2, height: 1))
+        XCTAssertEqual(elements.map(\.id), ["shown"])
+    }
+
+    /// When two colors cover as much of an area, the background is the
+    /// lower `#RRGGBB` of the two, the same whichever is drawn first.
+    func testATieOfColorsAnswersTheLowerOne() throws {
+        for colors: [UInt32] in [[0x2040A0, 0xC08020], [0xC08020, 0x2040A0]] {
+            let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(colors), scale: 1))
+            XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 2, height: 1), excluding: []), "#2040A0", "\(colors)")
+        }
+    }
+
     /// A white PNG `width` by `height`, opaque, with `red` filled red.
     static func png(width: Int, height: Int, red: CGRect) throws -> Data {
         let context = try XCTUnwrap(CGContext(
@@ -33,5 +77,68 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(pixels.dominant(in: run, excluding: []), "#FF0000")
         XCTAssertEqual(pixels.saturatedShare(in: run), 1)
         XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 4, height: 3), excluding: []), "#FFFFFF")
+    }
+
+    func testATextFieldCarriesItsInputsTextAndATextItsLabel() {
+        XCTAssertEqual(Evidence.text(role: "text_field", input: "typed", label: "Name"), "typed")
+        XCTAssertNil(Evidence.text(role: "text_field", input: nil, label: "Name"))
+        XCTAssertEqual(Evidence.text(role: "text", input: "typed", label: "Hello"), "Hello")
+        XCTAssertNil(Evidence.text(role: "button", input: "typed", label: "OK"))
+    }
+
+    func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
+        XCTAssertEqual(
+            Evidence.sidebar(CGRect(x: 0, y: -20, width: 320, height: 800), in: window),
+            CGRect(x: 0, y: 0, width: 320, height: 700)
+        )
+        XCTAssertNil(Evidence.sidebar(CGRect(x: 0, y: 0, width: 1000, height: 700), in: window))
+        XCTAssertNil(Evidence.sidebar(CGRect(x: -330, y: 0, width: 320, height: 700), in: window))
+    }
+
+    func testContainersAreTheControllersViewScrollViewsThatAreNoTextViewAndCells() {
+        func container(_ controllersView: Bool = false, scroll: Bool = false, text: Bool = false, cell: Bool = false) -> Bool {
+            Evidence.isContainer(controllersView: controllersView, scrollView: scroll, textView: text, cell: cell)
+        }
+        XCTAssertTrue(container(true))
+        XCTAssertTrue(container(scroll: true))
+        XCTAssertTrue(container(cell: true))
+        XCTAssertFalse(container(scroll: true, text: true))
+        XCTAssertFalse(container())
+    }
+}
+
+/// A split group whose accessibility elements are made here, as the Mac
+/// canvas reads a window's: panes as given, the first `width` wide.
+private final class SplitGroup: NSView {
+    var panes: [NSAccessibilityElement] = []
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .splitGroup }
+    override func accessibilityChildren() -> [Any]? { panes }
+}
+
+/// What the Mac canvas reads as a sidebar, on a window of its own.
+@MainActor
+final class MacCanvasSidebarTests: XCTestCase {
+    /// The sidebars `found` reads of a split group of `roles`, its first
+    /// pane a quarter of the window wide.
+    func sidebars(_ roles: [NSAccessibility.Role]) -> [CGRect] {
+        _ = NSApplication.shared
+        let canvas = Canvas(Variant("mac-light", platform: "Mac", width: 800, height: 600), whole: false)
+        let group = SplitGroup(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        canvas.window.contentView = group
+        let scene = canvas.window.frame
+        group.panes = roles.enumerated().map { n, role in
+            NSAccessibilityElement.element(withRole: role, frame: NSRect(x: scene.minX + CGFloat(n) * 200, y: scene.minY, width: 200, height: scene.height),
+                                           label: nil, parent: group) as! NSAccessibilityElement
+        }
+        return canvas.found().filter { $0.role == "sidebar" }.map(\.frame)
+    }
+
+    /// The first pane is a sidebar only beside a splitter: panes side by
+    /// side with none between them are one view's columns.
+    func testASplitGroupsFirstPaneIsASidebarOnlyBesideASplitter() {
+        XCTAssertEqual(sidebars([.group, .splitter, .group]).map(\.width), [200])
+        XCTAssertEqual(sidebars([.group, .group]), [])
     }
 }

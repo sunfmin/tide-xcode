@@ -101,6 +101,8 @@ pub struct Request {
   captures : FixedArray[Capture]
   /// The current evidence's historical captures: none may pass review.
   historical : FixedArray[(String, String)]
+  /// The scenarios the current evidence left undrawn: none may pass review.
+  uncovered : FixedArray[Uncovered]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
   /// The base's capture of each changed id: what taste is compared with.
@@ -149,9 +151,10 @@ pub fn Request::findings(self : Request) -> Array[Found] {
 }
 
 ///|
-/// The request's JSON, its digest aside.
+/// The request's JSON, its digest aside: `uncovered` only when a scenario
+/// is.
 fn Request::body(self : Request) -> Map[String, Json] {
-  {
+  let body : Map[String, Json] = {
     "kind": Json::string(request_kind),
     "version": Json::number(1.0),
     "revision": Json::string(self.revision),
@@ -168,6 +171,10 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "critiques": ToJson::to_json(self.critiques),
     "recurring": ToJson::to_json(self.recurring),
   }
+  if self.uncovered.length() > 0 {
+    body["uncovered"] = ToJson::to_json(self.uncovered)
+  }
+  body
 }
 
 ///|
@@ -242,6 +249,7 @@ pub fn request(
     scope,
     captures: FixedArray::from_array(captures),
     historical: current.historical,
+    uncovered: current.uncovered,
     findings: FixedArray::from_array(
       run(Array::from_fixed_array(current.captures), ids, system),
     ),
@@ -454,7 +462,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "findings", "guidance", "rubric", "approved", "critiques", "recurring", "digest",
+    "uncovered", "findings", "guidance", "rubric", "approved", "critiques", "recurring",
+    "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -596,6 +605,7 @@ pub struct Outcome {
 /// review done or not needed.
 pub fn Outcome::pass(self : Outcome) -> Bool {
   self.request.historical.length() == 0 &&
+  self.request.uncovered.length() == 0 &&
   self.errors.length() == 0 &&
   self.warnings.iter().all(w => w.1 is Some(_)) &&
   (self.reviewer == Done || self.reviewer == NotNeeded)
@@ -607,6 +617,11 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   let why = []
   for h in self.request.historical {
     why.push("`\{h.0}` is \{h.1}, or leave it out of this revision's evidence")
+  }
+  for u in self.request.uncovered {
+    why.push(
+      "the scenario `\{u.state}` was not drawn on the \{u.host} host: \{u.why}. Correct what ended the app (ADR 0021), then run `evidence` again",
+    )
   }
   let errors = self.errors.length()
   if errors > 0 {

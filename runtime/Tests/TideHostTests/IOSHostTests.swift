@@ -149,6 +149,18 @@ final class IOSHostSetupTests: XCTestCase {
             XCTAssertTrue(shown.contains("platform IOS"), "\(built.lastPathComponent): \(shown)")
         }
     }
+
+    /// The app's input is read from its start, each line held until it is
+    /// answered, and its end is said at once, nothing waiting on it.
+    func testTheAppsInputIsHeldFromItsStartAndItsEndIsSaidAtOnce() throws {
+        let pipe = Pipe()
+        let ended = expectation(description: "ended")
+        let input = Lines(pipe.fileHandleForReading) { ended.fulfill() }
+        pipe.fileHandleForWriting.write(Data("one\ntwo\n".utf8))
+        try pipe.fileHandleForWriting.close()
+        wait(for: [ended], timeout: 5)
+        XCTAssertEqual([input.next(), input.next(), input.next()], ["one", "two", nil], "held though no one took them before the end")
+    }
 }
 
 /// The iOS host running: the app signed for development and launched on
@@ -360,6 +372,24 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(control("a", "tasks.draft")!.value, "")
     }
 
+    /// An input answers once iOS's window shows its effect: the two
+    /// inspections after it read the tree it answered.
+    func testAnInputAnswersTheSettledTreeThatTheInspectionsAfterItRead() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "ipad-light"))
+        for command in [
+            HostCommand(.clear, session: "a", target: "tasks.draft"),
+            HostCommand(.type, session: "a", target: "tasks.draft", text: "Plan the first two screens"),
+            HostCommand(.press, session: "a", target: "tasks.add"),
+            HostCommand(.type, session: "a", target: "tasks.draft", text: "Milk"),
+        ] {
+            let answered = ok(command).controls
+            let (first, second) = (controls("a"), controls("a"))
+            XCTAssertEqual(first, answered, "\(command.command) \(command.target ?? "")")
+            XCTAssertEqual(second, first, "\(command.command) \(command.target ?? "")")
+        }
+        XCTAssertEqual(control("a", "tasks.draft")?.value, "Milk")
+    }
+
     func testPressesAndTheWheelRunTheViewsOwnActions() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         let pressed = ok(HostCommand(.press, session: "a", target: "task-report"))
@@ -428,7 +458,7 @@ final class IOSHostTests: XCTestCase {
     func detail(drawing body: String) throws -> () -> Void {
         let screens = IOSHostTests.tasks!.appendingPathComponent("Sources/TasksApp/Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
-        let title = "            Text(item.title).font(.title2).semantic(TasksID.detailTitle)\n"
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
         XCTAssertTrue(text.contains(title))
         try text.replacingOccurrences(of: title, with: body).write(to: screens, atomically: true, encoding: .utf8)
         let edited = host.reload()
@@ -452,6 +482,21 @@ final class IOSHostTests: XCTestCase {
         XCTAssertTrue(error.contains("crashed thread: "), error)
         XCTAssertTrue(error.contains("TaskDetailScreen"), "its own frame named: \(error)")
         XCTAssertTrue(error.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), error)
+    }
+
+    /// A scenario whose drawing crashes the app costs `captures` only
+    /// itself: named in `crashed` with the crash and its report, the app
+    /// launched again, every other scenario drawn.
+    func testAScenarioThatCrashesTheAppCostsCapturesOnlyItself() throws {
+        let undo = try detail(drawing: "            let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n")
+        defer { undo() }
+        let manifest = try Captures.write(host, to: out, targets: ["iOS"])
+        XCTAssertEqual(Array(manifest.crashed.keys), ["detail"])
+        let crash = manifest.crashed["detail"] ?? ""
+        XCTAssertTrue(crash.contains("scenario detail"), crash)
+        XCTAssertTrue(crash.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), crash)
+        XCTAssertFalse(manifest.captures.contains { $0.scenario == "detail" })
+        XCTAssertEqual(Set(manifest.captures.map(\.scenario)), Set(host.catalog.scenarios.map(\.id).filter { $0 != "detail" }))
     }
 
     /// iOS's SwiftUI on this Mac overflows the main thread's stack drawing
@@ -491,6 +536,27 @@ final class IOSHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.path))
         XCTAssertEqual(try Command.run(["security", "list-keychains", "-d", "user"]).output, keychains, "the search list untouched")
         XCTAssertEqual(Command.ran.filter { $0.contains { $0.contains("simctl") || $0.contains("Simulator") } }, [])
+    }
+
+    /// `tide-host serve --platform iOS` killed with SIGKILL, nothing of it
+    /// ending its app: the app ends within seconds, its input ended with
+    /// its host.
+    func testTheAppEndsWhenItsServeIsKilled() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["serve", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes"]
+        let (stdin, stdout) = (Pipe(), Pipe())
+        (process.standardInput, process.standardOutput) = (stdin, stdout)
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        let ready = try XCTUnwrap(Lines(stdout.fileHandleForReading).next(within: 900), "serve said nothing")
+        let pid = try XCTUnwrap(try JSONDecoder().decode(HostReply.self, from: Data(ready.utf8)).runtime?.pid, ready)
+        XCTAssertEqual(kill(pid, 0), 0, "its app runs")
+        kill(process.processIdentifier, SIGKILL)
+        let deadline = Date().addingTimeInterval(5)
+        while kill(pid, 0) == 0, Date() < deadline { usleep(50_000) }
+        XCTAssertNotEqual(kill(pid, 0), 0, "the app ended within 5 s of its host")
     }
 
     /// The evidence's fields the taste rules read, each from iOS's own
@@ -549,16 +615,19 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(try Command.run(["pgrep", "-f", "tide-ios-host"]).output.split(separator: "\n").filter { $0 == "\(pid)" }, [])
     }
 
-    /// A run killed outright leaves its app running under its identifier:
+    /// A run killed outright, its app stopped, leaves the app under its identifier:
     /// the next run on it takes it back, ending that app, and launches its
     /// own.
     func testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext() throws {
         guard host.device == nil else { throw XCTSkip("a device runs one app, ending the last") }
         let (process, app) = try capturing()
         let stale = try XCTUnwrap(app, "the run launched its app")
+        // Stopped, it cannot end itself at the end of its input: an app that
+        // outlives its run some other way.
+        kill(stale, SIGSTOP)
         kill(process.processIdentifier, SIGKILL)
         process.waitUntilExit()
-        XCTAssertEqual(kill(stale, 0), 0, "SIGKILL leaves its app running")
+        XCTAssertEqual(kill(stale, 0), 0, "SIGKILL leaves a stopped app running")
         let held = try XCTUnwrap(NSRunningApplication(processIdentifier: stale)?.bundleIdentifier)
         let directory = IOSHostTests.scratch.appendingPathComponent("taken-back")
         let (launched, bundleID, _) = try IOSHost.launch([held], on: nil, in: directory) {

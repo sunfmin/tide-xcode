@@ -84,6 +84,11 @@ async test "webdriver drives the app template's own controls, each by its own se
 }
 
 ///|
+async test "webdriver draws a scenario with steps after them, as the host's captures do" {
+  acceptance("draws a scenario with steps after them")
+}
+
+///|
 async test "webdriver clicks, types and scrolls the Tasks list through its own views" {
   acceptance("clicks, types and scrolls")
 }

@@ -111,6 +111,20 @@ final class ClaimsTests: XCTestCase {
         XCTAssertEqual(claims(200).take(["a"]), .taken("a", ended: nil, owner: nil))
     }
 
+    /// A signal ends a host between its launch and the launch's record: its
+    /// exit gives the identifier up while its main thread goes on, and the
+    /// record it then makes never takes the identifier from the host that
+    /// took it since.
+    func testALaunchRecordedAfterItsIdentifierWasGivenUpLeavesItToItsNewOwner() {
+        live = [100, 200]
+        XCTAssertEqual(claims(100).take(["a"]), .taken("a", ended: nil, owner: nil))
+        claims(100).endAll()
+        XCTAssertEqual(claims(200).take(["a"]), .taken("a", ended: nil, owner: nil))
+        claims(100).launched("a", app: 7)
+        XCTAssertEqual(claims(300).take(["a"]), .held(["a": 200]))
+        XCTAssertEqual(claims(100).all()["a"], Claims.Claim(owner: 200))
+    }
+
     func testEndingAllEndsOnlyThisProcesssAppsAndGivesUpTheirIdentifiers() {
         let mine = Process()
         mine.executableURL = URL(fileURLWithPath: "/bin/sleep")

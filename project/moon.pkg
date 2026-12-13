@@ -2,9 +2,10 @@
 // tide-xcode writes for it from the app template, and the plan that brings a
 // project to them without losing a local edit. Pure: no I/O.
 //
-// template.mbt is templates/app as scripts/templates.sh writes it,
-// committed: moon's pre-build sees no edit inside a directory. A test fails
-// while it is stale, naming the command that writes it again.
+// template.mbt is templates/app as scripts/templates.sh writes it, on every
+// build, never committed: moon's pre-build sees no edit inside a directory,
+// so its second output, never written, makes it run each time, and
+// templates.sh leaves an unchanged template.mbt alone.
 import {
   "tide-xcode/design",
   "tide-xcode/protocol",
@@ -33,3 +34,13 @@ import {
   "tide-xcode/tokens",
   "moonbitlang/core/json",
 } for "test"
+
+options(
+  "pre-build": [
+    {
+      "input": "../templates/app",
+      "output": [ "template.mbt", "template.mbt.always" ],
+      "command": "sh scripts/templates.sh templates/app project/template.mbt",
+    },
+  ],
+)

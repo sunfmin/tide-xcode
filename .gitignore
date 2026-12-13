@@ -9,3 +9,6 @@ _build/
 .build/
 .swiftpm/
 acceptance/node_modules/
+# Written by hostbuild's and project's pre-build (scripts/templates.sh).
+/hostbuild/runtime.mbt
+/project/template.mbt

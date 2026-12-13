@@ -1,0 +1,24 @@
+{
+  "commit": "7d759f2a8c532607b91343acb2b0bf5c99e93e55",
+  "date": "2026-12-13",
+  "inputs": "f8ed51653db18164d974a040bdc394e2393bf41db130271b74b8ea553b97a9c2",
+  "result": "passes",
+  "traces": {
+    "accept": [
+      {
+        "breaks": null,
+        "file": ".truefit/traces/ios-app-lifecycle/accept/7.jsonl",
+        "result": "allowed",
+        "step": null
+      }
+    ],
+    "reject": [
+      {
+        "breaks": "IOSAppEndsWithItsRun",
+        "file": ".truefit/traces/ios-app-lifecycle/reject/2593-launched-over-a-new-owner.jsonl",
+        "result": "disallowed",
+        "step": 13
+      }
+    ]
+  }
+}
