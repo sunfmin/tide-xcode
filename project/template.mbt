@@ -1491,21 +1491,29 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// Builds the library, and the app when the runtime changed, for iOS,
       #|    /// and puts them in an app bundle in `directory`, signed: an iOS app as
-      #|    /// a Mac runs one, inside its wrapper. Answers the wrapper and the
-      #|    /// builds' seconds.
+      #|    /// a Mac runs one, inside its wrapper. The signing's keychain is made
+      #|    /// while they build. Answers the wrapper and the builds' seconds.
       #|    static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
-      #|        let built = try library.build()
-      #|        let (executable, seconds) = try app.executable()
-      #|        return (try bundle(built.library, executable, signing, bundleID: bundleID, revision: revision, in: directory), built.seconds + seconds)
-      #|    }
-      #|
-      #|    /// Puts `library` and the app's `executable` in a signed app bundle in
-      #|    /// `directory`; answers its wrapper.
-      #|    static func bundle(_ built: URL, _ executable: URL, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> URL {
       #|        let files = FileManager.default
       #|        try? files.removeItem(at: directory)
+      #|        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+      #|        var seconds = 0.0
+      #|        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
+      #|            let built = try library.build()
+      #|            let (executable, appSeconds) = try app.executable()
+      #|            seconds = built.seconds + appSeconds
+      #|            return try bundle(built.library, executable, bundleID: bundleID, revision: revision, in: directory)
+      #|        }
       #|        let wrapper = directory.appendingPathComponent("TideHost.app")
-      #|        let bundle = wrapper.appendingPathComponent("Wrapper/TideHost.app")
+      #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
+      #|        return (wrapper, seconds)
+      #|    }
+      #|
+      #|    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
+      #|    /// in its wrapper in `directory`; answers the bundle and its library.
+      #|    static func bundle(_ built: URL, _ executable: URL, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, libraries: [URL]) {
+      #|        let files = FileManager.default
+      #|        let bundle = directory.appendingPathComponent("TideHost.app/Wrapper/TideHost.app")
       #|        let frameworks = bundle.appendingPathComponent("Frameworks")
       #|        try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
       #|        try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
@@ -1519,9 +1527,7 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|        try PropertyListSerialization.data(fromPropertyList: info(bundleID: bundleID, library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
       #|            .write(to: bundle.appendingPathComponent("Info.plist"))
-      #|        try signing.sign(bundle, bundleID: bundleID, libraries: [library], scratch: directory)
-      #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
-      #|        return wrapper
+      #|        return (bundle, [library])
       #|    }
       #|
       #|    /// The app's Info.plist: an iOS app for iPhone and iPad, with one scene,
@@ -2545,41 +2551,67 @@ let template_files : Array[(String, String)] = [
       #|         "get-task-allow": try profile(for: bundleID).getTaskAllow]
       #|    }
       #|
-      #|    /// Signs `app`, whose identifier is `bundleID`: each of `libraries`
-      #|    /// inside it first, then the app with its entitlements and its profile
-      #|    /// embedded.
-      #|    public func sign(_ app: URL, bundleID: String, libraries: [URL], scratch: URL) throws {
-      #|        try FileManager.default.copyItem(at: try profile(for: bundleID).path, to: app.appendingPathComponent("embedded.mobileprovision"))
+      #|    /// Signs the app `assemble` puts together (it builds), whose identifier
+      #|    /// is `bundleID`: each of its libraries first, then the app with its
+      #|    /// entitlements and its profile embedded. The keychain the signing
+      #|    /// takes is made on another thread while `assemble` runs, and deleted
+      #|    /// after, whether either fails. `scratch`, which must exist, holds the
+      #|    /// keychain and the entitlements. Answers the signed app.
+      #|    public func sign(bundleID: String, scratch: URL, _ assemble: () throws -> (app: URL, libraries: [URL])) throws -> URL {
+      #|        let profile = try profile(for: bundleID)
       #|        let entitlements = scratch.appendingPathComponent("entitlements.plist")
       #|        try PropertyListSerialization.data(fromPropertyList: try self.entitlements(bundleID), format: .xml, options: 0).write(to: entitlements)
-      #|        try DevelopmentSigning.withKeychain(p12, password, in: scratch) { keychain in
-      #|            let sign = ["codesign", "--force", "--timestamp=none", "--sign", identity, "--keychain", keychain.path]
-      #|            for library in libraries { _ = try DevelopmentSigning.run(sign + [library.path]) }
-      #|            _ = try DevelopmentSigning.run(sign + ["--entitlements", entitlements.path, "--generate-entitlement-der", app.path])
-      #|        }
+      #|        let (p12, password) = (p12, password)
+      #|        let (keychain, (app, libraries)) = try Beside.run({ try Keychain(p12, password, in: scratch) }, discard: { $0.delete() }, assemble)
+      #|        defer { keychain.delete() }
+      #|        try FileManager.default.copyItem(at: profile.path, to: app.appendingPathComponent("embedded.mobileprovision"))
+      #|        let sign = ["codesign", "--force", "--timestamp=none", "--sign", identity, "--keychain", keychain.path.path]
+      #|        for library in libraries { _ = try DevelopmentSigning.run(sign + [library.path]) }
+      #|        _ = try DevelopmentSigning.run(sign + ["--entitlements", entitlements.path, "--generate-entitlement-der", app.path])
+      #|        return app
       #|    }
       #|
       #|    /// Runs `body` with the identity `p12` in a keychain of its own,
       #|    /// deleted after.
       #|    private static func withKeychain<T>(_ p12: Data, _ password: String, in scratch: URL, _ body: (URL) throws -> T) throws -> T {
-      #|        let directory = scratch.appendingPathComponent("signing-\(UUID().uuidString)")
-      #|        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-      #|        let keychain = directory.appendingPathComponent("run.keychain-db")
-      #|        let file = directory.appendingPathComponent("identity.p12")
-      #|        let secret = (0..<24).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
-      #|        defer {
-      #|            _ = try? Command.run(["security", "delete-keychain", keychain.path])
+      #|        let keychain = try Keychain(p12, password, in: scratch)
+      #|        defer { keychain.delete() }
+      #|        return try body(keychain.path)
+      #|    }
+      #|
+      #|    /// The identity in a keychain made for one signing, outside the user's
+      #|    /// search list, unlocked with a password no one keeps.
+      #|    struct Keychain {
+      #|        let directory: URL
+      #|        var path: URL { directory.appendingPathComponent("run.keychain-db") }
+      #|
+      #|        init(_ p12: Data, _ password: String, in scratch: URL) throws {
+      #|            directory = scratch.appendingPathComponent("signing-\(UUID().uuidString)")
+      #|            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      #|            do { try fill(p12, password) } catch {
+      #|                delete()
+      #|                throw error
+      #|            }
+      #|        }
+      #|
+      #|        private func fill(_ p12: Data, _ password: String) throws {
+      #|            let file = directory.appendingPathComponent("identity.p12")
+      #|            let secret = (0..<24).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+      #|            try p12.write(to: file, options: .atomic)
+      #|            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+      #|            _ = try DevelopmentSigning.run(["security", "create-keychain", "-p", secret, path.path])
+      #|            _ = try DevelopmentSigning.run(["security", "set-keychain-settings", path.path])
+      #|            _ = try DevelopmentSigning.run(["security", "unlock-keychain", "-p", secret, path.path])
+      #|            _ = try DevelopmentSigning.run(["security", "import", file.path, "-k", path.path, "-f", "pkcs12", "-P", password, "-T", "/usr/bin/codesign"])
+      #|            try? FileManager.default.removeItem(at: file)
+      #|            _ = try DevelopmentSigning.run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", secret, path.path])
+      #|        }
+      #|
+      #|        /// Deletes the keychain and its directory.
+      #|        func delete() {
+      #|            _ = try? Command.run(["security", "delete-keychain", path.path])
       #|            try? FileManager.default.removeItem(at: directory)
       #|        }
-      #|        try p12.write(to: file, options: .atomic)
-      #|        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-      #|        _ = try DevelopmentSigning.run(["security", "create-keychain", "-p", secret, keychain.path])
-      #|        _ = try DevelopmentSigning.run(["security", "set-keychain-settings", keychain.path])
-      #|        _ = try DevelopmentSigning.run(["security", "unlock-keychain", "-p", secret, keychain.path])
-      #|        _ = try DevelopmentSigning.run(["security", "import", file.path, "-k", keychain.path, "-f", "pkcs12", "-P", password, "-T", "/usr/bin/codesign"])
-      #|        try? FileManager.default.removeItem(at: file)
-      #|        _ = try DevelopmentSigning.run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", secret, keychain.path])
-      #|        return try body(keychain)
       #|    }
       #|
       #|    private static func run(_ arguments: [String]) throws -> String {
@@ -2602,6 +2634,38 @@ let template_files : Array[(String, String)] = [
       #|        else { throw HostError.refused("this Mac reports no provisioning UDID: an iOS app runs only on a Mac with Apple silicon") }
       #|        return udid
       #|    }
+      #|}
+      #|
+      #|/// Two pieces of work at once: `side` on another thread while `main` runs
+      #|/// on this one.
+      #|enum Beside {
+      #|    /// Answers what each made. When `main` fails, its failure is thrown
+      #|    /// once `side` is done, and what `side` made is given to `discard`;
+      #|    /// when only `side` fails, its failure is thrown once `main` is done.
+      #|    static func run<Side, Main>(_ side: @escaping () throws -> Side, discard: (Side) -> Void,
+      #|                                _ main: () throws -> Main) throws -> (side: Side, main: Main) {
+      #|        let slot = Slot<Side>()
+      #|        let done = DispatchSemaphore(value: 0)
+      #|        DispatchQueue.global(qos: .userInitiated).async {
+      #|            slot.result = Result { try side() }
+      #|            done.signal()
+      #|        }
+      #|        let ran = Result { try main() }
+      #|        done.wait()
+      #|        switch (slot.result!, ran) {
+      #|        case let (.success(made), .success(main)): return (made, main)
+      #|        case let (.success(made), .failure(error)):
+      #|            discard(made)
+      #|            throw error
+      #|        case let (.failure(error), .success): throw error
+      #|        case let (.failure, .failure(error)): throw error
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// What a thread leaves for the one that waits for it.
+      #|private final class Slot<Value>: @unchecked Sendable {
+      #|    var result: Result<Value, Error>?
       #|}
       #|
       #|/// A development provisioning profile, as much of it as decides whether it
