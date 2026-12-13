@@ -13,6 +13,7 @@ enum Command {
   New
   Inspect
   Upgrade
+  Check
   Guidance
   Tokens
   Review
@@ -115,7 +116,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Building without a simulator
     #|
-    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned. None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`. None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
   ),
 )
 
@@ -199,6 +200,17 @@ impl @help.Command for Command with fn help(self) {
             help="Undo the last upgrade that wrote anything.",
           ),
         ],
+      )
+    Check =>
+      @help.CommandHelp::new(
+        "check",
+        group=by_the_agent,
+        text=(
+          #|Runs the checks `inspect` answers, in order, on this Mac: run it after every change to the project, before it is reviewed or delivered.
+          #|
+          #|It answers `{"status": "pass", "steps": [{"command", "seconds", "log"}]}`, each check's output kept in its log under `.build/tide/logs/`. It stops at the first check that fails, refusing with `build_failed`: the command, its exit code, its last error line and where its log is. It refuses a command that names a simulator, and what `inspect` refuses.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
       )
     Doctor =>
       @help.CommandHelp::new(
@@ -366,7 +378,17 @@ fn manual() -> @help.Help[Command] {
       #|
       #|Run `tide-xcode doctor` first on a new host, and `tide-xcode <command> --help` before a command's first run.
     ),
-    commands=[Doctor, New, Inspect, Upgrade, Guidance, Tokens, Review, Help],
+    commands=[
+      Doctor,
+      New,
+      Inspect,
+      Upgrade,
+      Check,
+      Guidance,
+      Tokens,
+      Review,
+      Help,
+    ],
   )
   .topic(project_topic)
   .topic(design_topic)
@@ -493,6 +515,11 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Inspect(dir~))
         None => Err("`inspect` takes the project's directory")
+      }
+    Check =>
+      match some("dir") {
+        Some(dir) => Ok(Check(dir~))
+        None => Err("`check` takes the project's directory")
       }
     Upgrade => {
       let flag = (name : String) => args.flags.get(name).unwrap_or(false)

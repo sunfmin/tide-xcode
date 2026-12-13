@@ -205,3 +205,30 @@ test "the template's DesignTokens.swift is what `tokens swift` writes of its des
   let (system, swift) = @project.template_tokens()
   assert_eq(@tokens.read(@json.parse(system)).swift(), swift)
 }
+
+///|
+test "no check names a simulator, on any platform" {
+  for
+    platforms in [
+      [@design.Platform::IOS],
+      [IPadOS],
+      [MacOS],
+      [IOS, IPadOS, MacOS],
+    ] {
+    let m = @project.Manifest::new(
+      name="Todo",
+      bundle_id="com.example.todo",
+      summary="",
+      platforms~,
+      locales=["en"],
+      editions=["main", "cn"],
+    )
+    let checks = @project.checks("Todo", m)
+    assert_true(checks.iter().all(c => !@project.simulated(c)))
+    assert_true(checks.iter().all(c => !c.contains("-sdk")))
+  }
+  assert_true(
+    @project.simulated(["xcodebuild", "-destination", "platform=iOS Simulator"]),
+  )
+  assert_true(@project.simulated(["xcrun", "simctl", "boot"]))
+}

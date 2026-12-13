@@ -43,6 +43,7 @@ pub(all) enum Answer {
   Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
+  Built(steps~ : FixedArray[Ran])
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
@@ -100,6 +101,13 @@ pub(all) struct NewOptions {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Ran {
+  command : String
+  seconds : Double
+  log : String
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
   Unreadable
@@ -116,6 +124,7 @@ pub(all) enum Refusal {
   NewerSkeleton
   WriteFailed
   NoRollback
+  BuildFailed
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -132,6 +141,7 @@ pub(all) enum Request {
   New(dir~ : String, options~ : NewOptions)
   Inspect(dir~ : String)
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  Check(dir~ : String)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request

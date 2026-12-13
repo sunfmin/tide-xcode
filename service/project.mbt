@@ -46,20 +46,10 @@ async fn put(path : String, text : String) -> Unit {
 }
 
 ///|
-/// The commands that build and test the project at `dir` on this Mac, none
-/// of them on a simulator: the host's tests, then each Xcode target built
-/// for a generic device.
+/// The project's checks, as `inspect` and `upgrade` answer them: each
+/// command as one line.
 fn checks(dir : String, m : @project.Manifest) -> Array[String] {
-  let found = [
-    "swift test --package-path \{dir}",
-    "xcodegen generate --spec \{dir}/project.yml --project \{dir}",
-  ]
-  for t in @project.targets(m) {
-    found.push(
-      "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{t.name} -destination generic/platform=\{t.platform} CODE_SIGNING_ALLOWED=NO",
-    )
-  }
-  found
+  @project.checks(dir, m).map(argv => argv.join(" "))
 }
 
 ///|

@@ -36,6 +36,8 @@ pub(all) enum Request {
   Inspect(dir~ : String)
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  /// `tide-xcode check <dir>`: runs the project's checks.
+  Check(dir~ : String)
 }
 
 ///|
@@ -136,6 +138,8 @@ pub(all) enum Refusal {
   WriteFailed
   /// There is no upgrade to undo.
   NoRollback
+  /// A check of the project failed.
+  BuildFailed
 }
 
 ///|
@@ -157,6 +161,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     NewerSkeleton,
     WriteFailed,
     NoRollback,
+    BuildFailed,
   ]
 }
 
@@ -178,6 +183,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     NewerSkeleton => "newer_skeleton"
     WriteFailed => "write_failed"
     NoRollback => "no_rollback"
+    BuildFailed => "build_failed"
   }
 }
 
@@ -214,7 +220,18 @@ pub impl @help.Table for Refusal with fn help(self) {
       "A file could not be written: every file the upgrade had written was put back as it was, and the ledger with it. The message names the file and why."
     NoRollback =>
       "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
+    BuildFailed =>
+      "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
   }
+}
+
+///|
+/// One check `check` ran: its command line, the seconds it took and its log.
+#derive(Eq, Debug)
+pub(all) struct Ran {
+  command : String
+  seconds : Double
+  log : String
 }
 
 ///|
@@ -272,6 +289,8 @@ pub(all) enum Answer {
     removed~ : FixedArray[String],
     kept~ : FixedArray[String],
   )
+  /// `check`'s answer: each check run, in order, all passed.
+  Built(steps~ : FixedArray[Ran])
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -332,6 +351,7 @@ pub fn Refusal::exit_code(
     NewerSkeleton => ExitCode::new(14)
     WriteFailed => ExitCode::new(15)
     NoRollback => ExitCode::new(16)
+    BuildFailed => ExitCode::new(17)
   }
 }
 

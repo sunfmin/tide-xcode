@@ -246,3 +246,37 @@ async test "a changed design system rewrites DesignTokens.swift; one with an err
   let (code, out) = tide(exe, ["upgrade", dir])
   assert_eq((code, code_of(out)), (9, "design_system"))
 }
+
+///|
+async test "check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log" {
+  let exe = binary()
+  let dir = "\{scratch()}/Mac"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
+    "macos",
+  ])
+  assert_eq(code, 0, msg=out.stringify())
+  let (code, out) = tide(exe, ["check", dir])
+  assert_eq((code, field(out, "status")), (0, "pass"), msg=out.stringify())
+  guard field(out, "steps") is Array(steps) else { fail("no steps") }
+  assert_eq(steps.length(), 3, msg=out.stringify())
+  for s in steps {
+    guard field(s, "seconds") is Number(seconds, ..) &&
+      field(s, "log") is String(log) else {
+      fail("no seconds or log: \{s.stringify()}")
+    }
+    assert_true(seconds >= 0.0 && @fs.exists(log))
+  }
+  let model = "\{dir}/Sources/MacApp/Model.swift"
+  @fs.write_text(
+    model,
+    @fs.read_text(model) + "\nlet broken: Int = \"not a number\"\n",
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["check", dir])
+  assert_eq((code, code_of(out)), (17, "build_failed"))
+  guard field(out, "error") is String(error) else { fail("no error") }
+  assert_true(error.contains("swift test"), msg=error)
+  assert_true(error.contains("Model.swift"), msg=error)
+  assert_true(error.contains(".build/tide/logs/1-swift.log"), msg=error)
+}

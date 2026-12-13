@@ -256,3 +256,42 @@ fn parsed(text : String) -> Json? {
     _ => None
   }
 }
+
+///|
+/// Where the checks keep what they build and log, in the project: ignored
+/// by git, as `.build/` is.
+pub let check_dir : String = ".build/tide"
+
+///|
+/// The commands that build and test the project at `dir` on this Mac, each
+/// as its program and arguments: the host's tests, the Xcode project, then
+/// each app target built for a generic device, unsigned. None names a
+/// simulator.
+pub fn checks(dir : String, m : Manifest) -> Array[Array[String]] {
+  let found = [
+    ["swift", "test", "--package-path", dir],
+    ["xcodegen", "generate", "--spec", "\{dir}/project.yml", "--project", dir],
+  ]
+  for t in targets(m) {
+    found.push([
+      "xcodebuild",
+      "build",
+      "-project",
+      "\{dir}/\{m.name}.xcodeproj",
+      "-scheme",
+      t.name,
+      "-destination",
+      "generic/platform=\{t.platform}",
+      "-derivedDataPath",
+      "\{dir}/\{check_dir}/DerivedData",
+      "CODE_SIGNING_ALLOWED=NO",
+    ])
+  }
+  found
+}
+
+///|
+/// Whether `argv` would boot, lease or drive a simulator: a run refuses it.
+pub fn simulated(argv : Array[String]) -> Bool {
+  argv.iter().any(a => a.to_lower().contains("simulator") || a == "simctl")
+}

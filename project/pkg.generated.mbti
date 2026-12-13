@@ -11,6 +11,10 @@ import {
 }
 
 // Values
+pub let check_dir : String
+
+pub fn checks(String, Manifest) -> Array[Array[String]]
+
 pub let design_system_path : String
 
 pub fn digest(String) -> String
@@ -32,6 +36,8 @@ pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 pub fn project_yaml(Manifest) -> String
 
 pub fn seed_design_system(Manifest) -> String
+
+pub fn simulated(Array[String]) -> Bool
 
 pub let skeleton : Int32
 

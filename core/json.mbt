@@ -56,6 +56,7 @@ pub impl ToJson for Request with fn to_json(self) {
       }
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
+    Check(dir~) => { "command": "check", "dir": Json::string(dir) }
   }
 }
 
@@ -194,6 +195,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       )
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
+    ("check", _) => Check(dir=field(object, "dir", path))
     _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
@@ -302,6 +304,17 @@ pub impl ToJson for Answer with fn to_json(self) {
         "restored": ToJson::to_json(restored),
         "removed": ToJson::to_json(removed),
         "kept": ToJson::to_json(kept),
+      }
+    Built(steps~) =>
+      {
+        "status": "pass",
+        "steps": Json::array(
+          Array::from_fixed_array(steps).map(s => {
+            "command": Json::string(s.command),
+            "seconds": Json::number(s.seconds),
+            "log": Json::string(s.log),
+          }),
+        ),
       }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
