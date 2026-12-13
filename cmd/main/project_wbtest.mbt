@@ -245,7 +245,11 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
   let tokens_test = "\{dir}/Tests/TodoAppTests/DesignTokensTests.swift"
   @fs.write_text(
     system,
-    @fs.read_text(system).replace_all(old="#1C1C1E", new="#000000"),
+    // `text.primary`, the one `label` in light, set to a fixed black.
+    @fs.read_text(system).replace_all(
+      old="\"light\": \"label\"",
+      new="\"light\": \"#000000\"",
+    ),
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["upgrade", dir])
