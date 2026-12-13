@@ -376,8 +376,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
     raise @input.BadInput("the review request is not an object")
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
-    "revision", "instructions", "scope", "added", "changed", "removed", "findings",
-    "guidance", "digest",
+    "revision", "instructions", "scope", "added", "changed", "removed", "historical",
+    "findings", "guidance", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()

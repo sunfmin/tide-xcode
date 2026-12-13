@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Each platform renders on its own native host, never a simulator or VM: amended 2026-12-13 by [ADR 0016](0016-target-host.md), which ended drawing iOS on the macOS host with approximations.",
+  "source": "docs/adr/0002-scenes.md:17",
+  "why": "a pointer to ADR 0016, whose registered promises (target-picks-host, mac-host-refuses-mobile) are checked"
+}

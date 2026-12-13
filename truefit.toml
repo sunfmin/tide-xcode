@@ -149,10 +149,10 @@ check = ["test readiness answers each target's signing and every gap: blocked un
 
 [[promise]]
 name = "store-screenshots-sizes"
-says = "Each display a platform requires is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x."
+says = "Each required display is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x."
 source = "docs/adr/0010-delivery.md:32"
 check = [
-    "test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused",
+    "test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused",
     "test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them",
     "test HostTests/testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing",
 ]
@@ -161,14 +161,14 @@ check = [
 name = "store-screenshots-undeclared-refused"
 says = "A listing naming an undeclared scenario is refused."
 source = "docs/adr/0010-delivery.md:34"
-check = ["test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused"]
+check = ["test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused"]
 
 [[promise]]
 name = "store-screenshots-no-simulator"
-says = "`release screenshots` draws the scenarios the listing names through the native host, never a simulator."
+says = "`release screenshots` draws the scenarios the listing names on each display's own host ([ADR 0016](0016-target-host.md))."
 source = "docs/adr/0010-delivery.md:32"
 check = [
-    "test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused",
+    "test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused",
     "test HostTests/testNoSimulatorIsUsedOrEvenStartable",
 ]
 
@@ -202,7 +202,7 @@ check = ["test a replay around a version that keeps every scenario passes; a tem
 
 [[promise]]
 name = "no-network-client-but-the-endpoint"
-says = "No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), added 2026-12-13, which only listens on loopback."
+says = "No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), which only listens on loopback."
 source = "docs/adr/0010-delivery.md:11"
 check = ["test no request can reach App Store Connect: no package imports a network client, webdriver listens on loopback alone, and its host neither listens nor takes global input"]
 
@@ -433,3 +433,43 @@ check = [
     "test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing",
     "test webdriver drives the app template's own controls, each by its own semantic ID",
 ]
+
+[[promise]]
+name = "target-picks-host"
+says = "A size, name, label, phase, setting, slow result or available host never moves a variant."
+source = "docs/adr/0016-target-host.md:7"
+check = [
+    "test SceneTests/testAVariantsPlatformAlonePicksItsTargetAndHost",
+    "test a platform picks its host as the host's own variants do: fixtures/platforms.json",
+]
+
+[[promise]]
+name = "mac-host-refuses-mobile"
+says = "The macOS host refuses every non-Mac variant in its sessions, its library's render, captures and store shots."
+source = "docs/adr/0016-target-host.md:11"
+check = [
+    "test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut",
+    "test HostTests/testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing",
+]
+
+[[promise]]
+name = "historical-mobile-evidence"
+says = "A capture counts only when its platform's own host drew it."
+source = "docs/adr/0014-integration-boundary.md:19"
+check = [
+    "test approval takes no iPhone capture the macOS host drew, even with the approved image, and keeps Mac verdicts",
+    "test approval names each variant left to an iOS host as missing coverage, a target no variant covers, and a conflicting variant",
+    "test an iPhone capture the macOS host drew is historical: no rule, scope or review reads it, and the check is blocked",
+]
+
+[[promise]]
+name = "endpoint-mac-variants-only"
+says = "Amended 2026-12-13 by [ADR 0016](0016-target-host.md): the endpoint offers only variants of a platform whose host it drives, the Mac's for now."
+source = "docs/adr/0011-webdriver-endpoint.md:11"
+check = ["test the endpoint offers only a variant whose platform's host is driven here: never an iPhone or iPad one"]
+
+[[promise]]
+name = "mac-host-draws-macos-alone"
+says = "This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy."
+source = "docs/adr/0007-native-host.md:19"
+check = ["test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut"]
