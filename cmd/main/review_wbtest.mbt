@@ -516,9 +516,9 @@ async test "guidance answers the taste entries, each with its basis and licence"
 async test "NOTICE names every source but Apple's, with its licence" {
   let notice = @fs.read_text("NOTICE")
   for source in @design.sources {
-    guard source.licence() is Some(licence) else { continue }
+    guard source.licence is Some(licence) else { continue }
     // The owner and repository of the prefix, `https://github.com/<o>/<r>/…`.
-    let parts = source.prefix().split("/").to_array()
+    let parts = source.prefix.split("/").to_array()
     let repo = "https://github.com/\{parts[3]}/\{parts[4]}"
     let licence = if licence == "MIT" {
       "MIT License"

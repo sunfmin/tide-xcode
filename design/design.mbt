@@ -169,20 +169,8 @@ pub let sources : Array[Source] = [
 ]
 
 ///|
-/// The source's licence; none for Apple's.
-pub fn Source::licence(self : Source) -> String? {
-  self.licence
-}
-
-///|
-/// The prefix every link of the source has.
-pub fn Source::prefix(self : Source) -> String {
-  self.prefix
-}
-
-///|
 /// The source whose prefix `url` has, if any.
-pub fn Source::of_url(url : String) -> Source? {
+fn Source::of_url(url : String) -> Source? {
   sources
   .search_by(s => url.has_prefix(s.prefix) && url.length() > s.prefix.length())
   .map(i => sources[i])
@@ -556,8 +544,8 @@ pub struct Entry {
   /// How to gather the evidence (the catalog's `check`).
   evidence : String
   url : String
-  /// The source `url` belongs to.
-  source : Source
+  /// The licence of the source `url` belongs to; none for Apple.s.
+  licence : String?
   section : String
 }
 
@@ -617,7 +605,7 @@ pub impl ToJson for Entry with fn to_json(self) {
     "source": {
       "url": Json::string(self.url),
       "section": Json::string(self.section),
-      "licence": match self.source.licence() {
+      "licence": match self.licence {
         Some(licence) => Json::string(licence)
         None => Json::null()
       },
@@ -745,7 +733,7 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     guidance: o.string("guidance"),
     evidence: o.string("check"),
     url,
-    source,
+    licence: source.licence,
     section: o.string("section"),
   }
 }
@@ -846,36 +834,23 @@ pub fn pages(entries : Array[Entry]) -> Int32 {
 /// for each set of platforms they hold for, in catalog order, each with
 /// its topic, method, basis, licence and source.
 pub fn taste(entries : Array[Entry]) -> String {
-  let order : Array[String] = []
   let lines : Map[String, Array[String]] = Map([])
-  for e in entries {
-    guard e.kind is Taste else { continue }
+  for e in select(entries, kind=Taste) {
     let platforms = e.platforms()
     let heading = if platforms.length() == Platform::all().length() {
       "Every platform"
     } else {
       platforms.join(" and ")
     }
-    if !lines.contains(heading) {
-      lines.set(heading, [])
-      order.push(heading)
+    let basis = e.basis.map(b => @help.Table::code(b)).unwrap_or("none")
+    let licence = e.licence.unwrap_or("Apple, paraphrased")
+    let line = "- `\{e.id}` \{e.topic}: method `\{@help.Table::code(e.how)}`, basis `\{basis}`, \{licence}, <\{e.url}>"
+    match lines.get(heading) {
+      Some(l) => l.push(line)
+      None => lines.set(heading, [line])
     }
-    let basis = match e.basis {
-      Some(b) => @help.Table::code(b)
-      None => "none"
-    }
-    let licence = match e.source.licence() {
-      Some(l) => l
-      None => "Apple, paraphrased"
-    }
-    lines
-    .get(heading)
-    .unwrap()
-    .push(
-      "- `\{e.id}` \{e.topic}: method `\{@help.Table::code(e.how)}`, basis `\{basis}`, \{licence}, <\{e.url}>",
-    )
   }
-  order.map(h => "### \{h}\n\n" + lines.get(h).unwrap().join("\n")).join("\n\n")
+  lines.iter().map(hl => "### \{hl.0}\n\n" + hl.1.join("\n")).join("\n\n")
 }
 
 ///|

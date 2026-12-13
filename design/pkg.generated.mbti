@@ -64,7 +64,7 @@ pub struct Entry {
   guidance : String
   evidence : String
   url : String
-  source : Source
+  licence : String?
   section : String
 }
 pub fn Entry::applies(Self, Platform) -> Bool
@@ -153,9 +153,6 @@ pub struct Source {
   licence : String?
   what : String
 }
-pub fn Source::licence(Self) -> String?
-pub fn Source::of_url(String) -> Self?
-pub fn Source::prefix(Self) -> String
 pub impl @help.Table for Source
 
 // Type aliases
