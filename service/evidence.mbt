@@ -4,16 +4,6 @@
 /// and writes the evidence `review request` reads, at the revision of the
 /// project's sources the hosts drew.
 async fn evidence(dir : String, tool~ : String) -> @core.Answer {
-  // Absolute: the iOS host's app, which `open` starts elsewhere, finds
-  // nothing at a path relative to this process's directory.
-  let here = @env.current_dir().unwrap_or(".")
-  let dir = if dir.has_prefix("/") {
-    dir
-  } else if dir == "." {
-    here
-  } else {
-    "\{here}/\{dir}"
-  }
   let m = see(dir).manifest
   let system = design_system(at(dir, @project.design_system_path))
   let variants = @project.evidence_variants(m, system).filter(v => {

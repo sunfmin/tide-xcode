@@ -346,6 +346,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       Inspect(dir=resolve(dir), verdicts~, captures~)
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~) => Check(dir=resolve(dir))
+    Evidence(dir~) => Evidence(dir=resolve(dir))
     Measure(dir~, samples~) => Measure(dir=resolve(dir), samples~)
     Host(dir~, verb~, args~) => Host(dir=resolve(dir), verb~, args~)
     Version(dir~, bump~, to~, dry_run~, replay~) =>
