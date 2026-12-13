@@ -89,6 +89,7 @@ public final class Session {
         guard canvas.dark == variant.dark else {
             throw HostError.refused("the frame of \(scenario) was drawn \(canvas.dark ? "dark" : "light"), not as \(variant.id) asks")
         }
+        let undrawn = canvas.undrawn
         let capture = Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
@@ -98,7 +99,7 @@ public final class Session {
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
             approximations: Canvas.approximations(of: variant), runtime: .current,
-            undrawn: canvas.undrawn.isEmpty ? nil : canvas.undrawn
+            undrawn: undrawn.isEmpty ? nil : undrawn
         )
         return (capture, png)
     }

@@ -251,12 +251,16 @@ final class Canvas {
 
     /// The `.sheet`s SwiftUI presents over the window: drawn over it by
     /// `png`, at `placement`, and read with it.
-    private var sheets: [NSWindow] { presented.filter { $0.sheetParent == nil && $0.parent == nil } }
+    private var sheets: [NSWindow] { presented.filter(Canvas.isSheet) }
+
+    /// Whether `presented` is a SwiftUI sheet's window, which AppKit never
+    /// attached: an alert is attached as AppKit's sheet.
+    private static func isSheet(_ presented: NSWindow) -> Bool { presented.sheetParent == nil && presented.parent == nil }
 
     /// What is presented over the window that `png` does not draw, each
     /// named (`an alert`): its capture shows the window without it.
     var undrawn: [String] {
-        presented.filter { !sheets.contains($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
+        presented.filter { !Canvas.isSheet($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
     }
 
     /// Where `sheet`'s content is drawn, in the window's points from its
@@ -271,14 +275,19 @@ final class Canvas {
     /// Every window drawn into the frame, with the accessibility elements
     /// it draws (the window's, its toolbar among them; a sheet's content
     /// alone, never its window's title bar, which no sheet shows) and what
-    /// makes a screen frame of its own one of the window's on screen: the
-    /// window, then each sheet as `placement` draws it.
-    private var drawnWindows: [(window: NSWindow, elements: [NSObject], onScreen: (NSRect) -> NSRect)] {
-        [(window, Accessibility.children(window), { $0 })] + sheets.compactMap { sheet in
+    /// makes a screen frame of its own one of the scene's, in the window's
+    /// points from its top left: the window, then each sheet as `placement`
+    /// draws it.
+    private var drawnWindows: [(window: NSWindow, elements: [NSObject], inScene: (NSRect) -> CGRect)] {
+        let scene = window.frame
+        func inScene(_ frame: NSRect) -> CGRect {
+            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+        }
+        return [(window, Accessibility.children(window), inScene)] + sheets.compactMap { sheet in
             guard let content = sheet.contentView else { return nil }
             let shown = sheet.convertToScreen(content.convert(content.bounds, to: nil))
             let drawn = window.convertToScreen(placement(of: sheet))
-            return (sheet, [content], { $0.offsetBy(dx: drawn.minX - shown.minX, dy: drawn.minY - shown.minY) })
+            return (sheet, [content], { inScene($0.offsetBy(dx: drawn.minX - shown.minX, dy: drawn.minY - shown.minY)) })
         }
     }
 
@@ -337,17 +346,14 @@ final class Canvas {
         // The whole window, its toolbar among it: a Mac app's global
         // actions live there.
         guard window.contentView != nil else { return [] }
-        let scene = window.frame
-        return drawnWindows.flatMap { _, elements, onScreen in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, onScreen) } }.map { id, element, onScreen in
+        return drawnWindows.flatMap { _, elements, inScene in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, inScene) } }.map { id, element, inScene in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
             // SwiftUI answers `accessibilityValue(_:)` as the value's
             // description; a field's text is its value.
             let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
             // Screen points, from the bottom left, made the scene's.
-            let frame = Accessibility.frame(element).map(onScreen).map { frame in
-                CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
-            }
+            let frame = Accessibility.frame(element).map(inScene)
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
@@ -373,19 +379,16 @@ final class Canvas {
     /// split view beside another the `sidebar`.
     func found() -> [Found] {
         let scene = window.frame
-        func inScene(_ frame: NSRect) -> CGRect {
-            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
-        }
         var found: [Found] = []
-        func walk(_ element: NSObject, _ onScreen: @escaping (NSRect) -> NSRect) {
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
                children.contains(where: { Accessibility.string($0, "Role") == "AXSplitter" }),
-               let pane = Accessibility.frame(first).map(onScreen), pane.width < scene.width {
-                found.append(Found(id: nil, role: "sidebar", frame: inScene(pane)))
+               let pane = Accessibility.frame(first).map(inScene), pane.width < scene.width {
+                found.append(Found(id: nil, role: "sidebar", frame: pane))
             }
-            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(onScreen).map(inScene) {
+            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 let value = Accessibility.attribute(element, "Value") as? String
                 let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
@@ -397,10 +400,10 @@ final class Canvas {
                     enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
                 ))
             }
-            for child in children { walk(child, onScreen) }
+            for child in children { walk(child, inScene) }
         }
-        for (_, elements, onScreen) in drawnWindows {
-            for element in elements { walk(element, onScreen) }
+        for (_, elements, inScene) in drawnWindows {
+            for element in elements { walk(element, inScene) }
         }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
