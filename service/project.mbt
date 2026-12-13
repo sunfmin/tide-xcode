@@ -192,6 +192,7 @@ async fn apply(
   dir : String,
   dry_run~ : Bool,
   resolved~ : Array[String],
+  replay~ : Bool = false,
   manifest? : @project.Manifest,
 ) -> @core.Answer {
   let seen = see(dir, manifest?)
@@ -209,11 +210,17 @@ async fn apply(
   }
   let (steps, next) = @project.plan(seen.files, ledger, seen.disk)
   let checks = checks(dir, seen.manifest)
-  let answer = dry_run => {
-    @core.Answer::upgraded(steps, dry_run~, checks~, manifest=seen.manifest)
+  let answer = (dry_run, replayed : @core.Replay?) => {
+    @core.Answer::upgraded(
+      steps,
+      dry_run~,
+      checks~,
+      manifest=seen.manifest,
+      replay?=replayed,
+    )
   }
   if dry_run {
-    return answer(true)
+    return answer(true, None)
   }
   let writes = steps.filter(s => {
     s.action is (Create | Update | Conflict | Retire)
@@ -222,7 +229,13 @@ async fn apply(
     manifest is None &&
     ledger == seen.ledger &&
     seen.ledger == Some(next) {
-    return answer(false)
+    return answer(false, None)
+  }
+  let start = @async.now()
+  let before = if replay {
+    Some(replay_scenarios(dir, seen.manifest, "before"))
+  } else {
+    None
   }
   record(dir, seen.ledger, writes, manifest=manifest is Some(_))
   try {
@@ -260,7 +273,87 @@ async fn apply(
       )
     }
   }
-  answer(false)
+  guard before is Some(before) else { return answer(false, None) }
+  let after = replay_scenarios(dir, seen.manifest, "after", written=true)
+  answer(
+    false,
+    Some({
+      scenarios: after.length(),
+      changed: @project.compare_replays(before, after),
+      seconds: ((@async.now() - start) / 100L).to_double() / 10.0,
+    }),
+  )
+}
+
+///|
+/// Every scenario of the project at `dir` replayed through the host it
+/// carries, `label` naming the replay's record and log under the checks'
+/// directory. A replay that fails is refused with its error and log;
+/// `written` says the upgrade is written by then, and how to undo it.
+async fn replay_scenarios(
+  dir : String,
+  m : @project.Manifest,
+  label : String,
+  written~ : Bool = false,
+) -> Array[@project.Replayed] {
+  let out = at(dir, "\{@project.check_dir}/replay-\{label}.json")
+  let log = at(dir, "\{@project.check_dir}/logs/replay-\{label}.log")
+  @fs.remove(out, allow_missing=true)
+  let argv = @project.host(dir, m, "replay", extra=["--out", out])
+  let (seconds, code) = step(argv, log)
+  if code != 0 {
+    let said = existing(log).unwrap_or("")
+    let (when, fix) = if written {
+      (
+        "the upgrade is written, but its scenarios no longer replay",
+        "run `\{@core.binary} upgrade \{dir} --rollback` to undo it, or correct what the log names",
+      )
+    } else {
+      (
+        "the scenarios do not replay before the upgrade, so it wrote nothing", "correct what the log names, or upgrade without `--replay`",
+      )
+    }
+    raise Stop(
+      @core.Answer::refuse(
+        BuildFailed,
+        "\{when}: `\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
+        fix,
+      ),
+    )
+  }
+  read(out, "the replay", @project.read_replay)
+}
+
+///|
+/// `measure`: the ADR 0002 budget timed on the project's scenes by the host
+/// it carries, `samples` of each warm measure; over budget when one is
+/// not met.
+async fn measure(dir : String, samples : Int32) -> @core.Answer {
+  let seen = see(dir)
+  let out = at(dir, "\{@project.check_dir}/measure.json")
+  let log = at(dir, "\{@project.check_dir}/logs/measure.log")
+  @fs.remove(out, allow_missing=true)
+  let argv = @project.host(dir, seen.manifest, "measure", extra=[
+    "--samples",
+    samples.to_string(),
+    "--out",
+    out,
+  ])
+  let (seconds, code) = step(argv, log)
+  if code != 0 {
+    raise Stop(failed(dir, argv, code, seconds, log))
+  }
+  read(out, "the measurement", json => {
+    guard json is Object(o) && o.get("over") is Some(Array(over)) else {
+      raise @input.InputError::BadInput(
+        "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
+      )
+    }
+    @core.Answer::measured(
+      json,
+      over.filter_map(line => if line is String(s) { Some(s) } else { None }),
+    )
+  })
 }
 
 ///|
@@ -410,10 +503,11 @@ async fn version(
   bump~ : @project.Bump?,
   to~ : String?,
   dry_run~ : Bool,
+  replay~ : Bool,
 ) -> @core.Answer {
   let now = see(dir).manifest
   match now.next(bump~, to~) {
-    Ok(next) => apply(dir, dry_run~, resolved=[], manifest=next)
+    Ok(next) => apply(dir, dry_run~, resolved=[], replay~, manifest=next)
     Err(problem) => raise Stop(@core.Answer::bad_project([problem]))
   }
 }

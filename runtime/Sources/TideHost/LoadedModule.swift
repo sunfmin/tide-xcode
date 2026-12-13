@@ -14,8 +14,12 @@ public final class LoadedModule {
     private let draw: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     private let release: @convention(c) (UnsafeMutablePointer<CChar>) -> Void
 
-    /// Loads the library at `path` through a copy at `copy`.
+    /// Loads the library at `path` through a copy at `copy`. Its resource
+    /// bundles stay where it was built: SwiftPM's `Bundle.module` finds
+    /// them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the copy's
+    /// directory nor the host's holds them.
     public init(_ path: URL, copy: URL) throws {
+        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.copyItem(at: path, to: copy)
         guard let handle = dlopen(copy.path, RTLD_NOW | RTLD_LOCAL) else {

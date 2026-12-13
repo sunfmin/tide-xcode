@@ -28,3 +28,4 @@
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
+- A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.

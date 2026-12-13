@@ -361,3 +361,96 @@ test "the listing is held to App Store Connect's limits, keywords counted in byt
   assert_true(team.iter().any(p => p.contains("no Team ID")))
   assert_true({ ..m, team: Some("ABCDE12345"), }.problems().is_empty())
 }
+
+///|
+/// A replay record of the scenarios `scenarios`, as `tide-host replay`
+/// writes it.
+fn replay_of(scenarios : Array[Json]) -> Array[@project.Replayed] raise {
+  @project.read_replay({
+    "prototype": "Todo",
+    "revision": "abc",
+    "scenarios": Json::array(scenarios),
+  })
+}
+
+///|
+/// One scenario of a replay record: `rows` its rows' ids, `draft` the
+/// state's draft.
+fn scenario(id : String, rows~ : Array[String], draft~ : String = "") -> Json {
+  {
+    "id": Json::string(id),
+    "title": "A title",
+    "screen": "list",
+    "ends": "list",
+    "expect": [{ "screen": { "_0": "list" } }],
+    "failures": [],
+    "run": { "state": { "draft": Json::string(draft) }, "world": { "now": 0 } },
+    "elements": Json::array(
+      rows.map(r => {
+        "id": Json::string(r),
+        "role": "row",
+        "label": Json::string(r),
+      }),
+    ),
+  }
+}
+
+///|
+test "a replay compared with itself changes nothing; each difference in a scenario's semantics is named" {
+  let before = replay_of([
+    scenario("list", rows=["a", "b"]),
+    scenario("gone", rows=[]),
+  ])
+  assert_eq(@project.compare_replays(before, before), [])
+  let after = replay_of([
+    scenario("list", rows=["a", "c"], draft="x"),
+    scenario("new", rows=[]),
+  ])
+  let changed = @project.compare_replays(before, after)
+  assert_eq(changed.map(c => c.scenario), ["list", "new", "gone"])
+  assert_eq(changed[0].what, [
+    "reaches state.draft: \"\" → \"x\"", "element `b` (row) is no longer shown",
+    "element `c` (row \"c\") is shown",
+  ])
+  assert_eq(changed[1].what, ["is declared: no replay before had it"])
+  assert_eq(changed[2].what, ["is no longer declared"])
+}
+
+///|
+test "a title is no semantics; an order, a screen and a new failure are" {
+  let before = replay_of([scenario("list", rows=["a", "b"])])
+  guard scenario("list", rows=["b", "a"]) is Object(o) else {
+    fail("no object")
+  }
+  o["title"] = "Another title"
+  o["ends"] = "detail"
+  o["failures"] = ["row items are [b, a], not [a, b]"]
+  let changed = @project.compare_replays(before, replay_of([Json::object(o)]))
+  assert_eq(changed.map(c => c.what), [
+    [
+      "ends on `detail`, was `list`", "fails: row items are [b, a], not [a, b]",
+      "the elements are shown in another order: b, a",
+    ],
+  ])
+  guard scenario("list", rows=[]) is Object(o) else { fail("no object") }
+  o["title"] = "Another title"
+  assert_eq(
+    @project.compare_replays(
+      replay_of([scenario("list", rows=[])]),
+      replay_of([Json::object(o)]),
+    ),
+    [],
+  )
+}
+
+///|
+test "a replay record with a field the host does not write is refused" {
+  let bad : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "scenarios": [],
+    "extra": 1,
+  }
+  let read = Ok(@project.read_replay(bad)) catch { e => Err(e) }
+  assert_true(read is Err(@input.UnknownField(_)))
+}

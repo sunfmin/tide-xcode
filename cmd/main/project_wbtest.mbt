@@ -469,3 +469,116 @@ async test "no request can reach App Store Connect: no package imports a network
   assert_eq(found, [])
   assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
 }
+
+///|
+/// A new macOS-only project `Mac` under a fresh directory: its directory.
+async fn mac(exe : String) -> String {
+  let dir = "\{scratch()}/Mac"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
+    "macos",
+  ])
+  guard code == 0 else { fail("new exited \{code}: \{out.stringify()}") }
+  dir
+}
+
+///|
+/// The file `path` of the project at `dir` written as `text`, its ledger
+/// recording it as tide-xcode's own: what an older template wrote.
+async fn as_written(dir : String, path : String, text : String) -> Unit {
+  @fs.write_text("\{dir}/\{path}", text, create_mode=CreateOrTruncate)
+  let ledger = "\{dir}/.tide/ledger.json"
+  guard @json.parse(@fs.read_text(ledger)) is Object(o) &&
+    o.get("files") is Some(Object(files)) else {
+    fail("no ledger")
+  }
+  files[path] = Json::string(@project.digest(text))
+  @fs.write_text(
+    ledger,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back" {
+  let exe = binary()
+  let dir = mac(exe)
+  let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
+  assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
+  assert_eq(field(field(out, "replay"), "changed"), [])
+  assert_eq(field(field(out, "replay"), "scenarios"), 9)
+  // An older template added another item in `add-item`: this build's
+  // template changes what that scenario reaches.
+  let path = "Sources/MacApp/Scenarios.swift"
+  let current = @fs.read_text("\{dir}/\{path}")
+  let older = current.replace(
+    old="Write the release notes",
+    new="Write the notes",
+  )
+  as_written(dir, path, older)
+  let (code, out) = tide(exe, ["upgrade", dir, "--replay"])
+  assert_eq((code, field(out, "status")), (20, "changed"), msg=out.stringify())
+  guard field(field(out, "replay"), "changed") is Array([changed]) else {
+    fail("not one scenario changed: \{out.stringify()}")
+  }
+  assert_eq(field(changed, "scenario"), "add-item")
+  let what = field(changed, "what").stringify()
+  assert_true(what.contains("Write the release notes"), msg=what)
+  assert_true(what.contains("element `item-1`"), msg=what)
+  assert_eq(@fs.read_text("\{dir}/\{path}"), current)
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq((code, field(out, "restored")), (0, [path]), msg=out.stringify())
+  assert_eq(@fs.read_text("\{dir}/\{path}"), older)
+  // A project whose scenarios do not build is refused before anything is
+  // written.
+  let model = "\{dir}/Sources/MacApp/Model.swift"
+  let broken = @fs.read_text(model) + "\nlet broken: Int = \"not a number\"\n"
+  @fs.write_text(model, broken, create_mode=CreateOrTruncate)
+  redeclare(dir, "build", 9)
+  let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
+  let (code, out) = tide(exe, ["upgrade", dir, "--replay"])
+  assert_eq((code, code_of(out)), (17, "build_failed"), msg=out.stringify())
+  guard field(out, "error") is String(error) else { fail("no error") }
+  assert_true(error.contains("it wrote nothing"), msg=error)
+  assert_true(error.contains("Model.swift"), msg=error)
+  assert_eq(@fs.read_text("\{dir}/.tide/ledger.json"), ledger)
+  let (code, _) = tide(exe, ["upgrade", dir, "--replay", "--dry-run"])
+  assert_eq(code, 2)
+}
+
+///|
+async test "measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget" {
+  let exe = binary()
+  let dir = mac(exe)
+  let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
+  assert_true(code == 0 || code == 20, msg=out.stringify())
+  let report = field(out, "report")
+  assert_eq(field(field(report, "switchScreen"), "count"), 3)
+  assert_eq(field(field(report, "switchState"), "failures"), 0)
+  assert_eq(field(field(report, "budget"), "switch_screen"), 100)
+  guard field(field(report, "editToVisible"), "samples") is Array(edits) else {
+    fail("no edits: \{out.stringify()}")
+  }
+  assert_eq(edits.length(), 3, msg=out.stringify())
+  // The detail screen sleeps 250 ms each time it is drawn.
+  let screens = "\{dir}/Sources/MacApp/Screens.swift"
+  @fs.write_text(
+    screens,
+    @fs.read_text(screens).replace(
+      old="        Form {\n",
+      new="        let _ = usleep(250_000)\n        Form {\n",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
+  assert_eq((code, field(out, "status")), (20, "over_budget"))
+  guard field(out, "over") is Array(over) else { fail("no over") }
+  assert_true(
+    over.iter().any(o => o.stringify().contains("switch_screen")),
+    msg=out.stringify(),
+  )
+  assert_eq(field(field(field(out, "report"), "met"), "switch_screen"), false)
+  let (code, out) = tide(exe, ["measure", dir, "--samples", "0"])
+  assert_eq((code, code_of(out)), (2, "usage"))
+}

@@ -58,10 +58,11 @@ async fn answer(request : @core.Request) -> @core.Answer {
     }
     New(dir~, options~) => create(dir, options)
     Inspect(dir~) => inspect(dir)
-    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
-      apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved))
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
+      apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved), replay~)
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~) => check(dir)
+    Measure(dir~, samples~) => measure(dir, samples)
     Release(verb=Readiness, dir~) => {
       let (_, signing, gaps) = ready(dir)
       @core.Answer::ready(signing, gaps)
@@ -69,7 +70,8 @@ async fn answer(request : @core.Request) -> @core.Answer {
     Release(verb=Rehearse, dir~) => rehearse(dir)
     Release(verb=Submit, ..) => owner_only("submit")
     Release(verb=Publish, ..) => owner_only("publish")
-    Version(dir~, bump~, to~, dry_run~) => version(dir, bump~, to~, dry_run~)
+    Version(dir~, bump~, to~, dry_run~, replay~) =>
+      version(dir, bump~, to~, dry_run~, replay~)
     Review(Ask(change)) => Asked(review_request(change).0)
     Review(Run(request~)) => Recorded(run_reviewer(request))
     Review(Check(change, record~, explanations~)) => {

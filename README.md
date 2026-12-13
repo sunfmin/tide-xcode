@@ -20,10 +20,11 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The recorded independent review](docs/adr/0008-review-workflow.md)
 - [The generated project](docs/adr/0009-generated-project.md)
 - [Delivery](docs/adr/0010-delivery.md)
+- [Replay and the budget on the generated app](docs/adr/0011-replay-and-budget.md)
 
 ## Native host
 
-The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.
+The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics. A generated project carries the same host; `tide-xcode measure` and `upgrade --replay` run it. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.
 
 ## App template
 
