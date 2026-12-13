@@ -234,3 +234,15 @@ test "sample_content: developer text trips it; what a person would write does no
   })
   assert_eq(finds("sample_content", [row]), ["sample_content:S/s#row"])
 }
+
+///|
+test "a stock control's part, sized by the system and no action of the app's, trips no taste rule" {
+  let page = el("button", "button", [130, 167, 11, 330], fields={
+    "label": "scroll bar",
+    "part": true,
+  })
+  assert_eq(finds("mac_sizing", [page], platform="macOS"), [])
+  // Nor is it an action of the app's, in the content or out of it.
+  assert_eq(finds("mac_toolbar", [page], platform="macOS"), [])
+  assert_eq(finds("primary_action", [page], platform="macOS"), [])
+}

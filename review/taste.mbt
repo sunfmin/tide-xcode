@@ -252,7 +252,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
   }
   // The primary action.
-  let buttons = shown.filter(e => e.role == "button")
+  // The app's buttons: a stock control's part (a stepper's arrow) is no
+  // action of the app's.
+  let buttons = shown.filter(e => e.role == "button" && !e.part)
   let prominent = buttons.filter(e => e.prominent)
   if !buttons.is_empty() && prominent.is_empty() {
     add(
@@ -303,7 +305,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       )
     }
     for e in shown {
-      if interactive_role(e.role) && e.height.unwrap_or(0.0) >= ios_target {
+      if interactive_role(e.role) &&
+        !e.part &&
+        e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,
           c.at(e.id),

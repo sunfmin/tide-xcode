@@ -781,6 +781,34 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
 }
 
 ///|
+test "a stock control's part, a stepper's arrow or a scroller's, is named by its control and sized by the system" {
+  // A Mac stepper's arrow, 13 by 10 pt, named as its stepper is.
+  let arrow : Map[String, Json] = {
+    "id": "button",
+    "role": "button",
+    "label": "Servings: 4",
+    "frame": [221, 200, 13, 10],
+    "part": true,
+  }
+  let toolbar : Map[String, Json] = {
+    "id": "toolbar",
+    "role": "toolbar",
+    "frame": [0, 0, 390, 52],
+  }
+  let rules = (platform : String) => {
+    found([capture("S", "s", [toolbar, arrow], platform~, host=platform)]).filter(f => {
+        !f.0.has_prefix("coverage")
+      },
+    )
+  }
+  assert_eq(rules("macOS"), [])
+  assert_eq(rules("iOS"), [])
+  // Its control unnamed, the part is too: the app's to name.
+  arrow.remove("label")
+  assert_eq(rules("macOS"), [("label:S/s#button", "error")])
+}
+
+///|
 test "a platform whose host failed is not covered: the evidence keeps the other platforms' captures, names the failed one with its cause, and the check is blocked" {
   let cause = "the iOS host captured nothing: `tide-host captures …` exited 1 after 136.3s: error: no window; its log is /p/.build/tide/check/logs/evidence-iOS.log"
   let failed : Array[@review.Failed] = [

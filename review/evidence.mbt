@@ -46,6 +46,10 @@ pub struct Element {
   prominent : Bool
   /// Read as a heading (the accessibility header trait).
   heading : Bool
+  /// A part the system draws of a stock control (a stepper's arrow, a
+  /// scroller's), named as its control is: sized by the system, never by
+  /// the app.
+  part : Bool
 }
 
 ///|
@@ -174,6 +178,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground",
     "background", "frame", "truncated", "hidden", "enabled", "prominent", "heading",
+    "part",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -209,6 +214,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     enabled: o.flag("enabled", true),
     prominent: o.flag("prominent", false),
     heading: o.flag("heading", false),
+    part: o.flag("part", false),
   }
 }
 
@@ -347,6 +353,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "enabled": Json::boolean(self.enabled),
     "prominent": Json::boolean(self.prominent),
     "heading": Json::boolean(self.heading),
+    "part": Json::boolean(self.part),
   }
 }
 
@@ -386,12 +393,15 @@ pub(all) struct DrawnElement {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  /// A stock control's part, as `Element.part`.
+  part : Bool
   background : String?
 }
 
 ///|
 /// The element as the evidence writes it; what the host left out is left
-/// out, and `localized` but when it is `false`.
+/// out, `localized` but when it is `false`, and `part` but when it is
+/// `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -413,6 +423,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if !self.localized {
     o["localized"] = Json::boolean(false)
+  }
+  if self.part {
+    o["part"] = Json::boolean(true)
   }
   Json::object(o)
 }

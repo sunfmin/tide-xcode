@@ -25,6 +25,10 @@ public struct Element: Codable, Equatable {
     /// Read as a heading: the accessibility header trait, or the title the
     /// system's bar draws.
     public var heading: Bool
+    /// A part the system draws of a stock control (a stepper's arrow, a
+    /// scroller's), named as its control is: sized by the system, never by
+    /// the app.
+    public var part: Bool
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in.
     public var background: String?
@@ -41,6 +45,8 @@ struct Found {
     var frame: CGRect
     var enabled = true
     var heading = false
+    /// A stock control's part, as `Element.part`.
+    var part = false
 }
 
 enum Evidence {
@@ -84,7 +90,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text,
                 frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
-                enabled: item.enabled, prominent: prominent, heading: item.heading, background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, part: item.part, background: background
             )
         }
     }

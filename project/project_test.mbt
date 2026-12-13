@@ -935,6 +935,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: false,
+        part: false,
         background: None,
       },
       {
@@ -946,6 +947,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: true,
+        part: false,
         background: None,
       },
       {
@@ -957,6 +959,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: false,
         prominent: true,
         heading: false,
+        part: false,
         background: None,
       },
       {
@@ -968,6 +971,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: false,
+        part: false,
         background: Some("#F2F2F7"),
       },
     ]),
