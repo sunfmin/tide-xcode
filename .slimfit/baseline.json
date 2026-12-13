@@ -155,6 +155,15 @@
       "function": "$s8TasksApp0A0O7previewyQrSSFZ",
       "hash": "7e0eeb4443c02d13",
       "reason": "what Xcode's #Preview draws: an opaque view, run by Xcode's canvas; a fast test could only call it"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
+      "start": 179,
+      "end": 181,
+      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
+      "hash": "b12dd45fd9990272",
+      "reason": "the prototype's root view, an opaque SwiftUI view that the host draws (HostTests assert its captures); a fast test could only call it"
     }
   ],
   "measured": {
