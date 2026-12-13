@@ -474,13 +474,15 @@ pub(all) enum Answer {
   )
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
-  /// not hold, those a host did not draw with why, and each host run.
+  /// not hold, those a host did not draw with why, the platforms whose host
+  /// drew nothing with why, and each host run.
   Captured(
     evidence~ : String,
     revision~ : String,
     captures~ : Int32,
     failing~ : FixedArray[String],
     uncovered~ : FixedArray[@review.Uncovered],
+    failed~ : FixedArray[@review.Failed],
     steps~ : FixedArray[Ran],
   )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`

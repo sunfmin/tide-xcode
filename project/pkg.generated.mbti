@@ -9,6 +9,7 @@ import {
   "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
+  "tide-xcode/review",
   "tide-xcode/tokens",
 }
 
@@ -35,7 +36,7 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
-pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings) -> @json.Json raise @input.InputError
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed]) -> @json.Json raise @input.InputError
 
 pub let evidence_dir : String
 
