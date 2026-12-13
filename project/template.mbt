@@ -216,8 +216,16 @@ let template_files : Array[(String, String)] = [
       #|                           rect: CGRect(x: 0, y: 380 + 56 * position, width: 390, height: 56))
       #|        }
       #|
+      #|        /// The scroll container, and the messages it holds, placed at its
+      #|        /// offset 0.
+      #|        static let feed = Control(id: "feed", role: "list", label: Label(en: "Messages", zh: "消息"), rect: CGRect(x: 0, y: 560, width: 390, height: 168))
+      #|        static let messages = (1...5).map { n in
+      #|            Control(id: "message:\(n)", role: "row", label: Label(en: "Message \(n)", zh: "消息 \(n)"),
+      #|                    rect: CGRect(x: 0, y: 560 + 56 * (n - 1), width: 390, height: 56))
+      #|        }
+      #|
       #|        static func all(_ state: State) -> [Control] {
-      #|            [name, secret, submit, status, archived] + state.rows.enumerated().map { row($1, at: $0) } + twins
+      #|            [name, secret, submit, status, archived] + state.rows.enumerated().map { row($1, at: $0) } + twins + [feed] + messages
       #|        }
       #|    }
       #|}
@@ -234,8 +242,16 @@ let template_files : Array[(String, String)] = [
       #|            Color.clear
       #|            field(Control.name, text: state.name) { send(.name($0)) }
       #|            field(Control.secret, text: state.secret, secure: true) { send(.secret($0)) }
-      #|            Button { send(.submit) } label: { Text(Control.submit.label(locale)).frame(maxWidth: .infinity) }
-      #|                .buttonStyle(.borderedProminent)
+      #|            // Drawn by its own label, so the control is the profile's rect,
+      #|            // not the platform button's height.
+      #|            Button { send(.submit) } label: {
+      #|                Text(Control.submit.label(locale))
+      #|                    .foregroundStyle(.white)
+      #|                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+      #|                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor))
+      #|                    .contentShape(Rectangle())
+      #|            }
+      #|                .buttonStyle(.plain)
       #|                .accessibilityAddTraits(state.signedIn != nil ? .isSelected : [])
       #|                .place(Control.submit)
       #|            Text(status)
@@ -266,10 +282,42 @@ let template_files : Array[(String, String)] = [
       #|                Button(Control.twins[index].label(locale), role: .destructive) { send(.delete(index)) }
       #|                    .place(Control.twins[index])
       #|            }
+      #|            feed
       #|        }
       #|        // The profile places controls from the scene's top: the window's
       #|        // title bar takes none of it.
       #|        .ignoresSafeArea()
+      #|    }
+      #|
+      #|    /// The messages in a scroll container of their own, placed by layout:
+      #|    /// a scroll view's frame is where it is laid out, not where it is drawn.
+      #|    private var feed: some View {
+      #|        let feed = Control.feed
+      #|        return ScrollView(.vertical) {
+      #|            VStack(spacing: 0) {
+      #|                ForEach(Control.messages, id: \.id) { message in
+      #|                    let selected = state.selected.contains(message.id)
+      #|                    Button { send(.toggle(message.id)) } label: {
+      #|                        Text(message.label(locale))
+      #|                            .padding(.horizontal, 16)
+      #|                            .frame(width: message.rect.width, height: message.rect.height, alignment: .leading)
+      #|                            .contentShape(Rectangle())
+      #|                            .background(selected ? Color.accentColor.opacity(0.25) : Color.clear)
+      #|                    }
+      #|                    .buttonStyle(.plain)
+      #|                    .accessibilityAddTraits(selected ? .isSelected : [])
+      #|                    .frame(width: message.rect.width, height: message.rect.height)
+      #|                    .semantic(message.id)
+      #|                }
+      #|            }
+      #|        }
+      #|        .scrollIndicators(.never)
+      #|        .frame(width: feed.rect.width, height: feed.rect.height)
+      #|        .accessibilityElement(children: .contain)
+      #|        .accessibilityLabel(feed.label(locale))
+      #|        .semantic(feed.id)
+      #|        .padding(.leading, feed.rect.minX)
+      #|        .padding(.top, feed.rect.minY)
       #|    }
       #|
       #|    private var status: String {
@@ -551,16 +599,39 @@ let template_files : Array[(String, String)] = [
       #|        return FieldEditor(editor)
       #|    }
       #|
-      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`;
-      #|    /// false when none is there.
+      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`,
+      #|    /// held to its content; false when none is there.
       #|    func scroll(x: Double, y: Double, dx: Double, dy: Double) -> Bool {
       #|        guard let root = window.contentView else { return false }
       #|        let point = NSPoint(x: x, y: root.bounds.height - y)
       #|        guard let scroll = root.hitTest(point)?.enclosingScrollView else { return false }
       #|        let clip = scroll.contentView
-      #|        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
+      #|        let most = NSPoint(x: max(0, (scroll.documentView?.frame.width ?? 0) - clip.bounds.width),
+      #|                           y: max(0, (scroll.documentView?.frame.height ?? 0) - clip.bounds.height))
+      #|        let to = NSPoint(x: min(max(clip.bounds.origin.x + dx, 0), most.x),
+      #|                         y: min(max(clip.bounds.origin.y + (clip.isFlipped ? dy : -dy), 0), most.y))
+      #|        clip.scroll(to: to)
       #|        scroll.reflectScrolledClipView(clip)
       #|        return true
+      #|    }
+      #|
+      #|    /// Every scroll view of the window: its content and the part shown.
+      #|    func scrollAreas() -> [ScrollArea] {
+      #|        guard let root = window.contentView else { return [] }
+      #|        func all(_ view: NSView) -> [NSScrollView] {
+      #|            ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+      #|        }
+      #|        // Window points, from the bottom left, made the scene's as `readings`
+      #|        // makes an element's screen frame.
+      #|        let scene = window.frame
+      #|        func inScene(_ view: NSView, _ rect: NSRect) -> CGRect {
+      #|            let frame = window.convertToScreen(view.convert(rect, to: nil))
+      #|            return CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+      #|        }
+      #|        return all(root).compactMap { scroll in
+      #|            guard let content = scroll.documentView else { return nil }
+      #|            return ScrollArea(content: inScene(content, content.bounds), shown: inScene(scroll.contentView, scroll.contentView.bounds))
+      #|        }
       #|    }
       #|
       #|    /// The editable AppKit field drawn where `frame` (screen points) is.
@@ -573,6 +644,20 @@ let template_files : Array[(String, String)] = [
       #|            let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
       #|            return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
       #|        }
+      #|    }
+      #|}
+      #|
+      #|extension HostRuntime {
+      #|    /// The Mac the macOS host runs on: macOS, of the Mac idiom, drawing
+      #|    /// every text size as Large (macOS has no Dynamic Type).
+      #|    @MainActor static func measure() -> HostRuntime {
+      #|        let os = ProcessInfo.processInfo.operatingSystemVersion
+      #|        let screen = NSScreen.main
+      #|        return HostRuntime(
+      #|            pid: getpid(), system: "macOS \(os.majorVersion).\(os.minorVersion)", model: Sysctl.string("hw.model"),
+      #|            iOSAppOnMac: false, idiom: "mac", screenScale: Double(screen?.backingScaleFactor ?? 0),
+      #|            screenWidth: Double(screen?.frame.width ?? 0), screenHeight: Double(screen?.frame.height ?? 0), textScales: false
+      #|        )
       #|    }
       #|}
       #|
@@ -962,6 +1047,11 @@ let template_files : Array[(String, String)] = [
       #|            reply.catalogs = catalogs.map(SceneHost.shown)
       #|            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
       #|            reply.revision = revision
+      #|            reply.runtime = .current
+      #|            reply.approximations = Dictionary(
+      #|                catalogs.flatMap { SceneHost.shown($0).variants }.map { ($0.id, Canvas.approximations(of: $0)) },
+      #|                uniquingKeysWith: { first, _ in first }
+      #|            )
       #|            return reply
       #|        case .reload:
       #|            #if os(macOS)
@@ -1020,11 +1110,12 @@ let template_files : Array[(String, String)] = [
       #|        case .controls:
       #|            var reply = HostReply(session: session.summary)
       #|            reply.controls = session.controls()
+      #|            reply.bounds = session.bounds
       #|            return reply
       #|        case .shot:
       #|            let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
       #|            var reply = HostReply(session: session.summary)
-      #|            reply.png = try session.png(rect).png.base64EncodedString()
+      #|            reply.png = try session.png(rect, scale: command.scale ?? 2).png.base64EncodedString()
       #|            return reply
       #|        case .press, .type, .clear, .wheel:
       #|            return try input(command, session, module)
@@ -1058,6 +1149,7 @@ let template_files : Array[(String, String)] = [
       #|        let after = session.controls()
       #|        var reply = HostReply(session: session.summary)
       #|        reply.controls = after
+      #|        reply.bounds = session.bounds
       #|        // A field typed into changed, whether or not its text may be shown.
       #|        let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
       #|        reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()
@@ -2426,7 +2518,7 @@ let template_files : Array[(String, String)] = [
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
       #|            platform: variant.platform, host: Session.host.rawValue,
       #|            presentation: presentation, revision: revision, semantics: semantics,
-      #|            approximations: Canvas.approximations(of: variant)
+      #|            approximations: Canvas.approximations(of: variant), runtime: .current
       #|        )
       #|        return (capture, png)
       #|    }
@@ -2439,6 +2531,11 @@ let template_files : Array[(String, String)] = [
       #|
       #|    func close() { canvas.close() }
       #|
+      #|    /// The scene's bounds in points: what a frame of it covers.
+      #|    var bounds: Rect {
+      #|        Rect(x: 0, y: 0, width: Int(canvas.size.width.rounded()), height: Int(canvas.size.height.rounded()))
+      #|    }
+      #|
       #|    /// What a client sees of the session.
       #|    public var summary: SessionSummary {
       #|        SessionSummary(id: id, prototype: prototype, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
@@ -2448,6 +2545,20 @@ let template_files : Array[(String, String)] = [
       #|        if let error = reply.error { throw HostError.refused(error) }
       #|        guard let run = reply.run, let screen = reply.screen else { throw HostError.refused("the library answered no run") }
       #|        return (run, screen, reply.semantics ?? [])
+      #|    }
+      #|}
+      #|
+      #|/// A scroll container of a canvas, in the scene's points: the frame of all
+      #|/// its content, and the part of it shown.
+      #|struct ScrollArea {
+      #|    var content: CGRect
+      #|    var shown: CGRect
+      #|}
+      #|
+      #|extension CGRect {
+      #|    /// Whether `other` is this rect, to within half a point.
+      #|    func same(_ other: CGRect) -> Bool {
+      #|        abs(minX - other.minX) < 0.5 && abs(minY - other.minY) < 0.5 && abs(width - other.width) < 0.5 && abs(height - other.height) < 0.5
       #|    }
       #|}
       #|
@@ -2481,17 +2592,22 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// Each drawn control with the element it was read from: a control
-      #|    /// whose frame misses the scene is `offscreen`, and a secure field's
-      #|    /// value is never answered.
+      #|    /// that shows nothing of itself, its frame missing the scene or, inside
+      #|    /// a scroll container, the part of the container shown, is `offscreen`;
+      #|    /// one drawn where a scroll container's shown part is is `scrollable`.
+      #|    /// A secure field's value is never answered.
       #|    func located() -> [(control: Control, element: NSObject)] {
       #|        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
       #|        let scene = CGRect(origin: .zero, size: canvas.size)
+      #|        let areas = canvas.scrollAreas()
       #|        return canvas.readings().compactMap { read in
       #|            guard let role = declared[read.id] else { return nil }
-      #|            let traits = [
+      #|            let scrollable: Bool = read.frame.map { frame in areas.contains { $0.shown.same(frame) } } ?? false
+      #|            let hidden: Bool = read.frame.map { !Session.shows($0, scene: scene, areas: areas) } ?? true
+      #|            let traits: [String] = [
       #|                (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
       #|                (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
-      #|                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+      #|                (scrollable, "scrollable"), (hidden, "offscreen"),
       #|            ].filter(\.0).map(\.1)
       #|            let rect = read.frame.map {
       #|                Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
@@ -2502,6 +2618,16 @@ let template_files : Array[(String, String)] = [
       #|            )
       #|            return (control, read.element)
       #|        }
+      #|    }
+      #|
+      #|    /// Whether a control drawn at `frame` shows some of itself: within the
+      #|    /// scene and the shown part of every scroll container whose content
+      #|    /// holds it.
+      #|    static func shows(_ frame: CGRect, scene: CGRect, areas: [ScrollArea]) -> Bool {
+      #|        let centre = CGPoint(x: frame.midX, y: frame.midY)
+      #|        let shown = areas.filter { $0.content.contains(centre) }.reduce(scene) { $0.intersection($1.shown) }
+      #|        let seen = frame.intersection(shown)
+      #|        return !seen.isNull && seen.width > 0 && seen.height > 0
       #|    }
       #|
       #|    /// The declared items no element of the window carries.
@@ -3120,6 +3246,17 @@ let template_files : Array[(String, String)] = [
       #|        return true
       #|    }
       #|
+      #|    /// Every scroll view of the window: its content and the part shown.
+      #|    func scrollAreas() -> [ScrollArea] {
+      #|        func all(_ view: UIView) -> [UIScrollView] {
+      #|            ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+      #|        }
+      #|        return all(window).map { scroll in
+      #|            ScrollArea(content: scroll.convert(CGRect(origin: .zero, size: scroll.contentSize), to: window),
+      #|                       shown: scroll.convert(scroll.bounds, to: window))
+      #|        }
+      #|    }
+      #|
       #|    /// The text input `element` is, or the one drawn where it is.
       #|    private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
       #|        (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
@@ -3191,6 +3328,28 @@ let template_files : Array[(String, String)] = [
       #|            children += view.subviews.filter { !listed.contains(ObjectIdentifier($0)) && !$0.isHidden }
       #|        }
       #|        return children
+      #|    }
+      #|}
+      #|
+      #|extension HostRuntime {
+      #|    /// The device, or the Mac, the iOS host's app runs on, read from UIKit
+      #|    /// once its window scene is set.
+      #|    @MainActor static func measure() -> HostRuntime {
+      #|        let device = UIDevice.current
+      #|        let screen = Canvas.scene?.screen
+      #|        let idiom: String
+      #|        switch device.userInterfaceIdiom {
+      #|        case .phone: idiom = "phone"
+      #|        case .pad: idiom = "pad"
+      #|        case .mac: idiom = "mac"
+      #|        default: idiom = "\(device.userInterfaceIdiom.rawValue)"
+      #|        }
+      #|        return HostRuntime(
+      #|            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: Sysctl.string("hw.machine"),
+      #|            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom,
+      #|            screenScale: Double(screen?.scale ?? 0), screenWidth: Double(screen?.bounds.width ?? 0), screenHeight: Double(screen?.bounds.height ?? 0),
+      #|            textScales: Canvas.textScales
+      #|        )
       #|    }
       #|}
       #|
@@ -3328,7 +3487,7 @@ let template_files : Array[(String, String)] = [
       #|    /// which the catalog need not declare. The whole window is its size,
       #|    /// as a device's screen holds its bars, and its captures are opaque.
       #|    public var store: Variant?
-      #|    /// With `capture`: pixels a point; 2 when not given.
+      #|    /// With `capture` and `shot`: pixels a point; 2 when not given.
       #|    public var scale: Int?
       #|
       #|    public init(
@@ -3369,6 +3528,10 @@ let template_files : Array[(String, String)] = [
       #|    public var revision: String?
       #|    /// The session's controls after the command.
       #|    public var controls: [Control]?
+      #|    /// With `controls`: the scene's bounds in points, which their rects are
+      #|    /// in and a frame's pixels cover at its scale: the macOS host's window
+      #|    /// with its title bar.
+      #|    public var bounds: Rect?
       #|    /// The semantic IDs whose label, value or traits the input changed, or
       #|    /// that it showed or hid: its observable outcome.
       #|    public var changed: [String]?
@@ -3378,9 +3541,14 @@ let template_files : Array[(String, String)] = [
       #|    /// `catalog`'s answer: the loaded prototype's variants this host does
       #|    /// not draw, each with why. The catalogs answered leave them out.
       #|    public var uncovered: [Uncovered]?
-      #|    /// `catalog`'s answer on the iOS host: the runtime its app reported at
-      #|    /// launch, on this Mac or a device.
+      #|    /// `catalog`'s answer: the runtime the host draws on, the macOS host's
+      #|    /// own or the one the iOS host's app reported at launch, on this Mac or
+      #|    /// a device.
       #|    public var runtime: HostRuntime?
+      #|    /// `catalog`'s answer: what a frame of each variant the host draws does
+      #|    /// not show as its platform would, by variant id: the limitations of a
+      #|    /// Moonlight observation.
+      #|    public var approximations: [String: [String]]?
       #|    /// `shot`'s PNG, base64.
       #|    public var png: String?
       #|    /// Milliseconds from reading the command to the frame drawn or the file
@@ -3469,6 +3637,11 @@ let template_files : Array[(String, String)] = [
       #|    public var semantics: [SemanticItem]
       #|    /// What the frame does not show as the platform would.
       #|    public var approximations: [String]
+      #|    /// The runtime that drew it, as the host measured it at launch: an
+      #|    /// iPhone or iPad capture is evidence only from a device of that
+      #|    /// family, never from an iOS app on a Mac (ADR 0017). None in a capture
+      #|    /// recorded before captures carried it.
+      #|    public var runtime: HostRuntime?
       #|}
       #|
       #|/// One control of a session's frame, as its production views draw it: read
@@ -3617,6 +3790,18 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
+      #|/// A system value `sysctlbyname` reads, as a string: `hw.model`,
+      #|/// `hw.machine`.
+      #|enum Sysctl {
+      #|    static func string(_ name: String) -> String {
+      #|        var size = 0
+      #|        sysctlbyname(name, nil, &size, nil, 0)
+      #|        var value = [CChar](repeating: 0, count: size)
+      #|        sysctlbyname(name, &value, &size, nil, 0)
+      #|        return String(cString: value)
+      #|    }
+      #|}
+      #|
       #|/// The runtime a host's sessions are drawn by, as the iOS host's app reads
       #|/// it on launch: the first line it writes.
       #|public struct HostRuntime: Codable, Equatable {
@@ -3637,6 +3822,11 @@ let template_files : Array[(String, String)] = [
       #|    /// Whether text is drawn larger at a larger text size (Dynamic Type),
       #|    /// as measured at launch: false for an iOS app on the Mac.
       #|    public var textScales: Bool
+      #|
+      #|    /// This process's runtime, measured once: the Mac the macOS host runs
+      #|    /// on, or the device or Mac the iOS host's app runs on (`measure`, in
+      #|    /// each toolkit's canvas).
+      #|    @MainActor public static let current = HostRuntime.measure()
       #|
       #|    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
       #|        self.pid = pid
@@ -8371,7 +8561,7 @@ let template_files : Array[(String, String)] = [
       #|            let host = try hosting()
       #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
       #|            var ready = HostReply(catalog: host.catalog)
-      #|            ready.runtime = (host as? IOSHost)?.runtime
+      #|            ready.runtime = (host as? IOSHost)?.runtime ?? .current
       #|            CommandLoop.emit(ready)
       #|            CommandLoop.start { host.handle($0) }
       #|            RunLoop.main.run()
@@ -8469,13 +8659,7 @@ let template_files : Array[(String, String)] = [
       #|            // suspends the app mid-run: it stays awake while it serves.
       #|            UIApplication.shared.isIdleTimerDisabled = true
       #|        }
-      #|        let device = UIDevice.current
-      #|        CommandLoop.emit(HostRuntime(
-      #|            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model(),
-      #|            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom(device.userInterfaceIdiom),
-      #|            screenScale: scene.screen.scale, screenWidth: scene.screen.bounds.width, screenHeight: scene.screen.bounds.height,
-      #|            textScales: SceneHost.textScales
-      #|        ))
+      #|        CommandLoop.emit(HostRuntime.current)
       #|        var ready = HostReply(catalog: host.module.catalog)
       #|        ready.catalogs = host.catalogs
       #|        ready.revision = host.revision
@@ -8496,24 +8680,6 @@ let template_files : Array[(String, String)] = [
       #|            return reply
       #|        }
       #|        if let inbox { CommandLoop.start(inbox: inbox, answer) } else { CommandLoop.start(answer) }
-      #|    }
-      #|
-      #|    /// The hardware's model identifier, as `hw.machine` names it.
-      #|    private func model() -> String {
-      #|        var size = 0
-      #|        sysctlbyname("hw.machine", nil, &size, nil, 0)
-      #|        var machine = [CChar](repeating: 0, count: size)
-      #|        sysctlbyname("hw.machine", &machine, &size, nil, 0)
-      #|        return String(cString: machine)
-      #|    }
-      #|
-      #|    private func idiom(_ idiom: UIUserInterfaceIdiom) -> String {
-      #|        switch idiom {
-      #|        case .phone: return "phone"
-      #|        case .pad: return "pad"
-      #|        case .mac: return "mac"
-      #|        default: return "\(idiom.rawValue)"
-      #|        }
       #|    }
       #|}
       #|
