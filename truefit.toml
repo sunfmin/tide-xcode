@@ -677,6 +677,14 @@ check = [
 ]
 
 [[promise]]
+name = "ios-launch-ignores-earlier-windows"
+says = "tide-host launches the app with `-ApplePersistenceIgnoreState YES`, which asks nothing; a silent launch held at an alert names it, with the way out."
+source = "docs/adr/0022-ios-host-lifecycle.md:19"
+check = [
+    "test IOSHostSetupTests/testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed",
+]
+
+[[promise]]
 name = "upgrade-adds-locale-keeping-edits"
 says = "An upgrade adds to the last two only a locale the manifest declares and they lack, every edit kept; a string the template has no words for in a locale is written in English, marked for translation, so a project takes any locale Xcode names."
 source = "docs/adr/0009-generated-project.md:11"
