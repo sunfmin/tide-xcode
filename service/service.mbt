@@ -286,10 +286,11 @@ async fn ask(reviewer : String, text : String) -> String {
 /// verdict and preferences.
 async fn run_reviewer(path : String) -> @review.Record {
   let request_text = text(path)
-  let request = @input.parse(request_text, "the review request") catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
-  let (digest, revision) = @review.Request::read(request) catch {
+  let (request, digest, revision) = try {
+    let json = @input.parse(request_text, "the review request")
+    let (digest, revision) = @review.Request::read(json)
+    (json, digest, revision)
+  } catch {
     e => raise Stop(@core.Answer::input(e))
   }
   guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&

@@ -82,29 +82,26 @@ pub fn critiques(json : Json) -> Array[Critique] raise @input.InputError {
 ///|
 /// What a capture shows, as features compared between captures: its screen,
 /// state and platform, and each element's id and role.
-fn features(c : Capture) -> Array[String] {
-  let out = [
+fn features(c : Capture) -> @hashset.HashSet[String] {
+  let out = @hashset.HashSet([
     "screen:\{c.screen}",
     "state:\{c.state}",
     "platform:\{c.variant.platform.name()}",
-  ]
+  ])
   for e in c.elements {
-    let id = "id:\{e.id}"
-    let role = "role:\{e.role}"
-    if !out.contains(id) {
-      out.push(id)
-    }
-    if !out.contains(role) {
-      out.push(role)
-    }
+    out.insert("id:\{e.id}")
+    out.insert("role:\{e.role}")
   }
   out
 }
 
 ///|
 /// The share of features two sets hold in common: 0 to 1.
-fn overlap(a : Array[String], b : Array[String]) -> Double {
-  let both = a.filter(x => b.contains(x)).length()
+fn overlap(
+  a : @hashset.HashSet[String],
+  b : @hashset.HashSet[String],
+) -> Double {
+  let both = a.iter().filter(x => b.contains(x)).count()
   let either = a.length() + b.length() - both
   if either == 0 {
     0.0
@@ -167,7 +164,7 @@ fn recalled(
 /// A reason's pairs of adjacent letters, spaces and punctuation aside, so
 /// Chinese and English compare alike: Latin letters, digits and CJK
 /// ideographs are kept.
-fn bigrams(text : String) -> Array[String] {
+fn bigrams(text : String) -> @hashset.HashSet[String] {
   let letters = text
     .to_lower()
     .iter()
@@ -177,12 +174,9 @@ fn bigrams(text : String) -> Array[String] {
       (c.to_int() >= 0x4E00 && c.to_int() <= 0x9FFF)
     })
     .collect()
-  let out = []
+  let out = @hashset.HashSet([])
   for i = 0; i + 1 < letters.length(); i = i + 1 {
-    let pair = "\{letters[i]}\{letters[i + 1]}"
-    if !out.contains(pair) {
-      out.push(pair)
-    }
+    out.insert("\{letters[i]}\{letters[i + 1]}")
   }
   out
 }
@@ -209,7 +203,7 @@ pub impl ToJson for Recurring with fn to_json(self) {
 /// whose reason is alike, every group of two or more, under its first
 /// reason. Each is a review rule to propose in an issue.
 pub fn recurring(critiques : Array[Critique]) -> Array[Recurring] {
-  let groups : Array[(Array[String], String, Array[String])] = []
+  let groups : Array[(@hashset.HashSet[String], String, Array[String])] = []
   for c in critiques {
     let mine = bigrams(c.reason)
     match groups.iter().find_first(g => overlap(g.0, mine) >= alike_least) {

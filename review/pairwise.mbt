@@ -280,31 +280,12 @@ pub impl ToJson for Compared with fn to_json(self) {
 }
 
 ///|
-/// What the preferences settle for each comparison pair of `asked`; a pair
-/// missing an order is left out, as `judge` blocks it.
-fn compared(
-  asked : Array[Comparison],
-  preferences : FixedArray[Preference],
-) -> Array[Compared] {
-  let answer = (c : Comparison) => {
-    preferences.iter().find_first(p => p.comparison == c.digest)
-  }
-  let out = []
-  for c in asked {
-    guard c.order == NewFirst else { continue }
-    guard answer(c) is Some(first) &&
-      asked
-      .iter()
-      .find_first(a => a.capture == c.capture && a.order == ApprovedFirst)
-      is Some(other) &&
-      answer(other) is Some(second) else {
-      continue
-    }
-    out.push({
-      capture: c.capture,
-      taste: settle(first.preferred, second.preferred),
-      reasons: [first.reason, second.reason],
+/// The record's answer to each comparison of `asked`, by its digest; none
+/// where it has none.
+fn answered(asked : Array[Comparison], record : Record?) -> Array[Preference?] {
+  asked.map(c => {
+    record.bind(r => {
+      r.preferences.iter().find_first(p => p.comparison == c.digest)
     })
-  }
-  out
+  })
 }

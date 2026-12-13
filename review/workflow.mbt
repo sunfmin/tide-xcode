@@ -672,6 +672,8 @@ pub impl ToJson for Outcome with fn to_json(self) {
 fn judge(
   request : Request,
   record : Record?,
+  asked : Array[Comparison],
+  answers : Array[Preference?],
   catalog : Array[@design.Entry],
 ) -> (Reviewer, String) {
   let ids = request.scope.ids()
@@ -706,10 +708,12 @@ fn judge(
       "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
     )
   }
-  let uncompared = request
-    .comparisons()
-    .filter(c => !record.preferences.iter().any(p => p.comparison == c.digest))
-    .map(c => "`\{c.capture}` (\{c.order.code()})")
+  let uncompared = []
+  for i, c in asked {
+    if answers[i] is None {
+      uncompared.push("`\{c.capture}` (\{c.order.code()})")
+    }
+  }
   if !uncompared.is_empty() {
     return (
       Incomplete,
@@ -753,7 +757,9 @@ pub fn check(
   base_findings : Array[@design.Finding],
   catalog : Array[@design.Entry],
 ) -> Outcome {
-  let (reviewer, why) = judge(request, record, catalog)
+  let asked = request.comparisons()
+  let answers = answered(asked, record)
+  let (reviewer, why) = judge(request, record, asked, answers, catalog)
   let used = []
   let explain = (key : String) => {
     match explanations.iter().find_first(e => e.finding == key) {
@@ -784,7 +790,14 @@ pub fn check(
         _ => review.push(j)
       }
     }
-    for c in compared(request.comparisons(), record.preferences) {
+    // Each pair's two orders are adjacent, the changed capture first.
+    for i = 0; i + 1 < asked.length(); i = i + 2 {
+      guard answers[i] is Some(a) && answers[i + 1] is Some(b) else { continue }
+      let c = {
+        capture: asked[i].capture,
+        taste: settle(a.preferred, b.preferred),
+        reasons: [a.reason, b.reason],
+      }
       if c.taste == Worse {
         warnings.push((Compared(c), explain(c.key())))
       }
