@@ -9,6 +9,8 @@ import {
   "tide-xcode/tokens",
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/core/async/stdio",
 }
 
 import {

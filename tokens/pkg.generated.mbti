@@ -82,7 +82,6 @@ pub struct Rgb {
 }
 pub fn Rgb::hex(Self) -> String
 pub fn Rgb::parse(String) -> Self?
-pub fn Rgb::value(Self) -> Int32
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Rule {

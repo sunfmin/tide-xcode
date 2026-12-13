@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "A project runs every module on its fixtures until the owner passes the live implementation.",
-  "source": "docs/adr/0010-capability-modules.md:11"
+  "source": "docs/adr/0012-capability-modules.md:11"
 }

@@ -1,0 +1,19 @@
+// The WebDriver endpoint (docs/adr/0011-webdriver-endpoint.md): the one
+// package that imports a network library, and only to listen on 127.0.0.1.
+// It opens no connection of its own: cmd/main's test of App Store Connect
+// holds it to that.
+import {
+  "tide-xcode/core",
+  "tide-xcode/protocol",
+  "tide-xcode/webdriver",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/aqueue",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/async/websocket",
+}

@@ -205,3 +205,159 @@ test "the template's DesignTokens.swift is what `tokens swift` writes of its des
   let (system, swift) = @project.template_tokens()
   assert_eq(@tokens.read(@json.parse(system)).swift(), swift)
 }
+
+///|
+test "no check names a simulator, on any platform" {
+  for
+    platforms in [
+      [@design.Platform::IOS],
+      [IPadOS],
+      [MacOS],
+      [IOS, IPadOS, MacOS],
+    ] {
+    let m = @project.Manifest::new(
+      name="Todo",
+      bundle_id="com.example.todo",
+      summary="",
+      platforms~,
+      locales=["en"],
+      editions=["main", "cn"],
+    )
+    let checks = @project.checks("Todo", m)
+    assert_true(checks.iter().all(c => !@project.simulated(c)))
+    assert_true(checks.iter().all(c => !c.contains("-sdk")))
+  }
+  assert_true(
+    @project.simulated(["xcodebuild", "-destination", "platform=iOS Simulator"]),
+  )
+  assert_true(@project.simulated(["xcrun", "simctl", "boot"]))
+}
+
+///|
+test "the next build raises the build, and the app version as asked; never lower" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let m = { ..m, app_version: "1.4.2", build: 9, }
+  let next = (bump, to) => {
+    match m.next(bump~, to~) {
+      Ok(n) => "\{n.app_version} (\{n.build})"
+      Err(e) => e
+    }
+  }
+  assert_eq(next(None, None), "1.4.2 (10)")
+  assert_eq(next(Some(@project.Bump::Major), None), "2.0.0 (10)")
+  assert_eq(next(Some(Minor), None), "1.5.0 (10)")
+  assert_eq(next(Some(Patch), None), "1.4.3 (10)")
+  assert_eq(next(None, Some("1.5")), "1.5 (10)")
+  assert_true(next(None, Some("1.4.1")).contains("lower"))
+  assert_true(next(None, Some("v2")).contains("not one to three integers"))
+}
+
+///|
+test "the asset catalog's accent and the icon's fill are the design system's accent, in each appearance" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS, MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let (text, _) = @project.template_tokens()
+  let system = @tokens.read(@json.parse(text))
+  let files = @project.files(m, system)
+  let content = (path : String) => {
+    guard files.iter().find_first(f => f.path == path) is Some(f) else {
+      fail("no \{path}")
+    }
+    f.content
+  }
+  let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
+  assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
+  assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
+  let icon = content("App/AppIcon.icon/icon.json")
+  assert_true(
+    icon.contains("extended-srgb:0.03922,0.37255,0.80000,1.00000"),
+    msg=icon,
+  )
+  assert_true(
+    content("App/AppIcon.icon/Assets/glyph.svg").contains(">T</text>"),
+  )
+  let yaml = content("project.yml")
+  assert_true(yaml.contains("ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"))
+  assert_true(
+    yaml.contains("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor"),
+  )
+  // A design system without an accent: no color, no icon, nothing named.
+  let bare = @tokens.read(
+    @json.parse(text.replace(old="\"accent\"", new="\"accent2\"")),
+  )
+  let files = @project.files(m, bare)
+  assert_true(files.iter().all(f => !f.path.contains("AccentColor")))
+  assert_true(files.iter().all(f => !f.path.contains("AppIcon")))
+  assert_true(
+    files
+    .iter()
+    .all(f => f.path != "project.yml" || !f.content.contains("AppIcon")),
+  )
+}
+
+///|
+test "the listing is held to App Store Connect's limits, keywords counted in bytes" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS],
+    locales=["en", "zh-Hans"],
+    editions=["main"],
+  )
+  fn text(name : String, keywords : String) -> Json {
+    {
+      "name": Json::string(name),
+      "subtitle": "",
+      "description": "A list.",
+      "keywords": Json::string(keywords),
+      "promotional_text": "",
+      "whats_new": "",
+      "screenshots": ["complete-item"],
+    }
+  }
+  fn listing(en : Json, zh : Json?) -> Json {
+    let locales : Map[String, Json] = { "en": en }
+    if zh is Some(zh) {
+      locales["zh-Hans"] = zh
+    }
+    {
+      "kind": "tide-xcode.listing",
+      "version": 1,
+      "privacy_url": "https://example.com/p",
+      "support_url": "example.com/s",
+      "marketing_url": "",
+      "editions": { "main": Json::object(locales) },
+    }
+  }
+  let keys = (json : Json) => @project.listing_gaps(m, json).map(g => g.key)
+  // 34 CJK characters are 102 bytes: over keywords' 100.
+  let cjk = "待办".repeat(17)
+  assert_eq(
+    keys(listing(text("Todo", "todo,list"), Some(text("待办", cjk)))),
+    ["listing.support_url", "listing.main.zh-Hans.keywords"],
+  )
+  assert_eq(keys(listing(text("T", ""), Some(text("A".repeat(31), "todo")))), [
+    "listing.support_url", "listing.main.en.name", "listing.main.zh-Hans.name",
+  ])
+  assert_eq(keys(listing(text("Todo", ""), None)), [
+    "listing.support_url", "listing.main.zh-Hans",
+  ])
+  assert_eq(@project.store_locale("en"), "en-US")
+  let team = { ..m, team: Some("abc"), }.problems()
+  assert_true(team.iter().any(p => p.contains("no Team ID")))
+  assert_true({ ..m, team: Some("ABCDE12345"), }.problems().is_empty())
+}

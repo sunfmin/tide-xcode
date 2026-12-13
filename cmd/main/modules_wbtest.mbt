@@ -54,7 +54,7 @@ async test "add refuses a module whose prerequisite is missing, writing nothing"
   let dir = todo(exe, scratch())
   let manifest = @fs.read_text("\{dir}/tide-xcode.json")
   let (code, out) = tide(exe, ["add", dir, "purchase"])
-  assert_eq((code, code_of(out)), (17, "missing_module"))
+  assert_eq((code, code_of(out)), (22, "missing_module"))
   assert_true(field(out, "error").stringify().contains("needs `account`"))
   assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), manifest)
   assert_false(@fs.exists("\{dir}/Sources/TodoApp/Purchase"))
@@ -127,7 +127,7 @@ async test "an OpenAPI document that does not read is refused naming where; a va
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["upgrade", dir])
-  assert_eq((code, code_of(out)), (18, "module_document"), msg=out.stringify())
+  assert_eq((code, code_of(out)), (23, "module_document"), msg=out.stringify())
   assert_true(
     out
     .stringify()

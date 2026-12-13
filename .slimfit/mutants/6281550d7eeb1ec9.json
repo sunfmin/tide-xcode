@@ -1,0 +1,22 @@
+{
+  "tree": "6f6e164074271e32db0d8a2809ba3a1c3acfae2d+c98e6efd34877f1c",
+  "picker": "codex:01a26e01-6f24-7ca0-a66d-0a5803d02f94:default",
+  "author": "claude-code:7005695f-bcbd-5b22-ba22-ad4a68c7d478:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "tokens/tokens.mbt:469:19: replace mac with false in DesignSystem::type_size [m-b97f85606c3ffefd]",
+        "why": "A macOS title can cross the large-text cutoff when evaluated at its iOS size, and high-contrast fixtures pass under either threshold.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/project.mbt:372:8: replace @fs.exists(at(dir, path)) with false in rollback [m-114018571bab0378]",
+        "why": "Rollback can restore files and the ledger while leaving a conflict's .tide-new offer behind, which requires rolling back an unresolved conflict to catch.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 6711
+}

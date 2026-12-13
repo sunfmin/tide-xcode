@@ -13,10 +13,14 @@ enum Command {
   New
   Inspect
   Upgrade
+  Version
+  Check
+  Release
   Add
   Guidance
   Tokens
   Review
+  Webdriver
   Help
 }
 
@@ -101,10 +105,22 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes` the native host loads (`swift run --package-path runtime tide-host`), and one `<Name><Module>Scenes` for each module's flow, the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
     #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
+    #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
     #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
     #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
     #|
     #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified, and this build reads no approval, so `inspect` answers each core flow's integration `closed`.
+    #|
+    #|## Delivery
+    #|
+    #|`release` rehearses the delivery to TestFlight and the App Store; it uploads nothing, and submitting and publishing stay the owner's, in App Store Connect. What it reads:
+    #|
+    #|- `team` in the manifest, the owner's 10-character Team ID: absent until the owner writes it. `upgrade` writes it into each target as `DEVELOPMENT_TEAM`; every target signs automatically.
+    #|- `App/PrivacyInfo.xcprivacy`, the privacy manifest, the project's from the moment it is written: no tracking, no data collected and no required-reason API, as the template uses none. Declare there what the app collects, and each required-reason API its code uses: `release readiness` names each it finds undeclared.
+    #|- `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO` on each target: the template uses no encryption. Set it `YES` once the app does.
+    #|- `store/listing.json`, the store listing, the project's: `{"kind": "tide-xcode.listing", "version": 1, "privacy_url", "support_url", "marketing_url", "editions": {"<edition>": {"<locale>": {"name", "subtitle", "description", "keywords", "promotional_text", "whats_new", "screenshots": ["<scenario>"]}}}}`, each edition in each of the manifest's locales (`en` is App Store Connect's `en-US`). `readiness` holds it to App Store Connect's limits: a name of 2 to 30 characters, a subtitle of 30, a description of 1 to 4000, keywords of 100 bytes, promotional text of 170, what's new of 4000, and the privacy policy and support URLs.
+    #|
+    #|What only a device or the owner's account can settle stays a `pending` gap: launch on an iPhone and iPad, the performance budget on a device, touch and sensors, a signed install, the App Privacy answers and the store screenshots.
     #|
     #|## An upgrade keeps your edits
     #|
@@ -116,7 +132,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Building without a simulator
     #|
-    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned; with the purchase module, `xcodebuild test` runs its StoreKit tests on this Mac (`tide-xcode help modules`). None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`; with the purchase module, `xcodebuild test` runs its StoreKit tests on this Mac (`tide-xcode help modules`). None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
   ),
 )
 
@@ -266,6 +282,68 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Version =>
+      @help.CommandHelp::new(
+        "version",
+        group=by_the_agent,
+        text=(
+          #|Moves the project to its next build: raises `build` in the manifest by one, and the app version as `--bump` says or to `--to`, then upgrades. Run it before each build you deliver: App Store Connect takes each build number once per version.
+          #|
+          #|It answers what `upgrade` answers, `app_version` and `build` the new ones, and exits {const:blocked} on a conflict as `upgrade` does: the manifest is written, the edited file left as it is, this build's text beside it. `upgrade --rollback` undoes it whole, the manifest with it. It refuses with `bad_project` a version lower than the project's or one App Store Connect does not take, and what `inspect` refuses.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "bump",
+            help="Which part of the app version to raise; none keeps it.",
+            values=@project.Bump::all().map(b => {
+              (@help.Table::code(b), @help.Table::help(b))
+            }),
+          ),
+          @help.Arg::option(
+            "to",
+            help="The app version to set, such as `1.2.0`, in place of `--bump`.",
+          ),
+          @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+        ],
+      )
+    Release =>
+      @help.CommandHelp::new(
+        "release",
+        group=by_the_agent,
+        text=(
+          #|Rehearses a project's delivery to TestFlight and the App Store on this Mac, uploading nothing. Read the topic [project](help:project), its section on delivery, first.
+          #|
+          #|- `readiness` answers `{"status": "ready" | "blocked", "signing": [{"target", "platform", "bundle_id", "team", "style": "automatic", "entitlements", "capabilities"}], "gaps": [{"key", "weight", "message", "fix"}]}`, exit {const:blocked} while a gap is `blocking`. It reads the project and changes nothing.
+          #|- `rehearse` archives each target unsigned into `.build/tide/archives/`, checks each archive's bundle identifier, version, build, privacy manifest and icon against the manifest, and answers `{"status", "uploaded": false, "would_upload": [{"target", "platform", "sends", "bundle_id", "app_version", "build", "kilobytes", "archive", "seconds"}], "listing_locales", "gaps"}`, exit {const:blocked} while a gap is `blocking`. A failed archive is `build_failed`.
+          #|- `submit` and `publish` are refused, always, with `owner_only`: they cannot be undone, and the owner takes them in App Store Connect.
+          #|
+          #|Each gap weighs:
+          #|
+          #|{table:weight}
+        ),
+        args=[
+          @help.Arg::positional(
+            "verb",
+            help="What to do.",
+            values=@core.ReleaseVerb::all().map(v => {
+              (@help.Table::code(v), @help.Table::help(v))
+            }),
+          ),
+          @help.Arg::positional("dir", help="The project's directory."),
+        ],
+      )
+    Check =>
+      @help.CommandHelp::new(
+        "check",
+        group=by_the_agent,
+        text=(
+          #|Runs the checks `inspect` answers, in order, on this Mac: run it after every change to the project, before it is reviewed or delivered.
+          #|
+          #|It answers `{"status": "pass", "steps": [{"command", "seconds", "log"}]}`, each check's output kept in its log under `.build/tide/logs/`. It stops at the first check that fails, refusing with `build_failed`: the command, its exit code, its last error line and where its log is. It refuses a command that names a simulator, and what `inspect` refuses.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
@@ -399,6 +477,50 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Webdriver =>
+      @help.CommandHelp::new(
+        "webdriver",
+        group=by_the_agent,
+        stream=true,
+        text=(
+          #|Serves isolated SwiftUI sessions over the Moonlight WebDriver profile (W3C WebDriver Classic and a BiDi socket per session) on 127.0.0.1, with no desktop driver and no Appium. It starts `tide-host serve` as its child and drives each session's views through it.
+          #|
+          #|Once it listens it prints `{"serving": "<url>", "provider", "profile", "prototypes"}` on a line of its own; a client (WebdriverIO, the Moonlight conformance suite) connects to that URL. It serves until its stdin closes, then ends every session and the host and answers `{"stopped": "<url>", "requests": <n>}`.
+          #|
+          #|A session's id, which New Session answers, is 128 random bits: the one capability to drive that session, read its frames or subscribe to its events. A session unused for `--idle` seconds ends, as Delete Session ends it. Frames are answered in memory and written nowhere. Each request is one JSON line on stderr, `{"method", "path", "status", "ms", "host_ms"}`, never a body.
+        ),
+        args=[
+          @help.Arg::option(
+            "port",
+            help="The port on 127.0.0.1; 0 takes a free one.",
+            value_name="PORT",
+            default="0",
+          ),
+          @help.Arg::option(
+            "tide-host",
+            help="The `tide-host` program to start (`swift build --package-path runtime` builds it).",
+            value_name="PATH",
+            default="tide-host",
+            env="TIDE_XCODE_TIDE_HOST",
+          ),
+          @help.Arg::option(
+            "package",
+            help="The Swift package of the prototype the host loads; the host's own default when not given.",
+            value_name="DIR",
+          ),
+          @help.Arg::option(
+            "product",
+            help="The prototype's library product in that package.",
+            value_name="NAME",
+          ),
+          @help.Arg::option(
+            "idle",
+            help="Seconds a session lives without a command; 0 keeps it until it is deleted.",
+            value_name="SECONDS",
+            default="600",
+          ),
+        ],
+      )
     Help =>
       @help.CommandHelp::new(
         "help",
@@ -422,7 +544,7 @@ fn manual() -> @help.Help[Command] {
   @help.Help::new(
     @core.binary,
     text=(
-      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, and the independent review of every UI change.
+      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, the independent review of every UI change, and a prototype's sessions served to WebDriver clients.
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -438,9 +560,13 @@ fn manual() -> @help.Help[Command] {
       Inspect,
       Upgrade,
       Add,
+      Version,
+      Check,
+      Release,
       Guidance,
       Tokens,
       Review,
+      Webdriver,
       Help,
     ],
   )
@@ -469,6 +595,7 @@ fn manual() -> @help.Help[Command] {
   )
   .topic(design_topic)
   .table("action", @project.Action::all())
+  .table("weight", [@project.Weight::Blocking, Pending])
   .constant(
     "locales",
     @project.supported_locales().map(l => "`\{l}`").join(", "),
@@ -538,7 +665,14 @@ async fn main {
     Run(Help, args) => help(manual, args)
     Run(command, args) =>
       match request(command, args) {
-        Ok(request) => finish(@service.handle(request))
+        Ok(request) =>
+          finish(
+            @service.handle(
+              request,
+              emit=line => @stdio.stdout.text.write(line.stringify() + "\n"),
+              provider="\{@core.binary}/\{version}",
+            ),
+          )
         Err(why) => finish(@core.Answer::usage(why))
       }
   }
@@ -569,6 +703,7 @@ fn request(
   }
   match command {
     Doctor | Help => Ok(Doctor)
+    Webdriver => webdriver(args)
     New =>
       match (some("dir"), some("name"), some("bundle-id")) {
         (Some(dir), Some(name), Some(bundle_id)) =>
@@ -591,6 +726,43 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Inspect(dir~))
         None => Err("`inspect` takes the project's directory")
+      }
+    Check =>
+      match some("dir") {
+        Some(dir) => Ok(Check(dir~))
+        None => Err("`check` takes the project's directory")
+      }
+    Release =>
+      match (some("verb"), some("dir")) {
+        (Some(verb), Some(dir)) =>
+          match
+            @core.ReleaseVerb::all()
+            .iter()
+            .find_first(v => @help.Table::code(v) == verb) {
+            Some(verb) => Ok(Release(verb~, dir~))
+            None =>
+              Err("`release` takes readiness, rehearse, submit or publish")
+          }
+        _ => Err("`release` takes its verb and the project's directory")
+      }
+    Version =>
+      match (some("dir"), some("bump"), some("to")) {
+        (None, _, _) => Err("`version` takes the project's directory")
+        (Some(_), Some(_), Some(_)) =>
+          Err("`version` takes `--bump` or `--to`, not both")
+        (Some(dir), bump, to) =>
+          Ok(
+            Version(
+              dir~,
+              bump=bump.bind(b => {
+                @project.Bump::all()
+                .iter()
+                .find_first(x => @help.Table::code(x) == b)
+              }),
+              to~,
+              dry_run=args.flags.get("dry-run").unwrap_or(false),
+            ),
+          )
       }
     Add =>
       match (some("dir"), some("module").bind(@project.Module::parse)) {
@@ -674,6 +846,41 @@ fn request(
           })
       }
     }
+  }
+}
+
+///|
+/// `webdriver`'s request from its arguments, or why they do not make one.
+fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
+  let number = (name : String) => {
+    let text = value(args, name)
+    let n = @string.parse_int(text) catch { _ => -1 }
+    if n < 0 || (n > 65535 && name == "port") {
+      Err("--\{name} takes a number, not `\{text}`")
+    } else {
+      Ok(n)
+    }
+  }
+  let given = (name : String) => {
+    match value(args, name) {
+      "" => None
+      v => Some(v)
+    }
+  }
+  let port = number("port")
+  let idle = number("idle")
+  match (port, idle) {
+    (Ok(port), Ok(idle)) =>
+      Ok(
+        Webdriver(
+          port~,
+          tide_host=value(args, "tide-host"),
+          package_dir=given("package"),
+          product=given("product"),
+          idle~,
+        ),
+      )
+    (Err(why), _) | (_, Err(why)) => Err(why)
   }
 }
 

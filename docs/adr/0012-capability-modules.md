@@ -1,4 +1,4 @@
-# 0010 · Capability modules run on fixtures until integrated
+# 0012 · Capability modules run on fixtures until integrated
 
 Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0001 (“Cover privacy and consent, accounts including China login, purchase and subscription states with StoreKit, typed analytics, feedback, support and push notifications”) and the acceptance its issue set that day: “Real credentials stay outside the project and its fixtures (environment or optokens)”, “Core flows stay closed (ADR 0005)”.
 

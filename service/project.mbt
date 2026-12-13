@@ -46,25 +46,10 @@ async fn put(path : String, text : String) -> Unit {
 }
 
 ///|
-/// The commands that build and test the project at `dir` on this Mac, none
-/// of them on a simulator: the host's tests, then each Xcode target built
-/// for a generic device.
+/// The project's checks, as `inspect` and `upgrade` answer them: each
+/// command as one line.
 fn checks(dir : String, m : @project.Manifest) -> Array[String] {
-  let found = [
-    "swift test --package-path \{dir}",
-    "xcodegen generate --spec \{dir}/project.yml --project \{dir}",
-  ]
-  for t in @project.targets(m) {
-    found.push(
-      "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{t.name} -destination generic/platform=\{t.platform} CODE_SIGNING_ALLOWED=NO",
-    )
-  }
-  if m.modules.contains(Purchase) {
-    found.push(
-      "xcodebuild test -project \{dir}/\{m.name}.xcodeproj -scheme \{@project.storekit_scheme(m)} -destination platform=macOS -test-timeouts-enabled YES -maximum-test-execution-time-allowance 60",
-    )
-  }
-  found
+  @project.checks(dir, m).map(argv => argv.join(" "))
 }
 
 ///|
@@ -80,8 +65,8 @@ priv struct Seen {
 ///|
 /// Reads the project at `dir`, refused when it is none, a newer build wrote
 /// it, or its manifest, design system or a module's document has a
-/// problem. `manifest`, when given, is read in place of the one on disk:
-/// what `add` is about to write.
+/// problem. `manifest`, when given, stands for the one on disk: the one
+/// `version` or `add` is about to write.
 async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
   let path = at(dir, @project.manifest_path)
   if !@fs.exists(path) {
@@ -244,7 +229,8 @@ async fn add(dir : String, capability : @project.Module) -> @core.Answer {
 /// `upgrade`: brings the project at `dir` to this build's files, each
 /// written, kept or offered as the plan says; with `dry_run`, only answers
 /// the plan. Every file it writes is recorded first, so a failed write puts
-/// back all it had written.
+/// back all it had written. `manifest`, when given, is written first, in
+/// place of the one on disk, and recorded as the files are.
 async fn apply(
   dir : String,
   dry_run~ : Bool,
@@ -266,8 +252,11 @@ async fn apply(
   }
   let (steps, next) = @project.plan(seen.files, ledger, seen.disk)
   let checks = checks(dir, seen.manifest)
+  let answer = dry_run => {
+    @core.Answer::upgraded(steps, dry_run~, checks~, manifest=seen.manifest)
+  }
   if dry_run {
-    return @core.Answer::upgraded(steps, dry_run=true, checks~)
+    return answer(true)
   }
   let writes = steps.filter(s => {
     s.action is (Create | Update | Conflict | Retire)
@@ -276,7 +265,7 @@ async fn apply(
     manifest is None &&
     ledger == seen.ledger &&
     seen.ledger == Some(next) {
-    return @core.Answer::upgraded(steps, dry_run=false, checks~)
+    return answer(false)
   }
   record(dir, seen.ledger, writes, manifest=manifest is Some(_))
   try {
@@ -314,13 +303,14 @@ async fn apply(
       )
     }
   }
-  @core.Answer::upgraded(steps, dry_run=false, checks~)
+  answer(false)
 }
 
 ///|
 /// Records what undoes the writes `steps` are about to make: the ledger
 /// before them, each file they replace or remove, as it is, and each they
-/// create, with the digest it will have.
+/// create, with the digest it will have; with `manifest`, the manifest as
+/// it is too.
 async fn record(
   dir : String,
   ledger : @project.Ledger?,
@@ -332,7 +322,6 @@ async fn record(
   let created : Array[Json] = []
   let replaced : Array[Json] = []
   let offered : Array[Json] = []
-  // `add` rewrites the manifest: put back as it was, like a replaced file.
   if manifest {
     replaced.push(Json::string(@project.manifest_path))
     let text = existing(at(dir, @project.manifest_path)).unwrap_or("")
@@ -453,4 +442,21 @@ async fn rollback(dir : String) -> @core.Answer {
     removed=FixedArray::from_array(removed),
     kept=FixedArray::from_array(kept),
   )
+}
+
+///|
+/// `version`: the manifest's next build, its app version raised as `bump`
+/// says or set `to`, written and upgraded as one upgrade, which
+/// `upgrade --rollback` undoes whole.
+async fn version(
+  dir : String,
+  bump~ : @project.Bump?,
+  to~ : String?,
+  dry_run~ : Bool,
+) -> @core.Answer {
+  let now = see(dir).manifest
+  match now.next(bump~, to~) {
+    Ok(next) => apply(dir, dry_run~, resolved=[], manifest=next)
+    Err(problem) => raise Stop(@core.Answer::bad_project([problem]))
+  }
 }

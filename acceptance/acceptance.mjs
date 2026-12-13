@@ -1,0 +1,496 @@
+#!/usr/bin/env node
+// Real WebdriverIO against `tide-xcode webdriver`: the shared Moonlight
+// conformance suite, then the Tasks prototype's production views and what the
+// endpoint promises beside the profile. Each case starts its own endpoint, as
+// a client on this Mac would, and ends it by closing its stdin.
+const usage = `usage: node acceptance.mjs --binary <tide-xcode> --tide-host <tide-host> --package <dir> [--only <text>] [--list]
+Exits 0 when every case passes, 1 when one fails. Each case is one line, ok or not ok;
+the transport case also prints {"transport": …}.`
+import assert from 'node:assert/strict'
+import { spawn, execFileSync } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createConnection } from 'node:net'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
+import { createInterface } from 'node:readline'
+import WebSocket from 'ws'
+import { remote, attach } from 'webdriverio'
+import { profile, ELEMENT_KEY, addExtensionCommands } from 'moonlight-protocol/conformance/profile.mjs'
+import { cases as conformance } from 'moonlight-protocol/conformance/suite.mjs'
+
+const args = process.argv.slice(2)
+const given = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] }
+// Paths as absolute ones: the endpoint and its host run from elsewhere.
+const opt = (name) => (['--binary', '--tide-host', '--package'].includes(name) && given(name) ? resolve(given(name)) : given(name))
+const SEMANTIC = profile.locatorStrategies[0].name
+const SECRET = 'hunter2'
+const SENTINEL = 'sentinel-token-7f3a'
+
+// The endpoint, started as its help says: its first line is where it serves.
+async function endpoint({ idle = 600, pkg = opt('--package'), env = {} } = {}) {
+  const child = spawn(opt('--binary'), [
+    'webdriver', '--tide-host', opt('--tide-host'), '--package', pkg, '--product', 'TasksScenes', '--idle', String(idle),
+  ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
+  const out = []
+  const err = []
+  const lines = createInterface({ input: child.stdout })
+  createInterface({ input: child.stderr }).on('line', (l) => err.push(l))
+  const first = await new Promise((resolve, reject) => {
+    lines.once('line', resolve)
+    child.once('exit', (code) => reject(new Error(`the endpoint exited ${code}: ${err.join('\n')}`)))
+  })
+  out.push(first)
+  lines.on('line', (l) => out.push(l))
+  const served = JSON.parse(first)
+  if (!served.serving) throw new Error(`the endpoint did not serve: ${first}`)
+  const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)))
+  return {
+    url: served.serving, served, child, out, err,
+    async stop() {
+      child.stdin.end()
+      const code = await exited
+      return { code, answer: JSON.parse(out.at(-1)) }
+    },
+  }
+}
+
+// A WebdriverIO session on the endpoint, its events kept, the profile's
+// extension commands added.
+async function open(url, capabilities = {}) {
+  const u = new URL(url)
+  const browser = await remote({
+    protocol: 'http', hostname: u.hostname, port: Number(u.port), path: '/',
+    logLevel: 'silent', connectionRetryCount: 0,
+    capabilities: { webSocketUrl: true, 'moonlight:profile': profile.version, ...capabilities },
+  })
+  return watch(browser)
+}
+
+function watch(browser) {
+  const events = []
+  for (const e of profile.bidi.events) browser.on(e.name, (params) => events.push({ method: e.name, params }))
+  browser.events = events
+  return addExtensionCommands(browser)
+}
+
+// A second WebdriverIO client on `browser`'s session.
+async function attachTo(url, browser) {
+  const u = new URL(url)
+  return watch(await attach({
+    sessionId: browser.sessionId, capabilities: browser.capabilities,
+    options: { hostname: u.hostname, port: Number(u.port), protocol: 'http', path: '/', logLevel: 'silent' },
+  }))
+}
+
+// One command over raw HTTP: { status, value }, for what WebdriverIO does not surface.
+async function wire(url, method, path, body) {
+  const res = await fetch(url + path, {
+    method, headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  return { status: res.status, value: (await res.json()).value }
+}
+
+async function until(what, cond, ms = 5000) {
+  const end = Date.now() + ms
+  while (!(await cond())) {
+    if (Date.now() > end) assert.fail(`timed out waiting for ${what}`)
+    await new Promise((r) => setTimeout(r, 10))
+  }
+}
+
+const find = async (b, id) => (await b.findElement(SEMANTIC, id))[ELEMENT_KEY]
+const control = async (b, id) => (await b.moonlightInspect()).controls.find((c) => c.semanticId === id)
+const actions = (b) => b.events.filter((e) => e.method === 'moonlight:scene.action').map((e) => e.params)
+const frames = (b) => b.events.filter((e) => e.method === 'moonlight:scene.frame').map((e) => e.params.frame)
+
+// Every file under `dir`, recursively, with its first bytes.
+function files(dir) {
+  const found = []
+  const walk = (d) => {
+    let entries = []
+    try { entries = readdirSync(d, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) walk(p)
+      else if (e.isFile()) found.push(p)
+    }
+  }
+  walk(dir)
+  return found
+}
+const isPng = (path) => { try { return readFileSync(path).subarray(1, 4).toString() === 'PNG' } catch { return false } }
+
+const cases = [
+  ['passes the shared Moonlight conformance suite, its incompatible client refused', async (ctx) => {
+    const e = await ctx.endpoint()
+    const failed = []
+    for (const [name, run] of conformance) {
+      const c = { url: e.url, opened: [] }
+      try { await run(c) } catch (error) { failed.push(`${name}: ${String(error.message).split('\n')[0]}`) }
+      for (const b of c.opened) await b.deleteSession().catch(() => {})
+    }
+    assert.deepEqual(failed, [], 'every conformance case passes')
+    // A client of a profile this provider does not serve gets no session, and
+    // is told the versions it does serve.
+    await assert.rejects(open(e.url, { 'moonlight:profile': '2.0' }))
+    const { status, value } = await wire(e.url, 'POST', '/session', { capabilities: { alwaysMatch: { 'moonlight:profile': '2.0' } } })
+    assert.deepEqual([status, value.error, value.data.reason, value.data.supported], [500, 'session not created', 'version-skew', [profile.version]])
+  }],
+
+  ['holds the vendored MoonBit binding to the pinned profile', async () => {
+    // protocol/profile.generated.mbt is copied from the commit package.json
+    // pins: every name the profile defines is in it, as the profile writes it.
+    const binding = readFileSync(new URL('../protocol/profile.generated.mbt', import.meta.url), 'utf8')
+    const literals = new Set([...binding.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]))
+    const names = [
+      profile.version, profile.vendorPrefix,
+      ...profile.capabilities.filter((c) => !c.standard).map((c) => c.name),
+      ...profile.features, ...profile.locatorStrategies.map((l) => l.name),
+      ...profile.extensions.flatMap((x) => [x.method, x.path]), ...profile.bidi.events.map((e) => e.name),
+      ...profile.errors.map((e) => e.code),
+      ...Object.values(profile.types).flatMap((t) => t.enum ?? []),
+    ]
+    assert.deepEqual(names.filter((n) => !literals.has(n)), [], 'names of the profile missing from the binding')
+  }],
+
+  ['discovers, selects, resets and changes the variant of the Tasks views, and inspects them', async (ctx) => {
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    const { scenarios } = await b.moonlightListScenarios()
+    const ids = scenarios.map((s) => s.id)
+    for (const id of ['list-loaded', 'list-long', 'detail', 'settings', 'moonlight.conformance']) assert.ok(ids.includes(id), id)
+    const list = scenarios.find((s) => s.id === 'list-loaded')
+    const dark = list.variants.find((v) => v.appearance === 'dark')
+    let state = await b.moonlightGetState()
+    assert.deepEqual([state.scenario, state.generation, state.variant.appearance], ['list-loaded', 1, 'light'])
+    const rows = (await b.moonlightInspect()).controls.filter((c) => c.role === 'row').map((c) => c.semanticId)
+    assert.deepEqual(rows, ['task-groceries', 'task-dentist', 'task-report'])
+
+    await b.elementSendKeys(await find(b, 'tasks.draft'), 'Water plants')
+    assert.equal((await control(b, 'tasks.draft')).value, 'Water plants')
+    state = await b.moonlightReset()
+    assert.equal(state.generation, 2)
+    assert.equal((await control(b, 'tasks.draft')).value, '', 'a reset returns to the scenario start')
+
+    state = await b.moonlightSelect('list-loaded', dark)
+    assert.deepEqual([state.generation, state.variant], [3, dark])
+    const darkRows = (await b.moonlightInspect()).controls.filter((c) => c.role === 'row')
+    assert.deepEqual(darkRows.map((c) => c.semanticId), rows, 'the same semantic IDs in every variant')
+
+    state = await b.moonlightSelect('detail')
+    assert.deepEqual([state.scenario, state.variant], ['detail', dark], 'select keeps the variant')
+    assert.ok(await control(b, 'detail.toggle'))
+  }],
+
+  ['clicks, types and scrolls the Tasks list through its own views', async (ctx) => {
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    await b.sessionSubscribe({ events: ['moonlight:scene'] })
+    const draft = await find(b, 'tasks.draft')
+    await b.elementSendKeys(draft, 'Water plants')
+    assert.equal(await b.isElementEnabled(await find(b, 'tasks.add')), true, 'typing enabled Add')
+    await b.elementClick(await find(b, 'tasks.add'))
+    const added = (await b.moonlightInspect()).controls.find((c) => c.label === 'Water plants')
+    assert.equal(added?.role, 'row', 'Add made a row of what was typed')
+    await until('the click and its outcome', () => actions(b).some((a) => a.action.kind === 'click' && a.action.semanticId === 'tasks.add'))
+    assert.ok(actions(b).find((a) => a.action.semanticId === 'tasks.add').outcome.changed.includes(added.semanticId))
+
+    await b.elementSendKeys(draft, 'Milk')
+    assert.ok((await b.moonlightInspect()).controls.some((c) => c.label === 'Milk'), 'Enter submits through onSubmit')
+    await b.elementSendKeys(draft, 'scratch')
+    await b.elementClear(draft)
+    assert.equal(await b.getElementText(draft), '')
+
+    await b.moonlightSelect('list-long')
+    assert.ok((await control(b, 'task-40')).traits.includes('offscreen'))
+    const before = (await control(b, 'task-20')).rect.y
+    await b.performActions([{ type: 'wheel', id: 'wheel', actions: [{ type: 'scroll', x: 100, y: 300, deltaX: 0, deltaY: 600 }] }])
+    const after = await control(b, 'task-20')
+    assert.ok(after.rect.y < before, `the list scrolled: task-20 from ${before} to ${after.rect.y}`)
+  }],
+
+  ['keeps an action on its semantic identity through a row reorder and a translation', async (ctx) => {
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    await b.sessionSubscribe({ events: ['moonlight:scene.action'] })
+    const report = await find(b, 'task-report')
+    const y = (await b.getElementRect(report)).y
+    await b.elementClick(await find(b, 'task-groceries'))
+    await b.elementClick(await find(b, 'detail.delete'))
+    assert.ok((await b.getElementRect(report)).y < y, 'the row moved up, its handle still names it')
+    await b.elementClick(report)
+    assert.equal((await b.moonlightGetState()).scenario, 'list-loaded')
+    assert.deepEqual(actions(b).map((a) => a.action.semanticId), ['task-groceries', 'detail.delete', 'task-report'])
+    assert.ok(await control(b, 'detail.toggle'), 'the click opened task-report')
+
+    // The same action in another locale names the same target.
+    const c = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    await c.sessionSubscribe({ events: ['moonlight:scene.action'] })
+    const [en, zh] = (await c.moonlightListScenarios()).scenarios.find((s) => s.id === 'moonlight.conformance').variants
+    await c.elementClick(await find(c, 'row:7'))
+    const enLabel = await c.getElementComputedLabel(await find(c, 'row:7'))
+    await c.moonlightSelect('moonlight.conformance', zh)
+    await c.elementClick(await find(c, 'row:7'))
+    const zhLabel = await c.getElementComputedLabel(await find(c, 'row:7'))
+    assert.deepEqual([enLabel, zhLabel], ['Invoice 7', '发票 7'])
+    await until('two actions', () => actions(c).length === 2)
+    assert.deepEqual(actions(c).map((a) => a.action), [{ kind: 'click', semanticId: 'row:7', redacted: false }, { kind: 'click', semanticId: 'row:7', redacted: false }])
+    assert.deepEqual(actions(c).map((a) => a.state.variant), [en, zh])
+  }],
+
+  ['pushes each frame to every attached client, and a reload starts a new generation', async (ctx) => {
+    const e = await ctx.endpoint()
+    const a = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    const b = await attachTo(e.url, a)
+    await b.sessionSubscribe({ events: ['moonlight:scene.frame', 'moonlight:scene.reloaded'] })
+    const start = (await a.moonlightGetState()).frame
+    const handle = await find(a, 'task-dentist')
+    await a.elementSendKeys(await find(a, 'tasks.draft'), 'Tea')
+    await until('the frame at the other client', () => frames(b).includes(start + 1))
+    const reloaded = await a.moonlightReload()
+    await until('the reload event', () => b.events.some((x) => x.method === 'moonlight:scene.reloaded'))
+    const event = b.events.find((x) => x.method === 'moonlight:scene.reloaded').params
+    assert.deepEqual([event.previousGeneration, event.state.generation, reloaded.generation], [1, 2, 2])
+    assert.equal((await control(a, 'tasks.draft')).value, 'Tea', 'a reload keeps the state')
+    const stale = await wire(e.url, 'POST', `/session/${a.sessionId}/element/${encodeURIComponent(handle)}/click`, {})
+    assert.deepEqual([stale.status, stale.value.error, stale.value.data.reason, stale.value.data.generation], [404, 'stale element reference', 'stale-generation', 2])
+  }],
+
+  ['reloads on a saved source without a restart, and times it', async (ctx) => {
+    const pkg = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-pkg-'))
+    ctx.cleanup.push(() => rmSync(pkg, { recursive: true, force: true }))
+    const from = opt('--package')
+    for (const part of ['Sources', 'Tests']) cpSync(join(from, part), join(pkg, part), { recursive: true })
+    const runtime = join(from, '..', '..')
+    writeFileSync(join(pkg, 'Package.swift'), readFileSync(join(from, 'Package.swift'), 'utf8').replace('path: "../.."', `path: ${JSON.stringify(runtime)}`))
+    const e = await ctx.endpoint({ pkg })
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    await b.sessionSubscribe({ events: ['moonlight:scene.reloaded'] })
+    await b.elementSendKeys(await find(b, 'tasks.draft'), 'Kept')
+    const screens = join(pkg, 'Sources', 'TasksApp', 'Screens.swift')
+    const saved = performance.now()
+    writeFileSync(screens, readFileSync(screens, 'utf8').replace('Button("Add")', 'Button("Add task")'))
+    await until('the reload of the saved source', () => b.events.some((x) => x.method === 'moonlight:scene.reloaded'), 60000)
+    const ms = Math.round(performance.now() - saved)
+    const { state } = b.events.find((x) => x.method === 'moonlight:scene.reloaded').params
+    assert.deepEqual([state.generation, state.revision], [2, 2])
+    assert.equal(await b.getElementComputedLabel(await find(b, 'tasks.add')), 'Add task', 'the new view shows')
+    assert.equal((await control(b, 'tasks.draft')).value, 'Kept', 'the state carried over')
+    console.log(JSON.stringify({ save_to_reloaded_ms: ms, budget_ms: 3000 }))
+  }],
+
+  ['pins a frame with the state it was drawn at while another client makes frames', async (ctx) => {
+    const e = await ctx.endpoint()
+    const a = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    const pin = async () => (await wire(e.url, 'GET', `/session/${a.sessionId}/tide-xcode/pin`)).value
+    const f0 = (await a.moonlightGetState()).frame
+    const unselected = await pin()
+    const row = await find(a, 'row:42')
+    await a.elementClick(row)
+    const selected = await pin()
+    assert.notEqual(selected.png, unselected.png, 'a selected row looks selected')
+    // Another client toggles the row while this one pins: each pin's PNG is the
+    // one its frame shows, never a frame before or after it.
+    const b = await attachTo(e.url, a)
+    let toggling = true
+    const toggles = (async () => { while (toggling) await b.elementClick(row) })()
+    const pins = []
+    for (let i = 0; i < 20; i++) pins.push(await pin())
+    toggling = false
+    await toggles
+    const seen = new Set(pins.map((p) => p.state.frame))
+    assert.ok(seen.size > 2, `pins saw frames move: ${[...seen]}`)
+    for (const p of pins) {
+      const odd = (p.state.frame - f0) % 2 === 1
+      assert.equal(p.png, odd ? selected.png : unselected.png, `frame ${p.state.frame} pinned the PNG it shows`)
+      assert.deepEqual([p.state.session, p.state.scenario, p.state.revision], [a.sessionId, 'moonlight.conformance', 1])
+    }
+  }],
+
+  ['keeps the owner session and an agent session apart', async (ctx) => {
+    const e = await ctx.endpoint()
+    const owner = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    const agent = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    await owner.sessionSubscribe({ events: ['moonlight:scene'] })
+    const ownerName = await find(owner, 'name')
+    await agent.elementSendKeys(await find(agent, 'name'), 'agent')
+    await agent.elementClick(await find(agent, 'row:42'))
+    assert.deepEqual([(await control(owner, 'name')).value, (await control(owner, 'row:42')).traits.includes('selected')], ['', false])
+    assert.deepEqual(owner.events, [], 'no event of the agent reaches the owner')
+    const foreign = await wire(e.url, 'POST', `/session/${agent.sessionId}/element/${encodeURIComponent(ownerName)}/click`, {})
+    assert.deepEqual([foreign.status, foreign.value.data.reason], [404, 'foreign-handle'])
+    // The session id is the capability: a guessed one is no session, and its
+    // socket does not open.
+    const guessed = '0'.repeat(32)
+    assert.equal((await wire(e.url, 'GET', `/session/${guessed}/moonlight/state`)).status, 404)
+    const refused = await new Promise((resolve) => {
+      const ws = new WebSocket(`${e.url.replace('http', 'ws')}/session/${guessed}`)
+      ws.on('open', () => resolve(false))
+      ws.on('error', () => resolve(true))
+    })
+    assert.ok(refused, 'no socket for a session that is not open')
+    assert.notEqual(owner.sessionId, agent.sessionId)
+    assert.match(owner.sessionId, /^[0-9a-f]{32}$/)
+  }],
+
+  ['reconnects a socket, and tears a session and then the endpoint down', async (ctx) => {
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    const socket = () => new Promise((resolve) => {
+      const ws = new WebSocket(b.capabilities.webSocketUrl)
+      ws.messages = []
+      ws.on('message', (m) => ws.messages.push(JSON.parse(m)))
+      ws.on('open', () => resolve(ws))
+    })
+    const first = await socket()
+    first.send(JSON.stringify({ id: 1, method: 'session.subscribe', params: { events: ['moonlight:scene.frame'] } }))
+    await until('the subscription', () => first.messages.length === 1)
+    first.close()
+    const second = await socket()
+    second.send(JSON.stringify({ id: 1, method: 'session.subscribe', params: { events: ['moonlight:scene.frame'] } }))
+    await until('the subscription again', () => second.messages.length === 1)
+    await b.elementClick(await find(b, 'row:7'))
+    await until('a frame on the new socket', () => second.messages.some((m) => m.method === 'moonlight:scene.frame'))
+    const closed = new Promise((resolve) => second.on('close', resolve))
+    await b.deleteSession()
+    await closed
+    assert.equal((await wire(e.url, 'GET', `/session/${b.sessionId}/moonlight/state`)).status, 404)
+    const host = execFileSync('pgrep', ['-P', String(e.child.pid)]).toString().trim()
+    const { code, answer } = await e.stop()
+    assert.deepEqual([code, answer.stopped, answer.requests > 0], [0, e.url, true])
+    await until('the host to end', () => { try { process.kill(Number(host), 0); return false } catch { return true } })
+  }],
+
+  ['ends a session left unused for its lifetime', async (ctx) => {
+    const e = await ctx.endpoint({ idle: 1 })
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    assert.equal(b.capabilities['tide-xcode:idle'], 1)
+    // Asked nothing for longer than its lifetime (each command would renew it),
+    // the session is gone, its host scene with it.
+    await new Promise((r) => setTimeout(r, 2500))
+    const gone = await wire(e.url, 'GET', `/session/${b.sessionId}/moonlight/state`)
+    assert.deepEqual([gone.status, gone.value.error], [404, 'invalid session id'])
+    await b.deleteSession().catch(() => {})
+  }],
+
+  ['listens on loopback alone, and its host neither listens nor takes global input', async (ctx) => {
+    const e = await ctx.endpoint()
+    assert.equal(new URL(e.url).hostname, '127.0.0.1')
+    const port = Number(new URL(e.url).port)
+    const lan = Object.values(networkInterfaces()).flat().filter((i) => i && !i.internal && i.family === 'IPv4').map((i) => i.address)
+    for (const address of lan) {
+      const reached = await new Promise((resolve) => {
+        const s = createConnection({ host: address, port }, () => { s.destroy(); resolve(true) })
+        s.setTimeout(1000, () => { s.destroy(); resolve(false) })
+        s.on('error', () => resolve(false))
+      })
+      assert.equal(reached, false, `the endpoint is not reachable at ${address}`)
+    }
+    const host = execFileSync('pgrep', ['-P', String(e.child.pid)]).toString().trim()
+    let sockets = ''
+    try { sockets = execFileSync('lsof', ['-a', '-p', host, '-i'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString() } catch {}
+    assert.equal(sockets, '', 'the host has no network socket')
+    // Input goes to the session's own views: a press lands in the session
+    // while the pointer on the desktop stays where it was.
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    await b.performActions([{ type: 'pointer', id: 'p', actions: [{ type: 'pointerMove', x: 20, y: 400 }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }])
+    assert.equal(await b.isElementSelected(await find(b, 'row:42')), true)
+  }],
+
+  ['leaks no secret: typed into a secure field, or in its environment', async (ctx) => {
+    const e = await ctx.endpoint({ env: { TIDE_XCODE_TEST_TOKEN: SENTINEL } })
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    await b.sessionSubscribe({ events: ['moonlight:scene'] })
+    const secret = await find(b, 'secret')
+    await b.elementSendKeys(secret, SECRET)
+    await b.elementSendKeys(await find(b, 'name'), 'alice')
+    await b.elementClick(await find(b, 'submit'))
+    const answers = [
+      await b.getElementText(secret), await b.moonlightInspect(), await b.moonlightGetState(), b.capabilities,
+      (await wire(e.url, 'GET', '/status')).value, (await wire(e.url, 'GET', `/session/${b.sessionId}/tide-xcode/pin`)).value.state,
+    ]
+    await until('three actions', () => actions(b).length === 3)
+    assert.deepEqual(actions(b)[0].action, { kind: 'type', semanticId: 'secret', redacted: true })
+    await b.deleteSession()
+    await e.stop()
+    const everything = JSON.stringify([answers, b.events, e.out, e.err])
+    for (const s of [SECRET, SENTINEL]) assert.ok(!everything.includes(s), `${s} never leaves the provider`)
+  }],
+
+  ['writes no live image anywhere', async (ctx) => {
+    const scratch = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-tmp-'))
+    ctx.cleanup.push(() => rmSync(scratch, { recursive: true, force: true }))
+    const watched = [scratch, opt('--package'), process.cwd()]
+    const before = new Set(watched.flatMap(files))
+    const e = await ctx.endpoint({ env: { TMPDIR: `${scratch}/` } })
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    for (let i = 0; i < 3; i++) {
+      await b.takeScreenshot()
+      await b.takeElementScreenshot(await find(b, 'submit'))
+      await wire(e.url, 'GET', `/session/${b.sessionId}/tide-xcode/pin`)
+    }
+    const during = watched.flatMap(files).filter((f) => !before.has(f) && isPng(f))
+    await b.deleteSession()
+    await e.stop()
+    const after = watched.flatMap(files).filter((f) => !before.has(f) && isPng(f))
+    assert.deepEqual([during, after], [[], []], 'frames stay in memory')
+  }],
+
+  ['measures transport apart from the host', async (ctx) => {
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
+    const row = await find(b, 'row:42')
+    const samples = { click: [], inspect: [], screenshot: [] }
+    const timed = async (kind, f) => { const t = performance.now(); await f(); samples[kind].push(performance.now() - t) }
+    for (let i = 0; i < 2; i++) { await b.elementClick(row); await b.moonlightInspect(); await b.takeScreenshot() }
+    e.err.length = 0
+    for (let i = 0; i < 30; i++) {
+      await timed('click', () => b.elementClick(row))
+      await timed('inspect', () => b.moonlightInspect())
+      await timed('screenshot', () => b.takeScreenshot())
+    }
+    const logged = e.err.map((l) => JSON.parse(l))
+    const pick = (re) => logged.filter((l) => re.test(l.path))
+    const stat = (xs) => { const s = [...xs].sort((x, y) => x - y); return { n: s.length, median: +s[Math.floor(s.length / 2)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2) } }
+    const report = {}
+    for (const [kind, re] of [['click', /\/click$/], ['inspect', /\/inspect$/], ['screenshot', /\/screenshot$/]]) {
+      const rows = pick(re)
+      assert.equal(rows.length, 30, kind)
+      report[kind] = {
+        client_ms: stat(samples[kind]),
+        host_ms: stat(rows.map((l) => l.host_ms)),
+        // What the wire and the endpoint add: the client's round trip less the host's work.
+        transport_ms: stat(samples[kind].map((ms, i) => ms - rows[i].host_ms)),
+      }
+    }
+    console.log(JSON.stringify({ transport: report }))
+    for (const kind of Object.keys(report)) assert.ok(report[kind].transport_ms.p95 < 50, `${kind} transport p95 ${report[kind].transport_ms.p95} ms`)
+  }],
+]
+
+if (args.includes('--help')) { console.log(usage); process.exit(0) }
+if (args.includes('--list')) { console.log(cases.map(([n]) => n).join('\n')); process.exit(0) }
+for (const name of ['--binary', '--tide-host', '--package']) if (!opt(name)) { console.error(usage); process.exit(2) }
+const selected = cases.filter(([name]) => !opt('--only') || name.includes(opt('--only')))
+if (selected.length === 0) { console.error(`no case matches ${opt('--only')}`); process.exit(2) }
+let failed = 0
+for (const [i, [name, run]] of selected.entries()) {
+  const started = []
+  const ctx = {
+    cleanup: [],
+    async endpoint(o) { const e = await endpoint(o); started.push(e); return e },
+  }
+  const t = performance.now()
+  let error
+  try { await run(ctx) } catch (x) { error = x }
+  for (const e of started) if (e.child.exitCode === null) await e.stop().catch(() => {})
+  for (const f of ctx.cleanup) f()
+  const ms = Math.round(performance.now() - t)
+  if (error) {
+    failed++
+    console.log(`not ok ${i + 1} - ${name} (${ms} ms)\n  ${String(error.stack ?? error).split('\n').slice(0, 6).join('\n  ')}`)
+    for (const e of started) if (e.err.some((l) => !l.startsWith('{'))) console.log(`  endpoint stderr: ${e.err.filter((l) => !l.startsWith('{')).slice(0, 10).join('\n  ')}`)
+  } else console.log(`ok ${i + 1} - ${name} (${ms} ms)`)
+}
+process.exit(failed ? 1 : 0)

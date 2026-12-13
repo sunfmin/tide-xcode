@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "One template holds every module, so the gate builds and tests them all; a base file's line marked `tide-module` is written only while its module is declared.",
-  "source": "docs/adr/0010-capability-modules.md:7"
+  "source": "docs/adr/0012-capability-modules.md:7"
 }

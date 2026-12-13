@@ -1,7 +1,7 @@
 ///|
 /// A capability module `add` writes into a project: production Swift in the
 /// app library behind a replaceable dependency, its fixtures and its flow's
-/// scenarios (ADR 0010).
+/// scenarios (ADR 0012).
 #derive(Eq, Debug)
 pub(all) enum Module {
   Data

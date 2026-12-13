@@ -1,5 +1,8 @@
 # How factorium gates tide-xcode: gate.sh is the one definition of "may land"
 # (`tide-cli help gate`).
+# The pinned WebdriverIO client the acceptance tests run (acceptance/), kept
+# from one gate to the next so a landing fetches it only when the lock moves.
+cache = ["acceptance/node_modules"]
 [gate]
 fast = "./gate.sh"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,

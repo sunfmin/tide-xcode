@@ -40,9 +40,13 @@ pub(all) enum Answer {
   Asked(@review.Request)
   Recorded(@review.Record)
   Checked(@review.Outcome, blocked~ : Bool)
-  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], blocked~ : Bool)
+  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
+  Built(steps~ : FixedArray[Ran])
+  Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
+  Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], locales~ : FixedArray[String], blocked~ : Bool)
+  Stopped(url~ : String, requests~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
@@ -51,12 +55,27 @@ pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::module_document(Array[String]) -> Self
+pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
+pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String]) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
-pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String]) -> Self
+pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Archive {
+  target : String
+  platform : String
+  archive : String
+  seconds : Double
+  sends : String
+  bundle_id : String
+  app_version : String
+  build : String
+  kilobytes : Int32
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Change {
@@ -100,6 +119,13 @@ pub(all) struct NewOptions {
   editions : FixedArray[String]
 }
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Ran {
+  command : String
+  seconds : Double
+  log : String
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
@@ -117,6 +143,10 @@ pub(all) enum Refusal {
   NewerSkeleton
   WriteFailed
   NoRollback
+  BuildFailed
+  OwnerOnly
+  NoHost
+  ListenFailed
   MissingModule
   ModuleDocument
 }
@@ -127,6 +157,16 @@ pub impl @json.ToJson for Refusal
 pub impl @help.Table for Refusal
 
 #derive(Eq, @debug.Debug)
+pub(all) enum ReleaseVerb {
+  Readiness
+  Rehearse
+  Submit
+  Publish
+}
+pub fn ReleaseVerb::all() -> Array[Self]
+pub impl @help.Table for ReleaseVerb
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
   Guidance(platform~ : @design.Platform?, kind~ : @design.Kind?, how~ : @design.Method?, group~ : String?, topic~ : String?, ids~ : FixedArray[String])
@@ -135,6 +175,10 @@ pub(all) enum Request {
   New(dir~ : String, options~ : NewOptions)
   Inspect(dir~ : String)
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  Check(dir~ : String)
+  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  Release(verb~ : ReleaseVerb, dir~ : String)
+  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32)
   Add(dir~ : String, capability~ : @project.Module)
 }
 pub impl @json.FromJson for Request
