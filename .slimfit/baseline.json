@@ -164,6 +164,15 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "the prototype's root view, an opaque SwiftUI view that the host draws (HostTests assert its captures); a fast test could only call it"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "start": 22,
+      "end": 425,
+      "function": "$s14TideStarterApp0C4RootV4bodyQrvg",
+      "hash": "a06b4a09387ed792",
+      "reason": "the app template's SwiftUI view bodies: drawn by the hosts (the webdriver and captures tests drive and capture them); a fast test could only call body, not assert what it draws"
     }
   ],
   "measured": {
