@@ -1,0 +1,48 @@
+import Foundation
+
+/// Builds a prototype's dynamic library with SwiftPM, for the host to load.
+public struct Builder {
+    /// The package that holds the prototype.
+    public var package: URL
+    /// Its dynamic library product, e.g. `TasksScenes`.
+    public var product: String
+
+    public init(package: URL, product: String) {
+        self.package = package.standardizedFileURL
+        self.product = product
+    }
+
+    /// The directories a change to the prototype is saved in.
+    public var sources: URL { package.appendingPathComponent("Sources") }
+
+    /// Builds the product; answers its library and the build's seconds.
+    public func build() throws -> (library: URL, seconds: Double) {
+        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product])
+        guard built.status == 0 else {
+            let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
+            throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
+        }
+        let library = try binPath().appendingPathComponent("lib\(product).dylib")
+        guard FileManager.default.fileExists(atPath: library.path) else {
+            throw HostError.build("\(product) built no \(library.path): is it a `.dynamic` library product?")
+        }
+        return (library, built.seconds)
+    }
+}
+
+extension Builder {
+    nonisolated(unsafe) private static var binPaths: [URL: URL] = [:]
+
+    /// Where SwiftPM puts the package's products: asked once per package,
+    /// as it differs between SwiftPM's build systems.
+    func binPath() throws -> URL {
+        if let known = Builder.binPaths[package] { return known }
+        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"])
+        guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
+            throw HostError.build("`swift build --show-bin-path` failed: \(asked.output)")
+        }
+        let path = URL(fileURLWithPath: String(line))
+        Builder.binPaths[package] = path
+        return path
+    }
+}

@@ -1,4 +1,4 @@
-# 0007 · The tool records the independent review
+# 0008 · The tool records the independent review
 
 Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0003 and his brief of that day: “Make independent fresh AI review part of the change workflow … Prevent the author simply asserting independent review. Handle unavailable reviewers explicitly.”
 

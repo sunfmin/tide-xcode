@@ -15,3 +15,6 @@
 - The **scope** of a change is the captures added or whose digest changed since the base evidence, the evidence last reviewed.
 - A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
+- A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
+- The **host** is the macOS process that loads a prototype's library and draws its runs offscreen.
+- A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.

@@ -16,4 +16,9 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Remote interaction and replay](docs/adr/0004-remote.md)
 - [Approval and integration](docs/adr/0005-approval.md)
 - [End-to-end acceptance](docs/adr/0006-reference-app.md)
-- [The recorded independent review](docs/adr/0007-review-workflow.md)
+- [The native host](docs/adr/0007-native-host.md)
+- [The recorded independent review](docs/adr/0008-review-workflow.md)
+
+## Native host
+
+The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.

@@ -1,0 +1,172 @@
+import Foundation
+import TideScene
+import XCTest
+
+@testable import TideHost
+
+/// The host on the reference prototype, Examples/Tasks, built once for the
+/// whole case. Every program the host starts runs with a stand-in `xcrun`
+/// and `simctl` first on PATH, which record any use of a simulator.
+@MainActor
+final class HostTests: XCTestCase {
+    static let package = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Examples/Tasks")
+    static var shared: SceneHost?
+    static let standins = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-standins-\(getpid())")
+    static var simulatorLog: URL { standins.appendingPathComponent("simulator.log") }
+
+    var host: SceneHost { HostTests.shared! }
+    var out: URL!
+
+    override func setUp() async throws {
+        if HostTests.shared == nil {
+            try HostTests.installStandins()
+            HostTests.shared = try SceneHost(Builder(package: HostTests.package, product: "TasksScenes"),
+                                        scratch: HostTests.standins.appendingPathComponent("loads"))
+        }
+        out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-test-\(UUID().uuidString)")
+    }
+
+    override func tearDown() async throws {
+        for id in host.sessionIDs { _ = host.handle(HostCommand(.close, session: id)) }
+        try? FileManager.default.removeItem(at: out)
+    }
+
+    /// `xcrun` passes through, but records and refuses `simctl`; `simctl`
+    /// records and fails.
+    static func installStandins() throws {
+        try FileManager.default.createDirectory(at: standins, withIntermediateDirectories: true)
+        let log = simulatorLog.path
+        let scripts = [
+            "xcrun": "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in *simctl*|*simulator*) echo \"xcrun $*\" >> '\(log)'; exit 1;; esac; done\nexec /usr/bin/xcrun \"$@\"\n",
+            "simctl": "#!/bin/sh\necho \"simctl $*\" >> '\(log)'\nexit 1\n",
+        ]
+        for (name, body) in scripts {
+            let path = standins.appendingPathComponent(name)
+            try body.write(to: path, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path.path)
+        }
+        setenv("PATH", "\(standins.path):\(ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin")", 1)
+    }
+
+    @discardableResult
+    func ok(_ command: HostCommand, file: StaticString = #filePath, line: UInt = #line) -> HostReply {
+        let reply = host.handle(command)
+        XCTAssertNil(reply.error, "\(command.command): \(reply.error ?? "")", file: file, line: line)
+        return reply
+    }
+
+    func capture(_ session: String, _ name: String) -> Capture {
+        ok(HostCommand(.capture, session: session, path: out.appendingPathComponent("\(name).png").path)).capture!
+    }
+
+    func testTwoSessionsKeepTheirOwnNavigationFocusAndWindow() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
+        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
+        let before = capture("b", "b-before")
+        XCTAssertEqual(capture("b", "b-again").sha256, before.sha256, "unchanged")
+
+        ok(HostCommand(.send, session: "a", action: .object(["open": .object(["id": .string("task-report")])])))
+        ok(HostCommand(.focus, session: "b", target: "tasks.draft"))
+        let a = ok(HostCommand(.inspect, session: "a")).session!
+        let b = ok(HostCommand(.inspect, session: "b")).session!
+        XCTAssertEqual(a.screen, "detail")
+        XCTAssertEqual(a.presentation, Presentation())
+        XCTAssertEqual(b.screen, "list")
+        XCTAssertEqual(b.presentation, Presentation(focus: "tasks.draft"))
+        XCTAssertNotEqual(capture("a", "a").sha256, before.sha256)
+        XCTAssertEqual([capture("a", "a").width, capture("b", "b").width], [786, 1640])
+
+        ok(HostCommand(.close, session: "a"))
+        XCTAssertEqual(host.sessionIDs, ["b"])
+        XCTAssertEqual(host.handle(HostCommand(.inspect, session: "a")).error, "no session a; open ones are b")
+        ok(HostCommand(.focus, session: "b", target: nil))
+        XCTAssertEqual(capture("b", "b-after").sha256, before.sha256)
+    }
+
+    func testAStateSwitchShowsTheScenariosItemsByTheirIDs() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loading"))
+        XCTAssertEqual(ok(HostCommand(.advance, session: "a", milliseconds: 0)).session!.semantics.map(\.id), ["tasks.title", "tasks.loading"])
+        let empty = ok(HostCommand(.scenario, session: "a", scenario: "list-empty")).session!
+        XCTAssertTrue(empty.semantics.contains { $0.id == "tasks.empty" })
+        let recovered = ok(HostCommand(.scenario, session: "a", scenario: "recovered", finished: true)).session!
+        XCTAssertEqual(recovered.semantics.filter { $0.role == "row" }.map(\.id), ["task-groceries", "task-dentist", "task-report"])
+        let scrolled = capture("a", "top")
+        ok(HostCommand(.scenario, session: "a", scenario: "list-long"))
+        let top = capture("a", "long-top")
+        ok(HostCommand(.scroll, session: "a", target: "task-30"))
+        XCTAssertNotEqual(capture("a", "long-scrolled").sha256, top.sha256)
+        XCTAssertNotEqual(scrolled.sha256, top.sha256)
+    }
+
+    func testTheCaptureIsBoundToItsEvidence() throws {
+        ok(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-dark-xxl"))
+        let capture = capture("a", "detail")
+        XCTAssertEqual(capture.screen, "detail")
+        XCTAssertEqual(capture.variant, "iphone-dark-xxl")
+        XCTAssertEqual(capture.revision, try SceneHost.digest(HostTests.package))
+        XCTAssertTrue(capture.approximations.contains("no software keyboard"))
+        let png = try Data(contentsOf: URL(fileURLWithPath: capture.path))
+        XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+    }
+
+    func testWhatTheHostCannotDoIsRefusedWithTheFix() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
+        XCTAssertEqual(host.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error,
+                       "session a is open; close it first or pick another name")
+        XCTAssertTrue(host.handle(HostCommand(.send, session: "a", action: .string("fly"))).error!.hasPrefix("the action is not one of Tasks's"))
+        XCTAssertTrue(host.handle(HostCommand(.variant, session: "a", variant: "watch")).error!.hasPrefix("no variant watch; variants are iphone-light"))
+        XCTAssertEqual(host.handle(HostCommand(.capture, session: "a")).error, "this command takes `path`")
+        XCTAssertTrue(host.handle(HostCommand(.open, session: "c", scenario: "nope")).error!.hasPrefix("no scenario nope in Tasks"))
+    }
+
+    func testAReloadKeepsEverySessionsRunWhenTheStateStillReads() {
+        ok(HostCommand(.open, session: "a", scenario: "add-task", finished: true))
+        ok(HostCommand(.open, session: "b", scenario: "settings"))
+        let before = ok(HostCommand(.inspect, session: "a")).session!
+        let report = ok(HostCommand(.reload)).reload!
+        XCTAssertNil(report.error)
+        XCTAssertEqual(report.sessions, [.init(session: "a", kept: true), .init(session: "b", kept: true)])
+        XCTAssertEqual(ok(HostCommand(.inspect, session: "a")).session!, before)
+        XCTAssertEqual(ok(HostCommand(.catalog)).catalog!.prototype, "Tasks")
+    }
+
+    func testNoSimulatorIsUsedOrEvenStartable() throws {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
+        ok(HostCommand(.reload))
+        XCTAssertThrowsError(try Command.run(["xcrun", "simctl", "list"])) { error in
+            XCTAssertTrue("\(error)".contains("would use a simulator (simctl)"))
+        }
+        XCTAssertThrowsError(try Command.run(["xcodebuild", "-sdk", "iphonesimulator"]))
+        XCTAssertFalse(Command.ran.isEmpty)
+        XCTAssertFalse(Command.ran.joined().contains { argument in Command.forbidden.contains { argument.contains($0) } })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: HostTests.simulatorLog.path),
+                       (try? String(contentsOf: HostTests.simulatorLog, encoding: .utf8)) ?? "")
+    }
+
+    /// ADR 0007: the host captures only its own windows, posts no input
+    /// event and listens on no socket. Each API that would is named here, and
+    /// no source of the host or the scene library may call it.
+    func testTheHostNeitherDrivesTheDesktopNorListens() throws {
+        let forbidden = [
+            "CGEventPost", "CGEvent(", "NSEvent.mouseEvent", "NSEvent.keyEvent", "postEvent", "AXUIElement",
+            "CGWindowListCreateImage", "SCScreenshotManager", "SCStream", "screencapture",
+            "NWListener", "socket(", "bind(", "listen(", "orderFront", "makeKeyAndOrderFront", "activate(",
+        ]
+        let sources = HostTests.package.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)!.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 5)
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for name in forbidden { XCTAssertFalse(text.contains(name), "\(file.lastPathComponent) calls \(name)") }
+        }
+    }
+
+    func testMeasurementStatisticsAreNearestRank() {
+        let stats = Measure.Stats((1...20).map(Double.init), failures: 1)
+        XCTAssertEqual([stats.median, stats.p95, stats.min, stats.max], [10, 19, 1, 20])
+        XCTAssertEqual(stats.count, 20)
+        XCTAssertEqual(Measure.Stats([]).p95, 0)
+    }
+}
