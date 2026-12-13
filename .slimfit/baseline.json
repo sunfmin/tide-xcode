@@ -85,6 +85,14 @@
       "end": 906,
       "hash": "6d1280c3148b9eb4",
       "reason": "generated from the pinned Moonlight profile; its codecs are what the built binary's webdriver endpoint writes, asserted by the shared Moonlight conformance suite and the webdriver cases cmd/main/webdriver_wbtest.mbt runs against the real binary"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/approval.mbt",
+      "start": 12,
+      "end": 198,
+      "hash": "7a51a3cc01e099e6",
+      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's inspect tests (signed, forged, stale verdicts; each host's manifest; per-target flows), which assert what it opens and keeps closed"
     }
   ],
   "measured": {
