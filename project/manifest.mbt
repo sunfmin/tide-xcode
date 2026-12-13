@@ -228,14 +228,10 @@ fn app_version(s : String) -> Bool {
 pub fn supported_locales() -> Array[String] {
   let found = ["en"]
   guard parsed(template("Sources/\{template_name}App/Localizable.xcstrings"))
-    is Some(Object(o)) &&
-    o.get("strings") is Some(Object(strings)) else {
+    is Some(Object(o)) else {
     return found
   }
-  for _, entry in strings {
-    guard entry is Object(e) && e.get("localizations") is Some(Object(ls)) else {
-      continue
-    }
+  for ls in localizations(o) {
     for locale, _ in ls {
       if !found.contains(locale) {
         found.push(locale)

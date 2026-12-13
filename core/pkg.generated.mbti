@@ -16,6 +16,8 @@ pub let binary : String
 
 pub fn blocked_exit() -> ExitCode
 
+pub fn conflicts(FixedArray[@project.Step]) -> Array[String]
+
 pub let integration_closed : String
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError

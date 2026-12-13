@@ -313,18 +313,12 @@ pub impl ToJson for Answer with fn to_json(self) {
 pub let integration_closed : String = "no verified owner approval of its screens and behavior (docs/adr/0005-approval.md): it stays on fixtures"
 
 ///|
-/// The paths in conflict.
-fn conflicts(steps : FixedArray[@project.Step]) -> Array[String] {
-  steps.iter().filter(s => s.action() == Conflict).map(s => s.path()).collect()
-}
-
-///|
 /// Where a project stands: `conflict` when a file is, `behind` when an
 /// upgrade would write something, else `current`.
 fn project_status(steps : FixedArray[@project.Step]) -> String {
-  if steps.iter().any(s => s.action() == Conflict) {
+  if !conflicts(steps).is_empty() {
     "conflict"
-  } else if steps.iter().any(s => s.action() is (Create | Update | Retire)) {
+  } else if steps.iter().any(s => s.action is (Create | Update | Retire)) {
     "behind"
   } else {
     "current"

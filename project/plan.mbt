@@ -180,21 +180,6 @@ pub struct Step {
 }
 
 ///|
-pub fn Step::path(self : Step) -> String {
-  self.path
-}
-
-///|
-pub fn Step::action(self : Step) -> Action {
-  self.action
-}
-
-///|
-pub fn Step::content(self : Step) -> String? {
-  self.content
-}
-
-///|
 pub impl ToJson for Step with fn to_json(self) {
   { "path": Json::string(self.path), "action": ToJson::to_json(self.action) }
 }

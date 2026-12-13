@@ -20,15 +20,15 @@ fn system() -> @tokens.DesignSystem raise {
 ///|
 /// What a fresh write leaves on disk: each file's digest.
 fn written(files : Array[@project.File]) -> Map[String, String] {
-  Map::from_array(files.map(f => (f.path(), @project.digest(f.content()))))
+  Map::from_array(files.map(f => (f.path, @project.digest(f.content))))
 }
 
 ///|
 /// The action the plan takes on `path`.
 fn action(steps : Array[@project.Step], path : String) -> @project.Action? {
   for s in steps {
-    if s.path() == path {
-      return Some(s.action())
+    if s.path == path {
+      return Some(s.action)
     }
   }
   None
@@ -38,21 +38,19 @@ fn action(steps : Array[@project.Step], path : String) -> @project.Action? {
 test "a new project creates every file, and a rerun changes none" {
   let files = @project.files(manifest(), system())
   let (steps, ledger) = @project.plan(files, None, Map([]))
-  assert_true(steps.iter().all(s => s.action() == Create))
+  assert_true(steps.iter().all(s => s.action == Create))
   let (again, ledger2) = @project.plan(files, Some(ledger), written(files))
-  assert_true(again.iter().all(s => s.action() == Unchanged))
+  assert_true(again.iter().all(s => s.action == Unchanged))
   assert_eq(ledger, ledger2)
 }
 
 ///|
 test "the template's name becomes the project's, in paths and text" {
   let files = @project.files(manifest(), system())
-  assert_true(files.iter().all(f => !f.path().contains("TideStarter")))
-  assert_true(files.iter().all(f => !f.content().contains("TideStarter")))
-  assert_true(files.iter().any(f => f.path() == "Sources/TodoApp/Model.swift"))
-  assert_true(
-    files.iter().any(f => f.path() == "Sources/TideScene/Module.swift"),
-  )
+  assert_true(files.iter().all(f => !f.path.contains("TideStarter")))
+  assert_true(files.iter().all(f => !f.content.contains("TideStarter")))
+  assert_true(files.iter().any(f => f.path == "Sources/TodoApp/Model.swift"))
+  assert_true(files.iter().any(f => f.path == "Sources/TideScene/Module.swift"))
 }
 
 ///|
@@ -64,9 +62,9 @@ test "an edited file is kept; an untouched one is brought to the new build" {
   // The next build writes Model.swift and Screens.swift otherwise: an
   // untouched file is updated, an edited one in conflict.
   let new = old.map(f => {
-    if f.path() == "Sources/TodoApp/Model.swift" ||
-      f.path() == "Sources/TodoApp/Screens.swift" {
-      @project.File::{ ..f, content: f.content() + "// next build\n", }
+    if f.path == "Sources/TodoApp/Model.swift" ||
+      f.path == "Sources/TodoApp/Screens.swift" {
+      @project.File::{ ..f, content: f.content + "// next build\n", }
     } else {
       f
     }
@@ -93,8 +91,8 @@ test "a resolved conflict is kept from then on" {
   let disk = written(old)
   disk["Sources/TodoApp/Screens.swift"] = @project.digest("merged by hand")
   let new = old.map(f => {
-    if f.path() == "Sources/TodoApp/Screens.swift" {
-      @project.File::{ ..f, content: f.content() + "// next build\n", }
+    if f.path == "Sources/TodoApp/Screens.swift" {
+      @project.File::{ ..f, content: f.content + "// next build\n", }
     } else {
       f
     }
@@ -136,8 +134,8 @@ test "a deleted file stays deleted; a retired one is removed unless edited" {
   let disk = written(files)
   disk.remove("Sources/TodoApp/Launch.swift")
   let fewer = files.filter(f => {
-    f.path() != "Sources/TodoApp/Scenarios.swift" &&
-    f.path() != "Sources/TodoApp/Screens.swift"
+    f.path != "Sources/TodoApp/Scenarios.swift" &&
+    f.path != "Sources/TodoApp/Screens.swift"
   })
   disk["Sources/TodoApp/Screens.swift"] = @project.digest("edited")
   let (steps, next) = @project.plan(fewer, Some(ledger), disk)
@@ -176,8 +174,8 @@ test "the string catalog and design system hold the manifest's locales and platf
   }
   let files = @project.files(m, system())
   let catalog = files.filter(f => {
-    f.path() == "Sources/TodoApp/Localizable.xcstrings"
-  })[0].content()
+      f.path == "Sources/TodoApp/Localizable.xcstrings"
+    })[0].content
   assert_false(catalog.contains("zh-Hans"))
   let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
   assert_eq(ds.check().filter(f => f.severity() == Error), [])

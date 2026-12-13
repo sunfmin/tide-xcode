@@ -54,17 +54,10 @@ fn checks(dir : String, m : @project.Manifest) -> Array[String] {
     "swift test --package-path \{dir}",
     "xcodegen generate --spec \{dir}/project.yml --project \{dir}",
   ]
-  let ios = m.platforms.contains(IOS) || m.platforms.contains(IPadOS)
-  for i, edition in m.editions {
-    let suffix = if i == 0 { "" } else { "-\{edition}" }
-    for platform in ["iOS", "macOS"] {
-      if (platform == "iOS" && ios) ||
-        (platform == "macOS" && m.platforms.contains(MacOS)) {
-        found.push(
-          "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{m.name}\{suffix}-\{platform} -destination generic/platform=\{platform} CODE_SIGNING_ALLOWED=NO",
-        )
-      }
-    }
+  for t in @project.targets(m) {
+    found.push(
+      "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{t.name} -destination generic/platform=\{t.platform} CODE_SIGNING_ALLOWED=NO",
+    )
   }
   found
 }
@@ -126,7 +119,7 @@ async fn see(dir : String) -> Seen {
   }
   let files = @project.files(manifest, system)
   let disk = Map([])
-  let paths = files.map(f => f.path())
+  let paths = files.map(f => f.path)
   if ledger is Some(l) {
     paths.append(l.paths())
   }
@@ -224,7 +217,7 @@ async fn apply(
     return @core.Answer::upgraded(steps, dry_run=true, checks~)
   }
   let writes = steps.filter(s => {
-    s.action() is (Create | Update | Conflict | Retire)
+    s.action is (Create | Update | Conflict | Retire)
   })
   if writes.is_empty() && ledger == seen.ledger && seen.ledger == Some(next) {
     return @core.Answer::upgraded(steps, dry_run=false, checks~)
@@ -235,11 +228,11 @@ async fn apply(
       @fs.remove(at(dir, path + @project.offered_suffix), allow_missing=true)
     }
     for s in writes {
-      match (s.action(), s.content()) {
-        (Create | Update, Some(text)) => put(at(dir, s.path()), text)
+      match (s.action, s.content) {
+        (Create | Update, Some(text)) => put(at(dir, s.path), text)
         (Conflict, Some(text)) =>
-          put(at(dir, s.path() + @project.offered_suffix), text)
-        (Retire, _) => @fs.remove(at(dir, s.path()))
+          put(at(dir, s.path + @project.offered_suffix), text)
+        (Retire, _) => @fs.remove(at(dir, s.path))
         _ => ()
       }
     }
@@ -280,19 +273,19 @@ async fn record(
   let replaced : Array[Json] = []
   let offered : Array[Json] = []
   for s in steps {
-    match (s.action(), s.content()) {
+    match (s.action, s.content) {
       (Create, Some(text)) =>
         created.push({
-          "path": Json::string(s.path()),
+          "path": Json::string(s.path),
           "digest": Json::string(@project.digest(text)),
         })
       (Update | Retire, _) => {
-        replaced.push(Json::string(s.path()))
-        let text = existing(at(dir, s.path())).unwrap_or("")
-        put(at(root, "files/\{s.path()}"), text)
+        replaced.push(Json::string(s.path))
+        let text = existing(at(dir, s.path)).unwrap_or("")
+        put(at(root, "files/\{s.path}"), text)
       }
       (Conflict, _) =>
-        offered.push(Json::string(s.path() + @project.offered_suffix))
+        offered.push(Json::string(s.path + @project.offered_suffix))
       _ => ()
     }
   }
@@ -326,37 +319,35 @@ async fn rollback(dir : String) -> @core.Answer {
       ),
     )
   }
-  let o = read(run_path, "the rollback record", json => {
-    @input.Obj::stamped(json, "the rollback record", rollback_kind, 1, [
-      "ledger", "created", "replaced", "offered",
-    ])
-  })
+  let (created, replaced, offered, ledger) = read(
+    run_path,
+    "the rollback record",
+    json => {
+      let o = @input.Obj::stamped(
+        json,
+        "the rollback record",
+        rollback_kind,
+        1,
+        ["ledger", "created", "replaced", "offered"],
+      )
+      let created = o
+        .items("created")
+        .map(item => {
+          let c = @input.Obj::new(item, "the rollback record's created", [
+            "path", "digest",
+          ])
+          (c.string("path"), c.string("digest"))
+        })
+      let ledger = match o.get("ledger") {
+        Some(json) => Some(@project.Ledger::read(json))
+        None => None
+      }
+      (created, o.strings("replaced"), o.strings("offered"), ledger)
+    },
+  )
   let restored = []
   let removed = []
   let kept = []
-  let reading = (f : () -> Unit raise @input.InputError) => {
-    f() catch {
-      e => raise Stop(@core.Answer::input(e))
-    }
-  }
-  let created = []
-  let replaced = []
-  let offered = []
-  let mut ledger = None
-  reading(() => {
-    for item in o.items("created") {
-      let c = @input.Obj::new(item, "the rollback record's created", [
-        "path", "digest",
-      ])
-      created.push((c.string("path"), c.string("digest")))
-    }
-    replaced.append(o.strings("replaced"))
-    offered.append(o.strings("offered"))
-    ledger = match o.get("ledger") {
-      Some(json) => Some(@project.Ledger::read(json))
-      None => None
-    }
-  })
   for entry in created {
     let (path, digest) = entry
     match existing(at(dir, path)) {

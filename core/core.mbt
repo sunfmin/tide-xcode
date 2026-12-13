@@ -249,7 +249,8 @@ pub(all) enum Answer {
   /// `Answer::checked`.
   Checked(@review.Outcome, blocked~ : Bool)
   /// `new`'s and `upgrade`'s answer: the plan, done unless `dry_run`;
-  /// blocked when a file is in conflict. Made by `Answer::upgraded`.
+  /// blocked when a file is in conflict. Made by `Answer::upgraded`, which
+  /// derives `blocked` from the steps: `exit_code`, proved, may not.
   Upgraded(
     dry_run~ : Bool,
     steps~ : FixedArray[@project.Step],
@@ -387,7 +388,13 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
-    Checked(_, blocked~) | Upgraded(blocked~, ..) =>
+    Checked(_, blocked~) =>
+      if blocked {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
+    Upgraded(blocked~, ..) =>
       if blocked {
         blocked_exit()
       } else {
@@ -438,17 +445,24 @@ pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
 }
 
 ///|
+/// The paths of `steps` in conflict: an upgrade with any is blocked.
+pub fn conflicts(steps : FixedArray[@project.Step]) -> Array[String] {
+  steps.iter().filter(s => s.action == Conflict).map(s => s.path).collect()
+}
+
+///|
 /// `new`'s and `upgrade`'s answer: blocked when a file is in conflict.
 pub fn Answer::upgraded(
   steps : Array[@project.Step],
   dry_run~ : Bool,
   checks~ : Array[String],
 ) -> Answer {
+  let steps = FixedArray::from_array(steps)
   Upgraded(
     dry_run~,
-    steps=FixedArray::from_array(steps),
+    steps~,
     checks=FixedArray::from_array(checks),
-    blocked=steps.iter().any(s => s.action() == Conflict),
+    blocked=!conflicts(steps).is_empty(),
   )
 }
 

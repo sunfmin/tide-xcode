@@ -28,16 +28,6 @@ pub(all) struct File {
 }
 
 ///|
-pub fn File::path(self : File) -> String {
-  self.path
-}
-
-///|
-pub fn File::content(self : File) -> String {
-  self.content
-}
-
-///|
 /// The template file at `path`, as the template writes it, the template's
 /// name and all; empty when there is none.
 fn template(path : String) -> String {
@@ -64,40 +54,94 @@ pub fn seed_design_system(m : Manifest) -> String {
 }
 
 ///|
+/// Each string's localizations in the template's string catalog `o`.
+fn localizations(o : Map[String, Json]) -> Array[Map[String, Json]] {
+  guard o.get("strings") is Some(Object(strings)) else { return [] }
+  strings
+  .values()
+  .filter_map(entry => {
+    guard entry is Object(e) && e.get("localizations") is Some(Object(ls)) else {
+      return None
+    }
+    Some(ls)
+  })
+  .collect()
+}
+
+///|
 /// The template's string catalog, holding only the manifest's locales.
 fn string_catalog(m : Manifest, text : String) -> String {
-  guard parsed(text) is Some(Object(o)) &&
-    o.get("strings") is Some(Object(strings)) else {
-    return text
-  }
-  for _, entry in strings {
-    guard entry is Object(e) && e.get("localizations") is Some(Object(ls)) else {
-      continue
+  guard parsed(text) is Some(Object(o)) else { return text }
+  for ls in localizations(o) {
+    for locale in ls.keys().collect() {
+      if !m.locales.contains(locale) {
+        ls.remove(locale)
+      }
     }
-    let kept = ls.to_array().filter(kv => m.locales.contains(kv.0))
-    e["localizations"] = Json::object(Map::from_array(kept))
   }
   Json::object(o).stringify(indent=2) + "\n"
 }
 
 ///|
-/// The Xcode targets of one edition on one platform: its name and settings.
-fn target_yaml(
-  m : Manifest,
-  edition : Int32,
-  platform : String,
-  family : String?,
-) -> String {
-  let suffix = if edition == 0 { "" } else { "-\{m.editions[edition]}" }
-  let bundle = if edition == 0 {
-    m.bundle_id
-  } else {
-    "\{m.bundle_id}.\{m.editions[edition]}"
+/// One app target of the Xcode project: an edition on a platform.
+pub(all) struct Target {
+  /// Its name, which its scheme takes too.
+  name : String
+  /// `iOS` or `macOS`, as XcodeGen and xcodebuild's destination write it.
+  platform : String
+  edition : String
+  bundle_id : String
+  /// The device family of an iOS target: `1` iPhone, `2` iPad.
+  family : String?
+}
+
+///|
+/// Every app target of `m`: each edition on iOS (iPhone, iPad or both, as
+/// the platforms say), then on macOS.
+pub fn targets(m : Manifest) -> Array[Target] {
+  let family = match (m.platforms.contains(IOS), m.platforms.contains(IPadOS)) {
+    (true, true) => Some("1,2")
+    (true, false) => Some("1")
+    (false, true) => Some("2")
+    (false, false) => None
   }
+  let found = []
+  for i, edition in m.editions {
+    let suffix = if i == 0 { "" } else { "-\{edition}" }
+    let bundle_id = if i == 0 {
+      m.bundle_id
+    } else {
+      "\{m.bundle_id}.\{edition}"
+    }
+    if family is Some(_) {
+      found.push({
+        name: "\{m.name}\{suffix}-iOS",
+        platform: "iOS",
+        edition,
+        bundle_id,
+        family,
+      })
+    }
+    if m.platforms.contains(MacOS) {
+      found.push({
+        name: "\{m.name}\{suffix}-macOS",
+        platform: "macOS",
+        edition,
+        bundle_id,
+        family: None,
+      })
+    }
+  }
+  found
+}
+
+///|
+/// One target's XcodeGen spec.
+fn target_yaml(m : Manifest, t : Target) -> String {
   let lines = [
-    "  \{m.name}\{suffix}-\{platform}:",
+    "  \{t.name}:",
     "    type: application",
-    "    platform: \{platform}",
+    "    platform: \{t.platform}",
     "    sources: [App]",
     "    dependencies:",
     "      - package: \{m.name}",
@@ -106,64 +150,44 @@ fn target_yaml(
     "    settings:",
     "      base:",
     "        PRODUCT_NAME: \{m.name}",
-    "        PRODUCT_BUNDLE_IDENTIFIER: \{bundle}",
+    "        PRODUCT_BUNDLE_IDENTIFIER: \{t.bundle_id}",
     "        MARKETING_VERSION: \"\{m.app_version}\"",
     "        CURRENT_PROJECT_VERSION: \"\{m.build}\"",
     "        GENERATE_INFOPLIST_FILE: YES",
     "        SWIFT_VERSION: \"5.0\"",
-    "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$(inherited) EDITION_\{m.editions[edition].to_upper()}\"",
+    "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: \"$(inherited) EDITION_\{t.edition.to_upper()}\"",
     "        CODE_SIGN_STYLE: Automatic",
     "        ENABLE_PREVIEWS: YES",
   ]
-  match family {
-    Some(family) => {
-      lines.push("        TARGETED_DEVICE_FAMILY: \"\{family}\"")
-      lines.push("        INFOPLIST_KEY_UILaunchScreen_Generation: YES")
-      lines.push(
-        "        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES",
-      )
-    }
-    None => ()
+  if t.family is Some(family) {
+    lines.push("        TARGETED_DEVICE_FAMILY: \"\{family}\"")
+    lines.push("        INFOPLIST_KEY_UILaunchScreen_Generation: YES")
+    lines.push(
+      "        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES",
+    )
   }
   lines.join("\n") + "\n"
 }
 
 ///|
-/// The Xcode project's spec, for XcodeGen: an app target for each edition
-/// on iOS (iPhone, iPad or both) and on macOS, each on the package's app
-/// library.
+/// The Xcode project's spec, for XcodeGen: each of `targets`, on the
+/// package's app library.
 pub fn project_yaml(m : Manifest) -> String {
-  let family = match (m.platforms.contains(IOS), m.platforms.contains(IPadOS)) {
-    (true, true) => Some("1,2")
-    (true, false) => Some("1")
-    (false, true) => Some("2")
-    (false, false) => None
-  }
   let head = [
-      "# Generated by tide-xcode from tide-xcode.json: change that file, then run",
-      "# `tide-xcode upgrade`.",
-      "name: \{m.name}",
-      "options:",
-      "  developmentLanguage: \{m.locales.get(0).unwrap_or("en")}",
-      "  deploymentTarget:",
-      "    iOS: \"17.0\"",
-      "    macOS: \"14.0\"",
-      "packages:",
-      "  \{m.name}:",
-      "    path: .",
-      "targets:",
-    ].join("\n") +
-    "\n"
-  let targets = StringBuilder()
-  for i in 0..<m.editions.length() {
-    if family is Some(family) {
-      targets.write_string(target_yaml(m, i, "iOS", Some(family)))
-    }
-    if m.platforms.contains(MacOS) {
-      targets.write_string(target_yaml(m, i, "macOS", None))
-    }
-  }
-  head + targets.to_string()
+    "# Generated by tide-xcode from tide-xcode.json: change that file, then run",
+    "# `tide-xcode upgrade`.",
+    "name: \{m.name}",
+    "options:",
+    "  developmentLanguage: \{m.locales.get(0).unwrap_or("en")}",
+    "  deploymentTarget:",
+    "    iOS: \"17.0\"",
+    "    macOS: \"14.0\"",
+    "packages:",
+    "  \{m.name}:",
+    "    path: .",
+    "targets:",
+  ]
+  head.join("\n") + "\n" + targets(m).map(t => target_yaml(m, t)).join("")
 }
 
 ///|
