@@ -62,6 +62,22 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertNotNil(info["UIApplicationSceneManifest"], "one scene: what UIKit's scene life cycle asks")
     }
 
+    func testADeviceIsNamedByItsUDIDAndReachedOverSSHWhenPairedElsewhere() throws {
+        XCTAssertEqual(try Device("00008150-0001"), Device(udid: "00008150-0001"))
+        XCTAssertEqual(try Device("00008150-0001@studio"), Device(udid: "00008150-0001", via: "studio"))
+        for bad in ["", "@studio", "00008150-0001@"] { XCTAssertThrowsError(try Device(bad), bad) }
+        XCTAssertEqual(Device(udid: "U").devicectl(["install", "app", "/a b/T.app"]),
+                       ["xcrun", "devicectl", "device", "install", "app", "--device", "U", "/a b/T.app"])
+        // SSH hands the remote shell one line: every word arrives as it was.
+        XCTAssertEqual(Device(udid: "U", via: "h").command(["printf", "it's a b"]),
+                       ["ssh", "-o", "BatchMode=yes", "h", "--", "'printf'", "'it'\\''s a b'"])
+    }
+
+    func testADevicesCommandIsALineNumberedInTheOrderSent() {
+        XCTAssertEqual(CommandLoop.inboxLine(3, #"{"command":"catalog"}"#), "3\t{\"command\":\"catalog\"}\n")
+        XCTAssertEqual(CommandLoop.inboxPath, "Documents/command")
+    }
+
     /// What a signing needs before it signs, its keychain, is made while
     /// the build runs, not after it: two halves of 300 ms take one; when
     /// the build fails, what was made is discarded, and when the keychain
@@ -130,7 +146,9 @@ final class IOSHostTests: XCTestCase {
             }
             let copy = try IOSHostTests.copyOfTasks()
             IOSHostTests.tasks = copy
-            IOSHostTests.shared = try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("host"))
+            // TIDE_IOS_DEVICE=<udid>[@<ssh host>] runs them on that device.
+            let device = try environment["TIDE_IOS_DEVICE"].map(Device.init)
+            IOSHostTests.shared = try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("host"), device: device)
         }
         out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-test-\(UUID().uuidString)")
     }
@@ -184,13 +202,14 @@ final class IOSHostTests: XCTestCase {
     func control(_ session: String, _ id: String) -> Control? { controls(session).first { $0.id == id } }
 
     func testOnlyTheSceneIsDrawnAtTheVariantsSizeByIOSOnThisMac() throws {
-        XCTAssertTrue(host.runtime.iOSAppOnMac)
+        XCTAssertEqual(host.runtime.iOSAppOnMac, host.device == nil, "on this Mac, or the device itself")
         XCTAssertTrue(["iOS ", "iPadOS "].contains { host.runtime.system.hasPrefix($0) }, host.runtime.system)
+        XCTAssertEqual(host.handle(HostCommand(.catalog)).runtime, host.runtime, "catalog answers the runtime")
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
         let iphone = capture("a", "iphone"), ipad = capture("b", "ipad")
         XCTAssertEqual([iphone.width, iphone.height, ipad.width, ipad.height], [786, 1704, 1640, 2360], "the variant's points at 2x, no window around them")
-        XCTAssertTrue(iphone.approximations.contains { $0.hasPrefix("iOS's UIKit and SwiftUI on a Mac with Apple silicon") }, "\(iphone.approximations)")
+        XCTAssertEqual(iphone.approximations.contains { $0.hasPrefix("iOS's UIKit and SwiftUI on a Mac with Apple silicon") }, host.device == nil, "\(iphone.approximations)")
         XCTAssertTrue(FileManager.default.fileExists(atPath: iphone.path), "the sandboxed app's frame is written on the Mac")
         XCTAssertEqual(iphone.revision, try SceneHost.digest(IOSHostTests.tasks!))
     }
@@ -273,7 +292,13 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(normal.semantics, large.semantics, "the same content")
         let title = (control("a", "detail.title")!.rect, control("x", "detail.title")!.rect)
         if host.runtime.textScales {
-            XCTAssertGreaterThan(title.1.height, title.0.height, "text grows")
+            // On an iPhone 17 Pro Max (iOS 27.2.1) the title's Form row
+            // keeps its 44 pt minimum at xxxLarge: its text grows inside it.
+            XCTAssertGreaterThanOrEqual(title.1.height, title.0.height, "never shorter")
+            ok(HostCommand(.scenario, session: "a", scenario: "list-loaded"))
+            ok(HostCommand(.scenario, session: "x", scenario: "list-loaded"))
+            let add = (control("a", "tasks.add")!.rect, control("x", "tasks.add")!.rect)
+            XCTAssertGreaterThan(add.1.height, add.0.height, "text grows: a button is as tall as its label")
         } else {
             let pending = "text size xxxLarge asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at xxxLarge stay pending on a device"
             XCTAssertTrue(large.approximations.contains(pending), "\(large.approximations)")

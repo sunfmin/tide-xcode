@@ -12,8 +12,14 @@ The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming 
 
 The app answers the macOS host's commands over its stdio, two named pipes. It is sandboxed, so the Mac side writes its captures. A reload rebuilds, signs and relaunches the app, then opens each session again on its run. A run is kept where the new state reads it, else reset with the reason. No new code is loaded into a running app.
 
+## On a device
+
+`--device <udid>[@<ssh host>]` runs the app on an iPhone or iPad, signed for its UDID and installed unwrapped by `devicectl device install app`; over SSH when paired with another Mac.
+
+`devicectl device process launch --console` carries the app's stdout, the replies, but no input. So the app, launched with `--inbox`, reads each command from `Documents/command` in its container, a numbered line the Mac writes with `devicectl device copy to` (0.5 s a copy on 2026-12-13). The app answers each new number once; `end` ends it. A device runs one host at a time.
+
 ## Limits
 
-The app measures its runtime at launch (`HostRuntime`). The device idiom is iPad. An iPhone variant is a compact-width, phone-idiom trait override on its window. Text styles do not grow with the text size, so an xxxLarge capture is marked pending on a device. The screen is the Mac's, and there is no safe area, status bar or software keyboard. Each capture lists these.
+The app measures its runtime at launch (`HostRuntime`, with its model identifier), and `catalog` answers it. On the Mac the device idiom is iPad. An iPhone variant is a compact-width, phone-idiom trait override on its window. Text styles do not grow with the text size, so an xxxLarge capture is marked pending on a device. The screen is the Mac's, and there is no safe area, status bar or software keyboard. Each capture lists these.
 
-[Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) asks for a runtime on the device itself. Until a device runs them, these captures satisfy no iPhone or iPad target.
+[Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) asks for a runtime on the device itself: a device's run is one, the Mac's is not. A device's capture lists what still differs from it: the window's size, controls driven without touch, an idiom overridden.

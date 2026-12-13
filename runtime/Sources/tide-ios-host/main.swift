@@ -53,9 +53,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         let library = Bundle.main.privateFrameworksURL!.appendingPathComponent(name)
         let host = try SceneHost(try LoadedModule(library, copy: nil), revision: revision)
+        // On a device `devicectl` passes no input: each command comes as a file.
+        var inbox: URL?
+        if CommandLine.arguments.contains(CommandLoop.inboxArgument) {
+            // The last run's command is not this one's.
+            let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(CommandLoop.inboxPath)
+            try? FileManager.default.removeItem(at: file)
+            inbox = file
+            // Auto-Lock counts from the last touch, and a locked device
+            // suspends the app mid-run: it stays awake while it serves.
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
         let device = UIDevice.current
         CommandLoop.emit(HostRuntime(
-            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)",
+            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model(),
             iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom(device.userInterfaceIdiom),
             screenScale: scene.screen.scale, screenWidth: scene.screen.bounds.width, screenHeight: scene.screen.bounds.height,
             textScales: SceneHost.textScales
@@ -64,7 +75,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ready.catalogs = host.catalogs
         ready.revision = host.revision
         CommandLoop.emit(ready)
-        CommandLoop.start { command in
+        let answer: @MainActor (HostCommand) -> HostReply = { command in
             var reply = host.handle(command)
             guard command.command == .open, reply.error == nil, let id = command.session,
                   let run = command.restore
@@ -79,6 +90,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
             return reply
         }
+        if let inbox { CommandLoop.start(inbox: inbox, answer) } else { CommandLoop.start(answer) }
+    }
+
+    /// The hardware's model identifier, as `hw.machine` names it.
+    private func model() -> String {
+        var size = 0
+        sysctlbyname("hw.machine", nil, &size, nil, 0)
+        var machine = [CChar](repeating: 0, count: size)
+        sysctlbyname("hw.machine", &machine, &size, nil, 0)
+        return String(cString: machine)
     }
 
     private func idiom(_ idiom: UIUserInterfaceIdiom) -> String {

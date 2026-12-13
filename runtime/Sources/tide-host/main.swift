@@ -8,7 +8,7 @@ import TideScene
 let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
-           [--platform <macOS|iOS>]
+           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
@@ -46,6 +46,13 @@ let usage = """
     (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
     on this Mac with Apple silicon. Without them it stops with the fix; the
     macOS host never stands in for iOS.
+
+    --device runs the iOS host's app on that iPhone or iPad instead of this
+    Mac (with --platform iOS): signed for it, installed with `xcrun
+    devicectl device install app` and launched with its console as the
+    app's stdio. `<udid>@<ssh host>` reaches a device paired with another
+    Mac over SSH. The device is unlocked, in developer mode, and listed by
+    the team's profile.
     """
 
 struct Options {
@@ -59,6 +66,7 @@ struct Options {
     var plan: URL?
     var arguments: [String] = []
     var platform = HostPlatform.macOS
+    var device: Device?
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -76,6 +84,7 @@ struct Options {
             case "--platform":
                 guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
                 platform = found
+            case "--device": device = try Device(value)
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
@@ -123,19 +132,24 @@ func main() {
         switch options.platform {
         case .macOS: return try loaded()
         case .iOS:
-            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"))
+            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device)
             ended = { host.close() }
             return host
         }
     }
     do {
+        if options.device != nil, options.platform != .iOS {
+            throw HostError.refused("--device runs the iOS host's app on a device: give it with --platform iOS")
+        }
         switch options.command {
         case "serve":
             // The iOS host's app ends with its input, which ends with this
             // process.
             let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
-            CommandLoop.emit(HostReply(catalog: host.catalog))
+            var ready = HostReply(catalog: host.catalog)
+            ready.runtime = (host as? IOSHost)?.runtime
+            CommandLoop.emit(ready)
             CommandLoop.start { host.handle($0) }
             RunLoop.main.run()
         case "export":

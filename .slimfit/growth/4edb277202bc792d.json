@@ -1,0 +1,10 @@
+{
+  "tree": "4b9780e1af5bc205e656d6bf42c0043bb584a3ef+3ae69b140efe5bc4",
+  "lines": 155,
+  "serves": "tide-xcode#20",
+  "considered": "Launched's named-pipe launch (kept for the Mac, beside the devicectl launch), CommandLoop's stdin loop (shared line handling with the inbox loop), the Mac's approximations list",
+  "reviewer": "codex:01a26f02-1873-7933-b884-d3ca3e41e920:default",
+  "author": "claude-code:b78e3797-8729-5760-8ad8-b80f5245aa2a:opus",
+  "cut": "In runtime/Sources/TideHost/IOSHost.swift, reuse the device send closure for `end` so numbering and copying live in one place, share the deadline and console filtering between runtime and reply reads while retaining skipped lines for startup diagnostics, and inline the single-use catalog reader into launch. In runtime/Sources/TideHost/UIKitCanvas.swift, use one idiom-mismatch branch with the target’s width class and the measured device label. Mirror these cuts in project/template.mbt.",
+  "answer": "Made every cut: close sends end through the device's send closure; one next(lines, skipped:) reads the runtime, the catalog and each reply, keeping devicectl's skipped lines for the startup error; the catalog reader is inlined into init; one idiom-mismatch branch names the variant's width class and the device's idiom. project/template.mbt written again. Mac tests 16/16 and the iPhone's live tests 8/9 (the known keyboard follow-up) after."
+}

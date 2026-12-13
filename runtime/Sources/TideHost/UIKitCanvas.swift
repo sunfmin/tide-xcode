@@ -47,19 +47,31 @@ final class Canvas {
     /// What a capture of `variant` in the iOS host's app does not show as
     /// the device would.
     static func approximations(of variant: Variant) -> [String] {
-        let device = UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
-        var found = [
-            "iOS's UIKit and SwiftUI on a Mac with Apple silicon (an iOS app on the Mac, \(device) idiom), not on \(variant.platform) hardware",
-            "the window is the variant's size in points; the scene's own screen is the Mac's, at scale \(Int(Canvas.scene?.screen.scale ?? 0))",
-            "no safe areas, status bar, home indicator or Dynamic Island: the window's safe area is the Mac's",
-            "no software keyboard: text is typed through UIKit's text input",
-            "no touch, haptics or device sensors",
-        ]
+        let idiom = UIDevice.current.userInterfaceIdiom
+        let device = idiom == .phone ? "iPhone" : "iPad"
+        var found: [String]
+        if ProcessInfo.processInfo.isiOSAppOnMac {
+            found = [
+                "iOS's UIKit and SwiftUI on a Mac with Apple silicon (an iOS app on the Mac, \(device) idiom), not on \(variant.platform) hardware",
+                "the window is the variant's size in points; the scene's own screen is the Mac's, at scale \(Int(Canvas.scene?.screen.scale ?? 0))",
+                "no safe areas, status bar, home indicator or Dynamic Island: the window's safe area is the Mac's",
+                "no software keyboard: text is typed through UIKit's text input",
+                "no touch, haptics or device sensors",
+            ]
+        } else {
+            // On the device: its screen, safe area and keyboard are its own.
+            let screen = Canvas.scene?.screen.bounds.size ?? .zero
+            found = screen == CGSize(width: variant.width, height: variant.height) ? [] : [
+                "the window is the variant's size in points (\(Int(variant.width))×\(Int(variant.height))) on this \(device)'s screen of \(Int(screen.width))×\(Int(screen.height)), at its origin"
+            ]
+            found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
+        }
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
             found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
         }
-        if variant.platform == "iPhone", UIDevice.current.userInterfaceIdiom != .phone {
-            found.append("the iPhone idiom and compact width are trait overrides on the session's window; the process's device idiom is iPad")
+        if variant.platform != "Mac", variant.platform != device {
+            let width = variant.platform == "iPhone" ? "compact" : "regular"
+            found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
         return found
     }
