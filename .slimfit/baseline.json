@@ -110,6 +110,15 @@
       "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
       "hash": "dd274a47d9b1efbd",
       "reason": "measures the real hosts: builds the package, launches the macOS or the signed iOS host, cold starts and an edit loop of real reloads; only the real host and toolchain can run it, so a fast test could only call it, not assert its timings"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 424,
+      "end": 633,
+      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
+      "hash": "a58901c966d2cd5b",
+      "reason": "a device's devicectl staging and the launched iOS app's lifecycle: runs only against a real device or the signed iOS host app (IOSHostTests, skipped without the development signing credentials)"
     }
   ],
   "measured": {
