@@ -169,4 +169,12 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(stats.count, 20)
         XCTAssertEqual(Measure.Stats([]).p95, 0)
     }
+
+    func testAMeasureMeetsItsBudgetOnlyWhenItsP95IsWithinItAndNothingFailed() {
+        XCTAssertTrue(Measure.Stats([40, 60]).meets(100))
+        XCTAssertTrue(Measure.Stats([100]).meets(100))
+        XCTAssertFalse(Measure.Stats([40, 160]).meets(100))
+        XCTAssertFalse(Measure.Stats([40], failures: 1).meets(100))
+        XCTAssertFalse(Measure.Stats([]).meets(100))
+    }
 }
