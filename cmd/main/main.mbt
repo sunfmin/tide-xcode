@@ -21,6 +21,7 @@ enum Command {
   Add
   Guidance
   Tokens
+  Evidence
   Review
   Webdriver
   Help
@@ -68,7 +69,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `tokens swift` writes the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:
     #|
     #|- `platforms`: those it is built for, of `iOS`, `iPadOS`, `macOS`.
-    #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`).
+    #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`; on iOS and iPadOS alone, as macOS has no Dynamic Type and a Mac screen keeps `large`).
     #|- `colors`: `{"<name>": {"light": "<color>", "dark": "<color>"}}`, each value a fixed `#RRGGBB` or a system color by its UIKit name, which adapts to dark mode and increased contrast as Apple's own views do (AD-021, AD-022): {const:system_colors}. The Swift names the system color, AppKit's twin on the Mac (`label` is `labelColor`; `systemGroupedBackground` the window's background; `tint` the accent). `check` and `review` judge a system color at its value on each declared platform, as read from iOS 27.2 and macOS 27.2.1, a translucent one over its background. A name is lowercase-led parts of letters and digits joined by `.`; `text.primary` is `DesignTokens.Colors.textPrimary`.
     #|- `contrast`: the text and background pairs the views use, `[{"foreground": "<color>", "background": "<color>", "text": "<type>"}]`, each judged in both appearances.
     #|- `typography`: `{"<name>": {"style": "body", "weight": "regular"}}`, a Dynamic Type text style, or `{"family": "<font>", "size": 13, "relative_to": "caption"}`, a custom font that scales with one.
@@ -81,7 +82,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Evidence
     #|
-    #|The host captures each screen and state in each variant it reviews, at one source revision, and writes the evidence: `{"kind": "tide-xcode.evidence", "version": 1, "revision": "<commit>", "captures": [{"screen": "SignIn", "state": "empty", "variant": {"platform": "iOS", "size": "390x844", "appearance": "dark", "locale": "zh-Hans", "text_size": "accessibility3"}, "host": "iOS", "digest": "sha256:…", "image": "<path>", "elements": […]}]}`. `host` is the host that drew it: only its platform's own host makes evidence, an iOS host for iOS and iPadOS, the macOS host for macOS (ADR 0016). A capture another host drew, or naming none, is historical: no rule, scope or review reads it, and `check` is blocked until it is captured again on its own host or left out. A capture's id is `<screen>/<state>@<platform>,<size>,<appearance>,<locale>,<text size>`; a capture whose `digest` changed is a changed variant. Each element is what the host read from the rendered view and its accessibility tree: `{"id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground", "background", "frame": [x, y, width, height], "truncated", "hidden", "enabled", "prominent", "heading"}`, all but `id` and `role` optional, the frame in the window's points; `role` is one of `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker`, `back` (the navigation's back button), `container`, `toolbar` (a bar the system draws: a window's toolbar, a navigation bar), `sidebar`; `prominent` marks a control drawn as the screen's prominent action (`.borderedProminent`, the default action), `heading` text read as a heading; `localized` is `false` only when the locale's strings lack the text.
+    #|`tide-xcode evidence <dir>` has each platform's own host capture every scenario of the project in every variant the design system requires, at one source revision, and writes the evidence, `.build/tide/evidence/evidence.json`: `{"kind": "tide-xcode.evidence", "version": 1, "revision": "<source revision>", "captures": [{"screen": "SignIn", "state": "empty", "variant": {"platform": "iOS", "size": "390x844", "appearance": "dark", "locale": "zh-Hans", "text_size": "accessibility3"}, "host": "iOS", "digest": "sha256:…", "image": "<path>", "elements": […]}]}`. `host` is the host that drew it: only its platform's own host makes evidence, an iOS host for iOS and iPadOS, the macOS host for macOS (ADR 0016). A capture another host drew, or naming none, is historical: no rule, scope or review reads it, and `check` is blocked until it is captured again on its own host or left out. A capture's id is `<screen>/<state>@<platform>,<size>,<appearance>,<locale>,<text size>`; a capture whose `digest` changed is a changed variant. Each element is what the host read from the rendered view and its accessibility tree: `{"id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground", "background", "frame": [x, y, width, height], "truncated", "hidden", "enabled", "prominent", "heading"}`, all but `id` and `role` optional, the frame in the window's points; `role` is one of `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker`, `back` (the navigation's back button), `container`, `toolbar` (a bar the system draws: a window's toolbar, a navigation bar), `sidebar`; `prominent` marks a control drawn as the screen's prominent action (`.borderedProminent`, the default action), `heading` text read as a heading; `localized` is `false` only when the locale's strings lack the text. `evidence` writes each capture's scenario as its state, and each semantic item the host read as an element with its `id`, `role` and `label`; what the host does not read (points, colors, frames) it leaves out, and the rules that need it find nothing there.
     #|
     #|## Severities
     #|
@@ -93,9 +94,15 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The review of a change
     #|
-    #|1. `tide-xcode review request --evidence <this revision's> --base <the last reviewed> --system <design system> --revision <commit> > request.json`: the captures added or changed since the base (every one without a base), every rule's findings, the entries a reviewer judges, all sealed by a digest.
-    #|2. `tide-xcode review run --request request.json > review.json`: `tide-xcode` starts the reviewer program `{const:reviewer}` names, fresh, with the request alone on stdin, and records its verdict. Only this command writes a record; the author never does.
-    #|3. `tide-xcode review check … --record review.json --explanations explanations.json`: whether the change passes, exit {const:blocked} when not.
+    #|In the directory of a project `tide-xcode new` wrote, with `{const:reviewer}` set (`tide-xcode doctor` names it when it is not), and with the iOS host's signing credentials when the project targets iOS or iPadOS:
+    #|
+    #|1. `tide-xcode tokens check design/design-system.json` and `tide-xcode check .`: the design system and the build pass.
+    #|2. `tide-xcode evidence .`: every scenario captured in every variant the design system requires; it answers `evidence`, the file it wrote, and `revision`, the digest of the sources the hosts drew.
+    #|3. `tide-xcode review request --evidence .build/tide/evidence/evidence.json --base <the last reviewed> --system design/design-system.json --revision <the revision evidence answered> > request.json`: the captures added or changed since the base (every one without a base), every rule's findings, the entries a reviewer judges, all sealed by a digest.
+    #|4. `tide-xcode review run --request request.json > review.json`: `tide-xcode` starts the reviewer program `{const:reviewer}` names, fresh, with the request alone on stdin, and records its verdict. Only this command writes a record; the author never does.
+    #|5. `tide-xcode review check … --record review.json --explanations explanations.json`, `…` the arguments step 3 took: whether the change passes, exit {const:blocked} when not.
+    #|
+    #|Once it passes, keep that evidence as the next change's `--base`, copied out of `.build/tide/evidence/`, which the next `evidence` replaces: only what changed since is reviewed again.
     #|
     #|Taste is judged in pairs, never scored alone (ADR 0020): `review run` asks the reviewer, fresh each time, to compare each changed capture with its approved one, the base's capture of its id, once in each order. Preferred in both orders, it is `better`; the approved one preferred in both, `worse`, a warning keyed `taste:<capture id>`; orders that disagree are a `tie`, `decided_by` the owner, which does not block. The request's `rubric` holds the yes/no questions of the catalog's entries that ask one (`question`) on the platforms in scope; a no is a Review item.
     #|
@@ -157,6 +164,13 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|## Building without a simulator
     #|
     #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios' and modules' model tests, which draw nothing: portable, and no evidence of how any platform renders a screen (only its own host's captures are, ADR 0016); `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`; with the purchase module, `xcodebuild test` runs its StoreKit tests on this Mac (`tide-xcode help modules`). None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+    #|
+    #|## From `new` to a reviewed screen
+    #|
+    #|1. `tide-xcode doctor`: this Mac can run it, and `{const:reviewer}` names the reviewer.
+    #|2. `tide-xcode new <dir> --name <Name> --bundle-id <id>`, then edit the design system, the screens and their scenarios; `tide-xcode upgrade <dir>` after editing the design system or the manifest.
+    #|3. `tide-xcode tokens check <dir>/design/design-system.json`, then `tide-xcode check <dir>`.
+    #|4. `tide-xcode evidence <dir>`, then the review, as the topic [design](help:design) walks them: the change passes when `review check` answers `pass`.
   ),
 )
 
@@ -505,6 +519,19 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Evidence =>
+      @help.CommandHelp::new(
+        "evidence",
+        group=for_each_change,
+        text=(
+          #|Captures the project's screens for review: every scenario, in every variant its design system requires, each on its own platform's host, and writes the evidence `review` reads. Run it after `check` passes, for every UI change; the topic [design](help:design) walks the review from it.
+          #|
+          #|Each display the project's platforms require (the iPhone, iPad and Mac displays `release screenshots` draws) is crossed with every appearance, locale and text size in the design system's `variants`; a Mac keeps `large`, as macOS has no Dynamic Type. Each is drawn whole, as a store screenshot is, by the host this tide-xcode builds (ADR 0019): the macOS host for Mac displays, the iOS host, signed for development and run as an iOS app on this Mac, for iPhone and iPad ones. Without the iOS host's signing credentials it stops with the fix, and nothing is drawn in its place.
+          #|
+          #|It writes `.build/tide/evidence/evidence.json`, `{"kind": "tide-xcode.evidence", …}` as the topic design gives it, each host's PNGs and captures manifest beside it, replacing the last; each capture's state is its scenario, its elements the semantic items the host read. It answers `{"evidence": "<path>", "revision": "<source revision>", "captures": <count>, "failing": ["<scenario whose expectations fail>"], "steps": [{"command", "seconds", "log"}]}`. `revision` is the digest of the project's `Package.swift` and `Sources` the hosts drew, as every capture the host writes names it: pass it to `review` as `--revision`. It refuses with `build_failed`, naming the host's log, when a host captures nothing, with `stale_evidence` when the sources changed while it drew, and with what `inspect` refuses.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
     Review =>
       @help.CommandHelp::new(
         "review",
@@ -543,7 +570,7 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "revision",
-            help="The source revision the change is at, such as `git rev-parse HEAD` prints.",
+            help="The source revision the evidence was captured at: the `revision` `evidence` answered.",
           ),
           @help.Arg::option(
             "critiques",
@@ -664,6 +691,7 @@ fn manual() -> @help.Help[Command] {
       Release,
       Guidance,
       Tokens,
+      Evidence,
       Review,
       Webdriver,
       Help,
@@ -862,6 +890,11 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Check(dir~))
         None => Err("`check` takes the project's directory")
+      }
+    Evidence =>
+      match some("dir") {
+        Some(dir) => Ok(Evidence(dir~))
+        None => Err("`evidence` takes the project's directory")
       }
     Measure => {
       let samples = @string.parse_int(value(args, "samples")) catch { _ => 0 }

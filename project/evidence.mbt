@@ -1,0 +1,88 @@
+///|
+/// Where `evidence` writes a project's evidence, `evidence.json`, and each
+/// host's captures under `<host>/`.
+pub let evidence_dir : String = ".build/tide/evidence"
+
+///|
+/// Every variant `m`'s screens are captured in for review, each with the
+/// display it is drawn on: each display its platforms require, in each
+/// appearance, locale and text size `system` requires, crossed, the text
+/// sizes only where text scales (a Mac keeps `large`, as macOS has no
+/// Dynamic Type). What the review's coverage rule asks of each screen and
+/// state, and the scaling rule's pairs. A variant's id is
+/// `<display>-<appearance>-<locale>-<text size>`.
+pub fn evidence_variants(
+  m : Manifest,
+  system : @tokens.DesignSystem,
+) -> Array[(Display, @hostwire.Variant)] {
+  let found = []
+  for display in displays(m) {
+    let sizes = if display.platform.dynamic_type() {
+      system.text_sizes()
+    } else {
+      ["large"]
+    }
+    for appearance in system.appearances() {
+      for locale in system.locales() {
+        for text_size in sizes {
+          let v : @hostwire.Variant = {
+            id: "\{display.id}-\{appearance}-\{locale}-\{text_size}",
+            platform: display.platform.device(),
+            width: display.width.to_double(),
+            height: display.height.to_double(),
+            dark: appearance == "dark",
+            text_size,
+            locale,
+          }
+          found.push((display, v))
+        }
+      }
+    }
+  }
+  found
+}
+
+///|
+/// The evidence of `revision`, `{"kind": "tide-xcode.evidence", …}` as
+/// `review request` reads it, from the manifests the hosts' `captures`
+/// wrote in `variants`: each capture's screen, its scenario as the state,
+/// its variant's platform, size, appearance, locale and text size, the host
+/// that drew it, its image and digest, and each semantic item the host read.
+/// A capture of a variant `variants` does not name is refused.
+pub fn evidence(
+  revision : String,
+  manifests : Array[@hostwire.CapturesManifest],
+  variants : Array[(Display, @hostwire.Variant)],
+) -> Json raise @input.InputError {
+  let drawn : Array[@review.Drawn] = []
+  for manifest in manifests {
+    for c in manifest.captures {
+      guard variants.iter().find_first(v => v.1.id == c.variant)
+        is Some((display, v)) else {
+        raise @input.BadInput(
+          "the \{manifest.host} host captured `\{c.scenario}` in the variant `\{c.variant}`, none asked for",
+        )
+      }
+      drawn.push({
+        screen: c.screen,
+        state: c.scenario,
+        variant: {
+          platform: display.platform,
+          size: "\{display.width}x\{display.height}",
+          appearance: if v.dark {
+            "dark"
+          } else {
+            "light"
+          },
+          locale: v.locale,
+          text_size: v.text_size,
+        },
+        host: c.host,
+        sha256: c.sha256,
+        image: c.path,
+        semantics: c.semantics.map(s => (s.id, s.role, s.label)),
+      })
+    }
+  }
+  @review.drawn(revision, drawn)
+}

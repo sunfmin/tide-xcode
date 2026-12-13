@@ -38,6 +38,10 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
   Check(dir~ : String)
+  /// `tide-xcode evidence <dir>`: captures the project's screens in every
+  /// variant its design system requires, on each host its platforms need,
+  /// and writes the evidence `review request` reads.
+  Evidence(dir~ : String)
   /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
   /// scenes, `samples` of each warm measure.
   Measure(dir~ : String, samples~ : Int32)
@@ -458,6 +462,16 @@ pub(all) enum Answer {
   )
   /// `check`'s answer: each check run, in order, all passed.
   Built(steps~ : FixedArray[Ran])
+  /// `evidence`'s answer: where it wrote the evidence, the revision it is
+  /// of, how many captures it holds, the scenarios whose expectations did
+  /// not hold, and each host run.
+  Captured(
+    evidence~ : String,
+    revision~ : String,
+    captures~ : Int32,
+    failing~ : FixedArray[String],
+    steps~ : FixedArray[Ran],
+  )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`
   /// cannot read a `Json` here), and each budget it found not met; blocked
   /// when one is not. Made by `Answer::measured`.

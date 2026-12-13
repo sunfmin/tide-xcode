@@ -35,6 +35,12 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)]) -> @json.Json raise @input.InputError
+
+pub let evidence_dir : String
+
+pub fn evidence_variants(Manifest, @tokens.DesignSystem) -> Array[(Display, @hostwire.Variant)]
+
 pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
 
 pub let fixtures : Array[String]

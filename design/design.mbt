@@ -302,6 +302,14 @@ pub fn Platform::host(self : Platform) -> Platform {
 }
 
 ///|
+/// Whether `self` scales text with Dynamic Type: iOS and iPadOS do; macOS
+/// does not, so a Mac variant keeps the default text size, `large`, as the
+/// host's `Variant.refusal` holds it.
+pub fn Platform::dynamic_type(self : Platform) -> Bool {
+  self.host() is IOS
+}
+
+///|
 /// The device a host's variant names for `self`: `iPhone`, `iPad`, `Mac`.
 pub fn Platform::device(self : Platform) -> String {
   match self {
