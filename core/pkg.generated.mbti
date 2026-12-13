@@ -193,7 +193,7 @@ pub(all) enum Request {
   Tokens(verb~ : TokensVerb, system~ : String)
   Review(ReviewVerb)
   New(dir~ : String, options~ : NewOptions)
-  Inspect(dir~ : String, verdicts~ : String?, captures~ : String?)
+  Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String])
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String)
   Measure(dir~ : String, samples~ : Int32)

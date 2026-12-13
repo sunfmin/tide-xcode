@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub fn combine(Array[@design.Platform], Array[(String, String?, Captured)]) -> Result[Captured, String]
+
 pub fn decide(FixedArray[@project.Flow], Facts) -> Array[Decision]
 
 pub fn owner_key(String) -> Result[Bytes, String]

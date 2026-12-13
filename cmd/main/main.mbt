@@ -256,7 +256,7 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "open" | "closed", "why": ["<reason>"], "review": [<subject>]}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
           #|
-          #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-host captures` wrote for the project's sources as they are. It trusts a verdict only when its statement chains to the one before it on its subject, its passkey assertion was made on Moonlight at `http://localhost` with the owner present and verified, and the key the manifest's `owner_key` pins (the base64 DER public key of the owner's passkey) signed it, checked by `/usr/bin/openssl`. The latest trusted verdict must approve the subject as it is: each capture's PNG digest, and the steps and script of `qa/flows/<flow>/flow.json` in the trot-cli ledger. A capture counts only when its platform's own host drew it (ADR 0016): an iPhone or iPad capture the macOS host drew, or naming no host, is historical and approves nothing, even with an approved digest. Each variant the manifest names `uncovered`, each platform the project targets that no variant covers, and each variant of a platform it does not target keeps the flow closed with the remedy; Mac verdicts on unchanged images hold. A changed image reopens only its variant; a changed route, state, action or expected outcome reopens the flow even when every image is the same; a change elsewhere keeps both. Each reason in `why` names its subject; `review` lists the subjects to ask the owner about: run `moonlight request` for each, and leave the decision to the owner. Nothing here, and no agent, can approve.
+          #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-host captures` wrote for the project's sources as they are, once per host the project's platforms need: an iOS and Mac project passes the iOS host's and the macOS host's. Each is checked by itself; of several, each must name its host and no two the same one. It trusts a verdict only when its statement chains to the one before it on its subject, its passkey assertion was made on Moonlight at `http://localhost` with the owner present and verified, and the key the manifest's `owner_key` pins (the base64 DER public key of the owner's passkey) signed it, checked by `/usr/bin/openssl`. The latest trusted verdict must approve the subject as it is: each capture's PNG digest, and the steps and script of `qa/flows/<flow>/flow.json` in the trot-cli ledger. A capture counts only when its platform's own host drew it (ADR 0016): an iPhone or iPad capture the macOS host drew, or naming no host, is historical and approves nothing, even with an approved digest. A variant counts as captured when the manifest of its platform's host captured it, so one host's `uncovered` variant is no gap once the other host's manifest is passed. Each variant no manifest captured that one names `uncovered` (naming the host whose manifest is missing), each platform the project targets that no variant covers, and each variant of a platform it does not target keeps the flow closed with the remedy; Mac verdicts on unchanged images hold. A changed image reopens only its variant; a changed route, state, action or expected outcome reopens the flow even when every image is the same; a change elsewhere keeps both. Each reason in `why` names its subject; `review` lists the subjects to ask the owner about: run `moonlight request` for each, and leave the decision to the owner. Nothing here, and no agent, can approve.
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
@@ -266,7 +266,8 @@ impl @help.Command for Command with fn help(self) {
           ),
           @help.Arg::option(
             "captures",
-            help="The manifest.json `tide-host captures` wrote for the project.",
+            help="The manifest.json a host's `tide-host captures` wrote for the project; once per host the project's platforms need.",
+            repeatable=true,
           ),
         ],
       )
@@ -778,7 +779,11 @@ fn request(
       match some("dir") {
         Some(dir) =>
           Ok(
-            Inspect(dir~, verdicts=some("verdicts"), captures=some("captures")),
+            Inspect(
+              dir~,
+              verdicts=some("verdicts"),
+              captures=args.values.get("captures").unwrap_or([]),
+            ),
           )
         None => Err("`inspect` takes the project's directory")
       }
