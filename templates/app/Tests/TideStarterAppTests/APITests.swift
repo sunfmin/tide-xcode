@@ -66,7 +66,7 @@ final class APITests: XCTestCase {
         let created = try await transport.send(APIRequest(operation: "createItem", method: "POST", path: "/items",
                                                           query: [URLQueryItem(name: "limit", value: "5")], body: Data(#"{"title":"New"}"#.utf8)))
         XCTAssertEqual(created, APIResponse(status: 201, body: Data(#"{"id":"item-9"}"#.utf8)))
-        let sent = try XCTUnwrap(StubService.sent.last)
+        let sent = try XCTUnwrap(StubService.sent)
         XCTAssertEqual(sent.request.url?.absoluteString, "https://api.example.test/v1/items?limit=5")
         XCTAssertEqual(sent.request.httpMethod, "POST")
         XCTAssertEqual(sent.request.value(forHTTPHeaderField: "Authorization"), "Bearer t0k")
@@ -75,10 +75,11 @@ final class APITests: XCTestCase {
         XCTAssertEqual(sent.body, Data(#"{"title":"New"}"#.utf8))
 
         let anonymous = URLSessionTransport(baseURL: URL(string: "https://api.example.test")!, token: nil, session: StubService.session)
+        let list = APIRequest(operation: "listItems", method: "GET", path: "/items")
         StubService.answer = .success((204, Data()))
-        let listed = try await anonymous.send(APIRequest(operation: "listItems", method: "GET", path: "/items"))
+        let listed = try await anonymous.send(list)
         XCTAssertEqual(listed.status, 204)
-        let bare = try XCTUnwrap(StubService.sent.last)
+        let bare = try XCTUnwrap(StubService.sent)
         XCTAssertEqual(bare.request.url?.absoluteString, "https://api.example.test/items")
         XCTAssertNil(bare.request.value(forHTTPHeaderField: "Authorization"))
         XCTAssertNil(bare.request.value(forHTTPHeaderField: "Content-Type"))
@@ -86,7 +87,7 @@ final class APITests: XCTestCase {
         for (failure, expected) in [(URLError.Code.notConnectedToInternet, APIError.offline), (.cancelled, .cancelled)] {
             StubService.answer = .failure(URLError(failure))
             do {
-                _ = try await anonymous.send(APIRequest(operation: "listItems", method: "GET", path: "/items"))
+                _ = try await anonymous.send(list)
                 XCTFail("\(failure) answered")
             } catch {
                 XCTAssertEqual(error as? APIError, expected)
@@ -94,7 +95,7 @@ final class APITests: XCTestCase {
         }
         StubService.answer = .failure(URLError(.timedOut))
         do {
-            _ = try await anonymous.send(APIRequest(operation: "listItems", method: "GET", path: "/items"))
+            _ = try await anonymous.send(list)
             XCTFail("a timeout answered")
         } catch {
             XCTAssertEqual((error as? URLError)?.code, .timedOut, "any other failure is the session's own: \(error)")
@@ -103,10 +104,10 @@ final class APITests: XCTestCase {
 }
 
 /// The service a live transport's session reaches in a test: each request
-/// kept with its body, answered by `answer`, nothing sent anywhere.
+/// answered by `answer`, the last kept with its body, nothing sent anywhere.
 final class StubService: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var answer: Result<(Int, Data), URLError> = .success((200, Data()))
-    nonisolated(unsafe) static var sent: [(request: URLRequest, body: Data?)] = []
+    nonisolated(unsafe) static var sent: (request: URLRequest, body: Data?)?
 
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -132,7 +133,7 @@ final class StubService: URLProtocol, @unchecked Sendable {
             stream.close()
             body = read
         }
-        StubService.sent.append((request, body))
+        StubService.sent = (request, body)
         switch StubService.answer {
         case let .success((status, data)):
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
