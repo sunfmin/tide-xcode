@@ -221,6 +221,7 @@ pub(all) struct Manifest {
   core_flows : FixedArray[Flow]
   team : String?
   modules : FixedArray[Module]
+  owner_key : String?
 }
 pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
 pub fn Manifest::next(Self, bump~ : Bump?, to~ : String?) -> Result[Self, String]

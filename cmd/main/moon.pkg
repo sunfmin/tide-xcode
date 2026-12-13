@@ -14,9 +14,12 @@ import {
 }
 
 import {
+  "tide-xcode/approval",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
 } for "wbtest"
 

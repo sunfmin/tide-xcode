@@ -61,15 +61,23 @@ check = ["test webdriver writes no live image anywhere, webdriver pins a frame w
 name = "protect-affected-path"
 says = "Missing or unverifiable evidence keeps only the affected core path on fixtures."
 source = "docs/adr/0005-approval.md:7"
-kept = "Integration is unavailable in the scaffold. Test scope and missing evidence with the integration command."
-kept_until = "2027-01-12"
+check = [
+    "test approval keeps a core flow closed on missing evidence: no verdict, no capture, no recorded flow, each named",
+    "test approval refuses stale evidence: a changed image reopens only its variant's visual approval",
+    "test approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved",
+    "test approval refuses insufficient evidence: a flow approved without each variant, or verdicts on another project",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
 
 [[promise]]
 name = "owner-consent"
 says = "Only an authenticated owner action can supply human approval."
 source = "docs/adr/0005-approval.md:13"
-kept = "The scaffold accepts no review input. Verify owner provenance at the first approval consumer."
-kept_until = "2027-01-12"
+check = [
+    "test approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned",
+    "test approval refuses a replayed verdict: an old approval copied after the owner reopened it counts for nothing",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
 
 [[promise]]
 name = "reload-without-restart"
@@ -265,6 +273,66 @@ name = "binding-held-to-the-pin"
 says = "A test holds that copy to the profile the pin installs."
 source = "docs/adr/0011-webdriver-endpoint.md:23"
 check = ["test the vendored Moonlight binding says what the pinned profile says, webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
+
+[[promise]]
+name = "unrelated-change-keeps-decisions"
+says = "Compare relevant content across revisions so an unrelated change preserves existing decisions."
+source = "docs/adr/0005-approval.md:11"
+check = [
+    "test approval keeps decisions through an unrelated source change: new captures with the same images and flows stay open",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
+
+[[promise]]
+name = "each-flow-judged-alone"
+says = "Each flow is judged alone, so a closed one leaves the others as they are."
+source = "docs/adr/0014-integration-boundary.md:7"
+check = ["test approval keeps a core flow closed on missing evidence: no verdict, no capture, no recorded flow, each named"]
+
+[[promise]]
+name = "captures-of-sources-as-they-are"
+says = "A capture counts only when its manifest is of the project's sources as they are and its PNG has the digest it names."
+source = "docs/adr/0014-integration-boundary.md:15"
+check = [
+    "test approval reads a pinned owner key and recomputes the host's source revision",
+    "test approval recomputes the revision the host stamps on fixtures/revision",
+    "test HostTests/testTheRevisionIsTheOneTideXcodeRecomputes",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
+
+[[promise]]
+name = "judges-each-verdict-itself"
+says = "It reads what `moonlight verdicts` answers and judges every verdict itself."
+source = "docs/adr/0014-integration-boundary.md:7"
+check = [
+    "test approval reads Moonlight's verdicts answer and refuses one without statements",
+    "test approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
+
+[[promise]]
+name = "flow-and-every-capture"
+says = "A flow opens only when the owner approves its recorded trot-cli flow and every capture of its scenarios in every variant."
+source = "docs/adr/0014-integration-boundary.md:7"
+check = [
+    "test approval opens a core flow only when the owner's verified verdicts cover each of its captures and its recorded flow",
+    "test approval refuses insufficient evidence: a flow approved without each variant, or verdicts on another project",
+]
+
+[[promise]]
+name = "behavior-change-behind-same-png"
+says = "A changed route or state, or a changed script, reopens the flow even when every PNG is identical."
+source = "docs/adr/0014-integration-boundary.md:15"
+check = ["test approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved"]
+
+[[promise]]
+name = "same-pngs-keep-decisions"
+says = "When their PNGs are the same, every decision holds."
+source = "docs/adr/0014-integration-boundary.md:15"
+check = [
+    "test approval keeps decisions through an unrelated source change: new captures with the same images and flows stay open",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
+]
 
 [[promise]]
 name = "module-keeps-edits"

@@ -1,0 +1,10 @@
+{
+  "tree": "bcf5d47d0844ad553422ab9a27681b0ebd288a14+378cdf97d4e90c54",
+  "lines": 637,
+  "serves": "tide-xcode#5",
+  "considered": "core.Integration and ReviewSubject against approval.Decision and Review; the closed default in core/json.mbt; review_item in approval/approval.mbt; the inspect test's cases against approval_wbtest's",
+  "reviewer": "codex:01a26e3f-d439-7400-9d7a-16d46923ff70:default",
+  "author": "claude-code:182c4040-45fc-512d-a85e-cfe71acb2288:opus",
+  "cut": "In core/core.mbt, core/json.mbt, and service/approval.mbt, carry approval.Decision and approval.Review through inspect directly. Encode approval.Review by matching its existing Subject enum, then delete core.Integration, core.ReviewSubject, and service.answered. In core/json.mbt, use the existing closed reason as the default decision and serialize both paths through the same three field assignments. In approval/approval.mbt, use one helper to append a reason and review item for failed verdicts and missing ledger entries, passing the optional PNG digest directly. In cmd/main/approval_wbtest.mbt, keep the real-key acceptance and wrong-key rejection checks and the stale-manifest and edited-PNG checks. Drop the repeated replay, changed-route, and changed-variant cases already covered in approval/approval_wbtest.mbt, and update the test references in truefit.toml.",
+  "answer": "Made every cut but the first: core is proof_enabled and moon prove cannot translate approval's Array types (unbound type symbol 'array', core fails to prove), so core keeps its own Integration and ReviewSubject and service.answered maps to them; the closed default now goes through the same three assignments, approval has one fail helper taking the digest, and the inspect test drops the replay, changed-route and changed-variant cases, truefit.toml updated"
+}

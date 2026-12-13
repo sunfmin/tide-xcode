@@ -23,6 +23,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [The WebDriver endpoint](docs/adr/0011-webdriver-endpoint.md)
 - [Replay and the budget on the generated app](docs/adr/0012-replay-and-budget.md)
 - [Capability modules](docs/adr/0013-capability-modules.md)
+- [The integration boundary](docs/adr/0014-integration-boundary.md)
 
 ## Native host
 

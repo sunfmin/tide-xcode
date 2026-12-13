@@ -1,6 +1,7 @@
 // The effect package: `handle` reads the world, asks the core what to do,
 // and does it.
 import {
+  "tide-xcode/approval",
   "tide-xcode/core",
   "tide-xcode/design",
   "tide-xcode/help",
@@ -13,6 +14,7 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

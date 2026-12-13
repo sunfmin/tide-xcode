@@ -34,3 +34,4 @@
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
 - A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
+- An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.

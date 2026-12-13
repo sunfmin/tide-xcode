@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A changed route or state, or a changed script, reopens the flow even when every PNG is identical.",
+  "source": "docs/adr/0014-integration-boundary.md:15"
+}

@@ -135,8 +135,13 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
 }
 
 ///|
-/// `inspect`: where the project stands, changing nothing.
-async fn inspect(dir : String) -> @core.Answer {
+/// `inspect`: where the project stands, and each core flow's integration,
+/// changing nothing.
+async fn inspect(
+  dir : String,
+  verdicts~ : String?,
+  captures~ : String?,
+) -> @core.Answer {
   let seen = see(dir)
   let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)
   Inspected(
@@ -144,6 +149,9 @@ async fn inspect(dir : String) -> @core.Answer {
     skeleton=seen.ledger.map(l => l.skeleton()),
     steps=FixedArray::from_array(steps),
     checks=FixedArray::from_array(checks(dir, seen.manifest)),
+    integration=FixedArray::from_array(
+      integration(dir, seen.manifest, verdicts~, captures~).map(answered),
+    ),
   )
 }
 

@@ -5,4 +5,4 @@ description: Use tide-xcode to generate, upgrade and work on SwiftUI apps for iO
 
 # tide-xcode
 
-Run `tide-xcode --help` first: it is the manual, and its only copy. Run `tide-xcode <command> --help` before a command's first run, `tide-xcode help project` before `new` or `upgrade`, `tide-xcode help modules` before `add`, `tide-xcode help design` before designing a screen or reviewing a UI change, and `tide-xcode doctor` first on a new host. Follow the project's current approval state before connecting live dependencies.
+Run `tide-xcode --help` first: it is the manual, and its only copy. Run `tide-xcode <command> --help` before a command's first run, `tide-xcode help project` before `new` or `upgrade`, `tide-xcode help modules` before `add`, `tide-xcode help design` before designing a screen or reviewing a UI change, and `tide-xcode doctor` first on a new host. Connect a live dependency to a core flow only while `tide-xcode inspect` answers its integration `open` (`tide-xcode inspect --help`); never approve for the owner.

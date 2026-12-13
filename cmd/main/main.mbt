@@ -110,7 +110,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
     #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
     #|
-    #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified, and this build reads no approval, so `inspect` answers each core flow's integration `closed`.
+    #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified. `inspect` answers each core flow's integration `closed` until it reads, from `--verdicts` and `--captures`, the owner's signed approval of the flow as it is now.
     #|
     #|## Delivery
     #|
@@ -252,11 +252,23 @@ impl @help.Command for Command with fn help(self) {
         "inspect",
         group=by_the_agent,
         text=(
-          #|Answers where a project stands: run it before an upgrade, and to read its core flows. It reads everything and changes nothing.
+          #|Answers where a project stands: run it before an upgrade, and before connecting a core flow to a live service. It reads everything and changes nothing.
           #|
-          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "closed", "why"}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
+          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "open" | "closed", "why": ["<reason>"], "review": [<subject>]}], "modules": [{"module", "requires", "dependency", "live", "environment", "fixtures", "scenarios", "integration": "fixtures", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project`, `design_system` or `module_document` when its manifest, design system or a module's document has a problem.
+          #|
+          #|A core flow's integration is `open` only when the owner approved, in Moonlight, every capture of its scenarios and its recorded flow as they are now (ADR 0005). Connect a live service to a core flow only while it answers `open`; every other path goes on as its own review allows. To judge it, pass `--verdicts` with what `moonlight verdicts` answers and `--captures` with the manifest.json `tide-host captures` wrote for the project's sources as they are. It trusts a verdict only when its statement chains to the one before it on its subject, its passkey assertion was made on Moonlight at `http://localhost` with the owner present and verified, and the key the manifest's `owner_key` pins (the base64 DER public key of the owner's passkey) signed it, checked by `/usr/bin/openssl`. The latest trusted verdict must approve the subject as it is: each capture's PNG digest, and the steps and script of `qa/flows/<flow>/flow.json` in the trot-cli ledger. A changed image reopens only its variant; a changed route, state, action or expected outcome reopens the flow even when every image is the same; a change elsewhere keeps both. Each reason in `why` names its subject; `review` lists the subjects to ask the owner about: run `moonlight request` for each, and leave the decision to the owner. Nothing here, and no agent, can approve.
         ),
-        args=[@help.Arg::positional("dir", help="The project's directory.")],
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "verdicts",
+            help="A file holding what `moonlight verdicts` answers.",
+          ),
+          @help.Arg::option(
+            "captures",
+            help="The manifest.json `tide-host captures` wrote for the project.",
+          ),
+        ],
       )
     Upgrade =>
       @help.CommandHelp::new(
@@ -756,7 +768,10 @@ fn request(
       }
     Inspect =>
       match some("dir") {
-        Some(dir) => Ok(Inspect(dir~))
+        Some(dir) =>
+          Ok(
+            Inspect(dir~, verdicts=some("verdicts"), captures=some("captures")),
+          )
         None => Err("`inspect` takes the project's directory")
       }
     Check =>
