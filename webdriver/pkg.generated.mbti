@@ -1,0 +1,118 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/webdriver"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/protocol",
+}
+
+// Values
+pub fn action(@protocol.ActionKind, HostControl, String?) -> @protocol.Action
+
+pub let element_key : String
+
+pub fn fail(@protocol.ErrorCode, String, @protocol.Reason) -> WireError
+
+pub fn find_nth(Array[HostControl], String, Int32) -> Int32?
+
+pub fn hit_test(Array[HostControl], Int32, Int32) -> Int32 raise WireError
+
+pub fn locate(Array[HostControl], String, String) -> Array[Int32] raise WireError
+
+pub fn locate_one(Array[HostControl], String, String) -> Int32 raise WireError
+
+pub fn negotiate(@json.Json?) -> String raise WireError
+
+pub fn nth_of(Array[HostControl], Int32) -> Int32
+
+pub fn reference(String) -> @json.Json
+
+pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise WireError
+
+pub fn route(String, String) -> Routed raise WireError
+
+pub fn steps(@json.Json) -> Array[Step] raise WireError
+
+pub fn wire_variant(@json.Json) -> (String, @protocol.Variant)?
+
+// Errors
+pub(all) suberror WireError {
+  WireError(@protocol.ErrorCode, String, @protocol.ErrorData?)
+}
+pub fn WireError::status(Self) -> Int32
+pub fn WireError::value(Self) -> @json.Json
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Command {
+  Status
+  NewSession
+  DeleteSession
+  GetTimeouts
+  SetTimeouts
+  GetWindowHandle
+  GetWindowHandles
+  GetActiveElement
+  FindElement
+  FindElements
+  IsElementSelected
+  GetElementText
+  GetElementRect
+  IsElementEnabled
+  GetComputedRole
+  GetComputedLabel
+  ElementClick
+  ElementClear
+  ElementSendKeys
+  PerformActions
+  ReleaseActions
+  TakeScreenshot
+  TakeElementScreenshot
+  Extension(@protocol.Extension)
+  Pin
+  Unsupported(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Handle {
+  session : String
+  generation : Int32
+  nth : Int32
+  semantic_id : String
+}
+pub fn Handle::parse(String) -> Self?
+pub fn Handle::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HostControl {
+  id : String
+  role : String
+  label : String
+  value : String?
+  traits : Array[String]
+  rect : @protocol.Rect
+}
+pub fn HostControl::has(Self, String) -> Bool
+pub fn HostControl::text(Self) -> String
+pub fn HostControl::to_wire(Self, String) -> @protocol.Control
+pub impl @json.FromJson for HostControl
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Routed {
+  command : Command
+  session : String?
+  element : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Step {
+  PointerMove(x~ : Int32, y~ : Int32, origin~ : String?)
+  PointerUp
+  Key(String)
+  Scroll(x~ : Int32, y~ : Int32, dx~ : Int32, dy~ : Int32, origin~ : String?)
+}
+
+// Type aliases
+
+// Traits

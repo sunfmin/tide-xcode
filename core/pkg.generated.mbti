@@ -46,6 +46,7 @@ pub(all) enum Answer {
   Built(steps~ : FixedArray[Ran])
   Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
   Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], locales~ : FixedArray[String], blocked~ : Bool)
+  Stopped(url~ : String, requests~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
@@ -143,6 +144,8 @@ pub(all) enum Refusal {
   NoRollback
   BuildFailed
   OwnerOnly
+  NoHost
+  ListenFailed
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -172,6 +175,7 @@ pub(all) enum Request {
   Check(dir~ : String)
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
+  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request

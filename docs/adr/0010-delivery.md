@@ -8,7 +8,7 @@ Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0001
 
 ## Owner actions
 
-`release submit` and `release publish` are refused always. The binary carries no App Store Connect client and no package imports a network client. The owner uploads, submits and publishes in App Store Connect, signed in to their own account. `release rehearse` archives each target unsigned and reports what an upload would send.
+`release submit` and `release publish` are refused always. The binary carries no App Store Connect client. No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), added 2026-12-13, which only listens on loopback. The owner uploads, submits and publishes in App Store Connect, signed in to their own account. `release rehearse` archives each target unsigned and reports what an upload would send.
 
 ## What a project declares
 

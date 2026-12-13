@@ -1,0 +1,12 @@
+{
+  "name": "tide-xcode-acceptance",
+  "private": true,
+  "description": "Real WebdriverIO against tide-xcode webdriver: the Moonlight conformance suite and the Tasks prototype's production views.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "moonlight-protocol": "github:sunfmin/moonlight-protocol#bf44861614f01033207007c5431979b83cb92a91"
+  }
+}

@@ -5,8 +5,9 @@ import Foundation
 /// remote client or replay reads (ADR 0002, "Generate any interchange
 /// representation from Swift").
 public struct Catalog: Codable, Equatable {
-    /// The version of the module boundary this catalog came through.
-    public static let abi = 1
+    /// The version of the module boundary this catalog came through: 2
+    /// since a library answers what its views sent (`sent`).
+    public static let abi = 2
 
     public var abi: Int
     public var prototype: String
