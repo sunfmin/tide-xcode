@@ -2675,20 +2675,19 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|func emit<T: Encodable>(_ value: T, pretty: Bool = true) {
+      #|/// Prints `value` as one line of JSON, or several when `pretty`; writes it
+      #|/// to the file `out` instead when given.
+      #|func emit<T: Encodable>(_ value: T, pretty: Bool = true, to out: URL? = nil) {
       #|    let encoder = JSONEncoder()
       #|    encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
-      #|    let data = (try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)
-      #|    FileHandle.standardOutput.write(data + Data("\n".utf8))
-      #|}
-      #|
-      #|/// Prints `value`, or writes it to `out` when given.
-      #|func emit<T: Encodable>(_ value: T, to out: URL?) throws {
-      #|    guard let out else { return emit(value) }
-      #|    let encoder = JSONEncoder()
-      #|    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-      #|    try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
-      #|    try (encoder.encode(value) + Data("\n".utf8)).write(to: out, options: .atomic)
+      #|    let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+      #|    guard let out else { return FileHandle.standardOutput.write(data) }
+      #|    do {
+      #|        try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+      #|        try data.write(to: out, options: .atomic)
+      #|    } catch {
+      #|        fail("cannot write \(out.path): \(error)")
+      #|    }
       #|}
       #|
       #|func fail(_ message: String) -> Never {
@@ -2702,10 +2701,13 @@ let template_files : Array[(String, String)] = [
       #|    do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
       #|    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
       #|    defer { try? FileManager.default.removeItem(at: scratch) }
+      #|    func loaded() throws -> SceneHost {
+      #|        try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+      #|    }
       #|    do {
       #|        switch options.command {
       #|        case "serve":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+      #|            let host = try loaded()
       #|            host.watch { report in emit(HostReply(reload: report), pretty: false) }
       #|            emit(HostReply(catalog: host.module.catalog), pretty: false)
       #|            Thread.detachNewThread {
@@ -2724,17 +2726,14 @@ let template_files : Array[(String, String)] = [
       #|            }
       #|            RunLoop.main.run()
       #|        case "export":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
-      #|            emit(host.module.catalog)
+      #|            emit(try loaded().module.catalog)
       #|        case "captures":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-      #|            emit(try Captures.write(host, to: out))
+      #|            emit(try Captures.write(try loaded(), to: out))
       #|        case "replay":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
-      #|            try emit(try Replay.run(host), to: options.out)
+      #|            emit(try Replay.run(try loaded()), to: options.out)
       #|        case "measure":
-      #|            try emit(try Measure(package: options.package, product: options.product, samples: options.samples).run(), to: options.out)
+      #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run(), to: options.out)
       #|        default:
       #|            fail(usage)
       #|        }

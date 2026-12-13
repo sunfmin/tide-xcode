@@ -286,41 +286,50 @@ async fn apply(
 }
 
 ///|
+/// Runs `verb` of the host the project at `dir` carries, `extra` before
+/// `--out`: answers the file it wrote, `.build/tide/<name>.json`, its log
+/// beside the checks' logs. A run that fails is refused as `failed` says,
+/// `failure` naming what it means and what to do, when given.
+async fn run_host(
+  dir : String,
+  m : @project.Manifest,
+  verb : String,
+  name : String,
+  extra~ : Array[String] = [],
+  failure? : (String, String),
+) -> String {
+  let out = at(dir, "\{@project.check_dir}/\{name}.json")
+  let log = at(dir, "\{@project.check_dir}/logs/\{name}.log")
+  @fs.remove(out, allow_missing=true)
+  let argv = @project.host(dir, m, verb, extra=extra + ["--out", out])
+  let (seconds, code) = step(argv, log)
+  if code != 0 {
+    raise Stop(failed(dir, argv, code, seconds, log, failure?))
+  }
+  out
+}
+
+///|
 /// Every scenario of the project at `dir` replayed through the host it
-/// carries, `label` naming the replay's record and log under the checks'
-/// directory. A replay that fails is refused with its error and log;
-/// `written` says the upgrade is written by then, and how to undo it.
+/// carries, `label` naming its record and log. `written` says the upgrade
+/// is written by then, and how to undo it, should the replay fail.
 async fn replay_scenarios(
   dir : String,
   m : @project.Manifest,
   label : String,
   written~ : Bool = false,
 ) -> Array[@project.Replayed] {
-  let out = at(dir, "\{@project.check_dir}/replay-\{label}.json")
-  let log = at(dir, "\{@project.check_dir}/logs/replay-\{label}.log")
-  @fs.remove(out, allow_missing=true)
-  let argv = @project.host(dir, m, "replay", extra=["--out", out])
-  let (seconds, code) = step(argv, log)
-  if code != 0 {
-    let said = existing(log).unwrap_or("")
-    let (when, fix) = if written {
-      (
-        "the upgrade is written, but its scenarios no longer replay",
-        "run `\{@core.binary} upgrade \{dir} --rollback` to undo it, or correct what the log names",
-      )
-    } else {
-      (
-        "the scenarios do not replay before the upgrade, so it wrote nothing", "correct what the log names, or upgrade without `--replay`",
-      )
-    }
-    raise Stop(
-      @core.Answer::refuse(
-        BuildFailed,
-        "\{when}: `\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
-        fix,
-      ),
+  let failure = if written {
+    (
+      "the upgrade is written, but its scenarios no longer replay",
+      "run `\{@core.binary} upgrade \{dir} --rollback` to undo it, or correct what the log names",
+    )
+  } else {
+    (
+      "the scenarios do not replay before the upgrade, so it wrote nothing", "correct what the log names, or upgrade without `--replay`",
     )
   }
+  let out = run_host(dir, m, "replay", "replay-\{label}", failure~)
   read(out, "the replay", @project.read_replay)
 }
 
@@ -330,19 +339,10 @@ async fn replay_scenarios(
 /// not met.
 async fn measure(dir : String, samples : Int32) -> @core.Answer {
   let seen = see(dir)
-  let out = at(dir, "\{@project.check_dir}/measure.json")
-  let log = at(dir, "\{@project.check_dir}/logs/measure.log")
-  @fs.remove(out, allow_missing=true)
-  let argv = @project.host(dir, seen.manifest, "measure", extra=[
+  let out = run_host(dir, seen.manifest, "measure", "measure", extra=[
     "--samples",
     samples.to_string(),
-    "--out",
-    out,
   ])
-  let (seconds, code) = step(argv, log)
-  if code != 0 {
-    raise Stop(failed(dir, argv, code, seconds, log))
-  }
   read(out, "the measurement", json => {
     guard json is Object(o) && o.get("over") is Some(Array(over)) else {
       raise @input.InputError::BadInput(

@@ -65,66 +65,55 @@ pub fn read_replay(json : Json) -> Array[Replayed] raise @input.InputError {
       ends: s.string("ends"),
       expect: s.get("expect").unwrap_or(Json::array([])).stringify(),
       failures: s.strings("failures"),
-      run: leaves(s.get("run").unwrap_or(Json::null()), "", []),
+      run: {
+        let run = []
+        leaves(s.get("run").unwrap_or(Json::null()), "", run)
+        run
+      },
       elements,
     }
   })
 }
 
 ///|
-/// Each value under `json`, by its path, into `found`; an empty object or
-/// array is a value of its own.
-fn leaves(
-  json : Json,
-  path : String,
-  found : Array[(String, String)],
-) -> Array[(String, String)] {
+/// Each value under `json` pushed onto `found`, by its path; an empty
+/// object or array is a value of its own.
+fn leaves(json : Json, path : String, found : Array[(String, String)]) -> Unit {
   let under = (key : String) => if path == "" { key } else { "\{path}.\{key}" }
   match json {
     Object(o) if !o.is_empty() => {
       let keys = o.keys().collect()
       keys.sort()
       for k in keys {
-        let _ = leaves(o[k], under(k), found)
+        leaves(o[k], under(k), found)
       }
     }
     Array(a) if !a.is_empty() =>
       for i, item in a {
-        let _ = leaves(item, "\{path}[\{i}]", found)
+        leaves(item, "\{path}[\{i}]", found)
       }
     _ => found.push((path, json.stringify()))
   }
-  found
 }
 
 ///|
-/// Where the runs `before` and `after` differ, each as `<path>: <before> →
-/// <after>`, at most `limit`.
+/// Where the runs `before` and `after` differ, at most five, each as
+/// `reaches <path>: <before> → <after>`.
 fn run_changes(
   before : Array[(String, String)],
   after : Array[(String, String)],
-  limit : Int32,
 ) -> Array[String] {
   let value = (run : Array[(String, String)], path : String) => {
-    match run.iter().find_first(l => l.0 == path) {
-      Some(l) => l.1
-      None => "nothing"
-    }
+    run.iter().find_first(l => l.0 == path).map(l => l.1).unwrap_or("nothing")
   }
   let paths = before.map(l => l.0)
-  for l in after {
-    if !paths.contains(l.0) {
-      paths.push(l.0)
-    }
-  }
-  let found = []
-  for p in paths {
-    let (b, a) = (value(before, p), value(after, p))
-    if b != a && found.length() < limit {
-      found.push("\{p}: \{b} → \{a}")
-    }
-  }
-  found
+  paths.append(after.map(l => l.0).filter(p => !paths.contains(p)))
+  paths
+  .filter(p => value(before, p) != value(after, p))
+  .map(p => "reaches \{p}: \{value(before, p)} → \{value(after, p)}")
+  .iter()
+  .take(5)
+  .collect()
 }
 
 ///|
@@ -184,9 +173,7 @@ fn scenario_changes(b : Replayed, a : Replayed) -> Array[String] {
       found.push("no longer fails: \{f}")
     }
   }
-  for r in run_changes(b.run, a.run, 5) {
-    found.push("reaches \{r}")
-  }
+  found.append(run_changes(b.run, a.run))
   found.append(element_changes(b.elements, a.elements))
   found
 }
