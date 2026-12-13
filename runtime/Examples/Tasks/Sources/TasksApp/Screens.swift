@@ -13,6 +13,15 @@ struct TasksRoot: View {
                     .navigationTitle("Lists")
             } detail: {
                 stack
+                    #if os(macOS)
+                    // The Mac's composer, in the toolbar as the app template
+                    // has it: a field drawn outside the content view.
+                    .toolbar {
+                        if case .loaded = state.list {
+                            ToolbarItem(placement: .navigation) { TaskComposer(draft: state.draft, send: send).frame(width: 240) }
+                        }
+                    }
+                    #endif
             }
             .navigationSplitViewStyle(.balanced)
         } else {
@@ -20,11 +29,20 @@ struct TasksRoot: View {
         }
     }
 
+    /// Whether the composer is the toolbar's, not the list's.
+    private var toolbarComposer: Bool {
+        #if os(macOS)
+        state.sidebar
+        #else
+        false
+        #endif
+    }
+
     private var stack: some View {
         NavigationStack(path: Binding(get: { state.path }, set: { path in
             if path.count < state.path.count { send(.back) }
         })) {
-            TaskListScreen(list: state.list, draft: state.draft, send: send)
+            TaskListScreen(list: state.list, draft: state.draft, composes: !toolbarComposer, send: send)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .detail(let id):
@@ -39,15 +57,18 @@ struct TasksRoot: View {
     }
 }
 
-/// The task list: its typed inputs are the list's phase and the draft.
+/// The task list: its typed inputs are the list's phase and the draft, and
+/// whether it `composes` (the composer leads it, else the toolbar has it).
 public struct TaskListScreen: View {
     let list: ListPhase
     let draft: String
+    let composes: Bool
     let send: (TasksAction) -> Void
 
-    public init(list: ListPhase, draft: String, send: @escaping (TasksAction) -> Void) {
+    public init(list: ListPhase, draft: String, composes: Bool = true, send: @escaping (TasksAction) -> Void) {
         self.list = list
         self.draft = draft
+        self.composes = composes
         self.send = send
     }
 
@@ -65,7 +86,7 @@ public struct TaskListScreen: View {
                 notice("lock", "Tasks needs access to your task list.", id: TasksID.denied,
                        button: ("Allow Access", TasksID.requestAccess, .requestAccess))
             case .loaded(let items):
-                composer
+                if composes { TaskComposer(draft: draft, send: send).padding() }
                 if items.isEmpty {
                     notice("checklist", "No tasks yet", id: TasksID.empty, button: nil)
                 } else {
@@ -79,18 +100,6 @@ public struct TaskListScreen: View {
         }
     }
 
-    private var composer: some View {
-        HStack {
-            TextField("New task", text: Binding(get: { draft }, set: { send(.edit(text: $0)) }))
-                .textFieldStyle(.roundedBorder)
-                .focusable(TasksID.draft)
-                .onSubmit { send(.add) }
-            Button("Add") { send(.add) }
-                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                .semantic(TasksID.add)
-        }
-        .padding()
-    }
 
     private func rows(_ items: [TaskItem]) -> some View {
         ScrollViewReader { proxy in
@@ -159,5 +168,23 @@ public struct SettingsScreen: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
+    }
+}
+
+/// What adds a task: the field its title is typed in, and Add.
+struct TaskComposer: View {
+    let draft: String
+    let send: (TasksAction) -> Void
+
+    var body: some View {
+        HStack {
+            TextField("New task", text: Binding(get: { draft }, set: { send(.edit(text: $0)) }))
+                .textFieldStyle(.roundedBorder)
+                .focusable(TasksID.draft)
+                .onSubmit { send(.add) }
+            Button("Add") { send(.add) }
+                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                .semantic(TasksID.add)
+        }
     }
 }
