@@ -346,7 +346,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     OwnerOnly =>
       "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
     NoHost =>
-      "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
+      "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Without `--tide-host`, tide-xcode builds the host itself from the runtime it carries (ADR 0019), and a build of it another command runs at the same time is waited for."
     ListenFailed =>
       "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
     MissingModule =>

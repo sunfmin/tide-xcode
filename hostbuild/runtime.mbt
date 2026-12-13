@@ -708,13 +708,15 @@ let runtime_files : Array[(String, String)] = [
       #|    nonisolated(unsafe) private static var binPaths: [[String]: URL] = [:]
       #|
       #|    /// Where SwiftPM puts the package's products: asked once per package
-      #|    /// and arguments, as it differs between SwiftPM's build systems.
+      #|    /// and arguments, as it differs between SwiftPM's build systems. Read
+      #|    /// from its stdout alone: while another process builds in the same
+      #|    /// scratch path, SwiftPM waits for it, saying so on stderr.
       #|    func binPath() throws -> URL {
       #|        let key = [package.path] + arguments
       #|        if let known = Builder.binPaths[key] { return known }
-      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments)
+      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true)
       #|        guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
-      #|            throw HostError.build("`swift build --show-bin-path` failed: \(asked.output)")
+      #|            throw HostError.build("`swift build --show-bin-path` failed: \(asked.errors)\(asked.output)")
       #|        }
       #|        let path = URL(fileURLWithPath: String(line))
       #|        Builder.binPaths[key] = path
@@ -1097,12 +1099,15 @@ let runtime_files : Array[(String, String)] = [
       #|        public var status: Int32
       #|        public var output: String
       #|        public var seconds: Double
+      #|        /// Its stderr, when kept apart from `output`; empty otherwise.
+      #|        public var errors = ""
       #|    }
       #|
       #|    /// Runs `arguments` (the program first, looked up on PATH), its stdout
-      #|    /// and stderr together.
+      #|    /// and stderr together, or with `apart`, its stdout in `output` and its
+      #|    /// stderr in `errors`.
       #|    @discardableResult
-      #|    public static func run(_ arguments: [String], in directory: URL? = nil, environment: [String: String]? = nil) throws -> Result {
+      #|    public static func run(_ arguments: [String], in directory: URL? = nil, environment: [String: String]? = nil, apart: Bool = false) throws -> Result {
       #|        if let word = arguments.first(where: { argument in forbidden.contains { argument.contains($0) } }) {
       #|            throw HostError.refused("`\(arguments.joined(separator: " "))` would use a simulator (\(word)); the host runs on macOS alone (ADR 0002)")
       #|        }
@@ -1114,12 +1119,20 @@ let runtime_files : Array[(String, String)] = [
       #|        if let environment { process.environment = environment }
       #|        let pipe = Pipe()
       #|        process.standardOutput = pipe
-      #|        process.standardError = pipe
+      #|        let errorPipe = apart ? Pipe() : pipe
+      #|        process.standardError = errorPipe
       #|        let start = Monotonic.now()
       #|        try process.run()
+      #|        nonisolated(unsafe) var errors = Data()
+      #|        let read = DispatchGroup()
+      #|        if apart {
+      #|            DispatchQueue.global().async(group: read) { errors = errorPipe.fileHandleForReading.readDataToEndOfFile() }
+      #|        }
       #|        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+      #|        read.wait()
       #|        process.waitUntilExit()
-      #|        return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), seconds: Monotonic.since(start) / 1000)
+      #|        return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), seconds: Monotonic.since(start) / 1000,
+      #|                      errors: String(decoding: errors, as: UTF8.self))
       #|    }
       #|}
       #|#endif
@@ -5609,4 +5622,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "5bae0037266a8575"
+pub let runtime_digest : String = "b8b2d5cc77cc1c18"
