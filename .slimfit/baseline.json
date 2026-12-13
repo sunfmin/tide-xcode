@@ -101,6 +101,15 @@
       "end": 411,
       "hash": "7f85f0a6c11632b2",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', against real xcodebuild archives"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Measure.swift",
+      "start": 107,
+      "end": 288,
+      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
+      "hash": "dd274a47d9b1efbd",
+      "reason": "measures the real hosts: builds the package, launches the macOS or the signed iOS host, cold starts and an edit loop of real reloads; only the real host and toolchain can run it, so a fast test could only call it, not assert its timings"
     }
   ],
   "measured": {
