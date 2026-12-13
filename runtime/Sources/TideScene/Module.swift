@@ -176,16 +176,24 @@ public enum Module<P: Prototype> {
         return strdup(String(decoding: data, as: UTF8.self))!
     }
 
-    #if os(macOS)
     /// Draws `request`'s run into `view`, when it is one this function made,
-    /// or into a new view; either way answers it retained, for the caller to
-    /// release. Nil when the request does not read.
+    /// or into a new one; either way answers it retained, for the caller to
+    /// release. Nil when the request does not read. `view` is an `NSView`
+    /// on macOS, a `UIViewController` on iOS, whose view the host sizes and
+    /// places.
     @MainActor
     public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
         guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
               let run = try? request.run.decode(Run<P>.self)
         else { return nil }
-        let root = self.view(of: run, request)
+        let root = AnyView(
+            P.view(run.state) { action in
+                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
+            }
+                .environment(\.presentation, request.presentation)
+                .variant(request.variant)
+        )
+        #if os(macOS)
         let size = NSRect(x: 0, y: 0, width: request.variant.width, height: request.variant.height)
         if let view, let hosting = Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue() as? NSHostingView<AnyView> {
             // In a window, the window sizes it.
@@ -196,37 +204,12 @@ public enum Module<P: Prototype> {
         let hosting = NSHostingView(rootView: root)
         hosting.frame = size
         return Unmanaged.passRetained(hosting as NSView).toOpaque()
-    }
-    #elseif canImport(UIKit)
-    /// Draws `request`'s run into the controller `view`, when it is one
-    /// this function made, or into a new one; either way answers it
-    /// retained, for the caller to release. Nil when the request does not
-    /// read. The host sizes and places the controller's view.
-    @MainActor
-    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
-        guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
-              let run = try? request.run.decode(Run<P>.self)
-        else { return nil }
-        let root = self.view(of: run, request)
+        #else
         if let view, let hosting = Unmanaged<UIViewController>.fromOpaque(view).takeUnretainedValue() as? UIHostingController<AnyView> {
             hosting.rootView = root
             return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
         }
-        let hosting = UIHostingController(rootView: root)
-        return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
-    }
-    #endif
-
-    /// The production view of `request`'s run, in its presentation and
-    /// variant, its actions kept for `sent`.
-    @MainActor
-    static func view(of run: Run<P>, _ request: RenderRequest) -> AnyView {
-        AnyView(
-            P.view(run.state) { action in
-                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
-            }
-                .environment(\.presentation, request.presentation)
-                .variant(request.variant)
-        )
+        return Unmanaged.passRetained(UIHostingController(rootView: root) as UIViewController).toOpaque()
+        #endif
     }
 }

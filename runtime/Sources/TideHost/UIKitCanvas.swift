@@ -93,11 +93,7 @@ final class Canvas {
         let drawn = try module.render(request, into: fresh ? nil : controller)
         let new = drawn !== controller
         if new {
-            if let old = controller {
-                old.willMove(toParent: nil)
-                old.view.removeFromSuperview()
-                old.removeFromParent()
-            }
+            detach()
             container.addChild(drawn)
             drawn.view.frame = container.view.bounds
             drawn.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -149,46 +145,40 @@ final class Canvas {
         return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
     }
 
-    func close() {
+    /// Takes the drawn controller out of the container.
+    private func detach() {
         controller?.willMove(toParent: nil)
         controller?.view.removeFromSuperview()
         controller?.removeFromParent()
         controller = nil
+    }
+
+    func close() {
+        detach()
         window.isHidden = true
         window.rootViewController = nil
     }
 
-    /// Each element of the window carrying an identifier `declared` names,
-    /// as a control with its declared role, in reading order.
-    func located(_ declared: [String: String], focus: String?) -> [(control: Control, element: NSObject)] {
-        let scene = window.bounds
+    /// The scene's size in points.
+    var size: CGSize { window.bounds.size }
+
+    /// What the window's accessibility elements carrying an identifier
+    /// read, in reading order.
+    func readings() -> [Reading] {
         let fields = textInputs()
-        return Canvas.identified(under: window).compactMap { id, element in
-            guard let declaredRole = declared[id] else { return nil }
+        return Canvas.identified(under: window).map { id, element in
             let frame = self.frame(of: element)
             let traits = element.accessibilityTraits
-            let input = (element as? UIView).flatMap(Canvas.textInput) ?? frame.flatMap { input(in: fields, at: $0) }
-            let field = input != nil
-            let secure = (input as? UITextField)?.isSecureTextEntry ?? false
-            let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
-            let shown = element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }
-            var found: [String] = []
-            if traits.contains(.button) { found.append("button") }
-            if field { found.append("textField") }
-            if secure { found.append("secure") }
-            if traits.contains(.notEnabled) { found.append("disabled") }
-            if traits.contains(.selected) { found.append("selected") }
-            if declaredRole == "row" { found.append("row") }
-            if focus == id { found.append("focused") }
-            let rect = frame.map { Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded())) } ?? .none
-            // Laid out, but where the scene does not show it.
-            if frame.map({ !$0.intersects(scene) }) ?? true { found.append("offscreen") }
+            let input = textInput(of: element, among: fields)
             let text = (input as? UITextField)?.text ?? (input as? UITextView)?.text
-            let control = Control(
-                id: id, role: declaredRole, label: label ?? (field ? "" : shown ?? ""),
-                value: secure ? nil : (field ? text ?? shown : (label != nil ? shown : nil)), traits: found, rect: rect
+            let shown = element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }
+            return Reading(
+                id: id, element: element, button: traits.contains(.button), field: input != nil,
+                secure: (input as? UITextField)?.isSecureTextEntry ?? false,
+                disabled: traits.contains(.notEnabled), selected: traits.contains(.selected),
+                label: element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 },
+                shown: input != nil ? text ?? shown : shown, frame: frame
             )
-            return (control, element)
         }
     }
 
@@ -203,8 +193,7 @@ final class Canvas {
 
     /// The UIKit text input drawn at `element`, made first responder.
     func editor(for element: NSObject) -> FieldEditor? {
-        guard let input = (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap({ input(in: textInputs(), at: $0) })
-        else { return nil }
+        guard let input = textInput(of: element, among: textInputs()) else { return nil }
         if !window.isKeyWindow { window.makeKey() }
         _ = input.becomeFirstResponder()
         return FieldEditor(input)
@@ -223,6 +212,11 @@ final class Canvas {
                          y: min(max(scroll.contentOffset.y + dy, -inset.top), most.y))
         scroll.setContentOffset(to, animated: false)
         return true
+    }
+
+    /// The text input `element` is, or the one drawn where it is.
+    private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
+        (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
     }
 
     /// `element`'s frame in the window's points.

@@ -70,6 +70,9 @@ public struct HostCommand: Codable, Equatable {
     public var y: Double?
     public var dx: Double?
     public var dy: Double?
+    /// With `open`, from the iOS host to its app only: the run a previous
+    /// build left, to carry over (`SceneHost.restore`).
+    public var restore: JSONValue?
 
     public init(
         _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
@@ -276,20 +279,18 @@ public enum Monotonic {
 /// one command a line on stdin, one reply a line on stdout.
 public enum CommandLoop {
     /// Reads stdin on a thread of its own and answers each line on the main
-    /// actor, `line` being the command's own bytes; exits at the end of
-    /// input. A line that is no command is answered with the commands there
-    /// are.
-    public static func start(_ answer: @escaping @MainActor (_ command: HostCommand, _ line: Data) -> HostReply) {
+    /// actor; exits at the end of input. A line that is no command is
+    /// answered with the commands there are.
+    public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
         Thread.detachNewThread {
             while let line = readLine() {
                 DispatchQueue.main.sync {
                     MainActor.assumeIsolated {
-                        let data = Data(line.utf8)
-                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: data) else {
+                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
                             let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
                             return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
                         }
-                        emit(answer(command, data))
+                        emit(answer(command))
                     }
                 }
             }
@@ -335,13 +336,6 @@ public struct HostRuntime: Codable, Equatable {
         self.screenHeight = screenHeight
         self.textScales = textScales
     }
-}
-
-/// A command to the iOS host's app, with what only its controller sends:
-/// `restore`, the run a previous build left, for `open` to carry over
-/// (`SceneHost.restore`).
-public struct IOSCommand: Codable {
-    public var restore: JSONValue?
 }
 
 /// The platform a host draws for: a target's platform picks it, at every

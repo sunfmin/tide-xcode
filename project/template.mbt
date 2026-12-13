@@ -501,40 +501,30 @@ let template_files : Array[(String, String)] = [
       #|        window.close()
       #|    }
       #|
-      #|    /// Each element of the window carrying an identifier `declared` names,
-      #|    /// as a control with its declared role, in reading order.
-      #|    func located(_ declared: [String: String], focus: String?) -> [(control: Control, element: NSObject)] {
+      #|    /// The scene's size in points.
+      #|    var size: CGSize { window.contentView?.bounds.size ?? .zero }
+      #|
+      #|    /// What the window's accessibility elements carrying an identifier
+      #|    /// read, in reading order.
+      #|    func readings() -> [Reading] {
       #|        guard let root = window.contentView else { return [] }
       #|        let scene = window.frame
-      #|        return Accessibility.identified(under: root).compactMap { id, element in
-      #|            guard let declaredRole = declared[id] else { return nil }
+      #|        return Accessibility.identified(under: root).map { id, element in
       #|            let role = Accessibility.string(element, "Role") ?? ""
-      #|            let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
       #|            let field = role == "AXTextField" || role == "AXTextArea"
-      #|            let explicit = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
       #|            // SwiftUI answers `accessibilityValue(_:)` as the value's
       #|            // description; a field's text is its value.
       #|            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
-      #|            var traits: [String] = []
-      #|            if role == "AXButton" { traits.append("button") }
-      #|            if field { traits.append("textField") }
-      #|            if secure { traits.append("secure") }
-      #|            if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
-      #|            if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
-      #|            if declaredRole == "row" { traits.append("row") }
-      #|            if focus == id { traits.append("focused") }
-      #|            let frame = Accessibility.frame(element)
-      #|            let rect = frame.map { frame in
-      #|                Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
-      #|                     width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
-      #|            } ?? .none
-      #|            // Laid out, but where the scene does not show it.
-      #|            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
-      #|            let control = Control(
-      #|                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
-      #|                value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
+      #|            // Screen points, from the bottom left, made the scene's.
+      #|            let frame = Accessibility.frame(element).map { frame in
+      #|                CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+      #|            }
+      #|            return Reading(
+      #|                id: id, element: element, button: role == "AXButton", field: field,
+      #|                secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
+      #|                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.flag(element, "Selected") == true,
+      #|                label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
       #|            )
-      #|            return (control, element)
       #|        }
       #|    }
       #|
@@ -1090,13 +1080,8 @@ let template_files : Array[(String, String)] = [
       #|    /// Reloads whenever a source under the package's `Sources` changes,
       #|    /// telling `changed` what each reload did.
       #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-      #|        // Watched again after each reload: a save that replaced a file
-      #|        // leaves the old watch on a file that is gone.
       #|        watcher = SourceWatcher(builder.sources) { [weak self] in
-      #|            guard let self else { return }
-      #|            let report = self.reload()
-      #|            self.watch(changed)
-      #|            changed(report)
+      #|            if let self { changed(self.reload()) }
       #|        }
       #|    }
       #|
@@ -1181,15 +1166,22 @@ let template_files : Array[(String, String)] = [
       #|}
       #|
       #|#if os(macOS)
-      #|/// Calls back on the main queue once a file or directory under `root`
-      #|/// changes, once per burst of changes (an editor's save is several), then
-      #|/// no more.
+      #|/// Calls back on the main queue when a file or directory under `root`
+      #|/// changes, once per burst of changes (an editor's save is several); then
+      #|/// watches again, from what is under `root` now: a save that replaced a
+      #|/// file leaves a watch on a file that is gone.
       #|@MainActor
       #|final class SourceWatcher {
+      #|    private let root: URL
+      #|    private let changed: @MainActor () -> Void
       #|    private var sources: [DispatchSourceFileSystemObject] = []
-      #|    private var pending = false
       #|
       #|    init(_ root: URL, changed: @escaping @MainActor () -> Void) {
+      #|        (self.root, self.changed) = (root, changed)
+      #|        arm()
+      #|    }
+      #|
+      #|    private func arm() {
       #|        let watched = [root] + (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
       #|            .compactMap { $0 as? URL } ?? [])
       #|        for directory in watched {
@@ -1198,11 +1190,15 @@ let template_files : Array[(String, String)] = [
       #|            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend, .rename, .delete], queue: .main)
       #|            source.setEventHandler { [weak self] in
       #|                MainActor.assumeIsolated {
-      #|                    guard let self, !self.pending else { return }
-      #|                    self.pending = true
+      #|                    guard let self, !self.sources.isEmpty else { return }
       #|                    for source in self.sources { source.cancel() }
-      #|                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) {
-      #|                        MainActor.assumeIsolated { changed() }
+      #|                    self.sources = []
+      #|                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+      #|                        MainActor.assumeIsolated {
+      #|                            guard let self else { return }
+      #|                            self.changed()
+      #|                            self.arm()
+      #|                        }
       #|                    }
       #|                }
       #|            }
@@ -1407,13 +1403,11 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// Opens `session` again in the relaunched app, in its variant, on the
-      #|    /// run it had (`IOSCommand.restore`).
+      #|    /// run it had (`HostCommand.restore`).
       #|    private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
-      #|        var line = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(
-      #|            HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
-      #|        ))) as? [String: Any] ?? [:]
-      #|        line["restore"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(session.run))
-      #|        let reply = launched.ask(line: (try? JSONSerialization.data(withJSONObject: line)) ?? Data())
+      #|        var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
+      #|        open.restore = session.run
+      #|        let reply = launched.ask(open)
       #|        guard reply.error == nil, let summary = reply.session else {
       #|            sessions[session.id] = nil
       #|            return .init(session: session.id, kept: false, reset: "not opened again: \(reply.error ?? "no session answered")")
@@ -1423,13 +1417,8 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-      #|        // Watched again after each reload: a save that replaced a file
-      #|        // leaves the old watch on a file that is gone.
       #|        watcher = SourceWatcher(builder.sources) { [weak self] in
-      #|            guard let self else { return }
-      #|            let report = self.reload()
-      #|            self.watch(changed)
-      #|            changed(report)
+      #|            if let self { changed(self.reload()) }
       #|        }
       #|    }
       #|
@@ -1573,12 +1562,7 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    func ask(_ command: HostCommand) -> HostReply {
-      #|        ask(line: (try? JSONEncoder().encode(command)) ?? Data())
-      #|    }
-      #|
-      #|    /// Writes `line`, a command, and reads the reply.
-      #|    func ask(line: Data) -> HostReply {
-      #|        input.write(line + Data("\n".utf8))
+      #|        input.write(((try? JSONEncoder().encode(command)) ?? Data()) + Data("\n".utf8))
       #|        guard let answer = lines.next(within: Launched.patience) else {
       #|            let alive = kill(runtime.pid, 0) == 0
       #|            return HostReply(error: "the iOS host's app \(alive ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
@@ -1604,47 +1588,6 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// Lines read from a handle on a thread of their own, waited for with a
-      #|/// deadline.
-      #|final class Lines: @unchecked Sendable {
-      #|    private var buffered: [String] = []
-      #|    private let lock = NSCondition()
-      #|
-      #|    init(_ handle: FileHandle) {
-      #|        Thread.detachNewThread { [weak self] in
-      #|            var pending = Data()
-      #|            while true {
-      #|                let chunk = handle.availableData
-      #|                if chunk.isEmpty { return }
-      #|                // Only the new bytes are searched: a line can be megabytes
-      #|                // (a PNG, base64).
-      #|                var start = pending.count
-      #|                pending.append(chunk)
-      #|                while let newline = pending[start...].firstIndex(of: 10) {
-      #|                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
-      #|                    pending = Data(pending[(newline + 1)...])
-      #|                    start = 0
-      #|                    guard let self else { return }
-      #|                    self.lock.lock()
-      #|                    self.buffered.append(line)
-      #|                    self.lock.signal()
-      #|                    self.lock.unlock()
-      #|                }
-      #|            }
-      #|        }
-      #|    }
-      #|
-      #|    /// The next line, or nil when none comes within `seconds`.
-      #|    func next(within seconds: TimeInterval) -> String? {
-      #|        let deadline = Date().addingTimeInterval(seconds)
-      #|        lock.lock()
-      #|        defer { lock.unlock() }
-      #|        while buffered.isEmpty {
-      #|            if !lock.wait(until: deadline) { return nil }
-      #|        }
-      #|        return buffered.removeFirst()
-      #|    }
-      #|}
       #|#endif
       #|
     ),
@@ -1949,7 +1892,7 @@ let template_files : Array[(String, String)] = [
       #|            process.standardInput = input
       #|            process.standardOutput = output
       #|            try process.run()
-      #|            let reader = LineReader(output.fileHandleForReading)
+      #|            let reader = Lines(output.fileHandleForReading)
       #|            var ok = false
       #|            if let line = reader.next(),
       #|               let first = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)).catalog?.scenarios.first?.id {
@@ -2075,24 +2018,53 @@ let template_files : Array[(String, String)] = [
       #|    func restore() { try? original() }
       #|}
       #|
-      #|/// Lines read from a pipe, one at a time.
-      #|final class LineReader {
-      #|    private let handle: FileHandle
-      #|    private var buffer = Data()
+      #|/// Lines read from a handle on a thread of their own, waited for with a
+      #|/// deadline.
+      #|final class Lines: @unchecked Sendable {
+      #|    private var buffered: [String] = []
+      #|    private var ended = false
+      #|    private let lock = NSCondition()
       #|
-      #|    init(_ handle: FileHandle) { self.handle = handle }
-      #|
-      #|    func next() -> String? {
-      #|        while true {
-      #|            if let newline = buffer.firstIndex(of: 10) {
-      #|                let line = buffer[..<newline]
-      #|                buffer.removeSubrange(...newline)
-      #|                return String(decoding: line, as: UTF8.self)
+      #|    init(_ handle: FileHandle) {
+      #|        Thread.detachNewThread { [weak self] in
+      #|            var pending = Data()
+      #|            while true {
+      #|                let chunk = handle.availableData
+      #|                if chunk.isEmpty {
+      #|                    self?.lock.lock()
+      #|                    self?.ended = true
+      #|                    self?.lock.broadcast()
+      #|                    self?.lock.unlock()
+      #|                    return
+      #|                }
+      #|                // Only the new bytes are searched: a line can be megabytes
+      #|                // (a PNG, base64).
+      #|                var start = pending.count
+      #|                pending.append(chunk)
+      #|                while let newline = pending[start...].firstIndex(of: 10) {
+      #|                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+      #|                    pending = Data(pending[(newline + 1)...])
+      #|                    start = 0
+      #|                    guard let self else { return }
+      #|                    self.lock.lock()
+      #|                    self.buffered.append(line)
+      #|                    self.lock.signal()
+      #|                    self.lock.unlock()
+      #|                }
       #|            }
-      #|            let chunk = handle.availableData
-      #|            if chunk.isEmpty { return nil }
-      #|            buffer.append(chunk)
       #|        }
+      #|    }
+      #|
+      #|    /// The next line, or nil when none comes within `seconds` or the
+      #|    /// output ended.
+      #|    func next(within seconds: TimeInterval = .infinity) -> String? {
+      #|        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
+      #|        lock.lock()
+      #|        defer { lock.unlock() }
+      #|        while buffered.isEmpty {
+      #|            if ended || !lock.wait(until: deadline) { return nil }
+      #|        }
+      #|        return buffered.removeFirst()
       #|    }
       #|}
       #|#endif
@@ -2255,6 +2227,24 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
+      #|/// What a canvas reads of an element carrying an identifier, in its
+      #|/// toolkit's terms made common: `Session.located` makes the control of it.
+      #|struct Reading {
+      #|    var id: String
+      #|    var element: NSObject
+      #|    var button = false
+      #|    var field = false
+      #|    var secure = false
+      #|    var disabled = false
+      #|    var selected = false
+      #|    /// The label given, when one is.
+      #|    var label: String?
+      #|    /// The value shown: a field's text.
+      #|    var shown: String?
+      #|    /// In the scene's points from its top left; nil when not laid out.
+      #|    var frame: CGRect?
+      #|}
+      #|
       #|extension Session {
       #|    /// The controls the session's window shows, in reading order, then those
       #|    /// the prototype declares that no element draws (scrolled away, or drawn
@@ -2266,10 +2256,28 @@ let template_files : Array[(String, String)] = [
       #|        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
       #|    }
       #|
-      #|    /// Each drawn control with the element it was read from.
+      #|    /// Each drawn control with the element it was read from: a control
+      #|    /// whose frame misses the scene is `offscreen`, and a secure field's
+      #|    /// value is never answered.
       #|    func located() -> [(control: Control, element: NSObject)] {
       #|        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
-      #|        return canvas.located(declared, focus: presentation.focus)
+      #|        let scene = CGRect(origin: .zero, size: canvas.size)
+      #|        return canvas.readings().compactMap { read in
+      #|            guard let role = declared[read.id] else { return nil }
+      #|            let traits = [
+      #|                (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
+      #|                (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
+      #|                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+      #|            ].filter(\.0).map(\.1)
+      #|            let rect = read.frame.map {
+      #|                Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
+      #|            } ?? .none
+      #|            let control = Control(
+      #|                id: read.id, role: role, label: read.label ?? (read.field ? "" : read.shown ?? ""),
+      #|                value: read.secure ? nil : (read.field || read.label != nil ? read.shown : nil), traits: traits, rect: rect
+      #|            )
+      #|            return (control, read.element)
+      #|        }
       #|    }
       #|
       #|    /// The declared items no element of the window carries.
@@ -2545,11 +2553,6 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|
-      #|    init(path: URL, name: String, team: String, applicationIdentifier: String, expires: Date, platforms: [String], devices: [String], allDevices: Bool, certificates: [String], getTaskAllow: Bool) {
-      #|        (self.path, self.name, self.team, self.applicationIdentifier, self.expires) = (path, name, team, applicationIdentifier, expires)
-      #|        (self.platforms, self.devices, self.allDevices, self.certificates, self.getTaskAllow) = (platforms, devices, allDevices, certificates, getTaskAllow)
-      #|    }
-      #|
       #|    /// Why this profile does not let `certificate` of `team` run `bundleID`
       #|    /// on `device` at `now`; nil when it does.
       #|    public func refusal(team: String, bundleID: String, certificate: String, device: String, now: Date = Date()) -> String? {
@@ -2699,11 +2702,7 @@ let template_files : Array[(String, String)] = [
       #|        let drawn = try module.render(request, into: fresh ? nil : controller)
       #|        let new = drawn !== controller
       #|        if new {
-      #|            if let old = controller {
-      #|                old.willMove(toParent: nil)
-      #|                old.view.removeFromSuperview()
-      #|                old.removeFromParent()
-      #|            }
+      #|            detach()
       #|            container.addChild(drawn)
       #|            drawn.view.frame = container.view.bounds
       #|            drawn.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -2755,46 +2754,40 @@ let template_files : Array[(String, String)] = [
       #|        return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
       #|    }
       #|
-      #|    func close() {
+      #|    /// Takes the drawn controller out of the container.
+      #|    private func detach() {
       #|        controller?.willMove(toParent: nil)
       #|        controller?.view.removeFromSuperview()
       #|        controller?.removeFromParent()
       #|        controller = nil
+      #|    }
+      #|
+      #|    func close() {
+      #|        detach()
       #|        window.isHidden = true
       #|        window.rootViewController = nil
       #|    }
       #|
-      #|    /// Each element of the window carrying an identifier `declared` names,
-      #|    /// as a control with its declared role, in reading order.
-      #|    func located(_ declared: [String: String], focus: String?) -> [(control: Control, element: NSObject)] {
-      #|        let scene = window.bounds
+      #|    /// The scene's size in points.
+      #|    var size: CGSize { window.bounds.size }
+      #|
+      #|    /// What the window's accessibility elements carrying an identifier
+      #|    /// read, in reading order.
+      #|    func readings() -> [Reading] {
       #|        let fields = textInputs()
-      #|        return Canvas.identified(under: window).compactMap { id, element in
-      #|            guard let declaredRole = declared[id] else { return nil }
+      #|        return Canvas.identified(under: window).map { id, element in
       #|            let frame = self.frame(of: element)
       #|            let traits = element.accessibilityTraits
-      #|            let input = (element as? UIView).flatMap(Canvas.textInput) ?? frame.flatMap { input(in: fields, at: $0) }
-      #|            let field = input != nil
-      #|            let secure = (input as? UITextField)?.isSecureTextEntry ?? false
-      #|            let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
-      #|            let shown = element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }
-      #|            var found: [String] = []
-      #|            if traits.contains(.button) { found.append("button") }
-      #|            if field { found.append("textField") }
-      #|            if secure { found.append("secure") }
-      #|            if traits.contains(.notEnabled) { found.append("disabled") }
-      #|            if traits.contains(.selected) { found.append("selected") }
-      #|            if declaredRole == "row" { found.append("row") }
-      #|            if focus == id { found.append("focused") }
-      #|            let rect = frame.map { Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded())) } ?? .none
-      #|            // Laid out, but where the scene does not show it.
-      #|            if frame.map({ !$0.intersects(scene) }) ?? true { found.append("offscreen") }
+      #|            let input = textInput(of: element, among: fields)
       #|            let text = (input as? UITextField)?.text ?? (input as? UITextView)?.text
-      #|            let control = Control(
-      #|                id: id, role: declaredRole, label: label ?? (field ? "" : shown ?? ""),
-      #|                value: secure ? nil : (field ? text ?? shown : (label != nil ? shown : nil)), traits: found, rect: rect
+      #|            let shown = element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }
+      #|            return Reading(
+      #|                id: id, element: element, button: traits.contains(.button), field: input != nil,
+      #|                secure: (input as? UITextField)?.isSecureTextEntry ?? false,
+      #|                disabled: traits.contains(.notEnabled), selected: traits.contains(.selected),
+      #|                label: element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 },
+      #|                shown: input != nil ? text ?? shown : shown, frame: frame
       #|            )
-      #|            return (control, element)
       #|        }
       #|    }
       #|
@@ -2809,8 +2802,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// The UIKit text input drawn at `element`, made first responder.
       #|    func editor(for element: NSObject) -> FieldEditor? {
-      #|        guard let input = (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap({ input(in: textInputs(), at: $0) })
-      #|        else { return nil }
+      #|        guard let input = textInput(of: element, among: textInputs()) else { return nil }
       #|        if !window.isKeyWindow { window.makeKey() }
       #|        _ = input.becomeFirstResponder()
       #|        return FieldEditor(input)
@@ -2829,6 +2821,11 @@ let template_files : Array[(String, String)] = [
       #|                         y: min(max(scroll.contentOffset.y + dy, -inset.top), most.y))
       #|        scroll.setContentOffset(to, animated: false)
       #|        return true
+      #|    }
+      #|
+      #|    /// The text input `element` is, or the one drawn where it is.
+      #|    private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
+      #|        (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
       #|    }
       #|
       #|    /// `element`'s frame in the window's points.
@@ -3027,6 +3024,9 @@ let template_files : Array[(String, String)] = [
       #|    public var y: Double?
       #|    public var dx: Double?
       #|    public var dy: Double?
+      #|    /// With `open`, from the iOS host to its app only: the run a previous
+      #|    /// build left, to carry over (`SceneHost.restore`).
+      #|    public var restore: JSONValue?
       #|
       #|    public init(
       #|        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
@@ -3233,20 +3233,18 @@ let template_files : Array[(String, String)] = [
       #|/// one command a line on stdin, one reply a line on stdout.
       #|public enum CommandLoop {
       #|    /// Reads stdin on a thread of its own and answers each line on the main
-      #|    /// actor, `line` being the command's own bytes; exits at the end of
-      #|    /// input. A line that is no command is answered with the commands there
-      #|    /// are.
-      #|    public static func start(_ answer: @escaping @MainActor (_ command: HostCommand, _ line: Data) -> HostReply) {
+      #|    /// actor; exits at the end of input. A line that is no command is
+      #|    /// answered with the commands there are.
+      #|    public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
       #|        Thread.detachNewThread {
       #|            while let line = readLine() {
       #|                DispatchQueue.main.sync {
       #|                    MainActor.assumeIsolated {
-      #|                        let data = Data(line.utf8)
-      #|                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: data) else {
+      #|                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
       #|                            let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
       #|                            return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
       #|                        }
-      #|                        emit(answer(command, data))
+      #|                        emit(answer(command))
       #|                    }
       #|                }
       #|            }
@@ -3292,13 +3290,6 @@ let template_files : Array[(String, String)] = [
       #|        self.screenHeight = screenHeight
       #|        self.textScales = textScales
       #|    }
-      #|}
-      #|
-      #|/// A command to the iOS host's app, with what only its controller sends:
-      #|/// `restore`, the run a previous build left, for `open` to carry over
-      #|/// (`SceneHost.restore`).
-      #|public struct IOSCommand: Codable {
-      #|    public var restore: JSONValue?
       #|}
       #|
       #|/// The platform a host draws for: a target's platform picks it, at every
@@ -3603,16 +3594,24 @@ let template_files : Array[(String, String)] = [
       #|        return strdup(String(decoding: data, as: UTF8.self))!
       #|    }
       #|
-      #|    #if os(macOS)
       #|    /// Draws `request`'s run into `view`, when it is one this function made,
-      #|    /// or into a new view; either way answers it retained, for the caller to
-      #|    /// release. Nil when the request does not read.
+      #|    /// or into a new one; either way answers it retained, for the caller to
+      #|    /// release. Nil when the request does not read. `view` is an `NSView`
+      #|    /// on macOS, a `UIViewController` on iOS, whose view the host sizes and
+      #|    /// places.
       #|    @MainActor
       #|    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
       #|        guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
       #|              let run = try? request.run.decode(Run<P>.self)
       #|        else { return nil }
-      #|        let root = self.view(of: run, request)
+      #|        let root = AnyView(
+      #|            P.view(run.state) { action in
+      #|                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
+      #|            }
+      #|                .environment(\.presentation, request.presentation)
+      #|                .variant(request.variant)
+      #|        )
+      #|        #if os(macOS)
       #|        let size = NSRect(x: 0, y: 0, width: request.variant.width, height: request.variant.height)
       #|        if let view, let hosting = Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue() as? NSHostingView<AnyView> {
       #|            // In a window, the window sizes it.
@@ -3623,38 +3622,13 @@ let template_files : Array[(String, String)] = [
       #|        let hosting = NSHostingView(rootView: root)
       #|        hosting.frame = size
       #|        return Unmanaged.passRetained(hosting as NSView).toOpaque()
-      #|    }
-      #|    #elseif canImport(UIKit)
-      #|    /// Draws `request`'s run into the controller `view`, when it is one
-      #|    /// this function made, or into a new one; either way answers it
-      #|    /// retained, for the caller to release. Nil when the request does not
-      #|    /// read. The host sizes and places the controller's view.
-      #|    @MainActor
-      #|    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
-      #|        guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
-      #|              let run = try? request.run.decode(Run<P>.self)
-      #|        else { return nil }
-      #|        let root = self.view(of: run, request)
+      #|        #else
       #|        if let view, let hosting = Unmanaged<UIViewController>.fromOpaque(view).takeUnretainedValue() as? UIHostingController<AnyView> {
       #|            hosting.rootView = root
       #|            return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
       #|        }
-      #|        let hosting = UIHostingController(rootView: root)
-      #|        return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
-      #|    }
-      #|    #endif
-      #|
-      #|    /// The production view of `request`'s run, in its presentation and
-      #|    /// variant, its actions kept for `sent`.
-      #|    @MainActor
-      #|    static func view(of run: Run<P>, _ request: RenderRequest) -> AnyView {
-      #|        AnyView(
-      #|            P.view(run.state) { action in
-      #|                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
-      #|            }
-      #|                .environment(\.presentation, request.presentation)
-      #|                .variant(request.variant)
-      #|        )
+      #|        return Unmanaged.passRetained(UIHostingController(rootView: root) as UIViewController).toOpaque()
+      #|        #endif
       #|    }
       #|}
       #|
@@ -7888,7 +7862,7 @@ let template_files : Array[(String, String)] = [
       #|            }
       #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
       #|            CommandLoop.emit(HostReply(catalog: host.catalog))
-      #|            CommandLoop.start { command, _ in host.handle(command) }
+      #|            CommandLoop.start { host.handle($0) }
       #|            RunLoop.main.run()
       #|        case "export":
       #|            emit(try loaded().module.catalog)

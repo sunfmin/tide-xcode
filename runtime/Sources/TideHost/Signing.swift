@@ -168,11 +168,6 @@ public struct Profile: Equatable {
         }
     }
 
-    init(path: URL, name: String, team: String, applicationIdentifier: String, expires: Date, platforms: [String], devices: [String], allDevices: Bool, certificates: [String], getTaskAllow: Bool) {
-        (self.path, self.name, self.team, self.applicationIdentifier, self.expires) = (path, name, team, applicationIdentifier, expires)
-        (self.platforms, self.devices, self.allDevices, self.certificates, self.getTaskAllow) = (platforms, devices, allDevices, certificates, getTaskAllow)
-    }
-
     /// Why this profile does not let `certificate` of `team` run `bundleID`
     /// on `device` at `now`; nil when it does.
     public func refusal(team: String, bundleID: String, certificate: String, device: String, now: Date = Date()) -> String? {

@@ -119,7 +119,7 @@ func main() {
             }
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
             CommandLoop.emit(HostReply(catalog: host.catalog))
-            CommandLoop.start { command, _ in host.handle(command) }
+            CommandLoop.start { host.handle($0) }
             RunLoop.main.run()
         case "export":
             emit(try loaded().module.catalog)

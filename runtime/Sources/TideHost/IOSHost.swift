@@ -182,13 +182,11 @@ public final class IOSHost: Hosting {
     }
 
     /// Opens `session` again in the relaunched app, in its variant, on the
-    /// run it had (`IOSCommand.restore`).
+    /// run it had (`HostCommand.restore`).
     private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
-        var line = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(
-            HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
-        ))) as? [String: Any] ?? [:]
-        line["restore"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(session.run))
-        let reply = launched.ask(line: (try? JSONSerialization.data(withJSONObject: line)) ?? Data())
+        var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
+        open.restore = session.run
+        let reply = launched.ask(open)
         guard reply.error == nil, let summary = reply.session else {
             sessions[session.id] = nil
             return .init(session: session.id, kept: false, reset: "not opened again: \(reply.error ?? "no session answered")")
@@ -198,13 +196,8 @@ public final class IOSHost: Hosting {
     }
 
     public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-        // Watched again after each reload: a save that replaced a file
-        // leaves the old watch on a file that is gone.
         watcher = SourceWatcher(builder.sources) { [weak self] in
-            guard let self else { return }
-            let report = self.reload()
-            self.watch(changed)
-            changed(report)
+            if let self { changed(self.reload()) }
         }
     }
 
@@ -348,12 +341,7 @@ final class Launched {
     }
 
     func ask(_ command: HostCommand) -> HostReply {
-        ask(line: (try? JSONEncoder().encode(command)) ?? Data())
-    }
-
-    /// Writes `line`, a command, and reads the reply.
-    func ask(line: Data) -> HostReply {
-        input.write(line + Data("\n".utf8))
+        input.write(((try? JSONEncoder().encode(command)) ?? Data()) + Data("\n".utf8))
         guard let answer = lines.next(within: Launched.patience) else {
             let alive = kill(runtime.pid, 0) == 0
             return HostReply(error: "the iOS host's app \(alive ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
@@ -379,45 +367,4 @@ final class Launched {
     }
 }
 
-/// Lines read from a handle on a thread of their own, waited for with a
-/// deadline.
-final class Lines: @unchecked Sendable {
-    private var buffered: [String] = []
-    private let lock = NSCondition()
-
-    init(_ handle: FileHandle) {
-        Thread.detachNewThread { [weak self] in
-            var pending = Data()
-            while true {
-                let chunk = handle.availableData
-                if chunk.isEmpty { return }
-                // Only the new bytes are searched: a line can be megabytes
-                // (a PNG, base64).
-                var start = pending.count
-                pending.append(chunk)
-                while let newline = pending[start...].firstIndex(of: 10) {
-                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
-                    pending = Data(pending[(newline + 1)...])
-                    start = 0
-                    guard let self else { return }
-                    self.lock.lock()
-                    self.buffered.append(line)
-                    self.lock.signal()
-                    self.lock.unlock()
-                }
-            }
-        }
-    }
-
-    /// The next line, or nil when none comes within `seconds`.
-    func next(within seconds: TimeInterval) -> String? {
-        let deadline = Date().addingTimeInterval(seconds)
-        lock.lock()
-        defer { lock.unlock() }
-        while buffered.isEmpty {
-            if !lock.wait(until: deadline) { return nil }
-        }
-        return buffered.removeFirst()
-    }
-}
 #endif

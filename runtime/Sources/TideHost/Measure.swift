@@ -188,7 +188,7 @@ public struct Measure {
             process.standardInput = input
             process.standardOutput = output
             try process.run()
-            let reader = LineReader(output.fileHandleForReading)
+            let reader = Lines(output.fileHandleForReading)
             var ok = false
             if let line = reader.next(),
                let first = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)).catalog?.scenarios.first?.id {
@@ -314,24 +314,53 @@ struct EditPlan {
     func restore() { try? original() }
 }
 
-/// Lines read from a pipe, one at a time.
-final class LineReader {
-    private let handle: FileHandle
-    private var buffer = Data()
+/// Lines read from a handle on a thread of their own, waited for with a
+/// deadline.
+final class Lines: @unchecked Sendable {
+    private var buffered: [String] = []
+    private var ended = false
+    private let lock = NSCondition()
 
-    init(_ handle: FileHandle) { self.handle = handle }
-
-    func next() -> String? {
-        while true {
-            if let newline = buffer.firstIndex(of: 10) {
-                let line = buffer[..<newline]
-                buffer.removeSubrange(...newline)
-                return String(decoding: line, as: UTF8.self)
+    init(_ handle: FileHandle) {
+        Thread.detachNewThread { [weak self] in
+            var pending = Data()
+            while true {
+                let chunk = handle.availableData
+                if chunk.isEmpty {
+                    self?.lock.lock()
+                    self?.ended = true
+                    self?.lock.broadcast()
+                    self?.lock.unlock()
+                    return
+                }
+                // Only the new bytes are searched: a line can be megabytes
+                // (a PNG, base64).
+                var start = pending.count
+                pending.append(chunk)
+                while let newline = pending[start...].firstIndex(of: 10) {
+                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+                    pending = Data(pending[(newline + 1)...])
+                    start = 0
+                    guard let self else { return }
+                    self.lock.lock()
+                    self.buffered.append(line)
+                    self.lock.signal()
+                    self.lock.unlock()
+                }
             }
-            let chunk = handle.availableData
-            if chunk.isEmpty { return nil }
-            buffer.append(chunk)
         }
+    }
+
+    /// The next line, or nil when none comes within `seconds` or the
+    /// output ended.
+    func next(within seconds: TimeInterval = .infinity) -> String? {
+        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
+        lock.lock()
+        defer { lock.unlock() }
+        while buffered.isEmpty {
+            if ended || !lock.wait(until: deadline) { return nil }
+        }
+        return buffered.removeFirst()
     }
 }
 #endif

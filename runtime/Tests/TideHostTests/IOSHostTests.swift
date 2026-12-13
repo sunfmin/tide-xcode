@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import TideScene
 import XCTest
@@ -23,14 +24,18 @@ final class IOSHostSetupTests: XCTestCase {
     }
 
     func testAProfileLetsTheIdentityRunTheAppOnlyUnexpiredForItsTeamOnAMacItLists() {
-        let profile = Profile(
-            path: URL(fileURLWithPath: "/p.mobileprovision"), name: "team", team: "T1", applicationIdentifier: "T1.*",
-            expires: Date(timeIntervalSince1970: 2_000_000_000), platforms: ["iOS", "xrOS"], devices: ["MAC-1"],
-            allDevices: false, certificates: ["AB12"], getTaskAllow: true
-        )
+        // The plist a profile decodes to, with one certificate.
+        let certificate = Data("the identity's certificate".utf8)
+        let sha1 = Insecure.SHA1.hash(data: certificate).map { String(format: "%02X", $0) }.joined()
+        let profile = Profile([
+            "Name": "team", "TeamIdentifier": ["T1"], "ExpirationDate": Date(timeIntervalSince1970: 2_000_000_000),
+            "Platform": ["iOS", "xrOS"], "ProvisionedDevices": ["MAC-1"], "DeveloperCertificates": [certificate],
+            "Entitlements": ["application-identifier": "T1.*", "get-task-allow": true],
+        ], path: URL(fileURLWithPath: "/p.mobileprovision"))
+        XCTAssertTrue(profile.getTaskAllow)
         let now = Date(timeIntervalSince1970: 1_900_000_000)
-        func refusal(team: String = "T1", bundle: String = "dev.tidexcode.host", certificate: String = "ab12", device: String = "MAC-1", at: Date? = nil) -> String? {
-            profile.refusal(team: team, bundleID: bundle, certificate: certificate, device: device, now: at ?? now)
+        func refusal(team: String = "T1", bundle: String = "dev.tidexcode.host", certificate: String? = nil, device: String = "MAC-1", at: Date? = nil) -> String? {
+            profile.refusal(team: team, bundleID: bundle, certificate: certificate ?? sha1.lowercased(), device: device, now: at ?? now)
         }
         XCTAssertNil(refusal(), "a wildcard of the team, this Mac listed, the certificate admitted")
         XCTAssertEqual(refusal(team: "T2"), "of team T1")
@@ -39,10 +44,10 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertEqual(refusal(at: Date(timeIntervalSince1970: 2_100_000_000)), "expired")
         var exact = profile
         exact.applicationIdentifier = "T1.com.other.app"
-        XCTAssertEqual(exact.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: "AB12", device: "MAC-1", now: now), "for T1.com.other.app")
+        XCTAssertEqual(exact.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: sha1, device: "MAC-1", now: now), "for T1.com.other.app")
         var mac = profile
         mac.platforms = ["OSX"]
-        XCTAssertEqual(mac.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: "AB12", device: "MAC-1", now: now), "not for iOS")
+        XCTAssertEqual(mac.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: sha1, device: "MAC-1", now: now), "not for iOS")
     }
 
     func testTheAppIsAnIOSAppForIPhoneAndIPadNamingItsLibraryAndRevision() {

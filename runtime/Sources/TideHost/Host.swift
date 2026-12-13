@@ -254,13 +254,8 @@ public final class SceneHost {
     /// Reloads whenever a source under the package's `Sources` changes,
     /// telling `changed` what each reload did.
     public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-        // Watched again after each reload: a save that replaced a file
-        // leaves the old watch on a file that is gone.
         watcher = SourceWatcher(builder.sources) { [weak self] in
-            guard let self else { return }
-            let report = self.reload()
-            self.watch(changed)
-            changed(report)
+            if let self { changed(self.reload()) }
         }
     }
 
@@ -345,15 +340,22 @@ public final class SceneHost {
 }
 
 #if os(macOS)
-/// Calls back on the main queue once a file or directory under `root`
-/// changes, once per burst of changes (an editor's save is several), then
-/// no more.
+/// Calls back on the main queue when a file or directory under `root`
+/// changes, once per burst of changes (an editor's save is several); then
+/// watches again, from what is under `root` now: a save that replaced a
+/// file leaves a watch on a file that is gone.
 @MainActor
 final class SourceWatcher {
+    private let root: URL
+    private let changed: @MainActor () -> Void
     private var sources: [DispatchSourceFileSystemObject] = []
-    private var pending = false
 
     init(_ root: URL, changed: @escaping @MainActor () -> Void) {
+        (self.root, self.changed) = (root, changed)
+        arm()
+    }
+
+    private func arm() {
         let watched = [root] + (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL } ?? [])
         for directory in watched {
@@ -362,11 +364,15 @@ final class SourceWatcher {
             let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend, .rename, .delete], queue: .main)
             source.setEventHandler { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, !self.pending else { return }
-                    self.pending = true
+                    guard let self, !self.sources.isEmpty else { return }
                     for source in self.sources { source.cancel() }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) {
-                        MainActor.assumeIsolated { changed() }
+                    self.sources = []
+                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+                        MainActor.assumeIsolated {
+                            guard let self else { return }
+                            self.changed()
+                            self.arm()
+                        }
                     }
                 }
             }

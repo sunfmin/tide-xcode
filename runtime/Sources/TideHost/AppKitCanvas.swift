@@ -184,40 +184,30 @@ final class Canvas {
         window.close()
     }
 
-    /// Each element of the window carrying an identifier `declared` names,
-    /// as a control with its declared role, in reading order.
-    func located(_ declared: [String: String], focus: String?) -> [(control: Control, element: NSObject)] {
+    /// The scene's size in points.
+    var size: CGSize { window.contentView?.bounds.size ?? .zero }
+
+    /// What the window's accessibility elements carrying an identifier
+    /// read, in reading order.
+    func readings() -> [Reading] {
         guard let root = window.contentView else { return [] }
         let scene = window.frame
-        return Accessibility.identified(under: root).compactMap { id, element in
-            guard let declaredRole = declared[id] else { return nil }
+        return Accessibility.identified(under: root).map { id, element in
             let role = Accessibility.string(element, "Role") ?? ""
-            let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
             let field = role == "AXTextField" || role == "AXTextArea"
-            let explicit = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
             // SwiftUI answers `accessibilityValue(_:)` as the value's
             // description; a field's text is its value.
             let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
-            var traits: [String] = []
-            if role == "AXButton" { traits.append("button") }
-            if field { traits.append("textField") }
-            if secure { traits.append("secure") }
-            if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
-            if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
-            if declaredRole == "row" { traits.append("row") }
-            if focus == id { traits.append("focused") }
-            let frame = Accessibility.frame(element)
-            let rect = frame.map { frame in
-                Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
-                     width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
-            } ?? .none
-            // Laid out, but where the scene does not show it.
-            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
-            let control = Control(
-                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
-                value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
+            // Screen points, from the bottom left, made the scene's.
+            let frame = Accessibility.frame(element).map { frame in
+                CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+            }
+            return Reading(
+                id: id, element: element, button: role == "AXButton", field: field,
+                secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
+                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.flag(element, "Selected") == true,
+                label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
             )
-            return (control, element)
         }
     }
 

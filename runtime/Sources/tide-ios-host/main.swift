@@ -64,10 +64,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ready.catalogs = host.catalogs
         ready.revision = host.revision
         CommandLoop.emit(ready)
-        CommandLoop.start { command, line in
+        CommandLoop.start { command in
             var reply = host.handle(command)
             guard command.command == .open, reply.error == nil, let id = command.session,
-                  let run = (try? JSONDecoder().decode(IOSCommand.self, from: line))?.restore
+                  let run = command.restore
             else { return reply }
             do {
                 let outcome = try host.restore(id, run: run)

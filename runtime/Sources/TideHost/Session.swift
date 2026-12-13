@@ -94,6 +94,24 @@ public final class Session {
     }
 }
 
+/// What a canvas reads of an element carrying an identifier, in its
+/// toolkit's terms made common: `Session.located` makes the control of it.
+struct Reading {
+    var id: String
+    var element: NSObject
+    var button = false
+    var field = false
+    var secure = false
+    var disabled = false
+    var selected = false
+    /// The label given, when one is.
+    var label: String?
+    /// The value shown: a field's text.
+    var shown: String?
+    /// In the scene's points from its top left; nil when not laid out.
+    var frame: CGRect?
+}
+
 extension Session {
     /// The controls the session's window shows, in reading order, then those
     /// the prototype declares that no element draws (scrolled away, or drawn
@@ -105,10 +123,28 @@ extension Session {
         return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
     }
 
-    /// Each drawn control with the element it was read from.
+    /// Each drawn control with the element it was read from: a control
+    /// whose frame misses the scene is `offscreen`, and a secure field's
+    /// value is never answered.
     func located() -> [(control: Control, element: NSObject)] {
         let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
-        return canvas.located(declared, focus: presentation.focus)
+        let scene = CGRect(origin: .zero, size: canvas.size)
+        return canvas.readings().compactMap { read in
+            guard let role = declared[read.id] else { return nil }
+            let traits = [
+                (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
+                (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
+                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+            ].filter(\.0).map(\.1)
+            let rect = read.frame.map {
+                Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
+            } ?? .none
+            let control = Control(
+                id: read.id, role: role, label: read.label ?? (read.field ? "" : read.shown ?? ""),
+                value: read.secure ? nil : (read.field || read.label != nil ? read.shown : nil), traits: traits, rect: rect
+            )
+            return (control, read.element)
+        }
     }
 
     /// The declared items no element of the window carries.
