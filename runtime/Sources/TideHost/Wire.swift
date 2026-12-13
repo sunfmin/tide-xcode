@@ -319,13 +319,10 @@ public enum HostError: Error, CustomStringConvertible {
     case load(String)
     case build(String)
     case refused(String)
-    /// The library speaks a module ABI this host does not read.
-    case moduleABI(ModuleFault)
 
     public var description: String {
         switch self {
         case .load(let why), .build(let why), .refused(let why): return why
-        case .moduleABI(let fault): return fault.description
         }
     }
 }

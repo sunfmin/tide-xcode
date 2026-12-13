@@ -100,12 +100,13 @@ struct Options {
     }
 }
 
-/// Prints `value` as one line of JSON, or several when `pretty`; writes it
-/// to the file `out` instead when given.
-func emit<T: Encodable>(_ value: T, pretty: Bool = true, to out: URL? = nil) {
+/// Prints `value` as one line of JSON, or several when `pretty`, with the
+/// host build that made it, `host_build`, when given; writes it to the file
+/// `out` instead when given.
+func emit<T: Encodable>(_ value: T, pretty: Bool = true, by hostBuild: HostBuild? = nil, to out: URL? = nil) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
-    let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+    let data = ((try? encoder.encode(Stamped(value, by: hostBuild))) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
     guard let out else { return FileHandle.standardOutput.write(data) }
     do {
         try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -162,19 +163,19 @@ func main() {
             emit(try loaded().module.catalog)
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-            emit(Stamped(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild))
+            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-            emit(Stamped(try Screenshots.take(try hosting(), shots), by: options.hostBuild), to: options.out)
+            emit(try Screenshots.take(try hosting(), shots), by: options.hostBuild, to: options.out)
         case "replay":
-            emit(Stamped(try Replay.run(try hosting()), by: options.hostBuild), to: options.out)
+            emit(try Replay.run(try hosting()), by: options.hostBuild, to: options.out)
         case "measure":
-            emit(Stamped(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), by: options.hostBuild), to: options.out)
+            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), by: options.hostBuild, to: options.out)
         default:
             fail(usage)
         }
-    } catch HostError.moduleABI(let fault) {
+    } catch let fault as ModuleFault {
         // Typed, for tide-xcode to name the fix (`outdated_runtime`,
         // `outdated_tool`).
         emit(fault, pretty: false)

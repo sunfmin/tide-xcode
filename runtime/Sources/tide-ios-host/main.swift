@@ -41,7 +41,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             try serve(scene)
         } catch {
             var reply = HostReply(error: "\(error)")
-            if case HostError.moduleABI(let fault) = error { reply.fault = fault }
+            reply.fault = error as? ModuleFault
             CommandLoop.emit(reply)
             exit(1)
         }

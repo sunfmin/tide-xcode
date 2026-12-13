@@ -42,7 +42,7 @@ final class ModuleABITests: XCTestCase {
     func testALibraryOfAnotherABIIsRefusedWithATypedFault() throws {
         for (describe, library) in [(describeABI1 as @convention(c) () -> UnsafeMutablePointer<CChar>, 1), (describeABI99, 99)] {
             XCTAssertThrowsError(try LoadedModule(describe: describe, call: unused, render: unusedRender, free: freeText, from: "old")) { error in
-                guard case HostError.moduleABI(let fault) = error else { return XCTFail("\(error)") }
+                guard let fault = error as? ModuleFault else { return XCTFail("\(error)") }
                 XCTAssertEqual(fault, ModuleFault(library: library, host: Catalog.readable))
                 let json = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(fault)) as! [String: Any]
                 XCTAssertEqual(json["fault"] as? String, "module_abi")

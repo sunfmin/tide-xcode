@@ -77,7 +77,7 @@ public final class LoadedModule {
         struct Spoken: Decodable { var abi: Int }
         let abi = try JSONDecoder().decode(Spoken.self, from: Data(json.utf8)).abi
         guard Catalog.readable.contains(abi) else {
-            throw HostError.moduleABI(ModuleFault(library: abi, host: Catalog.readable))
+            throw ModuleFault(library: abi, host: Catalog.readable)
         }
         let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
         catalog = found

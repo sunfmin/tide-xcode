@@ -474,7 +474,7 @@ final class Launched {
         let answered = Launched.next(lines, skipped: &said).flatMap { try? JSONDecoder().decode(HostReply.self, from: Data($0.utf8)) }
         if let fault = answered?.fault {
             stop()
-            throw HostError.moduleABI(fault)
+            throw fault
         }
         guard let ready = answered, let catalog = ready.catalog else {
             stop()

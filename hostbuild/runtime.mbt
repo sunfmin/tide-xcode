@@ -1812,7 +1812,7 @@ let runtime_files : Array[(String, String)] = [
       #|        let answered = Launched.next(lines, skipped: &said).flatMap { try? JSONDecoder().decode(HostReply.self, from: Data($0.utf8)) }
       #|        if let fault = answered?.fault {
       #|            stop()
-      #|            throw HostError.moduleABI(fault)
+      #|            throw fault
       #|        }
       #|        guard let ready = answered, let catalog = ready.catalog else {
       #|            stop()
@@ -1943,7 +1943,7 @@ let runtime_files : Array[(String, String)] = [
       #|        struct Spoken: Decodable { var abi: Int }
       #|        let abi = try JSONDecoder().decode(Spoken.self, from: Data(json.utf8)).abi
       #|        guard Catalog.readable.contains(abi) else {
-      #|            throw HostError.moduleABI(ModuleFault(library: abi, host: Catalog.readable))
+      #|            throw ModuleFault(library: abi, host: Catalog.readable)
       #|        }
       #|        let found = try JSONDecoder().decode(Catalog.self, from: Data(json.utf8))
       #|        catalog = found
@@ -3714,13 +3714,10 @@ let runtime_files : Array[(String, String)] = [
       #|    case load(String)
       #|    case build(String)
       #|    case refused(String)
-      #|    /// The library speaks a module ABI this host does not read.
-      #|    case moduleABI(ModuleFault)
       #|
       #|    public var description: String {
       #|        switch self {
       #|        case .load(let why), .build(let why), .refused(let why): return why
-      #|        case .moduleABI(let fault): return fault.description
       #|        }
       #|    }
       #|}
@@ -4817,12 +4814,13 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// Prints `value` as one line of JSON, or several when `pretty`; writes it
-      #|/// to the file `out` instead when given.
-      #|func emit<T: Encodable>(_ value: T, pretty: Bool = true, to out: URL? = nil) {
+      #|/// Prints `value` as one line of JSON, or several when `pretty`, with the
+      #|/// host build that made it, `host_build`, when given; writes it to the file
+      #|/// `out` instead when given.
+      #|func emit<T: Encodable>(_ value: T, pretty: Bool = true, by hostBuild: HostBuild? = nil, to out: URL? = nil) {
       #|    let encoder = JSONEncoder()
       #|    encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
-      #|    let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+      #|    let data = ((try? encoder.encode(Stamped(value, by: hostBuild))) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
       #|    guard let out else { return FileHandle.standardOutput.write(data) }
       #|    do {
       #|        try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -4879,19 +4877,19 @@ let runtime_files : Array[(String, String)] = [
       #|            emit(try loaded().module.catalog)
       #|        case "captures":
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-      #|            emit(Stamped(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild))
+      #|            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild)
       #|        case "screenshots":
       #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
       #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-      #|            emit(Stamped(try Screenshots.take(try hosting(), shots), by: options.hostBuild), to: options.out)
+      #|            emit(try Screenshots.take(try hosting(), shots), by: options.hostBuild, to: options.out)
       #|        case "replay":
-      #|            emit(Stamped(try Replay.run(try hosting()), by: options.hostBuild), to: options.out)
+      #|            emit(try Replay.run(try hosting()), by: options.hostBuild, to: options.out)
       #|        case "measure":
-      #|            emit(Stamped(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), by: options.hostBuild), to: options.out)
+      #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), by: options.hostBuild, to: options.out)
       #|        default:
       #|            fail(usage)
       #|        }
-      #|    } catch HostError.moduleABI(let fault) {
+      #|    } catch let fault as ModuleFault {
       #|        // Typed, for tide-xcode to name the fix (`outdated_runtime`,
       #|        // `outdated_tool`).
       #|        emit(fault, pretty: false)
@@ -4951,7 +4949,7 @@ let runtime_files : Array[(String, String)] = [
       #|            try serve(scene)
       #|        } catch {
       #|            var reply = HostReply(error: "\(error)")
-      #|            if case HostError.moduleABI(let fault) = error { reply.fault = fault }
+      #|            reply.fault = error as? ModuleFault
       #|            CommandLoop.emit(reply)
       #|            exit(1)
       #|        }
@@ -5012,4 +5010,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "fad4d3447d86610e"
+pub let runtime_digest : String = "1df368c10300985d"
