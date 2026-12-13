@@ -15,7 +15,8 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 
 ## Layout
 
-- iOS and iPadOS: one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
+- iPhone, and an iPad at compact width (Slide Over, a narrow Split View): one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
+- iPad at regular width: a `NavigationSplitView`, both columns shown in either orientation, as on the Mac (AD-164: an iPad is not a big iPhone). The sidebar holds the items and, after them, the row that adds one; the opened item's form fills the pane beside it, with Save in its bar. The list's states fill that pane, as on the Mac.
 - macOS: a `NavigationSplitView`. The sidebar holds the items, which are the navigation. The detail pane is plain, with no cards and no grouped form: the opened item's title is its heading, edited in place, at a readable width of at most 560 pt. The toolbar holds the global actions: the new item's field, 240 pt wide and never the window's width, with Add, and Save, the one prominent action (AD-166, AD-168, AD-170, AD-173). Each toolbar command is in the menu bar with its shortcut: Add Item ⌘N, Save ⌘S, and Mark as Done or Not Done ⇧⌘D (AD-174).
 - States: loading says what it loads, and a failure says what happened and offers Try Again. Denied asks for access, and an empty list invites the first item (AD-187, AD-193, AD-194). On the Mac each of these fills the content pane, not the sidebar. A long title wraps; many items scroll (AD-190).
 - Primary actions stay enabled at rest. A blank Add or Save says beside its field what it lacks (AD-196).
@@ -35,5 +36,6 @@ What the review changed from the first draft, kept so the next review starts fro
 - The inline "New item" field and Add button above the list, on a white band, became a row of the grouped list on iOS and the toolbar's on the Mac.
 - The detail's title, shown three times, is now said once.
 - Add and Save, greyed out until typed into, are enabled at rest and say what they lack.
+- The iPad's stretched iPhone stack became a split view at regular width.
 - The Mac's stretched iOS column became a split view with a toolbar and menu commands; its detail became a plain pane, not a grouped form.
 - Developer-speak samples ("Review it on the host") became a person's to-dos.

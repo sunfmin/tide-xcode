@@ -4248,17 +4248,23 @@ let template_files : Array[(String, String)] = [
       #|import SwiftUI
       #|import TideScene
       #|
-      #|// The screens, each in its platform's idiom (design/plan.md): on iOS and
-      #|// iPadOS one navigation stack over one grouped background, a large title on
-      #|// the list alone; on the Mac a split view, the items in the sidebar and the
-      #|// opened one beside them in a plain pane, adding and saving in the toolbar
-      #|// and the menu bar.
+      #|// The screens, each in its platform's idiom (design/plan.md): on the
+      #|// iPhone, and an iPad's compact width, one navigation stack over one grouped
+      #|// background, a large title on the list alone; on the Mac and an iPad's
+      #|// regular width a split view, the items in the sidebar and the opened one
+      #|// beside them. The Mac adds and saves in the toolbar and the menu bar.
       #|
       #|/// The app's root: the list, with what the user opened beside it on the
-      #|/// Mac and pushed on top of it on iOS.
+      #|/// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
       #|struct AppRoot: View {
       #|    let state: AppState
       #|    let send: (AppAction) -> Void
+      #|    #if !os(macOS)
+      #|    @Environment(\.horizontalSizeClass) private var sizeClass
+      #|    /// An iPad shows the sidebar beside the item in either orientation,
+      #|    /// never over it, until the user hides it.
+      #|    @State private var columns = NavigationSplitViewVisibility.all
+      #|    #endif
       #|
       #|    var body: some View {
       #|        root
@@ -4272,35 +4278,13 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    #if os(macOS)
-      #|    private var root: some View {
-      #|        NavigationSplitView {
-      #|            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: opened?.id, send: send)
-      #|                .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
-      #|        } detail: {
-      #|            Group {
-      #|                if let item = opened {
-      #|                    ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
-      #|                } else if !state.items.isEmpty {
-      #|                    ContentUnavailableView {
-      #|                        Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
-      #|                    } description: {
-      #|                        Text("Select an item to rename it or mark it done.", bundle: .module)
-      #|                    }
-      #|                } else {
-      #|                    ListStatus(list: state.list, send: send)
-      #|                }
-      #|            }
-      #|            .toolbar {
-      #|                if case .loaded = state.list {
-      #|                    ToolbarItem(placement: .navigation) {
-      #|                        ItemComposer(draft: state.draft, missing: state.missing, send: send)
-      #|                    }
-      #|                }
-      #|            }
-      #|        }
-      #|    }
+      #|    private var root: some View { split }
       #|    #else
-      #|    private var root: some View {
+      #|    @ViewBuilder private var root: some View {
+      #|        if sizeClass == .regular { split } else { stack }
+      #|    }
+      #|
+      #|    private var stack: some View {
       #|        NavigationStack(path: Binding(get: { state.path }, set: { path in
       #|            if path.count < state.path.count {
       #|                send(.back)
@@ -4308,7 +4292,7 @@ let template_files : Array[(String, String)] = [
       #|                send(.open(id: id))
       #|            }
       #|        })) {
-      #|            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: nil, send: send)
+      #|            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, send: send)
       #|                .navigationDestination(for: Route.self) { route in
       #|                    switch route {
       #|                    case .detail(let id):
@@ -4320,24 +4304,75 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|    }
       #|    #endif
+      #|
+      #|    /// The items in the sidebar, the opened one beside them; with none
+      #|    /// opened, the pane says why, or asks for one.
+      #|    private var split: some View {
+      #|        #if os(macOS)
+      #|        NavigationSplitView { sidebar } detail: { pane }
+      #|        #else
+      #|        NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }
+      #|            .navigationSplitViewStyle(.balanced)
+      #|        #endif
+      #|    }
+      #|
+      #|    private var sidebar: some View {
+      #|        ItemListScreen(
+      #|            list: state.list, draft: state.draft, missing: state.missing, sidebar: true, selected: opened?.id,
+      #|            send: send
+      #|        )
+      #|        .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+      #|    }
+      #|
+      #|    private var pane: some View {
+      #|        Group {
+      #|            if let item = opened {
+      #|                ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+      #|            } else if !state.items.isEmpty {
+      #|                ContentUnavailableView {
+      #|                    Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+      #|                } description: {
+      #|                    Text("Select an item to rename it or mark it done.", bundle: .module)
+      #|                }
+      #|            } else {
+      #|                ListStatus(list: state.list, send: send)
+      #|            }
+      #|        }
+      #|        #if os(macOS)
+      #|        .toolbar {
+      #|            if case .loaded = state.list {
+      #|                ToolbarItem(placement: .navigation) {
+      #|                    ItemComposer(draft: state.draft, missing: state.missing, send: send)
+      #|                }
+      #|            }
+      #|        }
+      #|        #endif
+      #|    }
       #|}
       #|
       #|/// The list: its typed inputs are the list's phase, the draft, which field
-      #|/// lacks its input, and the item opened beside it on the Mac.
+      #|/// lacks its input, whether it is a split view's sidebar (always on the
+      #|/// Mac), and the item opened beside it there.
       #|public struct ItemListScreen: View {
       #|    let list: ListPhase
       #|    let draft: String
       #|    let missing: String?
+      #|    let sidebar: Bool
       #|    let selected: String?
       #|    let send: (AppAction) -> Void
       #|
       #|    public init(
-      #|        list: ListPhase, draft: String, missing: String? = nil, selected: String? = nil,
+      #|        list: ListPhase, draft: String, missing: String? = nil, sidebar: Bool = false, selected: String? = nil,
       #|        send: @escaping (AppAction) -> Void
       #|    ) {
       #|        self.list = list
       #|        self.draft = draft
       #|        self.missing = missing
+      #|        #if os(macOS)
+      #|        self.sidebar = true
+      #|        #else
+      #|        self.sidebar = sidebar
+      #|        #endif
       #|        self.selected = selected
       #|        self.send = send
       #|    }
@@ -4349,34 +4384,51 @@ let template_files : Array[(String, String)] = [
       #|    @ViewBuilder private var content: some View {
       #|        if case .loaded(let items) = list {
       #|            ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
-      #|        } else {
-      #|            #if os(macOS)
+      #|        } else if sidebar {
       #|            // The pane beside says why there are none.
       #|            Color.clear
-      #|            #else
+      #|        } else {
       #|            ListStatus(list: list, send: send)
-      #|            #endif
       #|        }
       #|    }
       #|
-      #|    #if os(macOS)
-      #|    /// The sidebar: the items, each opening beside it. Adding is the
-      #|    /// toolbar's, as every global action is.
       #|    @ViewBuilder private func loaded(_ items: [Item]) -> some View {
+      #|        if sidebar { sidebarList(items) } else { stackList(items) }
+      #|    }
+      #|
+      #|    /// The sidebar: the items, each opening beside it. On the Mac adding
+      #|    /// is the toolbar's, as every global action is; on an iPad the row
+      #|    /// after the items adds one, as on the iPhone.
+      #|    @ViewBuilder private func sidebarList(_ items: [Item]) -> some View {
+      #|        #if os(macOS)
       #|        if items.isEmpty {
       #|            Color.clear
       #|        } else {
-      #|            List(selection: Binding(get: { selected }, set: { id in
-      #|                if let id { open(id) } else if selected != nil { send(.back) }
-      #|            })) {
-      #|                ForEach(items) { item in
-      #|                    // Pressed as a button, as assistive clients and
-      #|                    // recorded flows press it; selected as a row.
-      #|                    Button { open(item.id) } label: { ItemRow(item: item) }
-      #|                        .buttonStyle(.plain)
-      #|                        .tag(item.id)
-      #|                }
-      #|            }
+      #|            List(selection: selection) { rows(items) }
+      #|        }
+      #|        #else
+      #|        List(selection: selection) {
+      #|            Section {
+      #|                rows(items)
+      #|                composer
+      #|            } footer: { lacking }
+      #|        }
+      #|        #endif
+      #|    }
+      #|
+      #|    private var selection: Binding<String?> {
+      #|        Binding(get: { selected }, set: { id in
+      #|            if let id { open(id) } else if selected != nil { send(.back) }
+      #|        })
+      #|    }
+      #|
+      #|    private func rows(_ items: [Item]) -> some View {
+      #|        ForEach(items) { item in
+      #|            // Pressed as a button, as assistive clients and recorded flows
+      #|            // press it; selected as a row.
+      #|            Button { open(item.id) } label: { ItemRow(item: item) }
+      #|                .buttonStyle(.plain)
+      #|                .tag(item.id)
       #|        }
       #|    }
       #|
@@ -4386,10 +4438,11 @@ let template_files : Array[(String, String)] = [
       #|        if selected != nil { send(.back) }
       #|        send(.open(id: id))
       #|    }
-      #|    #else
-      #|    /// The list: the items, then the row that adds one, in one grouped
-      #|    /// list on one background.
-      #|    private func loaded(_ items: [Item]) -> some View {
+      #|
+      #|    /// The stack's list: the items, then the row that adds one, in one
+      #|    /// grouped list on one background. Never on the Mac.
+      #|    @ViewBuilder private func stackList(_ items: [Item]) -> some View {
+      #|        #if !os(macOS)
       #|        List {
       #|            if items.isEmpty {
       #|                Section { ListStatus(list: list, send: send) }
@@ -4399,14 +4452,20 @@ let template_files : Array[(String, String)] = [
       #|                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
       #|                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
       #|                }
-      #|                ItemComposer(draft: draft, missing: missing, send: send)
-      #|            } footer: {
-      #|                if missing == StarterID.draft {
-      #|                    Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
-      #|                }
-      #|            }
+      #|                composer
+      #|            } footer: { lacking }
       #|        }
       #|        .listStyle(.insetGrouped)
+      #|        #endif
+      #|    }
+      #|
+      #|    #if !os(macOS)
+      #|    private var composer: some View { ItemComposer(draft: draft, missing: missing, send: send) }
+      #|
+      #|    @ViewBuilder private var lacking: some View {
+      #|        if missing == StarterID.draft {
+      #|            Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
+      #|        }
       #|    }
       #|    #endif
       #|}
@@ -6018,7 +6077,8 @@ let template_files : Array[(String, String)] = [
       #|
       #|## Layout
       #|
-      #|- iOS and iPadOS: one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
+      #|- iPhone, and an iPad at compact width (Slide Over, a narrow Split View): one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
+      #|- iPad at regular width: a `NavigationSplitView`, both columns shown in either orientation, as on the Mac (AD-164: an iPad is not a big iPhone). The sidebar holds the items and, after them, the row that adds one; the opened item's form fills the pane beside it, with Save in its bar. The list's states fill that pane, as on the Mac.
       #|- macOS: a `NavigationSplitView`. The sidebar holds the items, which are the navigation. The detail pane is plain, with no cards and no grouped form: the opened item's title is its heading, edited in place, at a readable width of at most 560 pt. The toolbar holds the global actions: the new item's field, 240 pt wide and never the window's width, with Add, and Save, the one prominent action (AD-166, AD-168, AD-170, AD-173). Each toolbar command is in the menu bar with its shortcut: Add Item ⌘N, Save ⌘S, and Mark as Done or Not Done ⇧⌘D (AD-174).
       #|- States: loading says what it loads, and a failure says what happened and offers Try Again. Denied asks for access, and an empty list invites the first item (AD-187, AD-193, AD-194). On the Mac each of these fills the content pane, not the sidebar. A long title wraps; many items scroll (AD-190).
       #|- Primary actions stay enabled at rest. A blank Add or Save says beside its field what it lacks (AD-196).
@@ -6038,6 +6098,7 @@ let template_files : Array[(String, String)] = [
       #|- The inline "New item" field and Add button above the list, on a white band, became a row of the grouped list on iOS and the toolbar's on the Mac.
       #|- The detail's title, shown three times, is now said once.
       #|- Add and Save, greyed out until typed into, are enabled at rest and say what they lack.
+      #|- The iPad's stretched iPhone stack became a split view at regular width.
       #|- The Mac's stretched iOS column became a split view with a toolbar and menu commands; its detail became a plain pane, not a grouped form.
       #|- Developer-speak samples ("Review it on the host") became a person's to-dos.
       #|
