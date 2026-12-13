@@ -814,52 +814,29 @@ fn DesignSystem::reaches(
 
 ///|
 /// The advice for a pair whose text is a system color and falls short of
-/// `need`: the text color closest to it that reaches `need` on `bg`, and,
-/// where it reaches 3:1, that it holds only for large text. `None` when the
-/// text is no system color, or none reaches it.
+/// `need`: the least prominent text color that reaches `need` on `bg`, and
+/// which of the token's own reach 3:1, for large text alone. `None` when
+/// the text is no system color, or none reaches it.
 fn DesignSystem::system_fix(
   self : DesignSystem,
   fg : ColorToken,
   bg : ColorToken,
   need : Double,
 ) -> String? {
-  let named : Array[String] = []
-  for appearance in ["light", "dark"] {
-    if fg.value(appearance) is Some(System(c)) && !named.contains(c.name) {
-      named.push(c.name)
-    }
+  let reaches = (name : String, need : Double) => {
+    ColorValue::parse(name) is Some(value) && self.reaches(value, bg, need)
   }
-  guard named.length() > 0 else { return None }
-  // From the least prominent the token names, up to `label`.
-  let mut from = text_colors.length() - 1
-  if named.iter().all(n => text_colors.contains(n)) {
-    from = 0
-    for i, n in text_colors {
-      if named.contains(n) {
-        from = i
-      }
-    }
+  let named = ["light", "dark"].filter_map(a => {
+    guard fg.value(a) is Some(System(c)) else { None }
+    Some(c.name)
+  })
+  guard named.length() > 0 &&
+    text_colors.iter().filter(c => reaches(c, need)).last() is Some(color) else {
+    return None
   }
-  let mut passing = None
-  for i = from; i >= 0 && passing is None; i = i - 1 {
-    if ColorValue::parse(text_colors[i]) is Some(value) &&
-      self.reaches(value, bg, need) {
-      passing = Some(text_colors[i])
-    }
-  }
-  guard passing is Some(color) else { return None }
   let large = minimum_contrast(true)
-  let only_large = if need > large {
-    named
-    .iter()
-    .filter(n => {
-      ColorValue::parse(n) is Some(value) && self.reaches(value, bg, large)
-    })
-    .map(n => {
-      "; `\{n}` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`"
-    })
-    .collect()
-    .join("")
+  let only_large = if need > large && reaches(named[0], large) {
+    "; `\{named[0]}` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`"
   } else {
     ""
   }
