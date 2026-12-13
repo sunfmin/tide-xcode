@@ -5,11 +5,10 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "tide-xcode/input",
+  "tide-xcode/protocol",
 }
 
 // Values
-pub fn canonical(@json.Json) -> @json.Json
-
 pub let command_names : Array[String]
 
 pub fn[T : @json.FromJson + @json.ToJson] read(String, String) -> T raise @input.InputError
@@ -108,7 +107,7 @@ pub(all) struct Control {
   label : String
   value : String?
   traits : Array[String]
-  rect : Rect
+  rect : @protocol.Rect
 }
 pub fn Control::has(Self, String) -> Bool
 pub fn Control::text(Self) -> String
@@ -202,14 +201,6 @@ pub(all) struct Presentation {
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
-pub(all) struct Rect {
-  x : Int32
-  y : Int32
-  width : Int32
-  height : Int32
-}
-
-#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Refused {
   path : String
   reason : String
@@ -256,7 +247,7 @@ pub(all) struct Reply {
   catalogs : Array[Catalog]?
   revision : String?
   controls : Array[Control]?
-  bounds : Rect?
+  bounds : @protocol.Rect?
   text_size : String?
   approximations : Array[String]?
   changed : Array[String]?

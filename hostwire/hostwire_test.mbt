@@ -14,8 +14,8 @@ async fn fixtures() -> String {
 }
 
 ///|
-/// The fixture `name` read as `T` and written back: fails unless that is
-/// the fixture, every field of it.
+/// The fixture `name` read as `T`: `hostwire.read` refuses it unless `T`
+/// writes it back, every field of it.
 async fn[T : @json.FromJson + ToJson] round_trip(name : String) -> T {
   let path = "\{fixtures()}/\{name}"
   guard @fs.exists(path) else {
@@ -23,16 +23,7 @@ async fn[T : @json.FromJson + ToJson] round_trip(name : String) -> T {
       "\{path} is missing: runtime/Tests/TideHostTests/WireFixtureTests.swift writes it",
     )
   }
-  let text = @fs.read_text(path)
-  let value : T = @hostwire.read(text, name)
-  let back = ToJson::to_json(value)
-  let want = @hostwire.canonical(@json.parse(text))
-  if @hostwire.canonical(back) != want {
-    fail(
-      "\{name} does not round-trip: hostwire writes \{@hostwire.canonical(back).stringify()}, the host \{want.stringify()}",
-    )
-  }
-  value
+  @hostwire.read(@fs.read_text(path), name)
 }
 
 ///|

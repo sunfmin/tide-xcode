@@ -6,6 +6,7 @@
 // fixtures of fixtures/wire/ hold it to Wire.swift instead.
 import {
   "tide-xcode/input",
+  "tide-xcode/protocol",
   "moonbitlang/core/json",
 }
 

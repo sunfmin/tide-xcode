@@ -487,21 +487,29 @@ fn locator(body : Json) -> (String, String) raise @webdriver.WireError {
 fn shot(
   answer : Result[@hostwire.Reply, @hostwire.HostFault],
 ) -> String raise @webdriver.WireError {
-  match answer {
-    Ok({ png: Some(png), .. }) => png
-    Ok(reply) =>
-      raise @webdriver.WireError(
-        UnknownError,
-        "the host drew no frame: \{ToJson::to_json(reply).stringify()}",
-        None,
-      )
-    Err(fault) =>
-      raise @webdriver.WireError(
-        UnknownError,
-        "the host drew no frame: \{fault.error}",
-        None,
-      )
+  let why = match answer {
+    Ok({ png: Some(png), .. }) => return png
+    Ok(reply) => ToJson::to_json(reply).stringify()
+    Err(fault) => fault.error
   }
+  raise @webdriver.WireError(
+    UnknownError,
+    "the host drew no frame: \{why}",
+    None,
+  )
+}
+
+///|
+/// Opens a session's scene on `scenario` from its start, in the variant the
+/// host knows as `variant_id`.
+fn open(scenario : String, variant_id : String) -> @hostwire.Command {
+  Open(
+    scenario~,
+    finished=None,
+    variant=Some(variant_id),
+    restore=None,
+    store=None,
+  )
 }
 
 ///|
@@ -568,18 +576,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
   }
   let (variant_id, variant) = catalog.variants[0]
   let id = random_id()
-  let opened = self
-    .host()
-    .ask(
-      Open(
-        scenario~,
-        finished=None,
-        variant=Some(variant_id),
-        restore=None,
-        store=None,
-      ),
-      session=id,
-    )
+  let opened = self.host().ask(open(scenario, variant_id), session=id)
   if opened is Err(fault) {
     raise @webdriver.WireError(SessionNotCreated, fault.error, None)
   }
@@ -677,8 +674,8 @@ fn take(scene : Scene, reply : @hostwire.Reply) -> Unit {
   if reply.controls is Some(controls) {
     scene.controls = controls.filter(c => !c.has("offscreen"))
   }
-  if reply.bounds is Some(b) {
-    scene.bounds = { x: b.x, y: b.y, width: b.width, height: b.height, }
+  if reply.bounds is Some(bounds) {
+    scene.bounds = bounds
   }
   if reply.text_size is Some(size) {
     scene.text_category = size
@@ -891,18 +888,7 @@ async fn Provider::select(
     answered(ask(Focus(target=None))) |> ignore
   } else {
     answered(ask(Close)) |> ignore
-    answered(
-      ask(
-        Open(
-          scenario~,
-          finished=None,
-          variant=Some(variant_id),
-          restore=None,
-          store=None,
-        ),
-      ),
-    )
-    |> ignore
+    answered(ask(open(scenario, variant_id))) |> ignore
     scene.prototype = catalog.prototype
   }
   scene.scenario = scenario

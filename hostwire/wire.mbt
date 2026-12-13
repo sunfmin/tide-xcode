@@ -207,16 +207,6 @@ pub(all) struct ReloadReport {
 }
 
 ///|
-/// A rectangle in scene points (`Rect`).
-#derive(Eq, Debug, ToJson, FromJson)
-pub(all) struct Rect {
-  x : Int32
-  y : Int32
-  width : Int32
-  height : Int32
-}
-
-///|
 /// One control of a session's frame, as its views draw it (`Control`).
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Control {
@@ -227,7 +217,8 @@ pub(all) struct Control {
   /// Of `button`, `textField`, `secure`, `disabled`, `selected`,
   /// `focused`, `row`, `offscreen`.
   traits : Array[String]
-  rect : Rect
+  /// In scene points (`Rect`), as the profile writes one.
+  rect : @protocol.Rect
 }
 
 ///|
@@ -290,7 +281,7 @@ pub(all) struct Reply {
   catalogs : Array[Catalog]?
   revision : String?
   controls : Array[Control]?
-  bounds : Rect?
+  bounds : @protocol.Rect?
   text_size : String?
   approximations : Array[String]?
   changed : Array[String]?
@@ -465,7 +456,7 @@ pub fn reply(line : String) -> Reply? {
 ///|
 /// `json` with each object's keys sorted and each number by its value
 /// alone: how two encodings of one value compare.
-pub fn canonical(json : Json) -> Json {
+fn canonical(json : Json) -> Json {
   match json {
     Object(o) => {
       let keys = o.keys().collect()

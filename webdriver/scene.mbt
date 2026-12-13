@@ -195,14 +195,13 @@ pub fn to_wire(
   control : @hostwire.Control,
   element : String,
 ) -> @protocol.Control {
-  let r = control.rect
   {
     element,
     semantic_id: control.id,
     role: control.role,
     label: control.label,
     traits: control.traits,
-    rect: { x: r.x, y: r.y, width: r.width, height: r.height, },
+    rect: control.rect,
     value: if control.has("secure") {
       None
     } else {
