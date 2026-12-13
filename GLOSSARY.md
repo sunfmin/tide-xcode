@@ -31,4 +31,5 @@
 - The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives the host over stdio.
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
+- A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.

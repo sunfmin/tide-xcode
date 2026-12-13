@@ -1,4 +1,4 @@
-# 0012 · A core flow opens on the owner's signed verdicts, judged by tide-xcode
+# 0013 · A core flow opens on the owner's signed verdicts, judged by tide-xcode
 
 Accepted 2026-12-13. Claude for Felix, under ADR 0005 and his brief of that day: “Verify owner provenance and exact visual and flow scope against Moonlight before wiring any affected core business dependencies. Keep unrelated approved paths available.” and “Do not allow a human decision from automation.”
 

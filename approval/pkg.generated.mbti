@@ -10,8 +10,6 @@ import {
 // Values
 pub fn decide(FixedArray[@project.Flow], Facts) -> Array[Decision]
 
-pub fn fingerprint(Bytes) -> String
-
 pub fn owner_key(String) -> Result[Bytes, String]
 
 pub fn recorded(@json.Json, Bytes?) -> Result[Recorded, String]
@@ -19,6 +17,8 @@ pub fn recorded(@json.Json, Bytes?) -> Result[Recorded, String]
 pub fn revision(Bytes, Array[(String, Bytes)]) -> String
 
 pub fn script_path(@json.Json) -> String
+
+pub fn sha256(Bytes) -> Bytes
 
 pub fn sha256_hex(Bytes) -> String
 
