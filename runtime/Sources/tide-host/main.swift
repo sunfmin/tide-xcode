@@ -8,18 +8,21 @@ import TideScene
 let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+           [--platform <macOS|iOS>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
-      captures  writes every scenario's finished frame in every variant to
-                --out (default ./captures), with manifest.json binding each
-                to its evidence
+      captures  writes every scenario's finished frame in every Mac variant
+                to --out (default ./captures), with manifest.json binding
+                each to its evidence and naming in `uncovered` each variant
+                only an iOS host draws, none drawn here
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
                 prototype does not declare is named in `unknown`, and
-                nothing is drawn
+                nothing is drawn; a shot of an iPhone or iPad variant is
+                named in `uncovered` with why, and not drawn
       replay    replays every scenario and prints what each means: its
                 expectations and failures, the screens and run it reaches,
                 the elements shown; to the file --out when given
@@ -27,9 +30,19 @@ let usage = """
                 visible frame on a copy of the package, and prints the
                 report with its verdict; to the file --out when given
 
+    This host renders macOS alone (ADR 0002): an iPhone or iPad variant is
+    refused wherever it is asked for, with the remedy.
+
     The package defaults to the reference prototype, Examples/Tasks, and
     its product to TasksScenes. --define builds the library with that
     compilation condition, --scratch-path into that directory.
+
+    --platform iOS serves and measures on the iOS host: the library and the
+    iOS host's app built for iOS, signed for development with the
+    credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
+    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
+    on this Mac with Apple silicon. Without them it stops with the fix; the
+    macOS host never stands in for iOS.
     """
 
 struct Options {
@@ -42,6 +55,7 @@ struct Options {
     var samples = 20
     var plan: URL?
     var arguments: [String] = []
+    var platform = HostPlatform.macOS
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -56,6 +70,9 @@ struct Options {
             case "--plan": plan = URL(fileURLWithPath: value)
             case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
             case "--scratch-path": self.arguments += ["--scratch-path", value]
+            case "--platform":
+                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
+                platform = found
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
@@ -98,23 +115,16 @@ func main() {
     do {
         switch options.command {
         case "serve":
-            let host = try loaded()
-            host.watch { report in emit(HostReply(reload: report), pretty: false) }
-            emit(HostReply(catalog: host.module.catalog), pretty: false)
-            Thread.detachNewThread {
-                while let line = readLine() {
-                    DispatchQueue.main.sync {
-                        MainActor.assumeIsolated {
-                            guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
-                                let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
-                                return emit(HostReply(error: "not a command: \(line); commands are \(names)"), pretty: false)
-                            }
-                            emit(host.handle(command), pretty: false)
-                        }
-                    }
-                }
-                exit(0)
+            let host: any Hosting
+            switch options.platform {
+            case .macOS: host = try loaded()
+            case .iOS:
+                // The app ends with its input, which ends with this process.
+                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch)
             }
+            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
+            CommandLoop.emit(HostReply(catalog: host.catalog))
+            CommandLoop.start { host.handle($0) }
             RunLoop.main.run()
         case "export":
             emit(try loaded().module.catalog)
@@ -128,7 +138,7 @@ func main() {
         case "replay":
             emit(try Replay.run(try loaded()), to: options.out)
         case "measure":
-            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run(), to: options.out)
+            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), to: options.out)
         default:
             fail(usage)
         }

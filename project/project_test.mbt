@@ -428,7 +428,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
 
 ///|
 test "a screenshot missing, of a size App Store Connect does not take, or with alpha blocks; none taken yet is pending" {
-  let m = { ..manifest(), platforms: [IOS], locales: ["en"], }
+  let m = { ..manifest(), platforms: [MacOS], locales: ["en"], }
   let text : Json = {
     "name": "Todo",
     "description": "A list.",
@@ -441,7 +441,10 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
   }
   let shots = @project.read_listing(m, listing).1
   assert_eq(shots.length(), 2)
-  let gaps = (drawn : Map[String, (Int32, Int32, Bool)]) => {
+  let gaps = (
+    shots : Array[@project.Shot],
+    drawn : Map[String, (Int32, Int32, Bool)],
+  ) => {
     @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
       (g.key, g.weight)
     })
@@ -450,29 +453,57 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
   let second = shots[1].path
   assert_eq(
     gaps(
+      shots,
       Map::from_array([
-        (first, (1179, 2556, false)),
-        (second, (1206, 2622, false)),
+        (first, (2880, 1800, false)),
+        (second, (1440, 900, false)),
       ]),
     ),
     [],
   )
   assert_eq(
     gaps(
+      shots,
       Map::from_array([
-        (first, (1179, 2556, false)),
+        (first, (2880, 1800, false)),
         (second, (786, 1704, false)),
       ]),
     ),
-    [("store.screenshots.main.en.iphone-6.3.detail", Blocking)],
+    [("store.screenshots.main.en.mac.detail", Blocking)],
   )
-  assert_eq(gaps(Map::from_array([(second, (1179, 2556, true))])), [
-    ("store.screenshots.main.en.iphone-6.3.complete-item", Blocking),
-    ("store.screenshots.main.en.iphone-6.3.detail", Blocking),
+  assert_eq(gaps(shots, Map::from_array([(second, (2880, 1800, true))])), [
+    ("store.screenshots.main.en.mac.complete-item", Blocking),
+    ("store.screenshots.main.en.mac.detail", Blocking),
   ])
   assert_eq(@project.screenshot_gaps(shots, None).map(g => (g.key, g.weight)), [
     ("store.screenshots", Pending),
   ])
+  // An iPhone screenshot: no host here draws it, so it blocks whatever
+  // file of App Store Connect's size an AppKit run left at its path.
+  let phone = @project.read_listing({ ..m, platforms: [IOS], }, listing).1
+  assert_eq(
+    gaps(
+      phone,
+      Map::from_array([
+        (phone[0].path, (1179, 2556, false)),
+        (phone[1].path, (1179, 2556, false)),
+      ]),
+    ),
+    [
+      ("store.screenshots.main.en.iphone-6.3.complete-item", Blocking),
+      ("store.screenshots.main.en.iphone-6.3.detail", Blocking),
+    ],
+  )
+  let none = @project.screenshot_gaps(phone, None)
+  assert_eq(none.map(g => g.key), [
+    "store.screenshots.main.en.iphone-6.3.complete-item", "store.screenshots.main.en.iphone-6.3.detail",
+    "store.screenshots",
+  ])
+  assert_true(
+    none[0].message.contains(
+      "has no host to draw it: iOS screens are rendered only by an iOS host",
+    ),
+  )
 }
 
 ///|

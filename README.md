@@ -24,10 +24,12 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Replay and the budget on the generated app](docs/adr/0012-replay-and-budget.md)
 - [Capability modules](docs/adr/0013-capability-modules.md)
 - [The integration boundary](docs/adr/0014-integration-boundary.md)
+- [Recordable starter flows](docs/adr/0015-recordable-starter.md)
+- [The target platform picks the host](docs/adr/0016-target-host.md)
 
 ## Native host
 
-The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics. A generated project carries the same host; `tide-xcode measure` and `upgrade --replay` run it. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.
+The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator, in its Mac variants alone. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics. A generated project carries the same host; `tide-xcode measure` and `upgrade --replay` run it. `captures` writes every scenario in every Mac variant with a manifest. `serve` takes session commands on stdin.
 
 ## App template
 

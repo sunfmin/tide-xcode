@@ -47,7 +47,7 @@ async fn redeclare(dir : String, key : String, value : Json) -> Unit {
 }
 
 ///|
-async test "new writes a project that inspects current, with its core flow closed, and a rerun writes nothing" {
+async test "new writes a project that inspects current, with its core flows closed, and a rerun writes nothing" {
   let exe = binary()
   let dir = todo(exe, scratch())
   let (code, out) = tide(exe, ["inspect", dir])
@@ -56,10 +56,13 @@ async test "new writes a project that inspects current, with its core flow close
   assert_true(actions(out).values().all(a => a == "unchanged"))
   assert_true(actions(out).contains("Sources/TodoApp/Scenarios.swift"))
   assert_true(actions(out).contains("project.yml"))
-  guard field(out, "core_flows") is Array([flow]) else {
-    fail("not one core flow: \{out.stringify()}")
+  guard field(out, "core_flows") is Array(flows) else {
+    fail("no core flows: \{out.stringify()}")
   }
-  assert_eq(field(flow, "integration"), "closed")
+  assert_eq(flows.map(f => field(f, "id")), [
+    "create-item", "edit-item", "complete-item",
+  ])
+  assert_true(flows.iter().all(f => field(f, "integration") == "closed"))
   guard field(out, "checks") is Array(checks) else { fail("no checks") }
   assert_true(
     checks.iter().all(c => !c.stringify().contains("simulator")),
@@ -366,8 +369,12 @@ async test "readiness answers each target's signing and every gap: blocked until
   assert_eq(field(signing[0], "bundle_id"), "com.example.todo")
   let blocking = (out : Json) => {
     guard field(out, "gaps") is Array(gaps) else { return [] }
+    // The iPhone and iPad screenshots no host here draws block apart.
     gaps
-    .filter(g => field(g, "weight") == "blocking")
+    .filter(g => {
+      field(g, "weight") == "blocking" &&
+      !(field(g, "key") is String(k) && k.has_prefix("store.screenshots."))
+    })
     .map(g => field(g, "key").stringify())
   }
   assert_eq(blocking(out), [
@@ -400,9 +407,19 @@ async test "readiness answers each target's signing and every gap: blocked until
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["release", "readiness", dir])
-  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
+  assert_eq(blocking(out), [])
   assert_true(out.stringify().contains("\"device.launch\""))
   assert_true(out.stringify().contains("\"store.screenshots\""))
+  // What still blocks is each iPhone and iPad screenshot, until an iOS host
+  // draws it (ADR 0016).
+  assert_eq((code, field(out, "status")), (20, "blocked"), msg=out.stringify())
+  guard field(out, "gaps") is Array(gaps) else { fail("no gaps") }
+  let undrawn = gaps.filter(g => {
+    field(g, "weight") == "blocking" &&
+    field(g, "key") is String(k) &&
+    (k.contains(".iphone-6.3.") || k.contains(".ipad-13."))
+  })
+  assert_eq(undrawn.length(), 2 * 2 * 3)
 }
 
 ///|
@@ -426,12 +443,21 @@ async test "rehearse archives unsigned and names what it would upload, uploading
     fail("not one upload: \{out.stringify()}")
   }
   assert_eq(field(sent, "sends"), "Mac.pkg")
-  // And the screenshots it would send beside it: the Mac display, in English.
-  guard field(out, "screenshots") is Array([shot]) else {
-    fail("not one screenshot: \{out.stringify()}")
+  // And the screenshots it would send beside it: one of each core flow's
+  // scenario, as the listing starts, on the Mac display, in English.
+  guard field(out, "screenshots") is Array(shots) else {
+    fail("no screenshots: \{out.stringify()}")
   }
-  assert_eq(field(shot, "display"), "mac")
-  assert_eq(field(shot, "store_locale"), "en-US")
+  assert_eq(shots.map(s => field(s, "scenario")), [
+    "add-item", "edit-item", "complete-item",
+  ])
+  assert_true(
+    shots
+    .iter()
+    .all(s => {
+      field(s, "display") == "mac" && field(s, "store_locale") == "en-US"
+    }),
+  )
   assert_eq(field(sent, "bundle_id"), "com.example.mac")
   assert_eq((field(sent, "app_version"), field(sent, "build")), ("1.2.0", "2"))
   guard field(sent, "archive") is String(archive) else { fail("no archive") }
@@ -564,7 +590,7 @@ fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
 }
 
 ///|
-async test "release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused" {
+async test "release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused" {
   let exe = binary()
   let dir = "\{scratch()}/Todo"
   let (code, _) = tide(exe, [
@@ -575,10 +601,18 @@ async test "release screenshots draws each named scenario in each locale on each
   fill_in(dir)
   let (code, _) = tide(exe, ["upgrade", dir])
   assert_eq(code, 0)
+  // No host here draws the iPhone and iPad displays: each blocks, before
+  // any screenshot is taken and after.
+  let undrawn = (out : Json) => {
+    gaps_of(out, "store.screenshots.").filter(g => !g.0.contains(".mac."))
+  }
   let (_, out) = tide(exe, ["release", "readiness", dir])
-  assert_eq(gaps_of(out, "store.screenshots"), [
-    ("store.screenshots", "pending"),
-  ])
+  assert_eq(
+    gaps_of(out, "store.screenshots").filter(g => g.0 == "store.screenshots"),
+    [("store.screenshots", "pending")],
+  )
+  assert_eq(undrawn(out).length(), 1 * 2 * 3 * 2)
+  assert_true(undrawn(out).all(g => g.1 == "blocking"))
   // A scenario the project does not declare: refused, naming it; nothing
   // is drawn.
   name_screenshots(dir, ["complete-item", "no-such-scenario"])
@@ -590,61 +624,70 @@ async test "release screenshots draws each named scenario in each locale on each
   assert_false(@fs.exists("\{dir}/store/screenshots"))
   name_screenshots(dir, ["complete-item", "detail"])
   let (code, out) = tide(exe, ["release", "screenshots", dir])
-  assert_eq((code, field(out, "status")), (0, "drawn"), msg=out.stringify())
+  assert_eq(field(out, "status"), "blocked", msg=out.stringify())
+  assert_eq(code, 20, msg=out.stringify())
   guard field(out, "screenshots") is Array(shots) else { fail("no shots") }
-  // 2 scenarios, 2 locales, 3 displays.
-  assert_eq(shots.length(), 12)
-  let sizes = {
-    "iphone-6.3": (1179, 2556),
-    "ipad-13": (2064, 2752),
-    "mac": (2880, 1800),
-  }
+  // 2 scenarios, 2 locales, the Mac display alone.
+  assert_eq(shots.length(), 4)
   for s in shots {
     guard field(s, "display") is String(display) &&
       field(s, "path") is String(path) &&
       field(s, "sha256") is String(digest) &&
-      field(s, "approximations") is Array(approximations) else {
-      fail("a screenshot without its display, path or approximations")
+      field(s, "host") is String(host) else {
+      fail("a screenshot without its display, path or host")
     }
+    assert_eq((display, host), ("mac", "macOS"))
     let png = @project.png_size(@fs.read_binary("\{dir}/\{path}"))
-    guard sizes.get(display) is Some((w, h)) else { fail(display) }
-    assert_eq(png, Some((w, h, false)), msg=path)
-    assert_eq(
-      (field(s, "width"), field(s, "height")),
-      (Json::number(w.to_double()), Json::number(h.to_double())),
-    )
-    assert_true(
-      approximations.length() >= 2,
-      msg="\{path}: \{approximations.length()}",
-    )
+    assert_eq(png, Some((2880, 1800, false)), msg=path)
     assert_eq(digest.length(), 64)
   }
+  assert_false(@fs.exists("\{dir}/store/screenshots/main/en/iphone-6.3"))
+  assert_false(@fs.exists("\{dir}/store/screenshots/main/en/ipad-13"))
   // Each locale draws its own words: no two images alike but by chance.
-  assert_true(
-    @fs.read_text("\{dir}/store/screenshots/manifest.json").contains(
-      "\"store_locale\": \"zh-Hans\"",
-    ),
-  )
-  let en = "\{dir}/store/screenshots/main/en/iphone-6.3/01-complete-item.png"
-  let zh = "\{dir}/store/screenshots/main/zh-Hans/iphone-6.3/01-complete-item.png"
+  let en = "\{dir}/store/screenshots/main/en/mac/01-complete-item.png"
+  let zh = "\{dir}/store/screenshots/main/zh-Hans/mac/01-complete-item.png"
   assert_true(@fs.read_binary(en) != @fs.read_binary(zh))
   let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(code, 20)
   assert_eq(
-    (code, gaps_of(out, "store.screenshots")),
-    (0, []),
-    msg=out.stringify(),
+    gaps_of(out, "store.screenshots").filter(g => g.0.contains(".mac.")),
+    [],
+  )
+  // An AppKit image of App Store Connect's iPhone size at an iPhone path
+  // fills nothing: the gap stays.
+  @fs.mkdir(
+    "\{dir}/store/screenshots/main/en/iphone-6.3",
+    recursive=true,
+    allow_existing=true,
+  )
+  @fs.write_binary(
+    "\{dir}/store/screenshots/main/en/iphone-6.3/01-complete-item.png",
+    @fs.read_binary(en),
+    create_mode=CreateOrTruncate,
+  )
+  let (_, out) = tide(exe, ["release", "readiness", dir])
+  assert_true(
+    undrawn(out).contains(
+      ("store.screenshots.main.en.iphone-6.3.complete-item", "blocking"),
+    ),
   )
   // A screenshot of a size App Store Connect does not take, and a missing
   // one, block.
-  let mac = "\{dir}/store/screenshots/main/en/mac/01-complete-item.png"
-  @fs.write_binary(mac, @fs.read_binary(en), create_mode=CreateOrTruncate)
+  @fs.write_binary(
+    en,
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x01\x00\x00\x00\x01\x00\x08\x02",
+    create_mode=CreateOrTruncate,
+  )
   @fs.remove(zh)
   let (code, out) = tide(exe, ["release", "readiness", dir])
   assert_eq(code, 20)
-  assert_eq(gaps_of(out, "store.screenshots"), [
-    ("store.screenshots.main.en.mac.complete-item", "blocking"),
-    ("store.screenshots.main.zh-Hans.iphone-6.3.complete-item", "blocking"),
-  ])
+  assert_eq(
+    gaps_of(out, "store.screenshots").filter(g => g.0.contains(".mac.")),
+    [
+      ("store.screenshots.main.en.mac.complete-item", "blocking"),
+      ("store.screenshots.main.zh-Hans.mac.complete-item", "blocking"),
+    ],
+  )
 }
 
 ///|
@@ -653,7 +696,7 @@ async test "release screenshots names a scenario whose expectations fail once, h
   let dir = "\{scratch()}/Todo"
   let (code, _) = tide(exe, [
     "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--platforms",
-    "ios",
+    "macos",
   ])
   assert_eq(code, 0)
   redeclare(dir, "editions", ["main", "cn"])
@@ -694,7 +737,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
   let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
   assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
   assert_eq(field(field(out, "replay"), "changed"), [])
-  assert_eq(field(field(out, "replay"), "scenarios"), 9)
+  assert_eq(field(field(out, "replay"), "scenarios"), 10)
   // An older template added another item in `add-item`: this build's
   // template changes what that scenario reaches.
   let path = "Sources/MacApp/Scenarios.swift"

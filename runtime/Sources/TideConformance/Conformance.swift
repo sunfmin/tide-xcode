@@ -38,8 +38,8 @@ public enum Conformance: Prototype {
     /// The profile's two variants: English in light, Simplified Chinese in
     /// dark, both 390 by 844 points.
     public static let variants = [
-        Variant("en", platform: "iPhone", width: 390, height: 844, locale: "en"),
-        Variant("zh-Hans", platform: "iPhone", width: 390, height: 844, dark: true, locale: "zh-Hans"),
+        Variant("en", platform: "Mac", width: 390, height: 844, locale: "en"),
+        Variant("zh-Hans", platform: "Mac", width: 390, height: 844, dark: true, locale: "zh-Hans"),
     ]
 
     public static func screen(of state: State) -> String { "conformance" }

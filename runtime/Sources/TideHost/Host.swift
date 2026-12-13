@@ -1,161 +1,26 @@
-import AppKit
 import CryptoKit
 import Foundation
 import TideConformance
 import TideScene
+#if os(macOS)
+import AppKit
+#endif
 
-/// What a client asks the host: one JSON object per line on `tide-host
-/// serve`'s stdin, `{"command": "open", "session": "a", "scenario": "…"}`.
-public struct HostCommand: Codable, Equatable {
-    public enum Name: String, Codable, CaseIterable {
-        /// Opens `session` on `scenario` (its start), in `variant`.
-        case open
-        /// Switches `session` to `scenario`: another state, or another
-        /// screen. `finished` takes its steps first.
-        case scenario
-        /// Sends `action`, a typed action as JSON, to `session`.
-        case send
-        /// Moves `session`'s clock on by `milliseconds`.
-        case advance
-        /// Focuses the field `target` (none: nothing).
-        case focus
-        /// Scrolls to the item `target` (none: the top).
-        case scroll
-        /// Shows `session` in `variant`.
-        case variant
-        /// Writes `session`'s frame to `path` as a PNG.
-        case capture
-        /// Answers `session` as it is.
-        case inspect
-        /// Rebuilds and reloads the library, carrying each session's run
-        /// over where the new state reads it.
-        case reload
-        /// Closes `session` and its window.
-        case close
-        /// Answers the catalog: scenarios and variants.
-        case catalog
-        /// Answers `session`'s controls as its views draw them.
-        case controls
-        /// Presses the `index`th control carrying the semantic ID `target`:
-        /// its view's own action runs. A field takes focus.
-        case press
-        /// Types `text` into the field `target` (`index`), after what it
-        /// holds.
-        case type
-        /// Empties the field `target` (`index`).
-        case clear
-        /// Scrolls what is under the scene point `x, y` by `dx, dy`.
-        case wheel
-        /// Answers `session`'s frame as a PNG, in the reply, with the
-        /// session it shows: of the control `target` (`index`), when given.
-        case shot
-    }
-
-    /// Echoed in the reply, so a client tells it from the lines the host
-    /// writes unasked (a reload on a saved source).
-    public var id: Int?
-    public var command: Name
-    public var session: String?
-    public var scenario: String?
-    public var finished: Bool?
-    public var variant: String?
-    public var action: JSONValue?
-    public var milliseconds: Int?
-    public var target: String?
-    public var path: String?
-    public var index: Int?
-    public var text: String?
-    public var x: Double?
-    public var y: Double?
-    public var dx: Double?
-    public var dy: Double?
-
-    public init(
-        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
-        variant: String? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
-        target: String? = nil, path: String? = nil, index: Int? = nil, text: String? = nil
-    ) {
-        self.command = command
-        self.session = session
-        self.scenario = scenario
-        self.finished = finished
-        self.variant = variant
-        self.action = action
-        self.milliseconds = milliseconds
-        self.target = target
-        self.path = path
-        self.index = index
-        self.text = text
-    }
-}
-
-/// The host's answer to one command, and how long it took to the frame.
-public struct HostReply: Codable, Equatable {
-    /// The command's `id`.
-    public var id: Int?
-    public var error: String?
-    /// Why an input was refused, when it was.
-    public var refusal: InputRefusal?
-    public var session: SessionSummary?
-    public var capture: Capture?
-    public var reload: ReloadReport?
-    public var catalog: Catalog?
-    /// Every prototype the host shows: the one it loaded, then those linked
-    /// in (the Moonlight conformance scene).
-    public var catalogs: [Catalog]?
-    /// `catalog`'s answer: the digest of the sources the loaded library was
-    /// built from, as a reload reports it.
-    public var revision: String?
-    /// The session's controls after the command.
-    public var controls: [Control]?
-    /// The semantic IDs whose label, value or traits the input changed, or
-    /// that it showed or hid: its observable outcome.
-    public var changed: [String]?
-    /// The actions the views sent and the run took, encoded from the
-    /// prototype's typed actions.
-    public var actions: [JSONValue]?
-    /// `shot`'s PNG, base64.
-    public var png: String?
-    /// Milliseconds from reading the command to the frame drawn or the file
-    /// written.
-    public var ms: Double = 0
-
-    public init(error: String? = nil, session: SessionSummary? = nil, capture: Capture? = nil, reload: ReloadReport? = nil, catalog: Catalog? = nil) {
-        self.error = error
-        self.session = session
-        self.capture = capture
-        self.reload = reload
-        self.catalog = catalog
-    }
-}
-
-/// What a reload did: the build, the load, and each session kept or reset.
-public struct ReloadReport: Codable, Equatable {
-    public var revision: String
-    public var buildSeconds: Double
-    public var loadMs: Double
-    public var sessions: [Outcome]
-    public var error: String?
-
-    public struct Outcome: Codable, Equatable {
-        public var session: String
-        /// True when the run carried over as it was.
-        public var kept: Bool
-        /// Why the run was reset to its scenario's start, when it was.
-        public var reset: String?
-    }
-}
-
-/// The macOS host: one loaded prototype, any number of sessions on it.
+/// A host: one loaded prototype, any number of sessions on it. The commands
+/// are answered alike on every platform; a `Session` draws in the
+/// platform's own toolkit, AppKit on the macOS host and UIKit in the iOS
+/// host's app (docs/adr/0007-native-host.md). Each session is in a variant
+/// of the platform this host draws (ADR 0016).
 @MainActor
 public final class SceneHost {
-    public let builder: Builder
     public private(set) var module: LoadedModule
     /// The prototypes linked into the host, shown beside `module`.
     public let linked: [LoadedModule]
     /// The digest of the sources the loaded library was built from.
     public private(set) var revision: String
     var sessions: [String: Session] = [:]
+    #if os(macOS)
+    public let builder: Builder
     private let scratch: URL
     private var loads = 0
     private var watcher: SourceWatcher?
@@ -172,11 +37,26 @@ public final class SceneHost {
         let revision = try SceneHost.digest(builder.package)
         let (library, _) = try builder.build()
         module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
-        linked = [try LoadedModule(
+        linked = [try SceneHost.conformance()]
+        self.revision = revision
+    }
+    #else
+    /// The host of `module`, the library signed into the iOS host's app,
+    /// built from the sources whose digest is `revision`. It reloads by
+    /// being relaunched (`IOSHost`).
+    public init(_ module: LoadedModule, revision: String) throws {
+        self.module = module
+        linked = [try SceneHost.conformance()]
+        self.revision = revision
+    }
+    #endif
+
+    /// The Moonlight conformance scene, linked into every host.
+    private static func conformance() throws -> LoadedModule {
+        try LoadedModule(
             describe: ConformanceLibrary.describe, call: ConformanceLibrary.call,
             render: ConformanceLibrary.render, free: ConformanceLibrary.free, from: "the conformance scene"
-        )]
-        self.revision = revision
+        )
     }
 
     /// Every prototype shown: the loaded one first.
@@ -201,6 +81,7 @@ public final class SceneHost {
         return reply
     }
 
+    #if os(macOS)
     /// `scenario`'s finished frame in `variant`, which the catalog need not
     /// declare, written to `path` at `scale`: in a session of its own,
     /// closed after. A `store` one is a screenshot as App Store Connect takes
@@ -211,18 +92,27 @@ public final class SceneHost {
         let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario, variant: variant, reply: try module.ask(ModuleRequest(.finish, scenario: scenario)), whole: store)
         defer { session.close() }
         try session.draw(module)
-        return try session.capture(to: path, revision: revision, scale: scale, opaque: store)
+        let (capture, png) = try session.capture(as: path, revision: revision, scale: scale, opaque: store)
+        try Session.write(png, to: path)
+        return capture
     }
+
+    #endif
 
     private func answer(_ command: HostCommand) throws -> HostReply {
         switch command.command {
         case .catalog:
-            var reply = HostReply(catalog: module.catalog)
-            reply.catalogs = catalogs
+            var reply = HostReply(catalog: SceneHost.shown(module.catalog))
+            reply.catalogs = catalogs.map(SceneHost.shown)
+            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
             reply.revision = revision
             return reply
         case .reload:
+            #if os(macOS)
             return HostReply(reload: reload())
+            #else
+            throw HostError.refused("the iOS host reloads by relaunch: its controller on the Mac (IOSHost) rebuilds, signs and relaunches it")
+            #endif
         case .open:
             let id = try need(command.session, "session")
             guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first or pick another name") }
@@ -255,10 +145,19 @@ public final class SceneHost {
         case .scroll:
             session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
         case .variant:
-            session.show(try variant(command.variant, of: module))
+            try session.show(try variant(command.variant, of: module))
         case .capture:
-            let capture = try session.capture(to: URL(fileURLWithPath: try need(command.path, "path")), revision: revision)
-            return HostReply(session: session.summary, capture: capture)
+            let path = URL(fileURLWithPath: try need(command.path, "path"))
+            let (capture, png) = try session.capture(as: path, revision: revision)
+            var reply = HostReply(session: session.summary, capture: capture)
+            #if os(macOS)
+            try Session.write(png, to: path)
+            #else
+            // The iOS host's app is sandboxed: its controller on the Mac
+            // (IOSHost) writes the file.
+            reply.png = png.base64EncodedString()
+            #endif
+            return reply
         case .inspect:
             return HostReply(session: session.summary)
         case .controls:
@@ -322,6 +221,7 @@ public final class SceneHost {
         return Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
     }
 
+    #if os(macOS)
     /// Rebuilds and loads the library, then carries every session over:
     /// its run kept where the new state reads it, else reset to its
     /// scenario's start with the reason. A failed build or load changes
@@ -347,14 +247,28 @@ public final class SceneHost {
         for id in sessionIDs {
             let session = sessions[id]!
             let module = self.module(of: session)
-            outcomes.append(module === self.module ? carry(session) : .init(session: id, kept: true))
+            outcomes.append(module === self.module ? carry(session, session.run) : .init(session: id, kept: true))
             try? session.draw(module, fresh: true)
         }
         return ReloadReport(revision: revision, buildSeconds: built.seconds, loadMs: loadMs, sessions: outcomes)
     }
 
-    private func carry(_ session: Session) -> ReloadReport.Outcome {
-        let adopted = (try? module.ask(ModuleRequest(.adopt, run: session.run))) ?? ModuleReply(error: "the library did not answer")
+    /// Reloads whenever a source under the package's `Sources` changes,
+    /// telling `changed` what each reload did.
+    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
+        watcher = SourceWatcher(builder.sources) { [weak self] in
+            if let self { changed(self.reload()) }
+        }
+    }
+
+    #endif
+
+    /// Carries `run`, a run an earlier library left, into `session`: kept
+    /// where the loaded library's state reads it, else the session restarts
+    /// its scenario (or the first, when the scenario is gone) and the
+    /// outcome says why.
+    private func carry(_ session: Session, _ run: JSONValue) -> ReloadReport.Outcome {
+        let adopted = (try? module.ask(ModuleRequest(.adopt, run: run))) ?? ModuleReply(error: "the library did not answer")
         if adopted.error == nil, (try? session.take(adopted)) != nil {
             return .init(session: session.id, kept: true)
         }
@@ -365,17 +279,14 @@ public final class SceneHost {
         return .init(session: session.id, kept: false, reset: "\(why); reset to the start of \(scenario)")
     }
 
-    /// Reloads whenever a source under the package's `Sources` changes,
-    /// telling `changed` what each reload did.
-    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-        // Watched again after each reload: a save that replaced a file
-        // leaves the old watch on a file that is gone.
-        watcher = SourceWatcher(builder.sources) { [weak self] in
-            guard let self else { return }
-            let report = self.reload()
-            self.watch(changed)
-            changed(report)
-        }
+    /// Gives the open session `id` the run `run` a previous build of the
+    /// library left: how the iOS host's app, relaunched on a rebuild, takes
+    /// back each session (`IOSHost.reload`). Drawn after.
+    public func restore(_ id: String, run: JSONValue) throws -> ReloadReport.Outcome {
+        let session = try open(id)
+        let outcome = carry(session, run)
+        try session.draw(module(of: session))
+        return outcome
     }
 
     private func open(_ id: String?) throws -> Session {
@@ -396,13 +307,34 @@ public final class SceneHost {
         linked.first { $0.catalog.prototype == session.prototype } ?? module
     }
 
+    /// The variant `id` of `module`, refused unless this host draws it;
+    /// none: the first it draws.
     private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
         let variants = module.catalog.variants
-        guard let id else { return variants[0] }
+        guard let id else {
+            guard let first = variants.first(where: { $0.refusal(on: Session.host) == nil }) else {
+                throw HostError.refused("\(module.catalog.prototype) declares no variant the \(Session.host.rawValue) host draws: \(SceneHost.uncovered(variants).map(\.reason).joined(separator: "; "))")
+            }
+            return first
+        }
         guard let found = variants.first(where: { $0.id == id }) else {
             throw HostError.refused("no variant \(id); variants are \(variants.map(\.id).joined(separator: ", "))")
         }
+        try Session.admit(found)
         return found
+    }
+
+    /// The variants of `variants` this host does not draw, each with why:
+    /// coverage another host owes, reported and never drawn here.
+    static func uncovered(_ variants: [Variant]) -> [Uncovered] {
+        variants.compactMap { v in v.refusal(on: Session.host).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+    }
+
+    /// `catalog` as this host shows it: the variants it draws alone.
+    static func shown(_ catalog: Catalog) -> Catalog {
+        var shown = catalog
+        shown.variants = catalog.variants.filter { $0.refusal(on: Session.host) == nil }
+        return shown
     }
 
     private func need<T>(_ value: T?, _ name: String) throws -> T {
@@ -425,15 +357,23 @@ public final class SceneHost {
     }
 }
 
-/// Calls back on the main queue once a file or directory under `root`
-/// changes, once per burst of changes (an editor's save is several), then
-/// no more.
+#if os(macOS)
+/// Calls back on the main queue when a file or directory under `root`
+/// changes, once per burst of changes (an editor's save is several); then
+/// watches again, from what is under `root` now: a save that replaced a
+/// file leaves a watch on a file that is gone.
 @MainActor
 final class SourceWatcher {
+    private let root: URL
+    private let changed: @MainActor () -> Void
     private var sources: [DispatchSourceFileSystemObject] = []
-    private var pending = false
 
     init(_ root: URL, changed: @escaping @MainActor () -> Void) {
+        (self.root, self.changed) = (root, changed)
+        arm()
+    }
+
+    private func arm() {
         let watched = [root] + (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL } ?? [])
         for directory in watched {
@@ -442,11 +382,15 @@ final class SourceWatcher {
             let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend, .rename, .delete], queue: .main)
             source.setEventHandler { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self, !self.pending else { return }
-                    self.pending = true
+                    guard let self, !self.sources.isEmpty else { return }
                     for source in self.sources { source.cancel() }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) {
-                        MainActor.assumeIsolated { changed() }
+                    self.sources = []
+                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+                        MainActor.assumeIsolated {
+                            guard let self else { return }
+                            self.changed()
+                            self.arm()
+                        }
                     }
                 }
             }
@@ -460,3 +404,4 @@ final class SourceWatcher {
         for source in sources { source.cancel() }
     }
 }
+#endif

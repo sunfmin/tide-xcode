@@ -4,7 +4,9 @@ Accepted 2026-12-13. Codex for Felix, recorded on the first native scene runtime
 
 ## Boundary
 
-The [runtime package](../../runtime/Package.swift) holds TideScene and the macOS host. A prototype declares its state, actions, fixtures, scenarios and views once through `TideScene.Prototype`. Its package builds a dynamic library that exports four C functions. JSON and the rendered `NSView` are all that cross them. The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting. A loaded image stays in memory until the host exits.
+The [runtime package](../../runtime/Package.swift) holds TideScene, the macOS host and the iOS host ([ADR 0017](0017-ios-host.md)). A prototype declares its state, actions, fixtures, scenarios and views once through `TideScene.Prototype`. Its package builds a dynamic library that exports four C functions. JSON and the rendered `NSView` are all that cross them. The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting.
+
+The iOS host draws into a `UIViewController` instead, and relaunches its app on each rebuild. A loaded image stays in memory until the host exits.
 
 ## State
 
@@ -12,4 +14,8 @@ A session holds its run as JSON: the state and its world, a clock, identifiers, 
 
 ## Sessions and capture
 
-Each session owns its run, presentation, variant and offscreen window. Closing one leaves the others unchanged. The host captures only its own windows and synthesizes no input events. It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands. Each capture records the approximations of its variant.
+Each session owns its run, presentation, variant and offscreen window. Closing one leaves the others unchanged. The host captures only its own windows and synthesizes no input events. It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands. Each capture records its platform, its host and what the macOS host draws differently.
+
+## Mac variants only
+
+Amended 2026-12-13 by [ADR 0016](0016-target-host.md). This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy. Its catalog answers its Mac variants and names the rest `uncovered`.

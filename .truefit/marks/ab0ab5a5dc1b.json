@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "It amends ADRs 0002, 0007, 0010, 0011 and 0014, which let a macOS host draw every platform with approximations.",
+  "source": "docs/adr/0016-target-host.md:3",
+  "why": "a pointer to ADR 0016, whose registered promises (target-picks-host, mac-host-refuses-mobile) are checked"
+}

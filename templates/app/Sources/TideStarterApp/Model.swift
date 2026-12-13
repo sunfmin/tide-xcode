@@ -43,11 +43,14 @@ public struct AppState: Codable, Equatable {
     public var path: [Route]
     public var list: ListPhase
     public var draft: String
+    /// What the user has typed for the opened item's title.
+    public var titleDraft: String
 
-    public init(path: [Route] = [], list: ListPhase, draft: String = "") {
+    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "") {
         self.path = path
         self.list = list
         self.draft = draft
+        self.titleDraft = titleDraft
     }
 
     public var items: [Item] {
@@ -63,6 +66,8 @@ public enum AppAction: Codable, Equatable {
     case edit(text: String)
     case add
     case toggle(id: String)
+    case editTitle(text: String)
+    case rename
     case open(id: String)
     case back
     case requestAccess
@@ -123,8 +128,16 @@ public enum TideStarter: Prototype {
             state.draft = ""
         case .toggle(id: let id):
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
+        case .editTitle(text: let text):
+            state.titleDraft = text
+        case .rename:
+            let title = state.titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, case .detail(let id)? = state.path.last else { return }
+            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, title, done: $0.done) : $0 })
         case .open(id: let id):
-            if state.items.contains(where: { $0.id == id }) { state.path.append(.detail(id)) }
+            guard let item = state.items.first(where: { $0.id == id }) else { return }
+            state.path.append(.detail(id))
+            state.titleDraft = item.title
         case .back:
             _ = state.path.popLast()
         case .requestAccess:
@@ -140,6 +153,8 @@ public enum TideStarter: Prototype {
             guard let item = state.items.first(where: { $0.id == id }) else { return [] }
             return [
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
+                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+                SemanticItem(StarterID.rename, role: "button", label: "Save"),
                 SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
             ]
         case nil:
@@ -182,5 +197,7 @@ public enum StarterID {
     public static let draft = "items.draft"
     public static let add = "items.add"
     public static let detailTitle = "detail.title"
+    public static let titleField = "detail.title-field"
+    public static let rename = "detail.rename"
     public static let toggle = "detail.toggle"
 }

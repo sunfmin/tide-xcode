@@ -1,0 +1,322 @@
+import CryptoKit
+import Foundation
+import TideScene
+import XCTest
+
+@testable import TideHost
+
+/// What the iOS host is before it runs: refused without the host's signing
+/// credentials, with nothing in its place; a profile picked only when it
+/// lets the identity run the app on this Mac; an iOS app, built for iOS.
+@MainActor
+final class IOSHostSetupTests: XCTestCase {
+    func testWithoutSigningCredentialsTheIOSHostStopsWithTheFixAndNothingStandsIn() {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-refused-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let before = Command.ran.count
+        XCTAssertThrowsError(try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch, environment: [:])) { error in
+            let said = "\(error)"
+            XCTAssertTrue(said.contains("APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD, APPLE_DEV_TEAM are not set"), said)
+            XCTAssertTrue(said.contains("rolesmith env apple-dev-signing"), said)
+            XCTAssertTrue(said.contains("No other host stands in for iOS"), said)
+        }
+        XCTAssertEqual(Array(Command.ran.dropFirst(before)), [], "nothing built, signed or launched")
+    }
+
+    func testAProfileLetsTheIdentityRunTheAppOnlyUnexpiredForItsTeamOnAMacItLists() {
+        // The plist a profile decodes to, with one certificate.
+        let certificate = Data("the identity's certificate".utf8)
+        let sha1 = Insecure.SHA1.hash(data: certificate).map { String(format: "%02X", $0) }.joined()
+        let profile = Profile([
+            "Name": "team", "TeamIdentifier": ["T1"], "ExpirationDate": Date(timeIntervalSince1970: 2_000_000_000),
+            "Platform": ["iOS", "xrOS"], "ProvisionedDevices": ["MAC-1"], "DeveloperCertificates": [certificate],
+            "Entitlements": ["application-identifier": "T1.*", "get-task-allow": true],
+        ], path: URL(fileURLWithPath: "/p.mobileprovision"))
+        XCTAssertTrue(profile.getTaskAllow)
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        func refusal(team: String = "T1", bundle: String = "dev.tidexcode.host", certificate: String? = nil, device: String = "MAC-1", at: Date? = nil) -> String? {
+            profile.refusal(team: team, bundleID: bundle, certificate: certificate ?? sha1.lowercased(), device: device, now: at ?? now)
+        }
+        XCTAssertNil(refusal(), "a wildcard of the team, this Mac listed, the certificate admitted")
+        XCTAssertEqual(refusal(team: "T2"), "of team T1")
+        XCTAssertEqual(refusal(device: "MAC-2"), "without this Mac")
+        XCTAssertEqual(refusal(certificate: "CD34"), "without the certificate")
+        XCTAssertEqual(refusal(at: Date(timeIntervalSince1970: 2_100_000_000)), "expired")
+        var exact = profile
+        exact.applicationIdentifier = "T1.com.other.app"
+        XCTAssertEqual(exact.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: sha1, device: "MAC-1", now: now), "for T1.com.other.app")
+        var mac = profile
+        mac.platforms = ["OSX"]
+        XCTAssertEqual(mac.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: sha1, device: "MAC-1", now: now), "not for iOS")
+    }
+
+    func testTheAppIsAnIOSAppForIPhoneAndIPadNamingItsLibraryAndRevision() {
+        let info = IOSHost.info(bundleID: "dev.tidexcode.host.2", library: "libTasksScenes.dylib", revision: "abc123")
+        XCTAssertEqual(info["CFBundleIdentifier"] as? String, "dev.tidexcode.host.2")
+        XCTAssertEqual(info["CFBundleSupportedPlatforms"] as? [String], ["iPhoneOS"])
+        XCTAssertEqual(info["UIDeviceFamily"] as? [Int], [1, 2])
+        XCTAssertEqual(info["LSRequiresIPhoneOS"] as? Bool, true)
+        XCTAssertEqual(info["CFBundleExecutable"] as? String, "tide-ios-host")
+        XCTAssertEqual(info["TideLibrary"] as? String, "libTasksScenes.dylib")
+        XCTAssertEqual(info["TideRevision"] as? String, "abc123")
+        XCTAssertNotNil(info["UIApplicationSceneManifest"], "one scene: what UIKit's scene life cycle asks")
+    }
+
+    func testTheIOSBuildIsKeptApartFromTheMacs() {
+        let package = URL(fileURLWithPath: "/p/Tasks")
+        XCTAssertEqual(IOSHost.iOSScratch(["-Xswiftc", "-DFREE"], package), ["-Xswiftc", "-DFREE", "--scratch-path", "/p/Tasks/.build/ios"])
+        XCTAssertEqual(IOSHost.iOSScratch(["--scratch-path", "/s"], package), ["--scratch-path", "/s-ios"])
+    }
+
+    /// The iOS host's app and the prototype's library compile for iOS and
+    /// are iOS binaries: an unsigned build, which no run counts as native.
+    func testTheAppAndTheLibraryAreBuiltForIOS() throws {
+        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
+        let app = Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
+                          arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios)
+        let library = Builder(package: HostTests.package, product: "TasksScenes", arguments: IOSHost.iOSScratch([], HostTests.package) + ios)
+        for built in [try app.build("tide-ios-host").0, try library.build().library] {
+            let shown = try Command.run(["xcrun", "vtool", "-show-build", built.path]).output
+            XCTAssertTrue(shown.contains("platform IOS"), "\(built.lastPathComponent): \(shown)")
+        }
+    }
+}
+
+/// The iOS host running: the app signed for development and launched on
+/// this Mac as an iOS app, iOS's UIKit and SwiftUI drawing the reference
+/// prototype's production views. It needs the host's signing credentials
+/// (`rolesmith env apple-dev-signing -- swift test`) and a Mac with Apple
+/// silicon this team's profile lists; without them each test is skipped,
+/// saying so, and no other host stands in.
+@MainActor
+final class IOSHostTests: XCTestCase {
+    static var shared: IOSHost?
+    static var tasks: URL?
+    static let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-host-tests-\(getpid())")
+    var out: URL!
+
+    var host: IOSHost { IOSHostTests.shared! }
+
+    override func setUp() async throws {
+        if IOSHostTests.shared == nil {
+            let environment = ProcessInfo.processInfo.environment
+            guard DevelopmentSigning.variables.allSatisfy({ !(environment[$0] ?? "").isEmpty }) else {
+                throw XCTSkip("the iOS host runs only signed for development: run with `rolesmith env apple-dev-signing -- swift test`")
+            }
+            let copy = try IOSHostTests.copyOfTasks()
+            IOSHostTests.tasks = copy
+            IOSHostTests.shared = try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("host"))
+        }
+        out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-test-\(UUID().uuidString)")
+    }
+
+    override func tearDown() async throws {
+        for id in ["a", "b", "x"] { _ = IOSHostTests.shared?.handle(HostCommand(.close, session: id)) }
+        if let out { try? FileManager.default.removeItem(at: out) }
+    }
+
+    override class func tearDown() {
+        MainActor.assumeIsolated {
+            shared?.close()
+            shared = nil
+        }
+        try? FileManager.default.removeItem(at: scratch)
+    }
+
+    /// The reference prototype, copied where an edit cannot reach the
+    /// repository, its runtime named by its absolute path.
+    static func copyOfTasks() throws -> URL {
+        let copy = scratch.appendingPathComponent("Tasks")
+        try? FileManager.default.removeItem(at: copy)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let synced = try Command.run(["rsync", "-a", "--exclude", ".build", "--exclude", ".swiftpm", HostTests.package.path + "/", copy.path + "/"])
+        XCTAssertEqual(synced.status, 0, synced.output)
+        let manifest = copy.appendingPathComponent("Package.swift")
+        let text = try String(contentsOf: manifest, encoding: .utf8)
+        try text.replacingOccurrences(of: "path: \"../..\"", with: "path: \"\(IOSHost.runtimePackage.path)\"").write(to: manifest, atomically: true, encoding: .utf8)
+        return copy
+    }
+
+    @discardableResult
+    func ok(_ command: HostCommand, file: StaticString = #filePath, line: UInt = #line) -> HostReply {
+        let reply = host.handle(command)
+        XCTAssertNil(reply.error, "\(command.command): \(reply.error ?? "")", file: file, line: line)
+        return reply
+    }
+
+    func capture(_ session: String, _ name: String) -> Capture {
+        ok(HostCommand(.capture, session: session, path: out.appendingPathComponent("\(name).png").path)).capture!
+    }
+
+    func controls(_ session: String) -> [Control] { ok(HostCommand(.controls, session: session)).controls! }
+
+    func wheel(_ session: String, x: Double, y: Double, dy: Double) -> HostCommand {
+        var command = HostCommand(.wheel, session: session)
+        (command.x, command.y, command.dy) = (x, y, dy)
+        return command
+    }
+
+    func control(_ session: String, _ id: String) -> Control? { controls(session).first { $0.id == id } }
+
+    func testOnlyTheSceneIsDrawnAtTheVariantsSizeByIOSOnThisMac() throws {
+        XCTAssertTrue(host.runtime.iOSAppOnMac)
+        XCTAssertTrue(["iOS ", "iPadOS "].contains { host.runtime.system.hasPrefix($0) }, host.runtime.system)
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
+        let iphone = capture("a", "iphone"), ipad = capture("b", "ipad")
+        XCTAssertEqual([iphone.width, iphone.height, ipad.width, ipad.height], [786, 1704, 1640, 2360], "the variant's points at 2x, no window around them")
+        XCTAssertTrue(iphone.approximations.contains { $0.hasPrefix("iOS's UIKit and SwiftUI on a Mac with Apple silicon") }, "\(iphone.approximations)")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: iphone.path), "the sandboxed app's frame is written on the Mac")
+        XCTAssertEqual(iphone.revision, try SceneHost.digest(IOSHostTests.tasks!))
+    }
+
+    func testAMacVariantIsRefusedNamingTheMacOSHost() {
+        let refused = host.handle(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "mac-light"))
+        XCTAssertEqual(refused.error, Variant.standard.first { $0.id == "mac-light" }?.refusal(on: .iOS))
+        XCTAssertTrue(refused.error?.contains("run this one on the macOS host") == true, refused.error ?? "")
+        let catalog = host.handle(HostCommand(.catalog))
+        XCTAssertEqual(catalog.catalog?.variants.map(\.platform).contains("Mac"), false, "the iOS host shows no Mac variant")
+        XCTAssertEqual(catalog.uncovered?.map(\.variant).contains("mac-light"), true)
+        XCTAssertNotNil(host.handle(HostCommand(.inspect, session: "a")).error, "nothing opened")
+    }
+
+    func testListAndDetailAreLaidOutForIPhoneCompactAndIPadRegular() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
+        for (session, width) in [("a", 393), ("b", 820)] {
+            let shown = controls(session).filter { !$0.traits.contains("offscreen") }
+            XCTAssertEqual(shown.map(\.id), ["tasks.draft", "tasks.add", "task-groceries", "task-dentist", "task-report"], session)
+            for control in shown {
+                XCTAssertTrue(control.rect.x >= 0 && control.rect.x + control.rect.width <= width && control.rect.width > 0, "\(session) \(control.id) \(control.rect)")
+            }
+            let rows = shown.filter { $0.role == "row" }.map(\.rect)
+            XCTAssertEqual(Set(rows.map(\.width)).count, 1, "rows share the list's width")
+            XCTAssertEqual(zip(rows, rows.dropFirst()).map { $1.y - $0.y }, [rows[0].height, rows[0].height], "rows stack without gaps")
+        }
+        XCTAssertLessThan(control("a", "task-groceries")!.rect.width, control("b", "task-groceries")!.rect.width)
+        ok(HostCommand(.scenario, session: "a", scenario: "detail"))
+        let detail = controls("a").filter { !$0.traits.contains("offscreen") }
+        XCTAssertEqual(detail.map(\.id), ["detail.title", "detail.toggle", "detail.delete"])
+        XCTAssertEqual(detail.map(\.label), ["Buy groceries", "Mark as done", "Delete"])
+        XCTAssertTrue(detail.allSatisfy { $0.rect.x + $0.rect.width <= 393 })
+    }
+
+    func testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge() {
+        ok(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-light"))
+        ok(HostCommand(.open, session: "x", scenario: "detail", variant: "iphone-dark-xxl"))
+        let normal = capture("a", "normal"), large = capture("x", "xxl")
+        XCTAssertEqual(normal.semantics, large.semantics, "the same content")
+        let title = (control("a", "detail.title")!.rect, control("x", "detail.title")!.rect)
+        if host.runtime.textScales {
+            XCTAssertGreaterThan(title.1.height, title.0.height, "text grows")
+        } else {
+            let pending = "text size xxxLarge asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at xxxLarge stay pending on a device"
+            XCTAssertTrue(large.approximations.contains(pending), "\(large.approximations)")
+            XCTAssertFalse(normal.approximations.contains { $0.hasPrefix("text size") })
+            XCTAssertEqual(title.0.height, title.1.height, "measured, not assumed: the title is as tall")
+        }
+    }
+
+    func testFocusAndTypingGoThroughUIKitsTextInput() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        let focused = ok(HostCommand(.focus, session: "a", target: "tasks.draft"))
+        XCTAssertEqual(focused.session?.presentation.focus, "tasks.draft")
+        XCTAssertTrue(control("a", "tasks.draft")!.traits.contains("focused"))
+        XCTAssertTrue(control("a", "tasks.add")!.traits.contains("disabled"))
+        let typed = ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "Milk"))
+        XCTAssertEqual(typed.actions?.last, .object(["edit": .object(["text": .string("Milk")])]))
+        XCTAssertEqual(typed.changed, ["tasks.add", "tasks.draft"])
+        XCTAssertEqual(control("a", "tasks.draft")!.value, "Milk")
+        // Return: UIKit's field commits its text, then the view submits.
+        let submitted = ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "\u{E007}"))
+        XCTAssertEqual(submitted.actions?.last, .object(["add": .object([:])]))
+        XCTAssertTrue(submitted.actions?.dropLast().allSatisfy { $0 == .object(["edit": .object(["text": .string("Milk")])]) } == true, "\(submitted.actions ?? [])")
+        XCTAssertNotNil(control("a", "task-1"), "the view's own submit added it")
+        ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "x"))
+        ok(HostCommand(.clear, session: "a", target: "tasks.draft"))
+        XCTAssertEqual(control("a", "tasks.draft")!.value, "")
+    }
+
+    func testPressesAndTheWheelRunTheViewsOwnActions() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        let pressed = ok(HostCommand(.press, session: "a", target: "task-report"))
+        XCTAssertEqual(pressed.actions, [.object(["open": .object(["id": .string("task-report")])])])
+        XCTAssertEqual(pressed.session?.screen, "detail")
+        XCTAssertEqual(host.handle(HostCommand(.press, session: "a", target: "nope")).refusal, .missingTarget)
+        ok(HostCommand(.open, session: "b", scenario: "list-long", variant: "ipad-light"))
+        XCTAssertFalse(control("b", "task-01")!.traits.contains("offscreen"))
+        let wheeled = ok(wheel("b", x: 400, y: 600, dy: 800))
+        XCTAssertEqual(wheeled.actions, [])
+        XCTAssertTrue(control("b", "task-01")!.traits.contains("offscreen"), "scrolled away")
+        XCTAssertFalse(control("b", "task-30")!.traits.contains("offscreen"))
+        XCTAssertEqual(host.handle(wheel("b", x: 5000, y: 5000, dy: 10)).refusal, .missingTarget)
+    }
+
+    func testTwoSessionsAreIsolatedAndAScenarioResetsOne() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "iphone-light"))
+        let start = ok(HostCommand(.inspect, session: "b")).session!.run
+        let before = capture("b", "before")
+        ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "Only in a"))
+        ok(HostCommand(.press, session: "a", target: "tasks.add"))
+        XCTAssertEqual(capture("b", "after").sha256, before.sha256, "b is drawn as it was")
+        XCTAssertEqual(ok(HostCommand(.inspect, session: "b")).session!.run, start)
+        XCTAssertNotNil(control("a", "task-1"))
+        let reset = ok(HostCommand(.scenario, session: "a", scenario: "list-loaded")).session!
+        XCTAssertEqual(reset.run, start, "the scenario's start again")
+        ok(HostCommand(.close, session: "a"))
+        XCTAssertEqual(host.handle(HostCommand(.inspect, session: "a")).error, "no session a; open ones are b")
+        XCTAssertEqual(capture("b", "last").sha256, before.sha256)
+    }
+
+    /// A saved edit relaunches the app built from it: each session opens
+    /// again on its run where the new state reads it, else on its
+    /// scenario's start with the reason.
+    func testAnEditRelaunchesTheAppKeepingEachRunThatStillReads() throws {
+        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes")
+        defer {
+            plan.restore()
+            _ = host.reload()
+        }
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
+        ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "Keep me"))
+        ok(HostCommand(.focus, session: "a", target: "tasks.draft"))
+        let pid = host.pid
+        try plan.view(0)()
+        let viewEdit = host.reload()
+        XCTAssertNil(viewEdit.error)
+        XCTAssertNotEqual(host.pid, pid, "a new app")
+        XCTAssertEqual(viewEdit.sessions, [.init(session: "a", kept: true)])
+        XCTAssertEqual(control("a", "tasks.add")?.label, "Add 1", "the edit is drawn")
+        XCTAssertEqual(control("a", "tasks.draft")?.value, "Keep me", "the run carried over")
+        XCTAssertEqual(ok(HostCommand(.inspect, session: "a")).session?.presentation.focus, "tasks.draft")
+
+        try plan.compatible()
+        XCTAssertEqual(host.reload().sessions, [.init(session: "a", kept: true)])
+        try plan.incompatible()
+        let reset = host.reload().sessions
+        XCTAssertEqual(reset.map(\.kept), [false])
+        XCTAssertTrue(reset[0].reset?.contains("reset to the start of list-loaded") == true, "\(reset)")
+        XCTAssertEqual(control("a", "tasks.draft")?.value, "")
+    }
+
+    /// Closing the host ends its app and leaves no keychain, key or build of
+    /// the app behind.
+    func testClosingEndsTheAppAndLeavesNothingBehind() throws {
+        let scratch = IOSHostTests.scratch.appendingPathComponent("closed")
+        let keychains = try Command.run(["security", "list-keychains", "-d", "user"]).output
+        let closed = try IOSHost(package: IOSHostTests.tasks!, product: "TasksScenes", scratch: scratch)
+        XCTAssertNotEqual(closed.bundleID, host.bundleID, "two hosts at once, each its own app")
+        let pid = try XCTUnwrap(closed.pid)
+        XCTAssertNil(closed.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error)
+        XCTAssertEqual(kill(pid, 0), 0, "running")
+        let signing = try FileManager.default.contentsOfDirectory(atPath: scratch.appendingPathComponent("app-0").path).filter { $0.hasPrefix("signing-") }
+        XCTAssertEqual(signing, [], "each signing's keychain is gone as it ends")
+        closed.close()
+        XCTAssertNotEqual(kill(pid, 0), 0, "ended")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.path))
+        XCTAssertEqual(try Command.run(["security", "list-keychains", "-d", "user"]).output, keychains, "the search list untouched")
+        XCTAssertEqual(Command.ran.filter { $0.contains { $0.contains("simctl") || $0.contains("Simulator") } }, [])
+    }
+}

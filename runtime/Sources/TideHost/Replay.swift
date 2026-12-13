@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import TideScene
 
@@ -47,3 +48,4 @@ public enum Replay {
         return Record(prototype: catalog.prototype, revision: host.revision, scenarios: scenarios)
     }
 }
+#endif

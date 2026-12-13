@@ -14,6 +14,10 @@ The manifest's `owner_key` pins the public key of the owner's Moonlight passkey.
 
 A capture counts only when its manifest is of the project's sources as they are and its PNG has the digest it names. tide-xcode recomputes the host's source revision for this check. A test holds both sides to one value. A changed PNG reopens its variant. A changed route or state, or a changed script, reopens the flow even when every PNG is identical. A change elsewhere needs new captures. When their PNGs are the same, every decision holds.
 
+## Host
+
+Amended 2026-12-13 by [ADR 0016](0016-target-host.md). A capture counts only when its platform's own host drew it. A mobile capture the macOS host drew, or naming no host, is historical, even with an approved digest. An uncovered variant, a target with no variant, or a variant of an untargeted platform keeps the flow closed. Mac verdicts still hold.
+
 ## Limits
 
 An agent on this host can delete the owner's latest verdict, which brings an older one back. It can also run the host on other sources and hand over those captures. Neither can make a verdict, but both are seen only in Moonlight's history and git. Deleting the latest verdict is Moonlight ADR 0005's own limit. Checking the captures fully needs `inspect` to capture again itself.
