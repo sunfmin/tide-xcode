@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 142 entries", "from 52 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 207 entries", "from 67 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program",
@@ -114,7 +114,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 142))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 207))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -165,7 +165,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
   assert_eq(grown, once + "  #|" + entry + "\n")
   // And the catalog read from it holds the entry, every other unchanged.
   let (entries, problems) = @design.read(source + entry)
-  assert_eq((entries.length(), problems), (143, []))
+  assert_eq((entries.length(), problems), (208, []))
 }
 
 ///|
@@ -478,4 +478,59 @@ async test "light/dark, text size and localization: the fixtures pass, with no f
   assert_eq(field(w, "captures"), [
     "SignIn/empty@iOS,390x844,light,en,accessibility3",
   ])
+}
+
+///|
+async test "help design lists the taste entries by platform, each with its method, basis, licence and source" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "## Taste", "- `taste`: Taste (`品味`)", "- `captures`: Checkable from the captures and the view tree",
+      "- `mac-design`: bama's mac-design rules", "; MIT, <https://github.com/daveebbelaar/bama/",
+      "; Apache-2.0, <https://github.com/pbakaus/impeccable/>", "### Every platform",
+      "### iOS and iPadOS", "### iPadOS", "### macOS", "- `AD-143` 一处一说: method `assisted`, basis `captures`, Apple, paraphrased, <https://developer.apple.com/videos/play/wwdc2026/250/>",
+      "- `AD-166` 不要拉伸 iOS 布局: method `assisted`, basis `captures`, MIT, <https://github.com/daveebbelaar/bama/",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  assert_true(
+    out.find("### Every platform").unwrap() < out.find("### macOS").unwrap(),
+  )
+}
+
+///|
+async test "guidance answers the taste entries, each with its basis and licence" {
+  let exe = binary()
+  let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
+  assert_eq((code, field(json, "count")), (0, 65))
+  let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
+  guard field(json, "entries") is Array([primary]) else {
+    fail("not one entry: \{json.stringify()}")
+  }
+  assert_eq(field(primary, "basis"), "captures")
+  assert_eq(field(field(primary, "source"), "licence"), "MIT")
+}
+
+///|
+async test "NOTICE names every source but Apple's, with its licence" {
+  let notice = @fs.read_text("NOTICE")
+  for source in @design.Source::all() {
+    guard source.licence() is Some(licence) else { continue }
+    // The owner and repository of the prefix, `https://github.com/<o>/<r>/…`.
+    let parts = source.prefix().split("/").to_array()
+    let repo = "https://github.com/\{parts[3]}/\{parts[4]}"
+    let licence = if licence == "MIT" {
+      "MIT License"
+    } else {
+      "Apache License 2.0"
+    }
+    guard notice.find(repo) is Some(at) else { fail("NOTICE lacks \{repo}") }
+    let after = notice[at:].to_owned()
+    let next = after.find("\n\n").unwrap_or(after.length())
+    assert_true(after[:next].contains("Licence: \{licence}"), msg=repo)
+  }
+  assert_true(
+    @fs.read_text("LICENSES/Apache-2.0.txt").contains("Apache License"),
+  )
 }

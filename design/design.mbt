@@ -10,12 +10,14 @@ pub(all) enum Kind {
   ReviewRequirement
   /// A restriction of the platform's technology or tools (`技术`).
   TechnicalRestriction
+  /// Taste: what makes a screen good beyond conformance (`品味`).
+  Taste
 }
 
 ///|
 /// Every kind, in the order the manual lists them.
 pub fn Kind::all() -> Array[Kind] {
-  [Recommendation, ReviewRequirement, TechnicalRestriction]
+  [Recommendation, ReviewRequirement, TechnicalRestriction, Taste]
 }
 
 ///|
@@ -25,6 +27,7 @@ fn Kind::word(self : Kind) -> String {
     Recommendation => "指南"
     ReviewRequirement => "审核"
     TechnicalRestriction => "技术"
+    Taste => "品味"
   }
 }
 
@@ -34,6 +37,7 @@ pub impl @help.Table for Kind with fn code(self) {
     Recommendation => "recommendation"
     ReviewRequirement => "review_requirement"
     TechnicalRestriction => "technical_restriction"
+    Taste => "taste"
   }
 }
 
@@ -46,7 +50,177 @@ pub impl @help.Table for Kind with fn help(self) {
       "A requirement of the App Review Guidelines (`审核`): an app that breaks it is expected to be rejected."
     TechnicalRestriction =>
       "A restriction of Apple's frameworks or tools (`技术`): what the platform does or does not support."
+    Taste =>
+      "Taste (`品味`): what makes a screen good beyond conformance, its hierarchy, redundancy, platform idiom, copy, sample content and motion, from Apple's design principles and sessions and the open sources below. A departure is argued in the review, not forbidden."
   }
+}
+
+///|
+/// What a taste entry can be checked from: the candidate review rules are
+/// those checkable from captures.
+#derive(Eq, Debug)
+pub(all) enum Basis {
+  /// The captures and the view tree the host reads (`截图`).
+  Captures
+  /// The project's source (`代码`).
+  Code
+  /// A reviewer's judgement only (`判断`).
+  Judgement
+}
+
+///|
+/// Every basis, in the order the manual lists them.
+pub fn Basis::all() -> Array[Basis] {
+  [Captures, Code, Judgement]
+}
+
+///|
+fn Basis::word(self : Basis) -> String {
+  match self {
+    Captures => "截图"
+    Code => "代码"
+    Judgement => "判断"
+  }
+}
+
+///|
+pub impl @help.Table for Basis with fn code(self) {
+  match self {
+    Captures => "captures"
+    Code => "code"
+    Judgement => "judgement"
+  }
+}
+
+///|
+pub impl @help.Table for Basis with fn help(self) {
+  match self {
+    Captures =>
+      "Checkable from the captures and the view tree the host reads (`截图`): a candidate review rule."
+    Code => "Checkable from the project's source (`代码`)."
+    Judgement => "Judged by a reviewer only (`判断`)."
+  }
+}
+
+///|
+/// A source the catalog paraphrases: its links share a prefix, and its
+/// licence is the source's, never an entry's. Each one other than Apple's
+/// is named in NOTICE with its licence and what was taken.
+#derive(Eq, Debug)
+pub(all) enum Source {
+  /// Apple's developer site: guidelines and sessions, paraphrased, never
+  /// quoted.
+  Apple
+  Impeccable
+  FrontendDesign
+  MacDesign
+  AppleDesignMotion
+  WebInterfaceGuidelines
+  SwiftuiDesignPrinciples
+  GoldenGate
+}
+
+///|
+/// Every source, in the order the manual lists them.
+pub fn Source::all() -> Array[Source] {
+  [
+    Apple,
+    Impeccable,
+    MacDesign,
+    AppleDesignMotion,
+    WebInterfaceGuidelines,
+    FrontendDesign,
+    SwiftuiDesignPrinciples,
+    GoldenGate,
+  ]
+}
+
+///|
+/// The prefix every link of the source has.
+pub fn Source::prefix(self : Source) -> String {
+  match self {
+    Apple => "https://developer.apple.com/"
+    Impeccable => "https://github.com/pbakaus/impeccable/"
+    FrontendDesign =>
+      "https://github.com/anthropics/skills/blob/main/skills/frontend-design/"
+    MacDesign =>
+      "https://github.com/daveebbelaar/bama/blob/main/skills/design/mac-design/"
+    AppleDesignMotion =>
+      "https://github.com/emilkowalski/skills/blob/main/skills/apple-design/"
+    WebInterfaceGuidelines =>
+      "https://github.com/vercel-labs/web-interface-guidelines/"
+    SwiftuiDesignPrinciples =>
+      "https://github.com/arjitj2/swiftui-design-principles/"
+    GoldenGate => "https://github.com/gambadio/macos-golden-gate-design/"
+  }
+}
+
+///|
+/// The source's licence, its SPDX id; none for Apple's, which is
+/// paraphrased and never quoted.
+pub fn Source::licence(self : Source) -> String? {
+  match self {
+    Apple => None
+    Impeccable | FrontendDesign => Some("Apache-2.0")
+    MacDesign
+    | AppleDesignMotion
+    | WebInterfaceGuidelines
+    | SwiftuiDesignPrinciples
+    | GoldenGate => Some("MIT")
+  }
+}
+
+///|
+/// The source whose prefix `url` has, if any.
+pub fn Source::of_url(url : String) -> Source? {
+  for source in Source::all() {
+    let prefix = source.prefix()
+    if url.has_prefix(prefix) && url.length() > prefix.length() {
+      return Some(source)
+    }
+  }
+  None
+}
+
+///|
+pub impl @help.Table for Source with fn code(self) {
+  match self {
+    Apple => "apple"
+    Impeccable => "impeccable"
+    FrontendDesign => "frontend-design"
+    MacDesign => "mac-design"
+    AppleDesignMotion => "apple-design"
+    WebInterfaceGuidelines => "web-interface-guidelines"
+    SwiftuiDesignPrinciples => "swiftui-design-principles"
+    GoldenGate => "macos-golden-gate-design"
+  }
+}
+
+///|
+pub impl @help.Table for Source with fn help(self) {
+  let what = match self {
+    Apple =>
+      "Apple's Human Interface Guidelines, App Review Guidelines, documentation and WWDC sessions, paraphrased with links, never quoted"
+    Impeccable =>
+      "Impeccable's native layer by Paul Bakaus: the iOS and iPadOS rules, the \"ported from a website\" test, the five-dimension native audit"
+    FrontendDesign =>
+      "Anthropic's frontend-design skill, only its plan-then-critique process, \"spend boldness in one place\", its copy guidance and its list of generated-design defaults"
+    MacDesign =>
+      "bama's mac-design rules by Dave Ebbelaar: the Mac source, its sourced rules on structure, toolbars, menus, settings and windows"
+    AppleDesignMotion =>
+      "Emil Kowalski's apple-design: motion and gestures after WWDC18 Designing Fluid Interfaces, in SwiftUI terms here"
+    WebInterfaceGuidelines =>
+      "Vercel's Web Interface Guidelines, only the platform-neutral rules on states, errors, recovery, undo and copy"
+    SwiftuiDesignPrinciples =>
+      "arjitj2's swiftui-design-principles: one headline without repeated explanation, the spacing scale"
+    GoldenGate =>
+      "gambadio's macos-golden-gate-design: the window is the container, no cards in it"
+  }
+  let licence = match self.licence() {
+    Some(l) => l
+    None => "paraphrased"
+  }
+  "\{what}; \{licence}, <\{self.prefix()}>."
 }
 
 ///|
@@ -297,10 +471,14 @@ pub struct Entry {
   since : String?
   kind : Kind
   how : Method
+  /// What a taste entry can be checked from; required of taste.
+  basis : Basis?
   guidance : String
   /// How to gather the evidence (the catalog's `check`).
   evidence : String
   url : String
+  /// The source `url` belongs to.
+  source : Source
   section : String
 }
 
@@ -353,9 +531,17 @@ pub impl ToJson for Entry with fn to_json(self) {
     "method": Json::string(@help.Table::code(self.how)),
     "guidance": Json::string(self.guidance),
     "evidence": Json::string(self.evidence),
+    "basis": match self.basis {
+      Some(basis) => Json::string(@help.Table::code(basis))
+      None => Json::null()
+    },
     "source": {
       "url": Json::string(self.url),
       "section": Json::string(self.section),
+      "licence": match self.source.licence() {
+        Some(licence) => Json::string(licence)
+        None => Json::null()
+      },
     },
   }
 }
@@ -378,14 +564,10 @@ pub impl ToJson for Problem with fn to_json(self) {
 }
 
 ///|
-/// The prefix every source link has: Apple's developer site, over HTTPS.
-pub let source_prefix : String = "https://developer.apple.com/"
-
-///|
 /// The fields a catalog line may hold.
 let fields : Array[String] = [
   "id", "group", "topic", "platform", "sourceKind", "method", "guidance", "check",
-  "url", "section", "since",
+  "url", "section", "since", "basis",
 ]
 
 ///|
@@ -424,11 +606,10 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     raise @input.BadInput("id `\{id}` is not `AD-` and three or more digits")
   }
   let url = o.string("url")
-  guard url.has_prefix(source_prefix) &&
-    !url.contains(" ") &&
-    url.length() > source_prefix.length() else {
+  guard Source::of_url(url) is Some(source) && !url.contains(" ") else {
+    let under = Source::all().map(s => s.prefix()).join(", ")
     raise @input.BadInput(
-      "\{id}: url `\{url}` is not a page under \{source_prefix}",
+      "\{id}: url `\{url}` is not a page under any of \{under}",
     )
   }
   let platform = o.string("platform")
@@ -440,7 +621,29 @@ fn entry(json : Json) -> Entry raise @input.InputError {
   let word = o.string("sourceKind")
   guard Kind::all().search_by(k => k.word() == word) is Some(k) else {
     raise @input.BadInput(
-      "\{id}: sourceKind `\{word}` is none of 指南, 审核, 技术",
+      "\{id}: sourceKind `\{word}` is none of 指南, 审核, 技术, 品味",
+    )
+  }
+  let kind = Kind::all()[k]
+  guard source is Apple || kind is Taste else {
+    raise @input.BadInput(
+      "\{id}: only a taste entry (`品味`) cites a source other than Apple's, and `\{url}` is not Apple's",
+    )
+  }
+  let basis = match o.string_or_none("basis") {
+    None => None
+    Some(word) =>
+      match Basis::all().search_by(b => b.word() == word) {
+        Some(b) => Some(Basis::all()[b])
+        None =>
+          raise @input.BadInput(
+            "\{id}: basis `\{word}` is none of 截图, 代码, 判断",
+          )
+      }
+  }
+  guard basis is Some(_) || !(kind is Taste) else {
+    raise @input.BadInput(
+      "\{id}: a taste entry names its basis, one of 截图, 代码, 判断",
     )
   }
   let word = o.string("method")
@@ -457,11 +660,13 @@ fn entry(json : Json) -> Entry raise @input.InputError {
     ipados,
     macos,
     since: o.string_or_none("since"),
-    kind: Kind::all()[k],
+    kind,
     how: Method::all()[m],
+    basis,
     guidance: o.string("guidance"),
     evidence: o.string("check"),
     url,
+    source,
     section: o.string("section"),
   }
 }
@@ -555,6 +760,50 @@ pub fn pages(entries : Array[Entry]) -> Int32 {
     seen.insert(page)
   }
   seen.length()
+}
+
+///|
+/// The taste entries of `entries` as the manual lists them: under a heading
+/// for each set of platforms they hold for, every platform first, each with
+/// its topic, method, basis, licence and source.
+pub fn taste(entries : Array[Entry]) -> String {
+  let order : Array[String] = []
+  let lines : Map[String, Array[String]] = Map([])
+  for e in entries {
+    guard e.kind is Taste else { continue }
+    let platforms = e.platforms()
+    let heading = if platforms.length() == Platform::all().length() {
+      "Every platform"
+    } else {
+      platforms.join(" and ")
+    }
+    if !lines.contains(heading) {
+      lines.set(heading, [])
+      order.push(heading)
+    }
+    let basis = match e.basis {
+      Some(b) => @help.Table::code(b)
+      None => "none"
+    }
+    let licence = match e.source.licence() {
+      Some(l) => l
+      None => "Apple, paraphrased"
+    }
+    lines
+    .get(heading)
+    .unwrap()
+    .push(
+      "- `\{e.id}` \{e.topic}: method `\{@help.Table::code(e.how)}`, basis `\{basis}`, \{licence}, <\{e.url}>",
+    )
+  }
+  let first = order.search("Every platform")
+  let headings = match first {
+    Some(i) => [order[i], ..order.filter(h => h != order[i])]
+    None => order
+  }
+  headings
+  .map(h => "### \{h}\n\n" + lines.get(h).unwrap().join("\n"))
+  .join("\n\n")
 }
 
 ///|

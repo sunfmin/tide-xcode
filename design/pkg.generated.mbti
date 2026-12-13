@@ -26,11 +26,20 @@ pub fn read(String) -> (Array[Entry], Array[Problem])
 
 pub fn select(Array[Entry], platform? : Platform, kind? : Kind, how? : Method, group? : String, topic? : String, ids? : Array[String]) -> Array[Entry]
 
-pub let source_prefix : String
+pub fn taste(Array[Entry]) -> String
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Basis {
+  Captures
+  Code
+  Judgement
+}
+pub fn Basis::all() -> Array[Self]
+pub impl @help.Table for Basis
+
 #derive(Eq, @debug.Debug)
 pub struct Entry {
   id : String
@@ -42,9 +51,11 @@ pub struct Entry {
   since : String?
   kind : Kind
   how : Method
+  basis : Basis?
   guidance : String
   evidence : String
   url : String
+  source : Source
   section : String
 }
 pub fn Entry::applies(Self, Platform) -> Bool
@@ -77,6 +88,7 @@ pub(all) enum Kind {
   Recommendation
   ReviewRequirement
   TechnicalRestriction
+  Taste
 }
 pub fn Kind::all() -> Array[Self]
 pub impl @help.Table for Kind
@@ -122,6 +134,23 @@ pub(all) enum Severity {
 pub fn Severity::all() -> Array[Self]
 pub impl @json.ToJson for Severity
 pub impl @help.Table for Severity
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Source {
+  Apple
+  Impeccable
+  FrontendDesign
+  MacDesign
+  AppleDesignMotion
+  WebInterfaceGuidelines
+  SwiftuiDesignPrinciples
+  GoldenGate
+}
+pub fn Source::all() -> Array[Self]
+pub fn Source::licence(Self) -> String?
+pub fn Source::of_url(String) -> Self?
+pub fn Source::prefix(Self) -> String
+pub impl @help.Table for Source
 
 // Type aliases
 
