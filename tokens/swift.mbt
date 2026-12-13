@@ -33,6 +33,9 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("")
   line("public enum DesignTokens {")
   line("  public enum Colors {")
+  // Fixed colors are the same on every platform; the rest, one block for
+  // UIKit and one for AppKit.
+  let (uikit, appkit) : (Array[String], Array[String]) = ([], [])
   for c in self.colors {
     let name = swift_name(c.name)
     guard (c.light, c.dark) is (Some(light), Some(dark)) else { continue }
@@ -41,26 +44,26 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
     // A system color in both appearances is the system's own, which also
     // follows increased contrast; else each appearance its value.
     let color = (kind : String, light : String, dark : String) => {
-      if light == dark && kind != "" {
+      let value = if light == dark && kind != "" {
         "Color(\{kind}: \{light})"
       } else {
         "adaptive(light: \{light}, dark: \{dark})"
       }
+      "    public static let \{name} = \{value}"
     }
     if (ui_light, ui_dark) == (ns_light, ns_dark) {
-      // Fixed colors: the same on every platform.
-      line("    public static let \{name} = \{color("", ui_light, ui_dark)}")
+      line(color("", ui_light, ui_dark))
     } else {
-      line("    #if canImport(UIKit)")
-      line(
-        "    public static let \{name} = \{color("uiColor", ui_light, ui_dark)}",
-      )
-      line("    #else")
-      line(
-        "    public static let \{name} = \{color("nsColor", ns_light, ns_dark)}",
-      )
-      line("    #endif")
+      uikit.push(color("uiColor", ui_light, ui_dark))
+      appkit.push(color("nsColor", ns_light, ns_dark))
     }
+  }
+  if uikit.length() > 0 {
+    line("    #if canImport(UIKit)")
+    uikit.each(line)
+    line("    #else")
+    appkit.each(line)
+    line("    #endif")
   }
   line("  }")
   line("")

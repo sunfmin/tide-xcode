@@ -113,7 +113,8 @@ fn Rule::finding(
 
 ///|
 /// The Dynamic Type text styles, by SwiftUI's names, with their default
-/// sizes in points on iOS and on macOS, and whether the style is bold.
+/// sizes in points on iOS and on macOS, and whether the style is bold: the
+/// one bold style, `headline`, is `semibold`.
 let text_styles : FixedArray[(String, Double, Double, Bool)] = [
   ("largeTitle", 34.0, 26.0, false),
   ("title", 28.0, 22.0, false),
@@ -453,7 +454,17 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
         family: t.string_or_none("family"),
         size: t.number_or_none("size"),
         relative_to: t.string_or_none("relative_to"),
-        weight: t.string_or_none("weight").unwrap_or("regular"),
+        // A text style keeps its own weight unless the token names one.
+        weight: t
+        .string_or_none("weight")
+        .unwrap_or_else(() => {
+          let style = t.string_or_none("style")
+          if text_styles.iter().any(s => Some(s.0) == style && s.3) {
+            "semibold"
+          } else {
+            "regular"
+          }
+        }),
       }
     })
   let measures = (key : String, field : String) => {
@@ -698,9 +709,7 @@ pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
           // Each platform's value, the first below the need reported: a
           // fixed pair reads the same on every one.
           for platform in self.hosts() {
-            let back = b.resolve(platform, appearance).over(base(appearance))
-            let front = f.resolve(platform, appearance).over(back)
-            let have = contrast(front, back)
+            let have = drawn_contrast(f, b, platform, appearance)
             if have < need {
               let on = if f is System(_) || b is System(_) {
                 " on \{platform.name()}"
@@ -711,7 +720,11 @@ pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
                 Contrast.finding(
                   "\{at}@\{appearance}",
                   "`\{fg.name}` on `\{bg.name}` is \{ratio(have)} in \{appearance}\{on}, below \{ratio(need)}",
-                  "change `\{fg.name}` or `\{bg.name}` in \{appearance} until the pair reaches \{ratio(need)}",
+                  self
+                  .system_fix(fg, bg, need)
+                  .unwrap_or(
+                    "change `\{fg.name}` or `\{bg.name}` in \{appearance} until the pair reaches \{ratio(need)}",
+                  ),
                 ),
               )
               break
@@ -760,4 +773,79 @@ fn DesignSystem::hosts(self : DesignSystem) -> Array[@design.Platform] {
     }
   }
   found
+}
+
+///|
+/// The contrast of `fg` drawn over `bg` on `platform` in `appearance`, a
+/// translucent `bg` over the window's base.
+fn drawn_contrast(
+  fg : ColorValue,
+  bg : ColorValue,
+  platform : @design.Platform,
+  appearance : String,
+) -> Double {
+  let back = bg.resolve(platform, appearance).over(base(appearance))
+  contrast(fg.resolve(platform, appearance).over(back), back)
+}
+
+///|
+/// The system colors meant for text, most prominent first.
+let text_colors : FixedArray[String] = [
+  "label", "secondaryLabel", "tertiaryLabel",
+]
+
+///|
+/// Whether `fg`, drawn on the token `bg`, reaches `need` in light and in
+/// dark on every declared platform.
+fn DesignSystem::reaches(
+  self : DesignSystem,
+  fg : ColorValue,
+  bg : ColorToken,
+  need : Double,
+) -> Bool {
+  ["light", "dark"]
+  .iter()
+  .all(appearance => {
+    match bg.value(appearance) {
+      None => true
+      Some(b) =>
+        self
+        .hosts()
+        .iter()
+        .all(platform => drawn_contrast(fg, b, platform, appearance) >= need)
+    }
+  })
+}
+
+///|
+/// The advice for a pair whose text is a system color and falls short of
+/// `need`: the least prominent text color that reaches `need` on `bg`, and
+/// which of the token's own reach 3:1, for large text alone. `None` when
+/// the text is no system color, or none reaches it.
+fn DesignSystem::system_fix(
+  self : DesignSystem,
+  fg : ColorToken,
+  bg : ColorToken,
+  need : Double,
+) -> String? {
+  let reaches = (name : String, need : Double) => {
+    ColorValue::parse(name) is Some(value) && self.reaches(value, bg, need)
+  }
+  let named = ["light", "dark"].filter_map(a => {
+    guard fg.value(a) is Some(System(c)) else { None }
+    Some(c.name)
+  })
+  guard named.length() > 0 &&
+    text_colors.iter().filter(c => reaches(c, need)).last() is Some(color) else {
+    return None
+  }
+  let large = minimum_contrast(true)
+  let only_large = if need > large && reaches(named[0], large) {
+    "; `\{named[0]}` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`"
+  } else {
+    ""
+  }
+  Some(
+    "set `\{fg.name}` to `\{color}` in light and dark, which reaches \{ratio(need)} on `\{bg.name}` on every declared platform\{only_large}",
+  )
 }
