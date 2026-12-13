@@ -4351,8 +4351,8 @@ let template_files : Array[(String, String)] = [
       #|}
       #|
       #|/// The list: its typed inputs are the list's phase, the draft, which field
-      #|/// lacks its input, whether it is a split view's sidebar (always on the
-      #|/// Mac), and the item opened beside it there.
+      #|/// lacks its input, whether it is a split view's sidebar, and the item
+      #|/// opened beside it there.
       #|public struct ItemListScreen: View {
       #|    let list: ListPhase
       #|    let draft: String
@@ -4368,11 +4368,7 @@ let template_files : Array[(String, String)] = [
       #|        self.list = list
       #|        self.draft = draft
       #|        self.missing = missing
-      #|        #if os(macOS)
-      #|        self.sidebar = true
-      #|        #else
       #|        self.sidebar = sidebar
-      #|        #endif
       #|        self.selected = selected
       #|        self.send = send
       #|    }
@@ -4399,36 +4395,20 @@ let template_files : Array[(String, String)] = [
       #|    /// The sidebar: the items, each opening beside it. On the Mac adding
       #|    /// is the toolbar's, as every global action is; on an iPad the row
       #|    /// after the items adds one, as on the iPhone.
-      #|    @ViewBuilder private func sidebarList(_ items: [Item]) -> some View {
-      #|        #if os(macOS)
-      #|        if items.isEmpty {
-      #|            Color.clear
-      #|        } else {
-      #|            List(selection: selection) { rows(items) }
-      #|        }
-      #|        #else
-      #|        List(selection: selection) {
+      #|    private func sidebarList(_ items: [Item]) -> some View {
+      #|        List(selection: Binding(get: { selected }, set: { id in
+      #|            if let id { open(id) } else if selected != nil { send(.back) }
+      #|        })) {
       #|            Section {
-      #|                rows(items)
+      #|                ForEach(items) { item in
+      #|                    // Pressed as a button, as assistive clients and
+      #|                    // recorded flows press it; selected as a row.
+      #|                    Button { open(item.id) } label: { ItemRow(item: item) }
+      #|                        .buttonStyle(.plain)
+      #|                        .tag(item.id)
+      #|                }
       #|                composer
       #|            } footer: { lacking }
-      #|        }
-      #|        #endif
-      #|    }
-      #|
-      #|    private var selection: Binding<String?> {
-      #|        Binding(get: { selected }, set: { id in
-      #|            if let id { open(id) } else if selected != nil { send(.back) }
-      #|        })
-      #|    }
-      #|
-      #|    private func rows(_ items: [Item]) -> some View {
-      #|        ForEach(items) { item in
-      #|            // Pressed as a button, as assistive clients and recorded flows
-      #|            // press it; selected as a row.
-      #|            Button { open(item.id) } label: { ItemRow(item: item) }
-      #|                .buttonStyle(.plain)
-      #|                .tag(item.id)
       #|        }
       #|    }
       #|
@@ -4459,15 +4439,21 @@ let template_files : Array[(String, String)] = [
       #|        #endif
       #|    }
       #|
-      #|    #if !os(macOS)
-      #|    private var composer: some View { ItemComposer(draft: draft, missing: missing, send: send) }
+      #|    /// The row that adds an item, and what it lacks: the iPhone's and the
+      #|    /// iPad's; the Mac's is in the toolbar.
+      #|    @ViewBuilder private var composer: some View {
+      #|        #if !os(macOS)
+      #|        ItemComposer(draft: draft, missing: missing, send: send)
+      #|        #endif
+      #|    }
       #|
       #|    @ViewBuilder private var lacking: some View {
+      #|        #if !os(macOS)
       #|        if missing == StarterID.draft {
       #|            Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
       #|        }
+      #|        #endif
       #|    }
-      #|    #endif
       #|}
       #|
       #|/// Why the list shows no items: loading, failed, denied, or none yet, each
