@@ -49,7 +49,7 @@ pub struct ColorToken {
 #derive(Eq, @debug.Debug)
 pub enum ColorValue {
   Hex(Rgb)
-  System(String)
+  System(SystemColor)
 }
 pub fn ColorValue::hex(Self) -> Rgb?
 pub fn ColorValue::parse(String) -> Self?
@@ -123,6 +123,9 @@ pub(all) enum Rule {
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug)
+type SystemColor
 
 #derive(Eq, @debug.Debug)
 pub struct TypeToken {

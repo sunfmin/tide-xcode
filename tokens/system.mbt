@@ -37,7 +37,8 @@ pub fn base(appearance : String) -> Rgb {
 /// One of Apple's semantic system colors: its name in UIKit, which a design
 /// system writes, its name in AppKit, and its value in light and dark on
 /// iOS and iPadOS, then on macOS.
-priv struct SystemColor {
+#derive(Eq, Debug)
+struct SystemColor {
   name : String
   appkit : String
   ios : (Rgba, Rgba)
@@ -45,115 +46,106 @@ priv struct SystemColor {
 }
 
 ///|
-fn rgba(r : Int32, g : Int32, b : Int32, alpha : Double) -> Rgba {
+/// A system color whose AppKit name is its UIKit one and whose Mac values
+/// are iOS's, unless given.
+fn sys(
+  name : String,
+  ios : (Rgba, Rgba),
+  appkit~ : String = name,
+  macos~ : (Rgba, Rgba) = ios,
+) -> SystemColor {
+  { name, appkit, ios, macos, }
+}
+
+///|
+fn rgba(r : Int32, g : Int32, b : Int32, alpha~ : Double = 1.0) -> Rgba {
   { rgb: { r, g, b, }, alpha, }
 }
 
 ///|
 /// The system colors a token may name. Their values were read from UIKit
 /// on the iOS 27.2 simulator and from AppKit on macOS 27.2.1, each resolved
-/// in light and dark and converted to sRGB (`tide-xcode help design`); a
-/// release may move them, and the app draws what its system resolves.
-/// `tint` is the app's tint, the system's blue until an accent is set; on
-/// the Mac, the user's accent, blue by default. A UIKit background without
-/// an AppKit twin takes the AppKit background the Mac draws there.
+/// in light and dark and converted to sRGB; a release may move them, and
+/// the app draws what its system resolves. `tint` is the app's tint, the
+/// system's blue until an accent is set; on the Mac, the user's accent,
+/// blue by default. A UIKit background without an AppKit twin takes the
+/// AppKit background the Mac draws there.
 let system_colors : FixedArray[SystemColor] = [
-  {
-    name: "label",
-    appkit: "labelColor",
-    ios: (rgba(0, 0, 0, 1.0), rgba(255, 255, 255, 1.0)),
-    macos: (rgba(0, 0, 0, 0.847), rgba(255, 255, 255, 0.847)),
-  },
-  {
-    name: "secondaryLabel",
-    appkit: "secondaryLabelColor",
-    ios: (rgba(60, 60, 67, 0.6), rgba(235, 235, 245, 0.6)),
-    macos: (rgba(0, 0, 0, 0.498), rgba(255, 255, 255, 0.549)),
-  },
-  {
-    name: "tertiaryLabel",
-    appkit: "tertiaryLabelColor",
-    ios: (rgba(60, 60, 67, 0.298), rgba(235, 235, 245, 0.298)),
-    macos: (rgba(0, 0, 0, 0.259), rgba(255, 255, 255, 0.247)),
-  },
-  {
-    name: "placeholderText",
-    appkit: "placeholderTextColor",
-    ios: (rgba(60, 60, 67, 0.298), rgba(235, 235, 245, 0.298)),
-    macos: (rgba(0, 0, 0, 0.498), rgba(255, 255, 255, 0.549)),
-  },
-  {
-    name: "link",
-    appkit: "linkColor",
-    ios: (rgba(0, 122, 255, 1.0), rgba(9, 132, 255, 1.0)),
-    macos: (rgba(0, 104, 218, 1.0), rgba(65, 156, 255, 1.0)),
-  },
-  {
-    name: "separator",
-    appkit: "separatorColor",
-    ios: (rgba(60, 60, 67, 0.12), rgba(84, 84, 88, 0.5)),
-    macos: (rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12)),
-  },
-  {
-    name: "tint",
-    appkit: "controlAccentColor",
-    ios: (rgba(0, 136, 255, 1.0), rgba(0, 145, 255, 1.0)),
-    macos: (rgba(0, 122, 255, 1.0), rgba(0, 122, 255, 1.0)),
-  },
-  {
-    name: "systemBackground",
-    appkit: "textBackgroundColor",
-    ios: (rgba(255, 255, 255, 1.0), rgba(0, 0, 0, 1.0)),
-    macos: (rgba(255, 255, 255, 1.0), rgba(30, 30, 30, 1.0)),
-  },
-  {
-    name: "secondarySystemBackground",
-    appkit: "windowBackgroundColor",
-    ios: (rgba(242, 242, 247, 1.0), rgba(28, 28, 30, 1.0)),
-    macos: (rgba(255, 255, 255, 1.0), rgba(30, 30, 30, 1.0)),
-  },
-  {
-    name: "systemGroupedBackground",
-    appkit: "windowBackgroundColor",
-    ios: (rgba(242, 242, 247, 1.0), rgba(0, 0, 0, 1.0)),
-    macos: (rgba(255, 255, 255, 1.0), rgba(30, 30, 30, 1.0)),
-  },
-  {
-    name: "secondarySystemGroupedBackground",
-    appkit: "controlBackgroundColor",
-    ios: (rgba(255, 255, 255, 1.0), rgba(28, 28, 30, 1.0)),
-    macos: (rgba(255, 255, 255, 1.0), rgba(30, 30, 30, 1.0)),
-  },
-  {
-    name: "systemBlue",
-    appkit: "systemBlue",
-    ios: (rgba(0, 136, 255, 1.0), rgba(0, 145, 255, 1.0)),
-    macos: (rgba(0, 136, 255, 1.0), rgba(0, 145, 255, 1.0)),
-  },
-  {
-    name: "systemRed",
-    appkit: "systemRed",
-    ios: (rgba(255, 56, 60, 1.0), rgba(255, 66, 69, 1.0)),
-    macos: (rgba(255, 56, 60, 1.0), rgba(255, 66, 69, 1.0)),
-  },
-  {
-    name: "systemGreen",
-    appkit: "systemGreen",
-    ios: (rgba(52, 199, 89, 1.0), rgba(48, 209, 88, 1.0)),
-    macos: (rgba(52, 199, 89, 1.0), rgba(48, 209, 88, 1.0)),
-  },
-  {
-    name: "systemOrange",
-    appkit: "systemOrange",
-    ios: (rgba(255, 141, 40, 1.0), rgba(255, 146, 48, 1.0)),
-    macos: (rgba(255, 141, 40, 1.0), rgba(255, 146, 48, 1.0)),
-  },
-  {
-    name: "systemGray",
-    appkit: "systemGray",
-    ios: (rgba(142, 142, 147, 1.0), rgba(142, 142, 147, 1.0)),
-    macos: (rgba(142, 142, 147, 1.0), rgba(152, 152, 157, 1.0)),
-  },
+  sys(
+    "label",
+    (rgba(0, 0, 0), rgba(255, 255, 255)),
+    appkit="labelColor",
+    macos=(rgba(0, 0, 0, alpha=0.847), rgba(255, 255, 255, alpha=0.847)),
+  ),
+  sys(
+    "secondaryLabel",
+    (rgba(60, 60, 67, alpha=0.6), rgba(235, 235, 245, alpha=0.6)),
+    appkit="secondaryLabelColor",
+    macos=(rgba(0, 0, 0, alpha=0.498), rgba(255, 255, 255, alpha=0.549)),
+  ),
+  sys(
+    "tertiaryLabel",
+    (rgba(60, 60, 67, alpha=0.298), rgba(235, 235, 245, alpha=0.298)),
+    appkit="tertiaryLabelColor",
+    macos=(rgba(0, 0, 0, alpha=0.259), rgba(255, 255, 255, alpha=0.247)),
+  ),
+  sys(
+    "placeholderText",
+    (rgba(60, 60, 67, alpha=0.298), rgba(235, 235, 245, alpha=0.298)),
+    appkit="placeholderTextColor",
+    macos=(rgba(0, 0, 0, alpha=0.498), rgba(255, 255, 255, alpha=0.549)),
+  ),
+  sys(
+    "link",
+    (rgba(0, 122, 255), rgba(9, 132, 255)),
+    appkit="linkColor",
+    macos=(rgba(0, 104, 218), rgba(65, 156, 255)),
+  ),
+  sys(
+    "separator",
+    (rgba(60, 60, 67, alpha=0.12), rgba(84, 84, 88, alpha=0.5)),
+    appkit="separatorColor",
+    macos=(rgba(0, 0, 0, alpha=0.1), rgba(255, 255, 255, alpha=0.12)),
+  ),
+  sys(
+    "tint",
+    (rgba(0, 136, 255), rgba(0, 145, 255)),
+    appkit="controlAccentColor",
+    macos=(rgba(0, 122, 255), rgba(0, 122, 255)),
+  ),
+  sys(
+    "systemBackground",
+    (rgba(255, 255, 255), rgba(0, 0, 0)),
+    appkit="textBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "secondarySystemBackground",
+    (rgba(242, 242, 247), rgba(28, 28, 30)),
+    appkit="windowBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "systemGroupedBackground",
+    (rgba(242, 242, 247), rgba(0, 0, 0)),
+    appkit="windowBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "secondarySystemGroupedBackground",
+    (rgba(255, 255, 255), rgba(28, 28, 30)),
+    appkit="controlBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys("systemBlue", (rgba(0, 136, 255), rgba(0, 145, 255))),
+  sys("systemRed", (rgba(255, 56, 60), rgba(255, 66, 69))),
+  sys("systemGreen", (rgba(52, 199, 89), rgba(48, 209, 88))),
+  sys("systemOrange", (rgba(255, 141, 40), rgba(255, 146, 48))),
+  sys(
+    "systemGray",
+    (rgba(142, 142, 147), rgba(142, 142, 147)),
+    macos=(rgba(142, 142, 147), rgba(152, 152, 157)),
+  ),
 ]
 
 ///|
@@ -161,11 +153,6 @@ let system_colors : FixedArray[SystemColor] = [
 /// them.
 pub fn system_color_names() -> Array[String] {
   system_colors.iter().map(c => c.name).collect()
-}
-
-///|
-fn system_color(name : String) -> SystemColor? {
-  system_colors.iter().find_first(c => c.name == name)
 }
 
 ///|
@@ -203,7 +190,7 @@ fn SystemColor::on(
 #derive(Eq, Debug)
 pub enum ColorValue {
   Hex(Rgb)
-  System(String)
+  System(SystemColor)
 }
 
 ///|
@@ -211,7 +198,8 @@ pub enum ColorValue {
 pub fn ColorValue::parse(text : String) -> ColorValue? {
   match Rgb::parse(text) {
     Some(rgb) => Some(Hex(rgb))
-    None => system_color(text).map(c => System(c.name))
+    None =>
+      system_colors.iter().find_first(c => c.name == text).map(c => System(c))
   }
 }
 
@@ -233,11 +221,7 @@ pub fn ColorValue::resolve(
 ) -> Rgba {
   match self {
     Hex(rgb) => { rgb, alpha: 1.0, }
-    System(name) =>
-      match system_color(name) {
-        Some(c) => c.on(platform, appearance)
-        None => { rgb: base(appearance), alpha: 1.0, }
-      }
+    System(c) => c.on(platform, appearance)
   }
 }
 
@@ -249,29 +233,20 @@ fn ColorValue::platform_colors(self : ColorValue) -> (String, String) {
       let literal = "PlatformColor(rgb: \{hex_literal(rgb)})"
       (literal, literal)
     }
-    System(name) =>
-      match system_color(name) {
-        Some(c) => (c.uikit(), ".\{c.appkit}")
-        None => (".clear", ".clear")
-      }
+    System(c) => (c.uikit(), ".\{c.appkit}")
   }
 }
 
 ///|
-/// Whether a color drawn as `rgb` is `value` on `platform` in
-/// `appearance`: a translucent value as drawn over `background`, or over
-/// the window's base when that is unknown.
+/// Whether a color drawn as `rgb` is `value`, drawn over `background`, or
+/// over the window's base when that is unknown.
 fn drawn(
   rgb : Rgb,
   value : Rgba,
   appearance : String,
   background : Rgb?,
 ) -> Bool {
-  if value.alpha >= 1.0 {
-    value.rgb == rgb
-  } else {
-    value.over(background.unwrap_or(base(appearance))) == rgb
-  }
+  value.over(background.unwrap_or(base(appearance))) == rgb
 }
 
 ///|
@@ -282,10 +257,10 @@ pub fn system_color_of(
   appearance : String,
   background? : Rgb,
 ) -> String? {
-  for c in system_colors {
-    if drawn(rgb, c.on(platform, appearance), appearance, background) {
-      return Some(c.name)
-    }
-  }
-  None
+  system_colors
+  .iter()
+  .find_first(c => {
+    drawn(rgb, c.on(platform, appearance), appearance, background)
+  })
+  .map(c => c.name)
 }

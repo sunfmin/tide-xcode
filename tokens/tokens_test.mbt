@@ -195,8 +195,8 @@ test "the system as SwiftUI: adaptive colors, Dynamic Type fonts, spacing, motio
   let swift = @tokens.read(Json::object(system())).swift()
   for
     line in [
-      "    public static let textPrimary = adaptive(light: 0x1C1C1E, dark: 0xF2F2F7)",
-      "    public static let surfaceBase = adaptive(light: 0xFFFFFF, dark: 0x000000)",
+      "    public static let textPrimary = adaptive(light: PlatformColor(rgb: 0x1C1C1E), dark: PlatformColor(rgb: 0xF2F2F7))",
+      "    public static let surfaceBase = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0x000000))",
       "    public static let body = Font.system(.body, weight: .regular)", "    public static let title = Font.system(.largeTitle, weight: .bold)",
       "    public static let badge = Font.custom(\"Avenir Next\", size: 13, relativeTo: .caption).weight(.medium)",
       "    public static let s: CGFloat = 8", "    public static let minimumTarget: CGFloat = 44",
@@ -351,21 +351,8 @@ test "the tokens' test is written from the system: each color in each appearance
   for
     line in [
       "@testable import TodoApp", "        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(Color(nsColor: .labelColor), .aqua), \"text.primary in light\")",
-      "        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .darkAqua), rgba(0x1C1C1E), \"surface.row in dark\")",
+      "        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .darkAqua), [28, 28, 30, 255], \"surface.row in dark\")",
     ] {
     assert_true(test_swift.contains(line + "\n"), msg=line)
   }
-  // A changed color changes the test with it.
-  let s = system()
-  s["colors"] = {
-    "text.primary": { "light": "#000000", "dark": "#F2F2F7" },
-    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
-  }
-  assert_true(
-    @tokens.read(Json::object(s))
-    .swift_test("TodoApp")
-    .contains(
-      "XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(0x000000), \"text.primary in light\")",
-    ),
-  )
 }

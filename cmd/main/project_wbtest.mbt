@@ -256,7 +256,7 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
   )
   assert_true(
     @fs.read_text(tokens_test).contains(
-      "rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(0x000000), \"text.primary in light\")",
+      "rgba(DesignTokens.Colors.textPrimary, .aqua), [0, 0, 0, 255], \"text.primary in light\")",
     ),
   )
   @fs.write_text(

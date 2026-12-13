@@ -9,16 +9,16 @@ import XCTest
 final class DesignTokensTests: XCTestCase {
     /// Each color token resolves, in light and in dark, to what the design system names: its `#RRGGBB`, or the system color.
     func testEachColorIsWhatTheDesignSystemNames() {
-        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(0x1C1C1E), "text.primary in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), rgba(0xF2F2F7), "text.primary in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), rgba(0x5C5C61), "text.secondary in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), rgba(0xAEAEB2), "text.secondary in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .aqua), rgba(0xFFFFFF), "text.onAccent in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .darkAqua), rgba(0xFFFFFF), "text.onAccent in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), rgba(0xFFFFFF), "surface.base in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), rgba(0x000000), "surface.base in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .aqua), rgba(0x0A5FCC), "accent in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), rgba(0x0A5FCC), "accent in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), [28, 28, 30, 255], "text.primary in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), [242, 242, 247, 255], "text.primary in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), [92, 92, 97, 255], "text.secondary in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), [174, 174, 178, 255], "text.secondary in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .aqua), [255, 255, 255, 255], "text.onAccent in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .darkAqua), [255, 255, 255, 255], "text.onAccent in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), [255, 255, 255, 255], "surface.base in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), [0, 0, 0, 255], "surface.base in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .aqua), [10, 95, 204, 255], "accent in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), [10, 95, 204, 255], "accent in dark")
     }
 }
 
@@ -29,10 +29,5 @@ private func rgba(_ color: Color, _ appearance: NSAppearance.Name) -> [Int] {
         resolved = NSColor(color).usingColorSpace(.sRGB)
     }
     return [resolved!.redComponent, resolved!.greenComponent, resolved!.blueComponent, resolved!.alphaComponent].map { Int(($0 * 255).rounded()) }
-}
-
-/// An opaque `0xRRGGBB` as `rgba` writes it.
-private func rgba(_ rgb: UInt32) -> [Int] {
-    [Int((rgb >> 16) & 0xFF), Int((rgb >> 8) & 0xFF), Int(rgb & 0xFF), 255]
 }
 #endif

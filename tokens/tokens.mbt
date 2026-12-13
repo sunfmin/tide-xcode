@@ -259,14 +259,16 @@ pub fn control_size_names() -> Array[String] {
 let mac_least_target : Double = 20.0
 
 ///|
+/// The height in points of a Mac control at the control size `name`, if it
+/// is one.
+fn control_height(name : String) -> Double? {
+  control_sizes.iter().find_first(s => s.0 == name).map(s => s.1)
+}
+
+///|
 /// The height in points of a Mac control at the system's control size.
 fn DesignSystem::mac_control_height(self : DesignSystem) -> Double {
-  for s in control_sizes {
-    if s.0 == self.mac_control_size {
-      return s.1
-    }
-  }
-  mac_least_target
+  control_height(self.mac_control_size).unwrap_or(mac_least_target)
 }
 
 ///|
@@ -279,14 +281,7 @@ pub fn DesignSystem::minimum_target(
   platform : @design.Platform,
 ) -> Double {
   match platform.host() {
-    MacOS => {
-      let height = self.mac_control_height()
-      if height < mac_least_target {
-        height
-      } else {
-        mac_least_target
-      }
-    }
+    MacOS => @cmp.minimum(self.mac_control_height(), mac_least_target)
     _ => self.minimum_target
   }
 }
@@ -500,7 +495,7 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
   let mac_control_size = controls
     .string_or_none("mac_control_size")
     .unwrap_or("regular")
-  if !control_sizes.iter().any(s => s.0 == mac_control_size) {
+  if control_height(mac_control_size) is None {
     found.push(
       Malformed.finding(
         "controls.mac_control_size",

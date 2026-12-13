@@ -384,18 +384,6 @@ pub fn files(
 }
 
 ///|
-/// The template's design system, its DesignTokens.swift and the test of
-/// them: the test that keeps the template's own copies what the design
-/// system writes reads them.
-pub fn template_tokens() -> (String, String, String) {
-  (
-    template(design_system_path),
-    template("Sources/\{template_name}App/DesignTokens.swift"),
-    template("Tests/\{template_name}AppTests/DesignTokensTests.swift"),
-  )
-}
-
-///|
 /// `text` as JSON, `None` when it is not: the template's own files, which a
 /// test holds to parse.
 fn parsed(text : String) -> Json? {

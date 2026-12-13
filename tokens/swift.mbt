@@ -35,34 +35,31 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("  public enum Colors {")
   for c in self.colors {
     let name = swift_name(c.name)
-    match (c.light, c.dark) {
-      (Some(Hex(light)), Some(Hex(dark))) =>
-        line(
-          "    public static let \{name} = adaptive(light: \{hex_literal(light)}, dark: \{hex_literal(dark)})",
-        )
-      (Some(light), Some(dark)) => {
-        // A system color in both appearances is the system's own, which
-        // also follows increased contrast; else each appearance its value.
-        let (ui_light, ns_light) = light.platform_colors()
-        let (ui_dark, ns_dark) = dark.platform_colors()
-        let color = (kind : String, light : String, dark : String) => {
-          if light == dark {
-            "Color(\{kind}: \{light})"
-          } else {
-            "adaptive(light: \{light}, dark: \{dark})"
-          }
-        }
-        line("    #if canImport(UIKit)")
-        line(
-          "    public static let \{name} = \{color("uiColor", ui_light, ui_dark)}",
-        )
-        line("    #else")
-        line(
-          "    public static let \{name} = \{color("nsColor", ns_light, ns_dark)}",
-        )
-        line("    #endif")
+    guard (c.light, c.dark) is (Some(light), Some(dark)) else { continue }
+    let (ui_light, ns_light) = light.platform_colors()
+    let (ui_dark, ns_dark) = dark.platform_colors()
+    // A system color in both appearances is the system's own, which also
+    // follows increased contrast; else each appearance its value.
+    let color = (kind : String, light : String, dark : String) => {
+      if light == dark && kind != "" {
+        "Color(\{kind}: \{light})"
+      } else {
+        "adaptive(light: \{light}, dark: \{dark})"
       }
-      _ => ()
+    }
+    if (ui_light, ui_dark) == (ns_light, ns_dark) {
+      // Fixed colors: the same on every platform.
+      line("    public static let \{name} = \{color("", ui_light, ui_dark)}")
+    } else {
+      line("    #if canImport(UIKit)")
+      line(
+        "    public static let \{name} = \{color("uiColor", ui_light, ui_dark)}",
+      )
+      line("    #else")
+      line(
+        "    public static let \{name} = \{color("nsColor", ns_light, ns_dark)}",
+      )
+      line("    #endif")
     }
   }
   line("  }")
@@ -113,15 +110,6 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
     )
   }
   line("  }")
-  line("}")
-  line("")
-  line(
-    "/// A color that follows the appearance: `light` in light mode, `dark` in dark mode, each `0xRRGGBB`.",
-  )
-  line("private func adaptive(light: UInt32, dark: UInt32) -> Color {")
-  line(
-    "  adaptive(light: PlatformColor(rgb: light), dark: PlatformColor(rgb: dark))",
-  )
   line("}")
   line("")
   line("#if canImport(UIKit)")
@@ -214,7 +202,7 @@ pub fn DesignSystem::swift_test(
     for appearance in [("light", "aqua"), ("dark", "darkAqua")] {
       guard c.value(appearance.0) is Some(value) else { continue }
       let expected = match value {
-        Hex(rgb) => "rgba(\{hex_literal(rgb)})"
+        Hex(rgb) => "[\{rgb.r}, \{rgb.g}, \{rgb.b}, 255]"
         System(_) =>
           "rgba(Color(nsColor: \{value.platform_colors().1}), .\{appearance.1})"
       }
@@ -240,13 +228,6 @@ pub fn DesignSystem::swift_test(
   line("    }")
   line(
     "    return [resolved!.redComponent, resolved!.greenComponent, resolved!.blueComponent, resolved!.alphaComponent].map { Int(($0 * 255).rounded()) }",
-  )
-  line("}")
-  line("")
-  line("/// An opaque `0xRRGGBB` as `rgba` writes it.")
-  line("private func rgba(_ rgb: UInt32) -> [Int] {")
-  line(
-    "    [Int((rgb >> 16) & 0xFF), Int((rgb >> 8) & 0xFF), Int(rgb & 0xFF), 255]",
   )
   line("}")
   line("#endif")
