@@ -1,0 +1,661 @@
+// `tide-xcode webdriver` served (docs/adr/0011-webdriver-endpoint.md): the
+// loopback HTTP server, each session's BiDi sockets and the host child.
+// What a request means, what a session answers and which host command it
+// takes is the pure package's (@webdriver); this file asks and sends.
+
+///|
+/// What `tide-xcode webdriver` serves: the port on 127.0.0.1 (0 takes a
+/// free one), the host program and the prototype it loads, how long an
+/// unused session lives, and the provider's name.
+priv struct WebdriverOptions {
+  port : Int32
+  tide_host : String
+  package_dir : String?
+  product : String?
+  /// Seconds a session lives without a command; 0 keeps it until deleted.
+  idle : Int32
+  provider : String
+  /// The platform whose host serves every session: the iOS host for iOS
+  /// and iPadOS, the macOS host for macOS (ADR 0016).
+  platform : @design.Platform
+}
+
+///|
+/// One client's session as served: its pure state, when it was last used,
+/// and its BiDi sockets.
+priv struct Scene {
+  session : @webdriver.Session
+  mut used : Int64
+  sockets : Array[@websocket.Conn]
+  /// One command of the session at a time, so what it answers is of one
+  /// frame.
+  lock : @async.Mutex
+  /// One event on its sockets at a time.
+  sending : @async.Mutex
+}
+
+///|
+priv struct Provider {
+  options : WebdriverOptions
+  mut host : Host?
+  mut url : String
+  scenes : Map[String, Scene]
+  /// The prototype's revision: how many builds of different sources it has
+  /// shown, from 1.
+  mut revision : @webdriver.Revision
+  subscriptions : Ref[Int32]
+}
+
+///|
+/// Serves the Moonlight profile on 127.0.0.1 until stdin closes: announces
+/// `{"serving": url, …}` through `announce` once it listens, and answers what
+/// it stopped. The host child is started first and ended last.
+async fn webdriver(
+  options : WebdriverOptions,
+  announce : async (Json) -> Unit,
+) -> @core.Answer {
+  let provider : Provider = {
+    options,
+    host: None,
+    url: "",
+    scenes: {},
+    revision: @webdriver.Revision::new(""),
+    subscriptions: Ref(0),
+  }
+  let mut served = 0
+  let mut refused = None
+  @async.with_task_group(group => {
+    let host = Host::start(
+      group,
+      options.tide_host,
+      options.package_dir,
+      options.product,
+      options.platform,
+      line => provider.unasked(line),
+    ) catch {
+      e => {
+        refused = Some(
+          @core.Answer::refuse(
+            NoHost,
+            "\{options.tide_host} serve did not start: \{host_failure(e)}",
+            "build it with `swift build --package-path runtime` and pass its path as `--tide-host`; check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`)",
+          ),
+        )
+        return
+      }
+    }
+    provider.host = Some(host)
+    provider.revision = @webdriver.Revision::new(host.revision)
+    // Loopback alone: the endpoint is reached from another machine only
+    // through a forward the owner sets up (Rex), never by listening wider.
+    let server = @http.Server(
+      @socket.Addr::parse("127.0.0.1:\{options.port}"),
+      reuse_addr=true,
+    ) catch {
+      e => {
+        refused = Some(
+          @core.Answer::refuse(
+            ListenFailed,
+            "could not listen on 127.0.0.1:\{options.port}: \{e}",
+            "pass another `--port`, or 0 for a free one",
+          ),
+        )
+        host.stop()
+        return
+      }
+    }
+    provider.url = "http://\{server.local_addr()}"
+    announce(
+      @webdriver.serving(
+        provider.url,
+        provider=options.provider,
+        host=options.platform.host().name(),
+        catalogs=host.catalogs,
+      ),
+    )
+    group.spawn_bg(no_wait=true, () => {
+      server.run_forever(
+        (request, conn) => {
+          served = served + 1
+          provider.serve(request, conn)
+        },
+        allow_failure=true,
+      )
+    })
+    if options.idle > 0 {
+      group.spawn_bg(no_wait=true, () => provider.expire())
+    }
+    // The provider runs until whoever started it closes its stdin.
+    let _ = @stdio.stdin.drop_all() catch { _ => 0L }
+    for id in provider.scenes.keys().collect() {
+      provider.end(id)
+    }
+    server.close()
+    host.stop()
+  })
+  match refused {
+    Some(answer) => answer
+    None => Stopped(url=provider.url, requests=served)
+  }
+}
+
+///|
+fn host_failure(e : Error) -> String {
+  match e {
+    HostFailed(why) => why
+    e => "\{e}"
+  }
+}
+
+///|
+fn Provider::host(self : Provider) -> Host {
+  self.host.unwrap()
+}
+
+///|
+/// Answers one HTTP request: a BiDi socket's upgrade, or a Classic command,
+/// its value or its error as WebDriver writes them, and its line on stderr.
+async fn Provider::serve(
+  self : Provider,
+  request : @http.RequestHeader,
+  conn : @http.ServerConnection,
+) -> Unit {
+  let start = @async.now()
+  let verb = request.meth.to_string()
+  if request.headers.get("upgrade") is Some(_) {
+    return self.socket(request, conn)
+  }
+  let raw = conn.read_all() catch { _ => b"" }
+  let mut host_ms = 0.0
+  let answered = try {
+    let body = @webdriver.body(@utf8.decode_lossy(raw))
+    let (value, ms) = self.answer(@webdriver.route(verb, request.path), body)
+    host_ms = ms
+    Ok(value)
+  } catch {
+    e => Err(e)
+  }
+  let (status, text) = @webdriver.response(answered)
+  conn.send_response(status, if status == 200 { "OK" } else { "Error" }, extra_headers={
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "Content-Length": @utf8.encode(text).length().to_string(),
+  })
+  conn.write(@utf8.encode(text))
+  conn.end_response()
+  let line = @webdriver.logged(
+    verb,
+    request.path,
+    status,
+    ms=@async.now() - start,
+    host_ms~,
+  )
+  @stdio.stderr.text.write(line + "\n") catch {
+    _ => ()
+  }
+}
+
+///|
+/// What a session's command is asked of the host with: the command, the
+/// session given by whoever holds it.
+type Ask = async (@hostwire.Command) -> Result[
+  @hostwire.Reply,
+  @hostwire.HostFault,
+]
+
+///|
+/// The value of a routed command, and the host's milliseconds in it.
+async fn Provider::answer(
+  self : Provider,
+  routed : @webdriver.Routed,
+  body : Json,
+) -> (Json, Double) {
+  match routed.command {
+    Status =>
+      return (
+        @webdriver.status(self.options.provider, self.host().runtime),
+        0.0,
+      )
+    NewSession => return (self.new_session(body), 0.0)
+    Unsupported(name) =>
+      raise @webdriver.fail(
+        UnsupportedOperation,
+        "\{name} is outside the Moonlight profile",
+        UnsupportedFeature,
+      )
+    _ => ()
+  }
+  let id = routed.session.unwrap_or("")
+  guard self.scenes.get(id) is Some(scene) else {
+    raise @webdriver.WireError(InvalidSessionId, "no session \{id}", None)
+  }
+  scene.lock.acquire()
+  defer scene.lock.release()
+  guard self.scenes.contains(id) else {
+    raise @webdriver.WireError(InvalidSessionId, "no session \{id}", None)
+  }
+  scene.used = @async.now()
+  let session = scene.session
+  if session.read(routed.command, routed.element, body) is Some(value) {
+    return (value, 0.0)
+  }
+  let mut host_ms = 0.0
+  let ask = async fn(command : @hostwire.Command) {
+    let answer = self.host().ask(command, session=id)
+    if answer is Ok(reply) {
+      host_ms = host_ms + reply.ms
+    }
+    answer
+  }
+  // The session's frame, or one control of it, at the scale its
+  // observation names.
+  let shoot = async fn(target : String?, index : Int32?) -> String {
+    @webdriver.shot(
+      ask(Shot(target~, index~, scale=Some(@webdriver.frame_scale))),
+    )
+  }
+  let frame = async fn() -> String { shoot(None, None) }
+  let element = () => session.element(routed.element.unwrap_or(""))
+  let value : Json = match routed.command {
+    DeleteSession => {
+      self.end(id)
+      Json::null()
+    }
+    ElementClick => {
+      self.input(scene, ask, Click, element(), None)
+      Json::null()
+    }
+    ElementClear => {
+      self.input(scene, ask, Clear, element(), None)
+      Json::null()
+    }
+    ElementSendKeys => {
+      let text = @webdriver.keys(body)
+      self.input(scene, ask, Type, element(), Some(text))
+      Json::null()
+    }
+    PerformActions => {
+      for step in @webdriver.steps(body) {
+        self.step(scene, ask, step)
+      }
+      Json::null()
+    }
+    TakeScreenshot => Json::string(frame())
+    Extension(Capture) =>
+      @json.to_json(@webdriver.capture(self.state(scene), frame()))
+    Pin => {
+      let png = frame()
+      { "state": @json.to_json(self.state(scene)), "png": Json::string(png) }
+    }
+    TakeElementScreenshot => {
+      let index = element()
+      Json::string(
+        shoot(
+          Some(session.controls[index].id),
+          Some(@webdriver.nth_of(session.controls, index)),
+        ),
+      )
+    }
+    Extension(ListScenarios) =>
+      @json.to_json(@webdriver.scenarios(self.host().catalogs))
+    Extension(GetState) => @json.to_json(self.state(scene))
+    Extension(Inspect) => {
+      look(scene, ask)
+      @json.to_json(session.inspection(self.state(scene)))
+    }
+    Extension(Select) => {
+      let (scenario, variant) = session.selection(body)
+      self.select(scene, ask, scenario, variant)
+      @json.to_json(self.state(scene))
+    }
+    Extension(Reset) => {
+      self.select(scene, ask, session.scenario, Some(session.variant))
+      @json.to_json(self.state(scene))
+    }
+    Extension(Reload) => {
+      let reply = @webdriver.answered(self.host().ask(Reload))
+      guard reply.reload is Some(report) else {
+        raise @webdriver.WireError(
+          UnknownError,
+          "the host did not reload: \{ToJson::to_json(reply).stringify()}",
+          None,
+        )
+      }
+      if report.error is Some(why) {
+        raise @webdriver.WireError(
+          UnknownError,
+          "the reload failed: \{why}",
+          None,
+        )
+      }
+      self.reloaded(report, held=id)
+      @json.to_json(self.state(scene))
+    }
+    _ => Json::null()
+  }
+  (value, host_ms)
+}
+
+///|
+/// New Session: the session `@webdriver.Session::new` makes, its scene
+/// opened in the host. Its id is random: holding it is what lets a client
+/// drive the session.
+async fn Provider::new_session(self : Provider, body : Json) -> Json {
+  let asked = @webdriver.requested(body, self.host().runtime)
+  let id = random_id()
+  let (session, open) = @webdriver.Session::new(id, asked, self.host().catalogs)
+  if self.host().ask(open, session=id) is Err(fault) {
+    raise @webdriver.WireError(SessionNotCreated, fault.error, None)
+  }
+  let scene : Scene = {
+    session,
+    used: @async.now(),
+    sockets: [],
+    lock: @async.Mutex(),
+    sending: @async.Mutex(),
+  }
+  self.scenes[id] = scene
+  look(scene, command => self.host().ask(command, session=id))
+  session.created(
+    asked,
+    provider=self.options.provider,
+    idle=self.options.idle,
+    url=self.url,
+  )
+}
+
+///|
+/// Ends a session: its scene closed in the host, its sockets closed.
+async fn Provider::end(self : Provider, id : String) -> Unit {
+  guard self.scenes.get(id) is Some(scene) else { return }
+  self.scenes.remove(id)
+  let _ = self.host().ask(Close, session=id)
+  for socket in scene.sockets {
+    socket.close()
+  }
+}
+
+///|
+/// Ends each session unused for longer than its lifetime, every second.
+async fn Provider::expire(self : Provider) -> Unit {
+  let limit = self.options.idle.to_int64() * 1000L
+  for ;; {
+    @async.sleep(1000)
+    let now = @async.now()
+    for id, scene in self.scenes {
+      if now - scene.used > limit {
+        self.end(id)
+      }
+    }
+  }
+}
+
+///|
+/// Reads the session's controls and focus as the host shows them now.
+async fn look(scene : Scene, ask : Ask) -> Unit {
+  scene.session.take(@webdriver.answered(ask(Controls)))
+}
+
+///|
+/// One input on the control at `index`: the host runs it through the
+/// session's views; a new frame follows, then the action with its outcome.
+async fn Provider::input(
+  self : Provider,
+  scene : Scene,
+  ask : Ask,
+  kind : @protocol.ActionKind,
+  index : Int32,
+  text : String?,
+) -> Unit {
+  let session = scene.session
+  let control = session.controls[index]
+  let reply = match ask(session.input(kind, index, text)) {
+    Ok(reply) => reply
+    Err(fault) => raise @webdriver.refused(fault)
+  }
+  let changed = reply.changed.unwrap_or([])
+  session.take(reply)
+  self.acted(scene, @webdriver.action(kind, control, text), changed)
+}
+
+///|
+/// Publishes the session's frame after an action, and the action's record:
+/// what it did, and the controls it `changed`.
+async fn Provider::acted(
+  self : Provider,
+  scene : Scene,
+  action : @protocol.Action,
+  changed : Array[String],
+) -> Unit {
+  self.framed(scene)
+  self.publish(
+    scene,
+    @protocol.event_action,
+    @json.to_json(
+      (
+        {
+          state: self.state(scene),
+          action,
+          outcome: { changed, focus: scene.session.focus, },
+        } : @protocol.ActionRecord),
+    ),
+  )
+}
+
+///|
+/// One step of Perform Actions.
+async fn Provider::step(
+  self : Provider,
+  scene : Scene,
+  ask : Ask,
+  step : @webdriver.Step,
+) -> Unit {
+  let session = scene.session
+  match step {
+    PointerMove(x~, y~, origin~) => session.point(x, y, origin)
+    PointerUp => {
+      let (x, y) = session.pointer
+      self.input(
+        scene,
+        ask,
+        Press,
+        @webdriver.hit_test(session.controls, x, y),
+        None,
+      )
+    }
+    Key(key) => {
+      guard session.focused() is Some(index) else {
+        raise @webdriver.WireError(
+          ElementNotInteractable,
+          "no control has focus",
+          None,
+        )
+      }
+      self.input(scene, ask, Key, index, Some(key))
+    }
+    Scroll(x~, y~, dx~, dy~, origin~) => {
+      let (x, y) = session.at(x, y, origin)
+      // A point on no control is no such element, as for a press.
+      @webdriver.hit_test(session.controls, x, y) |> ignore
+      let container = @webdriver.scroll_container(session.controls, x, y)
+      let before = session.controls.map(c => c.rect)
+      let reply = match
+        ask(
+          Wheel(
+            x=x.to_double(),
+            y=y.to_double(),
+            dx=dx.to_double(),
+            dy=dy.to_double(),
+          ),
+        ) {
+        Ok(reply) => reply
+        Err(fault) =>
+          raise @webdriver.fail(
+            ElementNotInteractable,
+            fault.error,
+            NotScrollable,
+          )
+      }
+      session.take(reply)
+      // The container changed when anything in it moved.
+      let moved = session.controls.map(c => c.rect) != before
+      self.acted(
+        scene,
+        @webdriver.scroll_action(container, dx, dy),
+        if moved {
+          container.map(c => [c]).unwrap_or([])
+        } else {
+          []
+        },
+      )
+    }
+  }
+}
+
+///|
+/// Select, and Reset: shows `scenario` from its start in `variant`, as
+/// `@webdriver.Session::select` plans it. A new generation starts: earlier
+/// handles are stale.
+async fn Provider::select(
+  self : Provider,
+  scene : Scene,
+  ask : Ask,
+  scenario : String,
+  variant : @protocol.Variant?,
+) -> Unit {
+  let selected = scene.session.select(self.host().catalogs, scenario, variant)
+  for command in selected.commands {
+    @webdriver.answered(ask(command)) |> ignore
+  }
+  scene.session.selected(selected)
+  look(scene, ask)
+  self.framed(scene)
+}
+
+///|
+/// A reload the host did, asked or on a saved source: every session starts a
+/// new generation, reads its controls again and is told. `held` names the
+/// session whose command is running, whose lock is already held.
+async fn Provider::reloaded(
+  self : Provider,
+  report : @hostwire.ReloadReport,
+  held? : String,
+) -> Unit {
+  if report.error is Some(_) {
+    return
+  }
+  // A build of other sources is the prototype's next revision.
+  self.revision.built(report.revision)
+  for id, scene in self.scenes {
+    let mine = held is Some(h) && h == id
+    if !mine {
+      scene.lock.acquire()
+    }
+    let previous = scene.session.reloaded()
+    look(scene, command => self.host().ask(command, session=id)) catch {
+      _ => ()
+    }
+    self.framed(scene)
+    self.publish(
+      scene,
+      @protocol.event_reloaded,
+      @json.to_json(
+        (
+          { state: self.state(scene), previous_generation: previous, } :
+          @protocol.ReloadEvent),
+      ),
+    )
+    if !mine {
+      scene.lock.release()
+    }
+  }
+}
+
+///|
+/// A line the host wrote unasked: a reload on a saved source.
+async fn Provider::unasked(self : Provider, line : @hostwire.Reply) -> Unit {
+  if line.reload is Some(report) {
+    self.reloaded(report) catch {
+      _ => ()
+    }
+  }
+}
+
+///|
+/// The session's next frame, announced to its subscribers.
+async fn Provider::framed(self : Provider, scene : Scene) -> Unit {
+  scene.session.framed()
+  self.publish(scene, @protocol.event_frame, @json.to_json(self.state(scene)))
+}
+
+///|
+/// Sends `event` to each socket of the session subscribed to it.
+async fn Provider::publish(
+  self : Provider,
+  scene : Scene,
+  event : String,
+  params : Json,
+) -> Unit {
+  ignore(self)
+  guard scene.session.event(event, params) is Some(text) else { return }
+  scene.sending.acquire()
+  defer scene.sending.release()
+  for socket in scene.sockets {
+    socket.send_text(text) catch {
+      _ => ()
+    }
+  }
+}
+
+///|
+/// A BiDi socket on `/session/<id>`: the session's `session.*` commands and
+/// its events, nothing of any other session.
+async fn Provider::socket(
+  self : Provider,
+  request : @http.RequestHeader,
+  conn : @http.ServerConnection,
+) -> Unit {
+  let id = request.path.replace(old="/session/", new="")
+  guard request.path.has_prefix("/session/") &&
+    self.scenes.get(id) is Some(scene) else {
+    conn.send_response(404, "Not Found")
+    conn.end_response()
+    return
+  }
+  let ws = @websocket.Conn::from_http_server(request, conn) catch {
+    _ => return
+  }
+  // The connection is the socket's now: no HTTP request follows on it.
+  defer conn.close()
+  scene.sockets.push(ws)
+  defer (if scene.sockets.search_by(s => physical_equal(s, ws)) is Some(i) {
+    scene.sockets.remove(i) |> ignore
+  })
+  for ;; {
+    let message = ws.recv() catch { _ => break }
+    let text = message.text.read_all() catch { _ => break }
+    let reply = scene.session.message(text, self.subscriptions)
+    scene.sending.acquire()
+    ws.send_text(reply.stringify()) catch {
+      _ => ()
+    }
+    scene.sending.release()
+  }
+}
+
+///|
+/// The session's state, as of the prototype's revision.
+fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
+  scene.session.state(
+    provider=self.options.provider,
+    revision=self.revision.count,
+  )
+}
+
+///|
+/// 128 random bits from the system, as hex: a session id no one guesses.
+async fn random_id() -> String {
+  let file = @fs.open("/dev/urandom", mode=ReadOnly)
+  defer file.close()
+  @webdriver.hex(file.read_exactly(16))
+}

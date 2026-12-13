@@ -1,0 +1,862 @@
+// A session as the endpoint decides it, pure: what a client asked New
+// Session for, the scene it drives as the host last showed it, what each
+// Classic command answers from that scene, the host command an input or a
+// Select is, and the BiDi subscriptions its events go to. The effect package
+// (service/webdriver.mbt) asks the host what these name and serves the wire.
+
+///|
+/// One prototype the host shows, read once from its catalog: its scenarios,
+/// id and title, and its variants, as the host names them and as the profile
+/// writes them.
+#derive(Eq, Debug)
+pub(all) struct Catalog {
+  prototype : String
+  scenarios : Array[(String, String)]
+  variants : Array[(String, @protocol.Variant)]
+}
+
+///|
+/// The catalog the host answered, its variants only those the profile can
+/// write.
+pub fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
+  {
+    prototype: catalog.prototype,
+    scenarios: catalog.scenarios.map(s => (s.id, s.title)),
+    variants: catalog.variants.filter_map(wire_variant),
+  }
+}
+
+///|
+/// Every scenario of every prototype the host shows, each in its variants.
+pub fn scenarios(catalogs : Array[Catalog]) -> @protocol.ScenarioList {
+  let scenarios = []
+  for catalog in catalogs {
+    let variants = catalog.variants.map(v => v.1)
+    for scenario in catalog.scenarios {
+      scenarios.push(
+        ({ id: scenario.0, title: scenario.1, variants, } : @protocol.Scenario),
+      )
+    }
+  }
+  { scenarios, }
+}
+
+///|
+/// The catalog of the prototype that shows `scenario`.
+pub fn catalog_of(catalogs : Array[Catalog], scenario : String) -> Catalog? {
+  catalogs
+  .search_by(c => c.scenarios.iter().any(s => s.0 == scenario))
+  .map(i => catalogs[i])
+}
+
+///|
+/// What `tide-xcode webdriver` prints once it listens: where, as whom, the
+/// profile, the host and the prototypes it shows.
+pub fn serving(
+  url : String,
+  provider~ : String,
+  host~ : String,
+  catalogs~ : Array[Catalog],
+) -> Json {
+  {
+    "serving": Json::string(url),
+    "provider": Json::string(provider),
+    "profile": Json::string(@protocol.profile_version),
+    "host": Json::string(host),
+    "prototypes": Json::array(catalogs.map(c => Json::string(c.prototype))),
+  }
+}
+
+///|
+/// Status: ready, as `provider`, on the runtimes a host measured as
+/// `measured` serves.
+pub fn status(provider : String, measured : @protocol.Runtime) -> Json {
+  {
+    "ready": true,
+    "message": "ready",
+    "moonlight:provider": Json::string(provider),
+    "moonlight:profiles": [Json::string(@protocol.profile_version)],
+    "moonlight:runtimes": @json.to_json(runtimes(measured)),
+  }
+}
+
+///|
+/// A request's body: none is `null`, anything else must be JSON.
+pub fn body(text : String) -> Json raise WireError {
+  if text.is_empty() {
+    return Json::null()
+  }
+  @json.parse(text) catch {
+    _ => raise fail(InvalidArgument, "the body is not JSON", UnsupportedFeature)
+  }
+}
+
+///|
+/// What a Classic request answers: its status and its body, `{"value": …}`.
+pub fn response(value : Result[Json, Error]) -> (Int32, String) {
+  let (status, value) = match value {
+    Ok(v) => (200, v)
+    Err(WireError(_) as e) => (e.status(), e.value())
+    Err(e) => (500, WireError(UnknownError, "\{e}", None).value())
+  }
+  (status, Json::object({ "value": value }).stringify())
+}
+
+///|
+/// The line a request leaves on stderr: method, path, status, its
+/// milliseconds and the host's, never a body.
+pub fn logged(
+  verb : String,
+  path : String,
+  status : Int32,
+  ms~ : Int64,
+  host_ms~ : Double,
+) -> String {
+  Json::object({
+    "method": Json::string(verb),
+    "path": Json::string(path),
+    "status": Json::number(status.to_double()),
+    "ms": Json::number(ms.to_double()),
+    "host_ms": Json::number(host_ms),
+  }).stringify()
+}
+
+///|
+/// What a New Session asks for: the profile version it negotiated, the
+/// target it binds to and the runtime that serves it, its scenario when it
+/// names one, and whether it wants a BiDi socket.
+#derive(Eq, Debug)
+pub(all) struct Requested {
+  version : String
+  target : @protocol.Target?
+  runtime : @protocol.Runtime
+  scenario : String?
+  socket : Bool
+}
+
+///|
+/// New Session's body read: `alwaysMatch`, then `firstMatch`'s first entry
+/// over it, negotiated and bound on a host measured as `measured`.
+pub fn requested(
+  body : Json,
+  measured : @protocol.Runtime,
+) -> Requested raise WireError {
+  let caps : Map[String, Json] = Map([])
+  if body is Object(o) && o.get("capabilities") is Some(Object(c)) {
+    if c.get("alwaysMatch") is Some(Object(always)) {
+      for k, v in always {
+        caps[k] = v
+      }
+    }
+    if c.get("firstMatch") is Some(Array([Object(first), ..])) {
+      for k, v in first {
+        caps[k] = v
+      }
+    }
+  }
+  let version = negotiate(caps.get(@protocol.capability_profile))
+  let target = match caps.get(@protocol.capability_target) {
+    Some(Null) | None => None
+    Some(t) => Some(target(t))
+  }
+  {
+    version,
+    target,
+    runtime: bind(measured, target),
+    scenario: match caps.get(@protocol.capability_scenario) {
+      Some(String(s)) => Some(s)
+      _ => None
+    },
+    socket: caps.get("webSocketUrl") is Some(True),
+  }
+}
+
+///|
+/// The host command that opens a session's scene on `scenario` from its
+/// start, in the variant the host knows as `variant_id`.
+pub fn open(scenario : String, variant_id : String) -> @hostwire.Command {
+  Open(
+    scenario~,
+    finished=None,
+    variant=Some(variant_id),
+    restore=None,
+    store=None,
+  )
+}
+
+///|
+/// The host's reply; its fault refused as an unknown error, with what the
+/// host said.
+pub fn answered(
+  answer : Result[@hostwire.Reply, @hostwire.HostFault],
+) -> @hostwire.Reply raise WireError {
+  match answer {
+    Ok(reply) => reply
+    Err(fault) => raise WireError(UnknownError, fault.error, None)
+  }
+}
+
+///|
+/// The frame a Shot answered, base64; a reply with none is an unknown error.
+pub fn shot(
+  answer : Result[@hostwire.Reply, @hostwire.HostFault],
+) -> String raise WireError {
+  let why = match answer {
+    Ok({ png: Some(png), .. }) => return png
+    Ok(reply) => ToJson::to_json(reply).stringify()
+    Err(fault) => fault.error
+  }
+  raise WireError(UnknownError, "the host drew no frame: \{why}", None)
+}
+
+///|
+/// What an input the host refused is: a control it cannot act on `element
+/// not interactable`, one it no longer shows `no such element`.
+pub fn refused(fault : @hostwire.HostFault) -> WireError {
+  match fault.refusal {
+    Some(NotInteractable) =>
+      WireError(ElementNotInteractable, fault.error, None)
+    Some(MissingTarget) => fail(NoSuchElement, fault.error, MissingTarget)
+    None => WireError(UnknownError, fault.error, None)
+  }
+}
+
+///|
+/// `bytes` as lowercase hex: a session id from random bytes.
+pub fn hex(bytes : Bytes) -> String {
+  let digits = "0123456789abcdef"
+  let out = StringBuilder()
+  for b in bytes {
+    let n = b.to_int()
+    out.write_char(digits[n / 16].to_int().unsafe_to_char())
+    out.write_char(digits[n % 16].to_int().unsafe_to_char())
+  }
+  out.to_string()
+}
+
+///|
+/// How many builds of different sources the prototype has shown, from 1, and
+/// the digest of the last.
+pub struct Revision {
+  mut count : Int32
+  mut digest : String
+}
+
+///|
+/// The first revision: the build of `digest`.
+pub fn Revision::new(digest : String) -> Revision {
+  { count: 1, digest, }
+}
+
+///|
+/// A build of `digest`: the next revision when its sources differ.
+pub fn Revision::built(self : Revision, digest : String) -> Unit {
+  if digest != self.digest {
+    self.count = self.count + 1
+    self.digest = digest
+  }
+}
+
+///|
+/// One client's session: its scene in the host, the generation and frame it
+/// is at, the controls last read, its timeouts and its BiDi subscriptions.
+/// Only its methods change it.
+pub struct Session {
+  id : String
+  mut prototype : String
+  mut scenario : String
+  mut variant : @protocol.Variant
+  /// The scene's bounds in points, as the host last read them: what a frame
+  /// covers.
+  mut bounds : @protocol.Rect
+  /// The variant's text size and what a frame does not show as the
+  /// platform would, as the host last read them: an observation's text
+  /// category and limitations.
+  mut text_category : String
+  mut limitations : Array[String]
+  /// The target the session is bound to, for its whole life: only a
+  /// runtime that satisfies it serves the session. None for a session
+  /// started without one, which satisfies no target.
+  target : @protocol.Target?
+  /// The runtime that serves the session, for its whole life.
+  runtime : @protocol.Runtime
+  mut generation : Int32
+  mut frame : Int32
+  mut controls : Array[@hostwire.Control]
+  mut focus : String?
+  mut pointer : (Int32, Int32)
+  timeouts : Map[String, Json]
+  subscriptions : Map[String, Array[String]]
+}
+
+///|
+/// A new session `id` on what `asked` names: its scenario, or the first
+/// prototype's first when it names none, in that prototype's first variant;
+/// and the host command that opens it. A scenario no catalog shows is
+/// `session not created` (`unknown-scenario`).
+pub fn Session::new(
+  id : String,
+  asked : Requested,
+  catalogs : Array[Catalog],
+) -> (Session, @hostwire.Command) raise WireError {
+  let scenario = match (asked.scenario, catalogs) {
+    (Some(s), _) => s
+    (None, [{ scenarios: [(s, _), ..], .. }, ..]) => s
+    (None, _) => ""
+  }
+  guard catalog_of(catalogs, scenario) is Some(catalog) &&
+    catalog.variants is [(variant_id, variant), ..] else {
+    raise WireError(
+      SessionNotCreated,
+      "no scenario \{scenario}",
+      Some({
+        reason: UnknownScenario,
+        matches: None,
+        generation: None,
+        supported: None,
+        runtimes: None,
+      }),
+    )
+  }
+  let session = {
+    id,
+    prototype: catalog.prototype,
+    scenario,
+    variant,
+    bounds: { x: 0, y: 0, width: variant.width, height: variant.height, },
+    text_category: "large",
+    limitations: [],
+    target: asked.target,
+    runtime: asked.runtime,
+    generation: 1,
+    frame: 1,
+    controls: [],
+    focus: None,
+    pointer: (0, 0),
+    timeouts: { "script": 30000, "pageLoad": 300000, "implicit": 0 },
+    subscriptions: {},
+  }
+  (session, open(scenario, variant_id))
+}
+
+///|
+/// New Session's value: the id and the capabilities it was given. `url` is
+/// where the endpoint serves; a session that asked for a socket is told
+/// where its own is.
+pub fn Session::created(
+  self : Session,
+  asked : Requested,
+  provider~ : String,
+  idle~ : Int32,
+  url~ : String,
+) -> Json {
+  let capabilities : Map[String, Json] = Map([
+    ("browserName", "moonlight"),
+    (@protocol.capability_profile, Json::string(asked.version)),
+    (
+      @protocol.capability_features,
+      Json::array(@protocol.features.iter().map(f => Json::string(f)).collect()),
+    ),
+    (@protocol.capability_provider, Json::string(provider)),
+    ("moonlight:scenario", Json::string(self.scenario)),
+    (@protocol.capability_runtime, @json.to_json(self.runtime)),
+    ("tide-xcode:idle", Json::number(idle.to_double())),
+  ])
+  if self.target is Some(t) {
+    capabilities[@protocol.capability_target] = @json.to_json(t)
+  }
+  if asked.socket {
+    capabilities["webSocketUrl"] = Json::string(
+      url.replace(old="http://", new="ws://") + "/session/\{self.id}",
+    )
+  }
+  {
+    "sessionId": Json::string(self.id),
+    "capabilities": Json::object(capabilities),
+  }
+}
+
+///|
+/// Takes a host reply's controls and focus as the session's: those it
+/// shows, as a person sees them. A control scrolled out of its container, or
+/// drawn nowhere, is in no Inspect, Find or hit test until it shows.
+pub fn Session::take(self : Session, reply : @hostwire.Reply) -> Unit {
+  if reply.controls is Some(controls) {
+    self.controls = controls.filter(c => !c.has("offscreen"))
+  }
+  if reply.bounds is Some(bounds) {
+    self.bounds = bounds
+  }
+  if reply.text_size is Some(size) {
+    self.text_category = size
+  }
+  if reply.approximations is Some(limitations) {
+    self.limitations = limitations
+  }
+  if reply.session is Some(session) {
+    self.focus = session.presentation.focus
+  }
+}
+
+///|
+/// The session's identity now: provider, session, scenario, variant,
+/// generation, revision and frame, and the observation of its frame: the
+/// target it is bound to, the runtime that draws it, and the text size,
+/// bounds, scale and limitations it is drawn with.
+pub fn Session::state(
+  self : Session,
+  provider~ : String,
+  revision~ : Int32,
+) -> @protocol.SceneState {
+  {
+    provider,
+    session: self.id,
+    scenario: self.scenario,
+    variant: self.variant,
+    generation: self.generation,
+    revision,
+    frame: self.frame,
+    observation: Some({
+      target: self.target,
+      runtime: self.runtime,
+      text_category: self.text_category,
+      bounds: self.bounds,
+      scale: frame_scale.to_double(),
+      limitations: self.limitations,
+    }),
+  }
+}
+
+///|
+/// The next frame: what a `frame` event announces.
+pub fn Session::framed(self : Session) -> Unit {
+  self.frame = self.frame + 1
+}
+
+///|
+/// A reload: a new generation starts, earlier handles are stale. Answers
+/// the generation before it.
+pub fn Session::reloaded(self : Session) -> Int32 {
+  let previous = self.generation
+  self.generation = previous + 1
+  previous
+}
+
+///|
+/// The handle of the control at `index`, in this generation.
+pub fn Session::handle(self : Session, index : Int32) -> String {
+  let handle : Handle = {
+    session: self.id,
+    generation: self.generation,
+    nth: nth_of(self.controls, index),
+    semantic_id: self.controls[index].id,
+  }
+  handle.to_string()
+}
+
+///|
+/// The index of the control the handle `text` names, still shown; one no
+/// longer shown is `no such element` (`missing-target`).
+pub fn Session::element(self : Session, text : String) -> Int32 raise WireError {
+  let handle = resolve(text, session=self.id, generation=self.generation)
+  guard find_nth(self.controls, handle.semantic_id, handle.nth) is Some(index) else {
+    raise fail(
+      NoSuchElement,
+      "\{handle.semantic_id} is no longer shown",
+      MissingTarget,
+    )
+  }
+  index
+}
+
+///|
+/// The index of the control with focus, if one has it and is shown.
+pub fn Session::focused(self : Session) -> Int32? {
+  match self.focus {
+    Some(focus) => find_nth(self.controls, focus, 0)
+    None => None
+  }
+}
+
+///|
+/// The point `(x, y)` names: in the scene, or from the centre of the control
+/// whose handle is `origin`.
+pub fn Session::at(
+  self : Session,
+  x : Int32,
+  y : Int32,
+  origin : String?,
+) -> (Int32, Int32) raise WireError {
+  match origin {
+    None => (x, y)
+    Some(handle) => {
+      let r = self.controls[self.element(handle)].rect
+      (r.x + r.width / 2 + x, r.y + r.height / 2 + y)
+    }
+  }
+}
+
+///|
+/// A pointer move: the pointer at the point `(x, y)` names.
+pub fn Session::point(
+  self : Session,
+  x : Int32,
+  y : Int32,
+  origin : String?,
+) -> Unit raise WireError {
+  self.pointer = self.at(x, y, origin)
+}
+
+///|
+/// What a Classic command answers from the session as it is, asking the
+/// host nothing: its timeouts, window, the elements a locator or focus
+/// finds, and what an element shows. None for a command the host must
+/// answer.
+pub fn Session::read(
+  self : Session,
+  command : Command,
+  element : String?,
+  body : Json,
+) -> Json? raise WireError {
+  let control = () => self.controls[self.element(element.unwrap_or(""))]
+  let value : Json = match command {
+    GetTimeouts => Json::object(self.timeouts)
+    SetTimeouts => {
+      if body is Object(o) {
+        for key, value in o {
+          self.timeouts[key] = value
+        }
+      }
+      Json::null()
+    }
+    GetWindowHandle => Json::string("scene-\{self.id}")
+    GetWindowHandles => [Json::string("scene-\{self.id}")]
+    GetActiveElement => {
+      guard self.focused() is Some(index) else {
+        raise fail(NoSuchElement, "no control has focus", MissingTarget)
+      }
+      reference(self.handle(index))
+    }
+    FindElement => {
+      let (strategy, value) = locator(body)
+      reference(self.handle(locate_one(self.controls, strategy, value)))
+    }
+    FindElements => {
+      let (strategy, value) = locator(body)
+      Json::array(
+        locate(self.controls, strategy, value).map(i => {
+          reference(self.handle(i))
+        }),
+      )
+    }
+    IsElementSelected => Json::boolean(control().has("selected"))
+    IsElementEnabled => Json::boolean(!control().has("disabled"))
+    GetElementText => Json::string(control().text())
+    GetElementRect => @json.to_json(control().rect)
+    GetComputedRole => Json::string(control().role)
+    GetComputedLabel => Json::string(control().label)
+    ReleaseActions => Json::null()
+    _ => return None
+  }
+  Some(value)
+}
+
+///|
+fn locator(body : Json) -> (String, String) raise WireError {
+  guard body is Object(o) &&
+    o.get("using") is Some(String(strategy)) &&
+    o.get("value") is Some(String(value)) else {
+    raise fail(
+      InvalidArgument,
+      "a locator is `{\"using\", \"value\"}`",
+      UnsupportedFeature,
+    )
+  }
+  (strategy, value)
+}
+
+///|
+/// The text Element Send Keys types.
+pub fn keys(body : Json) -> String raise WireError {
+  guard body is Object(o) && o.get("text") is Some(String(text)) else {
+    raise fail(InvalidArgument, "text must be a string", UnsupportedFeature)
+  }
+  text
+}
+
+///|
+/// The host command that runs `kind` on the control at `index` through the
+/// session's views. A scroll is a wheel at a point, never one of these.
+pub fn Session::input(
+  self : Session,
+  kind : @protocol.ActionKind,
+  index : Int32,
+  text : String?,
+) -> @hostwire.Command raise WireError {
+  let target = self.controls[index].id
+  let nth = Some(nth_of(self.controls, index))
+  match kind {
+    Type | Key => Type(target~, index=nth, text=text.unwrap_or(""))
+    Clear => Clear(target~, index=nth)
+    Click | Press => Press(target~, index=nth)
+    Scroll =>
+      raise WireError(
+        UnknownError,
+        "a scroll is a wheel at a point, never an input on a control",
+        None,
+      )
+  }
+}
+
+///|
+/// The inspection of the session: its state and every control it shows,
+/// each with its handle.
+pub fn Session::inspection(
+  self : Session,
+  state : @protocol.SceneState,
+) -> @protocol.Inspection {
+  let controls = []
+  for i, control in self.controls {
+    controls.push(to_wire(control, self.handle(i)))
+  }
+  { state, controls, }
+}
+
+///|
+/// What a Select's body asks: a scenario, and a variant when it names one. A
+/// target other than the session's is refused: a session keeps its target.
+pub fn Session::selection(
+  self : Session,
+  body : Json,
+) -> (String, @protocol.Variant?) raise WireError {
+  guard body is Object(o) && o.get("scenario") is Some(String(scenario)) else {
+    raise fail(InvalidArgument, "select takes a scenario", UnknownScenario)
+  }
+  match o.get("target") {
+    Some(Null) | None => ()
+    Some(t) =>
+      if self.target != Some(target(t)) {
+        raise target_switch(self.target)
+      }
+  }
+  let variant = match o.get("variant") {
+    Some(Null) | None => None
+    Some(v) =>
+      Some(
+        (@json.from_json(v) : @protocol.Variant) catch {
+          _ =>
+            raise fail(
+              InvalidArgument,
+              "not a variant: \{v.stringify()}",
+              UnsupportedFeature,
+            )
+        },
+      )
+  }
+  (scenario, variant)
+}
+
+///|
+/// A Select or Reset planned: the host commands that show the scenario from
+/// its start, and what the session is once they have.
+#derive(Eq, Debug)
+pub(all) struct Selected {
+  commands : Array[@hostwire.Command]
+  prototype : String
+  scenario : String
+  variant : @protocol.Variant
+}
+
+///|
+/// Plans showing `scenario` in `variant`: the current one when none is
+/// named, or the prototype's first when the prototype changes. Within a
+/// prototype the scene switches scenario and variant and drops focus;
+/// another prototype's scene is closed and opened anew.
+pub fn Session::select(
+  self : Session,
+  catalogs : Array[Catalog],
+  scenario : String,
+  variant : @protocol.Variant?,
+) -> Selected raise WireError {
+  guard catalog_of(catalogs, scenario) is Some(catalog) else {
+    raise fail(InvalidArgument, "no scenario \{scenario}", UnknownScenario)
+  }
+  let same = catalog.prototype == self.prototype
+  let wanted = match variant {
+    Some(v) => v
+    None => if same { self.variant } else { catalog.variants[0].1 }
+  }
+  guard catalog.variants.search_by(o => o.1 == wanted) is Some(found) else {
+    raise fail(
+      InvalidArgument,
+      "\{scenario} is offered in no variant \{@json.to_json(wanted).stringify()}",
+      UnsupportedFeature,
+    )
+  }
+  let (variant_id, variant) = catalog.variants[found]
+  let commands : Array[@hostwire.Command] = if same {
+    [
+      Scenario(scenario~, finished=None),
+      Variant(variant=variant_id),
+      Focus(target=None),
+    ]
+  } else {
+    [Close, open(scenario, variant_id)]
+  }
+  { commands, prototype: catalog.prototype, scenario, variant, }
+}
+
+///|
+/// The session once the host has shown what `selected` planned: a new
+/// generation, earlier handles stale.
+pub fn Session::selected(self : Session, selected : Selected) -> Unit {
+  self.prototype = selected.prototype
+  self.scenario = selected.scenario
+  self.variant = selected.variant
+  self.generation = self.generation + 1
+}
+
+///|
+/// The text of event `event` with `params` for the session's sockets, when
+/// a subscription of the session names it or its module.
+pub fn Session::event(self : Session, event : String, params : Json) -> String? {
+  let module_ = match event.rev_find(".") {
+    Some(at) => event.clamped_view(end=at).to_owned()
+    None => event
+  }
+  let wanted = self.subscriptions
+    .values()
+    .any(events => events.contains(event) || events.contains(module_))
+  guard wanted else { return None }
+  Some(
+    Json::object({
+      "type": "event",
+      "method": Json::string(event),
+      "params": params,
+    }).stringify(),
+  )
+}
+
+///|
+/// The reply to one message on the session's BiDi socket: `session.status`,
+/// `subscribe` and `unsubscribe` to the profile's events; any other is
+/// `unknown command`, anything but a JSON object `invalid argument`.
+/// `counter` numbers the endpoint's subscriptions.
+pub fn Session::message(
+  self : Session,
+  text : String,
+  counter : Ref[Int32],
+) -> Json {
+  let parsed = Some(@json.parse(text)) catch { _ => None }
+  guard parsed is Some(Object(m)) else {
+    return {
+      "type": "error",
+      "id": Json::null(),
+      "error": "invalid argument",
+      "message": "not JSON",
+    }
+  }
+  let id = m.get("id").unwrap_or(Json::null())
+  try {
+    let result = self.bidi(m.get("method"), m.get("params"), counter)
+    Json::object({ "type": "success", "id": id, "result": result })
+  } catch {
+    WireError(code, why, _) =>
+      Json::object({
+        "type": "error",
+        "id": id,
+        "error": Json::string(code.wire()),
+        "message": Json::string(why),
+      })
+  }
+}
+
+///|
+fn Session::bidi(
+  self : Session,
+  command : Json?,
+  params : Json?,
+  counter : Ref[Int32],
+) -> Json raise WireError {
+  let params = match params {
+    Some(Object(p)) => p
+    _ => {}
+  }
+  let names = (key : String) => {
+    match params.get(key) {
+      Some(Array(items)) =>
+        items.filter_map(i => if i is String(s) { Some(s) } else { None })
+      _ => []
+    }
+  }
+  match command {
+    Some(String("session.status")) => { "ready": true, "message": "ready" }
+    Some(String("session.subscribe")) => {
+      let events = names("events")
+      if events.is_empty() ||
+        params.contains("contexts") ||
+        params.contains("userContexts") {
+        raise WireError(
+          InvalidArgument,
+          "events are required; this profile has no browsing contexts",
+          None,
+        )
+      }
+      let known = [
+        @protocol.event_frame, @protocol.event_reloaded, @protocol.event_action,
+      ]
+      for name in events {
+        if !known.contains(name) &&
+          !known.iter().any(k => k.has_prefix(name + ".")) {
+          raise WireError(
+            InvalidArgument,
+            "no event \{name} in the profile",
+            None,
+          )
+        }
+      }
+      counter.val = counter.val + 1
+      let subscription = "sub-\{counter.val}"
+      self.subscriptions[subscription] = events
+      { "subscription": Json::string(subscription) }
+    }
+    Some(String("session.unsubscribe")) => {
+      let ids = names("subscriptions")
+      if !ids.is_empty() {
+        for s in ids {
+          if !self.subscriptions.contains(s) {
+            raise WireError(InvalidArgument, "no subscription \{s}", None)
+          }
+        }
+        for s in ids {
+          self.subscriptions.remove(s)
+        }
+        return {}
+      }
+      let events = names("events")
+      let holding = self.subscriptions
+        .iter()
+        .filter(e => events.iter().any(n => e.1.contains(n)))
+        .collect()
+      if events.is_empty() || holding.is_empty() {
+        raise WireError(InvalidArgument, "not subscribed to those events", None)
+      }
+      for entry in holding {
+        let left = entry.1.filter(n => !events.contains(n))
+        if left.is_empty() {
+          self.subscriptions.remove(entry.0)
+        } else {
+          self.subscriptions[entry.0] = left
+        }
+      }
+      {}
+    }
+    Some(String(other)) =>
+      raise WireError(
+        UnknownCommand,
+        "\{other} is outside the Moonlight profile",
+        None,
+      )
+    _ => raise WireError(InvalidArgument, "a command names its method", None)
+  }
+}

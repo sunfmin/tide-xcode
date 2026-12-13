@@ -7,16 +7,13 @@ import {
 }
 
 // Values
-pub fn cache_root() -> String
+pub fn failure(String) -> String
 
-pub async fn ensure(tool~ : String, root? : String) -> Host
+pub fn runtime() -> Array[(String, String)]
 
 pub let runtime_digest : String
 
 // Errors
-pub suberror BuildFailed {
-  BuildFailed(String)
-}
 
 // Types and methods
 #derive(Eq, @debug.Debug, @json.ToJson)

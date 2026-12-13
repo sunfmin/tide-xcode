@@ -3,8 +3,8 @@
 /// naming it: built now in the user's cache when absent (ADR 0019), refused
 /// as `build_failed` when it does not build.
 async fn host_built(tool : String) -> @hostbuild.Host {
-  @hostbuild.ensure(tool~) catch {
-    @hostbuild.BuildFailed(why) =>
+  ensure(tool~) catch {
+    NotBuilt(why) =>
       raise Stop(
         @core.Answer::refuse(
           BuildFailed,
@@ -61,4 +61,113 @@ async fn hosted(
       accepted_exit_code=_ => true,
     ).exit_code
   Hosted(argv=FixedArray::from_array(argv), code~)
+}
+
+///|
+/// The host could not be built: what failed, and where its log is.
+priv suberror NotBuilt {
+  NotBuilt(String)
+}
+
+///|
+/// The directory every runtime digest is built in, under the user's cache.
+fn cache_root() -> String {
+  let home = @env.get_env_vars().get("HOME").unwrap_or("/tmp")
+  "\{home}/Library/Caches/tide-xcode/runtime"
+}
+
+///|
+/// The host built from the runtime this binary carries, `tool` naming this
+/// tide-xcode: built when absent into `<root>/<digest>/`, the runtime's
+/// files written there, `swift build --product tide-host` run there in the
+/// debug configuration, under a lock, a stamp written last; every other
+/// digest's build under `root` removed after.
+async fn ensure(
+  tool~ : String,
+  root~ : String = cache_root(),
+) -> @hostbuild.Host {
+  ensure_files(@hostbuild.runtime(), @hostbuild.runtime_digest, tool~, root~)
+}
+
+///|
+/// `ensure` of `files`, built under the name `digest`.
+async fn ensure_files(
+  files : Array[(String, String)],
+  digest : String,
+  tool~ : String,
+  root~ : String,
+) -> @hostbuild.Host {
+  let build : @hostbuild.Build = { tool, digest, }
+  let dir = "\{root}/\{digest}"
+  let stamp = "\{dir}/stamp"
+  if built(stamp) is Some(exe) {
+    return { exe, build, }
+  }
+  @fs.mkdir(root, recursive=true, allow_existing=true)
+  let lock = @fs.open(
+    "\{root}/\{digest}.lock",
+    mode=WriteOnly,
+    create_mode=OpenOrCreate,
+  )
+  defer lock.close()
+  lock.lock(Exclusive)
+  // Another run may have built it while this one waited.
+  if built(stamp) is Some(exe) {
+    return { exe, build, }
+  }
+  // What an interrupted build left is written again, from nothing.
+  @fs.remove(dir, recursive=true, allow_missing=true)
+  for entry in files {
+    let (path, text) = entry
+    let at = "\{dir}/\{path}"
+    match at.rev_find("/") {
+      Some(i) => @fs.mkdir(at[:i], recursive=true, allow_existing=true)
+      None => ()
+    }
+    @fs.write_text(at, text, create_mode=CreateNew)
+  }
+  let log = "\{dir}/build.log"
+  let code = @process.run(
+      "swift",
+      ["build", "--package-path", dir, "--product", "tide-host"],
+      stdin=Empty,
+      stdout=ToFile(log),
+      stderr=AppendFile(log),
+      accepted_exit_code=_ => true,
+    ).exit_code
+  if code != 0 {
+    raise NotBuilt(
+      "`swift build --product tide-host` of the runtime in \{dir} exited \{code}: \{@hostbuild.failure(@fs.read_text(log))}; its log is \{log}",
+    )
+  }
+  let bin = @process.run(
+      "swift",
+      ["build", "--package-path", dir, "--show-bin-path"],
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Discard,
+    )
+    .stdout_text()
+    .trim()
+    .to_owned()
+  let exe = "\{bin}/tide-host"
+  @fs.write_text(stamp, exe + "\n", create_mode=CreateOrTruncate)
+  for name in @fs.readdir(root) {
+    if name != digest && name != "\{digest}.lock" {
+      @fs.remove("\{root}/\{name}", recursive=true, allow_missing=true)
+    }
+  }
+  { exe, build, }
+}
+
+///|
+/// The executable `stamp` names, when the build it closes is whole.
+async fn built(stamp : String) -> String? {
+  guard @fs.exists(stamp) else { return None }
+  let exe = @fs.read_text(stamp).trim().to_owned()
+  if exe != "" && @fs.exists(exe) {
+    Some(exe)
+  } else {
+    None
+  }
 }

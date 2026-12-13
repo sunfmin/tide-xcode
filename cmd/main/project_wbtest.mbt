@@ -483,10 +483,10 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains(".slimfit") ||
     path.contains("node_modules")
   }
-  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
-  // package that may import a network library: its sources open no
-  // connection of their own, which the loop below holds it to.
-  let listener = "./endpoint"
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is served by
+  // service, the one package that may import a network library: its sources
+  // open no connection of their own, which the loop below holds it to.
+  let listener = "./service"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {

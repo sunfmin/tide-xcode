@@ -19,30 +19,11 @@ priv struct Host {
   /// reply read with the frame it shows is consistent.
   lock : @async.Mutex
   /// What the host said it shows when it started: every prototype's catalog.
-  catalogs : Array[Catalog]
+  catalogs : Array[@webdriver.Catalog]
   /// The digest of the sources the loaded prototype was built from, then.
   mut revision : String
   /// The runtime it draws on, as it measured it at launch.
   runtime : @protocol.Runtime
-}
-
-///|
-/// One prototype the host shows, read once from its catalog: its scenarios,
-/// id and title, and its variants, as the host names them and as the profile
-/// writes them.
-priv struct Catalog {
-  prototype : String
-  scenarios : Array[(String, String)]
-  variants : Array[(String, @protocol.Variant)]
-}
-
-///|
-fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
-  {
-    prototype: catalog.prototype,
-    scenarios: catalog.scenarios.map(s => (s.id, s.title)),
-    variants: catalog.variants.filter_map(@webdriver.wire_variant),
-  }
 }
 
 ///|
@@ -108,7 +89,7 @@ async fn Host::start(
   group.spawn_bg(() => host.read(line => said.put(line)))
   if host.ask(Catalog) is Ok(listed) {
     for catalog in listed.catalogs.unwrap_or([]) {
-      host.catalogs.push(Catalog::of(catalog))
+      host.catalogs.push(@webdriver.Catalog::of(catalog))
     }
     host.revision = listed.revision.unwrap_or("")
   }
