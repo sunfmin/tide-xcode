@@ -28,3 +28,4 @@
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
+- A **screenshot** is a scenario the host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.

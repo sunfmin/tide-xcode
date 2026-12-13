@@ -417,6 +417,8 @@ async test "rehearse archives unsigned and names what it would upload, uploading
   fill_in(dir)
   let (code, out) = tide(exe, ["version", dir, "--to", "1.2.0"])
   assert_eq(code, 0, msg=out.stringify())
+  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  assert_eq(code, 0, msg=out.stringify())
   let (code, out) = tide(exe, ["release", "rehearse", dir])
   assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
   assert_eq(field(out, "uploaded"), false)
@@ -424,6 +426,12 @@ async test "rehearse archives unsigned and names what it would upload, uploading
     fail("not one upload: \{out.stringify()}")
   }
   assert_eq(field(sent, "sends"), "Mac.pkg")
+  // And the screenshots it would send beside it: the Mac display, in English.
+  guard field(out, "screenshots") is Array([shot]) else {
+    fail("not one screenshot: \{out.stringify()}")
+  }
+  assert_eq(field(shot, "display"), "mac")
+  assert_eq(field(shot, "store_locale"), "en-US")
   assert_eq(field(sent, "bundle_id"), "com.example.mac")
   assert_eq((field(sent, "app_version"), field(sent, "build")), ("1.2.0", "2"))
   guard field(sent, "archive") is String(archive) else { fail("no archive") }
@@ -468,4 +476,124 @@ async test "no request can reach App Store Connect: no package imports a network
   })
   assert_eq(found, [])
   assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}
+
+///|
+/// The listing of the project at `dir`, each locale of its main edition
+/// naming `names` for its screenshots.
+async fn name_screenshots(dir : String, names : Array[String]) -> Unit {
+  let path = "\{dir}/store/listing.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("editions") is Some(Object(editions)) &&
+    editions.get("main") is Some(Object(locales)) else {
+    fail("no listing")
+  }
+  for _, text in locales {
+    guard text is Object(text) else { fail("no text") }
+    text["screenshots"] = ToJson::to_json(names)
+  }
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+/// The keys of the gaps in `out` whose key starts with `prefix`, each with
+/// its weight.
+fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
+  guard field(out, "gaps") is Array(gaps) else { return [] }
+  gaps.filter_map(g => {
+    guard field(g, "key") is String(k) &&
+      field(g, "weight") is String(w) &&
+      k.has_prefix(prefix) else {
+      return None
+    }
+    Some((k, w))
+  })
+}
+
+///|
+async test "release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused" {
+  let exe = binary()
+  let dir = "\{scratch()}/Todo"
+  let (code, _) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--locales",
+    "en,zh-Hans", "--platforms", "ios,ipados,macos",
+  ])
+  assert_eq(code, 0)
+  fill_in(dir)
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  let (_, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(gaps_of(out, "store.screenshots"), [
+    ("store.screenshots", "pending"),
+  ])
+  // A scenario the project does not declare: refused, naming it; nothing
+  // is drawn.
+  name_screenshots(dir, ["complete-item", "no-such-scenario"])
+  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
+  guard field(out, "error") is String(error) else { fail("no error") }
+  assert_true(error.contains("`no-such-scenario`"), msg=error)
+  assert_true(error.contains("complete-item"), msg=error)
+  assert_false(@fs.exists("\{dir}/store/screenshots"))
+  name_screenshots(dir, ["complete-item", "detail"])
+  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  assert_eq((code, field(out, "status")), (0, "drawn"), msg=out.stringify())
+  guard field(out, "screenshots") is Array(shots) else { fail("no shots") }
+  // 2 scenarios, 2 locales, 3 displays.
+  assert_eq(shots.length(), 12)
+  let sizes = {
+    "iphone-6.3": (1179, 2556),
+    "ipad-13": (2064, 2752),
+    "mac": (2880, 1800),
+  }
+  for s in shots {
+    guard field(s, "display") is String(display) &&
+      field(s, "path") is String(path) &&
+      field(s, "sha256") is String(digest) &&
+      field(s, "approximations") is Array(approximations) else {
+      fail("a screenshot without its display, path or approximations")
+    }
+    let png = @project.png_size(@fs.read_binary("\{dir}/\{path}"))
+    guard sizes.get(display) is Some((w, h)) else { fail(display) }
+    assert_eq(png, Some((w, h, false)), msg=path)
+    assert_eq(
+      (field(s, "width"), field(s, "height")),
+      (Json::number(w.to_double()), Json::number(h.to_double())),
+    )
+    assert_true(
+      approximations.length() >= 2,
+      msg="\{path}: \{approximations.length()}",
+    )
+    assert_eq(digest.length(), 64)
+  }
+  // Each locale draws its own words: no two images alike but by chance.
+  assert_true(
+    @fs.read_text("\{dir}/store/screenshots/manifest.json").contains(
+      "\"store_locale\": \"zh-Hans\"",
+    ),
+  )
+  let en = "\{dir}/store/screenshots/main/en/iphone-6.3/01-complete-item.png"
+  let zh = "\{dir}/store/screenshots/main/zh-Hans/iphone-6.3/01-complete-item.png"
+  assert_true(@fs.read_binary(en) != @fs.read_binary(zh))
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(
+    (code, gaps_of(out, "store.screenshots")),
+    (0, []),
+    msg=out.stringify(),
+  )
+  // A screenshot of a size App Store Connect does not take, and a missing
+  // one, block.
+  let mac = "\{dir}/store/screenshots/main/en/mac/01-complete-item.png"
+  @fs.write_binary(mac, @fs.read_binary(en), create_mode=CreateOrTruncate)
+  @fs.remove(zh)
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(code, 20)
+  assert_eq(gaps_of(out, "store.screenshots"), [
+    ("store.screenshots.main.en.mac.complete-item", "blocking"),
+    ("store.screenshots.main.zh-Hans.iphone-6.3.complete-item", "blocking"),
+  ])
 }

@@ -66,6 +66,7 @@ async fn answer(request : @core.Request) -> @core.Answer {
       let (_, signing, gaps) = ready(dir)
       @core.Answer::ready(signing, gaps)
     }
+    Release(verb=Screenshots, dir~) => screenshots(dir)
     Release(verb=Rehearse, dir~) => rehearse(dir)
     Release(verb=Submit, ..) => owner_only("submit")
     Release(verb=Publish, ..) => owner_only("publish")

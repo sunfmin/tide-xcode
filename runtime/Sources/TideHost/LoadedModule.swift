@@ -18,6 +18,9 @@ public final class LoadedModule {
     public init(_ path: URL, copy: URL) throws {
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.copyItem(at: path, to: copy)
+        // SwiftPM's `Bundle.module` looks for a target's resources beside
+        // the image, which is the copy; this names where they were built.
+        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
         guard let handle = dlopen(copy.path, RTLD_NOW | RTLD_LOCAL) else {
             throw HostError.load("\(path.path) does not load: \(String(cString: dlerror()))")
         }

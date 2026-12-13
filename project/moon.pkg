@@ -2,8 +2,9 @@
 // tide-xcode writes for it from the app template, and the plan that brings a
 // project to them without losing a local edit. Pure: no I/O.
 //
-// template.mbt is templates/app as scripts/templates.sh writes it,
-// committed: moon's pre-build sees no edit inside a directory. A test fails
+// template.mbt is templates/app as scripts/templates.sh writes it, and
+// host.mbt templates/host (the native host `release screenshots` builds),
+// both committed: moon's pre-build sees no edit inside a directory. A test fails
 // while it is stale, naming the command that writes it again.
 import {
   "tide-xcode/design",

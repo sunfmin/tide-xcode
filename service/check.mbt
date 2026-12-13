@@ -39,8 +39,13 @@ fn last_error(log : String) -> String {
 ///|
 /// Runs `argv` with its output in the log `log`, refusing a simulator: the
 /// one function a check runs a program through. Answers the seconds it took
-/// and its exit code.
-async fn step(argv : Array[String], log : String) -> (Double, Int32) {
+/// and its exit code. With `answer`, its stdout goes to that file instead,
+/// apart from what it logs.
+async fn step(
+  argv : Array[String],
+  log : String,
+  answer? : String,
+) -> (Double, Int32) {
   if @project.simulated(argv) {
     raise Stop(
       @core.Answer::refuse(
@@ -52,12 +57,19 @@ async fn step(argv : Array[String], log : String) -> (Double, Int32) {
   }
   put(log, "")
   let out = @process.redirect_to_file(log, create_mode=CreateOrTruncate)
+  let said = match answer {
+    Some(path) => {
+      put(path, "")
+      @process.redirect_to_file(path, create_mode=CreateOrTruncate)
+    }
+    None => out
+  }
   let start = @async.now()
   let code = @process.run(
       argv[0],
       argv[1:],
       stdin=Empty,
-      stdout=Shared(out),
+      stdout=Shared(said),
       stderr=Shared(out),
       accepted_exit_code=_ => true,
     ).exit_code catch {
@@ -68,6 +80,9 @@ async fn step(argv : Array[String], log : String) -> (Double, Int32) {
       }
     }
   out.close()
+  if answer is Some(_) {
+    said.close()
+  }
   (((@async.now() - start) / 100L).to_double() / 10.0, code)
 }
 

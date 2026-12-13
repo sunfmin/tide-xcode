@@ -27,4 +27,4 @@ The [Swift runtime](runtime/Package.swift) runs a prototype's production screens
 
 ## App template
 
-[`templates/app`](templates/app/Package.swift) is the package `new` writes. After editing it, run `sh scripts/templates.sh templates/app project/template.mbt`.
+[`templates/app`](templates/app/Package.swift) is the package `new` writes. After editing it, run `sh scripts/templates.sh templates/app project/template.mbt`. The native host `release screenshots` builds in a project, [`templates/host`](templates/host/Package.swift), links runtime/'s sources: after editing them, run `sh scripts/templates.sh templates/host project/host.mbt host_files`.

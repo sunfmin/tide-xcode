@@ -25,9 +25,13 @@ pub let design_system_path : String
 
 pub fn digest(String) -> String
 
+pub fn displays(Manifest) -> Array[Display]
+
 pub fn files(Manifest, @tokens.DesignSystem) -> Array[File]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
+
+pub fn host_package() -> Array[(String, String)]
 
 pub let ledger_kind : String
 
@@ -47,13 +51,31 @@ pub let offered_suffix : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 
+pub fn png_size(Bytes) -> (Int32, Int32, Bool)?
+
 pub let privacy_path : String
 
 pub fn project_yaml(Manifest, accent? : Bool) -> String
 
-pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap]) -> (Array[Signing], Array[Gap])
+pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
+
+pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
+
+pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool)?)?) -> Array[Gap]
+
+pub let screenshots_dir : String
+
+pub let screenshots_kind : String
+
+pub let screenshots_most : Int32
+
+pub let screenshots_path : String
+
+pub fn screenshots_record(String, Array[Screenshot]) -> String
 
 pub fn seed_design_system(Manifest) -> String
+
+pub fn shots(Manifest, @json.Json) -> Array[Shot]
 
 pub fn simulated(Array[String]) -> Bool
 
@@ -100,6 +122,18 @@ pub(all) enum Bump {
 }
 pub fn Bump::all() -> Array[Self]
 pub impl @help.Table for Bump
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Display {
+  id : String
+  name : String
+  platform : String
+  width : Int32
+  height : Int32
+  scale : Int32
+  accepted : FixedArray[(Int32, Int32)]
+}
+pub impl @json.ToJson for Display
 
 #derive(Eq, @debug.Debug)
 pub(all) struct File {
@@ -161,6 +195,30 @@ pub(all) enum Ownership {
   Owned
   Seed
 }
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Screenshot {
+  edition : String
+  locale : String
+  store_locale : String
+  display : String
+  scenario : String
+  path : String
+  width : Int32
+  height : Int32
+  sha256 : String
+  approximations : FixedArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Shot {
+  edition : String
+  locale : String
+  display : Display
+  scenario : String
+  path : String
+}
+pub fn Shot::variant(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {

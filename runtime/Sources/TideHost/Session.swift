@@ -186,6 +186,7 @@ public struct Capture: Codable, Equatable {
     /// What every capture of the macOS host leaves out.
     public static let hostApproximations = [
         "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
+        "the window's title is resolved by AppKit in the host's language, not the variant's locale",
         "a focused field draws its caret but no focus ring",
     ]
 }

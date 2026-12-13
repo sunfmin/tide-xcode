@@ -4,9 +4,10 @@
 name = "moonbit"
 preset = "moonbit"
 root = "."
-# The preset's excludes, and project/template.mbt: templates/app as
-# scripts/templates.sh writes it, counted where it is written.
-excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "**/_build/**", "project/template.mbt"]
+# The preset's excludes, and project/template.mbt and project/host.mbt:
+# templates/app and templates/host as scripts/templates.sh writes them,
+# counted where they are written.
+excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "**/_build/**", "project/template.mbt", "project/host.mbt"]
 
 [check]
 # The mutants of everything since the base run at promotion, picked by a

@@ -10,3 +10,16 @@ async test "template.mbt is templates/app as scripts/templates.sh writes it" {
     )
   }
 }
+
+///|
+async test "host.mbt is templates/host as scripts/templates.sh writes it" {
+  let out = @fs.tmpdir(prefix="tide-xcode-host") + "/host.mbt"
+  let _ = @process.run("sh", [
+    "scripts/templates.sh", "templates/host", out, "host_files",
+  ])
+  if @fs.read_text(out) != @fs.read_text("project/host.mbt") {
+    fail(
+      "project/host.mbt is stale: run `sh scripts/templates.sh templates/host project/host.mbt host_files`",
+    )
+  }
+}

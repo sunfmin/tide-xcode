@@ -45,17 +45,19 @@ pub(all) enum Answer {
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran])
   Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
-  Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], locales~ : FixedArray[String], blocked~ : Bool)
+  Drawn(record~ : String, screenshots~ : FixedArray[@project.Screenshot], failing~ : FixedArray[String], gaps~ : FixedArray[@project.Gap], steps~ : FixedArray[Ran], blocked~ : Bool)
+  Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], screenshots~ : FixedArray[@project.Screenshot], locales~ : FixedArray[String], blocked~ : Bool)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
 pub fn Answer::bad_project(Array[String]) -> Self
 pub fn Answer::checked(@review.Outcome) -> Self
 pub fn Answer::design_system(Array[@design.Finding]) -> Self
+pub fn Answer::drawn(String, Array[@project.Screenshot], failing~ : Array[String], gaps~ : Array[@project.Gap], steps~ : Array[Ran]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
-pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String]) -> Self
+pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
 pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest) -> Self
 pub fn Answer::usage(String) -> Self
@@ -153,6 +155,7 @@ pub impl @help.Table for Refusal
 #derive(Eq, @debug.Debug)
 pub(all) enum ReleaseVerb {
   Readiness
+  Screenshots
   Rehearse
   Submit
   Publish
