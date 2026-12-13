@@ -146,36 +146,21 @@ pub impl @help.Table for Platform with fn help(self) {
 }
 
 ///|
-/// A host: the process that renders one platform's screens natively.
-#derive(Eq, Debug)
-pub(all) enum Host {
-  IOSHost
-  MacHost
-}
+/// The platforms whose hosts this tide-xcode drives: the macOS host alone.
+/// iOS and iPadOS wait for an iOS host, and nothing stands in for it
+/// (ADR 0016).
+pub let hosts : Array[Platform] = [MacOS]
 
 ///|
-/// The host's name, as a capture's `host` writes it.
-pub fn Host::name(self : Host) -> String {
-  match self {
-    IOSHost => "iOS"
-    MacHost => "macOS"
-  }
-}
-
-///|
-/// The hosts this tide-xcode drives: the macOS host alone. iOS and iPadOS
-/// wait for an iOS host, and nothing stands in for it (ADR 0002).
-pub let hosts : Array[Host] = [MacHost]
-
-///|
-/// The one host that renders `self`'s screens (ADR 0002), as
-/// fixtures/platforms.json holds it for both sides. Nothing else, not a
+/// The platform whose host renders `self`'s screens (ADR 0016), as
+/// fixtures/platforms.json holds it for both sides: iOS for iOS and
+/// iPadOS, macOS for macOS; its `name` is the host's. Nothing else, not a
 /// size, a name, a phase or which host is at hand, moves a platform to
 /// another host.
-pub fn Platform::host(self : Platform) -> Host {
+pub fn Platform::host(self : Platform) -> Platform {
   match self {
-    IOS | IPadOS => IOSHost
-    MacOS => MacHost
+    IOS | IPadOS => IOS
+    MacOS => MacOS
   }
 }
 

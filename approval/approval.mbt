@@ -429,28 +429,23 @@ fn judge(facts : Facts, subject : Subject, now : Now) -> String {
 }
 
 ///|
-/// Why a variant of the device `device` conflicts with the project's
-/// `targets`, or "": its platform must be one the project targets.
-fn conflict(targets : Array[@design.Platform], device : String) -> String {
+/// The platform of a variant of the device `device`, or why it conflicts
+/// with the project's `targets`: its platform must be one they name.
+fn targeted(
+  targets : Array[@design.Platform],
+  device : String,
+) -> Result[@design.Platform, String] {
   guard @design.Platform::of_device(device) is Some(p) else {
-    return "its platform `\{device}` is none of iPhone, iPad, Mac: no host can be judged its own"
+    return Err(
+      "its platform `\{device}` is none of iPhone, iPad, Mac: no host can be judged its own",
+    )
   }
-  if targets.contains(p) {
-    return ""
+  if !targets.contains(p) {
+    return Err(
+      "\{@design.a(device)} variant, and the project does not target \{p.name()}: remove the variant from the prototype, or add \{p.name()} to the manifest's platforms",
+    )
   }
-  "\{@design.a(device)} variant, and the project does not target \{p.name()}: remove the variant from the prototype, or add \{p.name()} to the manifest's platforms"
-}
-
-///|
-/// Why `shot` is no evidence of the project now, or "": a platform the
-/// project targets, drawn by that platform's own host (ADR 0002).
-fn evidence(targets : Array[@design.Platform], shot : Shot) -> String {
-  match conflict(targets, shot.platform) {
-    "" => ()
-    why => return why
-  }
-  guard @design.Platform::of_device(shot.platform) is Some(p) else { return "" }
-  p.provenance(shot.host)
+  Ok(p)
 }
 
 ///|
@@ -496,16 +491,20 @@ pub fn decide(
             )
           }
           for u in uncovered {
-            let why = match conflict(facts.targets, u.platform) {
-              "" => u.reason
-              why => why
+            let why = match targeted(facts.targets, u.platform) {
+              Ok(_) => u.reason
+              Err(why) => why
             }
             reasons.push(
               "scenario `\{scenario}` has no capture in variant `\{u.variant}`: \{why}",
             )
           }
           for shot in mine {
-            let why = evidence(facts.targets, shot)
+            // Only a targeted platform's own host makes evidence (ADR 0016).
+            let why = match targeted(facts.targets, shot.platform) {
+              Ok(p) => p.provenance(shot.host)
+              Err(why) => why
+            }
             if why != "" {
               reasons.push(
                 "\{Visual(screen=shot.screen, scenario=shot.scenario, variant=shot.variant).describe()}: \{why}",

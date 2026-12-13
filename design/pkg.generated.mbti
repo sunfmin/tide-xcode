@@ -16,7 +16,7 @@ pub fn catalog() -> Array[Entry]
 
 pub fn find(Array[Entry], String) -> Entry?
 
-pub let hosts : Array[Host]
+pub let hosts : Array[Platform]
 
 pub fn pages(Array[Entry]) -> Int32
 
@@ -73,13 +73,6 @@ pub fn Finding::severity(Self) -> Severity
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
-pub(all) enum Host {
-  IOSHost
-  MacHost
-}
-pub fn Host::name(Self) -> String
-
-#derive(Eq, @debug.Debug)
 pub(all) enum Kind {
   Recommendation
   ReviewRequirement
@@ -105,7 +98,7 @@ pub(all) enum Platform {
 }
 pub fn Platform::all() -> Array[Self]
 pub fn Platform::device(Self) -> String
-pub fn Platform::host(Self) -> Host
+pub fn Platform::host(Self) -> Self
 pub fn Platform::name(Self) -> String
 pub fn Platform::of_device(String) -> Self?
 pub fn Platform::parse(String) -> Self?

@@ -170,16 +170,25 @@ pub fn screenshot_gaps(
   drawn : ((String) -> (Int32, Int32, Bool)?)?,
 ) -> Array[Gap] {
   let undrawn = []
+  let drawable = []
+  let gap = (into : Array[Gap], shot : Shot, message : String, fix : String) => {
+    into.push({
+      key: "store.screenshots.\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}",
+      weight: Blocking,
+      message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`\{message}",
+      fix,
+    })
+  }
   for shot in shots {
     match shot.undrawable() {
-      "" => ()
+      "" => drawable.push(shot)
       why =>
-        undrawn.push({
-          key: "store.screenshots.\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}",
-          weight: Blocking,
-          message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}` has no host to draw it: \{why}",
-          fix: "draw it on an \{shot.display.platform.host().name()} host; none stands in for one",
-        })
+        gap(
+          undrawn,
+          shot,
+          " has no host to draw it: \{why}",
+          "draw it on an \{shot.display.platform.host().name()} host; none stands in for one",
+        )
     }
   }
   guard drawn is Some(drawn) else {
@@ -193,36 +202,31 @@ pub fn screenshot_gaps(
       },
     ]
   }
-  let gaps = undrawn
-  for shot in shots {
-    if shot.undrawable() != "" {
-      continue
-    }
-    let at = "\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}"
-    let gap = (message : String) => {
-      gaps.push({
-        key: "store.screenshots.\{at}",
-        weight: Blocking,
-        message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`, \{shot.path}, \{message}",
-        fix: "run `release screenshots` on the project again",
-      })
+  for shot in drawable {
+    let again = (message : String) => {
+      gap(
+        undrawn,
+        shot,
+        ", \{shot.path}, \{message}",
+        "run `release screenshots` on the project again",
+      )
     }
     match drawn(shot.path) {
-      None => gap("is missing")
+      None => again("is missing")
       Some((w, h, alpha)) => {
         let sizes = shot.display.accepted
           .iter()
           .map(s => "\{s.0}x\{s.1}")
           .collect()
         if !shot.display.accepted.contains((w, h)) {
-          gap("is \{w}x\{h}: App Store Connect takes \{sizes.join(", ")}")
+          again("is \{w}x\{h}: App Store Connect takes \{sizes.join(", ")}")
         } else if alpha {
-          gap("has an alpha channel, which App Store Connect refuses")
+          again("has an alpha channel, which App Store Connect refuses")
         }
       }
     }
   }
-  gaps
+  undrawn
 }
 
 ///|

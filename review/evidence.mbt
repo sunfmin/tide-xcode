@@ -211,23 +211,21 @@ pub fn Evidence::read(
     .items("captures")
     .mapi((i, c) => capture(c, "\{what}'s captures[\{i}]"))
   let seen = []
+  let trusted = []
+  let historical = []
   for c in captures {
     if seen.contains(c.id()) {
       raise @input.BadInput("\{what} captures `\{c.id()}` twice")
     }
     seen.push(c.id())
-  }
-  let historical = captures.filter_map(c => {
     match c.variant.platform.provenance(c.host) {
-      "" => None
-      why => Some((c.id(), why))
+      "" => trusted.push(c)
+      why => historical.push((c.id(), why))
     }
-  })
+  }
   {
     revision: o.string("revision"),
-    captures: FixedArray::from_array(
-      captures.filter(c => c.variant.platform.provenance(c.host) == ""),
-    ),
+    captures: FixedArray::from_array(trusted),
     historical: FixedArray::from_array(historical),
   }
 }
