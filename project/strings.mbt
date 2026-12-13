@@ -19,37 +19,75 @@ pub fn strings_catalog(m : Manifest) -> String {
 }
 
 ///|
-/// The state of the catalog entry `e`'s string in `locale`: `translated`
-/// once a translator has written it, else `untranslated` when the locale
-/// has none, else its string unit's state (`needs_review`, `new`). A
-/// string with plural or device variations keeps its states in them: it is
-/// translated once the locale has it.
-fn state_in(e : Map[String, Json], locale : String) -> String {
-  guard e.get("localizations") is Some(Object(ls)) &&
-    ls.get(locale) is Some(Object(l)) else {
-    return "untranslated"
+/// One locale's string of a catalog entry: its state, and its words when
+/// it has a string unit.
+priv struct Localization {
+  locale : String
+  state : String
+  words : String?
+}
+
+///|
+/// One entry of a string catalog: its key, whether it is to be translated,
+/// and its string in each locale it has one in.
+priv struct Entry {
+  key : String
+  translate : Bool
+  localizations : Array[Localization]
+}
+
+///|
+/// The catalog's entry `e` of `key`. A locale's state is its string unit's
+/// (`translated`, `needs_review`, `new`); a string with plural or device
+/// variations keeps its states in them, and is translated once the locale
+/// has it.
+fn Entry::read(key : String, e : Map[String, Json]) -> Entry {
+  let localizations = match e.get("localizations") {
+    Some(Object(ls)) =>
+      ls
+      .to_array()
+      .map(kv => {
+        let unit = match kv.1 {
+          Object(l) =>
+            match l.get("stringUnit") {
+              Some(Object(u)) => Some(u)
+              _ => None
+            }
+          _ => None
+        }
+        let state = match unit.bind(u => u.get("state")) {
+          Some(String(state)) => state
+          _ => "translated"
+        }
+        let words = match unit.bind(u => u.get("value")) {
+          Some(String(v)) => Some(v)
+          _ => None
+        }
+        { locale: kv.0, state, words, }
+      })
+    _ => []
   }
-  match l.get("stringUnit") {
-    Some(Object(u)) =>
-      match u.get("state") {
-        Some(String(state)) => state
-        _ => "translated"
-      }
-    _ => "translated"
+  { key, translate: !(e.get("shouldTranslate") is Some(False)), localizations, }
+}
+
+///|
+/// The state of the entry's string in `locale`: its own, else
+/// `untranslated` where it has none.
+fn Entry::state(self : Entry, locale : String) -> String {
+  match self.localizations.iter().find_first(l => l.locale == locale) {
+    Some(l) => l.state
+    None => "untranslated"
   }
 }
 
 ///|
-/// The words of the catalog entry `e` in `locale`, when it has a string
-/// unit there.
-fn words_in(e : Map[String, Json], locale : String) -> String? {
-  guard e.get("localizations") is Some(Object(ls)) &&
-    ls.get(locale) is Some(Object(l)) &&
-    l.get("stringUnit") is Some(Object(u)) &&
-    u.get("value") is Some(String(v)) else {
-    return None
-  }
-  Some(v)
+/// The words of the entry's string in `locale`, when it has a string unit
+/// there.
+fn Entry::words(self : Entry, locale : String) -> String? {
+  self.localizations
+  .iter()
+  .find_first(l => l.locale == locale)
+  .bind(l => l.words)
 }
 
 ///|
@@ -80,7 +118,7 @@ priv struct Use {
 /// key its sources use.
 pub struct Strings {
   priv source : String
-  priv entries : Array[(String, Map[String, Json])]
+  priv entries : Array[Entry]
   priv uses : Array[Use]
 }
 
@@ -108,7 +146,7 @@ pub fn Strings::new(
           .to_array()
           .filter_map(kv => {
             guard kv.1 is Object(e) else { None }
-            Some((kv.0, e))
+            Some(Entry::read(kv.0, e))
           })
         _ => []
       }
@@ -126,15 +164,15 @@ pub fn Strings::new(
 ///|
 /// The catalog entry of the key `key` a source writes: by its key, else by
 /// its shape, each interpolation a format specifier.
-fn Strings::entry(self : Strings, key : String) -> (String, Map[String, Json])? {
-  match self.entries.iter().find_first(e => e.0 == key) {
+fn Strings::entry(self : Strings, key : String) -> Entry? {
+  match self.entries.iter().find_first(e => e.key == key) {
     Some(e) => Some(e)
     None => {
       let shape = written_shape(key)
       if shape == key {
         return None
       }
-      self.entries.iter().find_first(e => catalog_shape(e.0) == shape)
+      self.entries.iter().find_first(e => catalog_shape(e.key) == shape)
     }
   }
 }
@@ -158,8 +196,8 @@ pub fn Strings::missing(
     for u in self.uses {
       let (key, state) = match self.entry(u.key) {
         None => (u.key, "missing")
-        Some((_, e)) if e.get("shouldTranslate") is Some(False) => continue
-        Some((key, e)) => (key, state_in(e, locale))
+        Some(e) if !e.translate => continue
+        Some(e) => (e.key, e.state(locale))
       }
       if state == "translated" {
         continue
@@ -188,19 +226,16 @@ pub fn Strings::lacks(self : Strings, locale : String, text : String) -> Bool {
   }
   let translated = self.entries
     .iter()
-    .any(e => {
-      state_in(e.1, locale) == "translated" &&
-      words_in(e.1, locale) == Some(text)
-    })
+    .any(e => e.state(locale) == "translated" && e.words(locale) == Some(text))
   if translated {
     return false
   }
   let untranslated = self.entries
     .iter()
     .any(e => {
-      !(e.1.get("shouldTranslate") is Some(False)) &&
-      state_in(e.1, locale) != "translated" &&
-      words_in(e.1, self.source).unwrap_or(e.0) == text
+      e.translate &&
+      e.state(locale) != "translated" &&
+      e.words(self.source).unwrap_or(e.key) == text
     })
   untranslated ||
   self.uses.iter().any(u => u.key == text && self.entry(u.key) is None)

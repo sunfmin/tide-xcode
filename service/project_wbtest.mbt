@@ -60,9 +60,9 @@ async test "check's strings: a key the sources use that German lacks, named wher
     "\{project}/Sources/PantryApp/Add/AddView.swift",
     "import SwiftUI\n\nstruct AddView: View {\n    var body: some View {\n        Form {}.navigationTitle(Text(\"New Item\", bundle: .module))\n    }\n}\n",
   )
-  let found = strings(project, m).missing(locales).filter(s => {
-    s.state != "needs_review"
-  })
+  let found = strings(project, m)
+    .missing(locales)
+    .filter(s => s.state != "needs_review")
   assert_eq(found, [
     {
       locale: "de",

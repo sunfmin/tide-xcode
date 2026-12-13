@@ -218,7 +218,7 @@ pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
     }
     let mut n = 0
     for s in strings {
-      if state_in(s.1, locale) != "translated" {
+      if Entry::read(s.0, s.1).state(locale) != "translated" {
         n += 1
       }
     }
