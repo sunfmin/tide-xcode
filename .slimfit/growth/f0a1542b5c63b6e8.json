@@ -1,0 +1,10 @@
+{
+  "tree": "685fcbbe9b39abb00ed2c033a86e37a7ea6da23b+d1fba762150c532c",
+  "lines": 1773,
+  "serves": "tide-xcode#4",
+  "considered": "agent-xcode's generator (another repo, no compatibility required by ADR 0001); the review package's digest (reused for the ledger); tokens swift (reused for DesignTokens.swift); the runtime's TideScene (linked into the template, not copied); writing the Swift as MoonBit strings (rejected: leaves the template uncompiled and untested)",
+  "reviewer": "codex:01a26df7-61eb-7813-a86b-5de25de32127:default",
+  "author": "claude-code:6d24bcaa-aeb2-5121-b3d2-888dfe3091fd:opus",
+  "cut": "In project/files.mbt and service/project.mbt, share one list of edition/platform targets and scheme names between XcodeGen YAML and the reported build commands. In project/files.mbt and project/manifest.mbt, share the string catalog traversal between locale discovery and filtering. In project/files.mbt, service/project.mbt and project/project_test.mbt, use the public File fields and delete the forwarding accessors. In service/project.mbt, decode the rollback record inside the existing read callback and return the parsed values directly, removing the second error wrapper and mutable accumulators. In core/core.mbt and core/json.mbt, derive upgrade blocking and the JSON conflict list from the steps and remove the stored blocked flag.",
+  "answer": "Made the first four: project::targets feeds both project.yml and the checks; one localizations walk serves supported_locales and the catalog filter; File's and Step's accessors deleted, fields read; the rollback record is decoded in the one read callback. The fifth in part: the conflict list and status come from the steps, and blocked is computed only in Answer::upgraded from them; the stored flag stays because Answer::exit_code is contracted for moon prove, which refuses calling a non-contracted function in its body (measured: moon prove failed with 'only contracted functions ... can be called in contracted function bodies')."
+}
