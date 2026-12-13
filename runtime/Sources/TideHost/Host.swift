@@ -140,6 +140,19 @@ public final class SceneHost {
         return reply
     }
 
+    /// `scenario`'s finished frame in `variant`, which the catalog need not
+    /// declare, written to `path` at `scale`: in a session of its own,
+    /// closed after. A `store` one is a screenshot as App Store Connect takes
+    /// it: the whole window the variant's size, opaque.
+    public func capture(_ scenario: String, in variant: Variant, scale: Int = 2, store: Bool = false, to path: URL) throws -> Capture {
+        let id = "capture-\(scenario)-\(variant.id)"
+        guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first") }
+        let session = try Session(id: id, scenario: scenario, variant: variant, reply: try module.ask(ModuleRequest(.finish, scenario: scenario)), whole: store)
+        defer { session.close() }
+        try session.draw(module)
+        return try session.capture(to: path, revision: revision, scale: scale, opaque: store)
+    }
+
     private func answer(_ command: HostCommand) throws -> HostReply {
         switch command.command {
         case .catalog:

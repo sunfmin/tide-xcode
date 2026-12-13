@@ -6,18 +6,24 @@ import TideScene
 /// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
-    usage: tide-host <serve|export|captures|measure> [--package <dir>] [--product <name>] [--out <dir>] [--samples <n>]
+    usage: tide-host <serve|export|captures|screenshots|measure> [--package <dir>] [--product <name>]
+           [--out <dir>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
       captures  writes every scenario's finished frame in every variant to
                 --out, with manifest.json binding each to its evidence
+      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
+                scenario, variant, scale and path), opaque, and prints what
+                it took; a scenario the prototype does not declare is named
+                in `unknown`, and nothing is drawn
       measure   times cold start, warm switches, PNG export and edit to
                 visible frame on a copy of the package, and prints the report
 
     The package defaults to the reference prototype, Examples/Tasks, and
-    its product to TasksScenes.
+    its product to TasksScenes. --define builds the library with that
+    compilation condition, --scratch-path into that directory.
     """
 
 struct Options {
@@ -28,6 +34,8 @@ struct Options {
     var product = "TasksScenes"
     var out = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
     var samples = 20
+    var plan: URL?
+    var arguments: [String] = []
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -39,6 +47,9 @@ struct Options {
             case "--package": package = URL(fileURLWithPath: value)
             case "--product": product = value
             case "--out": out = URL(fileURLWithPath: value)
+            case "--plan": plan = URL(fileURLWithPath: value)
+            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
+            case "--scratch-path": self.arguments += ["--scratch-path", value]
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
                 samples = n
@@ -69,7 +80,7 @@ func main() {
     do {
         switch options.command {
         case "serve":
-            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
             host.watch { report in emit(HostReply(reload: report), pretty: false) }
             emit(HostReply(catalog: host.module.catalog), pretty: false)
             Thread.detachNewThread {
@@ -88,11 +99,16 @@ func main() {
             }
             RunLoop.main.run()
         case "export":
-            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
             emit(host.module.catalog)
         case "captures":
-            let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
             emit(try Captures.write(host, to: options.out))
+        case "screenshots":
+            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
+            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
+            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
+            emit(try Screenshots.take(host, shots))
         case "measure":
             emit(try Measure(package: options.package, product: options.product, samples: options.samples).run())
         default:
