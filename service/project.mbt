@@ -64,8 +64,9 @@ priv struct Seen {
 
 ///|
 /// Reads the project at `dir`, refused when it is none, a newer build wrote
-/// it, or its manifest or design system has a problem. `manifest`, when
-/// given, stands for the one on disk: the one `version` is about to write.
+/// it, or its manifest, design system or a module's document has a
+/// problem. `manifest`, when given, stands for the one on disk: the one
+/// `version` or `add` is about to write.
 async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
   let path = at(dir, @project.manifest_path)
   if !@fs.exists(path) {
@@ -111,7 +112,15 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
   if !errors.is_empty() {
     raise Stop(@core.Answer::design_system(errors))
   }
-  let files = @project.files(manifest, system)
+  let docs = Map([])
+  for doc in @project.documents() {
+    if existing(at(dir, doc)) is Some(text) {
+      docs[doc] = text
+    }
+  }
+  let files = @project.files(manifest, system, docs~) catch {
+    DocumentError(faults) => raise Stop(@core.Answer::module_document(faults))
+  }
   let disk = Map([])
   let paths = files.map(f => f.path)
   if ledger is Some(l) {
@@ -188,6 +197,40 @@ async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
   }
   put(at(dir, @project.manifest_path), manifest.text())
   apply(dir, dry_run=false, resolved=[])
+}
+
+///|
+/// `add`: declares `capability` in the project's manifest and writes its
+/// files, as `upgrade` writes them. Refused, writing nothing, when the
+/// project lacks a module it needs. Declared already, it is an upgrade:
+/// a rerun writes nothing.
+async fn add(dir : String, capability : @project.Module) -> @core.Answer {
+  let seen = see(dir)
+  let code = @help.Table::code(capability)
+  let missing = capability
+    .requires()
+    .filter(r => !seen.manifest.modules.contains(r))
+  if !missing.is_empty() {
+    let names = missing.map(r => @help.Table::code(r))
+    raise Stop(
+      @core.Answer::refuse(
+        MissingModule,
+        "the module `\{code}` needs \{names.map(n => "`\{n}`").join(" and ")}, which `\{dir}` does not declare",
+        names.map(n => "`\{@core.binary} add \{dir} \{n}`").join(", then ") +
+        ", then `\{@core.binary} add \{dir} \{code}` again",
+      ),
+    )
+  }
+  if seen.manifest.modules.contains(capability) {
+    return apply(dir, dry_run=false, resolved=[])
+  }
+  let modules = @project.Module::all().filter(m => {
+    m == capability || seen.manifest.modules.contains(m)
+  })
+  apply(dir, dry_run=false, resolved=[], manifest={
+    ..seen.manifest,
+    modules: FixedArray::from_array(modules),
+  })
 }
 
 ///|

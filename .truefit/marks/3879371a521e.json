@@ -1,6 +1,6 @@
 {
   "mark": "not",
   "sentence": "tide-xcode needs the key itself to check a signature, so it pins the key, not only its fingerprint.",
-  "source": "docs/adr/0013-integration-boundary.md:11",
+  "source": "docs/adr/0014-integration-boundary.md:11",
   "why": "why the pin holds the key; the signature checks it serves are their own promises"
 }

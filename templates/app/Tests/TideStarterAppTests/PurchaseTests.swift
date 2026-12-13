@@ -1,0 +1,54 @@
+import Foundation
+import XCTest
+
+@testable import TideStarterApp
+
+final class PurchaseTests: XCTestCase {
+    func testEveryFixtureHasAScenarioThatPasses() {
+        assertCapability(PurchaseFlow.self, module: "purchase")
+    }
+
+    /// The fixtures sell what the StoreKit configuration declares, at its
+    /// prices: one catalog, which the StoreKit tests check against StoreKit.
+    func testTheFixturesAreTheStoreKitConfiguration() throws {
+        let config = try JSONSerialization.jsonObject(with: projectFile("StoreKit/Products.storekit")) as! [String: Any]
+        var declared: [String: (String, StoreProduct.Kind)] = [:]
+        for product in config["products"] as? [[String: Any]] ?? [] {
+            declared[product["productID"] as! String] = (product["displayPrice"] as! String, .nonConsumable)
+        }
+        for group in config["subscriptionGroups"] as? [[String: Any]] ?? [] {
+            for product in group["subscriptions"] as? [[String: Any]] ?? [] {
+                declared[product["productID"] as! String] = (product["displayPrice"] as! String, .autoRenewable)
+            }
+        }
+        XCTAssertEqual(Set(declared.keys), Set(PurchaseCatalog.productIDs))
+        for product in PurchaseFixtures.catalog {
+            let (price, kind) = try XCTUnwrap(declared[product.id], product.id)
+            XCTAssertEqual(product.displayPrice, "$\(price)", product.id)
+            XCTAssertEqual(product.kind, kind, product.id)
+        }
+    }
+
+    func testAnEntitlementFollowsItsTransactionsDates() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertEqual(Entitlement.of(productID: "p", expires: nil, revoked: nil, now: now), .active(productID: "p", expires: nil))
+        XCTAssertEqual(Entitlement.of(productID: "p", expires: Date(timeIntervalSince1970: 2_000), revoked: nil, now: now).unlocks, true)
+        XCTAssertEqual(Entitlement.of(productID: "p", expires: Date(timeIntervalSince1970: 500), revoked: nil, now: now), .expired(productID: "p"))
+        XCTAssertEqual(Entitlement.of(productID: "p", expires: nil, revoked: now, now: now), .revoked(productID: "p"))
+    }
+
+    func testAnAccountsPurchaseTokenIsStable() {
+        let account = AccountFixtures.appleAccount
+        XCTAssertEqual(account.purchaseToken, account.purchaseToken)
+        XCTAssertNotEqual(account.purchaseToken, AccountFixtures.chinaAccount.purchaseToken)
+    }
+
+    func testTheFixtureClientRestoresWhatWasBought() async {
+        let client = FixturePurchaseClient(.success)
+        let before = await client.entitlement()
+        XCTAssertEqual(before, .none)
+        _ = await client.restore()
+        let after = await client.entitlement()
+        XCTAssertTrue(after.unlocks)
+    }
+}

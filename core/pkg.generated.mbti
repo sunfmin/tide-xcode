@@ -56,6 +56,7 @@ pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::measured(@json.Json, Array[String]) -> Self
+pub fn Answer::module_document(Array[String]) -> Self
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String]) -> Self
@@ -156,6 +157,8 @@ pub(all) enum Refusal {
   OwnerOnly
   NoHost
   ListenFailed
+  MissingModule
+  ModuleDocument
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -194,6 +197,7 @@ pub(all) enum Request {
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
   Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32)
+  Add(dir~ : String, capability~ : @project.Module)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request

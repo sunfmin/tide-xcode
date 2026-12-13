@@ -63,6 +63,8 @@ pub(all) enum Request {
     product~ : String?,
     idle~ : Int32,
   )
+  /// `tide-xcode add <dir> <module>`.
+  Add(dir~ : String, capability~ : @project.Module)
 }
 
 ///|
@@ -217,6 +219,11 @@ pub(all) enum Refusal {
   NoHost
   /// The endpoint could not listen on its port.
   ListenFailed
+  /// A module needs another the project does not declare.
+  MissingModule
+  /// A module's document (the OpenAPI document, the tracking plan) does not
+  /// read.
+  ModuleDocument
 }
 
 ///|
@@ -242,6 +249,8 @@ pub fn Refusal::all() -> Array[Refusal] {
     OwnerOnly,
     NoHost,
     ListenFailed,
+    MissingModule,
+    ModuleDocument,
   ]
 }
 
@@ -267,6 +276,8 @@ pub impl @help.Table for Refusal with fn code(self) {
     OwnerOnly => "owner_only"
     NoHost => "no_host"
     ListenFailed => "listen_failed"
+    MissingModule => "missing_module"
+    ModuleDocument => "module_document"
   }
 }
 
@@ -311,6 +322,10 @@ pub impl @help.Table for Refusal with fn help(self) {
       "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
     ListenFailed =>
       "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
+    MissingModule =>
+      "The module needs another the project does not declare: the message names it. Run `add` with that one first."
+    ModuleDocument =>
+      "A module's document does not read: each fault names the file and where in it (a JSON pointer for the OpenAPI document). Correct it, then run the command again; nothing was written."
   }
 }
 
@@ -503,6 +518,8 @@ pub fn Refusal::exit_code(
     OwnerOnly => ExitCode::new(18)
     NoHost => ExitCode::new(19)
     ListenFailed => ExitCode::new(21)
+    MissingModule => ExitCode::new(22)
+    ModuleDocument => ExitCode::new(23)
   }
 }
 
@@ -658,6 +675,21 @@ pub fn Answer::measured(report : Json, over : Array[String]) -> Answer {
 }
 
 ///|
+/// The refusal of module documents that do not read: one fault for each.
+pub fn Answer::module_document(faults : Array[String]) -> Answer {
+  Refused(
+    error="\{faults.length()} thing(s) in the module documents do not read: nothing was written",
+    faults=FixedArray::from_array(
+      faults.map(f => {
+        code: ModuleDocument,
+        message: f,
+        fix: "correct the document where the message says (`\{binary} help modules` names what each reads), then run the command again",
+      }),
+    ),
+  )
+}
+
+///|
 /// The refusal of a manifest with problems: one fault for each.
 pub fn Answer::bad_project(problems : Array[String]) -> Answer {
   Refused(
@@ -708,7 +740,7 @@ pub fn Answer::rehearsed(
 
 ///|
 /// A core flow's integration, as `inspect` answers it: open only on the
-/// owner's verified, current approval (ADR 0013).
+/// owner's verified, current approval (ADR 0014).
 #derive(Eq, Debug)
 pub(all) struct Integration {
   flow : String
