@@ -1,0 +1,10 @@
+{
+  "tree": "87b47c01a64ee7fa58748abf26566bb3755678c1+d1fba762150c532c",
+  "lines": 71,
+  "serves": "tide-xcode#74",
+  "considered": "reusing Uncovered (a crashed scenario, state required) for a failed platform; a shared platform-name reader in review/evidence.mbt (done); the evidence accessor (deleted)",
+  "reviewer": "codex:01a271a4-f75b-77d1-8c4d-6ea21486d70a:default",
+  "author": "claude-code:60dbc026-614c-5754-872e-a362bdce2be6:opus",
+  "cut": "In service/evidence.mbt and review/evidence.mbt, use the parsed evidence’s failed FixedArray directly in Captured and delete the accessor that copies it to an Array; in review/review_test.mbt, reuse the object returned by drawn and set its captures instead of rebuilding the evidence envelope; in service/evidence_wbtest.mbt, match the single failed entry in the existing answer guard and assert its platform and cause directly, deleting the map and fallback.",
+  "answer": "Made all four cuts; the rest is the new Failed type with its JSON and reader, its path through request and check, and the per-host failure branch in evidence, each needed for what the issue asks"
+}
