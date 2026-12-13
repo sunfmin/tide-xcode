@@ -486,6 +486,11 @@ const cases = [
         const ids = drawn.map((c) => c.semanticId)
         assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], `${id}: no two drawn controls carry one semantic ID`)
         for (const want of own[id] ?? []) assert.ok(ids.includes(want), `${id}: ${want} is drawn, by its own ID: ${ids}`)
+        // Whether an item is done is the row's and the toggle's value, so a
+        // recorded completion has an outcome to expect.
+        const value = (sid) => drawn.find((c) => c.semanticId === sid)?.value
+        if (id === 'list-loaded') assert.deepEqual(['item-first', 'item-second'].map(value), ['Not done', 'Done'])
+        if (id === 'detail') assert.equal(value('detail.toggle'), 'Not done')
       }
     } finally { await b.deleteSession() }
   }],

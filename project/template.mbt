@@ -4645,6 +4645,16 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
+      #|    "Done": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "已完成"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "Items": {
       #|      "localizations": {
       #|        "zh-Hans": {
@@ -4701,6 +4711,16 @@ let template_files : Array[(String, String)] = [
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "还没有项目"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Not done": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "未完成"
       #|          }
       #|        }
       #|      }
@@ -5846,6 +5866,7 @@ let template_files : Array[(String, String)] = [
       #|                }
       #|                .buttonStyle(.plain)
       #|                .frame(minHeight: DesignTokens.Controls.minimumTarget)
+      #|                .accessibilityValue(doneness(item))
       #|                .semantic(item.id)
       #|            }
       #|            .scrolls(proxy)
@@ -5907,11 +5928,18 @@ let template_files : Array[(String, String)] = [
       #|            Button { send(.toggle(id: item.id)) } label: {
       #|                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
       #|            }
+      #|            .accessibilityValue(doneness(item))
       #|            .semantic(StarterID.toggle)
       #|        }
       #|        .formStyle(.grouped)
       #|        .navigationTitle(Text(verbatim: item.title))
       #|    }
+      #|}
+      #|
+      #|/// Whether `item` is done, as assistive technologies read it on its row and
+      #|/// its toggle.
+      #|func doneness(_ item: Item) -> Text {
+      #|    item.done ? Text("Done", bundle: .module) : Text("Not done", bundle: .module)
       #|}
       #|
     ),

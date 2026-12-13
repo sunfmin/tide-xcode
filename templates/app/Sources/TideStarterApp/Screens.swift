@@ -89,6 +89,7 @@ public struct ItemListScreen: View {
                 }
                 .buttonStyle(.plain)
                 .frame(minHeight: DesignTokens.Controls.minimumTarget)
+                .accessibilityValue(doneness(item))
                 .semantic(item.id)
             }
             .scrolls(proxy)
@@ -150,9 +151,16 @@ public struct ItemDetailScreen: View {
             Button { send(.toggle(id: item.id)) } label: {
                 Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
             }
+            .accessibilityValue(doneness(item))
             .semantic(StarterID.toggle)
         }
         .formStyle(.grouped)
         .navigationTitle(Text(verbatim: item.title))
     }
+}
+
+/// Whether `item` is done, as assistive technologies read it on its row and
+/// its toggle.
+func doneness(_ item: Item) -> Text {
+    item.done ? Text("Done", bundle: .module) : Text("Not done", bundle: .module)
 }
