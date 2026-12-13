@@ -106,9 +106,11 @@ pub(all) struct MissingString {
 }
 
 ///|
-/// One key a source uses: as the source writes it, where.
+/// One key a source uses: as the source writes it, its shape (each
+/// interpolation a `\u{1}`), where.
 priv struct Use {
   key : String
+  shape : String
   path : String
   line : Int32
 }
@@ -162,18 +164,13 @@ pub fn Strings::new(
 }
 
 ///|
-/// The catalog entry of the key `key` a source writes: by its key, else by
-/// its shape, each interpolation a format specifier.
-fn Strings::entry(self : Strings, key : String) -> Entry? {
-  match self.entries.iter().find_first(e => e.key == key) {
+/// The catalog entry of the key `u` writes: by its key, else by its shape,
+/// each interpolation a format specifier.
+fn Strings::entry(self : Strings, u : Use) -> Entry? {
+  match self.entries.iter().find_first(e => e.key == u.key) {
     Some(e) => Some(e)
-    None => {
-      let shape = written_shape(key)
-      if shape == key {
-        return None
-      }
-      self.entries.iter().find_first(e => catalog_shape(e.key) == shape)
-    }
+    None if u.shape == u.key => None
+    None => self.entries.iter().find_first(e => catalog_shape(e.key) == u.shape)
   }
 }
 
@@ -194,7 +191,7 @@ pub fn Strings::missing(
     }
     let mine : Array[MissingString] = []
     for u in self.uses {
-      let (key, state) = match self.entry(u.key) {
+      let (key, state) = match self.entry(u) {
         None => (u.key, "missing")
         Some(e) if !e.translate => continue
         Some(e) => (e.key, e.state(locale))
@@ -238,7 +235,7 @@ pub fn Strings::lacks(self : Strings, locale : String, text : String) -> Bool {
       e.words(self.source).unwrap_or(e.key) == text
     })
   untranslated ||
-  self.uses.iter().any(u => u.key == text && self.entry(u.key) is None)
+  self.uses.iter().any(u => u.key == text && self.entry(u) is None)
 }
 
 ///|
@@ -280,40 +277,9 @@ fn catalog_shape(key : String) -> String {
 }
 
 ///|
-/// A source's key's shape: each interpolation, `\(…)`, a `\u{1}`.
-fn written_shape(key : String) -> String {
-  let cs = key.to_array()
-  let out = StringBuilder()
-  let mut i = 0
-  while i < cs.length() {
-    if cs[i] == '\\' && i + 1 < cs.length() && cs[i + 1] == '(' {
-      let mut depth = 0
-      let mut j = i + 1
-      while j < cs.length() {
-        if cs[j] == '(' {
-          depth += 1
-        } else if cs[j] == ')' {
-          depth -= 1
-          if depth == 0 {
-            break
-          }
-        }
-        j += 1
-      }
-      out.write_char('\u{1}')
-      i = j + 1
-      continue
-    }
-    out.write_char(cs[i])
-    i += 1
-  }
-  out.to_string()
-}
-
-///|
 /// The calls whose first argument, a literal, is a key.
 let keyed_calls : Array[String] = [
-  "Text(", "String(localized:", "LocalizedStringKey(", "LocalizedStringResource(",
+  "Text(", "String(localized:", "String(localized: ", "LocalizedStringKey(", "LocalizedStringResource(",
 ]
 
 ///|
@@ -330,18 +296,10 @@ fn keyed(cs : Array[Char], at : Int32) -> Bool {
   keyed_calls
   .iter()
   .any(call => {
-    let compact = call.replace_all(old=": ", new=":")
-    let spaced = call.replace_all(old=":", new=": ")
-    for form in [compact, spaced] {
-      if before.has_suffix(form) {
-        let k = end - form.length() - 1
-        return k < 0 ||
-          !(cs[k].is_ascii_alphabetic() ||
-          cs[k].is_ascii_digit() ||
-          cs[k] == '_')
-      }
-    }
-    false
+    guard before.has_suffix(call) else { false }
+    let k = end - call.length() - 1
+    k < 0 ||
+    !(cs[k].is_ascii_alphabetic() || cs[k].is_ascii_digit() || cs[k] == '_')
   })
 }
 
@@ -359,6 +317,17 @@ fn used(path : String, text : String) -> Array[Use] {
   let at = (k : Int32, s : String) => {
     k + s.length() <= n && String::from_array(cs[k:k + s.length()]) == s
   }
+  // Passes over what opens with `open` to the `close` after it.
+  let skip = (open : String, close : String) => {
+    i += open.length()
+    while i < n && !at(i, close) {
+      if cs[i] == '\n' {
+        line += 1
+      }
+      i += 1
+    }
+    i += close.length()
+  }
   while i < n {
     let c = cs[i]
     if c == '\n' {
@@ -369,28 +338,15 @@ fn used(path : String, text : String) -> Array[Use] {
         i += 1
       }
     } else if at(i, "/*") {
-      i += 2
-      while i < n && !at(i, "*/") {
-        if cs[i] == '\n' {
-          line += 1
-        }
-        i += 1
-      }
-      i += 2
-    } else if at(i, "\"\"\"") || (c == '#' && at(i + 1, "\"")) {
-      // A multi-line or raw literal: passed over to its close.
-      let close = if c == '#' { "\"#" } else { "\"\"\"" }
-      i += if c == '#' { 2 } else { 3 }
-      while i < n && !at(i, close) {
-        if cs[i] == '\n' {
-          line += 1
-        }
-        i += 1
-      }
-      i += close.length()
+      skip("/*", "*/")
+    } else if at(i, "\"\"\"") {
+      skip("\"\"\"", "\"\"\"")
+    } else if at(i, "#\"") {
+      skip("#\"", "\"#")
     } else if c == '"' {
       let start = i
       let key = StringBuilder()
+      let shape = StringBuilder()
       let mut depth = 0
       i += 1
       while i < n && cs[i] != '\n' && (depth > 0 || cs[i] != '"') {
@@ -398,12 +354,12 @@ fn used(path : String, text : String) -> Array[Use] {
           let e = cs[i + 1]
           match e {
             '(' => {
+              if depth == 0 {
+                shape.write_char('\u{1}')
+              }
               depth += 1
               key.write_string("\\(")
             }
-            'n' => key.write_char('\n')
-            't' => key.write_char('\t')
-            '0' => key.write_char('\u{0}')
             'u' => {
               let mut j = i + 3
               let mut v = 0
@@ -412,25 +368,42 @@ fn used(path : String, text : String) -> Array[Use] {
                 j += 1
               }
               key.write_char(Int32::unsafe_to_char(v))
+              shape.write_char(Int32::unsafe_to_char(v))
               i = j - 1
             }
-            other => key.write_char(other)
+            e => {
+              let read = match e {
+                'n' => '\n'
+                't' => '\t'
+                '0' => '\u{0}'
+                other => other
+              }
+              key.write_char(read)
+              if depth == 0 {
+                shape.write_char(read)
+              }
+            }
           }
           i += 2
           continue
         }
-        if depth > 0 {
-          if cs[i] == '(' {
-            depth += 1
-          } else if cs[i] == ')' {
-            depth -= 1
-          }
+        if depth == 0 {
+          shape.write_char(cs[i])
+        } else if cs[i] == '(' {
+          depth += 1
+        } else if cs[i] == ')' {
+          depth -= 1
         }
         key.write_char(cs[i])
         i += 1
       }
       if i < n && cs[i] == '"' && keyed(cs, start) {
-        found.push({ key: key.to_string(), path, line, })
+        found.push({
+          key: key.to_string(),
+          shape: shape.to_string(),
+          path,
+          line,
+        })
       }
       i += 1
     } else {

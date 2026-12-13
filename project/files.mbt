@@ -211,14 +211,15 @@ pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
     return []
   }
   let (source, strings) = translatable(o)
+  let entries = strings.map(s => Entry::read(s.0, s.1))
   let found = []
   for locale in m.locales {
     if locale == source {
       continue
     }
     let mut n = 0
-    for s in strings {
-      if Entry::read(s.0, s.1).state(locale) != "translated" {
+    for e in entries {
+      if e.state(locale) != "translated" {
         n += 1
       }
     }
