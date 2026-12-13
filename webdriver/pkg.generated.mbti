@@ -4,6 +4,7 @@ package "tide-xcode/webdriver"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "moonbitlang/core/ref",
   "tide-xcode/hostwire",
   "tide-xcode/protocol",
 }
@@ -11,9 +12,15 @@ import {
 // Values
 pub fn action(@protocol.ActionKind, @hostwire.Control, String?) -> @protocol.Action
 
+pub fn answered(Result[@hostwire.Reply, @hostwire.HostFault]) -> @hostwire.Reply raise WireError
+
 pub fn bind(@protocol.Runtime, @protocol.Target?) -> @protocol.Runtime raise WireError
 
+pub fn body(String) -> @json.Json raise WireError
+
 pub fn capture(@protocol.SceneState, String) -> @protocol.Capture raise WireError
+
+pub fn catalog_of(Array[Catalog], String) -> Catalog?
 
 pub let element_key : String
 
@@ -23,27 +30,49 @@ pub fn find_nth(Array[@hostwire.Control], String, Int32) -> Int32?
 
 pub let frame_scale : Int32
 
+pub fn hex(Bytes) -> String
+
 pub fn hit_test(Array[@hostwire.Control], Int32, Int32) -> Int32 raise WireError
+
+pub fn keys(@json.Json) -> String raise WireError
 
 pub fn locate(Array[@hostwire.Control], String, String) -> Array[Int32] raise WireError
 
 pub fn locate_one(Array[@hostwire.Control], String, String) -> Int32 raise WireError
 
+pub fn logged(String, String, Int32, ms~ : Int64, host_ms~ : Double) -> String
+
 pub fn negotiate(@json.Json?) -> String raise WireError
 
 pub fn nth_of(Array[@hostwire.Control], Int32) -> Int32
 
+pub fn open(String, String) -> @hostwire.Command
+
 pub fn reference(String) -> @json.Json
 
+pub fn refused(@hostwire.HostFault) -> WireError
+
+pub fn requested(@json.Json, @protocol.Runtime) -> Requested raise WireError
+
 pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise WireError
+
+pub fn response(Result[@json.Json, Error]) -> (Int32, String)
 
 pub fn route(String, String) -> Routed raise WireError
 
 pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
 
+pub fn scenarios(Array[Catalog]) -> @protocol.ScenarioList
+
 pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
 pub fn scroll_container(Array[@hostwire.Control], Int32, Int32) -> String?
+
+pub fn serving(String, provider~ : String, host~ : String, catalogs~ : Array[Catalog]) -> @json.Json
+
+pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireError
+
+pub fn status(String, @protocol.Runtime) -> @json.Json
 
 pub fn steps(@json.Json) -> Array[Step] raise WireError
 
@@ -63,6 +92,14 @@ pub fn WireError::status(Self) -> Int32
 pub fn WireError::value(Self) -> @json.Json
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Catalog {
+  prototype : String
+  scenarios : Array[(String, String)]
+  variants : Array[(String, @protocol.Variant)]
+}
+pub fn Catalog::of(@hostwire.Catalog) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Command {
   Status
@@ -104,11 +141,73 @@ pub fn Handle::parse(String) -> Self?
 pub fn Handle::to_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Requested {
+  version : String
+  target : @protocol.Target?
+  runtime : @protocol.Runtime
+  scenario : String?
+  socket : Bool
+}
+
+pub struct Revision {
+  mut count : Int32
+  mut digest : String
+}
+pub fn Revision::built(Self, String) -> Unit
+pub fn Revision::new(String) -> Self
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Routed {
   command : Command
   session : String?
   element : String?
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Selected {
+  commands : Array[@hostwire.Command]
+  prototype : String
+  scenario : String
+  variant : @protocol.Variant
+}
+
+pub struct Session {
+  id : String
+  mut prototype : String
+  mut scenario : String
+  mut variant : @protocol.Variant
+  mut bounds : @protocol.Rect
+  mut text_category : String
+  mut limitations : Array[String]
+  target : @protocol.Target?
+  runtime : @protocol.Runtime
+  mut generation : Int32
+  mut frame : Int32
+  mut controls : Array[@hostwire.Control]
+  mut focus : String?
+  mut pointer : (Int32, Int32)
+  timeouts : Map[String, @json.Json]
+  subscriptions : Map[String, Array[String]]
+}
+pub fn Session::at(Self, Int32, Int32, String?) -> (Int32, Int32) raise WireError
+pub fn Session::created(Self, Requested, provider~ : String, idle~ : Int32, url~ : String) -> @json.Json
+pub fn Session::element(Self, String) -> Int32 raise WireError
+pub fn Session::event(Self, String, @json.Json) -> String?
+pub fn Session::focused(Self) -> Int32?
+pub fn Session::framed(Self) -> Unit
+pub fn Session::handle(Self, Int32) -> String
+pub fn Session::input(Self, @protocol.ActionKind, Int32, String?) -> @hostwire.Command raise WireError
+pub fn Session::inspection(Self, @protocol.SceneState) -> @protocol.Inspection
+pub fn Session::message(Self, String, @ref.Ref[Int32]) -> @json.Json
+pub fn Session::new(String, Requested, Array[Catalog]) -> (Self, @hostwire.Command) raise WireError
+pub fn Session::point(Self, Int32, Int32, String?) -> Unit raise WireError
+pub fn Session::read(Self, Command, String?, @json.Json) -> @json.Json? raise WireError
+pub fn Session::reloaded(Self) -> Int32
+pub fn Session::select(Self, Array[Catalog], String, @protocol.Variant?) -> Selected raise WireError
+pub fn Session::selected(Self, Selected) -> Unit
+pub fn Session::selection(Self, @json.Json) -> (String, @protocol.Variant?) raise WireError
+pub fn Session::state(Self, provider~ : String, revision~ : Int32) -> @protocol.SceneState
+pub fn Session::take(Self, @hostwire.Reply) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Step {
