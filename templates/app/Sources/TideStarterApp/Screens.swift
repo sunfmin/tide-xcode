@@ -14,7 +14,9 @@ struct AppRoot: View {
     let send: (AppAction) -> Void
 
     var body: some View {
-        root.tint(DesignTokens.Colors.accent)
+        root
+            .tint(DesignTokens.Colors.accent)
+            .controlSize(DesignTokens.Controls.size)
     }
 
     private var opened: Item? {

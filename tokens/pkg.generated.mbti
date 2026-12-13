@@ -10,9 +10,13 @@ import {
 }
 
 // Values
+pub fn base(String) -> Rgb
+
 pub fn bold(String) -> Bool
 
 pub fn contrast(Rgb, Rgb) -> Double
+
+pub fn control_size_names() -> Array[String]
 
 pub let kind : String
 
@@ -26,6 +30,10 @@ pub fn read(@json.Json) -> DesignSystem raise @input.InputError
 
 pub fn swift_name(String) -> String
 
+pub fn system_color_names() -> Array[String]
+
+pub fn system_color_of(Rgb, @design.Platform, String, background? : Rgb) -> String?
+
 pub let version : Int32
 
 // Errors
@@ -34,9 +42,18 @@ pub let version : Int32
 #derive(Eq, @debug.Debug)
 pub struct ColorToken {
   name : String
-  light : Rgb?
-  dark : Rgb?
+  light : ColorValue?
+  dark : ColorValue?
 }
+
+#derive(Eq, @debug.Debug)
+pub enum ColorValue {
+  Hex(Rgb)
+  System(SystemColor)
+}
+pub fn ColorValue::hex(Self) -> Rgb?
+pub fn ColorValue::parse(String) -> Self?
+pub fn ColorValue::resolve(Self, @design.Platform, String) -> Rgba
 
 #derive(Eq, @debug.Debug)
 pub struct DesignSystem {
@@ -49,17 +66,19 @@ pub struct DesignSystem {
   types : FixedArray[TypeToken]
   spacing : FixedArray[Measure]
   minimum_target : Double
+  mac_control_size : String
   motion : FixedArray[Measure]
   read_findings : FixedArray[@design.Finding]
 }
 pub fn DesignSystem::appearances(Self) -> Array[String]
 pub fn DesignSystem::check(Self) -> Array[@design.Finding]
 pub fn DesignSystem::locales(Self) -> Array[String]
-pub fn DesignSystem::minimum_target(Self) -> Double
+pub fn DesignSystem::minimum_target(Self, @design.Platform) -> Double
 pub fn DesignSystem::swift(Self) -> String
+pub fn DesignSystem::swift_test(Self, String) -> String
 pub fn DesignSystem::targets(Self, @design.Platform) -> Bool
 pub fn DesignSystem::text_sizes(Self) -> Array[String]
-pub fn DesignSystem::token_of(Self, Rgb, String) -> String?
+pub fn DesignSystem::token_of(Self, Rgb, String, @design.Platform, background? : Rgb) -> String?
 
 #derive(Eq, @debug.Debug)
 pub struct Measure {
@@ -84,6 +103,13 @@ pub fn Rgb::hex(Self) -> String
 pub fn Rgb::parse(String) -> Self?
 
 #derive(Eq, @debug.Debug)
+pub struct Rgba {
+  rgb : Rgb
+  alpha : Double
+}
+pub fn Rgba::over(Self, Rgb) -> Rgb
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Rule {
   Malformed
   Appearance
@@ -97,6 +123,9 @@ pub(all) enum Rule {
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug)
+type SystemColor
 
 #derive(Eq, @debug.Debug)
 pub struct TypeToken {

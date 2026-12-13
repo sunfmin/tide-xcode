@@ -635,3 +635,82 @@ test "an iPhone capture the macOS host drew is historical: no rule, scope or rev
   })
   assert_eq(evidence("r3", unnamed).captures(), [])
 }
+
+///|
+test "target size: with iOS and macOS declared, a 28 pt control passes on the Mac and is a warning on iPhone" {
+  let system = @tokens.read({
+    "kind": "tide-xcode.design-system",
+    "version": 1,
+    "platforms": ["iOS", "macOS"],
+    "variants": {
+      "locales": ["en"],
+      "appearances": ["light", "dark"],
+      "text_sizes": ["large", "accessibility3"],
+    },
+    "controls": { "minimum_target": 44, "mac_control_size": "regular" },
+  })
+  let control = button("page.next")
+  control["frame"] = [8, 8, 28, 28]
+  let targets = (platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [control], platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system)
+    .map(f => f.finding().key())
+    .filter(k => k.has_prefix("target_size"))
+  }
+  assert_eq(targets("macOS"), [])
+  assert_eq(targets("iOS"), ["target_size:S/s#page.next"])
+}
+
+///|
+test "light/dark: a token naming a system color matches what the platform draws, and the fix names a system color" {
+  let system = @tokens.read({
+    "kind": "tide-xcode.design-system",
+    "version": 1,
+    "platforms": ["iOS", "macOS"],
+    "variants": {
+      "locales": ["en"],
+      "appearances": ["light", "dark"],
+      "text_sizes": ["large", "accessibility3"],
+    },
+    "colors": {
+      "text.primary": { "light": "label", "dark": "label" },
+      "text.secondary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
+      "surface.row": {
+        "light": "secondarySystemGroupedBackground",
+        "dark": "secondarySystemGroupedBackground",
+      },
+    },
+    "controls": { "minimum_target": 44 },
+  })
+  let row = (fg : String, bg : String) => {
+    let e = text("row")
+    e["foreground"] = Json::string(fg)
+    e["background"] = Json::string(bg)
+    e
+  }
+  let off = (element, platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [element], appearance="dark", platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system)
+    .filter(f => f.finding().key().has_prefix("off_token"))
+    .map(f => f.finding())
+  }
+  // iOS dark: label white on the grouped row's #1C1C1E; secondaryLabel,
+  // 235,235,245 at 0.6 over it, is #98989F.
+  assert_eq(off(row("#FFFFFF", "#1C1C1E"), "iOS"), [])
+  assert_eq(off(row("#98989F", "#1C1C1E"), "iOS"), [])
+  // The Mac's dark row is #1E1E1E, its label white at 0.847: #DDDDDD.
+  assert_eq(off(row("#DDDDDD", "#1E1E1E"), "macOS"), [])
+  // Black rows in dark are no token: #000000 is the system's
+  // `systemBackground` there, which the fix names.
+  let found = off(row("#FFFFFF", "#000000"), "iOS")
+  assert_eq(found.map(f => f.key()), ["off_token:S/s#row"])
+  guard ToJson::to_json(found[0]) is Object(o) &&
+    o.get("fix") is Some(String(fix)) else {
+    fail("no fix")
+  }
+  assert_true(fix.contains("`systemBackground`"), msg=fix)
+}

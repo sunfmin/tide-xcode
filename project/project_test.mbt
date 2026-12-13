@@ -212,9 +212,18 @@ test "project.yml has a target per edition and platform, iPhone and iPad in one"
 }
 
 ///|
-test "the template's DesignTokens.swift is what `tokens swift` writes of its design system" {
-  let (system, swift) = @project.template_tokens()
-  assert_eq(@tokens.read(@json.parse(system)).swift(), swift)
+test "the template's DesignTokens.swift and its test are what its design system writes" {
+  let system = @tokens.read(
+    @json.parse(@project.template_text(@project.design_system_path)),
+  )
+  assert_eq(
+    system.swift(),
+    @project.template_text("Sources/TideStarterApp/DesignTokens.swift"),
+  )
+  assert_eq(
+    system.swift_test("TideStarterApp"),
+    @project.template_text("Tests/TideStarterAppTests/DesignTokensTests.swift"),
+  )
 }
 
 ///|
@@ -280,7 +289,7 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
     locales=["en"],
     editions=["main"],
   )
-  let (text, _) = @project.template_tokens()
+  let text = @project.template_text(@project.design_system_path)
   let system = @tokens.read(@json.parse(text))
   let files = @project.files(m, system)
   let content = (path : String) => {

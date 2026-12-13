@@ -223,7 +223,7 @@ async test "a project a newer tide-xcode wrote is refused" {
 }
 
 ///|
-async test "a changed design system rewrites DesignTokens.swift; one with an error is refused" {
+async test "a changed design system rewrites DesignTokens.swift and its test; one with an error is refused" {
   let exe = binary()
   let dir = todo(exe, scratch())
   let system = "\{dir}/design/design-system.json"
@@ -241,9 +241,27 @@ async test "a changed design system rewrites DesignTokens.swift; one with an err
   )
   assert_eq(actions(out).get("design/design-system.json"), Some("kept"))
   assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
+  // A color edited, the test of the tokens follows it.
+  let tokens_test = "\{dir}/Tests/TodoAppTests/DesignTokensTests.swift"
   @fs.write_text(
     system,
-    @fs.read_text(system).replace_all(old="#1C1C1E", new="#FFFFFF"),
+    @fs.read_text(system).replace_all(old="#1C1C1E", new="#000000"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_eq(
+    actions(out).get("Tests/TodoAppTests/DesignTokensTests.swift"),
+    Some("update"),
+  )
+  assert_true(
+    @fs.read_text(tokens_test).contains(
+      "rgba(DesignTokens.Colors.textPrimary, .aqua), [0, 0, 0, 255], \"text.primary in light\")",
+    ),
+  )
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="\"#000000\"", new="\"#FFFFFF\""),
     create_mode=CreateOrTruncate,
   )
   let (code, out) = tide(exe, ["upgrade", dir])

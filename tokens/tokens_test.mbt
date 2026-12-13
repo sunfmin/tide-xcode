@@ -195,8 +195,8 @@ test "the system as SwiftUI: adaptive colors, Dynamic Type fonts, spacing, motio
   let swift = @tokens.read(Json::object(system())).swift()
   for
     line in [
-      "    public static let textPrimary = adaptive(light: 0x1C1C1E, dark: 0xF2F2F7)",
-      "    public static let surfaceBase = adaptive(light: 0xFFFFFF, dark: 0x000000)",
+      "    public static let textPrimary = adaptive(light: PlatformColor(rgb: 0x1C1C1E), dark: PlatformColor(rgb: 0xF2F2F7))",
+      "    public static let surfaceBase = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0x000000))",
       "    public static let body = Font.system(.body, weight: .regular)", "    public static let title = Font.system(.largeTitle, weight: .bold)",
       "    public static let badge = Font.custom(\"Avenir Next\", size: 13, relativeTo: .caption).weight(.medium)",
       "    public static let s: CGFloat = 8", "    public static let minimumTarget: CGFloat = 44",
@@ -231,4 +231,128 @@ test "contrast: a macOS system judges a style at its macOS size, smaller than iO
   assert_eq(pair(["macOS"]), [
     ("token_contrast:contrast.text.primary/surface.base@light", "error"),
   ])
+}
+
+///|
+/// The system with its text and surface the system's own colors.
+fn system_colored() -> Map[String, Json] {
+  let s = system()
+  s["platforms"] = ["iOS", "macOS"]
+  s["colors"] = {
+    "text.primary": { "light": "label", "dark": "label" },
+    "surface.base": {
+      "light": "systemGroupedBackground",
+      "dark": "systemGroupedBackground",
+    },
+    "surface.row": {
+      "light": "secondarySystemGroupedBackground",
+      "dark": "#1C1C1E",
+    },
+  }
+  s
+}
+
+///|
+test "system colors: `label` on `systemGroupedBackground` passes, and the Swift is the system's" {
+  assert_eq(found(system_colored()), [])
+  let swift = @tokens.read(Json::object(system_colored())).swift()
+  for
+    line in [
+      "    #if canImport(UIKit)\n    public static let textPrimary = Color(uiColor: .label)\n    #else\n    public static let textPrimary = Color(nsColor: .labelColor)\n    #endif",
+      "    public static let surfaceBase = Color(uiColor: .systemGroupedBackground)",
+      "    public static let surfaceBase = Color(nsColor: .windowBackgroundColor)",
+      "    public static let surfaceRow = adaptive(light: .secondarySystemGroupedBackground, dark: PlatformColor(rgb: 0x1C1C1E))",
+      "    public static let surfaceRow = adaptive(light: .controlBackgroundColor, dark: PlatformColor(rgb: 0x1C1C1E))",
+    ] {
+    assert_true(swift.contains(line + "\n"), msg=line)
+  }
+}
+
+///|
+test "system colors: a name none of the system's is malformed" {
+  let s = system()
+  s["colors"] = {
+    "text.primary": { "light": "labelColor", "dark": "#F2F2F7" },
+    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+  }
+  assert_eq(found(s), [("token_malformed:colors.text.primary", "error")])
+}
+
+///|
+test "system colors: contrast is judged at each platform's value, a translucent one over its background" {
+  // tertiaryLabel over white: iOS 60,60,67 at 0.298 is 197,197,199, whose
+  // luminance 0.558 gives (1.05) / (0.608) = 1.72:1.
+  let s = system()
+  s["colors"] = {
+    "text.primary": { "light": "tertiaryLabel", "dark": "label" },
+    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
+  }
+  let checked = @tokens.read(Json::object(s)).check()
+  assert_eq(checked.map(f => f.key()), [
+    "token_contrast:contrast.text.primary/surface.base@light",
+  ])
+  guard ToJson::to_json(checked[0]) is Object(o) &&
+    o.get("message") is Some(String(m)) else {
+    fail("no message")
+  }
+  assert_eq(
+    m, "`text.primary` on `surface.base` is 1.72:1 in light on iOS, below 4.50:1",
+  )
+  // On the Mac, `secondaryLabel` (black at 0.498) on white is #808080,
+  // 3.94:1, short of 4.5:1 for body text; in dark (white at 0.549 on #1E1E1E)
+  // it passes.
+  s["colors"] = {
+    "text.primary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
+    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
+  }
+  s["platforms"] = ["macOS"]
+  assert_eq(found(s), [
+    ("token_contrast:contrast.text.primary/surface.base@light", "error"),
+  ])
+}
+
+///|
+test "targets per platform: iOS's 44 pt, the Mac's control size" {
+  let s = system()
+  s["platforms"] = ["iOS", "macOS"]
+  s["controls"] = { "minimum_target": 44, "mac_control_size": "small" }
+  let system = @tokens.read(Json::object(s))
+  assert_eq(found(s), [])
+  assert_eq(system.minimum_target(IOS), 44.0)
+  assert_eq(system.minimum_target(IPadOS), 44.0)
+  assert_eq(system.minimum_target(MacOS), 20.0)
+  let swift = system.swift()
+  assert_true(
+    swift.contains(
+      "    #if os(macOS)\n    public static let size: ControlSize = .small\n    public static let minimumTarget: CGFloat = 20\n    #else\n    public static let size: ControlSize = .regular\n    public static let minimumTarget: CGFloat = 44\n    #endif\n",
+    ),
+  )
+  s["controls"] = { "minimum_target": 44, "mac_control_size": "mini" }
+  assert_eq(found(s), [("token_target:controls.mac_control_size", "warning")])
+  assert_eq(@tokens.read(Json::object(s)).minimum_target(MacOS), 16.0)
+  s["controls"] = { "minimum_target": 44, "mac_control_size": "huge" }
+  assert_eq(found(s), [("token_malformed:controls.mac_control_size", "error")])
+  // No size named: the Mac's regular controls.
+  s["controls"] = { "minimum_target": 44 }
+  assert_true(
+    @tokens.read(Json::object(s))
+    .swift()
+    .contains(
+      "    public static let size: ControlSize = .regular\n    public static let minimumTarget: CGFloat = 24\n",
+    ),
+  )
+}
+
+///|
+test "the tokens' test is written from the system: each color in each appearance, a system color as AppKit resolves it" {
+  let test_swift = @tokens.read(Json::object(system_colored())).swift_test(
+    "TodoApp",
+  )
+  for
+    line in [
+      "@testable import TodoApp", "        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(Color(nsColor: .labelColor), .aqua), \"text.primary in light\")",
+      "        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .darkAqua), [28, 28, 30, 255], \"surface.row in dark\")",
+    ] {
+    assert_true(test_swift.contains(line + "\n"), msg=line)
+  }
 }
