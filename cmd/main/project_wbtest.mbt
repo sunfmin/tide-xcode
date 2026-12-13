@@ -548,6 +548,7 @@ async test "one effect package: only service and the binary import moonbitlang/c
     path.contains("_build") ||
     path.contains(".build") ||
     path.contains(".git") ||
+    path.contains(".slimfit") ||
     path.contains(".mooncakes") ||
     path.contains("node_modules")
   }
