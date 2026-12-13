@@ -159,16 +159,28 @@ pub fn png_size(bytes : Bytes) -> (Int32, Int32, Bool)? {
 }
 
 ///|
+/// A store screenshot's file as it is: its size and alpha as its PNG's
+/// header says, and the host and runtime its record says drew it.
+#derive(Eq, Debug)
+pub(all) struct Drawn {
+  width : Int32
+  height : Int32
+  alpha : Bool
+  host : String?
+  runtime : @protocol.Runtime?
+}
+
+///|
 /// Every gap between `shots` and what App Store Connect takes, `drawn`
-/// answering each shot's path with its file's size and alpha and the host
-/// the record says drew it, `None` when there is no PNG there. A shot no
+/// answering each shot's path with its file as it is, `None` when there is
+/// no PNG there. A shot no
 /// host here draws blocks, whatever file is at its path, and so does one
 /// its platform's own host did not draw (ADR 0016): an older AppKit drawing
 /// of an iPhone is no screenshot of one. `None` for `drawn` when no
 /// screenshots were ever taken: one pending gap, to take them.
 pub fn screenshot_gaps(
   shots : Array[Shot],
-  drawn : ((String) -> (Int32, Int32, Bool, String?)?)?,
+  drawn : ((String) -> Drawn?)?,
 ) -> Array[Gap] {
   let undrawn = []
   let drawable = []
@@ -214,12 +226,12 @@ pub fn screenshot_gaps(
     }
     match drawn(shot.path) {
       None => again("is missing")
-      Some((w, h, alpha, host)) => {
+      Some({ width: w, height: h, alpha, host, runtime, }) => {
         let sizes = shot.display.accepted
           .iter()
           .map(s => "\{s.0}x\{s.1}")
           .collect()
-        let historical = shot.display.platform.provenance(host)
+        let historical = shot.display.platform.provenance(host, runtime?)
         if historical != "" {
           again("is \{historical}")
         } else if !shot.display.accepted.contains((w, h)) {
@@ -250,6 +262,9 @@ pub(all) struct Screenshot {
   sha256 : String
   /// The host that drew it: its provenance.
   host : String
+  /// The runtime that drew it; none in a record written before records
+  /// carried it.
+  runtime : @protocol.Runtime?
   approximations : FixedArray[String]
 }
 
@@ -286,7 +301,7 @@ pub fn read_screenshots(
   .mapi((i, item) => {
     let s = @input.Obj::new(item, "the screenshots' record's [\{i}]", [
       "edition", "locale", "store_locale", "display", "scenario", "path", "width",
-      "height", "sha256", "host", "approximations",
+      "height", "sha256", "host", "runtime", "approximations",
     ])
     {
       edition: s.string("edition"),
@@ -299,6 +314,18 @@ pub fn read_screenshots(
       height: s.number("height").to_int(),
       sha256: s.string("sha256"),
       host: s.string_or_none("host").unwrap_or(""),
+      runtime: match s.get("runtime") {
+        None | Some(Null) => None
+        Some(r) =>
+          Some(
+            @json.from_json(r) catch {
+              _ =>
+                raise @input.BadInput(
+                  "\{s.at("runtime")} is no runtime: {platform, deviceFamily, environment, osVersion}",
+                )
+            },
+          )
+      },
       approximations: FixedArray::from_array(s.strings("approximations")),
     }
   })

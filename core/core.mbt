@@ -789,6 +789,9 @@ pub(all) struct Integration {
   open : Bool
   /// Why it is closed, each naming its subject.
   why : FixedArray[String]
+  /// Each capture that counts though no device of its family drew it, its
+  /// environment and limitations named.
+  environments : FixedArray[String]
   /// The subjects the owner is to review before it opens.
   review : FixedArray[ReviewSubject]
 }

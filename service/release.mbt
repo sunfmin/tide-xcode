@@ -64,22 +64,27 @@ async fn ready(
 async fn drawn(
   dir : String,
   shots : Array[@project.Shot],
-) -> ((String) -> (Int32, Int32, Bool, String?)?)? {
+) -> ((String) -> @project.Drawn?)? {
   if !@fs.exists(at(dir, @project.screenshots_path)) {
     return None
   }
-  let hosts : Map[String, String] = Map([])
+  let records : Map[String, @project.Screenshot] = Map([])
   for s in screenshots_taken(dir) {
-    if s.host != "" {
-      hosts[s.path] = s.host
-    }
+    records[s.path] = s
   }
   let sizes = Map([])
   for shot in shots {
     let path = at(dir, shot.path)
     if @fs.exists(path) &&
-      @project.png_size(@fs.read_binary(path)) is Some((w, h, alpha)) {
-      sizes[shot.path] = (w, h, alpha, hosts.get(shot.path))
+      @project.png_size(@fs.read_binary(path)) is Some((width, height, alpha)) {
+      let record = records.get(shot.path)
+      sizes[shot.path] = @project.Drawn::{
+        width,
+        height,
+        alpha,
+        host: record.bind(r => if r.host == "" { None } else { Some(r.host) }),
+        runtime: record.bind(r => r.runtime),
+      }
     }
   }
   Some(path => sizes.get(path))
@@ -254,6 +259,7 @@ async fn screenshots(dir : String) -> @core.Answer {
             Some(String(h)) => h
             _ => ""
           },
+          runtime: c.get("runtime").bind(@design.read_runtime),
           approximations: FixedArray::from_array(
             strings(c.get("approximations")),
           ),

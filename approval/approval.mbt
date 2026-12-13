@@ -242,6 +242,11 @@ pub(all) struct Shot {
   platform : String
   /// The host that drew it, as its capture names it; none named, none.
   host : String?
+  /// The runtime that drew it, as its capture records it; none in a capture
+  /// recorded before captures carried it.
+  runtime : @protocol.Runtime?
+  /// What the frame does not show as the platform's device would.
+  limitations : Array[String]
   /// The PNG's SHA-256, hex.
   digest : String
 }
@@ -408,6 +413,9 @@ pub(all) struct Decision {
   open : Bool
   /// Why it is closed, each naming its subject; none when open.
   reasons : Array[String]
+  /// Each capture that counts though no device of its family drew it: the
+  /// iOS host's app on a Mac (ADR 0017), its environment and limitations.
+  environments : Array[String]
   /// The subjects the owner is to review before it opens.
   review : Array[Review]
 }
@@ -522,6 +530,7 @@ pub fn decide(
   .map(f => {
     let reasons = []
     let review = []
+    let environments = []
     let fail = (why : String, subject : Subject, digest : String?) => {
       reasons.push(why)
       review.push({ project: facts.project, subject, digest, })
@@ -561,14 +570,27 @@ pub fn decide(
           for shot in mine {
             // Only a targeted platform's own host makes evidence (ADR 0016).
             let why = match targeted(facts.targets, shot.platform) {
-              Ok(p) => p.provenance(shot.host)
+              Ok(p) => p.provenance(shot.host, runtime?=shot.runtime)
               Err(why) => why
             }
+            let subject = Visual(
+              screen=shot.screen,
+              scenario=shot.scenario,
+              variant=shot.variant,
+            )
             if why != "" {
-              reasons.push(
-                "\{Visual(screen=shot.screen, scenario=shot.scenario, variant=shot.variant).describe()}: \{why}",
-              )
+              reasons.push("\{subject.describe()}: \{why}")
               continue
+            }
+            if shot.runtime is Some(r) && !(r.environment is Device) {
+              let limits = if shot.limitations.is_empty() {
+                ""
+              } else {
+                "; it does not show \{shot.limitations.join("; ")}"
+              }
+              environments.push(
+                "\{subject.describe()}: drawn by \{@design.runtime_name(r)}\{limits}",
+              )
             }
             check(
               Visual(
@@ -598,7 +620,7 @@ pub fn decide(
           None,
         )
     }
-    { flow: f.id, open: reasons.is_empty(), reasons, review, }
+    { flow: f.id, open: reasons.is_empty(), reasons, review, environments, }
   })
   .collect()
 }

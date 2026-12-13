@@ -445,9 +445,10 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
     shots : Array[@project.Shot],
     drawn : Map[String, (Int32, Int32, Bool, String?)],
   ) => {
-    @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
-      (g.key, g.weight)
-    })
+    @project.screenshot_gaps(shots, Some(path => drawn.get(path).map(file))).map(g => {
+        (g.key, g.weight)
+      },
+    )
   }
   let first = shots[0].path
   let second = shots[1].path
@@ -501,7 +502,7 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
   )
   let historical = @project.screenshot_gaps(
     phone,
-    Some(_ => Some(size(Some("macOS")))),
+    Some(_ => Some(file(size(Some("macOS"))))),
   )
   assert_true(
     historical[0].message.contains(
@@ -519,6 +520,36 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
     ),
     [],
   )
+  // Drawn by the iOS host's app on a Mac, it counts (ADR 0017); drawn on
+  // a simulator, it does not.
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  let drawn_on = (runtime : @protocol.Runtime) => {
+    @project.screenshot_gaps(
+      phone,
+      Some(_ => Some({ ..file(size(Some("iOS"))), runtime: Some(runtime), })),
+    )
+  }
+  assert_eq(drawn_on(on_mac), [])
+  let simulated = drawn_on({ ..on_mac, environment: Simulator, })
+  assert_eq(simulated.length(), 2)
+  assert_true(
+    simulated[0].message.contains(
+      "(simulator, 27.2), which no iOS target accepts",
+    ),
+    msg=simulated[0].message,
+  )
+}
+
+///|
+/// A store screenshot's file of the size, alpha and host `f` names, its
+/// runtime unrecorded.
+fn file(f : (Int32, Int32, Bool, String?)) -> @project.Drawn {
+  { width: f.0, height: f.1, alpha: f.2, host: f.3, runtime: None, }
 }
 
 ///|

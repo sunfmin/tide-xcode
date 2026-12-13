@@ -25,6 +25,8 @@ pub fn problems() -> Array[Problem]
 
 pub fn read(String) -> (Array[Entry], Array[Problem])
 
+pub fn read_runtime(@json.Json) -> @protocol.Runtime?
+
 pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool) -> @protocol.Runtime
 
 pub fn runtime_name(@protocol.Runtime) -> String
@@ -101,6 +103,7 @@ pub(all) enum Platform {
   IPadOS
   MacOS
 }
+pub fn Platform::accepts(Self, @protocol.Runtime) -> Bool
 pub fn Platform::all() -> Array[Self]
 pub fn Platform::device(Self) -> String
 pub fn Platform::host(Self) -> Self

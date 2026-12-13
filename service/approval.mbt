@@ -205,6 +205,12 @@ async fn manifest(
         Some(String(h)) => Some(h)
         _ => None
       },
+      runtime: c.get("runtime").bind(@design.read_runtime),
+      limitations: match c.get("approximations") {
+        Some(Array(list)) =>
+          list.filter_map(a => if a is String(a) { Some(a) } else { None })
+        _ => []
+      },
       digest,
     })
   }
@@ -254,6 +260,7 @@ fn answered(d : @approval.Decision) -> @core.Integration {
     flow: d.flow,
     open: d.open,
     why: FixedArray::from_array(d.reasons),
+    environments: FixedArray::from_array(d.environments),
     review: FixedArray::from_array(
       d.review.map(r => {
         let (kind, screen, scenario, variant, flow) = match r.subject {

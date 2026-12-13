@@ -7,6 +7,7 @@
 // while it is stale, naming the command that writes it again.
 import {
   "tide-xcode/design",
+  "tide-xcode/protocol",
   "tide-xcode/help",
   "tide-xcode/input",
   "tide-xcode/review",
@@ -23,6 +24,7 @@ import {
 
 import {
   "tide-xcode/project",
+  "tide-xcode/protocol",
   "tide-xcode/input",
   "tide-xcode/design",
   "tide-xcode/help",

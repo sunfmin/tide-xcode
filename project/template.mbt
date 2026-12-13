@@ -3638,9 +3638,9 @@ let template_files : Array[(String, String)] = [
       #|    /// What the frame does not show as the platform would.
       #|    public var approximations: [String]
       #|    /// The runtime that drew it, as the host measured it at launch: an
-      #|    /// iPhone or iPad capture is evidence only from a device of that
-      #|    /// family, never from an iOS app on a Mac (ADR 0017). None in a capture
-      #|    /// recorded before captures carried it.
+      #|    /// iPhone or iPad capture is evidence from a device of that family or
+      #|    /// from the iOS host's app on a Mac, its limitations listed (ADR 0017).
+      #|    /// None in a capture recorded before captures carried it.
       #|    public var runtime: HostRuntime?
       #|}
       #|

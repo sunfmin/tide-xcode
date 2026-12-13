@@ -14,12 +14,14 @@ The app answers the macOS host's commands over its stdio, two named pipes. It is
 
 ## On a device
 
-`--device <udid>[@<ssh host>]` runs the app on an iPhone or iPad, signed for its UDID and installed unwrapped by `devicectl device install app`; over SSH when paired with another Mac.
-
-`devicectl device process launch --console` carries the app's stdout, the replies, but no input. So the app, launched with `--inbox`, reads each command from `Documents/command` in its container, a numbered line the Mac writes with `devicectl device copy to` (0.5 s a copy on 2026-12-13). The app answers each new number once; `end` ends it. A device runs one host at a time.
+`--device <udid>[@<ssh host>]` runs the app on an iPhone or iPad, signed for its UDID and installed by `devicectl`, over SSH when paired with another Mac. It reads each command from a file in its container that the Mac copies in, 0.5 s a copy on 2026-12-13. A device runs one host at a time.
 
 ## Limits
 
 The app measures its runtime at launch (`HostRuntime`, with its model identifier), and `catalog` answers it. On the Mac the device idiom is iPad. An iPhone variant is a compact-width, phone-idiom trait override on its window. Text styles do not grow with the text size, so an xxxLarge capture is marked pending on a device. The screen is the Mac's, and there is no safe area, status bar or software keyboard. Each capture lists these.
 
-[Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) asks for a runtime on the device itself: a device's run is one, the Mac's is not. A device's capture lists what still differs from it: the window's size, controls driven without touch, an idiom overridden.
+## On the Mac, it counts
+
+Amended 2026-12-13. Felix, control session: tide-xcode is a demo project and is not tested on physical devices; "Mac 上的 iOS host 算数": the iOS host's app on the Mac counts as iPhone and iPad evidence. This supersedes the earlier rule here that these captures satisfy no iPhone or iPad target. The device host code above stays; nothing runs it.
+
+Each capture records the runtime that drew it. One the iOS host's app drew on the Mac, in compatibility mode, counts for iPhone and iPad, and `inspect` names its environment and limitations. A simulator, a virtual machine or the macOS host never counts. [Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) still serves these targets from a device alone, so a Moonlight session for one is refused until a client may accept compatibility mode.

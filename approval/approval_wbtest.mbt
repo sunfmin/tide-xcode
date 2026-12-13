@@ -139,7 +139,16 @@ fn shot(
   platform~ : String = "iPhone",
   host~ : String? = Some("iOS"),
 ) -> Shot {
-  { screen, scenario, variant, platform, host, digest, }
+  {
+    screen,
+    scenario,
+    variant,
+    platform,
+    host,
+    runtime: None,
+    limitations: [],
+    digest,
+  }
 }
 
 ///|
@@ -487,8 +496,8 @@ test "approval takes no iPhone capture the macOS host drew, even with the approv
   )
   assert_eq(open_flows(decisions), [])
   assert_eq(reasons(decisions, "edit-item"), [
-    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
-    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
   ])
   // Nothing for the owner to approve: the evidence is wrong.
   assert_eq(decisions[0].review, [])

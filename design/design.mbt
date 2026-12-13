@@ -210,7 +210,8 @@ pub fn Platform::target(self : Platform) -> @protocol.Target {
 /// launch: the system it runs (`iPadOS 27.2`), its idiom (`phone`, `pad`,
 /// `mac`) and whether it is an iOS app on a Mac. The macOS host runs on a
 /// Mac. The iOS host's app runs on the device of its idiom, or on a Mac in
-/// compatibility mode, which serves no iPhone or iPad target (ADR 0017).
+/// compatibility mode, which profile 1.2 serves for no iPhone or iPad
+/// target, though its captures count for them here (ADR 0017).
 pub fn runtime(
   host : Platform,
   system~ : String,
@@ -257,13 +258,44 @@ pub fn runtime_name(runtime : @protocol.Runtime) -> String {
 }
 
 ///|
+/// The runtime `json` writes as a host measured it at launch (`HostRuntime`:
+/// `system`, `idiom`, `iOSAppOnMac`): the macOS host's when its idiom is
+/// `mac` and it is no iOS app, else the iOS host's app's; none when `json`
+/// is no runtime.
+pub fn read_runtime(json : Json) -> @protocol.Runtime? {
+  guard json is Object(r) &&
+    r.get("system") is Some(String(system)) &&
+    r.get("idiom") is Some(String(idiom)) &&
+    r.get("iOSAppOnMac") is Some(on_mac) else {
+    return None
+  }
+  let on_mac = on_mac is True
+  let host = if idiom == "mac" && !on_mac { MacOS } else { IOS }
+  Some(runtime(host, system~, idiom~, on_mac~))
+}
+
+///|
+/// Whether a frame `runtime` drew counts as evidence of `self`'s screens:
+/// a runtime that satisfies its target, a device of its family, or, for
+/// iPhone and iPad, the iOS host's app on a Mac in compatibility mode. Felix,
+/// 2026-12-13, control session: "Mac 上的 iOS host 算数" (ADR 0017). A
+/// simulator, a virtual machine or another platform's runtime never counts.
+pub fn Platform::accepts(self : Platform, runtime : @protocol.Runtime) -> Bool {
+  runtime.satisfies(self.target()) ||
+  (
+    self.host() is IOS &&
+    runtime.environment is Compatibility &&
+    runtime.device_family == "mac" &&
+    (runtime.platform == "ios" || runtime.platform == "ipados")
+  )
+}
+
+///|
 /// Why a capture of `self`'s screens drawn by `host` on `runtime` is no
-/// evidence of them, or "" when it is. With a runtime, only one that
-/// satisfies the platform's target is: a device of its family running it.
-/// Without one, a Mac screen is judged by its host, and an iPhone or iPad
-/// screen is historical, as its runtime is unknown. One another host drew,
-/// or naming none, is historical, even when its image is one an owner
-/// approved.
+/// evidence of them, or "" when it is: only the platform's own host's are,
+/// and, with a runtime recorded, only one the platform accepts. One another
+/// host drew, or naming none, is historical, even when its image is one an
+/// owner approved.
 pub fn Platform::provenance(
   self : Platform,
   host : String?,
@@ -272,21 +304,12 @@ pub fn Platform::provenance(
   let mine = self.host().name()
   match (host, runtime) {
     (Some(h), _) if h != mine =>
-      "\{a(self.device())} screen the \{h} host drew, where only \{a(mine)} host renders \{self.name()}: historical, evidence of nothing now"
+      "\{a(self.device())} screen the \{h} host drew, where only \{a(mine)} host renders \{self.name()}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
     (None, _) =>
-      "\{a(self.device())} screen that names no host: without provenance it is historical, evidence of nothing now"
-    (Some(_), Some(r)) =>
-      if r.satisfies(self.target()) {
-        ""
-      } else {
-        "\{a(self.device())} screen drawn by \{runtime_name(r)}, not on \{a(self.device())}: it satisfies no \{self.name()} target, historical, evidence of nothing now. Capture it on \{a(self.device())} (`tide-host captures --platform iOS --device <udid>`)"
-      }
-    (Some(_), None) =>
-      if self is MacOS {
-        ""
-      } else {
-        "\{a(self.device())} screen whose runtime is unrecorded: drawn before captures recorded one, it satisfies no \{self.name()} target, historical, evidence of nothing now. Capture it on \{a(self.device())} (`tide-host captures --platform iOS --device <udid>`)"
-      }
+      "\{a(self.device())} screen that names no host: without provenance it is historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+    (Some(_), Some(r)) if !self.accepts(r) =>
+      "\{a(self.device())} screen drawn by \{runtime_name(r)}, which no \{self.name()} target accepts: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+    (Some(_), _) => ""
   }
 }
 

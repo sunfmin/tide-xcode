@@ -7,6 +7,7 @@ import {
   "tide-xcode/design",
   "tide-xcode/help",
   "tide-xcode/input",
+  "tide-xcode/protocol",
   "tide-xcode/tokens",
 }
 
@@ -77,7 +78,7 @@ pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
 
-pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?) -> Array[Gap]
+pub fn screenshot_gaps(Array[Shot], ((String) -> Drawn?)?) -> Array[Gap]
 
 pub let screenshots_dir : String
 
@@ -166,6 +167,15 @@ pub(all) struct Display {
   height : Int32
   scale : Int32
   accepted : FixedArray[(Int32, Int32)]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Drawn {
+  width : Int32
+  height : Int32
+  alpha : Bool
+  host : String?
+  runtime : @protocol.Runtime?
 }
 
 #derive(Eq, @debug.Debug)
@@ -283,6 +293,7 @@ pub(all) struct Screenshot {
   height : Int32
   sha256 : String
   host : String
+  runtime : @protocol.Runtime?
   approximations : FixedArray[String]
 }
 

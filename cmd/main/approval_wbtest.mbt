@@ -177,10 +177,14 @@ async fn revision_of(dir : String) -> String {
 /// PNG and device), as `host`'s `tide-host captures` writes them, of the
 /// sources as they are, and `uncovered`, the variants it left to another
 /// host: the manifest's path. By default the macOS host's two Mac variants.
+/// Each capture records `runtime`, as the host measured it, and
+/// `approximations`, when given.
 async fn capture(
   dir : String,
   out : String,
   host~ : String = "macOS",
+  runtime~ : Json? = None,
+  approximations~ : Array[String] = [],
   variants~ : Array[(String, Bytes, String)] = [
     ("mac-light", b"PNG light", "Mac"),
     ("mac-dark", b"PNG dark", "Mac"),
@@ -192,18 +196,20 @@ async fn capture(
     let path = "\{out}/complete-item/\{variant.0}.png"
     @fs.mkdir("\{out}/complete-item", recursive=true, allow_existing=true)
     @fs.write_binary(path, variant.1, create_mode=CreateOrTruncate)
-    captures.push(
-      (
-        {
-          "path": Json::string(path),
-          "sha256": Json::string(@approval.sha256_hex(variant.1)),
-          "scenario": "complete-item",
-          "screen": "detail",
-          "variant": Json::string(variant.0),
-          "platform": Json::string(variant.2),
-          "host": Json::string(host),
-        } : Json),
-    )
+    let c : Map[String, Json] = {
+      "path": Json::string(path),
+      "sha256": Json::string(@approval.sha256_hex(variant.1)),
+      "scenario": "complete-item",
+      "screen": "detail",
+      "variant": Json::string(variant.0),
+      "platform": Json::string(variant.2),
+      "host": Json::string(host),
+      "approximations": ToJson::to_json(approximations),
+    }
+    if runtime is Some(r) {
+      c["runtime"] = r
+    }
+    captures.push(Json::object(c))
   }
   let manifest : Json = {
     "prototype": "Todo",
@@ -555,4 +561,104 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     fail("a manifest naming no host judged")
   }
   assert_true(hostless.contains("names no host"), msg=hostless)
+}
+
+///|
+/// A runtime as a host measures it at launch (`HostRuntime`).
+fn measured(system : String, idiom : String, on_mac : Bool) -> Json {
+  {
+    "pid": 1,
+    "system": Json::string(system),
+    "model": "Mac17,14",
+    "iOSAppOnMac": Json::boolean(on_mac),
+    "idiom": Json::string(idiom),
+    "screenScale": 2,
+    "screenWidth": 1512,
+    "screenHeight": 982,
+    "textScales": false,
+  }
+}
+
+///|
+async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
+  let exe = binary()
+  let root = scratch()
+  let dir = todo(exe, root)
+  let owner = passkey(root, "owner")
+  redeclare(dir, "platforms", ["iOS", "iPadOS"])
+  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+  record_flow(dir)
+  let ios = capture(
+    dir,
+    "\{root}/ios",
+    host="iOS",
+    runtime=Some(measured("iPadOS 27.2", "pad", true)),
+    approximations=["a safe area", "a software keyboard"],
+    variants=[
+      ("iphone-light", b"PNG iphone", "iPhone"),
+      ("ipad-light", b"PNG ipad", "iPad"),
+    ],
+  )
+  let v : Verdicts = { root, rows: [], last: Map([]), }
+  for shot in [("iphone-light", b"PNG iphone"), ("ipad-light", b"PNG ipad")] {
+    v.sign(owner, visual(shot.0), {
+      "version": 1,
+      "digest": Json::string(@approval.sha256_hex(shot.1)),
+    })
+  }
+  v.sign(owner, flow_subject, flow_covers(dir))
+  let file = v.file()
+  let flow = (captures : String) => {
+    let (code, out) = tide(exe, [
+      "inspect", dir, "--verdicts", file, "--captures", captures,
+    ])
+    guard code == 0 &&
+      field(out, "core_flows") is Array(flows) &&
+      flows.iter().find_first(f => field(f, "id") is String("complete-item"))
+      is Some(f) else {
+      fail("inspect exited \{code}: \{out.stringify()}")
+    }
+    f
+  }
+  // The iOS host's app on a Mac, in compatibility mode: it counts for both,
+  // each capture's environment and what it does not show named.
+  let counted = flow(ios)
+  assert_eq(field(counted, "integration"), Json::string("open"))
+  guard field(counted, "environments") is Array(named) && named.length() == 2 else {
+    fail("no environments: \{counted.stringify()}")
+  }
+  for e in named {
+    guard e is String(e) else { fail("not text") }
+    assert_true(
+      e.contains("drawn by ipados on a mac (compatibility, 27.2)") &&
+      e.contains("a safe area; a software keyboard"),
+      msg=e,
+    )
+  }
+  // An iPhone capture the macOS host drew, approved digest and all: closed,
+  // naming the iOS host as the remedy.
+  let appkit = capture(
+    dir,
+    "\{root}/appkit",
+    host="macOS",
+    runtime=Some(measured("macOS 27.2", "mac", false)),
+    variants=[
+      ("iphone-light", b"PNG iphone", "iPhone"),
+      ("ipad-light", b"PNG ipad", "iPad"),
+    ],
+  )
+  let refused = flow(appkit)
+  assert_eq(field(refused, "integration"), Json::string("closed"))
+  guard field(refused, "why") is Array(why) && why.length() == 2 else {
+    fail("not closed on both: \{refused.stringify()}")
+  }
+  for w in why {
+    guard w is String(w) else { fail("not text") }
+    assert_true(
+      w.contains("the macOS host drew") &&
+      w.contains("historical") &&
+      w.contains("`tide-host captures --platform iOS`"),
+      msg=w,
+    )
+  }
 }

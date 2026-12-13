@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/json",
   "tide-xcode/design",
   "tide-xcode/project",
+  "tide-xcode/protocol",
 }
 
 // Values
@@ -41,6 +42,7 @@ pub(all) struct Decision {
   flow : String
   open : Bool
   reasons : Array[String]
+  environments : Array[String]
   review : Array[Review]
 }
 
@@ -74,6 +76,8 @@ pub(all) struct Shot {
   variant : String
   platform : String
   host : String?
+  runtime : @protocol.Runtime?
+  limitations : Array[String]
   digest : String
 }
 

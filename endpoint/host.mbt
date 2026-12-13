@@ -108,10 +108,8 @@ async fn Host::start(
   guard started is Object(o) && o.get("catalog") is Some(_) else {
     raise HostFailed("\{tide_host} serve could not start: \{first}")
   }
-  guard o.get("runtime") is Some(Object(r)) &&
-    r.get("system") is Some(String(system)) &&
-    r.get("idiom") is Some(String(idiom)) &&
-    r.get("iOSAppOnMac") is Some(on_mac) else {
+  guard o.get("runtime") is Some(measured) &&
+    @design.read_runtime(measured) is Some(runtime) else {
     raise HostFailed(
       "\{tide_host} serve reported no runtime: it predates profile 1.2; build it again from this tide-xcode's runtime",
     )
@@ -123,12 +121,7 @@ async fn Host::start(
     lock: @async.Mutex(),
     catalogs: [],
     revision: "",
-    runtime: @design.runtime(
-      platform.host(),
-      system~,
-      idiom~,
-      on_mac=on_mac is True,
-    ),
+    runtime,
     drawn: {},
   }
   // What the host says unasked is handled apart from the reader: handling a
