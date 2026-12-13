@@ -8,22 +8,22 @@
     "text_sizes": ["large", "accessibility3"]
   },
   "colors": {
-    "text.primary": { "light": "#1C1C1E", "dark": "#F2F2F7" },
-    "text.secondary": { "light": "#5C5C61", "dark": "#AEAEB2" },
+    "text.primary": { "light": "label", "dark": "label" },
+    "text.secondary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
     "text.onAccent": { "light": "#FFFFFF", "dark": "#FFFFFF" },
-    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
     "accent": { "light": "#0A5FCC", "dark": "#0A5FCC" }
   },
   "contrast": [
     { "foreground": "text.primary", "background": "surface.base", "text": "body" },
-    { "foreground": "text.secondary", "background": "surface.base", "text": "caption" },
+    { "foreground": "text.secondary", "background": "surface.base", "text": "button" },
     { "foreground": "text.onAccent", "background": "accent", "text": "button" }
   ],
   "typography": {
     "title": { "style": "largeTitle", "weight": "bold" },
     "body": { "style": "body" },
     "caption": { "style": "caption" },
-    "button": { "style": "headline", "weight": "semibold" }
+    "button": { "style": "headline" }
   },
   "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
   "controls": { "minimum_target": 44, "mac_control_size": "regular" },

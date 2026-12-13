@@ -72,7 +72,8 @@ public struct CapabilityScreen: View {
                     .semantic(item.id)
                 default:
                     Text(LocalizedStringKey(item.label), bundle: .module)
-                        .font(DesignTokens.Fonts.body)
+                        // A banner is set as the design system's pair declares it: secondary text, in the bold style 3:1 holds for.
+                        .font(item.role == "banner" ? DesignTokens.Fonts.button : DesignTokens.Fonts.body)
                         .foregroundStyle(item.role == "banner" ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
                         .semantic(item.id)
                 }

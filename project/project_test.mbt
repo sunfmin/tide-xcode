@@ -826,3 +826,53 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   }
   assert_true(refused)
 }
+
+///|
+test "the starter's design system is the system's colors and passes its check on every platform combination" {
+  let all = [
+    @design.Platform::IOS,
+    @design.Platform::IPadOS,
+    @design.Platform::MacOS,
+  ]
+  for mask in 1..<8 {
+    let platforms : Array[@design.Platform] = []
+    for i, p in all {
+      if ((mask >> i) & 1) == 1 {
+        platforms.push(p)
+      }
+    }
+    let m = @project.Manifest::{
+      ..manifest(),
+      platforms: FixedArray::from_array(platforms),
+    }
+    let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
+    assert_eq(ds.check().map(f => f.key()), [], msg="\{mask}")
+  }
+  // Text and surfaces are the system's; the accent, the app's tint, and the
+  // text on it are the one fixed pair.
+  guard @json.parse(@project.template_text(@project.design_system_path))
+    is Object(o) &&
+    o.get("colors") is Some(Object(colors)) else {
+    fail("no colors")
+  }
+  let fixed = colors
+    .iter()
+    .filter(c => {
+      guard c.1 is Object(v) else { return true }
+      v
+      .values()
+      .any(value => value is String(s) && @tokens.Rgb::parse(s) is Some(_))
+    })
+    .map(c => c.0)
+    .collect()
+  assert_eq(fixed, ["text.onAccent", "accent"])
+  let swift = @project.template_text(
+    "Sources/TideStarterApp/DesignTokens.swift",
+  )
+  assert_true(swift.contains("Color(uiColor: .secondaryLabel)"))
+  assert_true(
+    swift.contains(
+      "    public static let button = Font.system(.headline, weight: .semibold)\n",
+    ),
+  )
+}

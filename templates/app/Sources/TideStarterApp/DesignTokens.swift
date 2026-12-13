@@ -8,10 +8,22 @@ import AppKit
 
 public enum DesignTokens {
   public enum Colors {
-    public static let textPrimary = adaptive(light: PlatformColor(rgb: 0x1C1C1E), dark: PlatformColor(rgb: 0xF2F2F7))
-    public static let textSecondary = adaptive(light: PlatformColor(rgb: 0x5C5C61), dark: PlatformColor(rgb: 0xAEAEB2))
+    #if canImport(UIKit)
+    public static let textPrimary = Color(uiColor: .label)
+    #else
+    public static let textPrimary = Color(nsColor: .labelColor)
+    #endif
+    #if canImport(UIKit)
+    public static let textSecondary = Color(uiColor: .secondaryLabel)
+    #else
+    public static let textSecondary = Color(nsColor: .secondaryLabelColor)
+    #endif
     public static let textOnAccent = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0xFFFFFF))
-    public static let surfaceBase = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0x000000))
+    #if canImport(UIKit)
+    public static let surfaceBase = Color(uiColor: .systemBackground)
+    #else
+    public static let surfaceBase = Color(nsColor: .textBackgroundColor)
+    #endif
     public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))
   }
 

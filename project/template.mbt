@@ -2174,7 +2174,8 @@ let template_files : Array[(String, String)] = [
       #|                    .semantic(item.id)
       #|                default:
       #|                    Text(LocalizedStringKey(item.label), bundle: .module)
-      #|                        .font(DesignTokens.Fonts.body)
+      #|                        // A banner is set as the design system's pair declares it: secondary text, in the bold style 3:1 holds for.
+      #|                        .font(item.role == "banner" ? DesignTokens.Fonts.button : DesignTokens.Fonts.body)
       #|                        .foregroundStyle(item.role == "banner" ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
       #|                        .semantic(item.id)
       #|                }
@@ -2871,10 +2872,22 @@ let template_files : Array[(String, String)] = [
       #|
       #|public enum DesignTokens {
       #|  public enum Colors {
-      #|    public static let textPrimary = adaptive(light: PlatformColor(rgb: 0x1C1C1E), dark: PlatformColor(rgb: 0xF2F2F7))
-      #|    public static let textSecondary = adaptive(light: PlatformColor(rgb: 0x5C5C61), dark: PlatformColor(rgb: 0xAEAEB2))
+      #|    #if canImport(UIKit)
+      #|    public static let textPrimary = Color(uiColor: .label)
+      #|    #else
+      #|    public static let textPrimary = Color(nsColor: .labelColor)
+      #|    #endif
+      #|    #if canImport(UIKit)
+      #|    public static let textSecondary = Color(uiColor: .secondaryLabel)
+      #|    #else
+      #|    public static let textSecondary = Color(nsColor: .secondaryLabelColor)
+      #|    #endif
       #|    public static let textOnAccent = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0xFFFFFF))
-      #|    public static let surfaceBase = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0x000000))
+      #|    #if canImport(UIKit)
+      #|    public static let surfaceBase = Color(uiColor: .systemBackground)
+      #|    #else
+      #|    public static let surfaceBase = Color(nsColor: .textBackgroundColor)
+      #|    #endif
       #|    public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))
       #|  }
       #|
@@ -5623,14 +5636,14 @@ let template_files : Array[(String, String)] = [
       #|final class DesignTokensTests: XCTestCase {
       #|    /// Each color token resolves, in light and in dark, to what the design system names: its `#RRGGBB`, or the system color.
       #|    func testEachColorIsWhatTheDesignSystemNames() {
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), [28, 28, 30, 255], "text.primary in light")
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), [242, 242, 247, 255], "text.primary in dark")
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), [92, 92, 97, 255], "text.secondary in light")
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), [174, 174, 178, 255], "text.secondary in dark")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(Color(nsColor: .labelColor), .aqua), "text.primary in light")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), rgba(Color(nsColor: .labelColor), .darkAqua), "text.primary in dark")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), rgba(Color(nsColor: .secondaryLabelColor), .aqua), "text.secondary in light")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), rgba(Color(nsColor: .secondaryLabelColor), .darkAqua), "text.secondary in dark")
       #|        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .aqua), [255, 255, 255, 255], "text.onAccent in light")
       #|        XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .darkAqua), [255, 255, 255, 255], "text.onAccent in dark")
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), [255, 255, 255, 255], "surface.base in light")
-      #|        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), [0, 0, 0, 255], "surface.base in dark")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), rgba(Color(nsColor: .textBackgroundColor), .aqua), "surface.base in light")
+      #|        XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .darkAqua), rgba(Color(nsColor: .textBackgroundColor), .darkAqua), "surface.base in dark")
       #|        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .aqua), [10, 95, 204, 255], "accent in light")
       #|        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), [10, 95, 204, 255], "accent in dark")
       #|    }
@@ -6028,22 +6041,22 @@ let template_files : Array[(String, String)] = [
       #|    "text_sizes": ["large", "accessibility3"]
       #|  },
       #|  "colors": {
-      #|    "text.primary": { "light": "#1C1C1E", "dark": "#F2F2F7" },
-      #|    "text.secondary": { "light": "#5C5C61", "dark": "#AEAEB2" },
+      #|    "text.primary": { "light": "label", "dark": "label" },
+      #|    "text.secondary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
       #|    "text.onAccent": { "light": "#FFFFFF", "dark": "#FFFFFF" },
-      #|    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+      #|    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
       #|    "accent": { "light": "#0A5FCC", "dark": "#0A5FCC" }
       #|  },
       #|  "contrast": [
       #|    { "foreground": "text.primary", "background": "surface.base", "text": "body" },
-      #|    { "foreground": "text.secondary", "background": "surface.base", "text": "caption" },
+      #|    { "foreground": "text.secondary", "background": "surface.base", "text": "button" },
       #|    { "foreground": "text.onAccent", "background": "accent", "text": "button" }
       #|  ],
       #|  "typography": {
       #|    "title": { "style": "largeTitle", "weight": "bold" },
       #|    "body": { "style": "body" },
       #|    "caption": { "style": "caption" },
-      #|    "button": { "style": "headline", "weight": "semibold" }
+      #|    "button": { "style": "headline" }
       #|  },
       #|  "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
       #|  "controls": { "minimum_target": 44, "mac_control_size": "regular" },

@@ -356,3 +356,83 @@ test "the tokens' test is written from the system: each color in each appearance
     assert_true(test_swift.contains(line + "\n"), msg=line)
   }
 }
+
+///|
+/// The fix of the first finding of `s`, a contrast one.
+fn contrast_fix(s : Map[String, Json]) -> String raise {
+  let checked = @tokens.read(Json::object(s)).check()
+  assert_true(checked[0].key().has_prefix("token_contrast:"))
+  guard ToJson::to_json(checked[0]) is Object(o) &&
+    o.get("fix") is Some(String(fix)) else {
+    fail("no fix")
+  }
+  fix
+}
+
+///|
+test "system colors: a failing pair names the system color that passes for its text" {
+  // `secondaryLabel` on a row is 3.43:1 in light on iOS: body text needs
+  // `label`, and `secondaryLabel` passes only where 3:1 applies.
+  let s = system()
+  s["platforms"] = ["iOS", "macOS"]
+  s["colors"] = {
+    "text.primary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
+    "surface.base": {
+      "light": "secondarySystemGroupedBackground",
+      "dark": "secondarySystemGroupedBackground",
+    },
+  }
+  let fix = contrast_fix(s)
+  assert_eq(
+    fix, "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform; `secondaryLabel` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`",
+  )
+  // Following the advice passes.
+  s["colors"] = {
+    "text.primary": { "light": "label", "dark": "label" },
+    "surface.base": {
+      "light": "secondarySystemGroupedBackground",
+      "dark": "secondarySystemGroupedBackground",
+    },
+  }
+  assert_eq(found(s), [])
+  // `tertiaryLabel` falls short of 3:1 too: the closest that passes is
+  // named, and nothing is said of 3:1.
+  s["colors"] = {
+    "text.primary": { "light": "tertiaryLabel", "dark": "tertiaryLabel" },
+    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
+  }
+  assert_eq(
+    contrast_fix(s),
+    "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform",
+  )
+  // For large text, `secondaryLabel` is the closest that passes.
+  s["contrast"] = [
+    {
+      "foreground": "text.primary",
+      "background": "surface.base",
+      "text": "title",
+    },
+  ]
+  assert_eq(
+    contrast_fix(s),
+    "set `text.primary` to `secondaryLabel` in light and dark, which reaches 3.00:1 on `surface.base` on every declared platform",
+  )
+}
+
+///|
+test "a text style token keeps the style's own weight unless it names one" {
+  let s = system()
+  s["typography"] = {
+    "body": { "style": "body" },
+    "heading": { "style": "headline" },
+    "plain": { "style": "headline", "weight": "regular" },
+  }
+  let swift = @tokens.read(Json::object(s)).swift()
+  for
+    line in [
+      "    public static let heading = Font.system(.headline, weight: .semibold)",
+      "    public static let plain = Font.system(.headline, weight: .regular)", "    public static let body = Font.system(.body, weight: .regular)",
+    ] {
+    assert_true(swift.contains(line + "\n"), msg=line)
+  }
+}
