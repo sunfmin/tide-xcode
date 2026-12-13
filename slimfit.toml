@@ -7,6 +7,11 @@ root = "."
 # The preset's excludes, and project/template.mbt: templates/app as
 # scripts/templates.sh writes it, counted where it is written.
 excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "**/_build/**", "project/template.mbt"]
+# The tests build the host and generated projects with swift: unmutated,
+# their process tree peaked at 14984 MiB summed RSS (all 147 passing, in
+# slimfit's copy, tide-xcode#14), past the default 8192, so every mutant
+# whose tests ran past it was ended and counted survived.
+mutants_memory = 24576
 
 [check]
 # The mutants of everything since the base run at promotion, picked by a

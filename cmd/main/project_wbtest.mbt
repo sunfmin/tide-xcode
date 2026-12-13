@@ -648,6 +648,46 @@ async test "release screenshots draws each named scenario in each locale on each
 }
 
 ///|
+async test "release screenshots names a scenario whose expectations fail once, however many editions draw it" {
+  let exe = binary()
+  let dir = "\{scratch()}/Todo"
+  let (code, _) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--platforms",
+    "ios",
+  ])
+  assert_eq(code, 0)
+  redeclare(dir, "editions", ["main", "cn"])
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  fill_in(dir)
+  // The cn edition's listing, its main's, both naming `complete-item`.
+  name_screenshots(dir, ["complete-item"])
+  let path = "\{dir}/store/listing.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("editions") is Some(Object(editions)) &&
+    editions.get("main") is Some(main) else {
+    fail("no listing")
+  }
+  editions["cn"] = main
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let scenarios = "\{dir}/Sources/TodoApp/Scenarios.swift"
+  let text = @fs.read_text(scenarios)
+  let broken = text.replace(
+    old="expect: [.screen(\"list\"), .shows(\"item-third\")]",
+    new="expect: [.screen(\"list\"), .shows(\"no-such-item\")]",
+  )
+  assert_true(broken != text)
+  @fs.write_text(scenarios, broken, create_mode=CreateOrTruncate)
+  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  assert_eq((code, field(out, "status")), (0, "drawn"), msg=out.stringify())
+  assert_eq(field(out, "failing"), ["complete-item"], msg=out.stringify())
+}
+
+///|
 async test "a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back" {
   let exe = binary()
   let dir = mac(exe)

@@ -1,0 +1,42 @@
+{
+  "tree": "aeed34ce2f9ddfadf53396827549ad66c771e7bc+e8d2842d1efabc9a",
+  "picker": "codex:01a26e64-0c9e-7b63-86ad-72ca2b3fbe04:default",
+  "author": "claude-code:b3891d4c-5c69-5d93-a185-4a14c0dc94ec:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/approval.mbt:112:10: replace !@fs.exists(at(dir, script)) with false in recorded [m-3899f262c35e20e7]",
+        "why": "The approval cases may miss a flow definition that exists but names a missing script, where skipping the guard loses the specific refusal.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/openapi.mbt:365:6: replace shared is Some(list) with false in Reader::operation [m-da5561cb4785bb38]",
+        "why": "The OpenAPI fixtures declare parameters on individual operations, leaving inheritance from the path item untested.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "project/screenshots.mbt:147:51: replace || with && in png_size [m-027bdb5d449a7703]",
+        "why": "Valid PNGs and the short GIF fixture leave a full-length header with exactly one invalid marker untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/release.mbt:200:12: replace !failing.contains(scenario) with true in screenshots [m-129889db6a6dd5e9]",
+        "why": "The screenshot command tests draw a single edition, so they cannot expose duplicate failure entries when the same scenario fails in two editions.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Purchase/PurchaseFlow.swift:102:108: replace + with - in PurchaseFlow.view",
+        "why": "Purchase scenarios send buy actions directly, leaving the product ID extracted from an actual button tap unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 4688
+}
