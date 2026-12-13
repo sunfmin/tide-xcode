@@ -863,8 +863,8 @@ async test "measure times the budget on a fresh generated app with its samples a
   @fs.write_text(
     screens,
     @fs.read_text(screens).replace(
-      old="        Form {\n",
-      new="        let _ = usleep(250_000)\n        Form {\n",
+      old="        content\n            .toolbar {\n",
+      new="        let _ = usleep(250_000)\n        content\n            .toolbar {\n",
     ),
     create_mode=CreateOrTruncate,
   )
