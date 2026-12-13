@@ -34,10 +34,8 @@ async fn answer(
       } else {
         tide_host
       }
-      @endpoint.webdriver(
-        (
-          { port, tide_host, package_dir, product, idle, provider, platform, } :
-          @endpoint.WebdriverOptions),
+      webdriver(
+        { port, tide_host, package_dir, product, idle, provider, platform, },
         emit,
       )
     }

@@ -483,10 +483,10 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains(".slimfit") ||
     path.contains("node_modules")
   }
-  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
-  // package that may import a network library: its sources open no
-  // connection of their own, which the loop below holds it to.
-  let listener = "./endpoint"
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is served by
+  // service, the one package that may import a network library: its sources
+  // open no connection of their own, which the loop below holds it to.
+  let listener = "./service"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
@@ -516,6 +516,37 @@ async test "no request can reach App Store Connect: no package imports a network
   })
   assert_eq(found, [])
   assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}
+
+///|
+async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
+  let found = []
+  let skipped = (path : String) => {
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains(".mooncakes") ||
+    path.contains("node_modules")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    if !names.contains("moon.pkg") ||
+      path == "./service" ||
+      path == "./cmd/main" {
+      return
+    }
+    // Each import block, and what follows its brace: ` for "test"` or
+    // ` for "wbtest"` marks a test's.
+    let blocks = @fs.read_text("\{path}/moon.pkg").split("import {").drop(1)
+    for block in blocks {
+      guard block.find("}") is Some(end) else { continue }
+      let after = block[end + 1:].trim_start()
+      if !after.has_prefix("for \"") &&
+        block[:end].contains("moonbitlang/core/async") {
+        found.push(path)
+      }
+    }
+  })
+  assert_eq(found, [])
 }
 
 ///|
