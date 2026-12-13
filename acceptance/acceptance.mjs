@@ -28,9 +28,9 @@ const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
 
 // The endpoint, started as its help says: its first line is where it serves.
-async function endpoint({ idle = 600, pkg = opt('--package'), env = {} } = {}) {
+async function endpoint({ idle = 600, pkg = opt('--package'), product = 'TasksScenes', env = {} } = {}) {
   const child = spawn(opt('--binary'), [
-    'webdriver', '--tide-host', opt('--tide-host'), '--package', pkg, '--product', 'TasksScenes', '--idle', String(idle),
+    'webdriver', '--tide-host', opt('--tide-host'), '--package', pkg, '--product', product, '--idle', String(idle),
   ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
   const out = []
   const err = []
@@ -467,6 +467,29 @@ const cases = [
     console.log(JSON.stringify({ transport: report }))
     for (const kind of Object.keys(report)) assert.ok(report[kind].transport_ms.p95 < 50, `${kind} transport p95 ${report[kind].transport_ms.p95} ms`)
   }],
+  ["drives the app template's own controls, each by its own semantic ID, in every scenario", async (ctx) => {
+    // The package `tide-xcode new` writes, as templates/app holds it: what a
+    // recording of its core flows acts on (`trot-cli explore record`).
+    const e = await ctx.endpoint({ pkg: resolve('templates/app'), product: 'TideStarterScenes' })
+    const b = await open(e.url)
+    try {
+      const own = {
+        'list-loaded': ['items.draft', 'items.add', 'item-first', 'item-second', 'item-third'],
+        detail: ['detail.title-field', 'detail.rename', 'detail.toggle'],
+      }
+      // The protocol's conformance scene, served beside it, has its twin on purpose.
+      const scenarios = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
+      assert.ok(scenarios.length >= 10, `the starter's scenarios: ${scenarios.map((s) => s.id)}`)
+      for (const { id } of scenarios) {
+        await b.moonlightSelect(id)
+        const drawn = (await b.moonlightInspect()).controls.filter((c) => !c.traits.includes('offscreen'))
+        const ids = drawn.map((c) => c.semanticId)
+        assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], `${id}: no two drawn controls carry one semantic ID`)
+        for (const want of own[id] ?? []) assert.ok(ids.includes(want), `${id}: ${want} is drawn, by its own ID: ${ids}`)
+      }
+    } finally { await b.deleteSession() }
+  }],
+
 ]
 
 if (args.includes('--help')) { console.log(usage); process.exit(0) }

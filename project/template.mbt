@@ -5817,7 +5817,6 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|        .background(DesignTokens.Colors.surfaceBase)
       #|        .navigationTitle(Text("Items", bundle: .module))
-      #|        .semantic(StarterID.title)
       #|    }
       #|
       #|    private var composer: some View {

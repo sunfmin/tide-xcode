@@ -60,7 +60,6 @@ public struct ItemListScreen: View {
         }
         .background(DesignTokens.Colors.surfaceBase)
         .navigationTitle(Text("Items", bundle: .module))
-        .semantic(StarterID.title)
     }
 
     private var composer: some View {
