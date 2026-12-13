@@ -61,3 +61,16 @@ test "a check blocked by an error exits 20, a passing one 0" {
   assert_eq(@core.blocked_exit().get(), 20)
   assert_eq(@core.Answer::refuse(StaleEvidence, "m", "f").exit_code().get(), 8)
 }
+
+///|
+test "a hosted run exits with the host's code, 1 for a code no exit can carry" {
+  let hosted = (code : Int32) => {
+    @core.Answer::Hosted(argv=["tide-host"], code~).exit_code().get()
+  }
+  assert_eq(hosted(0), 0)
+  assert_eq(hosted(7), 7)
+  assert_eq(hosted(125), 125)
+  assert_eq(hosted(126), 1)
+  assert_eq(hosted(255), 1)
+  assert_eq(hosted(-6), 1)
+}
