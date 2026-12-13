@@ -137,6 +137,15 @@
       "function": "$s8TideHost18DevelopmentSigningC_6device8profiles7scratchACSDyS2SG_SSyKXKSay10Foundation3URLVGAJtKcfcSbSSXEfU_SSyKXEfu_",
       "hash": "dd8d58100461515b",
       "reason": "imports the development p12 into a keychain and finds its identity with security(1): runs only with the real signing credentials (IOSHostSetupTests, which assert the refusal without them)"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "start": 9,
+      "end": 189,
+      "function": "$s8TasksApp0A4RootV4bodyQrvg",
+      "hash": "bfb6139f502f4d92",
+      "reason": "a SwiftUI view body: drawn by the hosts the runtime tests run (HostTests' captures and inspections assert what it shows); a fast test could only call body, not assert what it draws"
     }
   ],
   "measured": {
