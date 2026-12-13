@@ -1,0 +1,11 @@
+// The independent review of a UI change: evidence read, the deterministic
+// rules run on it, the changed variants scoped, the reviewer's verdict and
+// record judged. Pure: no I/O.
+import {
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "tide-xcode/tokens",
+}
+
+proof_enabled = true
