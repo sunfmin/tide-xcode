@@ -690,10 +690,11 @@ pub(all) struct Selected {
 ///|
 /// Plans showing `scenario` in `variant`: the current one when none is
 /// named, or the prototype's first for the session's target when the
-/// prototype changes. Within a prototype the scene switches scenario and
-/// variant and drops focus; another prototype's scene is closed and opened
-/// anew. A variant drawn for another device than the session's target's is
-/// `invalid argument` (`target-mismatch`).
+/// prototype changes. The scene is closed and opened anew on the scenario
+/// finished: a new view, settled and focused as a shown window is, the path
+/// the host's captures draw by, so a capture of it is theirs. A variant
+/// drawn for another device than the session's target's is `invalid
+/// argument` (`target-mismatch`).
 pub fn Session::select(
   self : Session,
   catalogs : Array[Catalog],
@@ -722,16 +723,12 @@ pub fn Session::select(
     )
   }
   let { id: variant_id, variant, .. } = offered[found]
-  let commands : Array[@hostwire.Command] = if same {
-    [
-      Scenario(scenario~, finished=Some(true)),
-      Variant(variant=variant_id),
-      Focus(target=None),
-    ]
-  } else {
-    [Close, open(scenario, variant_id)]
+  {
+    commands: [Close, open(scenario, variant_id)],
+    prototype: catalog.prototype,
+    scenario,
+    variant,
   }
-  { commands, prototype: catalog.prototype, scenario, variant, }
 }
 
 ///|
