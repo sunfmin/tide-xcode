@@ -573,7 +573,9 @@ fn targeted(
 /// Why `recorded` is no evidence of a flow on `platform`'s target, or ""
 /// when it is: it must be bound to that target, and its last replay green
 /// on it, on a runtime the platform accepts (on iPhone and iPad, the iOS
-/// host's app on a Mac counts, ADR 0017).
+/// host's app on a Mac counts, ADR 0017). A target is judged by its name,
+/// platform and device family: its `accept`, the runtimes it opts into, is
+/// the runtime's to judge, below.
 fn bound(platform : @design.Platform, recorded : Recorded) -> String {
   let target = platform.target()
   let wire = @project.target_name(target)
@@ -581,7 +583,7 @@ fn bound(platform : @design.Platform, recorded : Recorded) -> String {
   match recorded.target {
     None =>
       return "it is bound to no target, so it judges none: record it again bound to \{wire} (`trot-cli explore begin --target \{wire}`)"
-    Some(t) if t != target =>
+    Some(t) if @project.target_name(t) != wire =>
       return "it is bound to \{@project.target_name(t)}, not \{wire}: name the flow recorded for \{wire} in the core flow's `flows`"
     Some(_) => ()
   }
@@ -591,7 +593,7 @@ fn bound(platform : @design.Platform, recorded : Recorded) -> String {
   if last.verdict != "green" {
     return "its last replay is \{last.verdict}, not green: fix it, then run \{replay}"
   }
-  if last.target != Some(target) {
+  if last.target.map(@project.target_name) != Some(wire) {
     return "its last replay ran on no \{wire} target: run \{replay}"
   }
   match last.runtime {
