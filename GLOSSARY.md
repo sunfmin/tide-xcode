@@ -16,7 +16,8 @@
 - A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
-- A **host** renders one platform's screens natively: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host loads a prototype's library and draws its runs offscreen.
+- A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a macOS process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild.
+- The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.

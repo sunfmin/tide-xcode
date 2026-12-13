@@ -107,7 +107,7 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(capture.variant, "mac-dark")
         XCTAssertEqual([capture.platform, capture.host], ["Mac", "macOS"])
         XCTAssertEqual(capture.revision, try SceneHost.digest(HostTests.package))
-        XCTAssertEqual(capture.approximations, Capture.hostApproximations)
+        XCTAssertEqual(capture.approximations, Canvas.approximations(of: try XCTUnwrap(Variant.standard.first { $0.id == "mac-dark" })))
         let png = try Data(contentsOf: URL(fileURLWithPath: capture.path))
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
     }

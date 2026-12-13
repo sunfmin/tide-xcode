@@ -1,13 +1,16 @@
 import Foundation
 import SwiftUI
 
-#if canImport(AppKit)
+#if os(macOS)
 import AppKit
+#elseif canImport(UIKit)
+import UIKit
 #endif
 
 /// The boundary between the host and a prototype built as a dynamic
 /// library (docs/adr/0007-native-host.md): four C functions, JSON across
-/// them, and the rendered `NSView`. Nothing typed crosses it, so a host
+/// them, and what draws: an `NSView` on the macOS host, a
+/// `UIViewController` on the iOS host. Nothing typed crosses it, so a host
 /// keeps running while the library is rebuilt and loaded again.
 ///
 /// A prototype's library exports them in four lines:
@@ -173,16 +176,17 @@ public enum Module<P: Prototype> {
         return strdup(String(decoding: data, as: UTF8.self))!
     }
 
-    #if canImport(AppKit)
     /// Draws `request`'s run into `view`, when it is one this function made,
-    /// or into a new view; either way answers it retained, for the caller to
-    /// release. Nil when the request does not read.
+    /// or into a new one; either way answers it retained, for the caller to
+    /// release. Nil when the request does not read. `view` is an `NSView`
+    /// on macOS, a `UIViewController` on iOS, whose view the host sizes and
+    /// places.
     @MainActor
     public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
         guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
               let run = try? request.run.decode(Run<P>.self),
-              // This library draws on macOS: never another platform's variant.
-              request.variant.refusal(on: .macOS) == nil
+              // This library draws on its own platform: never another's variant.
+              request.variant.refusal(on: .here) == nil
         else { return nil }
         let root = AnyView(
             P.view(run.state) { action in
@@ -191,6 +195,7 @@ public enum Module<P: Prototype> {
                 .environment(\.presentation, request.presentation)
                 .variant(request.variant)
         )
+        #if os(macOS)
         let size = NSRect(x: 0, y: 0, width: request.variant.width, height: request.variant.height)
         if let view, let hosting = Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue() as? NSHostingView<AnyView> {
             // In a window, the window sizes it.
@@ -201,6 +206,12 @@ public enum Module<P: Prototype> {
         let hosting = NSHostingView(rootView: root)
         hosting.frame = size
         return Unmanaged.passRetained(hosting as NSView).toOpaque()
+        #else
+        if let view, let hosting = Unmanaged<UIViewController>.fromOpaque(view).takeUnretainedValue() as? UIHostingController<AnyView> {
+            hosting.rootView = root
+            return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
+        }
+        return Unmanaged.passRetained(UIHostingController(rootView: root) as UIViewController).toOpaque()
+        #endif
     }
-    #endif
 }

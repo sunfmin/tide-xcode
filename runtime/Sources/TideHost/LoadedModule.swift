@@ -1,6 +1,17 @@
-import AppKit
 import Foundation
 import TideScene
+#if os(macOS)
+import AppKit
+
+/// What a library draws into: a view on the macOS host.
+public typealias SceneView = NSView
+#else
+import UIKit
+
+/// What a library draws into: a view controller on the iOS host, which
+/// places its view in the session's window.
+public typealias SceneView = UIViewController
+#endif
 
 /// A prototype's library, loaded: the four functions of `TideScene.Module`,
 /// called with typed requests. Each load is of a private copy of the
@@ -14,18 +25,22 @@ public final class LoadedModule {
     private let draw: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     private let release: @convention(c) (UnsafeMutablePointer<CChar>) -> Void
 
-    /// Loads the library at `path` through a copy at `copy`. Its resource
-    /// bundles stay where it was built: SwiftPM's `Bundle.module` finds
-    /// them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the copy's
-    /// directory nor the host's holds them.
-    public convenience init(_ path: URL, copy: URL) throws {
-        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
-        try? FileManager.default.removeItem(at: copy)
-        try FileManager.default.copyItem(at: path, to: copy)
+    /// Loads the library at `path` through a copy at `copy`, or where it is
+    /// when `copy` is nil (the iOS host's, signed inside its app). Its
+    /// resource bundles stay where it was built: SwiftPM's `Bundle.module`
+    /// finds them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the
+    /// copy's directory nor the host's holds them.
+    public convenience init(_ path: URL, copy: URL?) throws {
+        var loaded = path
+        if let copy {
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: path, to: copy)
+            loaded = copy
+        }
         // SwiftPM's `Bundle.module` looks for a target's resources beside
         // the image, which is the copy; this names where they were built.
         setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
-        guard let handle = dlopen(copy.path, RTLD_NOW | RTLD_LOCAL) else {
+        guard let handle = dlopen(loaded.path, RTLD_NOW | RTLD_LOCAL) else {
             throw HostError.load("\(path.path) does not load: \(String(cString: dlerror()))")
         }
         func symbol<T>(_ name: String, as type: T.Type) throws -> T {
@@ -75,25 +90,12 @@ public final class LoadedModule {
 
     /// `request` drawn into `view` when it is one this library made, else
     /// into a new view.
-    public func render(_ request: RenderRequest, into view: NSView?) throws -> NSView {
+    public func render(_ request: RenderRequest, into view: SceneView?) throws -> SceneView {
         let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         let given = view.map { Unmanaged.passUnretained($0).toOpaque() }
         guard let drawn = json.withCString({ draw(given, $0) }) else {
             throw HostError.load("the library could not read the run it was asked to draw")
         }
-        return Unmanaged<NSView>.fromOpaque(drawn).takeRetainedValue()
-    }
-}
-
-/// Why the host could not do what it was asked.
-public enum HostError: Error, CustomStringConvertible {
-    case load(String)
-    case build(String)
-    case refused(String)
-
-    public var description: String {
-        switch self {
-        case .load(let why), .build(let why), .refused(let why): return why
-        }
+        return Unmanaged<SceneView>.fromOpaque(drawn).takeRetainedValue()
     }
 }

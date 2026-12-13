@@ -313,8 +313,298 @@ let template_files : Array[(String, String)] = [
     ),
   ),
   (
+    "Sources/TideHost/AppKitCanvas.swift",
+    (
+      #|#if os(macOS)
+      #|import AppKit
+      #|import Foundation
+      #|import TideScene
+      #|
+      #|/// The accessibility elements of a window: SwiftUI's own (the
+      #|/// `NSAccessibility` protocol, read by selector) and AppKit's (the attribute
+      #|/// API), in one reading. In-process only: the cross-process API, which
+      #|/// reaches other apps, is never used.
+      #|@MainActor
+      #|enum Accessibility {
+      #|    /// Asks AppKit to build the accessibility elements of every window the
+      #|    /// host draws: SwiftUI makes them only when something reads them, and an
+      #|    /// offscreen window is never read by the system.
+      #|    static func enable() {
+      #|        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+      #|    }
+      #|
+      #|    static func attribute(_ element: NSObject, _ name: String) -> Any? {
+      #|        let selector = NSSelectorFromString("accessibility" + name)
+      #|        if element.responds(to: selector), let value = element.value(forKey: "accessibility" + name) { return value }
+      #|        return element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name))
+      #|    }
+      #|
+      #|    static func string(_ element: NSObject, _ name: String) -> String? {
+      #|        (attribute(element, name) as? String).flatMap { $0.isEmpty ? nil : $0 }
+      #|    }
+      #|
+      #|    static func flag(_ element: NSObject, _ name: String) -> Bool? {
+      #|        let selector = NSSelectorFromString("isAccessibility" + name)
+      #|        if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
+      #|        return (element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name)) as? NSNumber)?.boolValue
+      #|    }
+      #|
+      #|    static func children(_ element: NSObject) -> [NSObject] {
+      #|        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
+      #|    }
+      #|
+      #|    /// Every element under `root` that carries an identifier, in reading
+      #|    /// order, with the element's screen frame.
+      #|    static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
+      #|        var found: [(String, NSObject)] = []
+      #|        func walk(_ element: NSObject) {
+      #|            if let id = string(element, "Identifier") { found.append((id, element)) }
+      #|            for child in children(element) { walk(child) }
+      #|        }
+      #|        walk(root)
+      #|        return found
+      #|    }
+      #|
+      #|    static func frame(_ element: NSObject) -> NSRect? {
+      #|        if let frame = attribute(element, "Frame") as? NSRect { return frame }
+      #|        guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
+      #|              let size = (attribute(element, "Size") as? NSValue)?.sizeValue else { return nil }
+      #|        return NSRect(origin: position, size: size)
+      #|    }
+      #|
+      #|    /// Presses `element` as an assistive client would: the view's own
+      #|    /// action runs.
+      #|    static func press(_ element: NSObject) {
+      #|        let selector = NSSelectorFromString("accessibilityPerformPress")
+      #|        if element.responds(to: selector) {
+      #|            _ = element.perform(selector)
+      #|        } else {
+      #|            element.accessibilityPerformAction(.press)
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// What draws a session on the macOS host: an offscreen AppKit window, its
+      #|/// accessibility elements read in process, its fields edited through the
+      #|/// window's own field editor.
+      #|@MainActor
+      #|final class Canvas {
+      #|    let window: NSWindow
+      #|    private var view: NSView?
+      #|    /// Whether the whole window, its title bar and toolbar among it, is the
+      #|    /// variant's size, as a device's screen holds its bars: a store
+      #|    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
+      #|    private let whole: Bool
+      #|    /// The points the bars take, which a `whole` window draws its view that
+      #|    /// much shorter by: measured on each draw.
+      #|    private var bars: Double = 0
+      #|
+      #|    init(_ variant: Variant, whole: Bool) {
+      #|        self.whole = whole
+      #|        window = HostWindow(
+      #|            contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
+      #|            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
+      #|        )
+      #|        window.isReleasedWhenClosed = false
+      #|        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+      #|    }
+      #|
+      #|    /// What a capture on this host leaves out, of the Mac it draws: it
+      #|    /// draws Mac variants alone (ADR 0016).
+      #|    static func approximations(of variant: Variant) -> [String] {
+      #|        [
+      #|            "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
+      #|            "the window's title is resolved by AppKit in the host's language, not the variant's locale",
+      #|            "a focused field draws its caret but no focus ring",
+      #|        ]
+      #|    }
+      #|
+      #|    func show(_ variant: Variant) {
+      #|        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+      #|        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+      #|    }
+      #|
+      #|    /// Draws `request` until the frame is complete. A `whole` window is
+      #|    /// drawn again with its view shorter by the bars it measured, and
+      #|    /// refused unless it is then the variant's size.
+      #|    func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
+      #|        let variant = request.variant
+      #|        let frame = try drawOnce(module, request, fresh: fresh)
+      #|        guard whole, frame.bounds.height != variant.height else { return }
+      #|        bars = frame.bounds.height - (variant.height - bars)
+      #|        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+      #|        let redrawn = try drawOnce(module, request, fresh: false)
+      #|        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
+      #|            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
+      #|        }
+      #|    }
+      #|
+      #|    private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
+      #|        var drawing = request
+      #|        drawing.variant.height -= bars
+      #|        let drawn = try module.render(drawing, into: fresh ? nil : view)
+      #|        let new = drawn !== view
+      #|        if new {
+      #|            view = drawn
+      #|            window.contentView = drawn
+      #|        }
+      #|        // A turn of the run loop lets SwiftUI apply the change and run its
+      #|        // onAppear and onChange (focus, scroll); then the frame is laid out
+      #|        // and drawn. A new view takes a second pass: the toolbar's inset
+      #|        // reaches its content only after its first layout.
+      #|        let frame = window.contentView?.superview ?? drawn
+      #|        for _ in 0..<(new ? 2 : 1) {
+      #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+      #|            frame.layoutSubtreeIfNeeded()
+      #|            frame.display()
+      #|        }
+      #|        return frame
+      #|    }
+      #|
+      #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+      #|        let frame = window.contentView?.superview ?? window.contentView!
+      #|        let whole = frame.bounds
+      #|        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
+      #|            .map { $0.intersection(whole) } ?? whole
+      #|        func make(alpha: Bool) throws -> NSBitmapImageRep {
+      #|            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
+      #|                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
+      #|                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
+      #|                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+      #|            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+      #|            made.size = bounds.size
+      #|            return made
+      #|        }
+      #|        let drawn = try make(alpha: true)
+      #|        frame.cacheDisplay(in: bounds, to: drawn)
+      #|        var bitmap = drawn
+      #|        if opaque {
+      #|            bitmap = try make(alpha: false)
+      #|            NSGraphicsContext.saveGraphicsState()
+      #|            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      #|            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+      #|                NSColor.windowBackgroundColor.setFill()
+      #|                NSRect(origin: .zero, size: bounds.size).fill()
+      #|            }
+      #|            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
+      #|            NSGraphicsContext.restoreGraphicsState()
+      #|        }
+      #|        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+      #|            throw HostError.refused("the frame does not encode as PNG")
+      #|        }
+      #|        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+      #|    }
+      #|
+      #|    func close() {
+      #|        window.contentView = nil
+      #|        view = nil
+      #|        window.close()
+      #|    }
+      #|
+      #|    /// The scene's size in points.
+      #|    var size: CGSize { window.contentView?.bounds.size ?? .zero }
+      #|
+      #|    /// Whether the window draws in the dark appearance.
+      #|    var dark: Bool { window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+      #|
+      #|    /// What the window's accessibility elements carrying an identifier
+      #|    /// read, in reading order.
+      #|    func readings() -> [Reading] {
+      #|        guard let root = window.contentView else { return [] }
+      #|        let scene = window.frame
+      #|        return Accessibility.identified(under: root).map { id, element in
+      #|            let role = Accessibility.string(element, "Role") ?? ""
+      #|            let field = role == "AXTextField" || role == "AXTextArea"
+      #|            // SwiftUI answers `accessibilityValue(_:)` as the value's
+      #|            // description; a field's text is its value.
+      #|            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
+      #|            // Screen points, from the bottom left, made the scene's.
+      #|            let frame = Accessibility.frame(element).map { frame in
+      #|                CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+      #|            }
+      #|            return Reading(
+      #|                id: id, element: element, button: role == "AXButton", field: field,
+      #|                secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
+      #|                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.flag(element, "Selected") == true,
+      #|                label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
+      #|            )
+      #|        }
+      #|    }
+      #|
+      #|    /// Presses `element` as an assistive client would: the view's own
+      #|    /// action runs.
+      #|    func press(_ element: NSObject) -> Bool {
+      #|        Accessibility.press(element)
+      #|        return true
+      #|    }
+      #|
+      #|    /// The field drawn at `element`, made first responder, edited through
+      #|    /// the window's field editor.
+      #|    func editor(for element: NSObject) -> FieldEditor? {
+      #|        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
+      #|              let editor = window.fieldEditor(false, for: field) as? NSTextView
+      #|        else { return nil }
+      #|        return FieldEditor(editor)
+      #|    }
+      #|
+      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`;
+      #|    /// false when none is there.
+      #|    func scroll(x: Double, y: Double, dx: Double, dy: Double) -> Bool {
+      #|        guard let root = window.contentView else { return false }
+      #|        let point = NSPoint(x: x, y: root.bounds.height - y)
+      #|        guard let scroll = root.hitTest(point)?.enclosingScrollView else { return false }
+      #|        let clip = scroll.contentView
+      #|        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
+      #|        scroll.reflectScrolledClipView(clip)
+      #|        return true
+      #|    }
+      #|
+      #|    /// The editable AppKit field drawn where `frame` (screen points) is.
+      #|    private func textField(at frame: NSRect?) -> NSTextField? {
+      #|        guard let frame, let root = window.contentView else { return nil }
+      #|        func fields(_ view: NSView) -> [NSTextField] {
+      #|            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
+      #|        }
+      #|        return fields(root).filter(\.isEditable).first { field in
+      #|            let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
+      #|            return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// A field's text as the user edits it: AppKit's field editor.
+      #|@MainActor
+      #|struct FieldEditor {
+      #|    let editor: NSTextView
+      #|
+      #|    init(_ editor: NSTextView) { self.editor = editor }
+      #|
+      #|    /// Selects the whole text, or puts the caret after it.
+      #|    func select(all: Bool) {
+      #|        let length = (editor.string as NSString).length
+      #|        editor.setSelectedRange(all ? NSRange(location: 0, length: length) : NSRange(location: length, length: 0))
+      #|    }
+      #|
+      #|    func insert(_ text: String) { editor.insertText(text, replacementRange: editor.selectedRange()) }
+      #|    func newline() { editor.insertNewline(nil) }
+      #|    func backspace() { editor.deleteBackward(nil) }
+      #|}
+      #|
+      #|/// An offscreen window that draws as the active one: it is never shown,
+      #|/// never takes the user's focus, and its controls look as in a focused app.
+      #|final class HostWindow: NSWindow {
+      #|    override var isKeyWindow: Bool { true }
+      #|    override var isMainWindow: Bool { true }
+      #|    override var canBecomeKey: Bool { true }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
     "Sources/TideHost/Builder.swift",
     (
+      #|#if os(macOS)
       #|import Foundation
       #|
       #|/// Builds a prototype's dynamic library with SwiftPM, for the host to load.
@@ -338,16 +628,22 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// Builds the product; answers its library and the build's seconds.
       #|    public func build() throws -> (library: URL, seconds: Double) {
+      #|        let (library, seconds) = try build("lib\(product).dylib")
+      #|        guard FileManager.default.fileExists(atPath: library.path) else {
+      #|            throw HostError.build("\(product) built no \(library.path): is it a `.dynamic` library product?")
+      #|        }
+      #|        return (library, seconds)
+      #|    }
+      #|
+      #|    /// Builds the product; answers where `file`, named as the product
+      #|    /// builds it, is put, and the build's seconds.
+      #|    func build(_ file: String) throws -> (URL, Double) {
       #|        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments)
       #|        guard built.status == 0 else {
       #|            let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
       #|            throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
       #|        }
-      #|        let library = try binPath().appendingPathComponent("lib\(product).dylib")
-      #|        guard FileManager.default.fileExists(atPath: library.path) else {
-      #|            throw HostError.build("\(product) built no \(library.path): is it a `.dynamic` library product?")
-      #|        }
-      #|        return (library, built.seconds)
+      #|        return (try binPath().appendingPathComponent(file), built.seconds)
       #|    }
       #|}
       #|
@@ -368,12 +664,14 @@ let template_files : Array[(String, String)] = [
       #|        return path
       #|    }
       #|}
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/Captures.swift",
     (
+      #|#if os(macOS)
       #|import Foundation
       #|import TideScene
       #|
@@ -489,12 +787,14 @@ let template_files : Array[(String, String)] = [
       #|                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog))
       #|    }
       #|}
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/Command.swift",
     (
+      #|#if os(macOS)
       #|import Foundation
       #|
       #|/// The one place the host starts another program. It refuses anything that
@@ -538,483 +838,36 @@ let template_files : Array[(String, String)] = [
       #|        return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), seconds: Monotonic.since(start) / 1000)
       #|    }
       #|}
-      #|
-      #|/// The monotonic clock every measurement reads (ADR 0002).
-      #|public enum Monotonic {
-      #|    public static func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
-      #|
-      #|    /// Milliseconds since `start`.
-      #|    public static func since(_ start: UInt64) -> Double {
-      #|        Double(now() - start) / 1_000_000
-      #|    }
-      #|}
-      #|
-    ),
-  ),
-  (
-    "Sources/TideHost/Controls.swift",
-    (
-      #|import AppKit
-      #|import Foundation
-      #|import TideScene
-      #|
-      #|/// One control of a session's frame, as its production views draw it: read
-      #|/// from the accessibility elements SwiftUI makes for the session's own
-      #|/// window, never from the desktop. A control is any element carrying a
-      #|/// semantic ID (`View.semantic(_:)`).
-      #|public struct Control: Codable, Equatable {
-      #|    /// Its semantic ID: what a test, a replay or a reviewer names.
-      #|    public var id: String
-      #|    /// What the prototype declares it is (`SemanticItem.role`), or else what
-      #|    /// its element is: `button`, `textbox`, `text`, `row`.
-      #|    public var role: String
-      #|    /// What it reads as, in the session's variant: translated.
-      #|    public var label: String
-      #|    /// What a field holds, or a labelled element shows. Never a secure
-      #|    /// field's.
-      #|    public var value: String?
-      #|    /// Of `button`, `textField`, `secure`, `disabled`, `selected`, `focused`,
-      #|    /// `row`, `offscreen`.
-      #|    public var traits: [String]
-      #|    /// Where it is in the scene, in points from its top left. A control
-      #|    /// scrolled out of view, or not yet drawn, is `offscreen` and has none.
-      #|    public var rect: Rect
-      #|}
-      #|
-      #|/// A rectangle in scene points.
-      #|public struct Rect: Codable, Equatable {
-      #|    public var x: Int
-      #|    public var y: Int
-      #|    public var width: Int
-      #|    public var height: Int
-      #|
-      #|    public static let none = Rect(x: 0, y: 0, width: 0, height: 0)
-      #|}
-      #|
-      #|/// Why an input was refused, for a client to map onto its own errors.
-      #|public enum InputRefusal: String, Codable {
-      #|    /// No control carries the semantic ID (or not that many do).
-      #|    case missingTarget = "missing-target"
-      #|    /// The control is disabled, or does not take that input.
-      #|    case notInteractable = "not-interactable"
-      #|}
-      #|
-      #|/// An input refused, with what the client is told.
-      #|struct InputError: Error, CustomStringConvertible {
-      #|    var refusal: InputRefusal
-      #|    var description: String
-      #|}
-      #|
-      #|/// The accessibility elements of a window: SwiftUI's own (the
-      #|/// `NSAccessibility` protocol, read by selector) and AppKit's (the attribute
-      #|/// API), in one reading. In-process only: the cross-process API, which
-      #|/// reaches other apps, is never used.
-      #|@MainActor
-      #|enum Accessibility {
-      #|    /// Asks AppKit to build the accessibility elements of every window the
-      #|    /// host draws: SwiftUI makes them only when something reads them, and an
-      #|    /// offscreen window is never read by the system.
-      #|    static func enable() {
-      #|        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
-      #|    }
-      #|
-      #|    static func attribute(_ element: NSObject, _ name: String) -> Any? {
-      #|        let selector = NSSelectorFromString("accessibility" + name)
-      #|        if element.responds(to: selector), let value = element.value(forKey: "accessibility" + name) { return value }
-      #|        return element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name))
-      #|    }
-      #|
-      #|    static func string(_ element: NSObject, _ name: String) -> String? {
-      #|        (attribute(element, name) as? String).flatMap { $0.isEmpty ? nil : $0 }
-      #|    }
-      #|
-      #|    static func flag(_ element: NSObject, _ name: String) -> Bool? {
-      #|        let selector = NSSelectorFromString("isAccessibility" + name)
-      #|        if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
-      #|        return (element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name)) as? NSNumber)?.boolValue
-      #|    }
-      #|
-      #|    static func children(_ element: NSObject) -> [NSObject] {
-      #|        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
-      #|    }
-      #|
-      #|    /// Every element under `root` that carries an identifier, in reading
-      #|    /// order, with the element's screen frame.
-      #|    static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
-      #|        var found: [(String, NSObject)] = []
-      #|        func walk(_ element: NSObject) {
-      #|            if let id = string(element, "Identifier") { found.append((id, element)) }
-      #|            for child in children(element) { walk(child) }
-      #|        }
-      #|        walk(root)
-      #|        return found
-      #|    }
-      #|
-      #|    static func frame(_ element: NSObject) -> NSRect? {
-      #|        if let frame = attribute(element, "Frame") as? NSRect { return frame }
-      #|        guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
-      #|              let size = (attribute(element, "Size") as? NSValue)?.sizeValue else { return nil }
-      #|        return NSRect(origin: position, size: size)
-      #|    }
-      #|
-      #|    /// Presses `element` as an assistive client would: the view's own
-      #|    /// action runs.
-      #|    static func press(_ element: NSObject) {
-      #|        let selector = NSSelectorFromString("accessibilityPerformPress")
-      #|        if element.responds(to: selector) {
-      #|            _ = element.perform(selector)
-      #|        } else {
-      #|            element.accessibilityPerformAction(.press)
-      #|        }
-      #|    }
-      #|}
-      #|
-      #|extension Session {
-      #|    /// The controls the session's window shows, in reading order, then those
-      #|    /// the prototype declares that no element draws (scrolled away, or drawn
-      #|    /// by the platform, such as a navigation title): the latter `offscreen`.
-      #|    /// An identifier the prototype does not declare (AppKit names some of
-      #|    /// its own) is no control.
-      #|    func controls() -> [Control] {
-      #|        let drawn = located()
-      #|        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
-      #|    }
-      #|
-      #|    /// Each drawn control with the element it was read from.
-      #|    func located() -> [(control: Control, element: NSObject)] {
-      #|        guard let root = window.contentView else { return [] }
-      #|        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
-      #|        let scene = window.frame
-      #|        return Accessibility.identified(under: root).compactMap { id, element in
-      #|            guard let declaredRole = declared[id] else { return nil }
-      #|            let role = Accessibility.string(element, "Role") ?? ""
-      #|            let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
-      #|            let field = role == "AXTextField" || role == "AXTextArea"
-      #|            let explicit = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
-      #|            // SwiftUI answers `accessibilityValue(_:)` as the value's
-      #|            // description; a field's text is its value.
-      #|            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
-      #|            var traits: [String] = []
-      #|            if role == "AXButton" { traits.append("button") }
-      #|            if field { traits.append("textField") }
-      #|            if secure { traits.append("secure") }
-      #|            if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
-      #|            if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
-      #|            if declaredRole == "row" { traits.append("row") }
-      #|            if presentation.focus == id { traits.append("focused") }
-      #|            let frame = Accessibility.frame(element)
-      #|            let rect = frame.map { frame in
-      #|                Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
-      #|                     width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
-      #|            } ?? .none
-      #|            // Laid out, but where the scene does not show it.
-      #|            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
-      #|            let control = Control(
-      #|                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
-      #|                value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
-      #|            )
-      #|            return (control, element)
-      #|        }
-      #|    }
-      #|
-      #|    /// The declared items no element of the window carries.
-      #|    private func offscreen(_ ids: [String]) -> [Control] {
-      #|        let drawn = Set(ids)
-      #|        return semantics.filter { !drawn.contains($0.id) }.map { item in
-      #|            Control(id: item.id, role: item.role, label: item.label, value: nil,
-      #|                    traits: (item.role == "row" ? ["row"] : []) + ["offscreen"], rect: .none)
-      #|        }
-      #|    }
-      #|
-      #|    /// The `index`th drawn control carrying `id`, scrolled into view first
-      #|    /// when the prototype declares it but it is not drawn.
-      #|    func element(_ id: String, index: Int, module: LoadedModule) throws -> (control: Control, element: NSObject) {
-      #|        func find() -> (control: Control, element: NSObject)? {
-      #|            let matching = located().filter { $0.control.id == id }
-      #|            return index < matching.count ? matching[index] : nil
-      #|        }
-      #|        if let found = find(), !found.control.traits.contains("offscreen") { return found }
-      #|        if semantics.contains(where: { $0.id == id }) {
-      #|            present(Presentation(focus: presentation.focus, scroll: id))
-      #|            try draw(module)
-      #|            if let found = find() { return found }
-      #|        }
-      #|        throw InputError(refusal: .missingTarget, description: "no control \(id)\(index > 0 ? " #\(index + 1)" : "") in session \(self.id)")
-      #|    }
-      #|}
-      #|
-      #|/// The keys of WebDriver's key table that edit a field; any other
-      #|/// character is typed as it is.
-      #|enum EditKey {
-      #|    static let enter: Character = "\u{E007}"
-      #|    static let returnKey: Character = "\u{E006}"
-      #|    static let backspace: Character = "\u{E003}"
-      #|}
-      #|
-      #|extension Session {
-      #|    /// Presses the control as the user would: a field takes focus; any
-      #|    /// other control's view runs its own action, and each action it sends
-      #|    /// is applied to the run. Answers the actions applied.
-      #|    func press(_ id: String, index: Int, module: LoadedModule) throws -> [JSONValue] {
-      #|        let (control, element) = try element(id, index: index, module: module)
-      #|        guard !control.traits.contains("disabled") else {
-      #|            throw InputError(refusal: .notInteractable, description: "\(id) is disabled")
-      #|        }
-      #|        if control.traits.contains("textField") {
-      #|            present(Presentation(focus: id, scroll: presentation.scroll))
-      #|            try draw(module)
-      #|            return []
-      #|        }
-      #|        _ = try module.ask(ModuleRequest(.sent))
-      #|        Accessibility.press(element)
-      #|        return try applySent(module)
-      #|    }
-      #|
-      #|    /// Types `text` into the field, after what it holds or in its place
-      #|    /// (`replace`), through the window's own field editor: the view's
-      #|    /// binding sends each edit as it would for the user. The field takes
-      #|    /// focus. Answers the actions applied.
-      #|    func type(_ id: String, index: Int, text: String, replace: Bool, module: LoadedModule) throws -> [JSONValue] {
-      #|        let (control, element) = try element(id, index: index, module: module)
-      #|        guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
-      #|            throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
-      #|        }
-      #|        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
-      #|              let editor = window.fieldEditor(false, for: field) as? NSTextView
-      #|        else { throw InputError(refusal: .notInteractable, description: "\(id) has no editable field") }
-      #|        _ = try module.ask(ModuleRequest(.sent))
-      #|        present(Presentation(focus: id, scroll: presentation.scroll))
-      #|        var applied: [JSONValue] = []
-      #|        // Each edit is taken and drawn before the next: a view drawn from
-      #|        // the run's old text would write it back into the field.
-      #|        func edit(_ change: () -> Void) throws {
-      #|            change()
-      #|            applied += try applySent(module)
-      #|        }
-      #|        let length = (editor.string as NSString).length
-      #|        editor.setSelectedRange(replace ? NSRange(location: 0, length: length) : NSRange(location: length, length: 0))
-      #|        if replace { try edit { editor.insertText("", replacementRange: editor.selectedRange()) } }
-      #|        for character in text {
-      #|            switch character {
-      #|            case EditKey.enter, EditKey.returnKey: try edit { editor.insertNewline(nil) }
-      #|            case EditKey.backspace: try edit { editor.deleteBackward(nil) }
-      #|            default: try edit { editor.insertText(String(character), replacementRange: editor.selectedRange()) }
-      #|            }
-      #|        }
-      #|        return applied
-      #|    }
-      #|
-      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`
-      #|    /// points, as a wheel would, without an event.
-      #|    func wheel(x: Double, y: Double, dx: Double, dy: Double, module: LoadedModule) throws {
-      #|        guard let root = window.contentView else { return }
-      #|        let point = NSPoint(x: x, y: root.bounds.height - y)
-      #|        guard let scroll = root.hitTest(point)?.enclosingScrollView else {
-      #|            throw InputError(refusal: .missingTarget, description: "nothing scrolls at \(Int(x)),\(Int(y))")
-      #|        }
-      #|        let clip = scroll.contentView
-      #|        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
-      #|        scroll.reflectScrolledClipView(clip)
-      #|        try draw(module)
-      #|    }
-      #|
-      #|    /// Applies each action the views sent, in order, then draws.
-      #|    private func applySent(_ module: LoadedModule) throws -> [JSONValue] {
-      #|        let actions = try module.ask(ModuleRequest(.sent)).actions ?? []
-      #|        for action in actions {
-      #|            try take(try module.ask(ModuleRequest(.send, run: run, action: action)))
-      #|        }
-      #|        try draw(module)
-      #|        return actions
-      #|    }
-      #|
-      #|    /// The editable AppKit field drawn where `frame` (screen points) is.
-      #|    private func textField(at frame: NSRect?) -> NSTextField? {
-      #|        guard let frame, let root = window.contentView else { return nil }
-      #|        func fields(_ view: NSView) -> [NSTextField] {
-      #|            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
-      #|        }
-      #|        return fields(root).filter(\.isEditable).first { field in
-      #|            let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
-      #|            return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
-      #|        }
-      #|    }
-      #|}
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/Host.swift",
     (
-      #|import AppKit
       #|import CryptoKit
       #|import Foundation
       #|import TideConformance
       #|import TideScene
+      #|#if os(macOS)
+      #|import AppKit
+      #|#endif
       #|
-      #|/// What a client asks the host: one JSON object per line on `tide-host
-      #|/// serve`'s stdin, `{"command": "open", "session": "a", "scenario": "…"}`.
-      #|public struct HostCommand: Codable, Equatable {
-      #|    public enum Name: String, Codable, CaseIterable {
-      #|        /// Opens `session` on `scenario` (its start), in `variant`.
-      #|        case open
-      #|        /// Switches `session` to `scenario`: another state, or another
-      #|        /// screen. `finished` takes its steps first.
-      #|        case scenario
-      #|        /// Sends `action`, a typed action as JSON, to `session`.
-      #|        case send
-      #|        /// Moves `session`'s clock on by `milliseconds`.
-      #|        case advance
-      #|        /// Focuses the field `target` (none: nothing).
-      #|        case focus
-      #|        /// Scrolls to the item `target` (none: the top).
-      #|        case scroll
-      #|        /// Shows `session` in `variant`.
-      #|        case variant
-      #|        /// Writes `session`'s frame to `path` as a PNG.
-      #|        case capture
-      #|        /// Answers `session` as it is.
-      #|        case inspect
-      #|        /// Rebuilds and reloads the library, carrying each session's run
-      #|        /// over where the new state reads it.
-      #|        case reload
-      #|        /// Closes `session` and its window.
-      #|        case close
-      #|        /// Answers the catalog: scenarios and variants.
-      #|        case catalog
-      #|        /// Answers `session`'s controls as its views draw them.
-      #|        case controls
-      #|        /// Presses the `index`th control carrying the semantic ID `target`:
-      #|        /// its view's own action runs. A field takes focus.
-      #|        case press
-      #|        /// Types `text` into the field `target` (`index`), after what it
-      #|        /// holds.
-      #|        case type
-      #|        /// Empties the field `target` (`index`).
-      #|        case clear
-      #|        /// Scrolls what is under the scene point `x, y` by `dx, dy`.
-      #|        case wheel
-      #|        /// Answers `session`'s frame as a PNG, in the reply, with the
-      #|        /// session it shows: of the control `target` (`index`), when given.
-      #|        case shot
-      #|    }
-      #|
-      #|    /// Echoed in the reply, so a client tells it from the lines the host
-      #|    /// writes unasked (a reload on a saved source).
-      #|    public var id: Int?
-      #|    public var command: Name
-      #|    public var session: String?
-      #|    public var scenario: String?
-      #|    public var finished: Bool?
-      #|    public var variant: String?
-      #|    public var action: JSONValue?
-      #|    public var milliseconds: Int?
-      #|    public var target: String?
-      #|    public var path: String?
-      #|    public var index: Int?
-      #|    public var text: String?
-      #|    public var x: Double?
-      #|    public var y: Double?
-      #|    public var dx: Double?
-      #|    public var dy: Double?
-      #|
-      #|    public init(
-      #|        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
-      #|        variant: String? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
-      #|        target: String? = nil, path: String? = nil, index: Int? = nil, text: String? = nil
-      #|    ) {
-      #|        self.command = command
-      #|        self.session = session
-      #|        self.scenario = scenario
-      #|        self.finished = finished
-      #|        self.variant = variant
-      #|        self.action = action
-      #|        self.milliseconds = milliseconds
-      #|        self.target = target
-      #|        self.path = path
-      #|        self.index = index
-      #|        self.text = text
-      #|    }
-      #|}
-      #|
-      #|/// The host's answer to one command, and how long it took to the frame.
-      #|public struct HostReply: Codable, Equatable {
-      #|    /// The command's `id`.
-      #|    public var id: Int?
-      #|    public var error: String?
-      #|    /// Why an input was refused, when it was.
-      #|    public var refusal: InputRefusal?
-      #|    public var session: SessionSummary?
-      #|    public var capture: Capture?
-      #|    public var reload: ReloadReport?
-      #|    public var catalog: Catalog?
-      #|    /// Every prototype the host shows: the one it loaded, then those linked
-      #|    /// in (the Moonlight conformance scene).
-      #|    public var catalogs: [Catalog]?
-      #|    /// `catalog`'s answer: the digest of the sources the loaded library was
-      #|    /// built from, as a reload reports it.
-      #|    public var revision: String?
-      #|    /// The session's controls after the command.
-      #|    public var controls: [Control]?
-      #|    /// The semantic IDs whose label, value or traits the input changed, or
-      #|    /// that it showed or hid: its observable outcome.
-      #|    public var changed: [String]?
-      #|    /// The actions the views sent and the run took, encoded from the
-      #|    /// prototype's typed actions.
-      #|    public var actions: [JSONValue]?
-      #|    /// `catalog`'s answer: the loaded prototype's variants this host does
-      #|    /// not draw, each with why. The catalogs answered leave them out.
-      #|    public var uncovered: [Uncovered]?
-      #|    /// `shot`'s PNG, base64.
-      #|    public var png: String?
-      #|    /// Milliseconds from reading the command to the frame drawn or the file
-      #|    /// written.
-      #|    public var ms: Double = 0
-      #|
-      #|    public init(error: String? = nil, session: SessionSummary? = nil, capture: Capture? = nil, reload: ReloadReport? = nil, catalog: Catalog? = nil) {
-      #|        self.error = error
-      #|        self.session = session
-      #|        self.capture = capture
-      #|        self.reload = reload
-      #|        self.catalog = catalog
-      #|    }
-      #|}
-      #|
-      #|/// A variant a host does not draw, and why: coverage another host owes.
-      #|public struct Uncovered: Codable, Equatable {
-      #|    public var variant: String
-      #|    public var platform: String
-      #|    public var reason: String
-      #|}
-      #|
-      #|/// What a reload did: the build, the load, and each session kept or reset.
-      #|public struct ReloadReport: Codable, Equatable {
-      #|    public var revision: String
-      #|    public var buildSeconds: Double
-      #|    public var loadMs: Double
-      #|    public var sessions: [Outcome]
-      #|    public var error: String?
-      #|
-      #|    public struct Outcome: Codable, Equatable {
-      #|        public var session: String
-      #|        /// True when the run carried over as it was.
-      #|        public var kept: Bool
-      #|        /// Why the run was reset to its scenario's start, when it was.
-      #|        public var reset: String?
-      #|    }
-      #|}
-      #|
-      #|/// The macOS host: one loaded prototype, any number of sessions on it, each
-      #|/// in a Mac variant (ADR 0002).
+      #|/// A host: one loaded prototype, any number of sessions on it. The commands
+      #|/// are answered alike on every platform; a `Session` draws in the
+      #|/// platform's own toolkit, AppKit on the macOS host and UIKit in the iOS
+      #|/// host's app (docs/adr/0007-native-host.md). Each session is in a variant
+      #|/// of the platform this host draws (ADR 0016).
       #|@MainActor
       #|public final class SceneHost {
-      #|    public let builder: Builder
       #|    public private(set) var module: LoadedModule
       #|    /// The prototypes linked into the host, shown beside `module`.
       #|    public let linked: [LoadedModule]
       #|    /// The digest of the sources the loaded library was built from.
       #|    public private(set) var revision: String
       #|    var sessions: [String: Session] = [:]
+      #|    #if os(macOS)
+      #|    public let builder: Builder
       #|    private let scratch: URL
       #|    private var loads = 0
       #|    private var watcher: SourceWatcher?
@@ -1031,11 +884,26 @@ let template_files : Array[(String, String)] = [
       #|        let revision = try SceneHost.digest(builder.package)
       #|        let (library, _) = try builder.build()
       #|        module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
-      #|        linked = [try LoadedModule(
+      #|        linked = [try SceneHost.conformance()]
+      #|        self.revision = revision
+      #|    }
+      #|    #else
+      #|    /// The host of `module`, the library signed into the iOS host's app,
+      #|    /// built from the sources whose digest is `revision`. It reloads by
+      #|    /// being relaunched (`IOSHost`).
+      #|    public init(_ module: LoadedModule, revision: String) throws {
+      #|        self.module = module
+      #|        linked = [try SceneHost.conformance()]
+      #|        self.revision = revision
+      #|    }
+      #|    #endif
+      #|
+      #|    /// The Moonlight conformance scene, linked into every host.
+      #|    private static func conformance() throws -> LoadedModule {
+      #|        try LoadedModule(
       #|            describe: ConformanceLibrary.describe, call: ConformanceLibrary.call,
       #|            render: ConformanceLibrary.render, free: ConformanceLibrary.free, from: "the conformance scene"
-      #|        )]
-      #|        self.revision = revision
+      #|        )
       #|    }
       #|
       #|    /// Every prototype shown: the loaded one first.
@@ -1060,6 +928,7 @@ let template_files : Array[(String, String)] = [
       #|        return reply
       #|    }
       #|
+      #|    #if os(macOS)
       #|    /// `scenario`'s finished frame in `variant`, which the catalog need not
       #|    /// declare, written to `path` at `scale`: in a session of its own,
       #|    /// closed after. A `store` one is a screenshot as App Store Connect takes
@@ -1070,8 +939,12 @@ let template_files : Array[(String, String)] = [
       #|        let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario, variant: variant, reply: try module.ask(ModuleRequest(.finish, scenario: scenario)), whole: store)
       #|        defer { session.close() }
       #|        try session.draw(module)
-      #|        return try session.capture(to: path, revision: revision, scale: scale, opaque: store)
+      #|        let (capture, png) = try session.capture(as: path, revision: revision, scale: scale, opaque: store)
+      #|        try Session.write(png, to: path)
+      #|        return capture
       #|    }
+      #|
+      #|    #endif
       #|
       #|    private func answer(_ command: HostCommand) throws -> HostReply {
       #|        switch command.command {
@@ -1082,7 +955,11 @@ let template_files : Array[(String, String)] = [
       #|            reply.revision = revision
       #|            return reply
       #|        case .reload:
+      #|            #if os(macOS)
       #|            return HostReply(reload: reload())
+      #|            #else
+      #|            throw HostError.refused("the iOS host reloads by relaunch: its controller on the Mac (IOSHost) rebuilds, signs and relaunches it")
+      #|            #endif
       #|        case .open:
       #|            let id = try need(command.session, "session")
       #|            guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first or pick another name") }
@@ -1117,8 +994,17 @@ let template_files : Array[(String, String)] = [
       #|        case .variant:
       #|            try session.show(try variant(command.variant, of: module))
       #|        case .capture:
-      #|            let capture = try session.capture(to: URL(fileURLWithPath: try need(command.path, "path")), revision: revision)
-      #|            return HostReply(session: session.summary, capture: capture)
+      #|            let path = URL(fileURLWithPath: try need(command.path, "path"))
+      #|            let (capture, png) = try session.capture(as: path, revision: revision)
+      #|            var reply = HostReply(session: session.summary, capture: capture)
+      #|            #if os(macOS)
+      #|            try Session.write(png, to: path)
+      #|            #else
+      #|            // The iOS host's app is sandboxed: its controller on the Mac
+      #|            // (IOSHost) writes the file.
+      #|            reply.png = png.base64EncodedString()
+      #|            #endif
+      #|            return reply
       #|        case .inspect:
       #|            return HostReply(session: session.summary)
       #|        case .controls:
@@ -1182,6 +1068,7 @@ let template_files : Array[(String, String)] = [
       #|        return Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
       #|    }
       #|
+      #|    #if os(macOS)
       #|    /// Rebuilds and loads the library, then carries every session over:
       #|    /// its run kept where the new state reads it, else reset to its
       #|    /// scenario's start with the reason. A failed build or load changes
@@ -1207,14 +1094,28 @@ let template_files : Array[(String, String)] = [
       #|        for id in sessionIDs {
       #|            let session = sessions[id]!
       #|            let module = self.module(of: session)
-      #|            outcomes.append(module === self.module ? carry(session) : .init(session: id, kept: true))
+      #|            outcomes.append(module === self.module ? carry(session, session.run) : .init(session: id, kept: true))
       #|            try? session.draw(module, fresh: true)
       #|        }
       #|        return ReloadReport(revision: revision, buildSeconds: built.seconds, loadMs: loadMs, sessions: outcomes)
       #|    }
       #|
-      #|    private func carry(_ session: Session) -> ReloadReport.Outcome {
-      #|        let adopted = (try? module.ask(ModuleRequest(.adopt, run: session.run))) ?? ModuleReply(error: "the library did not answer")
+      #|    /// Reloads whenever a source under the package's `Sources` changes,
+      #|    /// telling `changed` what each reload did.
+      #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
+      #|        watcher = SourceWatcher(builder.sources) { [weak self] in
+      #|            if let self { changed(self.reload()) }
+      #|        }
+      #|    }
+      #|
+      #|    #endif
+      #|
+      #|    /// Carries `run`, a run an earlier library left, into `session`: kept
+      #|    /// where the loaded library's state reads it, else the session restarts
+      #|    /// its scenario (or the first, when the scenario is gone) and the
+      #|    /// outcome says why.
+      #|    private func carry(_ session: Session, _ run: JSONValue) -> ReloadReport.Outcome {
+      #|        let adopted = (try? module.ask(ModuleRequest(.adopt, run: run))) ?? ModuleReply(error: "the library did not answer")
       #|        if adopted.error == nil, (try? session.take(adopted)) != nil {
       #|            return .init(session: session.id, kept: true)
       #|        }
@@ -1225,17 +1126,14 @@ let template_files : Array[(String, String)] = [
       #|        return .init(session: session.id, kept: false, reset: "\(why); reset to the start of \(scenario)")
       #|    }
       #|
-      #|    /// Reloads whenever a source under the package's `Sources` changes,
-      #|    /// telling `changed` what each reload did.
-      #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
-      #|        // Watched again after each reload: a save that replaced a file
-      #|        // leaves the old watch on a file that is gone.
-      #|        watcher = SourceWatcher(builder.sources) { [weak self] in
-      #|            guard let self else { return }
-      #|            let report = self.reload()
-      #|            self.watch(changed)
-      #|            changed(report)
-      #|        }
+      #|    /// Gives the open session `id` the run `run` a previous build of the
+      #|    /// library left: how the iOS host's app, relaunched on a rebuild, takes
+      #|    /// back each session (`IOSHost.reload`). Drawn after.
+      #|    public func restore(_ id: String, run: JSONValue) throws -> ReloadReport.Outcome {
+      #|        let session = try open(id)
+      #|        let outcome = carry(session, run)
+      #|        try session.draw(module(of: session))
+      #|        return outcome
       #|    }
       #|
       #|    private func open(_ id: String?) throws -> Session {
@@ -1306,15 +1204,23 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// Calls back on the main queue once a file or directory under `root`
-      #|/// changes, once per burst of changes (an editor's save is several), then
-      #|/// no more.
+      #|#if os(macOS)
+      #|/// Calls back on the main queue when a file or directory under `root`
+      #|/// changes, once per burst of changes (an editor's save is several); then
+      #|/// watches again, from what is under `root` now: a save that replaced a
+      #|/// file leaves a watch on a file that is gone.
       #|@MainActor
       #|final class SourceWatcher {
+      #|    private let root: URL
+      #|    private let changed: @MainActor () -> Void
       #|    private var sources: [DispatchSourceFileSystemObject] = []
-      #|    private var pending = false
       #|
       #|    init(_ root: URL, changed: @escaping @MainActor () -> Void) {
+      #|        (self.root, self.changed) = (root, changed)
+      #|        arm()
+      #|    }
+      #|
+      #|    private func arm() {
       #|        let watched = [root] + (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
       #|            .compactMap { $0 as? URL } ?? [])
       #|        for directory in watched {
@@ -1323,11 +1229,15 @@ let template_files : Array[(String, String)] = [
       #|            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend, .rename, .delete], queue: .main)
       #|            source.setEventHandler { [weak self] in
       #|                MainActor.assumeIsolated {
-      #|                    guard let self, !self.pending else { return }
-      #|                    self.pending = true
+      #|                    guard let self, !self.sources.isEmpty else { return }
       #|                    for source in self.sources { source.cancel() }
-      #|                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) {
-      #|                        MainActor.assumeIsolated { changed() }
+      #|                    self.sources = []
+      #|                    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+      #|                        MainActor.assumeIsolated {
+      #|                            guard let self else { return }
+      #|                            self.changed()
+      #|                            self.arm()
+      #|                        }
       #|                    }
       #|                }
       #|            }
@@ -1341,15 +1251,403 @@ let template_files : Array[(String, String)] = [
       #|        for source in sources { source.cancel() }
       #|    }
       #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/IOSHost.swift",
+    (
+      #|#if os(macOS)
+      #|import AppKit
+      #|import Foundation
+      #|import TideScene
+      #|
+      #|/// What `tide-host serve` and `measure` run on, for a target's platform:
+      #|/// the macOS host (`SceneHost`) for macOS, the iOS host (`IOSHost`) for
+      #|/// iPhone and iPad. Neither stands in for the other.
+      #|@MainActor
+      #|public protocol Hosting: AnyObject {
+      #|    /// The loaded prototype's catalog.
+      #|    var catalog: Catalog { get }
+      #|    /// Answers `command`; a refusal is a reply with `error`, never a throw.
+      #|    func handle(_ command: HostCommand) -> HostReply
+      #|    /// Reloads whenever a source of the prototype is saved, telling
+      #|    /// `changed` what each reload did.
+      #|    func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
+      #|}
+      #|
+      #|extension SceneHost: Hosting {
+      #|    public var catalog: Catalog { module.catalog }
+      #|}
+      #|
+      #|/// The iOS host, run from the Mac: the prototype's library and the iOS
+      #|/// host's app (`tide-ios-host`) built for iOS, signed for development and
+      #|/// launched as an iOS app on this Mac with Apple silicon, iOS's own UIKit
+      #|/// and SwiftUI drawing every session. It answers the same commands as the
+      #|/// macOS host, passed to the app over its stdio. A reload rebuilds, signs
+      #|/// and relaunches the app, and opens each session again on the run it
+      #|/// had: kept where the new state reads it, else reset to its scenario's
+      #|/// start with the reason (docs/adr/0007-native-host.md).
+      #|@MainActor
+      #|public final class IOSHost: Hosting {
+      #|    /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
+      #|    /// so each host running at once takes one no other app of them holds.
+      #|    public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }
+      #|    /// The runtime package, which holds `tide-ios-host`.
+      #|    public static let runtimePackage = URL(fileURLWithPath: #filePath)
+      #|        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      #|
+      #|    /// The prototype's library, built for iOS.
+      #|    public let builder: Builder
+      #|    /// The iOS host's app, built for iOS.
+      #|    let app: AppBuild
+      #|    let signing: DevelopmentSigning
+      #|    /// The identifier this host's app runs under.
+      #|    public private(set) var bundleID: String
+      #|    private let scratch: URL
+      #|    public private(set) var catalog: Catalog
+      #|    public private(set) var catalogs: [Catalog] = []
+      #|    public private(set) var revision: String
+      #|    /// The runtime the app reported at its last launch.
+      #|    public private(set) var runtime: HostRuntime
+      #|    /// The seconds the last build took, the library's and the app's.
+      #|    public private(set) var buildSeconds: Double = 0
+      #|    private var running: Launched?
+      #|    /// Every open session, as it was last answered: what a relaunch opens
+      #|    /// again.
+      #|    private var sessions: [String: SessionSummary] = [:]
+      #|    private var loads = 0
+      #|    private var watcher: SourceWatcher?
+      #|
+      #|    /// Builds, signs and launches the iOS host's app on the prototype
+      #|    /// `product` of `package`. `arguments` are the prototype's `swift
+      #|    /// build` arguments; `environment` holds the signing credentials.
+      #|    /// Refused, naming the fix, when this Mac cannot run it: no signing
+      #|    /// credentials, no profile for this Mac, no build.
+      #|    public init(package: URL, product: String, arguments: [String] = [], scratch: URL,
+      #|                environment: [String: String] = ProcessInfo.processInfo.environment) throws {
+      #|        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+      #|        self.scratch = scratch
+      #|        signing = try DevelopmentSigning(environment, device: try DevelopmentSigning.provisioningUDID(), scratch: scratch)
+      #|        _ = try signing.profile(for: IOSHost.bundleIDs[0])
+      #|        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
+      #|        let package = package.standardizedFileURL
+      #|        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package) + ios)
+      #|        app = AppBuild(Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
+      #|                               arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios))
+      #|        revision = try SceneHost.digest(package)
+      #|        let directory = scratch.appendingPathComponent("app-0")
+      #|        var launched: Launched?
+      #|        var bundleID = IOSHost.bundleIDs[0]
+      #|        for candidate in IOSHost.bundleIDs where !IOSHost.running(candidate) {
+      #|            bundleID = candidate
+      #|            let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
+      #|            buildSeconds = bundle.seconds
+      #|            do {
+      #|                launched = try Launched(bundle.app, in: directory)
+      #|                break
+      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
+      #|                continue
+      #|            }
+      #|        }
+      #|        guard let launched else {
+      #|            throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
+      #|        }
+      #|        self.bundleID = bundleID
+      #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
+      #|        running = launched
+      #|    }
+      #|
+      #|    /// Whether an app `bundleID` runs on this Mac now.
+      #|    static func running(_ bundleID: String) -> Bool {
+      #|        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
+      #|    }
+      #|
+      #|    /// The prototype's build arguments with its scratch path kept apart
+      #|    /// from the macOS build's: `<path>-ios`, or the package's `.build/ios`.
+      #|    static func iOSScratch(_ arguments: [String], _ package: URL) -> [String] {
+      #|        var kept: [String] = []
+      #|        var scratch = package.appendingPathComponent(".build/ios").path
+      #|        var rest = arguments[...]
+      #|        while let argument = rest.popFirst() {
+      #|            if argument == "--scratch-path", let path = rest.popFirst() { scratch = path + "-ios" } else { kept.append(argument) }
+      #|        }
+      #|        return kept + ["--scratch-path", scratch]
+      #|    }
+      #|
+      #|    public func handle(_ command: HostCommand) -> HostReply {
+      #|        let start = Monotonic.now()
+      #|        var reply: HostReply
+      #|        if command.command == .reload {
+      #|            reply = HostReply(reload: reload())
+      #|        } else if let running {
+      #|            reply = running.ask(command)
+      #|            if command.command == .capture, reply.error == nil, let png = reply.png.flatMap({ Data(base64Encoded: $0) }), let path = command.path {
+      #|                // The app is sandboxed: the file is written here.
+      #|                do { try Session.write(png, to: URL(fileURLWithPath: path)) } catch { reply.error = "\(error)" }
+      #|                reply.png = nil
+      #|            }
+      #|            if reply.error == nil, let session = reply.session {
+      #|                sessions[session.id] = command.command == .close ? nil : session
+      #|            }
+      #|        } else {
+      #|            reply = HostReply(error: "the iOS host's app is not running: its last launch failed; save a source to rebuild it")
+      #|        }
+      #|        // From the command read to the reply read: the app's stdio included.
+      #|        reply.ms = Monotonic.since(start)
+      #|        reply.id = command.id
+      #|        return reply
+      #|    }
+      #|
+      #|    /// Rebuilds and signs the app, then relaunches it and opens every
+      #|    /// session again on its run. A failed build changes nothing and says
+      #|    /// why; `loadMs` is from ending the old app to every session drawn
+      #|    /// again.
+      #|    public func reload() -> ReloadReport {
+      #|        let revision = (try? SceneHost.digest(builder.package)) ?? "unknown"
+      #|        loads += 1
+      #|        let directory = scratch.appendingPathComponent("app-\(loads)")
+      #|        let bundle: (app: URL, seconds: Double)
+      #|        do {
+      #|            bundle = try IOSHost.assemble(builder, app, signing, bundleID: bundleID, revision: revision, in: directory)
+      #|        } catch {
+      #|            try? FileManager.default.removeItem(at: directory)
+      #|            return ReloadReport(revision: self.revision, buildSeconds: 0, loadMs: 0, sessions: [], error: "\(error)")
+      #|        }
+      #|        buildSeconds = bundle.seconds
+      #|        let start = Monotonic.now()
+      #|        running?.end()
+      #|        running = nil
+      #|        try? FileManager.default.removeItem(at: scratch.appendingPathComponent("app-\(loads - 1)"))
+      #|        let launched: Launched
+      #|        do {
+      #|            launched = try Launched(bundle.app, in: directory)
+      #|        } catch {
+      #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+      #|        }
+      #|        running = launched
+      #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
+      #|        self.revision = revision
+      #|        var outcomes: [ReloadReport.Outcome] = []
+      #|        for (id, session) in sessions.sorted(by: { $0.key < $1.key }) {
+      #|            outcomes.append(reopen(session, on: launched))
+      #|            if sessions[id] == nil { continue }
+      #|            for (name, target) in [(HostCommand.Name.focus, session.presentation.focus), (.scroll, session.presentation.scroll)] where target != nil {
+      #|                _ = handle(HostCommand(name, session: id, target: target))
+      #|            }
+      #|        }
+      #|        return ReloadReport(revision: revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: outcomes)
+      #|    }
+      #|
+      #|    /// Opens `session` again in the relaunched app, in its variant, on the
+      #|    /// run it had (`HostCommand.restore`).
+      #|    private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
+      #|        var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
+      #|        open.restore = session.run
+      #|        let reply = launched.ask(open)
+      #|        guard reply.error == nil, let summary = reply.session else {
+      #|            sessions[session.id] = nil
+      #|            return .init(session: session.id, kept: false, reset: "not opened again: \(reply.error ?? "no session answered")")
+      #|        }
+      #|        sessions[session.id] = summary
+      #|        return reply.reload?.sessions.first ?? .init(session: session.id, kept: false, reset: "the app answered no outcome")
+      #|    }
+      #|
+      #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
+      #|        watcher = SourceWatcher(builder.sources) { [weak self] in
+      #|            if let self { changed(self.reload()) }
+      #|        }
+      #|    }
+      #|
+      #|    /// Ends the app and removes what it was built into.
+      #|    public func close() {
+      #|        watcher = nil
+      #|        running?.end()
+      #|        running = nil
+      #|        sessions = [:]
+      #|        try? FileManager.default.removeItem(at: scratch)
+      #|    }
+      #|
+      #|    /// The pid of the app running now.
+      #|    public var pid: Int32? { running?.runtime.pid }
+      #|
+      #|    /// Builds the library, and the app when the runtime changed, for iOS,
+      #|    /// and puts them in an app bundle in `directory`, signed: an iOS app as
+      #|    /// a Mac runs one, inside its wrapper. Answers the wrapper and the
+      #|    /// builds' seconds.
+      #|    static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
+      #|        let built = try library.build()
+      #|        let (executable, seconds) = try app.executable()
+      #|        return (try bundle(built.library, executable, signing, bundleID: bundleID, revision: revision, in: directory), built.seconds + seconds)
+      #|    }
+      #|
+      #|    /// Puts `library` and the app's `executable` in a signed app bundle in
+      #|    /// `directory`; answers its wrapper.
+      #|    static func bundle(_ built: URL, _ executable: URL, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> URL {
+      #|        let files = FileManager.default
+      #|        try? files.removeItem(at: directory)
+      #|        let wrapper = directory.appendingPathComponent("TideHost.app")
+      #|        let bundle = wrapper.appendingPathComponent("Wrapper/TideHost.app")
+      #|        let frameworks = bundle.appendingPathComponent("Frameworks")
+      #|        try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
+      #|        try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
+      #|        let library = frameworks.appendingPathComponent(built.lastPathComponent)
+      #|        try files.copyItem(at: built, to: library)
+      #|        // SwiftPM's resource bundles, where `Bundle.module` finds them in an
+      #|        // app: beside its executable.
+      #|        for resource in (try? files.contentsOfDirectory(at: built.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+      #|        where resource.pathExtension == "bundle" {
+      #|            try files.copyItem(at: resource, to: bundle.appendingPathComponent(resource.lastPathComponent))
+      #|        }
+      #|        try PropertyListSerialization.data(fromPropertyList: info(bundleID: bundleID, library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
+      #|            .write(to: bundle.appendingPathComponent("Info.plist"))
+      #|        try signing.sign(bundle, bundleID: bundleID, libraries: [library], scratch: directory)
+      #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
+      #|        return wrapper
+      #|    }
+      #|
+      #|    /// The app's Info.plist: an iOS app for iPhone and iPad, with one scene,
+      #|    /// naming its library and the revision it was built from.
+      #|    static func info(bundleID: String, library: String, revision: String) -> [String: Any] {
+      #|        [
+      #|            "CFBundleExecutable": "tide-ios-host",
+      #|            "CFBundleIdentifier": bundleID,
+      #|            "CFBundleName": "Tide Host",
+      #|            "CFBundlePackageType": "APPL",
+      #|            "CFBundleShortVersionString": "1.0",
+      #|            "CFBundleVersion": "1",
+      #|            "CFBundleSupportedPlatforms": ["iPhoneOS"],
+      #|            "MinimumOSVersion": "17.0",
+      #|            "UIDeviceFamily": [1, 2],
+      #|            "LSRequiresIPhoneOS": true,
+      #|            "UILaunchScreen": [String: Any](),
+      #|            "UIApplicationSceneManifest": ["UIApplicationSupportsMultipleScenes": false],
+      #|            "TideLibrary": library,
+      #|            "TideRevision": revision,
+      #|        ]
+      #|    }
+      #|}
+      #|
+      #|/// The iOS host's app's executable, built for iOS again only when the
+      #|/// runtime's sources changed: a prototype's edit leaves it as it is.
+      #|@MainActor
+      #|final class AppBuild {
+      #|    let builder: Builder
+      #|    private var built: (digest: String, file: URL)?
+      #|
+      #|    init(_ builder: Builder) { self.builder = builder }
+      #|
+      #|    /// The executable, and the seconds its build took now: none when the
+      #|    /// runtime is as it was built.
+      #|    func executable() throws -> (URL, Double) {
+      #|        let digest = try SceneHost.digest(builder.package)
+      #|        if let built, built.digest == digest { return (built.file, 0) }
+      #|        let (file, seconds) = try builder.build("tide-ios-host")
+      #|        built = (digest, file)
+      #|        return (file, seconds)
+      #|    }
+      #|}
+      #|
+      #|/// The iOS host's app, launched: its stdio, through two named pipes in its
+      #|/// directory, and its process, which `end` stops.
+      #|@MainActor
+      #|final class Launched {
+      #|    let runtime: HostRuntime
+      #|    let catalog: Catalog
+      #|    let catalogs: [Catalog]
+      #|    private let input: FileHandle
+      #|    private let lines: Lines
+      #|    private let errors: URL
+      #|    /// How long a command may take before the app is taken for hung.
+      #|    static let patience: TimeInterval = 60
+      #|    /// What `open` says when an instance of the app runs already.
+      #|    static let alreadyRunning = "-10670"
+      #|
+      #|    /// Launches `app` as a new instance, its stdin and stdout pipes in
+      #|    /// `directory`, and reads its runtime and catalog.
+      #|    init(_ app: URL, in directory: URL) throws {
+      #|        let (stdin, stdout) = (directory.appendingPathComponent("stdin"), directory.appendingPathComponent("stdout"))
+      #|        errors = directory.appendingPathComponent("stderr.log")
+      #|        for pipe in [stdin, stdout] {
+      #|            try? FileManager.default.removeItem(at: pipe)
+      #|            guard mkfifo(pipe.path, 0o600) == 0 else { throw HostError.load("no pipe at \(pipe.path): \(String(cString: strerror(errno)))") }
+      #|        }
+      #|        // Opened for reading and writing, neither end waits for the app's.
+      #|        let write = Darwin.open(stdin.path, O_RDWR), read = Darwin.open(stdout.path, O_RDWR)
+      #|        guard write >= 0, read >= 0 else { throw HostError.load("the app's pipes do not open: \(String(cString: strerror(errno)))") }
+      #|        input = FileHandle(fileDescriptor: write, closeOnDealloc: true)
+      #|        lines = Lines(FileHandle(fileDescriptor: read, closeOnDealloc: true))
+      #|        let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
+      #|        guard opened.status == 0 else {
+      #|            throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
+      #|        }
+      #|        guard let first = lines.next(within: Launched.patience) else {
+      #|            throw HostError.load("the iOS host's app wrote nothing within \(Int(Launched.patience)) s: \(Launched.tail(errors))")
+      #|        }
+      #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
+      #|            throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
+      #|        }
+      #|        self.runtime = runtime
+      #|        guard let line = lines.next(within: Launched.patience), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
+      #|              let catalog = ready.catalog
+      #|        else {
+      #|            kill(runtime.pid, SIGKILL)
+      #|            throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
+      #|        }
+      #|        self.catalog = catalog
+      #|        catalogs = ready.catalogs ?? [catalog]
+      #|    }
+      #|
+      #|    func ask(_ command: HostCommand) -> HostReply {
+      #|        input.write(((try? JSONEncoder().encode(command)) ?? Data()) + Data("\n".utf8))
+      #|        guard let answer = lines.next(within: Launched.patience) else {
+      #|            let alive = kill(runtime.pid, 0) == 0
+      #|            return HostReply(error: "the iOS host's app \(alive ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
+      #|        }
+      #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
+      #|    }
+      #|
+      #|    /// Ends the app: asked first, by the end of its input, then by a
+      #|    /// signal; waited for, so a relaunch never meets it.
+      #|    func end() {
+      #|        try? input.close()
+      #|        let deadline = Date().addingTimeInterval(2)
+      #|        while kill(runtime.pid, 0) == 0, Date() < deadline { usleep(10_000) }
+      #|        if kill(runtime.pid, 0) == 0 {
+      #|            kill(runtime.pid, SIGKILL)
+      #|            while kill(runtime.pid, 0) == 0 { usleep(10_000) }
+      #|        }
+      #|    }
+      #|
+      #|    static func tail(_ file: URL) -> String {
+      #|        let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+      #|        return text.split(separator: "\n").suffix(5).joined(separator: " | ")
+      #|    }
+      #|}
+      #|
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/LoadedModule.swift",
     (
-      #|import AppKit
       #|import Foundation
       #|import TideScene
+      #|#if os(macOS)
+      #|import AppKit
+      #|
+      #|/// What a library draws into: a view on the macOS host.
+      #|public typealias SceneView = NSView
+      #|#else
+      #|import UIKit
+      #|
+      #|/// What a library draws into: a view controller on the iOS host, which
+      #|/// places its view in the session's window.
+      #|public typealias SceneView = UIViewController
+      #|#endif
       #|
       #|/// A prototype's library, loaded: the four functions of `TideScene.Module`,
       #|/// called with typed requests. Each load is of a private copy of the
@@ -1363,18 +1661,22 @@ let template_files : Array[(String, String)] = [
       #|    private let draw: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
       #|    private let release: @convention(c) (UnsafeMutablePointer<CChar>) -> Void
       #|
-      #|    /// Loads the library at `path` through a copy at `copy`. Its resource
-      #|    /// bundles stay where it was built: SwiftPM's `Bundle.module` finds
-      #|    /// them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the copy's
-      #|    /// directory nor the host's holds them.
-      #|    public convenience init(_ path: URL, copy: URL) throws {
-      #|        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
-      #|        try? FileManager.default.removeItem(at: copy)
-      #|        try FileManager.default.copyItem(at: path, to: copy)
+      #|    /// Loads the library at `path` through a copy at `copy`, or where it is
+      #|    /// when `copy` is nil (the iOS host's, signed inside its app). Its
+      #|    /// resource bundles stay where it was built: SwiftPM's `Bundle.module`
+      #|    /// finds them there by `PACKAGE_RESOURCE_BUNDLE_PATH`, as neither the
+      #|    /// copy's directory nor the host's holds them.
+      #|    public convenience init(_ path: URL, copy: URL?) throws {
+      #|        var loaded = path
+      #|        if let copy {
+      #|            try? FileManager.default.removeItem(at: copy)
+      #|            try FileManager.default.copyItem(at: path, to: copy)
+      #|            loaded = copy
+      #|        }
       #|        // SwiftPM's `Bundle.module` looks for a target's resources beside
       #|        // the image, which is the copy; this names where they were built.
       #|        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
-      #|        guard let handle = dlopen(copy.path, RTLD_NOW | RTLD_LOCAL) else {
+      #|        guard let handle = dlopen(loaded.path, RTLD_NOW | RTLD_LOCAL) else {
       #|            throw HostError.load("\(path.path) does not load: \(String(cString: dlerror()))")
       #|        }
       #|        func symbol<T>(_ name: String, as type: T.Type) throws -> T {
@@ -1424,26 +1726,13 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// `request` drawn into `view` when it is one this library made, else
       #|    /// into a new view.
-      #|    public func render(_ request: RenderRequest, into view: NSView?) throws -> NSView {
+      #|    public func render(_ request: RenderRequest, into view: SceneView?) throws -> SceneView {
       #|        let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
       #|        let given = view.map { Unmanaged.passUnretained($0).toOpaque() }
       #|        guard let drawn = json.withCString({ draw(given, $0) }) else {
       #|            throw HostError.load("the library could not read the run it was asked to draw")
       #|        }
-      #|        return Unmanaged<NSView>.fromOpaque(drawn).takeRetainedValue()
-      #|    }
-      #|}
-      #|
-      #|/// Why the host could not do what it was asked.
-      #|public enum HostError: Error, CustomStringConvertible {
-      #|    case load(String)
-      #|    case build(String)
-      #|    case refused(String)
-      #|
-      #|    public var description: String {
-      #|        switch self {
-      #|        case .load(let why), .build(let why), .refused(let why): return why
-      #|        }
+      #|        return Unmanaged<SceneView>.fromOpaque(drawn).takeRetainedValue()
       #|    }
       #|}
       #|
@@ -1452,6 +1741,7 @@ let template_files : Array[(String, String)] = [
   (
     "Sources/TideHost/Measure.swift",
     (
+      #|#if os(macOS)
       #|import CryptoKit
       #|import Foundation
       #|import TideScene
@@ -1468,14 +1758,17 @@ let template_files : Array[(String, String)] = [
       #|    public var package: URL
       #|    public var product: String
       #|    public var samples: Int
+      #|    /// The host measured: the macOS host, or the iOS host's app.
+      #|    public var platform: HostPlatform
       #|
       #|    /// ADR 0002's targets, in milliseconds.
       #|    public static let budget = ["switch_screen": 100.0, "switch_state": 100.0, "png": 500.0, "edit_to_visible": 3000.0]
       #|
-      #|    public init(package: URL, product: String, samples: Int) {
+      #|    public init(package: URL, product: String, samples: Int, platform: HostPlatform = .macOS) {
       #|        self.package = package.standardizedFileURL
       #|        self.product = product
       #|        self.samples = samples
+      #|        self.platform = platform
       #|    }
       #|
       #|    public struct Stats: Codable, Equatable {
@@ -1518,6 +1811,10 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    public struct Report: Codable {
+      #|        /// The host measured.
+      #|        public var platform: HostPlatform
+      #|        /// The runtime the iOS host's app reported; none for the macOS host.
+      #|        public var runtime: HostRuntime?
       #|        public var machine: String
       #|        public var os: String
       #|        public var workspace: String
@@ -1541,10 +1838,20 @@ let template_files : Array[(String, String)] = [
       #|    @MainActor
       #|    public func run() throws -> Report {
       #|        let (root, copy) = try mirror()
-      #|        let firstBuild = try Builder(package: copy, product: product).build()
+      #|        let firstBuild: Double
+      #|        let host: any Hosting
+      #|        var runtime: HostRuntime?
+      #|        switch platform {
+      #|        case .macOS:
+      #|            firstBuild = try Builder(package: copy, product: product).build().seconds
+      #|            host = try SceneHost(Builder(package: copy, product: product), scratch: root.appendingPathComponent("loads"))
+      #|        case .iOS:
+      #|            let ios = try IOSHost(package: copy, product: product, scratch: root.appendingPathComponent("ios-\(getpid())"))
+      #|            (firstBuild, runtime, host) = (ios.buildSeconds, ios.runtime, ios)
+      #|        }
+      #|        defer { (host as? IOSHost)?.close() }
       #|        let cold = try coldStarts(copy)
-      #|        let host = try SceneHost(Builder(package: copy, product: product), scratch: root.appendingPathComponent("loads"))
-      #|        let scenarios = host.module.catalog.scenarios
+      #|        let scenarios = host.catalog.scenarios
       #|        func first(_ screen: String) -> String? { scenarios.first { $0.screen == screen }?.id }
       #|        guard let list = first("list"), let other = scenarios.first(where: { $0.screen == "list" && $0.id != list })?.id,
       #|              let detail = scenarios.first(where: { $0.screen != "list" })?.id
@@ -1569,14 +1876,20 @@ let template_files : Array[(String, String)] = [
       #|            }
       #|        }
       #|        return Report(
+      #|            platform: platform, runtime: runtime,
       #|            machine: Measure.machine(), os: ProcessInfo.processInfo.operatingSystemVersionString,
-      #|            workspace: root.path, firstBuildSeconds: firstBuild.seconds, coldStart: cold,
+      #|            workspace: root.path, firstBuildSeconds: firstBuild, coldStart: cold,
       #|            switchScreen: switchScreen, switchState: switchState, png: png, editToVisible: editStats, edits: edits,
       #|            budget: Measure.budget, met: met, over: over,
-      #|            notes: [
+      #|            notes: platform == .macOS ? [
       #|                "cold start: a new `tide-host serve` process, to its first frame written as PNG; it includes SwiftPM's up-to-date check of the prototype",
       #|                "warm switches and PNG: in one host process, two sessions open, from the command read to the frame drawn or the file written",
       #|                "edit to visible: from the save of a source in the copy to the reloaded frame written, its digest changed; the reload is started by the file watcher",
+      #|                "no remote transport is measured here (ADR 0004)",
+      #|            ] : [
+      #|                "cold start: a new `tide-host serve --platform iOS` process, to its first frame written as PNG: SwiftPM's up-to-date check of the library and the app for iOS, development signing, the app's launch as an iOS app",
+      #|                "warm switches and PNG: two sessions open in the iOS host's app, from the command read on the Mac to its reply read back over the app's stdio; a PNG is drawn in the app and written on the Mac",
+      #|                "edit to visible: from the save of a source in the copy to the frame of the relaunched app written, its digest changed: build for iOS, signing, relaunch and each session opened again on its run",
       #|                "no remote transport is measured here (ADR 0004)",
       #|            ]
       #|        )
@@ -1590,8 +1903,10 @@ let template_files : Array[(String, String)] = [
       #|            root = root.deletingLastPathComponent()
       #|        }
       #|        if root.path == "/" { root = package }
+      #|        // The copy keeps the root's own name: SwiftPM names a package by its
+      #|        // directory, and a dependency by path names it so.
       #|        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-      #|            .appendingPathComponent("tide-xcode/measure/\(root.lastPathComponent)-\(Measure.tag(root.path))")
+      #|            .appendingPathComponent("tide-xcode/measure/\(Measure.tag(root.path))/\(root.lastPathComponent)")
       #|        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
       #|        let synced = try Command.run(["rsync", "-a", "--delete", "--exclude", ".build", "--exclude", ".swiftpm", root.path + "/", cache.path + "/"])
       #|        guard synced.status == 0 else { throw HostError.build("rsync failed: \(synced.output)") }
@@ -1611,12 +1926,12 @@ let template_files : Array[(String, String)] = [
       #|            let start = Monotonic.now()
       #|            let process = Process()
       #|            process.executableURL = executable
-      #|            process.arguments = ["serve", "--package", copy.path, "--product", product]
+      #|            process.arguments = ["serve", "--package", copy.path, "--product", product, "--platform", platform.rawValue]
       #|            let input = Pipe(), output = Pipe()
       #|            process.standardInput = input
       #|            process.standardOutput = output
       #|            try process.run()
-      #|            let reader = LineReader(output.fileHandleForReading)
+      #|            let reader = Lines(output.fileHandleForReading)
       #|            var ok = false
       #|            if let line = reader.next(),
       #|               let first = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)).catalog?.scenarios.first?.id {
@@ -1636,7 +1951,7 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    @MainActor
-      #|    func repeatCommand(_ host: SceneHost, _ command: (Int) -> HostCommand) -> Stats {
+      #|    func repeatCommand(_ host: any Hosting, _ command: (Int) -> HostCommand) -> Stats {
       #|        var times: [Double] = []
       #|        var failures = 0
       #|        for i in 0..<samples {
@@ -1650,7 +1965,7 @@ let template_files : Array[(String, String)] = [
       #|    /// edits, then one state edit the running sessions can keep and one
       #|    /// they cannot; then puts the sources back.
       #|    @MainActor
-      #|    func editLoop(_ host: SceneHost, copy: URL, frame: String) throws -> [Edit] {
+      #|    func editLoop(_ host: any Hosting, copy: URL, frame: String) throws -> [Edit] {
       #|        let plan = try EditPlan(copy, product: product)
       #|        defer { plan.restore() }
       #|        var reports: [ReloadReport] = []
@@ -1742,32 +2057,63 @@ let template_files : Array[(String, String)] = [
       #|    func restore() { try? original() }
       #|}
       #|
-      #|/// Lines read from a pipe, one at a time.
-      #|final class LineReader {
-      #|    private let handle: FileHandle
-      #|    private var buffer = Data()
+      #|/// Lines read from a handle on a thread of their own, waited for with a
+      #|/// deadline.
+      #|final class Lines: @unchecked Sendable {
+      #|    private var buffered: [String] = []
+      #|    private var ended = false
+      #|    private let lock = NSCondition()
       #|
-      #|    init(_ handle: FileHandle) { self.handle = handle }
-      #|
-      #|    func next() -> String? {
-      #|        while true {
-      #|            if let newline = buffer.firstIndex(of: 10) {
-      #|                let line = buffer[..<newline]
-      #|                buffer.removeSubrange(...newline)
-      #|                return String(decoding: line, as: UTF8.self)
+      #|    init(_ handle: FileHandle) {
+      #|        Thread.detachNewThread { [weak self] in
+      #|            var pending = Data()
+      #|            while true {
+      #|                let chunk = handle.availableData
+      #|                if chunk.isEmpty {
+      #|                    self?.lock.lock()
+      #|                    self?.ended = true
+      #|                    self?.lock.broadcast()
+      #|                    self?.lock.unlock()
+      #|                    return
+      #|                }
+      #|                // Only the new bytes are searched: a line can be megabytes
+      #|                // (a PNG, base64).
+      #|                var start = pending.count
+      #|                pending.append(chunk)
+      #|                while let newline = pending[start...].firstIndex(of: 10) {
+      #|                    let line = String(decoding: pending[pending.startIndex..<newline], as: UTF8.self)
+      #|                    pending = Data(pending[(newline + 1)...])
+      #|                    start = 0
+      #|                    guard let self else { return }
+      #|                    self.lock.lock()
+      #|                    self.buffered.append(line)
+      #|                    self.lock.signal()
+      #|                    self.lock.unlock()
+      #|                }
       #|            }
-      #|            let chunk = handle.availableData
-      #|            if chunk.isEmpty { return nil }
-      #|            buffer.append(chunk)
       #|        }
       #|    }
+      #|
+      #|    /// The next line, or nil when none comes within `seconds` or the
+      #|    /// output ended.
+      #|    func next(within seconds: TimeInterval = .infinity) -> String? {
+      #|        let deadline = seconds.isFinite ? Date().addingTimeInterval(seconds) : .distantFuture
+      #|        lock.lock()
+      #|        defer { lock.unlock() }
+      #|        while buffered.isEmpty {
+      #|            if ended || !lock.wait(until: deadline) { return nil }
+      #|        }
+      #|        return buffered.removeFirst()
+      #|    }
       #|}
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/Replay.swift",
     (
+      #|#if os(macOS)
       #|import Foundation
       #|import TideScene
       #|
@@ -1817,20 +2163,22 @@ let template_files : Array[(String, String)] = [
       #|        return Record(prototype: catalog.prototype, revision: host.revision, scenarios: scenarios)
       #|    }
       #|}
+      #|#endif
       #|
     ),
   ),
   (
     "Sources/TideHost/Session.swift",
     (
-      #|import AppKit
       #|import CryptoKit
       #|import Foundation
       #|import TideScene
       #|
       #|/// One client's view of the prototype: its own run, presentation, variant
       #|/// and window. Nothing is shared between sessions but the loaded library,
-      #|/// so closing one leaves the others as they were.
+      #|/// so closing one leaves the others as they were. Its `Canvas` draws it in
+      #|/// the platform's toolkit: an AppKit window on the macOS host, a UIKit
+      #|/// window in the iOS host's app.
       #|@MainActor
       #|public final class Session {
       #|    public let id: String
@@ -1842,33 +2190,21 @@ let template_files : Array[(String, String)] = [
       #|    public private(set) var semantics: [SemanticItem]
       #|    public private(set) var presentation = Presentation()
       #|    public private(set) var variant: Variant
-      #|    let window: NSWindow
-      #|    private var view: NSView?
-      #|    /// Whether the whole window, its title bar and toolbar among it, is the
-      #|    /// variant's size, as a device's screen holds its bars: a store
-      #|    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
-      #|    private let whole: Bool
-      #|    /// The points the bars take, which a `whole` window draws its view that
-      #|    /// much shorter by: measured on each draw.
-      #|    private var bars: Double = 0
+      #|    let canvas: Canvas
       #|
-      #|    /// The platform this host renders, and it alone (ADR 0002).
-      #|    public static let host = HostPlatform.macOS
+      #|    /// The platform this host renders, and it alone (ADR 0016).
+      #|    public static let host = HostPlatform.here
       #|
+      #|    /// `whole`: the whole window, its bars among it, is the variant's size,
+      #|    /// as a device's screen holds its bars (a store screenshot's).
       #|    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
       #|        try Session.admit(variant)
       #|        self.id = id
       #|        self.prototype = prototype
       #|        self.scenario = scenario
       #|        self.variant = variant
-      #|        self.whole = whole
       #|        (run, screen, semantics) = try Session.read(reply)
-      #|        window = HostWindow(
-      #|            contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
-      #|            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
-      #|        )
-      #|        window.isReleasedWhenClosed = false
-      #|        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+      #|        canvas = Canvas(variant, whole: whole)
       #|    }
       #|
       #|    /// Takes the prototype's reply as this session's run.
@@ -1887,45 +2223,13 @@ let template_files : Array[(String, String)] = [
       #|    func show(_ variant: Variant) throws {
       #|        try Session.admit(variant)
       #|        self.variant = variant
-      #|        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
-      #|        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+      #|        canvas.show(variant)
       #|    }
       #|
       #|    /// Draws the run with `module`, until the frame is complete. A new
-      #|    /// library draws into a new view: `fresh` after a reload. A `whole`
-      #|    /// window is drawn again with its view shorter by the bars it measured,
-      #|    /// and refused unless it is then the variant's size.
+      #|    /// library draws into a new view: `fresh` after a reload.
       #|    func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-      #|        let frame = try drawOnce(module, fresh: fresh)
-      #|        guard whole, frame.bounds.height != variant.height else { return }
-      #|        bars = frame.bounds.height - (variant.height - bars)
-      #|        window.setContentSize(NSSize(width: variant.width, height: variant.height))
-      #|        let redrawn = try drawOnce(module, fresh: false)
-      #|        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
-      #|            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
-      #|        }
-      #|    }
-      #|
-      #|    private func drawOnce(_ module: LoadedModule, fresh: Bool) throws -> NSView {
-      #|        var drawing = variant
-      #|        drawing.height -= bars
-      #|        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: drawing), into: fresh ? nil : view)
-      #|        let new = drawn !== view
-      #|        if new {
-      #|            view = drawn
-      #|            window.contentView = drawn
-      #|        }
-      #|        // A turn of the run loop lets SwiftUI apply the change and run its
-      #|        // onAppear and onChange (focus, scroll); then the frame is laid out
-      #|        // and drawn. A new view takes a second pass: the toolbar's inset
-      #|        // reaches its content only after its first layout.
-      #|        let frame = window.contentView?.superview ?? drawn
-      #|        for _ in 0..<(new ? 2 : 1) {
-      #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
-      #|            frame.layoutSubtreeIfNeeded()
-      #|            frame.display()
-      #|        }
-      #|        return frame
+      #|        try canvas.draw(module, RenderRequest(run: run, presentation: presentation, variant: variant), fresh: fresh, of: scenario)
       #|    }
       #|
       #|    /// The window as drawn, or the part of it `rect` (scene points) covers,
@@ -1934,72 +2238,42 @@ let template_files : Array[(String, String)] = [
       #|    /// background and without an alpha channel, as App Store Connect takes a
       #|    /// screenshot.
       #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
-      #|        let frame = window.contentView?.superview ?? window.contentView!
-      #|        let whole = frame.bounds
-      #|        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
-      #|            .map { $0.intersection(whole) } ?? whole
-      #|        func make(alpha: Bool) throws -> NSBitmapImageRep {
-      #|            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
-      #|                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
-      #|                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
-      #|                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
-      #|            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
-      #|            made.size = bounds.size
-      #|            return made
-      #|        }
-      #|        let drawn = try make(alpha: true)
-      #|        frame.cacheDisplay(in: bounds, to: drawn)
-      #|        var bitmap = drawn
-      #|        if opaque {
-      #|            bitmap = try make(alpha: false)
-      #|            NSGraphicsContext.saveGraphicsState()
-      #|            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-      #|            window.effectiveAppearance.performAsCurrentDrawingAppearance {
-      #|                NSColor.windowBackgroundColor.setFill()
-      #|                NSRect(origin: .zero, size: bounds.size).fill()
-      #|            }
-      #|            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
-      #|            NSGraphicsContext.restoreGraphicsState()
-      #|        }
-      #|        guard let png = bitmap.representation(using: .png, properties: [:]) else {
-      #|            throw HostError.refused("the frame does not encode as PNG")
-      #|        }
-      #|        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+      #|        try canvas.png(rect, scale: scale, opaque: opaque)
       #|    }
       #|
-      #|    /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
-      #|    /// as `png` draws it.
-      #|    /// Refused, writing nothing, unless the frame is the variant's width
-      #|    /// (and, opaque, its height) times `scale` and drawn in its appearance.
-      #|    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+      #|    /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
+      #|    /// it, with the capture it is when written to `path`.
+      #|    /// Refused unless the frame is the variant's width (and, opaque, its
+      #|    /// height) times `scale` and drawn in its appearance.
+      #|    func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
       #|        try Session.admit(variant)
       #|        let (png, width, height) = try png(scale: scale, opaque: opaque)
       #|        let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
       #|        guard width == wide, opaque ? height == high : height >= high else {
       #|            throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
       #|        }
-      #|        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-      #|        guard dark == variant.dark else {
-      #|            throw HostError.refused("the frame of \(scenario) was drawn \(dark ? "dark" : "light"), not as \(variant.id) asks")
+      #|        guard canvas.dark == variant.dark else {
+      #|            throw HostError.refused("the frame of \(scenario) was drawn \(canvas.dark ? "dark" : "light"), not as \(variant.id) asks")
       #|        }
-      #|        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-      #|        try png.write(to: path, options: .atomic)
-      #|        return Capture(
+      #|        let capture = Capture(
       #|            path: path.path,
       #|            sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
       #|            width: width, height: height, scale: scale,
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
       #|            platform: variant.platform, host: Session.host.rawValue,
       #|            presentation: presentation, revision: revision, semantics: semantics,
-      #|            approximations: Capture.hostApproximations
+      #|            approximations: Canvas.approximations(of: variant)
       #|        )
+      #|        return (capture, png)
       #|    }
       #|
-      #|    func close() {
-      #|        window.contentView = nil
-      #|        view = nil
-      #|        window.close()
+      #|    /// Writes `png` to `path`, its directory made first.
+      #|    static func write(_ png: Data, to path: URL) throws {
+      #|        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+      #|        try png.write(to: path, options: .atomic)
       #|    }
+      #|
+      #|    func close() { canvas.close() }
       #|
       #|    /// What a client sees of the session.
       #|    public var summary: SessionSummary {
@@ -2010,6 +2284,910 @@ let template_files : Array[(String, String)] = [
       #|        if let error = reply.error { throw HostError.refused(error) }
       #|        guard let run = reply.run, let screen = reply.screen else { throw HostError.refused("the library answered no run") }
       #|        return (run, screen, reply.semantics ?? [])
+      #|    }
+      #|}
+      #|
+      #|/// What a canvas reads of an element carrying an identifier, in its
+      #|/// toolkit's terms made common: `Session.located` makes the control of it.
+      #|struct Reading {
+      #|    var id: String
+      #|    var element: NSObject
+      #|    var button = false
+      #|    var field = false
+      #|    var secure = false
+      #|    var disabled = false
+      #|    var selected = false
+      #|    /// The label given, when one is.
+      #|    var label: String?
+      #|    /// The value shown: a field's text.
+      #|    var shown: String?
+      #|    /// In the scene's points from its top left; nil when not laid out.
+      #|    var frame: CGRect?
+      #|}
+      #|
+      #|extension Session {
+      #|    /// The controls the session's window shows, in reading order, then those
+      #|    /// the prototype declares that no element draws (scrolled away, or drawn
+      #|    /// by the platform, such as a navigation title): the latter `offscreen`.
+      #|    /// An identifier the prototype does not declare (the toolkit names some
+      #|    /// of its own) is no control.
+      #|    func controls() -> [Control] {
+      #|        let drawn = located()
+      #|        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
+      #|    }
+      #|
+      #|    /// Each drawn control with the element it was read from: a control
+      #|    /// whose frame misses the scene is `offscreen`, and a secure field's
+      #|    /// value is never answered.
+      #|    func located() -> [(control: Control, element: NSObject)] {
+      #|        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
+      #|        let scene = CGRect(origin: .zero, size: canvas.size)
+      #|        return canvas.readings().compactMap { read in
+      #|            guard let role = declared[read.id] else { return nil }
+      #|            let traits = [
+      #|                (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
+      #|                (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
+      #|                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+      #|            ].filter(\.0).map(\.1)
+      #|            let rect = read.frame.map {
+      #|                Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
+      #|            } ?? .none
+      #|            let control = Control(
+      #|                id: read.id, role: role, label: read.label ?? (read.field ? "" : read.shown ?? ""),
+      #|                value: read.secure ? nil : (read.field || read.label != nil ? read.shown : nil), traits: traits, rect: rect
+      #|            )
+      #|            return (control, read.element)
+      #|        }
+      #|    }
+      #|
+      #|    /// The declared items no element of the window carries.
+      #|    private func offscreen(_ ids: [String]) -> [Control] {
+      #|        let drawn = Set(ids)
+      #|        return semantics.filter { !drawn.contains($0.id) }.map { item in
+      #|            Control(id: item.id, role: item.role, label: item.label, value: nil,
+      #|                    traits: (item.role == "row" ? ["row"] : []) + ["offscreen"], rect: .none)
+      #|        }
+      #|    }
+      #|
+      #|    /// The `index`th drawn control carrying `id`, scrolled into view first
+      #|    /// when the prototype declares it but it is not drawn.
+      #|    func element(_ id: String, index: Int, module: LoadedModule) throws -> (control: Control, element: NSObject) {
+      #|        func find() -> (control: Control, element: NSObject)? {
+      #|            let matching = located().filter { $0.control.id == id }
+      #|            return index < matching.count ? matching[index] : nil
+      #|        }
+      #|        if let found = find(), !found.control.traits.contains("offscreen") { return found }
+      #|        if semantics.contains(where: { $0.id == id }) {
+      #|            present(Presentation(focus: presentation.focus, scroll: id))
+      #|            try draw(module)
+      #|            if let found = find() { return found }
+      #|        }
+      #|        throw InputError(refusal: .missingTarget, description: "no control \(id)\(index > 0 ? " #\(index + 1)" : "") in session \(self.id)")
+      #|    }
+      #|
+      #|    /// Presses the control as the user would: a field takes focus; any
+      #|    /// other control's view runs its own action, and each action it sends
+      #|    /// is applied to the run. Answers the actions applied.
+      #|    func press(_ id: String, index: Int, module: LoadedModule) throws -> [JSONValue] {
+      #|        let (control, element) = try element(id, index: index, module: module)
+      #|        guard !control.traits.contains("disabled") else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) is disabled")
+      #|        }
+      #|        if control.traits.contains("textField") {
+      #|            present(Presentation(focus: id, scroll: presentation.scroll))
+      #|            try draw(module)
+      #|            return []
+      #|        }
+      #|        _ = try module.ask(ModuleRequest(.sent))
+      #|        guard canvas.press(element) else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) took no press")
+      #|        }
+      #|        return try applySent(module)
+      #|    }
+      #|
+      #|    /// Types `text` into the field, after what it holds or in its place
+      #|    /// (`replace`), through the toolkit's own text editing: the view's
+      #|    /// binding sends each edit as it would for the user. The field takes
+      #|    /// focus. Answers the actions applied.
+      #|    func type(_ id: String, index: Int, text: String, replace: Bool, module: LoadedModule) throws -> [JSONValue] {
+      #|        let (control, element) = try element(id, index: index, module: module)
+      #|        guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
+      #|        }
+      #|        guard let editor = canvas.editor(for: element) else {
+      #|            throw InputError(refusal: .notInteractable, description: "\(id) has no editable field")
+      #|        }
+      #|        _ = try module.ask(ModuleRequest(.sent))
+      #|        present(Presentation(focus: id, scroll: presentation.scroll))
+      #|        var applied: [JSONValue] = []
+      #|        // Each edit is taken and drawn before the next: a view drawn from
+      #|        // the run's old text would write it back into the field.
+      #|        func edit(_ change: () -> Void) throws {
+      #|            change()
+      #|            applied += try applySent(module)
+      #|        }
+      #|        editor.select(all: replace)
+      #|        if replace { try edit { editor.insert("") } }
+      #|        for character in text {
+      #|            switch character {
+      #|            case EditKey.enter, EditKey.returnKey: try edit { editor.newline() }
+      #|            case EditKey.backspace: try edit { editor.backspace() }
+      #|            default: try edit { editor.insert(String(character)) }
+      #|            }
+      #|        }
+      #|        return applied
+      #|    }
+      #|
+      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`
+      #|    /// points, as a wheel would, without an event.
+      #|    func wheel(x: Double, y: Double, dx: Double, dy: Double, module: LoadedModule) throws {
+      #|        guard canvas.scroll(x: x, y: y, dx: dx, dy: dy) else {
+      #|            throw InputError(refusal: .missingTarget, description: "nothing scrolls at \(Int(x)),\(Int(y))")
+      #|        }
+      #|        try draw(module)
+      #|    }
+      #|
+      #|    /// Applies each action the views sent, in order, then draws.
+      #|    private func applySent(_ module: LoadedModule) throws -> [JSONValue] {
+      #|        let actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+      #|        for action in actions {
+      #|            try take(try module.ask(ModuleRequest(.send, run: run, action: action)))
+      #|        }
+      #|        try draw(module)
+      #|        return actions
+      #|    }
+      #|}
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/Signing.swift",
+    (
+      #|#if os(macOS)
+      #|import CryptoKit
+      #|import Foundation
+      #|
+      #|/// Signs the iOS host's app for development, so this Mac runs it: iOS runs
+      #|/// no app signed ad hoc or not at all. It signs with the host's own
+      #|/// credentials (the service `apple-dev-signing`) and a development profile
+      #|/// that is already on this Mac, and changes neither: the identity is
+      #|/// imported into a keychain made for each signing, outside the user's
+      #|/// search list, and deleted as soon as the signing ends.
+      #|public final class DevelopmentSigning {
+      #|    /// What the credentials are read from: the identity, as a base64 PKCS#12,
+      #|    /// its password, and the team.
+      #|    public static let variables = ["APPLE_DEV_P12_B64", "APPLE_DEV_P12_PASSWORD", "APPLE_DEV_TEAM"]
+      #|
+      #|    /// Where Xcode and the device tools keep provisioning profiles.
+      #|    public static var profileDirectories: [URL] {
+      #|        let home = FileManager.default.homeDirectoryForCurrentUser
+      #|        return ["Library/Developer/Xcode/UserData/Provisioning Profiles", "Library/MobileDevice/Provisioning Profiles"]
+      #|            .map { home.appendingPathComponent($0) }
+      #|    }
+      #|
+      #|    let p12: Data
+      #|    let password: String
+      #|    public let team: String
+      #|    /// The identity's certificate, by its SHA-1, as `codesign` names it.
+      #|    public let identity: String
+      #|    /// The provisioning UDID of the Mac the app runs on.
+      #|    public let device: String
+      #|    private let profiles: [URL]
+      #|    private var found: [String: Profile] = [:]
+      #|
+      #|    /// Reads the credentials from `environment`, and the identity from them,
+      #|    /// for an app to run on `device`, a provisioning UDID; refuses with the
+      #|    /// fix when they are missing, before `device` is read. `scratch` holds
+      #|    /// the keychain while the identity is read from it.
+      #|    public init(_ environment: [String: String], device: @autoclosure () throws -> String,
+      #|                profiles: [URL] = DevelopmentSigning.profileDirectories, scratch: URL) throws {
+      #|        let missing = DevelopmentSigning.variables.filter { (environment[$0] ?? "").isEmpty }
+      #|        guard missing.isEmpty, let p12 = Data(base64Encoded: environment["APPLE_DEV_P12_B64"]!, options: .ignoreUnknownCharacters) else {
+      #|            throw HostError.refused("""
+      #|                the iOS host runs only as an iOS app signed for development, and \(missing.isEmpty ? "APPLE_DEV_P12_B64 is not base64" : "\(missing.joined(separator: ", ")) \(missing.count == 1 ? "is" : "are") not set"): \
+      #|                run it with the host's signing credentials, `rolesmith env apple-dev-signing -- <command>` or `(eval "$(optokens env apple-dev-signing)"; <command>)`. \
+      #|                No other host stands in for iOS
+      #|                """)
+      #|        }
+      #|        self.p12 = p12
+      #|        password = environment["APPLE_DEV_P12_PASSWORD"]!
+      #|        team = environment["APPLE_DEV_TEAM"]!
+      #|        self.profiles = profiles
+      #|        identity = try DevelopmentSigning.withKeychain(p12, password, in: scratch) { keychain in
+      #|            let found = try DevelopmentSigning.run(["security", "find-identity", "-v", "-p", "codesigning", keychain.path])
+      #|            guard let hash = found.split(separator: "\n").lazy.compactMap({ line in
+      #|                line.split(separator: " ").first { $0.count == 40 && $0.allSatisfy(\.isHexDigit) }
+      #|            }).first else {
+      #|                throw HostError.refused("APPLE_DEV_P12_B64 holds no valid code-signing identity: \(found)")
+      #|            }
+      #|            return String(hash)
+      #|        }
+      #|        self.device = try device()
+      #|    }
+      #|
+      #|    /// The profile that lets the identity run `bundleID` on the device, read
+      #|    /// once.
+      #|    public func profile(for bundleID: String) throws -> Profile {
+      #|        if let known = found[bundleID] { return known }
+      #|        let profile = try Profile.find(team: team, bundleID: bundleID, certificate: identity, device: device, in: profiles)
+      #|        found[bundleID] = profile
+      #|        return profile
+      #|    }
+      #|
+      #|    /// The entitlements the app `bundleID` is signed with: its identifier,
+      #|    /// its team, and whether a debugger may attach, as its profile allows.
+      #|    public func entitlements(_ bundleID: String) throws -> [String: Any] {
+      #|        ["application-identifier": "\(team).\(bundleID)", "com.apple.developer.team-identifier": team,
+      #|         "get-task-allow": try profile(for: bundleID).getTaskAllow]
+      #|    }
+      #|
+      #|    /// Signs `app`, whose identifier is `bundleID`: each of `libraries`
+      #|    /// inside it first, then the app with its entitlements and its profile
+      #|    /// embedded.
+      #|    public func sign(_ app: URL, bundleID: String, libraries: [URL], scratch: URL) throws {
+      #|        try FileManager.default.copyItem(at: try profile(for: bundleID).path, to: app.appendingPathComponent("embedded.mobileprovision"))
+      #|        let entitlements = scratch.appendingPathComponent("entitlements.plist")
+      #|        try PropertyListSerialization.data(fromPropertyList: try self.entitlements(bundleID), format: .xml, options: 0).write(to: entitlements)
+      #|        try DevelopmentSigning.withKeychain(p12, password, in: scratch) { keychain in
+      #|            let sign = ["codesign", "--force", "--timestamp=none", "--sign", identity, "--keychain", keychain.path]
+      #|            for library in libraries { _ = try DevelopmentSigning.run(sign + [library.path]) }
+      #|            _ = try DevelopmentSigning.run(sign + ["--entitlements", entitlements.path, "--generate-entitlement-der", app.path])
+      #|        }
+      #|    }
+      #|
+      #|    /// Runs `body` with the identity `p12` in a keychain of its own,
+      #|    /// deleted after.
+      #|    private static func withKeychain<T>(_ p12: Data, _ password: String, in scratch: URL, _ body: (URL) throws -> T) throws -> T {
+      #|        let directory = scratch.appendingPathComponent("signing-\(UUID().uuidString)")
+      #|        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      #|        let keychain = directory.appendingPathComponent("run.keychain-db")
+      #|        let file = directory.appendingPathComponent("identity.p12")
+      #|        let secret = (0..<24).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+      #|        defer {
+      #|            _ = try? Command.run(["security", "delete-keychain", keychain.path])
+      #|            try? FileManager.default.removeItem(at: directory)
+      #|        }
+      #|        try p12.write(to: file, options: .atomic)
+      #|        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+      #|        _ = try DevelopmentSigning.run(["security", "create-keychain", "-p", secret, keychain.path])
+      #|        _ = try DevelopmentSigning.run(["security", "set-keychain-settings", keychain.path])
+      #|        _ = try DevelopmentSigning.run(["security", "unlock-keychain", "-p", secret, keychain.path])
+      #|        _ = try DevelopmentSigning.run(["security", "import", file.path, "-k", keychain.path, "-f", "pkcs12", "-P", password, "-T", "/usr/bin/codesign"])
+      #|        try? FileManager.default.removeItem(at: file)
+      #|        _ = try DevelopmentSigning.run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", secret, keychain.path])
+      #|        return try body(keychain)
+      #|    }
+      #|
+      #|    private static func run(_ arguments: [String]) throws -> String {
+      #|        let ran = try Command.run(arguments)
+      #|        guard ran.status == 0 else {
+      #|            // A password is never repeated in an error.
+      #|            let shown = arguments.enumerated().map { $0.offset > 0 && ["-p", "-P", "-k"].contains(arguments[$0.offset - 1]) ? "…" : $0.element }
+      #|            throw HostError.refused("`\(shown.prefix(3).joined(separator: " "))` failed: \(ran.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+      #|        }
+      #|        return ran.output
+      #|    }
+      #|
+      #|    /// This Mac's provisioning UDID: what a development profile lists to
+      #|    /// let an iOS app run on it.
+      #|    public static func provisioningUDID() throws -> String {
+      #|        let read = try Command.run(["system_profiler", "SPHardwareDataType", "-json"])
+      #|        guard let json = try JSONSerialization.jsonObject(with: Data(read.output.utf8)) as? [String: Any],
+      #|              let hardware = (json["SPHardwareDataType"] as? [[String: Any]])?.first,
+      #|              let udid = hardware["provisioning_UDID"] as? String
+      #|        else { throw HostError.refused("this Mac reports no provisioning UDID: an iOS app runs only on a Mac with Apple silicon") }
+      #|        return udid
+      #|    }
+      #|}
+      #|
+      #|/// A development provisioning profile, as much of it as decides whether it
+      #|/// lets an identity run an app on a device.
+      #|public struct Profile: Equatable {
+      #|    public var path: URL
+      #|    public var name: String
+      #|    public var team: String
+      #|    /// `TEAM.bundle.id`, or a wildcard `TEAM.*`.
+      #|    public var applicationIdentifier: String
+      #|    public var expires: Date
+      #|    public var platforms: [String]
+      #|    public var devices: [String]
+      #|    public var allDevices: Bool
+      #|    /// The SHA-1 of each certificate it admits.
+      #|    public var certificates: [String]
+      #|    public var getTaskAllow: Bool
+      #|
+      #|    /// The profile read from `plist`, a profile's decoded content.
+      #|    public init(_ plist: [String: Any], path: URL) {
+      #|        self.path = path
+      #|        name = plist["Name"] as? String ?? path.lastPathComponent
+      #|        team = (plist["TeamIdentifier"] as? [String])?.first ?? ""
+      #|        let entitlements = plist["Entitlements"] as? [String: Any] ?? [:]
+      #|        applicationIdentifier = entitlements["application-identifier"] as? String ?? ""
+      #|        getTaskAllow = entitlements["get-task-allow"] as? Bool ?? false
+      #|        expires = plist["ExpirationDate"] as? Date ?? .distantPast
+      #|        platforms = plist["Platform"] as? [String] ?? []
+      #|        devices = plist["ProvisionedDevices"] as? [String] ?? []
+      #|        allDevices = plist["ProvisionsAllDevices"] as? Bool ?? false
+      #|        certificates = (plist["DeveloperCertificates"] as? [Data] ?? []).map { der in
+      #|            Insecure.SHA1.hash(data: der).map { String(format: "%02X", $0) }.joined()
+      #|        }
+      #|    }
+      #|
+      #|    /// Why this profile does not let `certificate` of `team` run `bundleID`
+      #|    /// on `device` at `now`; nil when it does.
+      #|    public func refusal(team: String, bundleID: String, certificate: String, device: String, now: Date = Date()) -> String? {
+      #|        if self.team != team { return "of team \(self.team)" }
+      #|        if !platforms.contains("iOS") { return "not for iOS" }
+      #|        if expires <= now { return "expired" }
+      #|        let prefix = applicationIdentifier.hasSuffix("*") ? String(applicationIdentifier.dropLast()) : nil
+      #|        guard applicationIdentifier == "\(team).\(bundleID)" || prefix.map({ "\(team).\(bundleID)".hasPrefix($0) }) == true else {
+      #|            return "for \(applicationIdentifier)"
+      #|        }
+      #|        if !allDevices, !devices.contains(device) { return "without this Mac" }
+      #|        if !certificates.contains(certificate.uppercased()) { return "without the certificate" }
+      #|        return nil
+      #|    }
+      #|
+      #|    /// The profile in `directories` that lets `certificate` run `bundleID`
+      #|    /// on `device`: one for that identifier before a wildcard, then the one
+      #|    /// that expires last. Refused, naming why each profile is not it and
+      #|    /// the fix, when there is none.
+      #|    static func find(team: String, bundleID: String, certificate: String, device: String, in directories: [URL]) throws -> Profile {
+      #|        let files = directories.flatMap { directory in
+      #|            ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+      #|                .filter { $0.pathExtension == "mobileprovision" }
+      #|        }
+      #|        var refused: [String] = []
+      #|        var fitting: [Profile] = []
+      #|        for file in files.sorted(by: { $0.path < $1.path }) {
+      #|            guard let decoded = try? Command.run(["security", "cms", "-D", "-i", file.path]), decoded.status == 0,
+      #|                  let plist = try? PropertyListSerialization.propertyList(from: Data(decoded.output.utf8), format: nil) as? [String: Any]
+      #|            else { continue }
+      #|            let profile = Profile(plist, path: file)
+      #|            if let why = profile.refusal(team: team, bundleID: bundleID, certificate: certificate, device: device) {
+      #|                refused.append("\(profile.name): \(why)")
+      #|            } else {
+      #|                fitting.append(profile)
+      #|            }
+      #|        }
+      #|        guard let best = fitting.max(by: { ($0.applicationIdentifier.hasSuffix("*") ? 0 : 1, $0.expires) < ($1.applicationIdentifier.hasSuffix("*") ? 0 : 1, $1.expires) }) else {
+      #|            throw HostError.refused("""
+      #|                no development profile lets team \(team)'s certificate \(certificate) run \(bundleID) on this Mac (provisioning UDID \(device)) \
+      #|                in \(directories.map(\.path).joined(separator: " or ")): \(refused.isEmpty ? "there are none" : refused.joined(separator: "; ")). \
+      #|                Register this Mac and make one for \(bundleID) or \(team).* with the App Store Connect key (apple-dev-signing's sign-for-development), then run again
+      #|                """)
+      #|        }
+      #|        return best
+      #|    }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/UIKitCanvas.swift",
+    (
+      #|#if os(iOS)
+      #|import SwiftUI
+      #|import TideScene
+      #|import UIKit
+      #|
+      #|/// What draws a session in the iOS host's app: a UIKit window of its own in
+      #|/// the app's window scene, the production view in a `UIHostingController`
+      #|/// under a container that sets the variant's traits. Its accessibility
+      #|/// elements are read in process; its fields are edited through UIKit's own
+      #|/// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
+      #|/// (docs/adr/0017-ios-host.md).
+      #|@MainActor
+      #|final class Canvas {
+      #|    /// The scene every session's window is placed in: the app's, set as it
+      #|    /// connects (the `tide-ios-host` app's scene delegate), accessibility
+      #|    /// turned on as it is.
+      #|    static var scene: UIWindowScene? {
+      #|        didSet {
+      #|            enableAccessibility()
+      #|            // A frame is of the state reached, never of a transition: a
+      #|            // navigation push lands at once.
+      #|            UIView.setAnimationsEnabled(false)
+      #|        }
+      #|    }
+      #|
+      #|    /// Turns on the app's accessibility, as an assistive client running
+      #|    /// would: SwiftUI makes a view's accessibility elements only then, and
+      #|    /// nothing outside the app reads them. In process only.
+      #|    private static func enableAccessibility() {
+      #|        let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW) ?? UnsafeMutableRawPointer(bitPattern: -2)
+      #|        guard let found = dlsym(library, "_AXSApplicationAccessibilitySetEnabled") else { return }
+      #|        unsafeBitCast(found, to: (@convention(c) (Int32) -> Void).self)(1)
+      #|    }
+      #|
+      #|    let window: UIWindow
+      #|    private let container = UIViewController()
+      #|    private var controller: UIViewController?
+      #|
+      #|    /// `whole` is the macOS host's: an iOS window has no bars of its own.
+      #|    init(_ variant: Variant, whole: Bool) {
+      #|        window = Canvas.scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: .zero)
+      #|        window.rootViewController = container
+      #|        show(variant)
+      #|        window.isHidden = false
+      #|    }
+      #|
+      #|    /// What a capture of `variant` in the iOS host's app does not show as
+      #|    /// the device would.
+      #|    static func approximations(of variant: Variant) -> [String] {
+      #|        let device = UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
+      #|        var found = [
+      #|            "iOS's UIKit and SwiftUI on a Mac with Apple silicon (an iOS app on the Mac, \(device) idiom), not on \(variant.platform) hardware",
+      #|            "the window is the variant's size in points; the scene's own screen is the Mac's, at scale \(Int(Canvas.scene?.screen.scale ?? 0))",
+      #|            "no safe areas, status bar, home indicator or Dynamic Island: the window's safe area is the Mac's",
+      #|            "no software keyboard: text is typed through UIKit's text input",
+      #|            "no touch, haptics or device sensors",
+      #|        ]
+      #|        if variant.dynamicTypeSize != .large, !Canvas.textScales {
+      #|            found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
+      #|        }
+      #|        if variant.platform == "iPhone", UIDevice.current.userInterfaceIdiom != .phone {
+      #|            found.append("the iPhone idiom and compact width are trait overrides on the session's window; the process's device idiom is iPad")
+      #|        }
+      #|        return found
+      #|    }
+      #|
+      #|    /// Whether this runtime draws text larger at a larger text size: an
+      #|    /// iOS app on the Mac draws every size as Large. Measured, never
+      #|    /// assumed: the body style's size at Large and at xxxLarge.
+      #|    static let textScales: Bool = {
+      #|        func body(_ size: UIContentSizeCategory) -> CGFloat {
+      #|            UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: UITraitCollection(preferredContentSizeCategory: size))
+      #|        }
+      #|        return body(.extraExtraExtraLarge) > body(.large)
+      #|    }()
+      #|
+      #|    /// Sizes the window as `variant` and sets the traits it stands for:
+      #|    /// size classes, idiom, appearance and text size.
+      #|    func show(_ variant: Variant) {
+      #|        window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
+      #|        let phone = variant.platform == "iPhone"
+      #|        container.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
+      #|        container.traitOverrides.verticalSizeClass = .regular
+      #|        container.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
+      #|        container.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
+      #|        container.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
+      #|        window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
+      #|    }
+      #|
+      #|    /// Draws `request` until the frame is laid out.
+      #|    func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
+      #|        if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
+      #|        let drawn = try module.render(request, into: fresh ? nil : controller)
+      #|        let new = drawn !== controller
+      #|        if new {
+      #|            detach()
+      #|            container.addChild(drawn)
+      #|            drawn.view.frame = container.view.bounds
+      #|            drawn.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      #|            container.view.addSubview(drawn.view)
+      #|            drawn.didMove(toParent: container)
+      #|            controller = drawn
+      #|        }
+      #|        if request.presentation.focus != nil, !window.isKeyWindow { window.makeKey() }
+      #|        // A turn of the run loop lets SwiftUI apply the change and run its
+      #|        // onAppear and onChange (focus, scroll); then the frame is laid out.
+      #|        for _ in 0..<(new ? 2 : 1) {
+      #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+      #|            window.layoutIfNeeded()
+      #|        }
+      #|        settle()
+      #|    }
+      #|
+      #|    /// Turns the run loop while a view controller transition, such as a
+      #|    /// navigation push, is under way, for at most a second: a frame is of
+      #|    /// the state reached, never of the way to it. A scroll indicator's fade
+      #|    /// is no transition.
+      #|    private func settle() {
+      #|        func transitioning(_ controller: UIViewController) -> Bool {
+      #|            controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
+      #|                || controller.presentedViewController.map(transitioning) == true
+      #|        }
+      #|        let deadline = Date().addingTimeInterval(1)
+      #|        while transitioning(container), Date() < deadline {
+      #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
+      #|        }
+      #|        window.layoutIfNeeded()
+      #|    }
+      #|
+      #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+      #|        let whole = window.bounds
+      #|        let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
+      #|        guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+      #|        let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
+      #|        format.scale = CGFloat(scale)
+      #|        format.opaque = opaque
+      #|        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+      #|            if opaque {
+      #|                UIColor.systemBackground.resolvedColor(with: container.traitCollection).setFill()
+      #|                context.fill(bounds)
+      #|            }
+      #|            window.drawHierarchy(in: whole, afterScreenUpdates: true)
+      #|        }
+      #|        guard let png = image.pngData() else { throw HostError.refused("the frame does not encode as PNG") }
+      #|        return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
+      #|    }
+      #|
+      #|    /// Takes the drawn controller out of the container.
+      #|    private func detach() {
+      #|        controller?.willMove(toParent: nil)
+      #|        controller?.view.removeFromSuperview()
+      #|        controller?.removeFromParent()
+      #|        controller = nil
+      #|    }
+      #|
+      #|    func close() {
+      #|        detach()
+      #|        window.isHidden = true
+      #|        window.rootViewController = nil
+      #|    }
+      #|
+      #|    /// The scene's size in points.
+      #|    var size: CGSize { window.bounds.size }
+      #|
+      #|    /// Whether the drawn view takes the dark appearance.
+      #|    var dark: Bool { (controller ?? container).traitCollection.userInterfaceStyle == .dark }
+      #|
+      #|    /// What the window's accessibility elements carrying an identifier
+      #|    /// read, in reading order.
+      #|    func readings() -> [Reading] {
+      #|        let fields = textInputs()
+      #|        return Canvas.identified(under: window).map { id, element in
+      #|            let frame = self.frame(of: element)
+      #|            let traits = element.accessibilityTraits
+      #|            let input = textInput(of: element, among: fields)
+      #|            let text = (input as? UITextField)?.text ?? (input as? UITextView)?.text
+      #|            let shown = element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }
+      #|            return Reading(
+      #|                id: id, element: element, button: traits.contains(.button), field: input != nil,
+      #|                secure: (input as? UITextField)?.isSecureTextEntry ?? false,
+      #|                disabled: traits.contains(.notEnabled), selected: traits.contains(.selected),
+      #|                label: element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 },
+      #|                shown: input != nil ? text ?? shown : shown, frame: frame
+      #|            )
+      #|        }
+      #|    }
+      #|
+      #|    /// Presses `element` as an assistive client would: the view's own
+      #|    /// action runs. False when it took no activation.
+      #|    func press(_ element: NSObject) -> Bool {
+      #|        if element.accessibilityActivate() { return true }
+      #|        guard let control = element as? UIControl else { return false }
+      #|        control.sendActions(for: .touchUpInside)
+      #|        return true
+      #|    }
+      #|
+      #|    /// The UIKit text input drawn at `element`, made first responder.
+      #|    func editor(for element: NSObject) -> FieldEditor? {
+      #|        guard let input = textInput(of: element, among: textInputs()) else { return nil }
+      #|        if !window.isKeyWindow { window.makeKey() }
+      #|        _ = input.becomeFirstResponder()
+      #|        return FieldEditor(input)
+      #|    }
+      #|
+      #|    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`;
+      #|    /// false when none is there.
+      #|    func scroll(x: Double, y: Double, dx: Double, dy: Double) -> Bool {
+      #|        var view = window.hitTest(CGPoint(x: x, y: y), with: nil)
+      #|        while let found = view, !(found is UIScrollView) { view = found.superview }
+      #|        guard let scroll = view as? UIScrollView else { return false }
+      #|        let inset = scroll.adjustedContentInset
+      #|        let most = CGPoint(x: max(-inset.left, scroll.contentSize.width - scroll.bounds.width + inset.right),
+      #|                           y: max(-inset.top, scroll.contentSize.height - scroll.bounds.height + inset.bottom))
+      #|        let to = CGPoint(x: min(max(scroll.contentOffset.x + dx, -inset.left), most.x),
+      #|                         y: min(max(scroll.contentOffset.y + dy, -inset.top), most.y))
+      #|        scroll.setContentOffset(to, animated: false)
+      #|        return true
+      #|    }
+      #|
+      #|    /// The text input `element` is, or the one drawn where it is.
+      #|    private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
+      #|        (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
+      #|    }
+      #|
+      #|    /// `element`'s frame in the window's points.
+      #|    private func frame(of element: NSObject) -> CGRect? {
+      #|        if let view = element as? UIView, view.window === window { return view.convert(view.bounds, to: window) }
+      #|        let frame = element.accessibilityFrame
+      #|        guard !frame.isNull, !frame.isEmpty || frame.origin != .zero else { return nil }
+      #|        return window.convert(frame, from: window.screen.coordinateSpace)
+      #|    }
+      #|
+      #|    /// Every text field and text view of the window, with its frame.
+      #|    private func textInputs() -> [(input: UIView, frame: CGRect)] {
+      #|        func walk(_ view: UIView) -> [UIView] {
+      #|            (Canvas.textInput(view).map { [$0] } ?? []) + view.subviews.flatMap(walk)
+      #|        }
+      #|        return walk(window).map { ($0, $0.convert($0.bounds, to: window)) }
+      #|    }
+      #|
+      #|    private func input(in inputs: [(input: UIView, frame: CGRect)], at frame: CGRect) -> UIView? {
+      #|        inputs.first { _, shown in
+      #|            frame.contains(CGPoint(x: shown.midX, y: shown.midY)) || shown.contains(CGPoint(x: frame.midX, y: frame.midY))
+      #|        }?.input
+      #|    }
+      #|
+      #|    private static func textInput(_ view: UIView) -> UIView? {
+      #|        if let field = view as? UITextField, field.isEnabled { return field }
+      #|        if let text = view as? UITextView, text.isEditable { return text }
+      #|        return nil
+      #|    }
+      #|
+      #|    /// Every element under `root` carrying an accessibility identifier, in
+      #|    /// reading order: views, and the elements SwiftUI makes for them.
+      #|    static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
+      #|        var found: [(String, NSObject)] = []
+      #|        var visited = Set<ObjectIdentifier>()
+      #|        func walk(_ element: NSObject) {
+      #|            guard visited.insert(ObjectIdentifier(element)).inserted else { return }
+      #|            if let id = identifier(element) { found.append((id, element)) }
+      #|            for child in children(element) { walk(child) }
+      #|        }
+      #|        walk(root)
+      #|        return found
+      #|    }
+      #|
+      #|    /// The element's accessibility identifier, read by selector: SwiftUI's
+      #|    /// elements answer it without declaring `UIAccessibilityIdentification`.
+      #|    private static func identifier(_ element: NSObject) -> String? {
+      #|        guard element.responds(to: NSSelectorFromString("accessibilityIdentifier")),
+      #|              let id = element.value(forKey: "accessibilityIdentifier") as? String, !id.isEmpty
+      #|        else { return nil }
+      #|        return id
+      #|    }
+      #|
+      #|    private static func children(_ element: NSObject) -> [NSObject] {
+      #|        var children: [NSObject] = []
+      #|        if let listed = element.accessibilityElements {
+      #|            children = listed.compactMap { $0 as? NSObject }
+      #|        } else {
+      #|            let count = element.accessibilityElementCount()
+      #|            if count != NSNotFound, count > 0 {
+      #|                children = (0..<count).compactMap { element.accessibilityElement(at: $0) as? NSObject }
+      #|            }
+      #|        }
+      #|        if let view = element as? UIView {
+      #|            let listed = Set(children.map(ObjectIdentifier.init))
+      #|            children += view.subviews.filter { !listed.contains(ObjectIdentifier($0)) && !$0.isHidden }
+      #|        }
+      #|        return children
+      #|    }
+      #|}
+      #|
+      #|extension SceneHost {
+      #|    /// Whether this runtime draws text larger at a larger text size.
+      #|    public static var textScales: Bool { Canvas.textScales }
+      #|
+      #|    /// The window scene the iOS host's app draws every session in: set as
+      #|    /// the app's scene connects, before the first session opens.
+      #|    public static var windowScene: UIWindowScene? {
+      #|        get { Canvas.scene }
+      #|        set { Canvas.scene = newValue }
+      #|    }
+      #|}
+      #|
+      #|/// A field's text as the user edits it: UIKit's text input of the field.
+      #|@MainActor
+      #|struct FieldEditor {
+      #|    let input: UIView
+      #|
+      #|    init(_ input: UIView) { self.input = input }
+      #|
+      #|    private var text: (UIView & UITextInput)? { input as? UIView & UITextInput }
+      #|
+      #|    /// Selects the whole text, or puts the caret after it.
+      #|    func select(all: Bool) {
+      #|        guard let text else { return }
+      #|        text.selectedTextRange = text.textRange(from: all ? text.beginningOfDocument : text.endOfDocument, to: text.endOfDocument)
+      #|    }
+      #|
+      #|    func insert(_ string: String) {
+      #|        guard let text else { return }
+      #|        if string.isEmpty, let range = text.selectedTextRange, !range.isEmpty {
+      #|            text.deleteBackward()
+      #|        } else if !string.isEmpty {
+      #|            text.insertText(string)
+      #|        }
+      #|    }
+      #|
+      #|    /// Return, as the keyboard sends it: a field submits, a text view takes
+      #|    /// a line.
+      #|    func newline() {
+      #|        if let field = input as? UITextField {
+      #|            if field.delegate?.textFieldShouldReturn?(field) ?? true { field.sendActions(for: .editingDidEndOnExit) }
+      #|        } else {
+      #|            text?.insertText("\n")
+      #|        }
+      #|    }
+      #|
+      #|    func backspace() { text?.deleteBackward() }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/Wire.swift",
+    (
+      #|import Foundation
+      #|import TideScene
+      #|
+      #|// What crosses between a client and a host, on every platform the host
+      #|// runs on: the commands, the replies and what they carry. The macOS host
+      #|// and the iOS host answer the same commands (docs/adr/0007-native-host.md).
+      #|
+      #|/// What a client asks the host: one JSON object per line on `tide-host
+      #|/// serve`'s stdin, `{"command": "open", "session": "a", "scenario": "…"}`.
+      #|public struct HostCommand: Codable, Equatable {
+      #|    public enum Name: String, Codable, CaseIterable {
+      #|        /// Opens `session` on `scenario` (its start), in `variant`.
+      #|        case open
+      #|        /// Switches `session` to `scenario`: another state, or another
+      #|        /// screen. `finished` takes its steps first.
+      #|        case scenario
+      #|        /// Sends `action`, a typed action as JSON, to `session`.
+      #|        case send
+      #|        /// Moves `session`'s clock on by `milliseconds`.
+      #|        case advance
+      #|        /// Focuses the field `target` (none: nothing).
+      #|        case focus
+      #|        /// Scrolls to the item `target` (none: the top).
+      #|        case scroll
+      #|        /// Shows `session` in `variant`.
+      #|        case variant
+      #|        /// Writes `session`'s frame to `path` as a PNG.
+      #|        case capture
+      #|        /// Answers `session` as it is.
+      #|        case inspect
+      #|        /// Rebuilds and reloads the library, carrying each session's run
+      #|        /// over where the new state reads it.
+      #|        case reload
+      #|        /// Closes `session` and its window.
+      #|        case close
+      #|        /// Answers the catalog: scenarios and variants.
+      #|        case catalog
+      #|        /// Answers `session`'s controls as its views draw them.
+      #|        case controls
+      #|        /// Presses the `index`th control carrying the semantic ID `target`:
+      #|        /// its view's own action runs. A field takes focus.
+      #|        case press
+      #|        /// Types `text` into the field `target` (`index`), after what it
+      #|        /// holds.
+      #|        case type
+      #|        /// Empties the field `target` (`index`).
+      #|        case clear
+      #|        /// Scrolls what is under the scene point `x, y` by `dx, dy`.
+      #|        case wheel
+      #|        /// Answers `session`'s frame as a PNG, in the reply, with the
+      #|        /// session it shows: of the control `target` (`index`), when given.
+      #|        case shot
+      #|    }
+      #|
+      #|    /// Echoed in the reply, so a client tells it from the lines the host
+      #|    /// writes unasked (a reload on a saved source).
+      #|    public var id: Int?
+      #|    public var command: Name
+      #|    public var session: String?
+      #|    public var scenario: String?
+      #|    public var finished: Bool?
+      #|    public var variant: String?
+      #|    public var action: JSONValue?
+      #|    public var milliseconds: Int?
+      #|    public var target: String?
+      #|    public var path: String?
+      #|    public var index: Int?
+      #|    public var text: String?
+      #|    public var x: Double?
+      #|    public var y: Double?
+      #|    public var dx: Double?
+      #|    public var dy: Double?
+      #|    /// With `open`, from the iOS host to its app only: the run a previous
+      #|    /// build left, to carry over (`SceneHost.restore`).
+      #|    public var restore: JSONValue?
+      #|
+      #|    public init(
+      #|        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
+      #|        variant: String? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
+      #|        target: String? = nil, path: String? = nil, index: Int? = nil, text: String? = nil
+      #|    ) {
+      #|        self.command = command
+      #|        self.session = session
+      #|        self.scenario = scenario
+      #|        self.finished = finished
+      #|        self.variant = variant
+      #|        self.action = action
+      #|        self.milliseconds = milliseconds
+      #|        self.target = target
+      #|        self.path = path
+      #|        self.index = index
+      #|        self.text = text
+      #|    }
+      #|}
+      #|
+      #|/// The host's answer to one command, and how long it took to the frame.
+      #|public struct HostReply: Codable, Equatable {
+      #|    /// The command's `id`.
+      #|    public var id: Int?
+      #|    public var error: String?
+      #|    /// Why an input was refused, when it was.
+      #|    public var refusal: InputRefusal?
+      #|    public var session: SessionSummary?
+      #|    public var capture: Capture?
+      #|    public var reload: ReloadReport?
+      #|    public var catalog: Catalog?
+      #|    /// Every prototype the host shows: the one it loaded, then those linked
+      #|    /// in (the Moonlight conformance scene).
+      #|    public var catalogs: [Catalog]?
+      #|    /// `catalog`'s answer: the digest of the sources the loaded library was
+      #|    /// built from, as a reload reports it.
+      #|    public var revision: String?
+      #|    /// The session's controls after the command.
+      #|    public var controls: [Control]?
+      #|    /// The semantic IDs whose label, value or traits the input changed, or
+      #|    /// that it showed or hid: its observable outcome.
+      #|    public var changed: [String]?
+      #|    /// The actions the views sent and the run took, encoded from the
+      #|    /// prototype's typed actions.
+      #|    public var actions: [JSONValue]?
+      #|    /// `catalog`'s answer: the loaded prototype's variants this host does
+      #|    /// not draw, each with why. The catalogs answered leave them out.
+      #|    public var uncovered: [Uncovered]?
+      #|    /// `shot`'s PNG, base64.
+      #|    public var png: String?
+      #|    /// Milliseconds from reading the command to the frame drawn or the file
+      #|    /// written.
+      #|    public var ms: Double = 0
+      #|
+      #|    public init(error: String? = nil, session: SessionSummary? = nil, capture: Capture? = nil, reload: ReloadReport? = nil, catalog: Catalog? = nil) {
+      #|        self.error = error
+      #|        self.session = session
+      #|        self.capture = capture
+      #|        self.reload = reload
+      #|        self.catalog = catalog
+      #|    }
+      #|}
+      #|
+      #|/// A variant a host does not draw, and why: coverage another host owes.
+      #|public struct Uncovered: Codable, Equatable {
+      #|    public var variant: String
+      #|    public var platform: String
+      #|    public var reason: String
+      #|}
+      #|
+      #|/// What a reload did: the build, the load, and each session kept or reset.
+      #|public struct ReloadReport: Codable, Equatable {
+      #|    public var revision: String
+      #|    public var buildSeconds: Double
+      #|    public var loadMs: Double
+      #|    public var sessions: [Outcome]
+      #|    public var error: String?
+      #|
+      #|    public init(revision: String, buildSeconds: Double, loadMs: Double, sessions: [Outcome], error: String? = nil) {
+      #|        self.revision = revision
+      #|        self.buildSeconds = buildSeconds
+      #|        self.loadMs = loadMs
+      #|        self.sessions = sessions
+      #|        self.error = error
+      #|    }
+      #|
+      #|    public struct Outcome: Codable, Equatable {
+      #|        public var session: String
+      #|        /// True when the run carried over as it was.
+      #|        public var kept: Bool
+      #|        /// Why the run was reset to its scenario's start, when it was.
+      #|        public var reset: String?
+      #|
+      #|        public init(session: String, kept: Bool, reset: String? = nil) {
+      #|            self.session = session
+      #|            self.kept = kept
+      #|            self.reset = reset
+      #|        }
       #|    }
       #|}
       #|
@@ -2048,22 +3226,149 @@ let template_files : Array[(String, String)] = [
       #|    public var semantics: [SemanticItem]
       #|    /// What the frame does not show as the platform would.
       #|    public var approximations: [String]
-      #|
-      #|    /// What every capture of the macOS host leaves out, of the Mac it draws.
-      #|    public static let hostApproximations = [
-      #|        "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
-      #|        "the window's title is resolved by AppKit in the host's language, not the variant's locale",
-      #|        "a focused field draws its caret but no focus ring",
-      #|    ]
       #|}
       #|
-      #|/// An offscreen window that draws as the active one: it is never shown,
-      #|/// never takes the user's focus, and its controls look as in a focused app.
-      #|final class HostWindow: NSWindow {
-      #|    override var isKeyWindow: Bool { true }
-      #|    override var isMainWindow: Bool { true }
-      #|    override var canBecomeKey: Bool { true }
+      #|/// One control of a session's frame, as its production views draw it: read
+      #|/// from the accessibility elements SwiftUI makes for the session's own
+      #|/// window, never from the desktop. A control is any element carrying a
+      #|/// semantic ID (`View.semantic(_:)`).
+      #|public struct Control: Codable, Equatable {
+      #|    /// Its semantic ID: what a test, a replay or a reviewer names.
+      #|    public var id: String
+      #|    /// What the prototype declares it is (`SemanticItem.role`), or else what
+      #|    /// its element is: `button`, `textbox`, `text`, `row`.
+      #|    public var role: String
+      #|    /// What it reads as, in the session's variant: translated.
+      #|    public var label: String
+      #|    /// What a field holds, or a labelled element shows. Never a secure
+      #|    /// field's.
+      #|    public var value: String?
+      #|    /// Of `button`, `textField`, `secure`, `disabled`, `selected`, `focused`,
+      #|    /// `row`, `offscreen`.
+      #|    public var traits: [String]
+      #|    /// Where it is in the scene, in points from its top left. A control
+      #|    /// scrolled out of view, or not yet drawn, is `offscreen` and has none.
+      #|    public var rect: Rect
       #|}
+      #|
+      #|/// A rectangle in scene points.
+      #|public struct Rect: Codable, Equatable {
+      #|    public var x: Int
+      #|    public var y: Int
+      #|    public var width: Int
+      #|    public var height: Int
+      #|
+      #|    public static let none = Rect(x: 0, y: 0, width: 0, height: 0)
+      #|}
+      #|
+      #|/// Why an input was refused, for a client to map onto its own errors.
+      #|public enum InputRefusal: String, Codable {
+      #|    /// No control carries the semantic ID (or not that many do).
+      #|    case missingTarget = "missing-target"
+      #|    /// The control is disabled, or does not take that input.
+      #|    case notInteractable = "not-interactable"
+      #|}
+      #|
+      #|/// An input refused, with what the client is told.
+      #|struct InputError: Error, CustomStringConvertible {
+      #|    var refusal: InputRefusal
+      #|    var description: String
+      #|}
+      #|
+      #|/// The keys of WebDriver's key table that edit a field; any other
+      #|/// character is typed as it is.
+      #|enum EditKey {
+      #|    static let enter: Character = "\u{E007}"
+      #|    static let returnKey: Character = "\u{E006}"
+      #|    static let backspace: Character = "\u{E003}"
+      #|}
+      #|
+      #|/// Why the host could not do what it was asked.
+      #|public enum HostError: Error, CustomStringConvertible {
+      #|    case load(String)
+      #|    case build(String)
+      #|    case refused(String)
+      #|
+      #|    public var description: String {
+      #|        switch self {
+      #|        case .load(let why), .build(let why), .refused(let why): return why
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// The monotonic clock every measurement reads (ADR 0002).
+      #|public enum Monotonic {
+      #|    public static func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
+      #|
+      #|    /// Milliseconds since `start`.
+      #|    public static func since(_ start: UInt64) -> Double {
+      #|        Double(now() - start) / 1_000_000
+      #|    }
+      #|}
+      #|
+      #|/// The stdio interface of a host (`tide-host serve`, the iOS host's app):
+      #|/// one command a line on stdin, one reply a line on stdout.
+      #|public enum CommandLoop {
+      #|    /// Reads stdin on a thread of its own and answers each line on the main
+      #|    /// actor; exits at the end of input. A line that is no command is
+      #|    /// answered with the commands there are.
+      #|    public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+      #|        Thread.detachNewThread {
+      #|            while let line = readLine() {
+      #|                DispatchQueue.main.sync {
+      #|                    MainActor.assumeIsolated {
+      #|                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
+      #|                            let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
+      #|                            return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
+      #|                        }
+      #|                        emit(answer(command))
+      #|                    }
+      #|                }
+      #|            }
+      #|            exit(0)
+      #|        }
+      #|    }
+      #|
+      #|    /// Writes `value` as one line of JSON on stdout.
+      #|    public static func emit<T: Encodable>(_ value: T) {
+      #|        let encoder = JSONEncoder()
+      #|        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+      #|        let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+      #|        FileHandle.standardOutput.write(data)
+      #|    }
+      #|}
+      #|
+      #|/// The runtime a host's sessions are drawn by, as the iOS host's app reads
+      #|/// it on launch: the first line it writes.
+      #|public struct HostRuntime: Codable, Equatable {
+      #|    /// The app's process, which only its controller ends.
+      #|    public var pid: Int32
+      #|    /// `iOS 27.2`: the system the app's UIKit is.
+      #|    public var system: String
+      #|    /// True for an iOS app on a Mac with Apple silicon.
+      #|    public var iOSAppOnMac: Bool
+      #|    /// The device's idiom: `pad`, `phone` or `mac`.
+      #|    public var idiom: String
+      #|    /// The scene's screen: its scale and size in points.
+      #|    public var screenScale: Double
+      #|    public var screenWidth: Double
+      #|    public var screenHeight: Double
+      #|    /// Whether text is drawn larger at a larger text size (Dynamic Type),
+      #|    /// as measured at launch: false for an iOS app on the Mac.
+      #|    public var textScales: Bool
+      #|
+      #|    public init(pid: Int32, system: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
+      #|        self.pid = pid
+      #|        self.system = system
+      #|        self.iOSAppOnMac = iOSAppOnMac
+      #|        self.idiom = idiom
+      #|        self.screenScale = screenScale
+      #|        self.screenWidth = screenWidth
+      #|        self.screenHeight = screenHeight
+      #|        self.textScales = textScales
+      #|    }
+      #|}
+      #|
       #|
     ),
   ),
@@ -2184,13 +3489,16 @@ let template_files : Array[(String, String)] = [
       #|import Foundation
       #|import SwiftUI
       #|
-      #|#if canImport(AppKit)
+      #|#if os(macOS)
       #|import AppKit
+      #|#elseif canImport(UIKit)
+      #|import UIKit
       #|#endif
       #|
       #|/// The boundary between the host and a prototype built as a dynamic
       #|/// library (docs/adr/0007-native-host.md): four C functions, JSON across
-      #|/// them, and the rendered `NSView`. Nothing typed crosses it, so a host
+      #|/// them, and what draws: an `NSView` on the macOS host, a
+      #|/// `UIViewController` on the iOS host. Nothing typed crosses it, so a host
       #|/// keeps running while the library is rebuilt and loaded again.
       #|///
       #|/// A prototype's library exports them in four lines:
@@ -2356,16 +3664,17 @@ let template_files : Array[(String, String)] = [
       #|        return strdup(String(decoding: data, as: UTF8.self))!
       #|    }
       #|
-      #|    #if canImport(AppKit)
       #|    /// Draws `request`'s run into `view`, when it is one this function made,
-      #|    /// or into a new view; either way answers it retained, for the caller to
-      #|    /// release. Nil when the request does not read.
+      #|    /// or into a new one; either way answers it retained, for the caller to
+      #|    /// release. Nil when the request does not read. `view` is an `NSView`
+      #|    /// on macOS, a `UIViewController` on iOS, whose view the host sizes and
+      #|    /// places.
       #|    @MainActor
       #|    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
       #|        guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
       #|              let run = try? request.run.decode(Run<P>.self),
-      #|              // This library draws on macOS: never another platform's variant.
-      #|              request.variant.refusal(on: .macOS) == nil
+      #|              // This library draws on its own platform: never another's variant.
+      #|              request.variant.refusal(on: .here) == nil
       #|        else { return nil }
       #|        let root = AnyView(
       #|            P.view(run.state) { action in
@@ -2374,6 +3683,7 @@ let template_files : Array[(String, String)] = [
       #|                .environment(\.presentation, request.presentation)
       #|                .variant(request.variant)
       #|        )
+      #|        #if os(macOS)
       #|        let size = NSRect(x: 0, y: 0, width: request.variant.width, height: request.variant.height)
       #|        if let view, let hosting = Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue() as? NSHostingView<AnyView> {
       #|            // In a window, the window sizes it.
@@ -2384,8 +3694,14 @@ let template_files : Array[(String, String)] = [
       #|        let hosting = NSHostingView(rootView: root)
       #|        hosting.frame = size
       #|        return Unmanaged.passRetained(hosting as NSView).toOpaque()
+      #|        #else
+      #|        if let view, let hosting = Unmanaged<UIViewController>.fromOpaque(view).takeUnretainedValue() as? UIHostingController<AnyView> {
+      #|            hosting.rootView = root
+      #|            return Unmanaged.passRetained(hosting as UIViewController).toOpaque()
+      #|        }
+      #|        return Unmanaged.passRetained(UIHostingController(rootView: root) as UIViewController).toOpaque()
+      #|        #endif
       #|    }
-      #|    #endif
       #|}
       #|
     ),
@@ -2725,6 +4041,14 @@ let template_files : Array[(String, String)] = [
       #|public enum HostPlatform: String, Codable, Sendable {
       #|    case iOS
       #|    case macOS
+      #|
+      #|    /// The host this code is built into: the macOS host on macOS, the iOS
+      #|    /// host's app on iOS.
+      #|    #if os(macOS)
+      #|    public static let here = HostPlatform.macOS
+      #|    #else
+      #|    public static let here = HostPlatform.iOS
+      #|    #endif
       #|}
       #|
       #|/// A rendering environment (GLOSSARY.md): platform, size, appearance, text
@@ -2788,7 +4112,7 @@ let template_files : Array[(String, String)] = [
       #|            return "variant \(id) names the platform `\(platform)`, none of \(Variant.devices.keys.sorted().joined(separator: ", ")): its platform alone picks the host that renders it"
       #|        }
       #|        guard mine == host else {
-      #|            let elsewhere = mine == .iOS ? "where an iOS host is available; none is in this tide-xcode yet" : "on the macOS host"
+      #|            let elsewhere = mine == .iOS ? "on the iOS host (`tide-host serve --platform iOS`)" : "on the macOS host"
       #|            return "variant \(id) is \(Variant.a(platform)) screen, and only \(Variant.a(mine.rawValue)) host renders \(mine.rawValue): the \(host.rawValue) host renders \(host.rawValue) alone. Select \(Variant.a(host == .macOS ? "Mac" : "iPhone or iPad")) variant here, or run this one \(elsewhere)"
       #|        }
       #|        if mine == .macOS, textSize != "large" {
@@ -2799,7 +4123,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    private static func a(_ word: String) -> String { (word.first == "i" ? "an " : "a ") + word }
       #|
-      #|    var dynamicTypeSize: DynamicTypeSize {
+      #|    public var dynamicTypeSize: DynamicTypeSize {
       #|        DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
       #|    }
       #|}
@@ -6625,6 +7949,7 @@ let template_files : Array[(String, String)] = [
       #|let usage = """
       #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
       #|           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+      #|           [--platform <macOS|iOS>]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
@@ -6652,6 +7977,13 @@ let template_files : Array[(String, String)] = [
       #|    The package defaults to the reference prototype, Examples/Tasks, and
       #|    its product to TasksScenes. --define builds the library with that
       #|    compilation condition, --scratch-path into that directory.
+      #|
+      #|    --platform iOS serves and measures on the iOS host: the library and the
+      #|    iOS host's app built for iOS, signed for development with the
+      #|    credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
+      #|    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
+      #|    on this Mac with Apple silicon. Without them it stops with the fix; the
+      #|    macOS host never stands in for iOS.
       #|    """
       #|
       #|struct Options {
@@ -6664,6 +7996,7 @@ let template_files : Array[(String, String)] = [
       #|    var samples = 20
       #|    var plan: URL?
       #|    var arguments: [String] = []
+      #|    var platform = HostPlatform.macOS
       #|
       #|    init(_ arguments: [String]) throws {
       #|        var rest = arguments[...]
@@ -6678,6 +8011,9 @@ let template_files : Array[(String, String)] = [
       #|            case "--plan": plan = URL(fileURLWithPath: value)
       #|            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
       #|            case "--scratch-path": self.arguments += ["--scratch-path", value]
+      #|            case "--platform":
+      #|                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
+      #|                platform = found
       #|            case "--samples":
       #|                guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
       #|                samples = n
@@ -6720,23 +8056,16 @@ let template_files : Array[(String, String)] = [
       #|    do {
       #|        switch options.command {
       #|        case "serve":
-      #|            let host = try loaded()
-      #|            host.watch { report in emit(HostReply(reload: report), pretty: false) }
-      #|            emit(HostReply(catalog: host.module.catalog), pretty: false)
-      #|            Thread.detachNewThread {
-      #|                while let line = readLine() {
-      #|                    DispatchQueue.main.sync {
-      #|                        MainActor.assumeIsolated {
-      #|                            guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
-      #|                                let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
-      #|                                return emit(HostReply(error: "not a command: \(line); commands are \(names)"), pretty: false)
-      #|                            }
-      #|                            emit(host.handle(command), pretty: false)
-      #|                        }
-      #|                    }
-      #|                }
-      #|                exit(0)
+      #|            let host: any Hosting
+      #|            switch options.platform {
+      #|            case .macOS: host = try loaded()
+      #|            case .iOS:
+      #|                // The app ends with its input, which ends with this process.
+      #|                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch)
       #|            }
+      #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
+      #|            CommandLoop.emit(HostReply(catalog: host.catalog))
+      #|            CommandLoop.start { host.handle($0) }
       #|            RunLoop.main.run()
       #|        case "export":
       #|            emit(try loaded().module.catalog)
@@ -6750,7 +8079,7 @@ let template_files : Array[(String, String)] = [
       #|        case "replay":
       #|            emit(try Replay.run(try loaded()), to: options.out)
       #|        case "measure":
-      #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run(), to: options.out)
+      #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), to: options.out)
       #|        default:
       #|            fail(usage)
       #|        }

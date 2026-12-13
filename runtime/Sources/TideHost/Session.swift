@@ -1,11 +1,12 @@
-import AppKit
 import CryptoKit
 import Foundation
 import TideScene
 
 /// One client's view of the prototype: its own run, presentation, variant
 /// and window. Nothing is shared between sessions but the loaded library,
-/// so closing one leaves the others as they were.
+/// so closing one leaves the others as they were. Its `Canvas` draws it in
+/// the platform's toolkit: an AppKit window on the macOS host, a UIKit
+/// window in the iOS host's app.
 @MainActor
 public final class Session {
     public let id: String
@@ -17,33 +18,21 @@ public final class Session {
     public private(set) var semantics: [SemanticItem]
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
-    let window: NSWindow
-    private var view: NSView?
-    /// Whether the whole window, its title bar and toolbar among it, is the
-    /// variant's size, as a device's screen holds its bars: a store
-    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
-    private let whole: Bool
-    /// The points the bars take, which a `whole` window draws its view that
-    /// much shorter by: measured on each draw.
-    private var bars: Double = 0
+    let canvas: Canvas
 
-    /// The platform this host renders, and it alone (ADR 0002).
-    public static let host = HostPlatform.macOS
+    /// The platform this host renders, and it alone (ADR 0016).
+    public static let host = HostPlatform.here
 
+    /// `whole`: the whole window, its bars among it, is the variant's size,
+    /// as a device's screen holds its bars (a store screenshot's).
     init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
         try Session.admit(variant)
         self.id = id
         self.prototype = prototype
         self.scenario = scenario
         self.variant = variant
-        self.whole = whole
         (run, screen, semantics) = try Session.read(reply)
-        window = HostWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
-            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+        canvas = Canvas(variant, whole: whole)
     }
 
     /// Takes the prototype's reply as this session's run.
@@ -62,45 +51,13 @@ public final class Session {
     func show(_ variant: Variant) throws {
         try Session.admit(variant)
         self.variant = variant
-        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
-        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+        canvas.show(variant)
     }
 
     /// Draws the run with `module`, until the frame is complete. A new
-    /// library draws into a new view: `fresh` after a reload. A `whole`
-    /// window is drawn again with its view shorter by the bars it measured,
-    /// and refused unless it is then the variant's size.
+    /// library draws into a new view: `fresh` after a reload.
     func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-        let frame = try drawOnce(module, fresh: fresh)
-        guard whole, frame.bounds.height != variant.height else { return }
-        bars = frame.bounds.height - (variant.height - bars)
-        window.setContentSize(NSSize(width: variant.width, height: variant.height))
-        let redrawn = try drawOnce(module, fresh: false)
-        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
-            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
-        }
-    }
-
-    private func drawOnce(_ module: LoadedModule, fresh: Bool) throws -> NSView {
-        var drawing = variant
-        drawing.height -= bars
-        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: drawing), into: fresh ? nil : view)
-        let new = drawn !== view
-        if new {
-            view = drawn
-            window.contentView = drawn
-        }
-        // A turn of the run loop lets SwiftUI apply the change and run its
-        // onAppear and onChange (focus, scroll); then the frame is laid out
-        // and drawn. A new view takes a second pass: the toolbar's inset
-        // reaches its content only after its first layout.
-        let frame = window.contentView?.superview ?? drawn
-        for _ in 0..<(new ? 2 : 1) {
-            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
-            frame.layoutSubtreeIfNeeded()
-            frame.display()
-        }
-        return frame
+        try canvas.draw(module, RenderRequest(run: run, presentation: presentation, variant: variant), fresh: fresh, of: scenario)
     }
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,
@@ -109,72 +66,42 @@ public final class Session {
     /// background and without an alpha channel, as App Store Connect takes a
     /// screenshot.
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
-        let frame = window.contentView?.superview ?? window.contentView!
-        let whole = frame.bounds
-        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
-            .map { $0.intersection(whole) } ?? whole
-        func make(alpha: Bool) throws -> NSBitmapImageRep {
-            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
-                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
-            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
-            made.size = bounds.size
-            return made
-        }
-        let drawn = try make(alpha: true)
-        frame.cacheDisplay(in: bounds, to: drawn)
-        var bitmap = drawn
-        if opaque {
-            bitmap = try make(alpha: false)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-            window.effectiveAppearance.performAsCurrentDrawingAppearance {
-                NSColor.windowBackgroundColor.setFill()
-                NSRect(origin: .zero, size: bounds.size).fill()
-            }
-            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
-            NSGraphicsContext.restoreGraphicsState()
-        }
-        guard let png = bitmap.representation(using: .png, properties: [:]) else {
-            throw HostError.refused("the frame does not encode as PNG")
-        }
-        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+        try canvas.png(rect, scale: scale, opaque: opaque)
     }
 
-    /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
-    /// as `png` draws it.
-    /// Refused, writing nothing, unless the frame is the variant's width
-    /// (and, opaque, its height) times `scale` and drawn in its appearance.
-    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+    /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
+    /// it, with the capture it is when written to `path`.
+    /// Refused unless the frame is the variant's width (and, opaque, its
+    /// height) times `scale` and drawn in its appearance.
+    func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
         let (png, width, height) = try png(scale: scale, opaque: opaque)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, opaque ? height == high : height >= high else {
             throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
         }
-        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        guard dark == variant.dark else {
-            throw HostError.refused("the frame of \(scenario) was drawn \(dark ? "dark" : "light"), not as \(variant.id) asks")
+        guard canvas.dark == variant.dark else {
+            throw HostError.refused("the frame of \(scenario) was drawn \(canvas.dark ? "dark" : "light"), not as \(variant.id) asks")
         }
-        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try png.write(to: path, options: .atomic)
-        return Capture(
+        let capture = Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
             width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            approximations: Capture.hostApproximations
+            approximations: Canvas.approximations(of: variant)
         )
+        return (capture, png)
     }
 
-    func close() {
-        window.contentView = nil
-        view = nil
-        window.close()
+    /// Writes `png` to `path`, its directory made first.
+    static func write(_ png: Data, to path: URL) throws {
+        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try png.write(to: path, options: .atomic)
     }
+
+    func close() { canvas.close() }
 
     /// What a client sees of the session.
     public var summary: SessionSummary {
@@ -188,54 +115,153 @@ public final class Session {
     }
 }
 
-/// A session, as a client reads it.
-public struct SessionSummary: Codable, Equatable {
-    public var id: String
-    public var prototype: String
-    public var scenario: String
-    public var screen: String
-    public var variant: String
-    public var presentation: Presentation
-    public var semantics: [SemanticItem]
-    public var run: JSONValue
+/// What a canvas reads of an element carrying an identifier, in its
+/// toolkit's terms made common: `Session.located` makes the control of it.
+struct Reading {
+    var id: String
+    var element: NSObject
+    var button = false
+    var field = false
+    var secure = false
+    var disabled = false
+    var selected = false
+    /// The label given, when one is.
+    var label: String?
+    /// The value shown: a field's text.
+    var shown: String?
+    /// In the scene's points from its top left; nil when not laid out.
+    var frame: CGRect?
 }
 
-/// A frame written to a file, with everything it is evidence of
-/// (ADR 0005: screen, state, variant, digest and source revision).
-public struct Capture: Codable, Equatable {
-    public var path: String
-    public var sha256: String
-    public var width: Int
-    public var height: Int
-    public var scale: Int
-    public var session: String
-    public var scenario: String
-    public var screen: String
-    public var variant: String
-    /// The variant's device, as `Variant.platform` names it.
-    public var platform: String
-    /// The host that rendered it: provenance, judged against the platform
-    /// (ADR 0014). A mobile capture the macOS host drew is never evidence.
-    public var host: String
-    public var presentation: Presentation
-    /// The digest of the prototype's sources the frame was built from.
-    public var revision: String
-    public var semantics: [SemanticItem]
-    /// What the frame does not show as the platform would.
-    public var approximations: [String]
+extension Session {
+    /// The controls the session's window shows, in reading order, then those
+    /// the prototype declares that no element draws (scrolled away, or drawn
+    /// by the platform, such as a navigation title): the latter `offscreen`.
+    /// An identifier the prototype does not declare (the toolkit names some
+    /// of its own) is no control.
+    func controls() -> [Control] {
+        let drawn = located()
+        return drawn.map(\.control) + offscreen(drawn.map(\.control.id))
+    }
 
-    /// What every capture of the macOS host leaves out, of the Mac it draws.
-    public static let hostApproximations = [
-        "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
-        "the window's title is resolved by AppKit in the host's language, not the variant's locale",
-        "a focused field draws its caret but no focus ring",
-    ]
-}
+    /// Each drawn control with the element it was read from: a control
+    /// whose frame misses the scene is `offscreen`, and a secure field's
+    /// value is never answered.
+    func located() -> [(control: Control, element: NSObject)] {
+        let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
+        let scene = CGRect(origin: .zero, size: canvas.size)
+        return canvas.readings().compactMap { read in
+            guard let role = declared[read.id] else { return nil }
+            let traits = [
+                (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
+                (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
+                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+            ].filter(\.0).map(\.1)
+            let rect = read.frame.map {
+                Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
+            } ?? .none
+            let control = Control(
+                id: read.id, role: role, label: read.label ?? (read.field ? "" : read.shown ?? ""),
+                value: read.secure ? nil : (read.field || read.label != nil ? read.shown : nil), traits: traits, rect: rect
+            )
+            return (control, read.element)
+        }
+    }
 
-/// An offscreen window that draws as the active one: it is never shown,
-/// never takes the user's focus, and its controls look as in a focused app.
-final class HostWindow: NSWindow {
-    override var isKeyWindow: Bool { true }
-    override var isMainWindow: Bool { true }
-    override var canBecomeKey: Bool { true }
+    /// The declared items no element of the window carries.
+    private func offscreen(_ ids: [String]) -> [Control] {
+        let drawn = Set(ids)
+        return semantics.filter { !drawn.contains($0.id) }.map { item in
+            Control(id: item.id, role: item.role, label: item.label, value: nil,
+                    traits: (item.role == "row" ? ["row"] : []) + ["offscreen"], rect: .none)
+        }
+    }
+
+    /// The `index`th drawn control carrying `id`, scrolled into view first
+    /// when the prototype declares it but it is not drawn.
+    func element(_ id: String, index: Int, module: LoadedModule) throws -> (control: Control, element: NSObject) {
+        func find() -> (control: Control, element: NSObject)? {
+            let matching = located().filter { $0.control.id == id }
+            return index < matching.count ? matching[index] : nil
+        }
+        if let found = find(), !found.control.traits.contains("offscreen") { return found }
+        if semantics.contains(where: { $0.id == id }) {
+            present(Presentation(focus: presentation.focus, scroll: id))
+            try draw(module)
+            if let found = find() { return found }
+        }
+        throw InputError(refusal: .missingTarget, description: "no control \(id)\(index > 0 ? " #\(index + 1)" : "") in session \(self.id)")
+    }
+
+    /// Presses the control as the user would: a field takes focus; any
+    /// other control's view runs its own action, and each action it sends
+    /// is applied to the run. Answers the actions applied.
+    func press(_ id: String, index: Int, module: LoadedModule) throws -> [JSONValue] {
+        let (control, element) = try element(id, index: index, module: module)
+        guard !control.traits.contains("disabled") else {
+            throw InputError(refusal: .notInteractable, description: "\(id) is disabled")
+        }
+        if control.traits.contains("textField") {
+            present(Presentation(focus: id, scroll: presentation.scroll))
+            try draw(module)
+            return []
+        }
+        _ = try module.ask(ModuleRequest(.sent))
+        guard canvas.press(element) else {
+            throw InputError(refusal: .notInteractable, description: "\(id) took no press")
+        }
+        return try applySent(module)
+    }
+
+    /// Types `text` into the field, after what it holds or in its place
+    /// (`replace`), through the toolkit's own text editing: the view's
+    /// binding sends each edit as it would for the user. The field takes
+    /// focus. Answers the actions applied.
+    func type(_ id: String, index: Int, text: String, replace: Bool, module: LoadedModule) throws -> [JSONValue] {
+        let (control, element) = try element(id, index: index, module: module)
+        guard control.traits.contains("textField"), !control.traits.contains("disabled") else {
+            throw InputError(refusal: .notInteractable, description: "\(id) takes no text")
+        }
+        guard let editor = canvas.editor(for: element) else {
+            throw InputError(refusal: .notInteractable, description: "\(id) has no editable field")
+        }
+        _ = try module.ask(ModuleRequest(.sent))
+        present(Presentation(focus: id, scroll: presentation.scroll))
+        var applied: [JSONValue] = []
+        // Each edit is taken and drawn before the next: a view drawn from
+        // the run's old text would write it back into the field.
+        func edit(_ change: () -> Void) throws {
+            change()
+            applied += try applySent(module)
+        }
+        editor.select(all: replace)
+        if replace { try edit { editor.insert("") } }
+        for character in text {
+            switch character {
+            case EditKey.enter, EditKey.returnKey: try edit { editor.newline() }
+            case EditKey.backspace: try edit { editor.backspace() }
+            default: try edit { editor.insert(String(character)) }
+            }
+        }
+        return applied
+    }
+
+    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`
+    /// points, as a wheel would, without an event.
+    func wheel(x: Double, y: Double, dx: Double, dy: Double, module: LoadedModule) throws {
+        guard canvas.scroll(x: x, y: y, dx: dx, dy: dy) else {
+            throw InputError(refusal: .missingTarget, description: "nothing scrolls at \(Int(x)),\(Int(y))")
+        }
+        try draw(module)
+    }
+
+    /// Applies each action the views sent, in order, then draws.
+    private func applySent(_ module: LoadedModule) throws -> [JSONValue] {
+        let actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+        for action in actions {
+            try take(try module.ask(ModuleRequest(.send, run: run, action: action)))
+        }
+        try draw(module)
+        return actions
+    }
 }

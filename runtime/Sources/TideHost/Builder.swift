@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// Builds a prototype's dynamic library with SwiftPM, for the host to load.
@@ -21,16 +22,22 @@ public struct Builder {
 
     /// Builds the product; answers its library and the build's seconds.
     public func build() throws -> (library: URL, seconds: Double) {
+        let (library, seconds) = try build("lib\(product).dylib")
+        guard FileManager.default.fileExists(atPath: library.path) else {
+            throw HostError.build("\(product) built no \(library.path): is it a `.dynamic` library product?")
+        }
+        return (library, seconds)
+    }
+
+    /// Builds the product; answers where `file`, named as the product
+    /// builds it, is put, and the build's seconds.
+    func build(_ file: String) throws -> (URL, Double) {
         let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments)
         guard built.status == 0 else {
             let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
             throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
         }
-        let library = try binPath().appendingPathComponent("lib\(product).dylib")
-        guard FileManager.default.fileExists(atPath: library.path) else {
-            throw HostError.build("\(product) built no \(library.path): is it a `.dynamic` library product?")
-        }
-        return (library, built.seconds)
+        return (try binPath().appendingPathComponent(file), built.seconds)
     }
 }
 
@@ -51,3 +58,4 @@ extension Builder {
         return path
     }
 }
+#endif

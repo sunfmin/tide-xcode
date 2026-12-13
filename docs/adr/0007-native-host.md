@@ -4,7 +4,9 @@ Accepted 2026-12-13. Codex for Felix, recorded on the first native scene runtime
 
 ## Boundary
 
-The [runtime package](../../runtime/Package.swift) holds TideScene and the macOS host. A prototype declares its state, actions, fixtures, scenarios and views once through `TideScene.Prototype`. Its package builds a dynamic library that exports four C functions. JSON and the rendered `NSView` are all that cross them. The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting. A loaded image stays in memory until the host exits.
+The [runtime package](../../runtime/Package.swift) holds TideScene, the macOS host and the iOS host ([ADR 0017](0017-ios-host.md)). A prototype declares its state, actions, fixtures, scenarios and views once through `TideScene.Prototype`. Its package builds a dynamic library that exports four C functions. JSON and the rendered `NSView` are all that cross them. The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting.
+
+The iOS host draws into a `UIViewController` instead, and relaunches its app on each rebuild. A loaded image stays in memory until the host exits.
 
 ## State
 

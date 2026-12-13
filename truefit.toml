@@ -23,6 +23,18 @@ tests = "runtime/test-names.sh"
 # standins = ["<directory>"]
 
 [[promise]]
+name = "ios-host-draws-mobile-alone"
+says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
+source = "docs/adr/0017-ios-host.md:7"
+check = ["test IOSHostTests/testAMacVariantIsRefusedNamingTheMacOSHost, IOSHostTests/testOnlyTheSceneIsDrawnAtTheVariantsSizeByIOSOnThisMac"]
+
+[[promise]]
+name = "ios-host-nothing-stands-in"
+says = "Without its signing credentials it stops with the fix, and no other host stands in for it."
+source = "docs/adr/0017-ios-host.md:7"
+check = ["test IOSHostSetupTests/testWithoutSigningCredentialsTheIOSHostStopsWithTheFixAndNothingStandsIn, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
+
+[[promise]]
 name = "fresh-design-review"
 says = "Run an independent fresh AI review for every UI change."
 source = "docs/adr/0003-design.md:15"

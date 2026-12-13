@@ -4,6 +4,14 @@ import SwiftUI
 public enum HostPlatform: String, Codable, Sendable {
     case iOS
     case macOS
+
+    /// The host this code is built into: the macOS host on macOS, the iOS
+    /// host's app on iOS.
+    #if os(macOS)
+    public static let here = HostPlatform.macOS
+    #else
+    public static let here = HostPlatform.iOS
+    #endif
 }
 
 /// A rendering environment (GLOSSARY.md): platform, size, appearance, text
@@ -67,7 +75,7 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
             return "variant \(id) names the platform `\(platform)`, none of \(Variant.devices.keys.sorted().joined(separator: ", ")): its platform alone picks the host that renders it"
         }
         guard mine == host else {
-            let elsewhere = mine == .iOS ? "where an iOS host is available; none is in this tide-xcode yet" : "on the macOS host"
+            let elsewhere = mine == .iOS ? "on the iOS host (`tide-host serve --platform iOS`)" : "on the macOS host"
             return "variant \(id) is \(Variant.a(platform)) screen, and only \(Variant.a(mine.rawValue)) host renders \(mine.rawValue): the \(host.rawValue) host renders \(host.rawValue) alone. Select \(Variant.a(host == .macOS ? "Mac" : "iPhone or iPad")) variant here, or run this one \(elsewhere)"
         }
         if mine == .macOS, textSize != "large" {
@@ -78,7 +86,7 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
 
     private static func a(_ word: String) -> String { (word.first == "i" ? "an " : "a ") + word }
 
-    var dynamicTypeSize: DynamicTypeSize {
+    public var dynamicTypeSize: DynamicTypeSize {
         DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
     }
 }
