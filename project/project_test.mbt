@@ -969,6 +969,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     ]),
     approximations: [],
     runtime: None,
+    undrawn: None,
   }
   c
 }
