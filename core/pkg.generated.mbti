@@ -40,10 +40,11 @@ pub(all) enum Answer {
   Asked(@review.Request)
   Recorded(@review.Record)
   Checked(@review.Outcome, blocked~ : Bool)
-  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, blocked~ : Bool)
+  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran])
+  Measured(report~ : String, over~ : FixedArray[String], blocked~ : Bool)
   Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
   Drawn(record~ : String, screenshots~ : FixedArray[@project.Screenshot], failing~ : FixedArray[String], gaps~ : FixedArray[@project.Gap], steps~ : FixedArray[Ran], blocked~ : Bool)
   Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], screenshots~ : FixedArray[@project.Screenshot], locales~ : FixedArray[String], blocked~ : Bool)
@@ -56,11 +57,12 @@ pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::drawn(String, Array[@project.Screenshot], failing~ : Array[String], gaps~ : Array[@project.Gap], steps~ : Array[Ran]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
+pub fn Answer::measured(@json.Json, Array[String]) -> Self
 pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
-pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest) -> Self
+pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest, replay? : Replay) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
@@ -166,6 +168,13 @@ pub(all) enum ReleaseVerb {
 pub fn ReleaseVerb::all() -> Array[Self]
 pub impl @help.Table for ReleaseVerb
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Replay {
+  scenarios : Int32
+  changed : Array[@project.Changed]
+  seconds : Double
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
@@ -176,7 +185,8 @@ pub(all) enum Request {
   Inspect(dir~ : String)
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   Check(dir~ : String)
-  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  Measure(dir~ : String, samples~ : Int32)
+  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
   Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32)
 }
@@ -198,7 +208,7 @@ pub(all) enum TokensVerb {
 
 #derive(Eq, @debug.Debug)
 pub(all) enum UpgradeVerb {
-  Apply(dry_run~ : Bool, resolved~ : FixedArray[String])
+  Apply(dry_run~ : Bool, resolved~ : FixedArray[String], replay~ : Bool)
   Rollback
 }
 

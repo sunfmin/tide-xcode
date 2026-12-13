@@ -106,18 +106,28 @@ async fn check(dir : String) -> @core.Answer {
 
 ///|
 /// The refusal of `argv`, a step that exited `code` after `seconds`: its
-/// last error, and its log.
+/// last error, and its log; `failure`, when given, what the failure means
+/// before them, and the fix in place of the usual one.
 async fn failed(
   dir : String,
   argv : Array[String],
   code : Int32,
   seconds : Double,
   log : String,
+  failure? : (String, String),
 ) -> @core.Answer {
   let said = existing(log).unwrap_or("")
+  let (when, fix) = match failure {
+    Some((when, fix)) => ("\{when}: ", fix)
+    None =>
+      (
+        "",
+        "read the log, correct what it names, then run the command again on `\{dir}`",
+      )
+  }
   @core.Answer::refuse(
     BuildFailed,
-    "`\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
-    "read the log, correct what it names, then run the command again on `\{dir}`",
+    "\{when}`\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
+    fix,
   )
 }

@@ -274,10 +274,3 @@ pub fn read_screenshots(
     }
   })
 }
-
-///|
-/// The native host's package, as `release screenshots` writes it into a
-/// project to build: each file by its path in it.
-pub fn host_package() -> Array[(String, String)] {
-  host_files
-}

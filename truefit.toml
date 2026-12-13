@@ -165,6 +165,34 @@ check = [
 ]
 
 [[promise]]
+name = "replay-blocks-changed-semantics"
+says = "Each scenario whose semantics changed, was added or is gone blocks the upgrade, naming what changed."
+source = "docs/adr/0012-replay-and-budget.md:11"
+check = [
+    "test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back",
+    "test a replay compared with itself changes nothing; each difference in a scenario's semantics is named",
+    "test a title is no semantics; an order, a screen and a new failure are",
+]
+
+[[promise]]
+name = "budget-on-generated-app"
+says = "`measure` times ADR 0002's budget with the project's host on a copy of the project, and blocks when a measure's p95 is over its target."
+source = "docs/adr/0012-replay-and-budget.md:15"
+check = ["test measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget"]
+
+[[promise]]
+name = "project-carries-host"
+says = "The template links the runtime's `TideHost`, `TideConformance` and `tide-host` beside `TideScene`, so every project runs `swift run tide-host` on its own scenes library, offline, with no checkout of tide-xcode."
+source = "docs/adr/0012-replay-and-budget.md:7"
+check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
+
+[[promise]]
+name = "replay-before-and-after"
+says = "`upgrade --replay` and `version --replay` replay every scenario through the project's host before writing and again after."
+source = "docs/adr/0012-replay-and-budget.md:11"
+check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
+
+[[promise]]
 name = "no-network-client-but-the-endpoint"
 says = "No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), added 2026-12-13, which only listens on loopback."
 source = "docs/adr/0010-delivery.md:11"

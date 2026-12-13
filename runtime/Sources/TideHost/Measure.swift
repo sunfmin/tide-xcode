@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import TideScene
 
@@ -6,7 +7,9 @@ import TideScene
 /// frame, each from a monotonic timestamp at the input to the frame drawn
 /// or the file written. Edits are made to a copy of the package, kept in
 /// the user's cache so its build stays warm between runs; the package
-/// itself is never written.
+/// itself is never written. Any prototype whose app library holds the
+/// anchors `EditPlan` edits is measured: the reference prototype and every
+/// app `tide-xcode new` writes.
 public struct Measure {
     public var package: URL
     public var product: String
@@ -44,6 +47,11 @@ public struct Measure {
             max = sorted.last ?? 0
             self.samples = samples.map { ($0 * 10).rounded() / 10 }
         }
+
+        /// True when every sample was taken and the p95 is within `budget`, in milliseconds.
+        public func meets(_ budget: Double) -> Bool {
+            failures == 0 && count > 0 && p95 <= budget
+        }
     }
 
     public struct Edit: Codable, Equatable {
@@ -70,6 +78,9 @@ public struct Measure {
         public var budget: [String: Double]
         /// Each budgeted measure, true when its p95 is within budget.
         public var met: [String: Bool]
+        /// Each budgeted measure not met, with its p95 and its budget: the
+        /// verdict, empty when the whole budget is met.
+        public var over: [String]
         public var notes: [String]
     }
 
@@ -95,14 +106,19 @@ public struct Measure {
         let viewEdits = edits.filter { $0.edit.hasPrefix("view") }
         let editStats = Stats(viewEdits.filter(\.visible).map(\.ms), failures: viewEdits.filter { !$0.visible }.count)
         var met: [String: Bool] = [:]
+        var over: [String] = []
         for (name, stats) in [("switch_screen", switchScreen), ("switch_state", switchState), ("png", png), ("edit_to_visible", editStats)] {
-            met[name] = stats.failures == 0 && stats.count > 0 && stats.p95 <= Measure.budget[name]!
+            let budget = Measure.budget[name]!
+            met[name] = stats.meets(budget)
+            if met[name] == false {
+                over.append("\(name): p95 \((stats.p95 * 10).rounded() / 10) ms of \(stats.count) samples, \(stats.failures) failed, over \(Int(budget)) ms")
+            }
         }
         return Report(
             machine: Measure.machine(), os: ProcessInfo.processInfo.operatingSystemVersionString,
             workspace: root.path, firstBuildSeconds: firstBuild.seconds, coldStart: cold,
             switchScreen: switchScreen, switchState: switchState, png: png, editToVisible: editStats, edits: edits,
-            budget: Measure.budget, met: met,
+            budget: Measure.budget, met: met, over: over,
             notes: [
                 "cold start: a new `tide-host serve` process, to its first frame written as PNG; it includes SwiftPM's up-to-date check of the prototype",
                 "warm switches and PNG: in one host process, two sessions open, from the command read to the frame drawn or the file written",
@@ -121,7 +137,7 @@ public struct Measure {
         }
         if root.path == "/" { root = package }
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("tide-xcode/measure/\(root.lastPathComponent)")
+            .appendingPathComponent("tide-xcode/measure/\(root.lastPathComponent)-\(Measure.tag(root.path))")
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         let synced = try Command.run(["rsync", "-a", "--delete", "--exclude", ".build", "--exclude", ".swiftpm", root.path + "/", cache.path + "/"])
         guard synced.status == 0 else { throw HostError.build("rsync failed: \(synced.output)") }
@@ -181,7 +197,7 @@ public struct Measure {
     /// they cannot; then puts the sources back.
     @MainActor
     func editLoop(_ host: SceneHost, copy: URL, frame: String) throws -> [Edit] {
-        let plan = try EditPlan(copy)
+        let plan = try EditPlan(copy, product: product)
         defer { plan.restore() }
         var reports: [ReloadReport] = []
         host.watch { reports.append($0) }
@@ -210,6 +226,12 @@ public struct Measure {
         return edits
     }
 
+    /// A short digest of `path`: two packages of one name, in two places,
+    /// are copied apart.
+    static func tag(_ path: String) -> String {
+        SHA256.hash(data: Data(path.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func machine() -> String {
         var size = 0
         sysctlbyname("hw.model", nil, &size, nil, 0)
@@ -219,25 +241,32 @@ public struct Measure {
     }
 }
 
-/// The edits the measurement saves to the reference prototype's copy. Each
-/// is written whole and renamed over the file, as an editor saves.
+/// The edits the measurement saves to the copy of a prototype's app
+/// library, `Sources/<Name>App` for the product `<Name>Scenes`: the label
+/// `"Add"` in its Screens.swift, and a field after the state's `draft`.
+/// Each is written whole and renamed over the file, as an editor saves.
 struct EditPlan {
     let screens: URL
     let model: URL
     let screensText: String
     let modelText: String
 
-    init(_ package: URL) throws {
-        screens = package.appendingPathComponent("Sources/TasksApp/Screens.swift")
-        model = package.appendingPathComponent("Sources/TasksApp/Tasks.swift")
-        screensText = try String(contentsOf: screens, encoding: .utf8)
-        modelText = try String(contentsOf: model, encoding: .utf8)
-        guard screensText.contains(EditPlan.button), modelText.contains(EditPlan.field) else {
-            throw HostError.refused("the measurement edits the reference prototype: \(screens.path) needs `\(EditPlan.button)` and \(model.path) `\(EditPlan.field)`")
+    init(_ package: URL, product: String) throws {
+        let name = product.hasSuffix("Scenes") ? String(product.dropLast("Scenes".count)) : product
+        let library = package.appendingPathComponent("Sources/\(name)App")
+        let files = (try? FileManager.default.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)) ?? []
+        let sources = files.filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
+            .compactMap { url in (try? String(contentsOf: url, encoding: .utf8)).map { (url, $0) } }
+        guard let screens = sources.first(where: { $0.0.lastPathComponent == "Screens.swift" && $0.1.contains(EditPlan.label) }),
+              let model = sources.first(where: { $0.1.contains(EditPlan.field) })
+        else {
+            throw HostError.refused("the measurement edits the app library \(library.path): its Screens.swift needs the label `\(EditPlan.label)` and a Swift file the state's `\(EditPlan.field.trimmingCharacters(in: .newlines))`")
         }
+        (self.screens, screensText) = screens
+        (self.model, modelText) = model
     }
 
-    static let button = "Button(\"Add\")"
+    static let label = "\"Add\""
     static let field = "public var draft: String\n"
 
     /// Saves `file` as its original text with `old` replaced by `new`.
@@ -245,13 +274,13 @@ struct EditPlan {
         { try text.replacingOccurrences(of: old, with: new).write(to: file, atomically: true, encoding: .utf8) }
     }
 
-    func view(_ n: Int) -> () throws -> Void { save(screens, screensText, EditPlan.button, "Button(\"Add \(n + 1)\")") }
+    func view(_ n: Int) -> () throws -> Void { save(screens, screensText, EditPlan.label, "\"Add \(n + 1)\"") }
     var compatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var note: String?\n") }
     var incompatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var revision: Int = 0\n") }
 
     var original: () throws -> Void {
         {
-            try save(screens, screensText, EditPlan.button, EditPlan.button)()
+            try save(screens, screensText, EditPlan.label, EditPlan.label)()
             try save(model, modelText, EditPlan.field, EditPlan.field)()
         }
     }

@@ -90,9 +90,8 @@ async fn screenshots_taken(dir : String) -> Array[@project.Screenshot] {
 }
 
 ///|
-/// `release screenshots`: builds the native host into the project's
-/// `.build/tide/host`, then, for each edition, the scenes library with the
-/// edition's compilation condition, and draws each shot the listing names
+/// `release screenshots`: for each edition, builds the scenes library with
+/// the edition's compilation condition, and draws each shot the listing names
 /// into a staging directory. Only once every edition is drawn does it take
 /// the place of the project's screenshots, with their record.
 async fn screenshots(dir : String) -> @core.Answer {
@@ -115,37 +114,6 @@ async fn screenshots(dir : String) -> @core.Answer {
   let staging = "\{work}/screenshots"
   @fs.remove(staging, recursive=true, allow_missing=true)
   let ran : Array[@core.Ran] = []
-  // Runs `argv`, logged; answers what it printed on stdout and its exit code.
-  let run = async fn(argv : Array[String], name : String) -> (String, Int32) {
-    let log = "\{work}/logs/screenshots-\{name}.log"
-    let said = "\{staging}/\{name}.out"
-    let (seconds, code) = step(argv, log, answer=said)
-    ran.push({ command: argv.join(" "), seconds, log, })
-    let text = existing(said).unwrap_or("")
-    if code != 0 && !text.contains("\"error\"") {
-      raise Stop(failed(dir, argv, code, seconds, log))
-    }
-    (text, code)
-  }
-  // The host, written where its build keeps what it built: a file is
-  // rewritten only when it changed, so a second run builds nothing new.
-  let host = "\{work}/host"
-  for file in @project.host_package() {
-    let path = "\{host}/\{file.0}"
-    if existing(path) != Some(file.1) {
-      put(path, file.1)
-    }
-  }
-  let _ = run(
-    ["swift", "build", "--package-path", host, "--product", "tide-host"],
-    "host",
-  )
-  let bin = run(
-      ["swift", "build", "--package-path", host, "--show-bin-path"],
-      "bin-path",
-    ).0
-    .trim()
-    .to_owned()
   let taken : Array[@project.Screenshot] = []
   let failing : Array[String] = []
   let mut revision = ""
@@ -166,23 +134,38 @@ async fn screenshots(dir : String) -> @core.Answer {
     }
     let plan_path = "\{staging}/\{edition}.plan.json"
     put(plan_path, plan.stringify())
-    let (text, code) = run(
-      [
-        "\{bin}/tide-host",
-        "screenshots",
-        "--package",
-        dir,
-        "--product",
-        "\{m.name}Scenes",
-        "--plan",
-        plan_path,
-        "--define",
-        "EDITION_\{edition.to_upper()}",
-        "--scratch-path",
-        "\{work}/scenes/\{edition}",
-      ],
-      edition,
-    )
+    // The host the project carries (ADR 0012) draws the edition's shots;
+    // a project older than the template that gave it `screenshots` is
+    // told to upgrade.
+    let argv = @project.host(dir, m, "screenshots", extra=[
+      "--plan",
+      plan_path,
+      "--define",
+      "EDITION_\{edition.to_upper()}",
+      "--scratch-path",
+      "\{work}/scenes/\{edition}",
+      "--out",
+      "\{staging}/\{edition}.json",
+    ])
+    let log = "\{work}/logs/screenshots-\{edition}.log"
+    let (seconds, code) = step(argv, log)
+    ran.push({ command: argv.join(" "), seconds, log, })
+    if code != 0 {
+      raise Stop(
+        failed(
+          dir,
+          argv,
+          code,
+          seconds,
+          log,
+          failure=(
+            "the host drew nothing for `\{edition}`",
+            "correct what the log names; a project whose tide-host has no `screenshots` is older than this tide-xcode: run `\{@core.binary} upgrade \{dir}` first",
+          ),
+        ),
+      )
+    }
+    let text = existing("\{staging}/\{edition}.json").unwrap_or("")
     let answer = @input.parse(text, "the host's answer") catch {
       e => raise Stop(@core.Answer::input(e))
     }
@@ -190,12 +173,12 @@ async fn screenshots(dir : String) -> @core.Answer {
       Object(o) => o
       _ => Map([])
     }
-    if code != 0 || o.get("captures") is None {
+    if o.get("captures") is None {
       raise Stop(
         @core.Answer::refuse(
           BuildFailed,
-          "the host drew nothing for `\{edition}`: \{o.get("error").unwrap_or(answer).stringify()}",
-          "correct what it names, then run the command again on `\{dir}`; the host's log is \{work}/logs/screenshots-\{edition}.log",
+          "the host answered no captures for `\{edition}`: \{answer.stringify()}",
+          "run `\{@core.binary} upgrade \{dir}`: its tide-host is older than this tide-xcode",
         ),
       )
     }

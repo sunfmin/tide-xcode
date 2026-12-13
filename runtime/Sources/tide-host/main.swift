@@ -6,20 +6,26 @@ import TideScene
 /// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
-    usage: tide-host <serve|export|captures|screenshots|measure> [--package <dir>] [--product <name>]
-           [--out <dir>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
+    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
+           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
       captures  writes every scenario's finished frame in every variant to
-                --out, with manifest.json binding each to its evidence
+                --out (default ./captures), with manifest.json binding each
+                to its evidence
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
-                it took; a scenario the prototype does not declare is named
-                in `unknown`, and nothing is drawn
+                it took, to the file --out when given; a scenario the
+                prototype does not declare is named in `unknown`, and
+                nothing is drawn
+      replay    replays every scenario and prints what each means: its
+                expectations and failures, the screens and run it reaches,
+                the elements shown; to the file --out when given
       measure   times cold start, warm switches, PNG export and edit to
-                visible frame on a copy of the package, and prints the report
+                visible frame on a copy of the package, and prints the
+                report with its verdict; to the file --out when given
 
     The package defaults to the reference prototype, Examples/Tasks, and
     its product to TasksScenes. --define builds the library with that
@@ -32,7 +38,7 @@ struct Options {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Examples/Tasks")
     var product = "TasksScenes"
-    var out = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
+    var out: URL?
     var samples = 20
     var plan: URL?
     var arguments: [String] = []
@@ -59,11 +65,19 @@ struct Options {
     }
 }
 
-func emit<T: Encodable>(_ value: T, pretty: Bool = true) {
+/// Prints `value` as one line of JSON, or several when `pretty`; writes it
+/// to the file `out` instead when given.
+func emit<T: Encodable>(_ value: T, pretty: Bool = true, to out: URL? = nil) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
-    let data = (try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)
-    FileHandle.standardOutput.write(data + Data("\n".utf8))
+    let data = ((try? encoder.encode(value)) ?? Data("{\"error\":\"unencodable\"}".utf8)) + Data("\n".utf8)
+    guard let out else { return FileHandle.standardOutput.write(data) }
+    do {
+        try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: out, options: .atomic)
+    } catch {
+        fail("cannot write \(out.path): \(error)")
+    }
 }
 
 func fail(_ message: String) -> Never {
@@ -78,13 +92,13 @@ func main() {
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
     defer { try? FileManager.default.removeItem(at: scratch) }
     /// The prototype, built and loaded: what every command but `measure` runs on.
-    func host() throws -> SceneHost {
+    func loaded() throws -> SceneHost {
         try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
     }
     do {
         switch options.command {
         case "serve":
-            let host = try host()
+            let host = try loaded()
             host.watch { report in emit(HostReply(reload: report), pretty: false) }
             emit(HostReply(catalog: host.module.catalog), pretty: false)
             Thread.detachNewThread {
@@ -103,15 +117,18 @@ func main() {
             }
             RunLoop.main.run()
         case "export":
-            emit(try host().module.catalog)
+            emit(try loaded().module.catalog)
         case "captures":
-            emit(try Captures.write(try host(), to: options.out))
+            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
+            emit(try Captures.write(try loaded(), to: out))
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-            emit(try Screenshots.take(try host(), shots))
+            emit(try Screenshots.take(try loaded(), shots), to: options.out)
+        case "replay":
+            emit(try Replay.run(try loaded()), to: options.out)
         case "measure":
-            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run())
+            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run(), to: options.out)
         default:
             fail(usage)
         }

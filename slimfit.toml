@@ -4,10 +4,9 @@
 name = "moonbit"
 preset = "moonbit"
 root = "."
-# The preset's excludes, and project/template.mbt and project/host.mbt:
-# templates/app and templates/host as scripts/templates.sh writes them,
-# counted where they are written.
-excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "**/_build/**", "project/template.mbt", "project/host.mbt"]
+# The preset's excludes, and project/template.mbt: templates/app as
+# scripts/templates.sh writes it, counted where it is written.
+excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "**/_build/**", "project/template.mbt"]
 
 [check]
 # The mutants of everything since the base run at promotion, picked by a
@@ -33,6 +32,6 @@ root = "runtime/Examples/Tasks"
 name = "starter"
 preset = "swift"
 root = "templates/app"
-# The preset's excludes, and Sources/TideScene: a link to the runtime's,
-# counted in the runtime suite.
-excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "Sources/TideScene/**"]
+# The preset's excludes, and Sources/TideScene, TideConformance, TideHost
+# and tide-host: links to the runtime's, counted in the runtime suite.
+excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/**", "**/build/**", "**/target/**", "**/dist/**", "Sources/TideScene/**", "Sources/TideConformance/**", "Sources/TideHost/**", "Sources/tide-host/**"]
