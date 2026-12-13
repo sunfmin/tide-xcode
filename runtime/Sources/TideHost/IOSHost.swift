@@ -3,13 +3,17 @@ import AppKit
 import Foundation
 import TideScene
 
-/// What `tide-host serve` and `measure` run on, for a target's platform:
-/// the macOS host (`SceneHost`) for macOS, the iOS host (`IOSHost`) for
-/// iPhone and iPad. Neither stands in for the other.
+/// What `tide-host serve`, `captures`, `replay` and `measure` run on, for
+/// a target's platform: the macOS host (`SceneHost`) for macOS, the iOS
+/// host (`IOSHost`) for iPhone and iPad. Neither stands in for the other.
 @MainActor
 public protocol Hosting: AnyObject {
+    /// The platform whose variants this host draws, and only those.
+    var platform: HostPlatform { get }
     /// The loaded prototype's catalog.
     var catalog: Catalog { get }
+    /// The digest of the sources the loaded prototype was built from.
+    var revision: String { get }
     /// Answers `command`; a refusal is a reply with `error`, never a throw.
     func handle(_ command: HostCommand) -> HostReply
     /// Reloads whenever a source of the prototype is saved, telling
@@ -18,6 +22,7 @@ public protocol Hosting: AnyObject {
 }
 
 extension SceneHost: Hosting {
+    public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
 }
 
@@ -31,6 +36,7 @@ extension SceneHost: Hosting {
 /// start with the reason (docs/adr/0007-native-host.md).
 @MainActor
 public final class IOSHost: Hosting {
+    public let platform = HostPlatform.iOS
     /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
     /// so each host running at once takes one no other app of them holds.
     public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }
@@ -223,21 +229,29 @@ public final class IOSHost: Hosting {
 
     /// Builds the library, and the app when the runtime changed, for iOS,
     /// and puts them in an app bundle in `directory`, signed: an iOS app as
-    /// a Mac runs one, inside its wrapper. Answers the wrapper and the
-    /// builds' seconds.
+    /// a Mac runs one, inside its wrapper. The signing's keychain is made
+    /// while they build. Answers the wrapper and the builds' seconds.
     static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
-        let built = try library.build()
-        let (executable, seconds) = try app.executable()
-        return (try bundle(built.library, executable, signing, bundleID: bundleID, revision: revision, in: directory), built.seconds + seconds)
-    }
-
-    /// Puts `library` and the app's `executable` in a signed app bundle in
-    /// `directory`; answers its wrapper.
-    static func bundle(_ built: URL, _ executable: URL, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> URL {
         let files = FileManager.default
         try? files.removeItem(at: directory)
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        var seconds = 0.0
+        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
+            let built = try library.build()
+            let (executable, appSeconds) = try app.executable()
+            seconds = built.seconds + appSeconds
+            return try bundle(built.library, executable, bundleID: bundleID, revision: revision, in: directory)
+        }
         let wrapper = directory.appendingPathComponent("TideHost.app")
-        let bundle = wrapper.appendingPathComponent("Wrapper/TideHost.app")
+        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
+        return (wrapper, seconds)
+    }
+
+    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
+    /// in its wrapper in `directory`; answers the bundle and its library.
+    static func bundle(_ built: URL, _ executable: URL, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, libraries: [URL]) {
+        let files = FileManager.default
+        let bundle = directory.appendingPathComponent("TideHost.app/Wrapper/TideHost.app")
         let frameworks = bundle.appendingPathComponent("Frameworks")
         try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
         try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
@@ -251,9 +265,7 @@ public final class IOSHost: Hosting {
         }
         try PropertyListSerialization.data(fromPropertyList: info(bundleID: bundleID, library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
             .write(to: bundle.appendingPathComponent("Info.plist"))
-        try signing.sign(bundle, bundleID: bundleID, libraries: [library], scratch: directory)
-        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
-        return wrapper
+        return (bundle, [library])
     }
 
     /// The app's Info.plist: an iOS app for iPhone and iPad, with one scene,

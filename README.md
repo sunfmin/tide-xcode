@@ -38,3 +38,5 @@ The [Swift runtime](runtime/Package.swift) runs a prototype's production screens
 ## WebDriver endpoint
 
 `tide-xcode webdriver --tide-host <path> --package <dir> --product <name>` serves the prototype's sessions over the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) on 127.0.0.1, with no desktop driver and no Appium. WebdriverIO connects to the URL it prints. Its [acceptance suite](acceptance/acceptance.mjs) runs the shared conformance suite and the Tasks views through the pinned client: `npm ci --prefix acceptance --ignore-scripts`, then `node acceptance/acceptance.mjs --help`. `moon test` runs it.
+
+An endpoint serves one platform's host: `--platform ios` serves iPhone and iPad variants on the iOS host, signed for development; the default, `macos`, serves Mac variants.

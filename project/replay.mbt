@@ -36,12 +36,27 @@ pub(all) struct Changed {
 
 ///|
 /// The scenarios of a replay record, as `tide-host replay` writes it:
-/// `{"prototype", "revision", "scenarios": [{"id", "title", "screen",
-/// "ends", "expect", "failures", "run", "elements": [{"id", "role",
-/// "label"}]}]}`.
-pub fn read_replay(json : Json) -> Array[Replayed] raise @input.InputError {
+/// `{"prototype", "revision", "host", "scenarios": [{"id", "title",
+/// "screen", "ends", "expect", "failures", "run", "elements": [{"id",
+/// "role", "label"}]}]}`. Refused unless `on`'s host replayed it: a record
+/// of another host, or naming none (a tide-host older than its `--platform`
+/// for replays), is no replay on it.
+pub fn read_replay(
+  json : Json,
+  on~ : @design.Platform,
+) -> Array[Replayed] raise @input.InputError {
   let what = "the replay"
-  let o = @input.Obj::new(json, what, ["prototype", "revision", "scenarios"])
+  let o = @input.Obj::new(json, what, [
+    "prototype", "revision", "host", "scenarios",
+  ])
+  let asked = on.host().name()
+  match o.get("host") {
+    Some(String(h)) if h == asked => ()
+    found =>
+      raise @input.InputError::BadInput(
+        "\{what} was asked of the \{asked} host, and \{match found { Some(String(h)) => "the \{h} host replayed it" ; _ => "it names no host: the project's tide-host is older than replays on each platform's host" }}; nothing stands in for a replay on the \{asked} host",
+      )
+  }
   o
   .items("scenarios")
   .map(item => {
@@ -175,6 +190,30 @@ fn scenario_changes(b : Replayed, a : Replayed) -> Array[String] {
   }
   found.append(run_changes(b.run, a.run))
   found.append(element_changes(b.elements, a.elements))
+  found
+}
+
+///|
+/// What a change did to the scenarios on each host its replays were
+/// partitioned by, `before` and `after` in the same order of hosts: with
+/// several, each difference names its host.
+pub fn compare_hosts(
+  before : Array[(@design.Platform, Array[Replayed])],
+  after : Array[(@design.Platform, Array[Replayed])],
+) -> Array[Changed] {
+  let found = []
+  for i, (host, a) in after {
+    let b = before.get(i).map(h => h.1).unwrap_or([])
+    for c in compare_replays(b, a) {
+      found.push(
+        if after.length() > 1 {
+          { ..c, what: c.what.map(w => "on the \{host.name()} host: \{w}"), }
+        } else {
+          c
+        },
+      )
+    }
+  }
   found
 }
 

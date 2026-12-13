@@ -17,6 +17,8 @@
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
 - A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a macOS process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild.
+- A **target** is the platform and device family a session, flow or capture is for: `ios/iphone`, `ipados/ipad` or `macos/mac`, as the Moonlight profile 1.2 names them. Only a runtime of that platform on a device of that family serves it.
+- **Compatibility mode** is an iOS app running on a Mac, as the iOS host's app runs there. It serves no iPhone or iPad target.
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
@@ -31,10 +33,10 @@
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
-- A **screenshot** is a scenario the host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
-- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives the host over stdio.
+- A **screenshot** is a scenario its display's own host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
+- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio.
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
-- A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
+- A **replay** runs every scenario of a project through each host its platforms need and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.

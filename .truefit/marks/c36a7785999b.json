@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Codex chose, for Felix, to land this before every consumer is ready; [ADR 0017](0017-ios-host.md) holds the host.",
+  "source": "docs/adr/0016-target-host.md:17",
+  "why": "who chose and why: a record of the decision, nothing the code keeps"
+}

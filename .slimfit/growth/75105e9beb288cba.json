@@ -1,0 +1,10 @@
+{
+  "tree": "d504a397c92f06c79f1336ac3472a505a28ec6d5+b28368ed6bc0f21f",
+  "lines": 119,
+  "serves": "tide-xcode#18",
+  "considered": "SceneHost.capture (deleted: captures and store shots go through the commands both hosts answer); the single-host run_host and replay_scenarios (extended with the host rather than copied); a multi-host router in the WebDriver endpoint (not built: one endpoint per platform's host)",
+  "reviewer": "codex:01a26ee2-071e-7f10-9326-69210d84a68b:default",
+  "author": "claude-code:82bbaaef-29bc-5a5f-a1f4-733942ed001b:opus",
+  "cut": "In service/release.mbt and service/project.mbt, share the host invocation and failure handling through run_host by letting screenshots supply its staged output and log paths and collect the step, then read its reply with the existing read helper. In service/project.mbt, have the measurement reader append string budget misses with a prefix computed once per host and return the report directly, removing the intermediate tuple and filtered array.",
+  "answer": "Measure: done, the reader appends each miss with its host's prefix and returns the report, no tuple or filtered array. Screenshots through run_host: not done; its invocation predates this change, and run_host would grow a staged out path, a log path and the step's seconds for this one caller, while screenshots keeps its own bad_project and uncovered refusals after the run; the change here only adds the host to its existing loop."
+}

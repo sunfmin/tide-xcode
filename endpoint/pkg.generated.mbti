@@ -4,6 +4,7 @@ package "tide-xcode/endpoint"
 import {
   "moonbitlang/core/json",
   "tide-xcode/core",
+  "tide-xcode/design",
 }
 
 // Values
@@ -19,6 +20,7 @@ pub(all) struct WebdriverOptions {
   product : String?
   idle : Int32
   provider : String
+  platform : @design.Platform
 }
 
 // Type aliases

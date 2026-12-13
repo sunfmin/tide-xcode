@@ -164,23 +164,24 @@ name = "store-screenshots-sizes"
 says = "Each required display is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x."
 source = "docs/adr/0010-delivery.md:32"
 check = [
-    "test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused",
+    "test release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused",
     "test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them",
     "test HostTests/testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing",
+    "test IOSHostTests/testAStoreScreenshotOfAnIPhoneIsDrawnByIOSAtItsDisplaysPixelsOpaque",
 ]
 
 [[promise]]
 name = "store-screenshots-undeclared-refused"
 says = "A listing naming an undeclared scenario is refused."
 source = "docs/adr/0010-delivery.md:34"
-check = ["test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused"]
+check = ["test release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused"]
 
 [[promise]]
 name = "store-screenshots-no-simulator"
 says = "`release screenshots` draws the scenarios the listing names on each display's own host ([ADR 0016](0016-target-host.md))."
 source = "docs/adr/0010-delivery.md:32"
 check = [
-    "test release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused",
+    "test release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused",
     "test HostTests/testNoSimulatorIsUsedOrEvenStartable",
 ]
 
@@ -476,12 +477,28 @@ check = [
 
 [[promise]]
 name = "endpoint-mac-variants-only"
-says = "Amended 2026-12-13 by [ADR 0016](0016-target-host.md): the endpoint offers only variants of a platform whose host it drives, the Mac's for now."
+says = "Amended 2026-12-13 by [ADR 0016](0016-target-host.md): an endpoint serves the variants of one platform's host, which `--platform` names."
 source = "docs/adr/0011-webdriver-endpoint.md:11"
-check = ["test the endpoint offers only a variant whose platform's host is driven here: never an iPhone or iPad one"]
+check = ["test the endpoint offers a variant of a platform whose host is driven here, never one of a device no table names"]
 
 [[promise]]
 name = "mac-host-draws-macos-alone"
 says = "This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy."
 source = "docs/adr/0007-native-host.md:19"
 check = ["test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut"]
+
+[[promise]]
+name = "runs-partitioned-by-host"
+says = "Every run over a project's scenes is partitioned by the hosts its platforms need: `release screenshots`, `upgrade --replay` and `measure` run each host apart, and `webdriver --platform` serves one host's variants."
+source = "docs/adr/0016-target-host.md:17"
+check = [
+    "test every run over a project's scenes is partitioned by the hosts its platforms need, each on its own host",
+    "test a change replayed on two hosts names the host of each difference; on one, as before",
+    "test IOSHostTests/testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands",
+]
+
+[[promise]]
+name = "screenshot-own-host"
+says = "A screenshot counts only when its record names its own host."
+source = "docs/adr/0016-target-host.md:17"
+check = ["test a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending"]

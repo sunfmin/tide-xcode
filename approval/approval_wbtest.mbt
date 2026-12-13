@@ -571,3 +571,90 @@ test "approval names each variant left to an iOS host as missing coverage, a tar
     ],
   )
 }
+
+///|
+test "combine takes each host's manifest: a variant one leaves uncovered is no gap when its own host's captured it, and a missing, doubled or nameless host is named" {
+  let phone = shot("Editor", "edit-item", "iphone-light", "png-phone")
+  let mac = shot(
+    "Editor",
+    "edit-item",
+    "mac-light",
+    "png-mac",
+    platform="Mac",
+    host=Some("macOS"),
+  )
+  let left_by_mac : Uncovered = {
+    variant: "iphone-light",
+    platform: "iPhone",
+    reason: "only an iOS host renders iOS",
+  }
+  let left_by_ios : Uncovered = {
+    variant: "mac-light",
+    platform: "Mac",
+    reason: "only a macOS host renders macOS",
+  }
+  let of_mac = (
+    "mac.json",
+    Some("macOS"),
+    { shots: [mac], uncovered: [left_by_mac], },
+  )
+  let of_ios = (
+    "ios.json",
+    Some("iOS"),
+    { shots: [phone], uncovered: [left_by_ios], },
+  )
+  let both : Array[@design.Platform] = [IOS, MacOS]
+  assert_eq(
+    combine(both, [of_mac, of_ios]),
+    Ok({ shots: [mac, phone], uncovered: [], }),
+  )
+  assert_eq(
+    combine(both, [of_mac]),
+    Ok({
+      shots: [mac],
+      uncovered: [
+        {
+          ..left_by_mac,
+          reason: "only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+        },
+      ],
+    }),
+  )
+  assert_eq(
+    combine(both, [of_mac, of_mac]),
+    Err(
+      "two manifests of the macOS host are named, and none of the iOS host's: pass `--captures` once per host",
+    ),
+  )
+  assert_eq(
+    combine(both, [of_mac, ("bare.json", None, of_ios.2)]),
+    Err(
+      "bare.json names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
+    ),
+  )
+  // One manifest naming no host is taken as it is.
+  assert_eq(
+    combine([MacOS], [("old.json", None, { shots: [mac], uncovered: [], })]),
+    Ok({ shots: [mac], uncovered: [], }),
+  )
+  // A variant left uncovered is covered only by its own host's capture.
+  let stray = { ..phone, variant: "mac-light", host: Some("iOS"), }
+  guard combine(both, [
+      of_ios,
+      ("mac.json", Some("macOS"), { shots: [], uncovered: [], }),
+    ])
+    is Ok({ uncovered: [u], .. }) else {
+    fail("the Mac variant counted as covered")
+  }
+  assert_eq(u.variant, "mac-light")
+  guard combine(both, [
+      (
+        "ios.json",
+        Some("iOS"),
+        { shots: [phone, stray], uncovered: [left_by_ios], },
+      ),
+    ])
+    is Ok({ uncovered: [_], .. }) else {
+    fail("an iOS capture covered a Mac variant")
+  }
+}

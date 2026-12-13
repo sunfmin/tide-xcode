@@ -10,7 +10,13 @@ A variant's platform alone picks its host. iOS and iPadOS need an iOS host and m
 
 The macOS host refuses every non-Mac variant in its sessions, its library's render, captures and store shots. Previews, the dev loop, scenarios, review, WebDriver, recording, replay, measure, hot reload and exports inherit it.
 
-A catalog run draws the Mac variants and names the rest `uncovered`, so a mixed project keeps its Mac results. Captures name their platform and host. Each is refused unless its frame has its variant's size and appearance; nothing is cropped or resized. macOS takes no [Dynamic Type](https://developer.apple.com/documentation/swiftui/environmentvalues/dynamictypesize), so a Mac variant keeps `large`.
+A catalog run draws its own host's variants and names the rest `uncovered`, so a mixed project keeps each host's results. Captures name their platform and host. Each is refused unless its frame has its variant's size and appearance; nothing is cropped or resized. macOS takes no [Dynamic Type](https://developer.apple.com/documentation/swiftui/environmentvalues/dynamictypesize), so a Mac variant keeps `large`.
+
+Each host's run writes its own captures manifest. `inspect --captures` takes one per host: a variant one host's manifest names `uncovered` is no gap when its own host's manifest captured it, and two manifests of one host, or one of several naming none, are refused.
+
+## Wired
+
+Every run over a project's scenes is partitioned by the hosts its platforms need: `release screenshots`, `upgrade --replay` and `measure` run each host apart, and `webdriver --platform` serves one host's variants. `tide-host captures`, `screenshots` and `replay` go through the commands both hosts answer. A screenshot counts only when its record names its own host. Codex chose, for Felix, to land this before every consumer is ready; [ADR 0017](0017-ios-host.md) holds the host.
 
 ## Old evidence
 

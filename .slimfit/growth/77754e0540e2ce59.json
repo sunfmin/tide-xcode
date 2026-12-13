@@ -1,0 +1,10 @@
+{
+  "tree": "5c955ffea3892fe2365a62fab20712809a5e4391+d1fba762150c532c",
+  "lines": 77,
+  "serves": "tide-xcode#23",
+  "considered": "Reusing the single-manifest reader as is (kept: split out as manifest() and called per path); folding the merge into decide (rejected: decide stays one manifest-agnostic judgement, the merge is a pure combine unit-tested apart); a directory form of --captures (not built)",
+  "reviewer": "codex:01a26ef8-0717-7163-a131-fc5a241719c1:default",
+  "author": "claude-code:98261e42-f144-54fb-8b75-10fbb040f212:opus",
+  "cut": "In approval/approval.mbt, replace the seen-host array with a host-to-captures map built during validation, then use one lookup per uncovered variant to check for a matching shot or add the missing-host hint. In service/approval.mbt, convert m.platforms to an array once and reuse it for shots and Facts.targets.",
+  "answer": "Made both: combine keeps a Map from host to its shots, one lookup per uncovered variant decides covered, kept or missing-host hint; integration converts m.platforms once and passes it to shots and Facts.targets. Earlier cuts: one loop over manifests, the unknown-host-name check dropped (per-shot provenance already judges a wrong host)."
+}

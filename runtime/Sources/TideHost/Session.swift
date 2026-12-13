@@ -19,6 +19,9 @@ public final class Session {
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
     let canvas: Canvas
+    /// A store screenshot's session: the whole window the variant's size,
+    /// its captures opaque.
+    let whole: Bool
 
     /// The platform this host renders, and it alone (ADR 0016).
     public static let host = HostPlatform.here
@@ -32,6 +35,7 @@ public final class Session {
         self.scenario = scenario
         self.variant = variant
         (run, screen, semantics) = try Session.read(reply)
+        self.whole = whole
         canvas = Canvas(variant, whole: whole)
     }
 
@@ -69,12 +73,14 @@ public final class Session {
         try canvas.png(rect, scale: scale, opaque: opaque)
     }
 
-    /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
-    /// it, with the capture it is when written to `path`.
+    /// The window as drawn, as a PNG at `scale`, opaque as `png` draws it
+    /// when the session is a store screenshot's, with the capture it is
+    /// when written to `path`.
     /// Refused unless the frame is the variant's width (and, opaque, its
     /// height) times `scale` and drawn in its appearance.
-    func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
+    func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
+        let opaque = whole
         let (png, width, height) = try png(scale: scale, opaque: opaque)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, opaque ? height == high : height >= high else {

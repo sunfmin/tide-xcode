@@ -50,7 +50,7 @@ pub impl ToJson for Request with fn to_json(self) {
         "command": "inspect",
         "dir": Json::string(dir),
         "verdicts": optional_json(verdicts),
-        "captures": optional_json(captures),
+        "captures": ToJson::to_json(captures),
       }
     Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
       {
@@ -81,9 +81,10 @@ pub impl ToJson for Request with fn to_json(self) {
         "dry_run": Json::boolean(dry_run),
         "replay": Json::boolean(replay),
       }
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
       {
         "command": "webdriver",
+        "platform": code(platform),
         "port": ToJson::to_json(port),
         "tide_host": ToJson::to_json(tide_host),
         "package": optional_json(package_dir),
@@ -224,7 +225,10 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       Inspect(
         dir=field(object, "dir", path),
         verdicts=optional_from(object.get("verdicts"), path),
-        captures=optional_from(object.get("captures"), path),
+        captures=@json.from_json(
+          object.get("captures").unwrap_or(Json::array([])),
+          path~,
+        ),
       )
     ("upgrade", "apply") =>
       Upgrade(
@@ -274,6 +278,9 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         package_dir=optional_from(object.get("package"), path),
         product=optional_from(object.get("product"), path),
         idle=idle.to_int(),
+        platform=coded(@design.Platform::all(), object.get("platform"), path).unwrap_or(
+          MacOS,
+        ),
       )
     }
     ("add", _) => {

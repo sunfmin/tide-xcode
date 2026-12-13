@@ -12,6 +12,8 @@ public enum Replay {
     public struct Record: Codable, Equatable {
         public var prototype: String
         public var revision: String
+        /// The host that replayed it: what a reader checks it asked for.
+        public var host: String
         public var scenarios: [Scenario]
     }
 
@@ -32,8 +34,8 @@ public enum Replay {
     /// Opens each scenario finished in a session of its own, drawn, and
     /// reads what it reached.
     @MainActor
-    public static func run(_ host: SceneHost) throws -> Record {
-        let catalog = host.module.catalog
+    public static func run(_ host: any Hosting) throws -> Record {
+        let catalog = host.catalog
         var scenarios: [Scenario] = []
         for entry in catalog.scenarios {
             let session = "replay-\(entry.id)"
@@ -45,7 +47,7 @@ public enum Replay {
                 expect: entry.expect, failures: entry.failures, run: summary.run, elements: summary.semantics
             ))
         }
-        return Record(prototype: catalog.prototype, revision: host.revision, scenarios: scenarios)
+        return Record(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, scenarios: scenarios)
     }
 }
 #endif

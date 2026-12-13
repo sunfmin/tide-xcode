@@ -33,7 +33,7 @@ pub(all) enum Request {
   /// `tide-xcode new <dir>`: a new project, as its options declare it.
   New(dir~ : String, options~ : NewOptions)
   /// `tide-xcode inspect <dir> [--verdicts <path>] [--captures <path>]`.
-  Inspect(dir~ : String, verdicts~ : String?, captures~ : String?)
+  Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String])
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
@@ -55,13 +55,15 @@ pub(all) enum Request {
   Release(verb~ : ReleaseVerb, dir~ : String)
   /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
   /// (0 takes a free one) with `tide_host serve` on the prototype's package
-  /// and product; a session unused for `idle` seconds ends (0: never).
+  /// and product, on the host of `platform`; a session unused for `idle`
+  /// seconds ends (0: never).
   Webdriver(
     port~ : Int32,
     tide_host~ : String,
     package_dir~ : String?,
     product~ : String?,
     idle~ : Int32,
+    platform~ : @design.Platform,
   )
   /// `tide-xcode add <dir> <module>`.
   Add(dir~ : String, capability~ : @project.Module)

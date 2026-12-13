@@ -173,16 +173,22 @@ async fn revision_of(dir : String) -> String {
 }
 
 ///|
-/// Writes the captures of `complete-item` in two Mac variants, as the macOS
-/// host's `tide-host captures` writes them, of the sources as they are, and
-/// `uncovered`, the variants it left to an iOS host: the manifest's path.
+/// Writes the captures of `complete-item` in `variants` (each its name,
+/// PNG and device), as `host`'s `tide-host captures` writes them, of the
+/// sources as they are, and `uncovered`, the variants it left to another
+/// host: the manifest's path. By default the macOS host's two Mac variants.
 async fn capture(
   dir : String,
   out : String,
+  host~ : String = "macOS",
+  variants~ : Array[(String, Bytes, String)] = [
+    ("mac-light", b"PNG light", "Mac"),
+    ("mac-dark", b"PNG dark", "Mac"),
+  ],
   uncovered~ : Array[Json] = [],
 ) -> String {
   let captures = []
-  for variant in [("mac-light", b"PNG light"), ("mac-dark", b"PNG dark")] {
+  for variant in variants {
     let path = "\{out}/complete-item/\{variant.0}.png"
     @fs.mkdir("\{out}/complete-item", recursive=true, allow_existing=true)
     @fs.write_binary(path, variant.1, create_mode=CreateOrTruncate)
@@ -194,15 +200,15 @@ async fn capture(
           "scenario": "complete-item",
           "screen": "detail",
           "variant": Json::string(variant.0),
-          "platform": "Mac",
-          "host": "macOS",
+          "platform": Json::string(variant.2),
+          "host": Json::string(host),
         } : Json),
     )
   }
   let manifest : Json = {
     "prototype": "Todo",
     "revision": Json::string(revision_of(dir)),
-    "host": "macOS",
+    "host": Json::string(host),
     "captures": Json::array(captures),
     "uncovered": Json::array(uncovered),
     "failing": {},
@@ -282,10 +288,13 @@ async fn integration(
   dir : String,
   verdicts : String,
   captures : String,
+  more~ : Array[String] = [],
 ) -> Map[String, (String, Array[String], Int32)] {
-  let (code, out) = tide(exe, [
-    "inspect", dir, "--verdicts", verdicts, "--captures", captures,
-  ])
+  let args = ["inspect", dir, "--verdicts", verdicts, "--captures", captures]
+  for m in more {
+    args.append(["--captures", m])
+  }
+  let (code, out) = tide(exe, args)
   guard code == 0 && field(out, "core_flows") is Array(flows) else {
     fail("inspect exited \{code}: \{out.stringify()}")
   }
@@ -429,10 +438,121 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
       (
         "closed",
         [
-          "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+          "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
         ],
         0,
       ),
     ),
   )
+  // A recorded flow whose script is gone is judged on nothing, and says so.
+  @fs.remove("\{dir}/e2e/complete-item.spec.ts")
+  guard integration(exe, dir, file, captures).get("complete-item")
+    is Some(("closed", why, _)) else {
+    fail("a flow without its script judged")
+  }
+  assert_true(
+    why
+    .iter()
+    .any(w => {
+      w.contains(
+        "names the script `e2e/complete-item.spec.ts`, which is missing",
+      )
+    }),
+    msg=why.join("; "),
+  )
+}
+
+///|
+async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps it closed naming the host whose manifest is missing" {
+  let exe = binary()
+  let root = scratch()
+  let dir = todo(exe, root)
+  let owner = passkey(root, "owner")
+  redeclare(dir, "platforms", ["iOS", "macOS"])
+  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+  record_flow(dir)
+  let mac = capture(dir, "\{root}/mac", uncovered=[
+    {
+      "variant": "iphone-light",
+      "platform": "iPhone",
+      "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+    },
+  ])
+  let ios = capture(
+    dir,
+    "\{root}/ios",
+    host="iOS",
+    variants=[("iphone-light", b"PNG iphone", "iPhone")],
+    uncovered=["mac-light", "mac-dark"].map(v => {
+      "variant": Json::string(v),
+      "platform": "Mac",
+      "reason": "variant \{v} is a Mac screen, and only a macOS host renders macOS",
+    }),
+  )
+  let v : Verdicts = { root, rows: [], last: Map([]), }
+  for
+    shot in [
+      ("mac-light", b"PNG light"),
+      ("mac-dark", b"PNG dark"),
+      ("iphone-light", b"PNG iphone"),
+    ] {
+    v.sign(owner, visual(shot.0), {
+      "version": 1,
+      "digest": Json::string(@approval.sha256_hex(shot.1)),
+    })
+  }
+  v.sign(owner, flow_subject, flow_covers(dir))
+  let file = v.file()
+  // Each capture approved on its own host, each host's manifest named: open.
+  assert_eq(
+    integration(exe, dir, file, mac, more=[ios]).get("complete-item"),
+    Some(("open", [], 0)),
+  )
+  assert_eq(
+    integration(exe, dir, file, ios, more=[mac]).get("complete-item"),
+    Some(("open", [], 0)),
+  )
+  // Either dropped: closed, naming the host whose manifest is missing.
+  guard integration(exe, dir, file, mac).get("complete-item")
+    is Some(("closed", [why], 0)) else {
+    fail("open without the iOS host's manifest")
+  }
+  assert_true(
+    why.contains("`iphone-light`") &&
+    why.contains("pass the iOS host's manifest too"),
+    msg=why,
+  )
+  guard integration(exe, dir, file, ios).get("complete-item")
+    is Some(("closed", why, 0)) else {
+    fail("open without the macOS host's manifest")
+  }
+  assert_eq(why.length(), 2)
+  assert_true(
+    why.iter().all(w => w.contains("pass the macOS host's manifest too")),
+    msg=why.join("; "),
+  )
+  // The macOS host's twice: refused, naming both hosts.
+  guard integration(exe, dir, file, mac, more=[mac]).get("complete-item")
+    is Some(("closed", [twice], 0)) else {
+    fail("two macOS manifests judged")
+  }
+  assert_true(
+    twice.contains("two manifests of the macOS host") &&
+    twice.contains("none of the iOS host's"),
+    msg=twice,
+  )
+  // A manifest that names no host, beside another: refused.
+  let bare = "\{root}/bare.json"
+  guard @json.parse(@fs.read_text(ios)) is Object(o) else { fail("no ios") }
+  o.remove("host")
+  @fs.write_text(
+    bare,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  guard integration(exe, dir, file, mac, more=[bare]).get("complete-item")
+    is Some(("closed", [hostless], 0)) else {
+    fail("a manifest naming no host judged")
+  }
+  assert_true(hostless.contains("names no host"), msg=hostless)
 }
