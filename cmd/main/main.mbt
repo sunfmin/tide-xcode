@@ -102,6 +102,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes` the native host loads (`swift run --package-path runtime tide-host`), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
     #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
+    #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
     #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
     #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
     #|

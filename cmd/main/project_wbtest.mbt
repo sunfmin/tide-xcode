@@ -267,6 +267,10 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
     }
     assert_true(seconds >= 0.0 && @fs.exists(log))
   }
+  // The app carries the icon and accent color the design system gave it.
+  let app = "\{dir}/.build/tide/DerivedData/Build/Products/Debug/Mac.app/Contents"
+  assert_true(@fs.exists("\{app}/Resources/AppIcon.icns"))
+  assert_true(@fs.read_text("\{app}/Info.plist").contains("AccentColor"))
   let model = "\{dir}/Sources/MacApp/Model.swift"
   @fs.write_text(
     model,

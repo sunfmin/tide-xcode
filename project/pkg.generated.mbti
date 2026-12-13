@@ -11,6 +11,10 @@ import {
 }
 
 // Values
+pub let accent_token : String
+
+pub fn assets(Manifest, @tokens.DesignSystem) -> Array[File]
+
 pub let check_dir : String
 
 pub fn checks(String, Manifest) -> Array[Array[String]]
@@ -20,6 +24,8 @@ pub let design_system_path : String
 pub fn digest(String) -> String
 
 pub fn files(Manifest, @tokens.DesignSystem) -> Array[File]
+
+pub fn has_accent(@tokens.DesignSystem) -> Bool
 
 pub let ledger_kind : String
 
@@ -33,7 +39,7 @@ pub let offered_suffix : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 
-pub fn project_yaml(Manifest) -> String
+pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn seed_design_system(Manifest) -> String
 

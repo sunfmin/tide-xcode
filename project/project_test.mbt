@@ -258,3 +258,52 @@ test "the next build raises the build, and the app version as asked; never lower
   assert_true(next(None, Some("1.4.1")).contains("lower"))
   assert_true(next(None, Some("v2")).contains("not one to three integers"))
 }
+
+///|
+test "the asset catalog's accent and the icon's fill are the design system's accent, in each appearance" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS, MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let (text, _) = @project.template_tokens()
+  let system = @tokens.read(@json.parse(text))
+  let files = @project.files(m, system)
+  let content = (path : String) => {
+    guard files.iter().find_first(f => f.path == path) is Some(f) else {
+      fail("no \{path}")
+    }
+    f.content
+  }
+  let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
+  assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
+  assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
+  let icon = content("App/AppIcon.icon/icon.json")
+  assert_true(
+    icon.contains("extended-srgb:0.03922,0.37255,0.80000,1.00000"),
+    msg=icon,
+  )
+  assert_true(
+    content("App/AppIcon.icon/Assets/glyph.svg").contains(">T</text>"),
+  )
+  let yaml = content("project.yml")
+  assert_true(yaml.contains("ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"))
+  assert_true(
+    yaml.contains("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor"),
+  )
+  // A design system without an accent: no color, no icon, nothing named.
+  let bare = @tokens.read(
+    @json.parse(text.replace(old="\"accent\"", new="\"accent2\"")),
+  )
+  let files = @project.files(m, bare)
+  assert_true(files.iter().all(f => !f.path.contains("AccentColor")))
+  assert_true(files.iter().all(f => !f.path.contains("AppIcon")))
+  assert_true(
+    files
+    .iter()
+    .all(f => f.path != "project.yml" || !f.content.contains("AppIcon")),
+  )
+}
