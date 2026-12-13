@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import ImageIO
+import SwiftUI
 import TideScene
 import XCTest
 
@@ -194,6 +196,31 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(manifest.captures.allSatisfy { $0.width == 2880 })
         XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light-en-accessibility3"])
         XCTAssertEqual(host.sessionIDs, [])
+    }
+
+    /// A Mac capture is drawn with focus where a window shown on screen
+    /// puts it, as a user sees it: a sidebar's selected row is the accent's
+    /// fill, the list holding focus, never the grey of a list without it.
+    func testAMacCaptureDrawsTheSidebarsSelectedRowInTheAccentAsTheShownWindowFocusesTheList() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 1024, height: 772), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("a")) {
+                Text("First").tag("a")
+                Text("Second").tag("b")
+            }
+        } detail: {
+            Text("First")
+        }))
+        let table = try XCTUnwrap(canvas.window.firstResponder as? NSTableView, "focus: \(String(describing: canvas.window.firstResponder))")
+        // The row as its row view draws it: the window's whole frame leaves
+        // out a floating sidebar's content, drawn by the window server.
+        let row = try XCTUnwrap(table.rowView(atRow: 0, makeIfNecessary: false))
+        let image = try XCTUnwrap(row.bitmapImageRepForCachingDisplay(in: row.bounds))
+        row.cacheDisplay(in: row.bounds, to: image)
+        let fills = (0..<image.pixelsWide).compactMap { image.colorAt(x: $0, y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB) }
+        XCTAssertTrue(fills.contains { $0.alphaComponent > 0.9 && $0.blueComponent - $0.redComponent > 0.3 },
+                      "the selected row draws no accent: \(Set(fills.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent) \($0.alphaComponent)" }))")
     }
 
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is

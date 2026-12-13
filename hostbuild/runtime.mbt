@@ -423,22 +423,35 @@ let runtime_files : Array[(String, String)] = [
       #|        var drawing = request
       #|        drawing.variant.height -= bars
       #|        let drawn = try module.render(drawing, into: fresh ? nil : view)
-      #|        let new = drawn !== view
-      #|        if new {
-      #|            view = drawn
-      #|            window.contentView = drawn
+      #|        if drawn !== view {
+      #|            place(drawn)
+      #|        } else {
+      #|            settle()
       #|        }
-      #|        // A turn of the run loop lets SwiftUI apply the change and run its
-      #|        // onAppear and onChange (focus, scroll); then the frame is laid out
-      #|        // and drawn. A new view takes a second pass: the toolbar's inset
-      #|        // reaches its content only after its first layout.
-      #|        let frame = window.contentView?.superview ?? drawn
-      #|        for _ in 0..<(new ? 2 : 1) {
-      #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
-      #|            frame.layoutSubtreeIfNeeded()
-      #|            frame.display()
-      #|        }
-      #|        return frame
+      #|        return window.contentView?.superview ?? drawn
+      #|    }
+      #|
+      #|    /// Makes `view` the window's content and draws it as a window shown on
+      #|    /// screen first is.
+      #|    func place(_ view: NSView) {
+      #|        self.view = view
+      #|        window.contentView = view
+      #|        // A new view takes a second pass: the toolbar's inset reaches its
+      #|        // content only after its first layout.
+      #|        settle()
+      #|        settle()
+      #|        (window as? HostWindow)?.focusAsShown()
+      #|        settle()
+      #|    }
+      #|
+      #|    /// A turn of the run loop lets SwiftUI apply the change and run its
+      #|    /// onAppear and onChange (focus, scroll); then the frame is laid out
+      #|    /// and drawn.
+      #|    private func settle() {
+      #|        let frame = window.contentView?.superview ?? window.contentView!
+      #|        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+      #|        frame.layoutSubtreeIfNeeded()
+      #|        frame.display()
       #|    }
       #|
       #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
@@ -684,6 +697,23 @@ let runtime_files : Array[(String, String)] = [
       #|    // toolbar and every tinted control inactive unless they answer true.
       #|    @objc var hasKeyAppearance: Bool { true }
       #|    @objc var hasMainAppearance: Bool { true }
+      #|
+      #|    /// Gives the window the first responder AppKit gives a window it
+      #|    /// orders in, unless the view already took focus. Never ordered in,
+      #|    /// the window otherwise keeps focus itself, and a sidebar's selected
+      #|    /// row draws the grey of a list without focus (#cacaca), not the
+      #|    /// accent. AppKit's own choice, the one it makes before a
+      #|    /// window becomes visible: no public call makes it in a window that is
+      #|    /// not. A field AppKit would choose is left unfocused: which field has
+      #|    /// focus is the session's presentation alone (ADR 0002).
+      #|    func focusAsShown() {
+      #|        let setUp = NSSelectorFromString("_setUpFirstResponderBeforeBecomingVisible")
+      #|        guard firstResponder === self, responds(to: setUp) else { return }
+      #|        perform(setUp)
+      #|        if firstResponder is NSText || firstResponder is NSTextField {
+      #|            makeFirstResponder(self)
+      #|        }
+      #|    }
       #|}
       #|#endif
       #|
@@ -5700,4 +5730,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "4613cb68f460bb80"
+pub let runtime_digest : String = "2edf669c9f1142d5"

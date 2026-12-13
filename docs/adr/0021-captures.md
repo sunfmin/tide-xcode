@@ -10,7 +10,7 @@ The trial's silent app waited on cfprefsd: turning on accessibility writes a pre
 
 ## What is drawn
 
-A Mac capture draws its window active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button.
+A Mac capture draws its window active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A field takes focus only when the session's presentation names it.
 
 tide-xcode passes the project's platforms to the host, and a capture of a platform it does not declare is neither drawn nor owed. The standard variants give each appearance at the base text size and the largest text size apart. The iOS host's app on the Mac draws every text size as Large, so it leaves the largest uncovered, saying why, rather than draw it no larger.
 
