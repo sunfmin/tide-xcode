@@ -379,24 +379,18 @@ pub impl ToJson for Answer with fn to_json(self) {
         "core_flows": Json::array(
           Array::from_fixed_array(manifest.core_flows).map(f => {
             guard ToJson::to_json(f) is Object(o) else { Json::null() }
-            match integration.iter().find_first(i => i.flow == f.id) {
-              Some(i) => {
-                o["integration"] = Json::string(
-                  if i.open {
-                    "open"
-                  } else {
-                    "closed"
-                  },
-                )
-                o["why"] = ToJson::to_json(i.why)
-                o["review"] = ToJson::to_json(i.review)
-              }
-              None => {
-                o["integration"] = "closed"
-                o["why"] = [Json::string(integration_closed)]
-                o["review"] = []
-              }
-            }
+            let i = integration
+              .iter()
+              .find_first(i => i.flow == f.id)
+              .unwrap_or({
+                flow: f.id,
+                open: false,
+                why: [integration_closed],
+                review: [],
+              })
+            o["integration"] = if i.open { "open" } else { "closed" }
+            o["why"] = ToJson::to_json(i.why)
+            o["review"] = ToJson::to_json(i.review)
             Json::object(o)
           }),
         ),

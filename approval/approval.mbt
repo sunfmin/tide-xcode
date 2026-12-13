@@ -404,15 +404,6 @@ fn judge(facts : Facts, subject : Subject, now : Now) -> String {
 }
 
 ///|
-fn review_item(project : String, subject : Subject, now : Now?) -> Review {
-  let digest = match now {
-    Some(Image(d)) => Some(d)
-    _ => None
-  }
-  { project, subject, digest, }
-}
-
-///|
 /// Each core flow's integration, judged by itself: a flow whose evidence is
 /// missing, stale, forged, replayed or insufficient stays closed with the
 /// reason and what the owner is to review, and leaves every other flow as
@@ -427,13 +418,13 @@ pub fn decide(
   .map(f => {
     let reasons = []
     let review = []
-    let check = (subject : Subject, now : Now) => {
-      match judge(facts, subject, now) {
-        "" => ()
-        why => {
-          reasons.push(why)
-          review.push(review_item(facts.project, subject, Some(now)))
-        }
+    let fail = (why : String, subject : Subject, digest : String?) => {
+      reasons.push(why)
+      review.push({ project: facts.project, subject, digest, })
+    }
+    let check = (subject : Subject, now : Now, digest : String?) => {
+      if judge(facts, subject, now) is why && why != "" {
+        fail(why, subject, digest)
       }
     }
     match facts.shots {
@@ -454,25 +445,25 @@ pub fn decide(
                 variant=shot.variant,
               ),
               Image(shot.digest),
+              Some(shot.digest),
             )
           }
         }
     }
-    let unrecorded = match facts.ledger.get(f.id) {
-      Some(Ok(recorded)) => {
-        check(Flow(f.id), Steps(recorded))
-        None
-      }
+    match facts.ledger.get(f.id) {
+      Some(Ok(recorded)) => check(Flow(f.id), Steps(recorded), None)
       Some(Err(why)) =>
-        Some("flow `\{f.id}`: qa/flows/\{f.id}/flow.json \{why}")
-      None =>
-        Some(
-          "flow `\{f.id}` is not recorded: record qa/flows/\{f.id}/flow.json with trot-cli (`trot-cli explore --help`)",
+        fail(
+          "flow `\{f.id}`: qa/flows/\{f.id}/flow.json \{why}",
+          Flow(f.id),
+          None,
         )
-    }
-    if unrecorded is Some(why) {
-      reasons.push(why)
-      review.push(review_item(facts.project, Flow(f.id), None))
+      None =>
+        fail(
+          "flow `\{f.id}` is not recorded: record qa/flows/\{f.id}/flow.json with trot-cli (`trot-cli explore --help`)",
+          Flow(f.id),
+          None,
+        )
     }
     { flow: f.id, open: reasons.is_empty(), reasons, review, }
   })

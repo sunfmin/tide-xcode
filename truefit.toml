@@ -66,7 +66,7 @@ check = [
     "test approval refuses stale evidence: a changed image reopens only its variant's visual approval",
     "test approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved",
     "test approval refuses insufficient evidence: a flow approved without each variant, or verdicts on another project",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]
 
 [[promise]]
@@ -76,7 +76,7 @@ source = "docs/adr/0005-approval.md:13"
 check = [
     "test approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned",
     "test approval refuses a replayed verdict: an old approval copied after the owner reopened it counts for nothing",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]
 
 [[promise]]
@@ -255,7 +255,7 @@ says = "Compare relevant content across revisions so an unrelated change preserv
 source = "docs/adr/0005-approval.md:11"
 check = [
     "test approval keeps decisions through an unrelated source change: new captures with the same images and flows stay open",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]
 
 [[promise]]
@@ -272,7 +272,7 @@ check = [
     "test approval reads a pinned owner key and recomputes the host's source revision",
     "test approval recomputes the revision the host stamps on fixtures/revision",
     "test HostTests/testTheRevisionIsTheOneTideXcodeRecomputes",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]
 
 [[promise]]
@@ -282,7 +282,7 @@ source = "docs/adr/0013-integration-boundary.md:7"
 check = [
     "test approval reads Moonlight's verdicts answer and refuses one without statements",
     "test approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]
 
 [[promise]]
@@ -298,10 +298,7 @@ check = [
 name = "behavior-change-behind-same-png"
 says = "A changed route or state, or a changed script, reopens the flow even when every PNG is identical."
 source = "docs/adr/0013-integration-boundary.md:15"
-check = [
-    "test approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
-]
+check = ["test approval refuses a changed transition behind an identical PNG: the flow approval reopens, the images stay approved"]
 
 [[promise]]
 name = "same-pngs-keep-decisions"
@@ -309,5 +306,5 @@ says = "When their PNGs are the same, every decision holds."
 source = "docs/adr/0013-integration-boundary.md:15"
 check = [
     "test approval keeps decisions through an unrelated source change: new captures with the same images and flows stay open",
-    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones",
+    "test inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones",
 ]

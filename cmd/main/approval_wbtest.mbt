@@ -50,18 +50,17 @@ priv struct Verdicts {
 }
 
 ///|
-/// Adds the verdict `decision` on `subject` covering `covers`, signed by
+/// Adds an approval of `subject` covering `covers`, signed by
 /// `key`.
 async fn Verdicts::sign(
   self : Verdicts,
   key : Passkey,
   subject : Json,
   covers : Json,
-  decision~ : String = "approve",
 ) -> Unit {
   let statement : Json = {
     "moonlight": "verdict/1",
-    "decision": Json::string(decision),
+    "decision": "approve",
     "subject": subject,
     "covers": covers,
     "source": "test",
@@ -111,7 +110,7 @@ async fn Verdicts::sign(
   self.rows.push({
     "id": Json::number((self.rows.length() + 1).to_double()),
     "subject": subject,
-    "decision": Json::string(decision),
+    "decision": "approve",
     "verified": true,
     "current": true,
     "evidence": {
@@ -176,13 +175,9 @@ async fn revision_of(dir : String) -> String {
 ///|
 /// Writes the captures of `complete-item` in two variants, as `tide-host
 /// captures` writes them, of the sources as they are: the manifest's path.
-async fn capture(
-  dir : String,
-  out : String,
-  dark~ : Bytes = b"PNG dark",
-) -> String {
+async fn capture(dir : String, out : String) -> String {
   let captures = []
-  for variant in [("iphone-light", b"PNG light"), ("iphone-dark", dark)] {
+  for variant in [("iphone-light", b"PNG light"), ("iphone-dark", b"PNG dark")] {
     let path = "\{out}/complete-item/\{variant.0}.png"
     @fs.mkdir("\{out}/complete-item", recursive=true, allow_existing=true)
     @fs.write_binary(path, variant.1, create_mode=CreateOrTruncate)
@@ -212,9 +207,8 @@ async fn capture(
 }
 
 ///|
-/// Records the flow `complete-item` in the project's trot-cli ledger, its
-/// last step reaching `last`.
-async fn record_flow(dir : String, last~ : String = "done") -> Unit {
+/// Records the flow `complete-item` in the project's trot-cli ledger.
+async fn record_flow(dir : String) -> Unit {
   @fs.mkdir(
     "\{dir}/qa/flows/complete-item",
     recursive=true,
@@ -240,7 +234,7 @@ async fn record_flow(dir : String, last~ : String = "done") -> Unit {
         "name": "Done",
         "description": "Marked done",
         "screen": "list",
-        "state": last,
+        "state": "done",
       },
     ],
   }
@@ -307,7 +301,7 @@ async fn integration(
 }
 
 ///|
-async test "inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, replayed, stale and insufficient ones" {
+async test "inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones" {
   let exe = binary()
   let root = scratch()
   let dir = todo(exe, root)
@@ -373,65 +367,12 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
       ),
     ),
   )
-  // Replayed: the owner reopens it, and the old approval is copied after.
+  // The owner's own approval, as it was, opens it again.
   let v : Verdicts = { root, rows: kept, last, }
-  v.sign(owner, flow_subject, flow_covers(dir), decision="reopen")
-  assert_eq(
-    integration(exe, dir, v.file(), captures).get("complete-item"),
-    Some(("closed", ["flow `complete-item`: the owner reopened it (#4)"], 1)),
-  )
-  guard v.rows[2] is Object(old) else { fail("no approval") }
-  let replayed = Map::from_iter(old.iter())
-  replayed["id"] = 5
-  v.rows.push(Json::object(replayed))
-  assert_eq(
-    integration(exe, dir, v.file(), captures).get("complete-item"),
-    Some(
-      (
-        "closed",
-        [
-          "flow `complete-item`: its latest verdict (#5) does not follow the one before it: a replayed or reordered statement counts for nothing",
-        ],
-        1,
-      ),
-    ),
-  )
-  // The owner approves it again.
-  v.rows.pop() |> ignore
-  v.sign(owner, flow_subject, flow_covers(dir))
   let file = v.file()
   assert_eq(
     integration(exe, dir, file, captures).get("complete-item"),
     Some(("open", [], 0)),
-  )
-  // A changed transition behind identical PNGs reopens the flow alone.
-  record_flow(dir, last="archived")
-  assert_eq(
-    integration(exe, dir, file, captures).get("complete-item"),
-    Some(
-      (
-        "closed",
-        [
-          "flow `complete-item`: its route or intermediate states changed since the owner approved it (#5); an unchanged image approves no behavior",
-        ],
-        1,
-      ),
-    ),
-  )
-  record_flow(dir)
-  // One changed variant reopens that variant alone.
-  let changed = capture(dir, "\{root}/captures-2", dark=b"PNG dark, moved")
-  assert_eq(
-    integration(exe, dir, file, changed).get("complete-item"),
-    Some(
-      (
-        "closed",
-        [
-          "screen `detail` in scenario `complete-item`, variant `iphone-dark`: its image changed since the owner approved it (#2)",
-        ],
-        1,
-      ),
-    ),
   )
   // An unrelated source change: the old captures are stale, and the new
   // ones, the same PNGs, keep every decision.
