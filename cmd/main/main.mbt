@@ -342,33 +342,19 @@ fn request(
   }
   match command {
     Doctor | Help => Ok(Doctor)
-    Guidance => {
-      let coded = (all : Array[&@help.Table], name : String) => {
-        match some(name) {
-          Some(code) => all.search_by(t => t.code() == code)
-          None => None
-        }
-      }
+    Guidance =>
       Ok(
         Guidance(
-          platform=coded(
-            @design.Platform::all().map(p => p as &@help.Table),
-            "platform",
-          ).map(i => @design.Platform::all()[i]),
-          kind=coded(@design.Kind::all().map(k => k as &@help.Table), "kind").map(i => {
-              @design.Kind::all()[i]
-            },
-          ),
-          how=coded(@design.Method::all().map(m => m as &@help.Table), "method").map(i => {
-              @design.Method::all()[i]
-            },
-          ),
+          platform=some("platform").bind(c => {
+            @design.by_code(@design.Platform::all(), c)
+          }),
+          kind=some("kind").bind(c => @design.by_code(@design.Kind::all(), c)),
+          how=some("method").bind(c => @design.by_code(@design.Method::all(), c)),
           group=some("group"),
           topic=some("topic"),
           ids=FixedArray::from_array(args.values.get("id").unwrap_or([])),
         ),
       )
-    }
     Tokens =>
       match (value(args, "verb"), some("system")) {
         ("check", Some(system)) => Ok(Tokens(verb=Check, system~))

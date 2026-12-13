@@ -221,22 +221,16 @@ pub fn run(
           )
         }
       }
-      for color in [e.foreground, e.background] {
-        match color {
-          Some(text) =>
-            match @tokens.Rgb::parse(text) {
-              Some(rgb) if system.token_of(rgb, appearance) is None =>
-                gather.add(
-                  Token.finding(
-                    at,
-                    "`\{e.id}` renders \{rgb.hex()}, no color token in \{appearance}",
-                    "use a color of `DesignTokens.Colors`, or add the color to the design system",
-                  ),
-                  id,
-                )
-              _ => ()
-            }
-          None => ()
+      for rgb in [fg, bg] {
+        if rgb is Some(rgb) && system.token_of(rgb, appearance) is None {
+          gather.add(
+            Token.finding(
+              at,
+              "`\{e.id}` renders \{rgb.hex()}, no color token in \{appearance}",
+              "use a color of `DesignTokens.Colors`, or add the color to the design system",
+            ),
+            id,
+          )
         }
       }
       // VoiceOver.

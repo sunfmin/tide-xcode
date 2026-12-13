@@ -101,9 +101,11 @@ fn interactive_role(role : String) -> Bool {
 
 ///|
 /// The roles an element takes.
-let roles : FixedArray[String] = [
-  "text", "image", "button", "link", "toggle", "text_field", "slider", "tab", "menu",
-  "picker", "container",
+let roles : Array[String] = [
+  "text",
+  "image",
+  "container",
+  ..Array::from_fixed_array(interactive),
 ]
 
 ///|

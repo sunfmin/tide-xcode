@@ -61,9 +61,9 @@ fn[T : @help.Table] coded(
   match json {
     None | Some(Null) => None
     Some(String(code)) =>
-      match all.search_by(t => t.code() == code) {
-        Some(i) => Some(all[i])
+      match @design.by_code(all, code) {
         None => raise path.error("no code `\{code}`")
+        found => found
       }
     Some(_) => raise path.error("a code is a string")
   }

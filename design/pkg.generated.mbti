@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub fn[T : @help.Table] by_code(Array[T], String) -> T?
+
 pub fn catalog() -> Array[Entry]
 
 pub fn find(Array[Entry], String) -> Entry?
@@ -58,7 +60,9 @@ pub struct Finding {
   fix : String
   guidance : FixedArray[String]
 }
+pub fn Finding::fix(Self) -> String
 pub fn Finding::key(Self) -> String
+pub fn Finding::message(Self) -> String
 pub fn Finding::new(String, Severity, at~ : String, message~ : String, fix~ : String, guidance~ : FixedArray[String]) -> Self
 pub fn Finding::rule(Self) -> String
 pub fn Finding::severity(Self) -> Severity

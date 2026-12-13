@@ -97,6 +97,12 @@ pub impl @help.Table for Method with fn help(self) {
 }
 
 ///|
+/// The entry of `all` whose code is `code`.
+pub fn[T : @help.Table] by_code(all : Array[T], code : String) -> T? {
+  all.search_by(t => t.code() == code).map(i => all[i])
+}
+
+///|
 /// A platform an entry applies to.
 #derive(Eq, Debug)
 pub(all) enum Platform {
@@ -506,6 +512,18 @@ pub fn Finding::new(
 /// The finding's key: the rule and where it fired.
 pub fn Finding::key(self : Finding) -> String {
   self.key
+}
+
+///|
+/// What the finding says is wrong.
+pub fn Finding::message(self : Finding) -> String {
+  self.message
+}
+
+///|
+/// What fixes it.
+pub fn Finding::fix(self : Finding) -> String {
+  self.fix
 }
 
 ///|

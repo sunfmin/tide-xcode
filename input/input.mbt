@@ -100,10 +100,9 @@ pub fn Obj::get(self : Obj, key : String) -> Json? {
 ///|
 /// The field `key`, a non-empty string.
 pub fn Obj::string(self : Obj, key : String) -> String raise InputError {
-  match self.get(key) {
-    Some(String(s)) if s != "" => s
-    Some(String(_)) => raise BadInput("\{self.at(key)} is empty")
-    Some(_) => raise BadInput("\{self.at(key)} is not a string")
+  match self.string_or_none(key) {
+    Some("") => raise BadInput("\{self.at(key)} is empty")
+    Some(s) => s
     None => raise BadInput("\{self.1} lacks `\{key}`")
   }
 }
@@ -124,9 +123,8 @@ pub fn Obj::string_or_none(
 ///|
 /// The field `key`, a number.
 pub fn Obj::number(self : Obj, key : String) -> Double raise InputError {
-  match self.get(key) {
-    Some(Number(n, ..)) => n
-    Some(_) => raise BadInput("\{self.at(key)} is not a number")
+  match self.number_or_none(key) {
+    Some(n) => n
     None => raise BadInput("\{self.1} lacks `\{key}`")
   }
 }

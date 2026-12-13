@@ -57,23 +57,19 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
   let added = []
   let changed = []
   let removed = []
-  match base {
-    None =>
-      for c in current.captures {
-        added.push(c.id())
-      }
-    Some(base) => {
-      for c in current.captures {
-        match base.captures.iter().find_first(b => b.id() == c.id()) {
-          None => added.push(c.id())
-          Some(b) => if b.digest != c.digest { changed.push(c.id()) }
-        }
-      }
-      for b in base.captures {
-        if !current.captures.iter().any(c => c.id() == b.id()) {
-          removed.push(b.id())
-        }
-      }
+  let base = match base {
+    Some(base) => base.captures
+    None => []
+  }
+  for c in current.captures {
+    match base.iter().find_first(b => b.id() == c.id()) {
+      None => added.push(c.id())
+      Some(b) => if b.digest != c.digest { changed.push(c.id()) }
+    }
+  }
+  for b in base {
+    if !current.captures.iter().any(c => c.id() == b.id()) {
+      removed.push(b.id())
     }
   }
   {

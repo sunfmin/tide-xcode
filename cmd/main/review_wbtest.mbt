@@ -203,14 +203,28 @@ async test "tokens: the fixture's design system passes; one with an error blocks
 ///|
 async test "an error fails deterministically: the same evidence, the same answer, exit 20" {
   let exe = binary()
-  let (code, first) = tide(
-    exe,
-    ["review", "check", ..change("r2-unlabelled", "r2")],
-  )
-  let (again, second) = tide(
-    exe,
-    ["review", "check", ..change("r2-unlabelled", "r2")],
-  )
+  let dir = @fs.tmpdir(prefix="tide-xcode-unlabelled")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  // r2 with the help button's label dropped, its captures changed.
+  let evidence = @json.parse(@fs.read_text("\{fixtures}/r2.json"))
+  guard evidence is Object(e) && e.get("captures") is Some(Array(captures)) else {
+    fail("no captures")
+  }
+  for c in captures {
+    guard c is Object(c) && c.get("elements") is Some(Array(elements)) else {
+      continue
+    }
+    for el in elements {
+      if el is Object(el) && el.get("id") is Some(String("help")) {
+        el.remove("label")
+        c["digest"] = "sha256:unlabelled"
+      }
+    }
+  }
+  let args = change("r2", "r2")
+  args[1] = save(dir, "unlabelled.json", evidence)
+  let (code, first) = tide(exe, ["review", "check", ..args])
+  let (again, second) = tide(exe, ["review", "check", ..args])
   assert_eq((code, again), (20, 20))
   assert_eq(first, second)
   assert_eq(field(first, "status"), "blocked")

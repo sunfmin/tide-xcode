@@ -332,17 +332,11 @@ pub fn Answer::input(error : @input.InputError) -> Answer {
 /// The refusal of a design system with errors: one fault for each.
 pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
   let faults = errors.map(f => {
-    guard ToJson::to_json(f) is Object(o) &&
-      o.get("message") is Some(String(message)) &&
-      o.get("fix") is Some(String(fix)) else {
-      {
-        code: DesignSystem,
-        message: f.key(),
-        fix: "run `\{binary} tokens check`",
-      }
-    }
-    { code: DesignSystem, message: "\{f.key()}: \{message}", fix, }
+    code: DesignSystem,
+    message: "\{f.key()}: \{f.message()}",
+    fix: f.fix(),
   })
+
   Refused(
     error="the design system has \{errors.length()} error(s): correct them before reviewing screens or writing Swift",
     faults=FixedArray::from_array(faults),
