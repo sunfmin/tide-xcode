@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "When the app writes nothing within 60 s of its launch, the error names its main thread's innermost frames, sampled, and its console's last lines, each with its time; the app is then ended and launched once more, saying so on stderr.",
+  "source": "docs/adr/0020-captures.md:7"
+}

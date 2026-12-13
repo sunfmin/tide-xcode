@@ -199,7 +199,7 @@ final class HostTests: XCTestCase {
 
         let catalog = ok(HostCommand(.catalog))
         XCTAssertEqual(catalog.catalog!.variants.map(\.id), ["mac-light", "mac-dark"])
-        XCTAssertEqual(catalog.uncovered!.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+        XCTAssertEqual(catalog.uncovered!.map(\.variant), ["iphone-light", "iphone-dark", "iphone-xxl", "ipad-light", "ipad-dark"])
 
         let build = HostBuild(tool: "tide-xcode/test", digest: "0123456789abcdef")
         let manifest = try Captures.write(host, to: out, by: build)
@@ -208,10 +208,15 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(written["host_build"] as? [String: String], ["tool": "tide-xcode/test", "digest": "0123456789abcdef"])
         XCTAssertEqual(written["host"] as? String, "macOS")
         XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["mac-light", "mac-dark"])
-        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light", "iphone-dark", "iphone-xxl", "ipad-light", "ipad-dark"])
         XCTAssertTrue(manifest.uncovered[0].reason.hasPrefix(phone))
         XCTAssertTrue(manifest.captures.allSatisfy { $0.platform == "Mac" && $0.host == "macOS" && $0.width == 2048 })
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("list-loaded/iphone-light.png").path))
+
+        // A project without iPadOS is owed no iPad capture.
+        let declared = try Captures.write(host, to: out.appendingPathComponent("declared"), targets: ["iOS", "macOS"])
+        XCTAssertEqual(declared.uncovered.map(\.variant), ["iphone-light", "iphone-dark", "iphone-xxl"])
+        XCTAssertEqual(Set(declared.captures.map(\.variant)), ["mac-light", "mac-dark"])
     }
 
     /// tide-xcode recomputes a project's revision to tell captures of its

@@ -1,0 +1,104 @@
+#if os(macOS)
+import Foundation
+
+/// What macOS wrote of a process that crashed: the newest report of it in
+/// `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
+/// it (docs/adr/0020-captures.md). The app's own console seldom says why
+/// it ended; this does.
+public struct CrashReport: Equatable {
+    /// `EXC_BAD_ACCESS (SIGSEGV) KERN_PROTECTION_FAILURE at 0x…`.
+    public var exception: String
+    /// Why the system ended it, when it says: a watchdog's reason.
+    public var termination: String?
+    /// The crashed thread's top frames, innermost first: `symbol (image)`.
+    public var frames: [String]
+    /// The first frames of the crashed thread in code outside the system:
+    /// the app's and the prototype's.
+    public var own: [String]
+    public var path: String
+
+    /// Where macOS writes them for this user.
+    public static var directory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
+    }
+
+    /// How long macOS may take to write a report after the process ended.
+    public static let patience: TimeInterval = 15
+
+    /// The newest report of `process` written since `since`, of the pid
+    /// `pid` when given, else of the bundle `bundleID`; waited for up to
+    /// `patience`, as macOS writes it after the process ended. Nil when
+    /// none comes.
+    public static func newest(of process: String, pid: Int32?, bundleID: String?, since: Date, in directory: URL = directory,
+                              patience: TimeInterval = patience) -> CrashReport? {
+        let deadline = Date().addingTimeInterval(patience)
+        repeat {
+            let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            let candidates = files
+                .filter { $0.lastPathComponent.hasPrefix(process + "-") && $0.pathExtension == "ips" }
+                .compactMap { url -> (URL, Date)? in
+                    guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                          date >= since.addingTimeInterval(-1) else { return nil }
+                    return (url, date)
+                }
+                .sorted { $0.1 > $1.1 }
+            for (url, _) in candidates {
+                guard let text = try? String(contentsOf: url, encoding: .utf8), let found = parse(text, path: url.path) else { continue }
+                if let pid, found.pid != pid { continue }
+                if pid == nil, let bundleID, found.bundleID != bundleID { continue }
+                return found.report
+            }
+            if Date() >= deadline { return nil }
+            usleep(250_000)
+        } while true
+    }
+
+    /// The report `text`, macOS's `.ips`: a line of JSON, its header, then
+    /// the body's JSON, with the pid and bundle it is of. Nil when it is
+    /// not one.
+    static func parse(_ text: String, path: String) -> (report: CrashReport, pid: Int32?, bundleID: String?)? {
+        let parts = text.split(separator: "\n", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              let header = try? JSONSerialization.jsonObject(with: Data(parts[0].utf8)) as? [String: Any],
+              let body = try? JSONSerialization.jsonObject(with: Data(parts[1].utf8)) as? [String: Any] else { return nil }
+        let exception = body["exception"] as? [String: Any] ?? [:]
+        var said = [exception["type"] as? String, (exception["signal"] as? String).map { "(\($0))" }, exception["subtype"] as? String]
+            .compactMap { $0 }.joined(separator: " ")
+        if let message = exception["message"] as? String { said += ": \(message)" }
+        let termination = body["termination"] as? [String: Any]
+        let reasons = (termination?["reasons"] as? [String])?.first ?? termination?["indicator"] as? String
+        let images = body["usedImages"] as? [[String: Any]] ?? []
+        let threads = body["threads"] as? [[String: Any]] ?? []
+        let faulting = body["faultingThread"] as? Int ?? threads.firstIndex { $0["triggered"] as? Bool == true } ?? 0
+        let stack = faulting < threads.count ? threads[faulting]["frames"] as? [[String: Any]] ?? [] : []
+        func image(_ frame: [String: Any]) -> [String: Any] {
+            let index = frame["imageIndex"] as? Int ?? -1
+            return index >= 0 && index < images.count ? images[index] : [:]
+        }
+        func shown(_ frame: [String: Any]) -> String {
+            let symbol = (frame["symbol"] as? String).map { String($0.prefix(120)) } ?? "?"
+            return "\(symbol) (\(image(frame)["name"] as? String ?? "?"))"
+        }
+        let system = ["/System/", "/usr/lib/", "/Library/Apple/"]
+        let own = stack.filter { frame in
+            let path = image(frame)["path"] as? String ?? ""
+            return !path.isEmpty && !system.contains { path.hasPrefix($0) }
+        }
+        let report = CrashReport(exception: said.isEmpty ? "an unnamed exception" : said, termination: reasons,
+                                 frames: stack.prefix(6).map(shown), own: own.prefix(4).map(shown), path: path)
+        let pid = (body["pid"] as? Int).map(Int32.init)
+        return (report, pid, bundleID: header["bundleID"] as? String ?? (body["bundleInfo"] as? [String: Any])?["CFBundleIdentifier"] as? String)
+    }
+
+    /// One line: the exception, the system's reason, the top frames and the
+    /// first of the app's own, and where the report is.
+    public var summary: String {
+        var parts = [exception]
+        if let termination { parts.append(termination) }
+        parts.append("crashed thread: \(frames.joined(separator: " < "))")
+        if !own.isEmpty, own != Array(frames.prefix(own.count)) { parts.append("its first own frames: \(own.joined(separator: " < "))") }
+        parts.append("report: \(path)")
+        return parts.joined(separator: "; ")
+    }
+}
+#endif

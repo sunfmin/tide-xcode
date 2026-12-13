@@ -25,3 +25,5 @@ The app measures its runtime at launch (`HostRuntime`, with its model identifier
 Amended 2026-12-13. Felix, control session: tide-xcode is a demo project and is not tested on physical devices; "Mac 上的 iOS host 算数": the iOS host's app on the Mac counts as iPhone and iPad evidence. This supersedes the earlier rule here that these captures satisfy no iPhone or iPad target. The device host code above stays; nothing runs it.
 
 Each capture records the runtime that drew it. One the iOS host's app drew on the Mac, in compatibility mode, counts for iPhone and iPad, and `inspect` names its environment and limitations. A simulator, a virtual machine or the macOS host never counts. [Moonlight protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md) still serves these targets from a device alone, so a Moonlight session for one is refused until a client may accept compatibility mode.
+
+SwiftUI here crashes on a Stepper: [0020](0020-captures.md).

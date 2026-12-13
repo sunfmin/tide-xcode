@@ -16,6 +16,9 @@ public protocol Hosting: AnyObject {
     var revision: String { get }
     /// Answers `command`; a refusal is a reply with `error`, never a throw.
     func handle(_ command: HostCommand) -> HostReply
+    /// Whether the runtime that draws draws text larger at a larger text
+    /// size (measured at launch).
+    var textScales: Bool { get }
     /// Reloads whenever a source of the prototype is saved, telling
     /// `changed` what each reload did.
     func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
@@ -24,6 +27,8 @@ public protocol Hosting: AnyObject {
 extension SceneHost: Hosting {
     public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
+    /// macOS has no Dynamic Type: a Mac variant keeps `large`.
+    public var textScales: Bool { true }
 }
 
 /// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -62,6 +67,7 @@ public final class IOSHost: Hosting {
     public private(set) var revision: String
     /// The runtime the app reported at its last launch.
     public private(set) var runtime: HostRuntime
+    public var textScales: Bool { runtime.textScales }
     /// The seconds the last build took, the library's and the app's.
     public private(set) var buildSeconds: Double = 0
     private var running: Launched?
@@ -102,7 +108,7 @@ public final class IOSHost: Hosting {
             let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
             buildSeconds = bundle.seconds
             do {
-                launched = try Launched(bundle.app, bundleID: candidate, on: device, in: directory)
+                launched = try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory)
                 break
             } catch let error where "\(error)".contains(Launched.alreadyRunning) {
                 continue
@@ -139,7 +145,7 @@ public final class IOSHost: Hosting {
         if command.command == .reload {
             reply = HostReply(reload: reload())
         } else if let running {
-            reply = running.ask(command)
+            reply = running.ask(command, doing: doing(command))
             if command.command == .catalog { reply.runtime = runtime }
             if command.command == .capture, reply.error == nil, let png = reply.png.flatMap({ Data(base64Encoded: $0) }), let path = command.path {
                 // The app is sandboxed: the file is written here.
@@ -156,6 +162,17 @@ public final class IOSHost: Hosting {
         reply.ms = Monotonic.since(start)
         reply.id = command.id
         return reply
+    }
+
+    /// What `command` asks the app, as its error names it: the command, its
+    /// session, and the scenario and variant it draws.
+    func doing(_ command: HostCommand) -> String {
+        let open = command.session.flatMap { sessions[$0] }
+        var said = ["`\(command.command.rawValue)`"]
+        if let session = command.session { said.append("of session \(session)") }
+        if let scenario = command.scenario ?? open?.scenario { said.append("scenario \(scenario)") }
+        if let variant = command.store?.id ?? command.variant ?? open?.variant { said.append("variant \(variant)") }
+        return said.joined(separator: ", ")
     }
 
     /// Rebuilds and signs the app, then relaunches it and opens every
@@ -178,11 +195,27 @@ public final class IOSHost: Hosting {
         running?.end()
         running = nil
         try? FileManager.default.removeItem(at: scratch.appendingPathComponent("app-\(loads - 1)"))
-        let launched: Launched
-        do {
-            launched = try Launched(bundle.app, bundleID: bundleID, on: device, in: directory)
-        } catch {
-            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+        // An app that crashed is listed as running a while after it ended,
+        // more than 30 s, while macOS writes its report: then the app is
+        // launched under another identifier no app holds.
+        let candidates = device != nil ? [bundleID] : [bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID && !IOSHost.running($0) }
+        var launched: Launched?
+        var current = bundle
+        for (index, candidate) in candidates.enumerated() {
+            do {
+                if index > 0 { current = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory) }
+                launched = try Launched.start(current.app, bundleID: candidate, on: device, in: directory)
+                bundleID = candidate
+                break
+            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
+                continue
+            } catch {
+                return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+            }
+        }
+        guard let launched else {
+            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [],
+                                error: "every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
         }
         running = launched
         (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
@@ -203,7 +236,7 @@ public final class IOSHost: Hosting {
     private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
         var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
         open.restore = session.run
-        let reply = launched.ask(open)
+        let reply = launched.ask(open, doing: doing(open))
         guard reply.error == nil, let summary = reply.session else {
             sessions[session.id] = nil
             return .init(session: session.id, kept: false, reset: "not opened again: \(reply.error ?? "no session answered")")
@@ -412,8 +445,26 @@ final class Launched {
     /// end with its input.
     private let alive: () -> Bool
     private let stop: () -> Void
+    private let bundleID: String
+    /// When it was launched: a crash report of it is written after.
+    private let launched: Date
     /// How long a command may take before the app is taken for hung.
     static let patience: TimeInterval = 60
+    /// What an app that wrote nothing at launch is refused with.
+    static let silent = "wrote nothing within"
+
+    /// Launches `app` as `init` does, and once more when it writes nothing
+    /// at launch, saying so on stderr: on a loaded Mac its first write of a
+    /// preference has hung in cfprefsd for 20 minutes, while the next
+    /// launch started at once (docs/adr/0020-captures.md).
+    static func start(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws -> Launched {
+        do {
+            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+        } catch let error where "\(error)".contains(silent) {
+            FileHandle.standardError.write(Data("tide-host: \(error); launching it again, once\n".utf8))
+            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+        }
+    }
     /// What `open` says when an instance of the app runs already.
     static let alreadyRunning = "-10670"
 
@@ -421,6 +472,7 @@ final class Launched {
     /// stdio's files in `directory`, and reads its runtime and catalog.
     init(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws {
         let errors = directory.appendingPathComponent("stderr.log")
+        let launched = Date()
         let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
         // The app's pid on this Mac, once it says it.
         var pid: Int32 = 0
@@ -463,8 +515,12 @@ final class Launched {
             guard opened.status == 0 else {
                 throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
             }
-            alive = { pid > 0 && kill(pid, 0) == 0 }
+            // Before it says its pid, the app is the one launched under
+            // its identifier.
+            alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
             stop = {
+                if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
+                guard pid > 0 else { return }
                 kill(pid, SIGKILL)
                 while kill(pid, 0) == 0 { usleep(10_000) }
             }
@@ -472,9 +528,20 @@ final class Launched {
         // On a device, `devicectl`'s own lines come before the runtime.
         var said: [String] = []
         guard let first = Launched.next(lines, skipped: &said) else {
-            throw HostError.load("the iOS host's app wrote nothing within \(Int(Launched.patience)) s: \((said.suffix(3) + [Launched.tail(errors)]).joined(separator: " | "))")
+            let ended = !alive()
+            // Where its main thread is, read before it is ended.
+            let stuck = device == nil ? Launched.instance(bundleID, since: launched).flatMap { Launched.mainThread(of: $0.processIdentifier) } : nil
+            // Never left running: it would hold its identifier and the
+            // machine until a watchdog ends it.
+            stop()
+            let printed = Launched.console(said, errors)
+            if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
+                throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
+            }
+            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
         }
         guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
+            stop()
             throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
         }
         if device == nil { pid = runtime.pid }
@@ -484,18 +551,29 @@ final class Launched {
             throw fault
         }
         guard let ready = answered, let catalog = ready.catalog else {
+            let ended = !alive()
             stop()
-            throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
+            let crash = ended && device == nil ? CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched) : nil
+            throw HostError.load("the iOS host's app answered no catalog\(crash.map { ", having ended: \($0.summary)" } ?? ""). Its console last printed: \(Launched.console(said, errors))")
         }
         (self.catalog, catalogs) = (catalog, ready.catalogs ?? [catalog])
         (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
+        (self.bundleID, self.launched) = (bundleID, launched)
     }
 
-    func ask(_ command: HostCommand) -> HostReply {
+    /// The app's answer to `command`, which `doing` names in an error: when
+    /// the app ends, the crash macOS reported, else what its console last
+    /// printed.
+    func ask(_ command: HostCommand, doing: String) -> HostReply {
         do { try send((try? JSONEncoder().encode(command)) ?? Data()) } catch { return HostReply(error: "\(error)") }
         var skipped: [String] = []
         guard let answer = Launched.next(lines, skipped: &skipped) else {
-            return HostReply(error: "the iOS host's app \(alive() ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
+            let printed = Launched.console(skipped, errors)
+            if alive() {
+                return HostReply(error: "the iOS host's app did not answer within \(Int(Launched.patience)) s, in \(doing). Its console last printed: \(printed)")
+            }
+            let crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)
+            return HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? "macOS wrote no crash report of it within \(Int(CrashReport.patience)) s"). Its console last printed: \(printed)")
         }
         return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
     }
@@ -518,6 +596,55 @@ final class Launched {
             skipped.append(line)
         }
         return nil
+    }
+
+    /// The innermost frames of `pid`'s main thread, as `sample` reads them
+    /// in a second: `symbol (image) < caller (image)`. Nil when it reads
+    /// none.
+    static func mainThread(of pid: Int32) -> String? {
+        guard let sampled = try? Command.run(["/usr/bin/sample", "\(pid)", "1", "-mayDie"]), sampled.status == 0 else { return nil }
+        return heaviest(sampled.output)
+    }
+
+    /// The main thread's heaviest path in `sample`'s call graph, innermost
+    /// first, its last 5 frames.
+    static func heaviest(_ sampled: String) -> String? {
+        var frames: [String] = []
+        var depth = -1
+        var inMain = false
+        for line in sampled.split(separator: "\n") {
+            if line.contains("Thread_") {
+                if inMain { break }
+                inMain = line.contains("main-thread")
+                continue
+            }
+            guard inMain, let open = line.range(of: "  (in ") else { continue }
+            // Each frame is a count then its symbol, one column deeper than
+            // its caller; the first child is the heaviest.
+            let text = line[..<open.lowerBound]
+            guard let count = text.firstIndex(where: \.isNumber) else { continue }
+            let at = text.distance(from: text.startIndex, to: count)
+            if at <= depth { break }
+            depth = at
+            let symbol = text[count...].drop { $0.isNumber }.trimmingCharacters(in: .whitespaces)
+            let image = line[open.upperBound...].prefix { $0 != ")" }
+            frames.append("\(symbol) (\(image))")
+        }
+        return frames.isEmpty ? nil : frames.suffix(5).reversed().joined(separator: " < ")
+    }
+
+    /// The app launched as `bundleID` since `since` that runs now.
+    static func instance(_ bundleID: String, since: Date) -> NSRunningApplication? {
+        NSWorkspace.shared.runningApplications.first {
+            $0.bundleIdentifier == bundleID && ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
+        }
+    }
+
+    /// The last lines the app's console printed, `devicectl`'s `skipped`
+    /// among them, or that it printed none.
+    static func console(_ skipped: [String], _ errors: URL) -> String {
+        let said = (skipped.suffix(3) + [tail(errors)]).filter { !$0.isEmpty }.joined(separator: " | ")
+        return said.isEmpty ? "nothing" : said
     }
 
     static func tail(_ file: URL) -> String {

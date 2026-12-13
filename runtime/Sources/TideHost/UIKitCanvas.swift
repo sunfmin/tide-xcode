@@ -26,8 +26,19 @@ final class Canvas {
     /// Turns on the app's accessibility, as an assistive client running
     /// would: SwiftUI makes a view's accessibility elements only then, and
     /// nothing outside the app reads them. In process only.
+    ///
+    /// It writes a preference, and on a loaded Mac cfprefsd has left that
+    /// write unanswered for 20 minutes (the reading-log trial, 2026-12-13):
+    /// the app writes nothing, and the Mac names where it is, ends it and
+    /// launches it once more (`Launched.start`). It is read first, and not
+    /// written when an earlier launch left it on. Written on a thread of
+    /// its own instead, beside the library's load, the launch hung in dyld
+    /// every time (13 of 13 on 2026-12-14): it stays on the main thread.
     private static func enableAccessibility() {
         let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW) ?? UnsafeMutableRawPointer(bitPattern: -2)
+        // Kept from an earlier launch, it is not written again.
+        if let read = dlsym(library, "_AXSApplicationAccessibilityEnabled"),
+           unsafeBitCast(read, to: (@convention(c) () -> Int32).self)() != 0 { return }
         guard let found = dlsym(library, "_AXSApplicationAccessibilitySetEnabled") else { return }
         unsafeBitCast(found, to: (@convention(c) (Int32) -> Void).self)(1)
     }
@@ -335,6 +346,7 @@ extension HostRuntime {
         )
     }
 }
+
 
 extension SceneHost {
     /// Whether this runtime draws text larger at a larger text size.

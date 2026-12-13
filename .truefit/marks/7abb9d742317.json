@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Written on a thread of its own beside the library's load, every launch hung in dyld (13 of 13), so it stays on the main thread, and is not written when an earlier launch left it on.",
+  "source": "docs/adr/0020-captures.md:9"
+}

@@ -724,20 +724,30 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// Draws them through `host`'s own commands, the ones every host
       #|    /// answers alike: each in a session of its own, opened finished,
-      #|    /// captured and closed.
+      #|    /// captured and closed. With `targets`, the target platforms the
+      #|    /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
+      #|    /// is neither drawn nor owed: a project without iPadOS gets no iPad
+      #|    /// capture.
       #|    @MainActor
-      #|    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil) throws -> Manifest {
+      #|    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, targets: Set<String>? = nil) throws -> Manifest {
       #|        let catalog = host.catalog
       #|        let listed = host.handle(HostCommand(.catalog))
+      #|        let declared = { (device: String) -> Bool in
+      #|            guard let targets, let target = Variant.devices[device]?.target else { return true }
+      #|            return targets.contains(target)
+      #|        }
+      #|        // A text size the runtime draws as Large would be a capture no
+      #|        // larger than the base one: owed by a runtime where text grows.
+      #|        let unscaled = catalog.variants.filter { $0.refusal(on: host.platform) == nil && declared($0.platform) && $0.dynamicTypeSize != .large && !host.textScales }
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
-      #|            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+      #|            for variant in catalog.variants where variant.refusal(on: host.platform) == nil && declared(variant.platform) && !unscaled.contains(variant) {
       #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
       #|                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
       #|            }
       #|        }
       #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-      #|                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
+      #|                                uncovered: (listed.uncovered ?? []).filter { declared($0.platform) } + unscaled.map(Captures.unscaled), failing: failing(catalog))
       #|        try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
       #|    }
@@ -757,6 +767,12 @@ let runtime_files : Array[(String, String)] = [
       #|        _ = host.handle(HostCommand(.close, session: session))
       #|        guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
       #|        return capture
+      #|    }
+      #|
+      #|    /// Why `variant` is left to a runtime where text grows.
+      #|    static func unscaled(_ variant: Variant) -> Uncovered {
+      #|        Uncovered(variant: variant.id, platform: variant.platform,
+      #|                  reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0020-captures.md)")
       #|    }
       #|
       #|    static func failing(_ catalog: Catalog) -> [String: [String]] {
@@ -889,6 +905,116 @@ let runtime_files : Array[(String, String)] = [
       #|        let data = pipe.fileHandleForReading.readDataToEndOfFile()
       #|        process.waitUntilExit()
       #|        return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), seconds: Monotonic.since(start) / 1000)
+      #|    }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
+    "Sources/TideHost/CrashReport.swift",
+    (
+      #|#if os(macOS)
+      #|import Foundation
+      #|
+      #|/// What macOS wrote of a process that crashed: the newest report of it in
+      #|/// `~/Library/Logs/DiagnosticReports`, read as the iOS host's error names
+      #|/// it (docs/adr/0020-captures.md). The app's own console seldom says why
+      #|/// it ended; this does.
+      #|public struct CrashReport: Equatable {
+      #|    /// `EXC_BAD_ACCESS (SIGSEGV) KERN_PROTECTION_FAILURE at 0x…`.
+      #|    public var exception: String
+      #|    /// Why the system ended it, when it says: a watchdog's reason.
+      #|    public var termination: String?
+      #|    /// The crashed thread's top frames, innermost first: `symbol (image)`.
+      #|    public var frames: [String]
+      #|    /// The first frames of the crashed thread in code outside the system:
+      #|    /// the app's and the prototype's.
+      #|    public var own: [String]
+      #|    public var path: String
+      #|
+      #|    /// Where macOS writes them for this user.
+      #|    public static var directory: URL {
+      #|        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
+      #|    }
+      #|
+      #|    /// How long macOS may take to write a report after the process ended.
+      #|    public static let patience: TimeInterval = 15
+      #|
+      #|    /// The newest report of `process` written since `since`, of the pid
+      #|    /// `pid` when given, else of the bundle `bundleID`; waited for up to
+      #|    /// `patience`, as macOS writes it after the process ended. Nil when
+      #|    /// none comes.
+      #|    public static func newest(of process: String, pid: Int32?, bundleID: String?, since: Date, in directory: URL = directory,
+      #|                              patience: TimeInterval = patience) -> CrashReport? {
+      #|        let deadline = Date().addingTimeInterval(patience)
+      #|        repeat {
+      #|            let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+      #|            let candidates = files
+      #|                .filter { $0.lastPathComponent.hasPrefix(process + "-") && $0.pathExtension == "ips" }
+      #|                .compactMap { url -> (URL, Date)? in
+      #|                    guard let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+      #|                          date >= since.addingTimeInterval(-1) else { return nil }
+      #|                    return (url, date)
+      #|                }
+      #|                .sorted { $0.1 > $1.1 }
+      #|            for (url, _) in candidates {
+      #|                guard let text = try? String(contentsOf: url, encoding: .utf8), let found = parse(text, path: url.path) else { continue }
+      #|                if let pid, found.pid != pid { continue }
+      #|                if pid == nil, let bundleID, found.bundleID != bundleID { continue }
+      #|                return found.report
+      #|            }
+      #|            if Date() >= deadline { return nil }
+      #|            usleep(250_000)
+      #|        } while true
+      #|    }
+      #|
+      #|    /// The report `text`, macOS's `.ips`: a line of JSON, its header, then
+      #|    /// the body's JSON, with the pid and bundle it is of. Nil when it is
+      #|    /// not one.
+      #|    static func parse(_ text: String, path: String) -> (report: CrashReport, pid: Int32?, bundleID: String?)? {
+      #|        let parts = text.split(separator: "\n", maxSplits: 1).map(String.init)
+      #|        guard parts.count == 2,
+      #|              let header = try? JSONSerialization.jsonObject(with: Data(parts[0].utf8)) as? [String: Any],
+      #|              let body = try? JSONSerialization.jsonObject(with: Data(parts[1].utf8)) as? [String: Any] else { return nil }
+      #|        let exception = body["exception"] as? [String: Any] ?? [:]
+      #|        var said = [exception["type"] as? String, (exception["signal"] as? String).map { "(\($0))" }, exception["subtype"] as? String]
+      #|            .compactMap { $0 }.joined(separator: " ")
+      #|        if let message = exception["message"] as? String { said += ": \(message)" }
+      #|        let termination = body["termination"] as? [String: Any]
+      #|        let reasons = (termination?["reasons"] as? [String])?.first ?? termination?["indicator"] as? String
+      #|        let images = body["usedImages"] as? [[String: Any]] ?? []
+      #|        let threads = body["threads"] as? [[String: Any]] ?? []
+      #|        let faulting = body["faultingThread"] as? Int ?? threads.firstIndex { $0["triggered"] as? Bool == true } ?? 0
+      #|        let stack = faulting < threads.count ? threads[faulting]["frames"] as? [[String: Any]] ?? [] : []
+      #|        func image(_ frame: [String: Any]) -> [String: Any] {
+      #|            let index = frame["imageIndex"] as? Int ?? -1
+      #|            return index >= 0 && index < images.count ? images[index] : [:]
+      #|        }
+      #|        func shown(_ frame: [String: Any]) -> String {
+      #|            let symbol = (frame["symbol"] as? String).map { String($0.prefix(120)) } ?? "?"
+      #|            return "\(symbol) (\(image(frame)["name"] as? String ?? "?"))"
+      #|        }
+      #|        let system = ["/System/", "/usr/lib/", "/Library/Apple/"]
+      #|        let own = stack.filter { frame in
+      #|            let path = image(frame)["path"] as? String ?? ""
+      #|            return !path.isEmpty && !system.contains { path.hasPrefix($0) }
+      #|        }
+      #|        let report = CrashReport(exception: said.isEmpty ? "an unnamed exception" : said, termination: reasons,
+      #|                                 frames: stack.prefix(6).map(shown), own: own.prefix(4).map(shown), path: path)
+      #|        let pid = (body["pid"] as? Int).map(Int32.init)
+      #|        return (report, pid, bundleID: header["bundleID"] as? String ?? (body["bundleInfo"] as? [String: Any])?["CFBundleIdentifier"] as? String)
+      #|    }
+      #|
+      #|    /// One line: the exception, the system's reason, the top frames and the
+      #|    /// first of the app's own, and where the report is.
+      #|    public var summary: String {
+      #|        var parts = [exception]
+      #|        if let termination { parts.append(termination) }
+      #|        parts.append("crashed thread: \(frames.joined(separator: " < "))")
+      #|        if !own.isEmpty, own != Array(frames.prefix(own.count)) { parts.append("its first own frames: \(own.joined(separator: " < "))") }
+      #|        parts.append("report: \(path)")
+      #|        return parts.joined(separator: "; ")
       #|    }
       #|}
       #|#endif
@@ -1369,6 +1495,9 @@ let runtime_files : Array[(String, String)] = [
       #|    var revision: String { get }
       #|    /// Answers `command`; a refusal is a reply with `error`, never a throw.
       #|    func handle(_ command: HostCommand) -> HostReply
+      #|    /// Whether the runtime that draws draws text larger at a larger text
+      #|    /// size (measured at launch).
+      #|    var textScales: Bool { get }
       #|    /// Reloads whenever a source of the prototype is saved, telling
       #|    /// `changed` what each reload did.
       #|    func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
@@ -1377,6 +1506,8 @@ let runtime_files : Array[(String, String)] = [
       #|extension SceneHost: Hosting {
       #|    public var platform: HostPlatform { Session.host }
       #|    public var catalog: Catalog { module.catalog }
+      #|    /// macOS has no Dynamic Type: a Mac variant keeps `large`.
+      #|    public var textScales: Bool { true }
       #|}
       #|
       #|/// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -1415,6 +1546,7 @@ let runtime_files : Array[(String, String)] = [
       #|    public private(set) var revision: String
       #|    /// The runtime the app reported at its last launch.
       #|    public private(set) var runtime: HostRuntime
+      #|    public var textScales: Bool { runtime.textScales }
       #|    /// The seconds the last build took, the library's and the app's.
       #|    public private(set) var buildSeconds: Double = 0
       #|    private var running: Launched?
@@ -1455,7 +1587,7 @@ let runtime_files : Array[(String, String)] = [
       #|            let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
       #|            buildSeconds = bundle.seconds
       #|            do {
-      #|                launched = try Launched(bundle.app, bundleID: candidate, on: device, in: directory)
+      #|                launched = try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory)
       #|                break
       #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
       #|                continue
@@ -1492,7 +1624,7 @@ let runtime_files : Array[(String, String)] = [
       #|        if command.command == .reload {
       #|            reply = HostReply(reload: reload())
       #|        } else if let running {
-      #|            reply = running.ask(command)
+      #|            reply = running.ask(command, doing: doing(command))
       #|            if command.command == .catalog { reply.runtime = runtime }
       #|            if command.command == .capture, reply.error == nil, let png = reply.png.flatMap({ Data(base64Encoded: $0) }), let path = command.path {
       #|                // The app is sandboxed: the file is written here.
@@ -1509,6 +1641,17 @@ let runtime_files : Array[(String, String)] = [
       #|        reply.ms = Monotonic.since(start)
       #|        reply.id = command.id
       #|        return reply
+      #|    }
+      #|
+      #|    /// What `command` asks the app, as its error names it: the command, its
+      #|    /// session, and the scenario and variant it draws.
+      #|    func doing(_ command: HostCommand) -> String {
+      #|        let open = command.session.flatMap { sessions[$0] }
+      #|        var said = ["`\(command.command.rawValue)`"]
+      #|        if let session = command.session { said.append("of session \(session)") }
+      #|        if let scenario = command.scenario ?? open?.scenario { said.append("scenario \(scenario)") }
+      #|        if let variant = command.store?.id ?? command.variant ?? open?.variant { said.append("variant \(variant)") }
+      #|        return said.joined(separator: ", ")
       #|    }
       #|
       #|    /// Rebuilds and signs the app, then relaunches it and opens every
@@ -1531,11 +1674,27 @@ let runtime_files : Array[(String, String)] = [
       #|        running?.end()
       #|        running = nil
       #|        try? FileManager.default.removeItem(at: scratch.appendingPathComponent("app-\(loads - 1)"))
-      #|        let launched: Launched
-      #|        do {
-      #|            launched = try Launched(bundle.app, bundleID: bundleID, on: device, in: directory)
-      #|        } catch {
-      #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+      #|        // An app that crashed is listed as running a while after it ended,
+      #|        // more than 30 s, while macOS writes its report: then the app is
+      #|        // launched under another identifier no app holds.
+      #|        let candidates = device != nil ? [bundleID] : [bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID && !IOSHost.running($0) }
+      #|        var launched: Launched?
+      #|        var current = bundle
+      #|        for (index, candidate) in candidates.enumerated() {
+      #|            do {
+      #|                if index > 0 { current = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory) }
+      #|                launched = try Launched.start(current.app, bundleID: candidate, on: device, in: directory)
+      #|                bundleID = candidate
+      #|                break
+      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
+      #|                continue
+      #|            } catch {
+      #|                return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
+      #|            }
+      #|        }
+      #|        guard let launched else {
+      #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [],
+      #|                                error: "every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
       #|        }
       #|        running = launched
       #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
@@ -1556,7 +1715,7 @@ let runtime_files : Array[(String, String)] = [
       #|    private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
       #|        var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
       #|        open.restore = session.run
-      #|        let reply = launched.ask(open)
+      #|        let reply = launched.ask(open, doing: doing(open))
       #|        guard reply.error == nil, let summary = reply.session else {
       #|            sessions[session.id] = nil
       #|            return .init(session: session.id, kept: false, reset: "not opened again: \(reply.error ?? "no session answered")")
@@ -1765,8 +1924,26 @@ let runtime_files : Array[(String, String)] = [
       #|    /// end with its input.
       #|    private let alive: () -> Bool
       #|    private let stop: () -> Void
+      #|    private let bundleID: String
+      #|    /// When it was launched: a crash report of it is written after.
+      #|    private let launched: Date
       #|    /// How long a command may take before the app is taken for hung.
       #|    static let patience: TimeInterval = 60
+      #|    /// What an app that wrote nothing at launch is refused with.
+      #|    static let silent = "wrote nothing within"
+      #|
+      #|    /// Launches `app` as `init` does, and once more when it writes nothing
+      #|    /// at launch, saying so on stderr: on a loaded Mac its first write of a
+      #|    /// preference has hung in cfprefsd for 20 minutes, while the next
+      #|    /// launch started at once (docs/adr/0020-captures.md).
+      #|    static func start(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws -> Launched {
+      #|        do {
+      #|            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+      #|        } catch let error where "\(error)".contains(silent) {
+      #|            FileHandle.standardError.write(Data("tide-host: \(error); launching it again, once\n".utf8))
+      #|            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+      #|        }
+      #|    }
       #|    /// What `open` says when an instance of the app runs already.
       #|    static let alreadyRunning = "-10670"
       #|
@@ -1774,6 +1951,7 @@ let runtime_files : Array[(String, String)] = [
       #|    /// stdio's files in `directory`, and reads its runtime and catalog.
       #|    init(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws {
       #|        let errors = directory.appendingPathComponent("stderr.log")
+      #|        let launched = Date()
       #|        let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
       #|        // The app's pid on this Mac, once it says it.
       #|        var pid: Int32 = 0
@@ -1816,8 +1994,12 @@ let runtime_files : Array[(String, String)] = [
       #|            guard opened.status == 0 else {
       #|                throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
       #|            }
-      #|            alive = { pid > 0 && kill(pid, 0) == 0 }
+      #|            // Before it says its pid, the app is the one launched under
+      #|            // its identifier.
+      #|            alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
       #|            stop = {
+      #|                if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
+      #|                guard pid > 0 else { return }
       #|                kill(pid, SIGKILL)
       #|                while kill(pid, 0) == 0 { usleep(10_000) }
       #|            }
@@ -1825,9 +2007,20 @@ let runtime_files : Array[(String, String)] = [
       #|        // On a device, `devicectl`'s own lines come before the runtime.
       #|        var said: [String] = []
       #|        guard let first = Launched.next(lines, skipped: &said) else {
-      #|            throw HostError.load("the iOS host's app wrote nothing within \(Int(Launched.patience)) s: \((said.suffix(3) + [Launched.tail(errors)]).joined(separator: " | "))")
+      #|            let ended = !alive()
+      #|            // Where its main thread is, read before it is ended.
+      #|            let stuck = device == nil ? Launched.instance(bundleID, since: launched).flatMap { Launched.mainThread(of: $0.processIdentifier) } : nil
+      #|            // Never left running: it would hold its identifier and the
+      #|            // machine until a watchdog ends it.
+      #|            stop()
+      #|            let printed = Launched.console(said, errors)
+      #|            if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
+      #|                throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
+      #|            }
+      #|            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
       #|        }
       #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
+      #|            stop()
       #|            throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
       #|        }
       #|        if device == nil { pid = runtime.pid }
@@ -1837,18 +2030,29 @@ let runtime_files : Array[(String, String)] = [
       #|            throw fault
       #|        }
       #|        guard let ready = answered, let catalog = ready.catalog else {
+      #|            let ended = !alive()
       #|            stop()
-      #|            throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
+      #|            let crash = ended && device == nil ? CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched) : nil
+      #|            throw HostError.load("the iOS host's app answered no catalog\(crash.map { ", having ended: \($0.summary)" } ?? ""). Its console last printed: \(Launched.console(said, errors))")
       #|        }
       #|        (self.catalog, catalogs) = (catalog, ready.catalogs ?? [catalog])
       #|        (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
+      #|        (self.bundleID, self.launched) = (bundleID, launched)
       #|    }
       #|
-      #|    func ask(_ command: HostCommand) -> HostReply {
+      #|    /// The app's answer to `command`, which `doing` names in an error: when
+      #|    /// the app ends, the crash macOS reported, else what its console last
+      #|    /// printed.
+      #|    func ask(_ command: HostCommand, doing: String) -> HostReply {
       #|        do { try send((try? JSONEncoder().encode(command)) ?? Data()) } catch { return HostReply(error: "\(error)") }
       #|        var skipped: [String] = []
       #|        guard let answer = Launched.next(lines, skipped: &skipped) else {
-      #|            return HostReply(error: "the iOS host's app \(alive() ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
+      #|            let printed = Launched.console(skipped, errors)
+      #|            if alive() {
+      #|                return HostReply(error: "the iOS host's app did not answer within \(Int(Launched.patience)) s, in \(doing). Its console last printed: \(printed)")
+      #|            }
+      #|            let crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)
+      #|            return HostReply(error: "the iOS host's app has ended in \(doing): \(crash?.summary ?? "macOS wrote no crash report of it within \(Int(CrashReport.patience)) s"). Its console last printed: \(printed)")
       #|        }
       #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
       #|    }
@@ -1871,6 +2075,55 @@ let runtime_files : Array[(String, String)] = [
       #|            skipped.append(line)
       #|        }
       #|        return nil
+      #|    }
+      #|
+      #|    /// The innermost frames of `pid`'s main thread, as `sample` reads them
+      #|    /// in a second: `symbol (image) < caller (image)`. Nil when it reads
+      #|    /// none.
+      #|    static func mainThread(of pid: Int32) -> String? {
+      #|        guard let sampled = try? Command.run(["/usr/bin/sample", "\(pid)", "1", "-mayDie"]), sampled.status == 0 else { return nil }
+      #|        return heaviest(sampled.output)
+      #|    }
+      #|
+      #|    /// The main thread's heaviest path in `sample`'s call graph, innermost
+      #|    /// first, its last 5 frames.
+      #|    static func heaviest(_ sampled: String) -> String? {
+      #|        var frames: [String] = []
+      #|        var depth = -1
+      #|        var inMain = false
+      #|        for line in sampled.split(separator: "\n") {
+      #|            if line.contains("Thread_") {
+      #|                if inMain { break }
+      #|                inMain = line.contains("main-thread")
+      #|                continue
+      #|            }
+      #|            guard inMain, let open = line.range(of: "  (in ") else { continue }
+      #|            // Each frame is a count then its symbol, one column deeper than
+      #|            // its caller; the first child is the heaviest.
+      #|            let text = line[..<open.lowerBound]
+      #|            guard let count = text.firstIndex(where: \.isNumber) else { continue }
+      #|            let at = text.distance(from: text.startIndex, to: count)
+      #|            if at <= depth { break }
+      #|            depth = at
+      #|            let symbol = text[count...].drop { $0.isNumber }.trimmingCharacters(in: .whitespaces)
+      #|            let image = line[open.upperBound...].prefix { $0 != ")" }
+      #|            frames.append("\(symbol) (\(image))")
+      #|        }
+      #|        return frames.isEmpty ? nil : frames.suffix(5).reversed().joined(separator: " < ")
+      #|    }
+      #|
+      #|    /// The app launched as `bundleID` since `since` that runs now.
+      #|    static func instance(_ bundleID: String, since: Date) -> NSRunningApplication? {
+      #|        NSWorkspace.shared.runningApplications.first {
+      #|            $0.bundleIdentifier == bundleID && ($0.launchDate ?? .distantFuture) >= since.addingTimeInterval(-1)
+      #|        }
+      #|    }
+      #|
+      #|    /// The last lines the app's console printed, `devicectl`'s `skipped`
+      #|    /// among them, or that it printed none.
+      #|    static func console(_ skipped: [String], _ errors: URL) -> String {
+      #|        let said = (skipped.suffix(3) + [tail(errors)]).filter { !$0.isEmpty }.joined(separator: " | ")
+      #|        return said.isEmpty ? "nothing" : said
       #|    }
       #|
       #|    static func tail(_ file: URL) -> String {
@@ -3064,8 +3317,19 @@ let runtime_files : Array[(String, String)] = [
       #|    /// Turns on the app's accessibility, as an assistive client running
       #|    /// would: SwiftUI makes a view's accessibility elements only then, and
       #|    /// nothing outside the app reads them. In process only.
+      #|    ///
+      #|    /// It writes a preference, and on a loaded Mac cfprefsd has left that
+      #|    /// write unanswered for 20 minutes (the reading-log trial, 2026-12-13):
+      #|    /// the app writes nothing, and the Mac names where it is, ends it and
+      #|    /// launches it once more (`Launched.start`). It is read first, and not
+      #|    /// written when an earlier launch left it on. Written on a thread of
+      #|    /// its own instead, beside the library's load, the launch hung in dyld
+      #|    /// every time (13 of 13 on 2026-12-14): it stays on the main thread.
       #|    private static func enableAccessibility() {
       #|        let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW) ?? UnsafeMutableRawPointer(bitPattern: -2)
+      #|        // Kept from an earlier launch, it is not written again.
+      #|        if let read = dlsym(library, "_AXSApplicationAccessibilityEnabled"),
+      #|           unsafeBitCast(read, to: (@convention(c) () -> Int32).self)() != 0 { return }
       #|        guard let found = dlsym(library, "_AXSApplicationAccessibilitySetEnabled") else { return }
       #|        unsafeBitCast(found, to: (@convention(c) (Int32) -> Void).self)(1)
       #|    }
@@ -3373,6 +3637,7 @@ let runtime_files : Array[(String, String)] = [
       #|        )
       #|    }
       #|}
+      #|
       #|
       #|extension SceneHost {
       #|    /// Whether this runtime draws text larger at a larger text size.
@@ -3774,6 +4039,13 @@ let runtime_files : Array[(String, String)] = [
       #|    /// Reads stdin on a thread of its own and answers each line on the main
       #|    /// actor; exits at the end of input. A line that is no command is
       #|    /// answered with the commands there are.
+      #|    /// Says on stderr the step the app is in, as its console's last line:
+      #|    /// what the Mac names when it writes nothing in time.
+      #|    public static func stage(_ step: String) {
+      #|        let time = Date().formatted(.iso8601.time(includingFractionalSeconds: true))
+      #|        FileHandle.standardError.write(Data("tide-ios-host \(time): \(step)\n".utf8))
+      #|    }
+      #|
       #|    public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
       #|        Thread.detachNewThread {
       #|            while let line = readLine() { answerLine(line, answer) }
@@ -4602,11 +4874,14 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// The variants every prototype is captured in unless it names its own:
-      #|    /// each target's, of which a host draws only its own platform's.
+      #|    /// each target's, of which a host draws only its own platform's. Each
+      #|    /// appearance at the base text size; the largest text size apart.
       #|    public static let standard: [Variant] = [
       #|        Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
-      #|        Variant("iphone-dark-xxl", platform: "iPhone", width: 393, height: 852, dark: true, textSize: "xxxLarge"),
+      #|        Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true),
+      #|        Variant("iphone-xxl", platform: "iPhone", width: 393, height: 852, textSize: "xxxLarge"),
       #|        Variant("ipad-light", platform: "iPad", width: 820, height: 1180),
+      #|        Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true),
       #|        Variant("mac-light", platform: "Mac", width: 1024, height: 720),
       #|        Variant("mac-dark", platform: "Mac", width: 1024, height: 720, dark: true),
       #|    ]
@@ -4759,6 +5034,7 @@ let runtime_files : Array[(String, String)] = [
       #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
       #|           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
       #|           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
+      #|           [--targets <iOS,iPadOS,macOS>]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
@@ -4767,7 +5043,8 @@ let runtime_files : Array[(String, String)] = [
       #|                host draws to --out (default ./captures), with manifest.json
       #|                binding each to its evidence and its host and naming in
       #|                `uncovered` each variant only the other host draws, none
-      #|                drawn here
+      #|                drawn here; with --targets, only the variants of those
+      #|                target platforms, drawn or uncovered
       #|      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
       #|                scenario, variant, scale and path), opaque, and prints what
       #|                it took, to the file --out when given; a scenario the
@@ -4801,6 +5078,11 @@ let runtime_files : Array[(String, String)] = [
       #|    it writes, as `host_build`: tide-xcode passes the one it built
       #|    (docs/adr/0019-host-in-tide-xcode.md).
       #|
+      #|    --targets names the target platforms the project declares, comma
+      #|    separated: `captures` draws, and names uncovered, only their variants,
+      #|    so a project without iPadOS gets no iPad capture. tide-xcode passes its
+      #|    manifest's `platforms`.
+      #|
       #|    --device runs the iOS host's app on that iPhone or iPad instead of this
       #|    Mac (with --platform iOS): signed for it, installed with `xcrun
       #|    devicectl device install app` and launched with its console as the
@@ -4822,6 +5104,7 @@ let runtime_files : Array[(String, String)] = [
       #|    var platform = HostPlatform.macOS
       #|    var device: Device?
       #|    var hostBuild: HostBuild?
+      #|    var targets: Set<String>?
       #|
       #|    init(_ arguments: [String]) throws {
       #|        var rest = arguments[...]
@@ -4840,6 +5123,11 @@ let runtime_files : Array[(String, String)] = [
       #|                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
       #|                platform = found
       #|            case "--device": device = try Device(value)
+      #|            case "--targets":
+      #|                let named = Set(value.split(separator: ",").map(String.init))
+      #|                let known = Set(Variant.devices.values.map(\.target))
+      #|                guard !named.isEmpty, named.isSubset(of: known) else { throw HostError.refused("--targets takes some of \(known.sorted().joined(separator: ", ")), comma separated") }
+      #|                targets = named
       #|            case "--host-build": hostBuild = try JSONDecoder().decode(HostBuild.self, from: Data(value.utf8))
       #|            case "--samples":
       #|                guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
@@ -4913,7 +5201,7 @@ let runtime_files : Array[(String, String)] = [
       #|            emit(try loaded().module.catalog)
       #|        case "captures":
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-      #|            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild), by: options.hostBuild)
+      #|            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, targets: options.targets), by: options.hostBuild)
       #|        case "screenshots":
       #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
       #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
@@ -4992,12 +5280,15 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|
       #|    private func serve(_ scene: UIWindowScene) throws {
+      #|        // What the Mac names when the app writes nothing: the step it is in.
+      #|        CommandLoop.stage("turning on accessibility, a preference cfprefsd writes")
       #|        SceneHost.windowScene = scene
       #|        let info = Bundle.main.infoDictionary ?? [:]
       #|        guard let name = info[Key.library] as? String, let revision = info[Key.revision] as? String else {
       #|            throw HostError.load("the app's Info.plist names no \(Key.library) and \(Key.revision): IOSHost writes them")
       #|        }
       #|        let library = Bundle.main.privateFrameworksURL!.appendingPathComponent(name)
+      #|        CommandLoop.stage("loading \(name)")
       #|        let host = try SceneHost(try LoadedModule(library, copy: nil), revision: revision)
       #|        // On a device `devicectl` passes no input: each command comes as a file.
       #|        var inbox: URL?
@@ -5010,6 +5301,7 @@ let runtime_files : Array[(String, String)] = [
       #|            // suspends the app mid-run: it stays awake while it serves.
       #|            UIApplication.shared.isIdleTimerDisabled = true
       #|        }
+      #|        CommandLoop.stage("measuring the runtime")
       #|        CommandLoop.emit(HostRuntime.current)
       #|        var ready = HostReply(catalog: host.module.catalog)
       #|        ready.catalogs = host.catalogs
@@ -5046,4 +5338,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "83a5561f8f18c672"
+pub let runtime_digest : String = "46116a56062fe623"

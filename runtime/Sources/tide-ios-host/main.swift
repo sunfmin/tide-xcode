@@ -48,12 +48,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func serve(_ scene: UIWindowScene) throws {
+        // What the Mac names when the app writes nothing: the step it is in.
+        CommandLoop.stage("turning on accessibility, a preference cfprefsd writes")
         SceneHost.windowScene = scene
         let info = Bundle.main.infoDictionary ?? [:]
         guard let name = info[Key.library] as? String, let revision = info[Key.revision] as? String else {
             throw HostError.load("the app's Info.plist names no \(Key.library) and \(Key.revision): IOSHost writes them")
         }
         let library = Bundle.main.privateFrameworksURL!.appendingPathComponent(name)
+        CommandLoop.stage("loading \(name)")
         let host = try SceneHost(try LoadedModule(library, copy: nil), revision: revision)
         // On a device `devicectl` passes no input: each command comes as a file.
         var inbox: URL?
@@ -66,6 +69,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             // suspends the app mid-run: it stays awake while it serves.
             UIApplication.shared.isIdleTimerDisabled = true
         }
+        CommandLoop.stage("measuring the runtime")
         CommandLoop.emit(HostRuntime.current)
         var ready = HostReply(catalog: host.module.catalog)
         ready.catalogs = host.catalogs
