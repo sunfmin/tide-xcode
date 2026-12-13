@@ -545,11 +545,15 @@ test "a PNG's size and alpha are read from its header" {
 /// A replay record of the scenarios `scenarios`, as `tide-host replay`
 /// writes it.
 fn replay_of(scenarios : Array[Json]) -> Array[@project.Replayed] raise {
-  @project.read_replay({
-    "prototype": "Todo",
-    "revision": "abc",
-    "scenarios": Json::array(scenarios),
-  })
+  @project.read_replay(
+    {
+      "prototype": "Todo",
+      "revision": "abc",
+      "host": "macOS",
+      "scenarios": Json::array(scenarios),
+    },
+    on=MacOS,
+  )
 }
 
 ///|
@@ -630,8 +634,33 @@ test "a replay record with a field the host does not write is refused" {
     "scenarios": [],
     "extra": 1,
   }
-  let read = Ok(@project.read_replay(bad)) catch { e => Err(e) }
+  let read = Ok(@project.read_replay(bad, on=MacOS)) catch { e => Err(e) }
   assert_true(read is Err(@input.UnknownField(_)))
+}
+
+///|
+test "a replay is read only as the host it was asked of: another's, or one naming none, is refused" {
+  let record = (host : Json?) => {
+    let o : Map[String, Json] = {
+      "prototype": "Todo",
+      "revision": "abc",
+      "scenarios": [],
+    }
+    if host is Some(h) {
+      o["host"] = h
+    }
+    Json::object(o)
+  }
+  assert_eq(@project.read_replay(record(Some("iOS")), on=IPadOS), [])
+  for found in [Some(Json::string("macOS")), None] {
+    let read = Ok(@project.read_replay(record(found), on=IOS)) catch {
+      e => Err(e)
+    }
+    guard read is Err(@input.BadInput(why)) else {
+      fail("read without refusal")
+    }
+    assert_true(why.contains("asked of the iOS host"), msg=why)
+  }
 }
 
 ///|

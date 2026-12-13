@@ -188,6 +188,7 @@ final class IOSHostTests: XCTestCase {
         let replay = try Replay.run(host)
         XCTAssertEqual(replay.scenarios.map(\.id), host.catalog.scenarios.map(\.id))
         XCTAssertEqual(replay.revision, manifest.revision)
+        XCTAssertEqual(replay.host, "iOS")
         XCTAssertEqual(replay.scenarios.first { $0.id == "add-task" }?.ends, "list")
     }
 

@@ -392,7 +392,21 @@ async fn replay_scenarios(
   let replays = []
   for host in m.hosts() {
     let out = run_host(dir, m, "replay", "replay-\{label}", on=host, failure~)
-    replays.push((host, read(out, "the replay", @project.read_replay)))
+    let json = text(out)
+    let replayed = @project.read_replay(
+      @input.parse(json, "the replay"),
+      on=host,
+    ) catch {
+      e =>
+        raise Stop(
+          @core.Answer::refuse(
+            BuildFailed,
+            "\{failure.0}: \{e.message()}",
+            "run `\{@core.binary} upgrade \{dir}` without `--replay` first: it brings the tide-host that replays on each platform's own host; then upgrade with `--replay` again. \{failure.1}",
+          ),
+        )
+    }
+    replays.push((host, replayed))
   }
   replays
 }

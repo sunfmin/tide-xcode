@@ -36,12 +36,27 @@ pub(all) struct Changed {
 
 ///|
 /// The scenarios of a replay record, as `tide-host replay` writes it:
-/// `{"prototype", "revision", "scenarios": [{"id", "title", "screen",
-/// "ends", "expect", "failures", "run", "elements": [{"id", "role",
-/// "label"}]}]}`.
-pub fn read_replay(json : Json) -> Array[Replayed] raise @input.InputError {
+/// `{"prototype", "revision", "host", "scenarios": [{"id", "title",
+/// "screen", "ends", "expect", "failures", "run", "elements": [{"id",
+/// "role", "label"}]}]}`. Refused unless `on`'s host replayed it: a record
+/// of another host, or naming none (a tide-host older than its `--platform`
+/// for replays), is no replay on it.
+pub fn read_replay(
+  json : Json,
+  on~ : @design.Platform,
+) -> Array[Replayed] raise @input.InputError {
   let what = "the replay"
-  let o = @input.Obj::new(json, what, ["prototype", "revision", "scenarios"])
+  let o = @input.Obj::new(json, what, [
+    "prototype", "revision", "host", "scenarios",
+  ])
+  let asked = on.host().name()
+  match o.get("host") {
+    Some(String(h)) if h == asked => ()
+    found =>
+      raise @input.InputError::BadInput(
+        "\{what} was asked of the \{asked} host, and \{match found { Some(String(h)) => "the \{h} host replayed it" ; _ => "it names no host: the project's tide-host is older than replays on each platform's host" }}; nothing stands in for a replay on the \{asked} host",
+      )
+  }
   o
   .items("scenarios")
   .map(item => {

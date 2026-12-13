@@ -71,7 +71,7 @@ pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
 
-pub fn read_replay(@json.Json) -> Array[Replayed] raise @input.InputError
+pub fn read_replay(@json.Json, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
 
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 

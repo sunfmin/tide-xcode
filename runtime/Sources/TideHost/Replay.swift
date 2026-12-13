@@ -12,6 +12,8 @@ public enum Replay {
     public struct Record: Codable, Equatable {
         public var prototype: String
         public var revision: String
+        /// The host that replayed it: what a reader checks it asked for.
+        public var host: String
         public var scenarios: [Scenario]
     }
 
@@ -45,7 +47,7 @@ public enum Replay {
                 expect: entry.expect, failures: entry.failures, run: summary.run, elements: summary.semantics
             ))
         }
-        return Record(prototype: catalog.prototype, revision: host.revision, scenarios: scenarios)
+        return Record(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, scenarios: scenarios)
     }
 }
 #endif
