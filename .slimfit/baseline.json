@@ -265,6 +265,12 @@
       "metric": "uncovered_lines",
       "level": 609.0,
       "reason": "the rise is the app template's modules (purchase, account, push, API): their live clients against Apple's services and its SwiftUI bodies, which the fixture clients and the hosts stand in for"
+    },
+    {
+      "suite": "starter",
+      "metric": "test_seconds",
+      "level": 3.915,
+      "reason": "the rise bought the template modules' scenario and fixture tests and every locale of its catalog checked; 6 s for the suite"
     }
   ],
   "measured": {
