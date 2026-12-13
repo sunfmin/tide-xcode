@@ -167,8 +167,9 @@ public final class SceneHost {
         return HostReply(session: session.summary)
     }
 
-    /// Gives `session` the input `command` names; answers the controls after
-    /// it, what it changed and the actions the run took.
+    /// Gives `session` the input `command` names; answers the controls once
+    /// the window has settled after it, what it changed and the actions the
+    /// run took.
     private func input(_ command: HostCommand, _ session: Session, _ module: LoadedModule) throws -> HostReply {
         let before = session.controls()
         let index = command.index ?? 0
@@ -183,7 +184,7 @@ public final class SceneHost {
         default:
             try session.wheel(x: try need(command.x, "x"), y: try need(command.y, "y"), dx: command.dx ?? 0, dy: command.dy ?? 0, module: module)
         }
-        let after = session.controls()
+        let after = session.settledControls()
         var reply = HostReply(session: session.summary)
         reply.controls = after
         reply.observe(session)

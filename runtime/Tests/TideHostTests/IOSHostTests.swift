@@ -372,6 +372,24 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(control("a", "tasks.draft")!.value, "")
     }
 
+    /// An input answers once iOS's window shows its effect: the two
+    /// inspections after it read the tree it answered.
+    func testAnInputAnswersTheSettledTreeThatTheInspectionsAfterItRead() {
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "ipad-light"))
+        for command in [
+            HostCommand(.clear, session: "a", target: "tasks.draft"),
+            HostCommand(.type, session: "a", target: "tasks.draft", text: "Plan the first two screens"),
+            HostCommand(.press, session: "a", target: "tasks.add"),
+            HostCommand(.type, session: "a", target: "tasks.draft", text: "Milk"),
+        ] {
+            let answered = ok(command).controls
+            let (first, second) = (controls("a"), controls("a"))
+            XCTAssertEqual(first, answered, "\(command.command) \(command.target ?? "")")
+            XCTAssertEqual(second, first, "\(command.command) \(command.target ?? "")")
+        }
+        XCTAssertEqual(control("a", "tasks.draft")?.value, "Milk")
+    }
+
     func testPressesAndTheWheelRunTheViewsOwnActions() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         let pressed = ok(HostCommand(.press, session: "a", target: "task-report"))

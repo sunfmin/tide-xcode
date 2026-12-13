@@ -150,12 +150,17 @@ final class Canvas {
     /// A turn of the run loop lets SwiftUI apply the change and run its
     /// onAppear and onChange (focus, scroll); then the frame is laid out
     /// and drawn.
-    private func settle() {
+    private func settle(waiting: TimeInterval = 0) {
         let frame = window.contentView?.superview ?? window.contentView!
-        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+        RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
     }
+
+    /// One turn of the run loop, waiting a few milliseconds for work queued
+    /// on it (a binding's update, a field's text reaching its element),
+    /// then the frame laid out and drawn.
+    func turn() { settle(waiting: 0.005) }
 
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let frame = window.contentView?.superview ?? window.contentView!

@@ -78,6 +78,24 @@ extension HostTests {
         XCTAssertEqual(control("c", "name").value, "")
     }
 
+    /// An input answers once the window shows its effect: the two
+    /// inspections after it read the tree it answered.
+    func testAnInputAnswersTheSettledTreeThatTheInspectionsAfterItRead() {
+        ok(HostCommand(.open, session: "c", scenario: "moonlight.conformance"))
+        for command in [
+            HostCommand(.type, session: "c", target: "name", text: "Plan the first two screens"),
+            HostCommand(.press, session: "c", target: "submit"),
+            HostCommand(.clear, session: "c", target: "name"),
+            HostCommand(.type, session: "c", target: "name", text: "alice"),
+        ] {
+            let answered = ok(command).controls
+            let (first, second) = (controls("c"), controls("c"))
+            XCTAssertEqual(first, answered, "\(command.command) \(command.target ?? "")")
+            XCTAssertEqual(second, first, "\(command.command) \(command.target ?? "")")
+        }
+        XCTAssertEqual(control("c", "name").value, "alice")
+    }
+
     func testARowIsPressedByItsIdentityWhereverItIsAndScrolledToFirst() {
         ok(HostCommand(.open, session: "t", scenario: "list-long"))
         XCTAssertTrue(control("t", "task-40").traits.contains("offscreen"))
