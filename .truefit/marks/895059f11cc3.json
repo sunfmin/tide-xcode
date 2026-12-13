@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Decided by the implementing agent for Felix, under his brief of that day: “replay every scenario before and after an upgrade and compare the semantics; time the ADR 0002 budget on the generated app”, “No simulator.”",
+  "source": "docs/adr/0012-replay-and-budget.md:3",
+  "why": "the owner's brief, quoted: it promises nothing of the tool"
+}

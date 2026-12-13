@@ -19,6 +19,8 @@ pub let check_dir : String
 
 pub fn checks(String, Manifest) -> Array[Array[String]]
 
+pub fn compare_replays(Array[Replayed], Array[Replayed]) -> Array[Changed]
+
 pub fn delivery_seeds(Manifest) -> Array[File]
 
 pub let design_system_path : String
@@ -32,6 +34,8 @@ pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Arr
 pub let fixtures : Array[String]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
+
+pub fn host(String, Manifest, String, extra? : Array[String]) -> Array[String]
 
 pub let ledger_kind : String
 
@@ -60,6 +64,8 @@ pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 pub let privacy_path : String
 
 pub fn project_yaml(Manifest, accent? : Bool) -> String
+
+pub fn read_replay(@json.Json) -> Array[Replayed] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap]) -> (Array[Signing], Array[Gap])
 
@@ -123,6 +129,20 @@ pub(all) enum Bump {
 }
 pub fn Bump::all() -> Array[Self]
 pub impl @help.Table for Bump
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Changed {
+  scenario : String
+  title : String
+  what : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Element {
+  id : String
+  role : String
+  label : String
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct File {
@@ -204,6 +224,18 @@ pub impl @help.Table for Module
 pub(all) enum Ownership {
   Owned
   Seed
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Replayed {
+  id : String
+  title : String
+  screen : String
+  ends : String
+  expect : String
+  failures : Array[String]
+  run : Array[(String, String)]
+  elements : Array[Element]
 }
 
 #derive(Eq, @debug.Debug)

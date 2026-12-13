@@ -336,7 +336,7 @@ let device_pending : Array[(String, String)] = [
     "device.launch", "the app's launch, safe areas, status bar and keyboard on an iPhone and an iPad: the host draws iOS screens with AppKit's SwiftUI on macOS",
   ),
   (
-    "device.performance", "the ADR 0002 budget on a device: it is timed on this Mac only",
+    "device.performance", "the ADR 0002 budget on a device: `tide-xcode measure` times it on this Mac only",
   ),
   (
     "device.input", "touch, haptics, sensors, camera and notifications: nothing here drives or receives them",

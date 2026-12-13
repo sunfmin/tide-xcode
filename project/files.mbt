@@ -1,7 +1,7 @@
 ///|
 /// The skeleton this build writes: the ledger records the one that last
 /// wrote a project, and a project a newer skeleton wrote is refused.
-pub let skeleton : Int32 = 2
+pub let skeleton : Int32 = 3
 
 ///|
 /// The design system's path in a project.
@@ -433,6 +433,30 @@ fn storekit_test(dir : String, m : Manifest) -> Array[String] {
     "-maximum-test-execution-time-allowance",
     "60",
   ]
+}
+
+///|
+/// The command that runs `verb` of the native host the project at `dir`
+/// carries, `tide-host`, on its scenes library, `extra` after.
+pub fn host(
+  dir : String,
+  m : Manifest,
+  verb : String,
+  extra~ : Array[String] = [],
+) -> Array[String] {
+  [
+    "swift",
+    "run",
+    "--package-path",
+    dir,
+    "tide-host",
+    verb,
+    "--package",
+    dir,
+    "--product",
+    "\{m.name}Scenes",
+  ] +
+  extra
 }
 
 ///|

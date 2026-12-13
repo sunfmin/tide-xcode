@@ -140,6 +140,34 @@ source = "docs/adr/0010-delivery.md:32"
 check = ["test readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending"]
 
 [[promise]]
+name = "replay-blocks-changed-semantics"
+says = "Each scenario whose semantics changed, was added or is gone blocks the upgrade, naming what changed."
+source = "docs/adr/0012-replay-and-budget.md:11"
+check = [
+    "test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back",
+    "test a replay compared with itself changes nothing; each difference in a scenario's semantics is named",
+    "test a title is no semantics; an order, a screen and a new failure are",
+]
+
+[[promise]]
+name = "budget-on-generated-app"
+says = "`measure` times ADR 0002's budget with the project's host on a copy of the project, and blocks when a measure's p95 is over its target."
+source = "docs/adr/0012-replay-and-budget.md:15"
+check = ["test measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget"]
+
+[[promise]]
+name = "project-carries-host"
+says = "The template links the runtime's `TideHost`, `TideConformance` and `tide-host` beside `TideScene`, so every project runs `swift run tide-host` on its own scenes library, offline, with no checkout of tide-xcode."
+source = "docs/adr/0012-replay-and-budget.md:7"
+check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
+
+[[promise]]
+name = "replay-before-and-after"
+says = "`upgrade --replay` and `version --replay` replay every scenario through the project's host before writing and again after."
+source = "docs/adr/0012-replay-and-budget.md:11"
+check = ["test a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back"]
+
+[[promise]]
 name = "no-network-client-but-the-endpoint"
 says = "No package imports a network client but the [WebDriver endpoint](0011-webdriver-endpoint.md), added 2026-12-13, which only listens on loopback."
 source = "docs/adr/0010-delivery.md:11"
@@ -216,7 +244,7 @@ check = ["test the vendored Moonlight binding says what the pinned profile says,
 [[promise]]
 name = "module-keeps-edits"
 says = "The manifest declares a project's modules, and the plan of ADR 0009 writes them. An edited module file is kept."
-source = "docs/adr/0012-capability-modules.md:7"
+source = "docs/adr/0013-capability-modules.md:7"
 check = [
     "test add writes a module once: the manifest declares it, inspect lists it, a rerun writes nothing",
     "test an edited module file survives upgrade, and rollback undoes an add, manifest and all",
@@ -225,7 +253,7 @@ check = [
 [[promise]]
 name = "module-prerequisite-refused"
 says = "A module that needs another is refused until that one is declared."
-source = "docs/adr/0012-capability-modules.md:7"
+source = "docs/adr/0013-capability-modules.md:7"
 check = [
     "test add refuses a module whose prerequisite is missing, writing nothing",
     "test a module needing one the manifest lacks is a problem naming it",
@@ -234,7 +262,7 @@ check = [
 [[promise]]
 name = "module-fixture-scenarios"
 says = "Each module's dependency is a protocol with a live implementation and fixtures for success, cancellation, denial and recovery. Its flow has a scenario on each fixture."
-source = "docs/adr/0012-capability-modules.md:11"
+source = "docs/adr/0013-capability-modules.md:11"
 check = [
     "test each module's Swift has a fixture and a scenario for success, cancellation, denial and recovery",
     "test ConsentTests/testEveryFixtureHasAScenarioThatPasses",
@@ -244,7 +272,7 @@ check = [
 [[promise]]
 name = "no-credentials-in-fixtures"
 says = "Real credentials and endpoints come from the environment, and no fixture holds one."
-source = "docs/adr/0012-capability-modules.md:11"
+source = "docs/adr/0013-capability-modules.md:11"
 check = [
     "test AccountTests/testTheFixturesHoldNoCredential",
     "test SupportTests/testAnUnconfiguredLiveClientSaysWhatToSet",
@@ -253,7 +281,7 @@ check = [
 [[promise]]
 name = "nothing-before-consent"
 says = "Nothing is collected or sent before the user's consent."
-source = "docs/adr/0012-capability-modules.md:11"
+source = "docs/adr/0013-capability-modules.md:11"
 check = [
     "test ConsentTests/testAnEventBeforeTheDecisionIsDroppedNotQueued",
     "test AnalyticsTests/testNothingIsQueuedWithoutConsent",
@@ -264,7 +292,7 @@ check = [
 [[promise]]
 name = "module-document-refused-before-writing"
 says = "A document it cannot read is refused before anything is written."
-source = "docs/adr/0012-capability-modules.md:15"
+source = "docs/adr/0013-capability-modules.md:15"
 check = [
     "test an OpenAPI document that does not read is refused naming where; a valid edit regenerates the client",
     "test a malformed OpenAPI document is refused, every fault naming where",
@@ -274,13 +302,13 @@ check = [
 [[promise]]
 name = "storekit-tests-no-simulator"
 says = "The StoreKit tests run in a macOS host app, signed to run locally, never on a simulator."
-source = "docs/adr/0012-capability-modules.md:19"
+source = "docs/adr/0013-capability-modules.md:19"
 check = ["test inspect answers the StoreKit test check of the purchase module, and no check boots a simulator"]
 
 [[promise]]
 name = "module-lines-only-when-declared"
 says = "One template holds every module, so the gate builds and tests them all; a base file's line marked `tide-module` is written only while its module is declared."
-source = "docs/adr/0012-capability-modules.md:7"
+source = "docs/adr/0013-capability-modules.md:7"
 check = [
     "test a project without modules gets none of their files, nor their lines of Package.swift",
     "test each declared module brings its files, its scenes library and nothing of the others",
@@ -289,5 +317,5 @@ check = [
 [[promise]]
 name = "modules-on-fixtures"
 says = "A project runs every module on its fixtures until the owner passes the live implementation."
-source = "docs/adr/0012-capability-modules.md:11"
+source = "docs/adr/0013-capability-modules.md:11"
 check = ["test add writes a module once: the manifest declares it, inspect lists it, a rerun writes nothing"]
