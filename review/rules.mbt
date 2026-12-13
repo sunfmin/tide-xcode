@@ -90,9 +90,9 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Coverage => ["AD-024", "AD-074", "AD-122"]
     Truncated => ["AD-074", "AD-124"]
     Scaling => ["AD-074", "AD-121"]
-    Target => ["AD-068", "AD-069", "AD-070"]
+    Target => ["AD-068", "AD-069", "AD-070", "AD-175"]
     ImageLabel => ["AD-083", "AD-084"]
-    Token => ["AD-021", "AD-022"]
+    Token => ["AD-021", "AD-022", "AD-159", "AD-182"]
     Repeated => ["AD-143", "AD-144"]
     Primary => ["AD-196", "AD-145"]
     MacNavigation => ["AD-166", "AD-176"]
@@ -148,11 +148,11 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than 44 pt on iOS and iPadOS, 20 pt on macOS (AD-068, AD-069, AD-070)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system in that appearance (AD-021, AD-022)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -252,13 +252,6 @@ fn Gather::found(self : Gather) -> Array[Found] {
 }
 
 ///|
-/// The least size of a control's target on `platform`, in points.
-fn target(platform : @design.Platform) -> Double {
-  match platform {
-    IOS | IPadOS => 44.0
-    MacOS => 20.0
-  }
-}
 
 ///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
@@ -298,13 +291,34 @@ pub fn run(
           )
         }
       }
-      for rgb in [fg, bg] {
-        if rgb is Some(rgb) && system.token_of(rgb, appearance) is None {
+      // A foreground is drawn over its background; a background over the
+      // window.
+      for drawn in [(fg, bg), (bg, None)] {
+        if drawn.0 is Some(rgb) &&
+          system.token_of(
+            rgb,
+            appearance,
+            c.variant.platform,
+            background?=drawn.1,
+          )
+          is None {
+          let fix = match
+            @tokens.system_color_of(
+              rgb,
+              c.variant.platform,
+              appearance,
+              background?=drawn.1,
+            ) {
+            Some(name) =>
+              "it is the system color `\{name}` here: name it in a token of the design system, and use that token"
+            None =>
+              "use a color of `DesignTokens.Colors`, or add the color to the design system"
+          }
           gather.add(
             Token.finding(
               at,
               "`\{e.id}` renders \{rgb.hex()}, no color token in \{appearance}",
-              "use a color of `DesignTokens.Colors`, or add the color to the design system",
+              fix,
             ),
             id,
           )
@@ -355,13 +369,13 @@ pub fn run(
       }
       if interactive_role(e.role) &&
         (
-          e.width.unwrap_or(1000.0) < target(c.variant.platform) ||
-          e.height.unwrap_or(1000.0) < target(c.variant.platform)
+          e.width.unwrap_or(1000.0) < system.minimum_target(c.variant.platform) ||
+          e.height.unwrap_or(1000.0) < system.minimum_target(c.variant.platform)
         ) {
         gather.add(
           Target.finding(
             at,
-            "`\{e.id}` is smaller than \{target(c.variant.platform)} pt on \{c.variant.platform.name()}",
+            "`\{e.id}` is smaller than \{system.minimum_target(c.variant.platform)} pt on \{c.variant.platform.name()}",
             "enlarge its hit area to the platform's minimum, or explain why it may stay",
           ),
           id,

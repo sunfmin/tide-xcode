@@ -1,0 +1,266 @@
+///|
+/// A color as a platform resolves it: sRGB and its opacity, 0 to 1.
+#derive(Eq, Debug)
+pub struct Rgba {
+  rgb : Rgb
+  alpha : Double
+}
+
+///|
+/// `self` drawn over the opaque `below`: each channel mixed by its opacity,
+/// rounded.
+pub fn Rgba::over(self : Rgba, below : Rgb) -> Rgb {
+  let mix = (top : Int32, under : Int32) => {
+    (self.alpha * top.to_double() + (1.0 - self.alpha) * under.to_double())
+    .round()
+    .to_int()
+  }
+  {
+    r: mix(self.rgb.r, below.r),
+    g: mix(self.rgb.g, below.g),
+    b: mix(self.rgb.b, below.b),
+  }
+}
+
+///|
+/// What an appearance's window is drawn on, under every translucent color:
+/// white in light, black in dark.
+pub fn base(appearance : String) -> Rgb {
+  if appearance == "dark" {
+    { r: 0, g: 0, b: 0, }
+  } else {
+    { r: 255, g: 255, b: 255, }
+  }
+}
+
+///|
+/// One of Apple's semantic system colors: its name in UIKit, which a design
+/// system writes, its name in AppKit, and its value in light and dark on
+/// iOS and iPadOS, then on macOS.
+#derive(Eq, Debug)
+struct SystemColor {
+  name : String
+  appkit : String
+  ios : (Rgba, Rgba)
+  macos : (Rgba, Rgba)
+}
+
+///|
+/// A system color whose AppKit name is its UIKit one and whose Mac values
+/// are iOS's, unless given.
+fn sys(
+  name : String,
+  ios : (Rgba, Rgba),
+  appkit~ : String = name,
+  macos~ : (Rgba, Rgba) = ios,
+) -> SystemColor {
+  { name, appkit, ios, macos, }
+}
+
+///|
+fn rgba(r : Int32, g : Int32, b : Int32, alpha~ : Double = 1.0) -> Rgba {
+  { rgb: { r, g, b, }, alpha, }
+}
+
+///|
+/// The system colors a token may name. Their values were read from UIKit
+/// on the iOS 27.2 simulator and from AppKit on macOS 27.2.1, each resolved
+/// in light and dark and converted to sRGB; a release may move them, and
+/// the app draws what its system resolves. `tint` is the app's tint, the
+/// system's blue until an accent is set; on the Mac, the user's accent,
+/// blue by default. A UIKit background without an AppKit twin takes the
+/// AppKit background the Mac draws there.
+let system_colors : FixedArray[SystemColor] = [
+  sys(
+    "label",
+    (rgba(0, 0, 0), rgba(255, 255, 255)),
+    appkit="labelColor",
+    macos=(rgba(0, 0, 0, alpha=0.847), rgba(255, 255, 255, alpha=0.847)),
+  ),
+  sys(
+    "secondaryLabel",
+    (rgba(60, 60, 67, alpha=0.6), rgba(235, 235, 245, alpha=0.6)),
+    appkit="secondaryLabelColor",
+    macos=(rgba(0, 0, 0, alpha=0.498), rgba(255, 255, 255, alpha=0.549)),
+  ),
+  sys(
+    "tertiaryLabel",
+    (rgba(60, 60, 67, alpha=0.298), rgba(235, 235, 245, alpha=0.298)),
+    appkit="tertiaryLabelColor",
+    macos=(rgba(0, 0, 0, alpha=0.259), rgba(255, 255, 255, alpha=0.247)),
+  ),
+  sys(
+    "placeholderText",
+    (rgba(60, 60, 67, alpha=0.298), rgba(235, 235, 245, alpha=0.298)),
+    appkit="placeholderTextColor",
+    macos=(rgba(0, 0, 0, alpha=0.498), rgba(255, 255, 255, alpha=0.549)),
+  ),
+  sys(
+    "link",
+    (rgba(0, 122, 255), rgba(9, 132, 255)),
+    appkit="linkColor",
+    macos=(rgba(0, 104, 218), rgba(65, 156, 255)),
+  ),
+  sys(
+    "separator",
+    (rgba(60, 60, 67, alpha=0.12), rgba(84, 84, 88, alpha=0.5)),
+    appkit="separatorColor",
+    macos=(rgba(0, 0, 0, alpha=0.1), rgba(255, 255, 255, alpha=0.12)),
+  ),
+  sys(
+    "tint",
+    (rgba(0, 136, 255), rgba(0, 145, 255)),
+    appkit="controlAccentColor",
+    macos=(rgba(0, 122, 255), rgba(0, 122, 255)),
+  ),
+  sys(
+    "systemBackground",
+    (rgba(255, 255, 255), rgba(0, 0, 0)),
+    appkit="textBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "secondarySystemBackground",
+    (rgba(242, 242, 247), rgba(28, 28, 30)),
+    appkit="windowBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "systemGroupedBackground",
+    (rgba(242, 242, 247), rgba(0, 0, 0)),
+    appkit="windowBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys(
+    "secondarySystemGroupedBackground",
+    (rgba(255, 255, 255), rgba(28, 28, 30)),
+    appkit="controlBackgroundColor",
+    macos=(rgba(255, 255, 255), rgba(30, 30, 30)),
+  ),
+  sys("systemBlue", (rgba(0, 136, 255), rgba(0, 145, 255))),
+  sys("systemRed", (rgba(255, 56, 60), rgba(255, 66, 69))),
+  sys("systemGreen", (rgba(52, 199, 89), rgba(48, 209, 88))),
+  sys("systemOrange", (rgba(255, 141, 40), rgba(255, 146, 48))),
+  sys(
+    "systemGray",
+    (rgba(142, 142, 147), rgba(142, 142, 147)),
+    macos=(rgba(142, 142, 147), rgba(152, 152, 157)),
+  ),
+]
+
+///|
+/// The names of the system colors a token may name, as the manual lists
+/// them.
+pub fn system_color_names() -> Array[String] {
+  system_colors.iter().map(c => c.name).collect()
+}
+
+///|
+/// The UIKit expression of a system color: `.label`; `tint` is the view's
+/// `.tintColor`.
+fn SystemColor::uikit(self : SystemColor) -> String {
+  if self.name == "tint" {
+    ".tintColor"
+  } else {
+    ".\{self.name}"
+  }
+}
+
+///|
+/// Its value on `platform` in `appearance`.
+fn SystemColor::on(
+  self : SystemColor,
+  platform : @design.Platform,
+  appearance : String,
+) -> Rgba {
+  let (light, dark) = match platform.host() {
+    MacOS => self.macos
+    _ => self.ios
+  }
+  if appearance == "dark" {
+    dark
+  } else {
+    light
+  }
+}
+
+///|
+/// A color token's value in one appearance: a fixed `#RRGGBB`, or a system
+/// color the platform resolves.
+#derive(Eq, Debug)
+pub enum ColorValue {
+  Hex(Rgb)
+  System(SystemColor)
+}
+
+///|
+/// `#RRGGBB`, or the name of a system color; `None` for anything else.
+pub fn ColorValue::parse(text : String) -> ColorValue? {
+  match Rgb::parse(text) {
+    Some(rgb) => Some(Hex(rgb))
+    None =>
+      system_colors.iter().find_first(c => c.name == text).map(c => System(c))
+  }
+}
+
+///|
+/// The fixed color, `None` for a system color.
+pub fn ColorValue::hex(self : ColorValue) -> Rgb? {
+  match self {
+    Hex(rgb) => Some(rgb)
+    System(_) => None
+  }
+}
+
+///|
+/// The value on `platform` in `appearance`.
+pub fn ColorValue::resolve(
+  self : ColorValue,
+  platform : @design.Platform,
+  appearance : String,
+) -> Rgba {
+  match self {
+    Hex(rgb) => { rgb, alpha: 1.0, }
+    System(c) => c.on(platform, appearance)
+  }
+}
+
+///|
+/// The UIKit color expression of the value, and the AppKit one.
+fn ColorValue::platform_colors(self : ColorValue) -> (String, String) {
+  match self {
+    Hex(rgb) => {
+      let literal = "PlatformColor(rgb: \{hex_literal(rgb)})"
+      (literal, literal)
+    }
+    System(c) => (c.uikit(), ".\{c.appkit}")
+  }
+}
+
+///|
+/// Whether a color drawn as `rgb` is `value`, drawn over `background`, or
+/// over the window's base when that is unknown.
+fn drawn(
+  rgb : Rgb,
+  value : Rgba,
+  appearance : String,
+  background : Rgb?,
+) -> Bool {
+  value.over(background.unwrap_or(base(appearance))) == rgb
+}
+
+///|
+/// The system color drawn as `rgb` on `platform` in `appearance`, if any.
+pub fn system_color_of(
+  rgb : Rgb,
+  platform : @design.Platform,
+  appearance : String,
+  background? : Rgb,
+) -> String? {
+  system_colors
+  .iter()
+  .find_first(c => {
+    drawn(rgb, c.on(platform, appearance), appearance, background)
+  })
+  .map(c => c.name)
+}

@@ -70,10 +70,13 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|- `platforms`: those it is built for, of `iOS`, `iPadOS`, `macOS`.
     #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`; on iOS and iPadOS alone, as macOS has no Dynamic Type and a Mac screen keeps `large`).
-    #|- `colors`: `{"<name>": {"light": "#RRGGBB", "dark": "#RRGGBB"}}`. A name is lowercase-led parts of letters and digits joined by `.`; `text.primary` is `DesignTokens.Colors.textPrimary`.
+    #|- `colors`: `{"<name>": {"light": "<color>", "dark": "<color>"}}`, each value a fixed `#RRGGBB` or a system color by its UIKit name, which adapts to dark mode and increased contrast as Apple's own views do (AD-021, AD-022): {const:system_colors}. The Swift names the system color, AppKit's twin on the Mac (`label` is `labelColor`; `systemGroupedBackground` the window's background; `tint` the accent). `check` and `review` judge a system color at its value on each declared platform, as read from iOS 27.2 and macOS 27.2.1, a translucent one over its background. A name is lowercase-led parts of letters and digits joined by `.`; `text.primary` is `DesignTokens.Colors.textPrimary`.
     #|- `contrast`: the text and background pairs the views use, `[{"foreground": "<color>", "background": "<color>", "text": "<type>"}]`, each judged in both appearances.
     #|- `typography`: `{"<name>": {"style": "body", "weight": "regular"}}`, a Dynamic Type text style, or `{"family": "<font>", "size": 13, "relative_to": "caption"}`, a custom font that scales with one.
-    #|- `spacing`: `{"<name>": <points>}`. `controls`: `{"minimum_target": <points>}`. `motion`: `{"<name>": {"duration_ms": <ms>}}`.
+    #|- `spacing`: `{"<name>": <points>}`. `motion`: `{"<name>": {"duration_ms": <ms>}}`.
+    #|- `controls`: `{"minimum_target": <points>, "mac_control_size": "<size>"}`, each platform's: `minimum_target`, 44 or more, is the touch target on iOS and iPadOS; on the Mac a control's size is its `.controlSize`, one of {const:control_sizes} (`regular`, 24 pt tall, when left out), never iOS's 44 pt. `DesignTokens.Controls.size` and `minimumTarget` are the platform's.
+    #|
+    #|`DesignTokens.swift` and its test, `DesignTokensTests.swift`, are both written from this file: change it, run `upgrade`, and both follow.
     #|
     #|{table:token_rule}
     #|
@@ -130,7 +133,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios", "flows": {"<target>": "<flow>"}}], "modules": ["<module>"]}`. It is the project's: edit it, then run `upgrade`. A core flow's `flows`, which it may leave out, names the trot-cli flow recorded for each target its platforms need (`ios/iphone`, `ipados/ipad`, `macos/mac`), one per target sharing one script; a target it does not name is the flow named by its `id`. `modules` are those `add` wrote (`tide-xcode help modules`). `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
     #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes`, which the native host loads, one `<Name><Module>Scenes` for each module's flow, the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario. The project carries no host: the macOS host and the iOS host are tide-xcode's own, built from the runtime it carries into the user's cache the first time a command needs one (ADR 0019); `tide-xcode host <dir> <verb>` runs one on the project, and `measure`, `upgrade --replay` and `release screenshots` run each platform's own. A project an older tide-xcode wrote carries `Sources/TideHost`, `TideConformance`, `tide-host` and `tide-ios-host`: nothing runs them, and its next `upgrade` removes each one unedited and names each edited one in `no_longer_run`.
-    #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
+    #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift` and `Tests/<Name>AppTests/DesignTokensTests.swift`, written from it: change the first, then run `upgrade`.
     #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
     #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
     #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
@@ -734,6 +737,14 @@ fn manual() -> @help.Help[Command] {
   .constant("taste", @design.taste(catalog))
   .table("severity", @design.Severity::all())
   .table("token_rule", @tokens.Rule::all())
+  .constant(
+    "system_colors",
+    @tokens.system_color_names().map(n => "`\{n}`").join(", "),
+  )
+  .constant(
+    "control_sizes",
+    @tokens.control_size_names().map(n => "`\{n}`").join(", "),
+  )
   .table("review_rule", @review.Rule::all())
   .table("reviewer", @review.Reviewer::all())
   .constant("entries", catalog.length())

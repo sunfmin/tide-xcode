@@ -17,16 +17,23 @@ let catalog_path : String = "App/Assets.xcassets"
 let icon_path : String = "App/AppIcon.icon"
 
 ///|
-/// The color token `name` of `system`, if it declares it.
-fn color(system : @tokens.DesignSystem, name : String) -> @tokens.ColorToken? {
-  system.colors.iter().find_first(c => c.name == name)
+/// The fixed values, light then dark, of the color token `name` of `system`,
+/// if it declares it; a system color is none, the system draws it.
+fn color(
+  system : @tokens.DesignSystem,
+  name : String,
+) -> (@tokens.Rgb?, @tokens.Rgb?) {
+  match system.colors.iter().find_first(c => c.name == name) {
+    Some(c) => (c.light.bind(v => v.hex()), c.dark.bind(v => v.hex()))
+    None => (None, None)
+  }
 }
 
 ///|
-/// Whether `system` declares an accent color: the asset catalog carries one,
-/// and the targets name it, only then.
+/// Whether `system` declares a fixed accent color: the asset catalog carries
+/// one, and the targets name it, only then. A system tint is the default.
 pub fn has_accent(system : @tokens.DesignSystem) -> Bool {
-  color(system, accent_token) is Some({ light: Some(_), .. })
+  color(system, accent_token).0 is Some(_)
 }
 
 ///|
@@ -79,9 +86,7 @@ pub fn assets(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
     })
   }
   file("\{catalog_path}/Contents.json", { "info": catalog_info })
-  guard color(system, accent_token) is Some({ light: Some(light), dark, .. }) else {
-    return found
-  }
+  guard color(system, accent_token) is (Some(light), dark) else { return found }
   let colors = [catalog_color(light, dark=false)]
   if dark is Some(dark) && dark != light {
     colors.push(catalog_color(dark, dark=true))
@@ -96,9 +101,9 @@ pub fn assets(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
     "groups": [{ "layers": [{ "image-name": "glyph.svg", "name": "glyph" }] }],
     "supported-platforms": { "circles": ["watchOS"], "squares": "shared" },
   })
-  let ink = match color(system, on_accent_token) {
-    Some({ light: Some(c), .. }) => c.hex()
-    _ => "#FFFFFF"
+  let ink = match color(system, on_accent_token).0 {
+    Some(c) => c.hex()
+    None => "#FFFFFF"
   }
   let initial = m.name[0:1].to_owned()
   found.push({

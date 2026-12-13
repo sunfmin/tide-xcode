@@ -26,6 +26,6 @@
     "button": { "style": "headline", "weight": "semibold" }
   },
   "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
-  "controls": { "minimum_target": 44 },
+  "controls": { "minimum_target": 44, "mac_control_size": "regular" },
   "motion": { "standard": { "duration_ms": 250 } }
 }

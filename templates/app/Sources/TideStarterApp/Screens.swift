@@ -21,6 +21,7 @@ struct AppRoot: View {
                 }
         }
         .tint(DesignTokens.Colors.accent)
+        .controlSize(DesignTokens.Controls.size)
     }
 }
 
