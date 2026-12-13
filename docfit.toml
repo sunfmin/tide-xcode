@@ -4,3 +4,4 @@
 "skills/tide-xcode/*.md" = "skill"
 "GLOSSARY.md" = "glossary"
 "docs/adr/*.md" = "adr"
+"templates/app/design/plan.md" = "product"

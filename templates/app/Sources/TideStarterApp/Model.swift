@@ -45,12 +45,16 @@ public struct AppState: Codable, Equatable {
     public var draft: String
     /// What the user has typed for the opened item's title.
     public var titleDraft: String
+    /// The field whose button was pressed while it was blank: its screen
+    /// says there what it lacks, as the button stays enabled at rest.
+    public var missing: String?
 
-    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "") {
+    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "", missing: String? = nil) {
         self.path = path
         self.list = list
         self.draft = draft
         self.titleDraft = titleDraft
+        self.missing = missing
     }
 
     public var items: [Item] {
@@ -120,9 +124,11 @@ public enum TideStarter: Prototype {
             state.list = .denied
         case .edit(text: let text):
             state.draft = text
+            state.missing = nil
         case .add:
             let title = state.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty, case .loaded(var items) = state.list else { return }
+            guard case .loaded(var items) = state.list else { return }
+            guard !title.isEmpty else { return state.missing = StarterID.draft }
             items.append(Item(world.makeID("item"), title))
             state.list = .loaded(items)
             state.draft = ""
@@ -130,16 +136,20 @@ public enum TideStarter: Prototype {
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
         case .editTitle(text: let text):
             state.titleDraft = text
+            state.missing = nil
         case .rename:
             let title = state.titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty, case .detail(let id)? = state.path.last else { return }
+            guard case .detail(let id)? = state.path.last else { return }
+            guard !title.isEmpty else { return state.missing = StarterID.titleField }
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, title, done: $0.done) : $0 })
         case .open(id: let id):
             guard let item = state.items.first(where: { $0.id == id }) else { return }
             state.path.append(.detail(id))
             state.titleDraft = item.title
+            state.missing = nil
         case .back:
             _ = state.path.popLast()
+            state.missing = nil
         case .requestAccess:
             world.schedule(.accessAnswered(granted: world.fixtures.grantsAccess), after: world.fixtures.latency)
         case .accessAnswered(granted: let granted):
@@ -151,9 +161,14 @@ public enum TideStarter: Prototype {
         switch state.path.last {
         case .detail(let id)?:
             guard let item = state.items.first(where: { $0.id == id }) else { return [] }
-            return [
+            var shown = [
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
                 SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+            ]
+            if state.missing == StarterID.titleField {
+                shown.append(SemanticItem(StarterID.missing, role: "banner", label: "A title can’t be empty."))
+            }
+            return shown + [
                 SemanticItem(StarterID.rename, role: "button", label: "Save"),
                 SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
             ]
@@ -161,7 +176,7 @@ public enum TideStarter: Prototype {
             var shown = [SemanticItem(StarterID.title, role: "title", label: "Items")]
             switch state.list {
             case .loading:
-                shown.append(SemanticItem(StarterID.loading, role: "banner", label: "Loading"))
+                shown.append(SemanticItem(StarterID.loading, role: "banner", label: "Loading your items…"))
             case .failed(let reason):
                 shown.append(SemanticItem(StarterID.failure, role: "banner", label: reason))
                 shown.append(SemanticItem(StarterID.retry, role: "button", label: "Try Again"))
@@ -171,7 +186,10 @@ public enum TideStarter: Prototype {
             case .loaded(let items):
                 shown.append(SemanticItem(StarterID.draft, role: "field", label: "New item"))
                 shown.append(SemanticItem(StarterID.add, role: "button", label: "Add"))
-                if items.isEmpty { shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No items yet")) }
+                if state.missing == StarterID.draft {
+                    shown.append(SemanticItem(StarterID.missing, role: "banner", label: "Type a title first."))
+                }
+                if items.isEmpty { shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet")) }
                 shown += items.map { SemanticItem($0.id, role: "row", label: $0.title) }
             }
             return shown
@@ -200,4 +218,6 @@ public enum StarterID {
     public static let titleField = "detail.title-field"
     public static let rename = "detail.rename"
     public static let toggle = "detail.toggle"
+    /// What a blank field lacks, said beside it.
+    public static let missing = "field.missing"
 }

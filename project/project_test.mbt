@@ -128,6 +128,17 @@ test "a seed is the project's once written: edited, it is kept" {
 }
 
 ///|
+test "a new project starts with the starter's design plan, the project's to rewrite" {
+  let plan = @project.files(manifest(), system()).filter(f => {
+    f.path == "design/plan.md"
+  })
+  assert_eq(plan.length(), 1)
+  assert_true(plan[0].ownership is Seed)
+  assert_true(plan[0].content.has_prefix("# Design plan\n"))
+  assert_true(plan[0].content.contains("## The one bold place"))
+}
+
+///|
 test "a deleted file stays deleted; a retired one is removed unless edited" {
   let files = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(files, None, Map([]))
@@ -701,11 +712,16 @@ test "every run over a project's scenes is partitioned by the hosts its platform
   assert_eq(m.hosts(), [IOS, MacOS])
   assert_eq({ ..m, platforms: [MacOS, IPadOS], }.hosts(), [MacOS, IOS])
   assert_eq({ ..m, platforms: [IPadOS], }.hosts(), [IOS])
+  // A host draws the variants of the project's platforms alone: no iPad
+  // capture without iPadOS.
+  let m = { ..m, platforms: [IOS, MacOS], }
   for platform in @design.Platform::all() {
     let argv = @project.host("/h", {}, "/p", m, "replay", on=platform, extra=[
       "--out", "o",
     ])
-    assert_eq(argv[argv.length() - 4:].to_owned(), [
+    assert_eq(argv[argv.length() - 6:].to_owned(), [
+      "--targets",
+      "iOS,macOS",
       "--platform",
       platform.host().name(),
       "--out",

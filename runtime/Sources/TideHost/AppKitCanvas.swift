@@ -193,7 +193,10 @@ final class Canvas {
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.
     func readings() -> [Reading] {
-        guard let root = window.contentView else { return [] }
+        // The whole window, its toolbar among it: a Mac app's global
+        // actions live there.
+        guard window.contentView != nil else { return [] }
+        let root: NSObject = window
         let scene = window.frame
         return Accessibility.identified(under: root).map { id, element in
             let role = Accessibility.string(element, "Role") ?? ""
@@ -328,7 +331,9 @@ final class Canvas {
 
     /// The editable AppKit field drawn where `frame` (screen points) is.
     private func textField(at frame: NSRect?) -> NSTextField? {
-        guard let frame, let root = window.contentView else { return nil }
+        // The window's frame view: the toolbar's fields are outside its
+        // content view.
+        guard let frame, let root = window.contentView?.superview ?? window.contentView else { return nil }
         func fields(_ view: NSView) -> [NSTextField] {
             ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
         }
@@ -377,5 +382,10 @@ final class HostWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
     override var canBecomeKey: Bool { true }
+    // Never ordered in (ADR 0007), so the window server never makes it
+    // key: AppKit asks these for the look, and draws the sidebar, the
+    // toolbar and every tinted control inactive unless they answer true.
+    @objc var hasKeyAppearance: Bool { true }
+    @objc var hasMainAppearance: Bool { true }
 }
 #endif

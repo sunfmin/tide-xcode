@@ -339,7 +339,10 @@ pub fn files(
         }
       }
       found.push({ path: named, content, ownership: Owned, })
-    } else if documents().contains(path) || module_seeds.contains(path) {
+    } else if documents().contains(path) ||
+      module_seeds.contains(path) ||
+      // The design plan: the project's from the moment it is written.
+      path == "design/plan.md" {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
       found.push({ path, content: seed_design_system(m), ownership: Seed, })
@@ -438,7 +441,8 @@ fn storekit_test(dir : String, m : Manifest) -> Array[String] {
 /// tide-xcode built, `build` naming it in every record it writes, on the
 /// scenes library of the project at `dir`, `extra` after: on the host of
 /// `on`'s platform, the iOS host for iOS and iPadOS, the macOS host for
-/// macOS (ADR 0016, ADR 0019).
+/// macOS (ADR 0016, ADR 0019); it draws the variants of the project's
+/// platforms alone (`--targets`).
 pub fn host(
   exe : String,
   build : Json,
@@ -457,6 +461,8 @@ pub fn host(
     dir,
     "--product",
     "\{m.name}Scenes",
+    "--targets",
+    m.platforms.iter().map(p => p.name()).join(","),
     "--platform",
     on.host().name(),
   ] +

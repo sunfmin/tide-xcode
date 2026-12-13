@@ -9,6 +9,7 @@ let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
+           [--targets <iOS,iPadOS,macOS>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
@@ -19,7 +20,8 @@ let usage = """
                 `uncovered` each variant only the other host draws, none
                 drawn here; with --variants <file> (a JSON array of
                 Variant), in those variants in place of the catalog's, each
-                drawn whole as a store screenshot is
+                drawn whole as a store screenshot is; with --targets, only
+                the variants of those target platforms, drawn or uncovered
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
@@ -53,6 +55,11 @@ let usage = """
     it writes, as `host_build`: tide-xcode passes the one it built
     (docs/adr/0019-host-in-tide-xcode.md).
 
+    --targets names the target platforms the project declares, comma
+    separated: `captures` draws, and names uncovered, only their variants,
+    so a project without iPadOS gets no iPad capture. tide-xcode passes its
+    manifest's `platforms`.
+
     --device runs the iOS host's app on that iPhone or iPad instead of this
     Mac (with --platform iOS): signed for it, installed with `xcrun
     devicectl device install app` and launched with its console as the
@@ -75,6 +82,7 @@ struct Options {
     var platform = HostPlatform.macOS
     var device: Device?
     var hostBuild: HostBuild?
+    var targets: Set<String>?
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -94,6 +102,11 @@ struct Options {
                 guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
                 platform = found
             case "--device": device = try Device(value)
+            case "--targets":
+                let named = Set(value.split(separator: ",").map(String.init))
+                let known = Set(Variant.devices.values.map(\.target))
+                guard !named.isEmpty, named.isSubset(of: known) else { throw HostError.refused("--targets takes some of \(known.sorted().joined(separator: ", ")), comma separated") }
+                targets = named
             case "--host-build": hostBuild = try JSONDecoder().decode(HostBuild.self, from: Data(value.utf8))
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
@@ -168,7 +181,7 @@ func main() {
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
             let given = try options.variants.map { try JSONDecoder().decode([Variant].self, from: Data(contentsOf: $0)) }
-            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given), by: options.hostBuild)
+            emit(try Captures.write(try hosting(), to: out, by: options.hostBuild, variants: given, targets: options.targets), by: options.hostBuild)
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))

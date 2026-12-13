@@ -585,6 +585,18 @@ check = [
 ]
 
 [[promise]]
+name = "silent-ios-app-named-and-ended"
+says = "When the app writes nothing within 60 s of its launch, the error names its main thread's innermost frames, sampled, and its console's last lines, each with its time; the app is then ended and launched once more, saying so on stderr."
+source = "docs/adr/0021-captures.md:7"
+check = ["test IOSHostSetupTests/testASilentAppIsNamedByWhereItsMainThreadIs"]
+
+[[promise]]
+name = "unscaled-text-size-left-uncovered"
+says = "The iOS host's app on the Mac draws every text size as Large, so it leaves the largest uncovered, saying why, rather than draw it no larger."
+source = "docs/adr/0021-captures.md:15"
+check = ["test IOSHostTests/testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands"]
+
+[[promise]]
 name = "hostwire-one-reader"
 says = "MoonBit reads them only through the `hostwire` package."
 source = "docs/adr/0007-native-host.md:11"

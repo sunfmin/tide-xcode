@@ -345,6 +345,13 @@ public enum CommandLoop {
     /// Reads stdin on a thread of its own and answers each line on the main
     /// actor; exits at the end of input. A line that is no command is
     /// answered with the commands there are.
+    /// Says on stderr the step the app is in, as its console's last line:
+    /// what the Mac names when it writes nothing in time.
+    public static func stage(_ step: String) {
+        let time = Date().formatted(.iso8601.time(includingFractionalSeconds: true))
+        FileHandle.standardError.write(Data("tide-ios-host \(time): \(step)\n".utf8))
+    }
+
     public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
         Thread.detachNewThread {
             while let line = readLine() { answerLine(line, answer) }

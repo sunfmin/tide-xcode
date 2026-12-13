@@ -82,6 +82,24 @@ final class IOSHostSetupTests: XCTestCase {
                        ["ssh", "-o", "BatchMode=yes", "h", "--", "'printf'", "'it'\\''s a b'"])
     }
 
+    /// An app that writes nothing in time is named by where its main
+    /// thread is: the heaviest path of `sample`'s call graph, innermost
+    /// first.
+    func testASilentAppIsNamedByWhereItsMainThreadIs() {
+        let sampled = """
+        Call graph:
+            1000 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+            + 1000 start  (in dyld) + 6652  [0x1]
+            +   1000 main  (in tide-ios-host) + 136  [0x2]  main.swift:94
+            +     999 static Canvas.enableAccessibility()  (in tide-ios-host) + 356  [0x3]
+            +     ! 999 _AXSApplicationAccessibilitySetEnabled  (in libAccessibility.dylib) + 240  [0x4]
+            +     1 other  (in tide-ios-host) + 1  [0x5]
+            1000 Thread_2
+            + 1000 elsewhere  (in libsystem_kernel.dylib) + 8  [0x6]
+        """
+        XCTAssertEqual(Launched.heaviest(sampled), "_AXSApplicationAccessibilitySetEnabled (libAccessibility.dylib) < static Canvas.enableAccessibility() (tide-ios-host) < main (tide-ios-host) < start (dyld)")
+    }
+
     func testADevicesCommandIsALineNumberedInTheOrderSent() {
         XCTAssertEqual(CommandLoop.inboxLine(3, #"{"command":"catalog"}"#), "3\t{\"command\":\"catalog\"}\n")
         XCTAssertEqual(CommandLoop.inboxPath, "Documents/command")
@@ -227,13 +245,18 @@ final class IOSHostTests: XCTestCase {
     /// iPad variant drawn by iOS, named iOS, each Mac variant left
     /// uncovered for the macOS host; the replay the macOS host's semantics.
     func testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands() throws {
-        let manifest = try Captures.write(host, to: out)
+        // A project of iOS and macOS, no iPadOS: no iPad capture, none owed.
+        let manifest = try Captures.write(host, to: out, targets: ["iOS", "macOS"])
         XCTAssertEqual(manifest.host, "iOS")
         XCTAssertEqual(manifest.revision, try SceneHost.digest(IOSHostTests.tasks!))
-        XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+        XCTAssertFalse(manifest.captures.contains { $0.platform == "iPad" } || manifest.uncovered.contains { $0.platform == "iPad" })
+        // Each appearance at the base size; xxxLarge drawn only where text
+        // grows, else owed with why.
+        XCTAssertEqual(Set(manifest.captures.map(\.variant)), host.runtime.textScales ? ["iphone-light", "iphone-dark", "iphone-xxl"] : ["iphone-light", "iphone-dark"])
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["mac-light", "mac-dark"] + (host.runtime.textScales ? [] : ["iphone-xxl"]))
+        XCTAssertTrue(host.runtime.textScales || manifest.uncovered[2].reason.contains("this runtime draws every text size as Large"), manifest.uncovered.last?.reason ?? "")
         XCTAssertTrue(manifest.captures.allSatisfy { $0.host == "iOS" && $0.platform != "Mac" }, "\(manifest.captures.map { ($0.platform, $0.host) })")
         XCTAssertTrue(manifest.captures.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
-        XCTAssertEqual(manifest.uncovered.map(\.variant), ["mac-light", "mac-dark"])
         XCTAssertTrue(manifest.uncovered[0].reason.contains("run this one on the macOS host"), manifest.uncovered[0].reason)
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("list-loaded/mac-light.png").path))
 
@@ -296,7 +319,7 @@ final class IOSHostTests: XCTestCase {
 
     func testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge() {
         ok(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-light"))
-        ok(HostCommand(.open, session: "x", scenario: "detail", variant: "iphone-dark-xxl"))
+        ok(HostCommand(.open, session: "x", scenario: "detail", variant: "iphone-xxl"))
         let normal = capture("a", "normal"), large = capture("x", "xxl")
         XCTAssertEqual(normal.semantics, large.semantics, "the same content")
         let title = (control("a", "detail.title")!.rect, control("x", "detail.title")!.rect)
@@ -372,7 +395,7 @@ final class IOSHostTests: XCTestCase {
     /// again on its run where the new state reads it, else on its
     /// scenario's start with the reason.
     func testAnEditRelaunchesTheAppKeepingEachRunThatStillReads() throws {
-        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes")
+        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes", shown: ["Add"])
         defer {
             plan.restore()
             _ = host.reload()
@@ -397,6 +420,57 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(reset.map(\.kept), [false])
         XCTAssertTrue(reset[0].reset?.contains("reset to the start of list-loaded") == true, "\(reset)")
         XCTAssertEqual(control("a", "tasks.draft")?.value, "")
+    }
+
+    /// The copy's detail screen with `body` in place of its Form's first
+    /// line, the title, rebuilt and relaunched; `undo` puts it back.
+    func detail(drawing body: String) throws -> () -> Void {
+        let screens = IOSHostTests.tasks!.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: body).write(to: screens, atomically: true, encoding: .utf8)
+        let edited = host.reload()
+        XCTAssertNil(edited.error, "the edit: \(edited.error ?? "")")
+        return {
+            try? text.write(to: screens, atomically: true, encoding: .utf8)
+            let undone = self.host.reload()
+            XCTAssertNil(undone.error, "put back: \(undone.error ?? "")")
+        }
+    }
+
+    /// A scene that crashes the app: the error names the crash macOS
+    /// reported, its exception and frames, and the scenario and variant
+    /// being drawn, never only the console's last warning.
+    func testASceneThatCrashesTheAppNamesTheCrashAndTheScenario() throws {
+        let undo = try detail(drawing: "            let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n")
+        defer { undo() }
+        let crashed = host.handle(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-light"))
+        let error = try XCTUnwrap(crashed.error)
+        XCTAssertTrue(error.hasPrefix("the iOS host's app has ended in `open`, of session a, scenario detail, variant iphone-light: EXC_"), error)
+        XCTAssertTrue(error.contains("crashed thread: "), error)
+        XCTAssertTrue(error.contains("TaskDetailScreen"), "its own frame named: \(error)")
+        XCTAssertTrue(error.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), error)
+    }
+
+    /// iOS's SwiftUI on this Mac overflows the main thread's stack drawing
+    /// a `Stepper` in a grouped Form section with a clear row background,
+    /// the reading-log trial's detail screen (2026-12-13), reproduced here
+    /// on 2026-12-14 (docs/adr/0021-captures.md): the error names it.
+    func testAStepperInAGroupedFormCrashesIOSOnThisMacAndTheErrorNamesIt() throws {
+        let undo = try detail(drawing: """
+                    Section {
+                        Stepper(value: .constant(3), in: 0...10, step: 1) { Text("Page 3 of 10").monospacedDigit() }
+                    } header: { Text("Progress") }
+                    .listRowBackground(Color.clear)
+
+        """)
+        defer { undo() }
+        let opened = host.handle(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-light"))
+        guard host.runtime.iOSAppOnMac else { return XCTAssertNil(opened.error, "a device draws it") }
+        let error = try XCTUnwrap(opened.error)
+        XCTAssertTrue(error.hasPrefix("the iOS host's app has ended in `open`, of session a, scenario detail, variant iphone-light: EXC_BAD_ACCESS (SIGSEGV)"), error)
+        XCTAssertTrue(error.contains("stack guard"), error)
     }
 
     /// Closing the host ends its app and leaves no keychain, key or build of

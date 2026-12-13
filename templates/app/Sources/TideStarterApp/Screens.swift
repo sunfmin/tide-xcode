@@ -1,163 +1,421 @@
 import SwiftUI
 import TideScene
 
-/// The app's root: the list, with what the user opened pushed on top.
+// The screens, each in its platform's idiom (design/plan.md): on the
+// iPhone, and an iPad's compact width, one navigation stack over one grouped
+// background, a large title on the list alone; on the Mac and an iPad's
+// regular width a split view, the items in the sidebar and the opened one
+// beside them. The Mac adds and saves in the toolbar and the menu bar.
+
+/// The app's root: the list, with what the user opened beside it on the
+/// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
 struct AppRoot: View {
     let state: AppState
     let send: (AppAction) -> Void
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// An iPad shows the sidebar beside the item in either orientation,
+    /// never over it, until the user hides it.
+    @State private var columns = NavigationSplitViewVisibility.all
+    #endif
 
     var body: some View {
+        root
+            .tint(DesignTokens.Colors.accent)
+            .controlSize(DesignTokens.Controls.size)
+    }
+
+    private var opened: Item? {
+        guard case .detail(let id)? = state.path.last else { return nil }
+        return state.items.first { $0.id == id }
+    }
+
+    #if os(macOS)
+    private var root: some View { split }
+    #else
+    @ViewBuilder private var root: some View {
+        if sizeClass == .regular { split } else { stack }
+    }
+
+    private var stack: some View {
         NavigationStack(path: Binding(get: { state.path }, set: { path in
-            if path.count < state.path.count { send(.back) }
+            if path.count < state.path.count {
+                send(.back)
+            } else if path.count > state.path.count, case .detail(let id)? = path.last {
+                send(.open(id: id))
+            }
         })) {
-            ItemListScreen(list: state.list, draft: state.draft, send: send)
+            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, send: send)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .detail(let id):
                         if let item = state.items.first(where: { $0.id == id }) {
-                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, send: send)
+                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
                         }
                     }
                 }
         }
-        .tint(DesignTokens.Colors.accent)
-        .controlSize(DesignTokens.Controls.size)
+    }
+    #endif
+
+    /// The items in the sidebar, the opened one beside them; with none
+    /// opened, the pane says why, or asks for one.
+    private var split: some View {
+        #if os(macOS)
+        NavigationSplitView { sidebar } detail: { pane }
+        #else
+        NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }
+            .navigationSplitViewStyle(.balanced)
+        #endif
+    }
+
+    private var sidebar: some View {
+        ItemListScreen(
+            list: state.list, draft: state.draft, missing: state.missing, sidebar: true, selected: opened?.id,
+            send: send
+        )
+        .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+    }
+
+    private var pane: some View {
+        Group {
+            if let item = opened {
+                ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+            } else if !state.items.isEmpty {
+                ContentUnavailableView {
+                    Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+                } description: {
+                    Text("Select an item to rename it or mark it done.", bundle: .module)
+                }
+            } else {
+                ListStatus(list: state.list, send: send)
+            }
+        }
+        #if os(macOS)
+        .toolbar {
+            if case .loaded = state.list {
+                ToolbarItem(placement: .navigation) {
+                    ItemComposer(draft: state.draft, missing: state.missing, send: send)
+                }
+            }
+        }
+        #endif
     }
 }
 
-/// The list: its typed inputs are the list's phase and the draft.
+/// The list: its typed inputs are the list's phase, the draft, which field
+/// lacks its input, whether it is a split view's sidebar, and the item
+/// opened beside it there.
 public struct ItemListScreen: View {
     let list: ListPhase
     let draft: String
+    let missing: String?
+    let sidebar: Bool
+    let selected: String?
     let send: (AppAction) -> Void
 
-    public init(list: ListPhase, draft: String, send: @escaping (AppAction) -> Void) {
+    public init(
+        list: ListPhase, draft: String, missing: String? = nil, sidebar: Bool = false, selected: String? = nil,
+        send: @escaping (AppAction) -> Void
+    ) {
         self.list = list
         self.draft = draft
+        self.missing = missing
+        self.sidebar = sidebar
+        self.selected = selected
         self.send = send
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            switch list {
-            case .loading:
-                Spacer()
-                ProgressView { Text("Loading", bundle: .module) }.semantic(StarterID.loading)
-                Spacer()
-            case .failed(let reason):
-                notice("exclamationmark.triangle", Text(verbatim: reason), id: StarterID.failure,
-                       button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
-            case .denied:
-                notice("lock", Text("This app needs access to your items.", bundle: .module), id: StarterID.denied,
-                       button: (Text("Allow Access", bundle: .module), StarterID.requestAccess, .requestAccess))
-            case .loaded(let items):
+        content.navigationTitle(Text("Items", bundle: .module))
+    }
+
+    @ViewBuilder private var content: some View {
+        if case .loaded(let items) = list {
+            ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
+        } else if sidebar {
+            // The pane beside says why there are none.
+            Color.clear
+        } else {
+            ListStatus(list: list, send: send)
+        }
+    }
+
+    @ViewBuilder private func loaded(_ items: [Item]) -> some View {
+        if sidebar { sidebarList(items) } else { stackList(items) }
+    }
+
+    /// The sidebar: the items, each opening beside it. On the Mac adding
+    /// is the toolbar's, as every global action is; on an iPad the row
+    /// after the items adds one, as on the iPhone.
+    private func sidebarList(_ items: [Item]) -> some View {
+        List(selection: Binding(get: { selected }, set: { id in
+            if let id { open(id) } else if selected != nil { send(.back) }
+        })) {
+            Section {
+                ForEach(items) { item in
+                    // Pressed as a button, as assistive clients and
+                    // recorded flows press it; selected as a row.
+                    Button { open(item.id) } label: { ItemRow(item: item) }
+                        .buttonStyle(.plain)
+                        .tag(item.id)
+                }
                 composer
-                if items.isEmpty {
-                    notice("checklist", Text("No items yet", bundle: .module), id: StarterID.empty, button: nil)
-                } else {
-                    rows(items)
-                }
-            }
+            } footer: { lacking }
         }
-        .background(DesignTokens.Colors.surfaceBase)
-        .navigationTitle(Text("Items", bundle: .module))
     }
 
-    private var composer: some View {
-        HStack(spacing: DesignTokens.Spacing.s) {
-            TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
-                Text("New item", bundle: .module)
-            }
-            .textFieldStyle(.roundedBorder)
-            .focusable(StarterID.draft)
-            .onSubmit { send(.add) }
-            Button { send(.add) } label: { Text("Add", bundle: .module) }
-                .frame(minHeight: DesignTokens.Controls.minimumTarget)
-                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                .semantic(StarterID.add)
-        }
-        .padding(DesignTokens.Spacing.m)
+    /// Opens `id` beside the list, in place of the one opened.
+    private func open(_ id: String) {
+        guard id != selected else { return }
+        if selected != nil { send(.back) }
+        send(.open(id: id))
     }
 
-    private func rows(_ items: [Item]) -> some View {
-        ScrollViewReader { proxy in
-            List(items) { item in
-                Button { send(.open(id: item.id)) } label: {
-                    Label(item.title, systemImage: item.done ? "checkmark.circle.fill" : "circle")
-                        .font(DesignTokens.Fonts.body)
-                        .strikethrough(item.done)
-                        .foregroundStyle(item.done ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
-                }
-                .buttonStyle(.plain)
-                .frame(minHeight: DesignTokens.Controls.minimumTarget)
-                .accessibilityValue(doneness(item))
-                .semantic(item.id)
+    /// The stack's list: the items, then the row that adds one, in one
+    /// grouped list on one background. Never on the Mac.
+    @ViewBuilder private func stackList(_ items: [Item]) -> some View {
+        #if !os(macOS)
+        List {
+            if items.isEmpty {
+                Section { ListStatus(list: list, send: send) }
             }
-            .scrolls(proxy)
+            Section {
+                ForEach(items) { item in
+                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
+                }
+                composer
+            } footer: { lacking }
+        }
+        .listStyle(.insetGrouped)
+        #endif
+    }
+
+    /// The row that adds an item, and what it lacks: the iPhone's and the
+    /// iPad's; the Mac's is in the toolbar.
+    @ViewBuilder private var composer: some View {
+        #if !os(macOS)
+        ItemComposer(draft: draft, missing: missing, send: send)
+        #endif
+    }
+
+    @ViewBuilder private var lacking: some View {
+        #if !os(macOS)
+        if missing == StarterID.draft {
+            Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
+        }
+        #endif
+    }
+}
+
+/// Why the list shows no items: loading, failed, denied, or none yet, each
+/// with its one action. Nothing while it has items.
+struct ListStatus: View {
+    let list: ListPhase
+    let send: (AppAction) -> Void
+
+    var body: some View {
+        switch list {
+        case .loading:
+            ProgressView { Text("Loading your items…", bundle: .module) }
+                .semantic(StarterID.loading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed(let reason):
+            notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(verbatim: reason),
+                   id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
+        case .denied:
+            notice("lock", Text("Access Needed", bundle: .module), Text("This app needs access to your items.", bundle: .module),
+                   id: StarterID.denied, button: (Text("Allow Access", bundle: .module), StarterID.requestAccess, .requestAccess))
+        case .loaded(let items) where items.isEmpty:
+            ContentUnavailableView {
+                Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
+            } description: {
+                Text("Add the first thing you want to get done.", bundle: .module)
+            }
+        case .loaded:
+            EmptyView()
         }
     }
 
     private func notice(
-        _ symbol: String, _ text: Text, id: String,
-        button: (Text, String, AppAction)?
+        _ symbol: String, _ title: Text, _ description: Text, id: String,
+        button: (Text, String, AppAction)
     ) -> some View {
-        VStack(spacing: DesignTokens.Spacing.m) {
-            Spacer()
-            Image(systemName: symbol).font(.largeTitle).foregroundStyle(DesignTokens.Colors.textSecondary)
-            text.font(DesignTokens.Fonts.body).multilineTextAlignment(.center).semantic(id)
-            if let (title, buttonID, action) = button {
-                Button { send(action) } label: { title.font(DesignTokens.Fonts.button) }
-                    .buttonStyle(.borderedProminent)
-                    .semantic(buttonID)
-            }
-            Spacer()
+        ContentUnavailableView {
+            Label { title } icon: { Image(systemName: symbol) }
+        } description: {
+            description.semantic(id)
+        } actions: {
+            Button { send(button.2) } label: { button.0 }
+                .buttonStyle(.borderedProminent)
+                .semantic(button.1)
         }
-        .padding(DesignTokens.Spacing.m)
-        .frame(maxWidth: .infinity)
     }
 }
 
-/// One item, opened: its typed inputs are the item and the title being
-/// typed for it.
+/// One item as a row: its check, then its title, wrapped.
+struct ItemRow: View {
+    let item: Item
+
+    var body: some View {
+        Label {
+            // A long title wraps, as people write them: never cut.
+            Text(verbatim: item.title)
+                .fixedSize(horizontal: false, vertical: true)
+                .strikethrough(item.done)
+                .foregroundStyle(item.done ? Color.secondary : Color.primary)
+        } icon: {
+            // The one bold mark: a done item's check, in the accent.
+            Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(item.done ? DesignTokens.Colors.accent : Color.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(doneness(item))
+        .semantic(item.id)
+    }
+}
+
+/// What adds an item: its button and the field its title is typed in.
+/// On iOS a row of the list, the button leading in the accent; on the Mac
+/// in the toolbar, the field as wide as a title needs, never the window's.
+struct ItemComposer: View {
+    let draft: String
+    let missing: String?
+    let send: (AppAction) -> Void
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Spacing.s) {
+            #if os(macOS)
+            field.textFieldStyle(.roundedBorder).frame(width: 240)
+            add.help(Text("Add the item", bundle: .module))
+            #else
+            add.buttonStyle(.borderless)
+                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+            field
+            #endif
+        }
+    }
+
+    /// Add: a plain plus in the Mac toolbar, the accent's filled plus
+    /// leading the iPhone's row.
+    private var add: some View {
+        Button { send(.add) } label: {
+            #if os(macOS)
+            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+            #else
+            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
+                .labelStyle(.iconOnly)
+                .font(.title2)
+                .foregroundStyle(DesignTokens.Colors.accent)
+            #endif
+        }
+        .semantic(StarterID.add)
+    }
+
+    /// The draft's field. On the Mac, where the toolbar has no room below
+    /// it, a blank Add is answered in the field's own prompt.
+    private var field: some View {
+        TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
+            missing == StarterID.draft ? Text("Type a title first.", bundle: .module) : Text("New item", bundle: .module)
+        }
+        .focusable(StarterID.draft)
+        .onSubmit { send(.add) }
+    }
+}
+
+/// One item, opened: its typed inputs are the item, the title being typed
+/// for it, and which field lacks its input. The title is said once, in its
+/// own field; Save is the toolbar's.
 public struct ItemDetailScreen: View {
     let item: Item
     let titleDraft: String
+    let missing: String?
     let send: (AppAction) -> Void
 
-    public init(item: Item, titleDraft: String, send: @escaping (AppAction) -> Void) {
+    public init(item: Item, titleDraft: String, missing: String? = nil, send: @escaping (AppAction) -> Void) {
         self.item = item
         self.titleDraft = titleDraft
+        self.missing = missing
         self.send = send
     }
 
-    private var canRename: Bool {
-        let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !title.isEmpty && title != item.title
+    public var body: some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { send(.rename) } label: { Text("Save", bundle: .module) }
+                        #if os(macOS)
+                        .buttonStyle(.borderedProminent)
+                        #endif
+                        .keyboardShortcut(.defaultAction)
+                        .semantic(StarterID.rename)
+                }
+            }
     }
 
-    public var body: some View {
-        Form {
-            Text(verbatim: item.title).font(DesignTokens.Fonts.title).semantic(StarterID.detailTitle)
-            HStack(spacing: DesignTokens.Spacing.s) {
-                TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) })) {
-                    Text("Title", bundle: .module)
-                }
-                .focusable(StarterID.titleField)
-                .onSubmit { send(.rename) }
-                Button { send(.rename) } label: { Text("Save", bundle: .module) }
-                    .frame(minHeight: DesignTokens.Controls.minimumTarget)
-                    .disabled(!canRename)
-                    .semantic(StarterID.rename)
-            }
-            Button { send(.toggle(id: item.id)) } label: {
-                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
-            }
-            .accessibilityValue(doneness(item))
-            .semantic(StarterID.toggle)
+    private var titleField: some View {
+        TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
+            Text("Title", bundle: .module)
         }
-        .formStyle(.grouped)
-        .navigationTitle(Text(verbatim: item.title))
+        .focusable(StarterID.titleField)
+        .onSubmit { send(.rename) }
     }
+
+    private var lacking: some View {
+        Text("A title can’t be empty.", bundle: .module).semantic(StarterID.missing)
+    }
+
+    private var toggle: some View {
+        Button { send(.toggle(id: item.id)) } label: {
+            Label {
+                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
+            } icon: {
+                Image(systemName: item.done ? "arrow.uturn.backward.circle" : "checkmark.circle")
+            }
+        }
+        .accessibilityValue(doneness(item))
+        .semantic(StarterID.toggle)
+    }
+
+    #if os(macOS)
+    /// A plain pane, no cards: the title as the pane's heading, on a field's
+    /// faint fill at the pane's readable width, so it reads as what Save
+    /// saves; then what is done to it.
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) {
+                    titleField
+                        .textFieldStyle(.plain)
+                        .font(.title2.weight(.semibold))
+                        .padding(.horizontal, DesignTokens.Spacing.s)
+                        .padding(.vertical, DesignTokens.Spacing.xs)
+                        .background(.quinary, in: RoundedRectangle(cornerRadius: 6))
+                        // The text, not its fill, on the pane's leading edge.
+                        .padding(.horizontal, -DesignTokens.Spacing.s)
+                    if missing == StarterID.titleField { lacking.foregroundStyle(.secondary) }
+                }
+                toggle.controlSize(.large)
+            }
+            .padding(20)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    #else
+    private var content: some View {
+        Form {
+            Section {
+                titleField.font(.title3.weight(.semibold))
+            } footer: {
+                if missing == StarterID.titleField { lacking }
+            }
+            Section { toggle }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+    #endif
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

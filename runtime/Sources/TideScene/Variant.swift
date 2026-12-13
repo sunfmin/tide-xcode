@@ -41,11 +41,14 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
     }
 
     /// The variants every prototype is captured in unless it names its own:
-    /// each target's, of which a host draws only its own platform's.
+    /// each target's, of which a host draws only its own platform's. Each
+    /// appearance at the base text size; the largest text size apart.
     public static let standard: [Variant] = [
         Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
-        Variant("iphone-dark-xxl", platform: "iPhone", width: 393, height: 852, dark: true, textSize: "xxxLarge"),
+        Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true),
+        Variant("iphone-xxl", platform: "iPhone", width: 393, height: 852, textSize: "xxxLarge"),
         Variant("ipad-light", platform: "iPad", width: 820, height: 1180),
+        Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true),
         Variant("mac-light", platform: "Mac", width: 1024, height: 720),
         Variant("mac-dark", platform: "Mac", width: 1024, height: 720, dark: true),
     ]
