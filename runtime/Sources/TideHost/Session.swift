@@ -97,7 +97,8 @@ public final class Session {
             platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
-            approximations: Canvas.approximations(of: variant), runtime: .current
+            approximations: Canvas.approximations(of: variant), runtime: .current,
+            undrawn: canvas.undrawn.isEmpty ? nil : canvas.undrawn
         )
         return (capture, png)
     }

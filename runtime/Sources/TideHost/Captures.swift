@@ -69,7 +69,7 @@ public enum Captures {
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog), crashed: crashed)
+                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog, captures), crashed: crashed)
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
@@ -97,8 +97,18 @@ public enum Captures {
                   reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0021-captures.md)")
     }
 
-    static func failing(_ catalog: Catalog) -> [String: [String]] {
-        Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
+    /// Each scenario whose expectations did not hold, with what was found,
+    /// and each whose capture leaves out what its screen presents: a frame
+    /// of the presenting screen alone stands for no scenario.
+    static func failing(_ catalog: Catalog, _ captures: [Capture]) -> [String: [String]] {
+        var failing = Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
+        for capture in captures {
+            for presented in capture.undrawn ?? [] {
+                let fault = "\(capture.scenario) presents \(presented) this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"
+                if failing[capture.scenario]?.contains(fault) != true { failing[capture.scenario, default: []].append(fault) }
+            }
+        }
+        return failing
     }
 
     static var encoder: JSONEncoder {
@@ -175,7 +185,7 @@ public enum Screenshots {
             }
         }
         return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
-                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog))
+                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog, captures))
     }
 }
 #endif

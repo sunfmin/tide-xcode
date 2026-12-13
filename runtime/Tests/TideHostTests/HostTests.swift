@@ -261,6 +261,61 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// A `.sheet` is drawn over the window it is presented from, as the
+    /// Mac shows it, centered below the toolbar, and its elements are read
+    /// with the window's, where it is drawn: never a capture of the
+    /// presenting screen alone. SwiftUI makes the sheet a window of its own
+    /// and never attaches it to a window not shown, which a host window
+    /// never is (ADR 0007).
+    func testAMacCaptureDrawsAPresentedSheetOverItsWindowAndReadsItsElements() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: Color.white.frame(width: 800, height: 600).sheet(isPresented: .constant(true)) {
+            VStack(spacing: 0) {
+                Color.red.frame(width: 400, height: 200)
+                TextField("Name", text: .constant("Soup")).accessibilityIdentifier("sheet.name")
+            }
+            .frame(width: 400, height: 300)
+        }))
+        XCTAssertEqual(canvas.undrawn, [])
+        let (png, _, _) = try canvas.png()
+        let path = out.appendingPathComponent("sheet.png")
+        try Session.write(png, to: path)
+        let pixels = try Pixels(path.path)
+        let red = pixels.within(x: 300, y: 50, width: 200, height: 50).filter { $0.red > 0.9 && $0.green < 0.3 && $0.blue < 0.3 }
+        XCTAssertGreaterThan(red.count, 0, "the sheet is drawn at the top of the window, centered")
+        XCTAssertTrue(pixels.within(x: 20, y: 300, width: 40, height: 40).allSatisfy { min($0.red, $0.green, $0.blue) > 0.9 },
+                      "the window shows beside the sheet")
+        let field = try XCTUnwrap(canvas.found().first { $0.id == "sheet.name" }, "\(canvas.found().map { "\($0.id ?? $0.role)" })")
+        XCTAssertTrue(CGRect(x: 200, y: 0, width: 400, height: 300).contains(field.frame), "the field where the sheet is drawn: \(field.frame)")
+        XCTAssertEqual(field.text, "Soup")
+        let reading = try XCTUnwrap(canvas.readings().first { $0.id == "sheet.name" })
+        XCTAssertEqual(reading.frame, field.frame)
+        XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
+    }
+
+    /// What is presented over the window that the host does not draw (an
+    /// alert) is named, so the capture that leaves it out fails its
+    /// scenario rather than standing for it.
+    func testAMacCaptureNamesAnAlertItDoesNotDraw() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: Color.white.frame(width: 800, height: 600).alert("Delete?", isPresented: .constant(true)) {
+            Button("Delete", role: .destructive) {}
+        }))
+        XCTAssertEqual(canvas.undrawn, ["an alert"])
+    }
+
+    /// A capture's undrawn presentations fail its scenario in the manifest,
+    /// beside the scenario's own failed expectations.
+    func testACaptureMissingWhatItsScenarioPresentsFailsTheScenario() {
+        var drawn = Samples.capture
+        drawn.undrawn = nil
+        XCTAssertNil(Captures.failing(host.catalog, [drawn])["list-two"])
+        let failing = Captures.failing(host.catalog, [drawn, Samples.capture])
+        XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"])
+    }
+
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
     /// refused wherever it is asked for, by the session itself, and every
     /// run over the catalog leaves it out and names it, keeping the Mac

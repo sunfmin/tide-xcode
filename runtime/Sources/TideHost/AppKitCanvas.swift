@@ -99,6 +99,7 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
+            "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ]
     }
 
@@ -155,6 +156,10 @@ final class Canvas {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
+        for sheet in sheets {
+            sheet.appearance = window.appearance
+            sheet.contentView?.layoutSubtreeIfNeeded()
+        }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued
@@ -179,6 +184,7 @@ final class Canvas {
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
         if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
+        drawSheets(in: bounds, into: drawn)
         var bitmap = drawn
         if opaque {
             bitmap = try make(alpha: false)
@@ -223,7 +229,96 @@ final class Canvas {
         }
     }
 
+    /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
+    /// makes and attaches only to a window shown, which this one never is
+    /// (ADR 0007); an alert's, which AppKit attaches as a sheet.
+    private var presented: [NSWindow] {
+        NSApplication.shared.windows.filter { $0 !== window && Canvas.parent(of: $0) === window }
+    }
+
+    /// The window `presented` is presented over: AppKit's sheet parent,
+    /// its parent window, or the window of the view a SwiftUI sheet's
+    /// window was presented from. That one SwiftUI keeps in no public
+    /// property: read from the sheet window's stored `sheetDelegate`, whose
+    /// `host` is the presenting hosting view (macOS 27.2).
+    private static func parent(of presented: NSWindow) -> NSWindow? {
+        func stored(_ name: String, of value: Any) -> Any? {
+            Mirror(reflecting: value).children.first { $0.label == name }?.value
+        }
+        let presenter = stored("sheetDelegate", of: presented).flatMap { $0 as? NSObject }.flatMap { stored("host", of: $0) as? NSView }
+        return presented.sheetParent ?? presented.parent ?? presenter?.window
+    }
+
+    /// The `.sheet`s SwiftUI presents over the window: drawn over it by
+    /// `png`, at `placement`, and read with it.
+    private var sheets: [NSWindow] { presented.filter { $0.sheetParent == nil && $0.parent == nil } }
+
+    /// What is presented over the window that `png` does not draw, each
+    /// named (`an alert`): its capture shows the window without it.
+    var undrawn: [String] {
+        presented.filter { !sheets.contains($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
+    }
+
+    /// Where `sheet`'s content is drawn, in the window's points from its
+    /// bottom left: as the Mac attaches a sheet, centered, its top at the
+    /// bottom of the toolbar.
+    private func placement(of sheet: NSWindow) -> NSRect {
+        let size = sheet.contentView?.frame.size ?? .zero
+        let top = window.contentLayoutRect.maxY
+        return NSRect(x: ((window.frame.width - size.width) / 2).rounded(), y: top - size.height, width: size.width, height: size.height)
+    }
+
+    /// Every window drawn into the frame, with the accessibility elements
+    /// it draws (the window's, its toolbar among them; a sheet's content
+    /// alone, never its window's title bar, which no sheet shows) and what
+    /// makes a screen frame of its own one of the window's on screen: the
+    /// window, then each sheet as `placement` draws it.
+    private var drawnWindows: [(window: NSWindow, elements: [NSObject], onScreen: (NSRect) -> NSRect)] {
+        [(window, Accessibility.children(window), { $0 })] + sheets.compactMap { sheet in
+            guard let content = sheet.contentView else { return nil }
+            let shown = sheet.convertToScreen(content.convert(content.bounds, to: nil))
+            let drawn = window.convertToScreen(placement(of: sheet))
+            return (sheet, [content], { $0.offsetBy(dx: drawn.minX - shown.minX, dy: drawn.minY - shown.minY) })
+        }
+    }
+
+    /// Draws each sheet's content over the frame, at its `placement`, on
+    /// the window's background, rounded and shadowed as the Mac draws a
+    /// sheet: the window server composites a sheet, `cacheDisplay` not.
+    private func drawSheets(in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let sheets = self.sheets
+        guard !sheets.isEmpty else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSRect(origin: .zero, size: bounds.size).clip()
+        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
+        for sheet in sheets {
+            guard let content = sheet.contentView, let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+            content.cacheDisplay(in: content.bounds, to: image)
+            let place = placement(of: sheet)
+            let shape = NSBezierPath(roundedRect: place, xRadius: Canvas.sheetRadius, yRadius: Canvas.sheetRadius)
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow()
+            shadow.shadowBlurRadius = 24
+            shadow.shadowOffset = NSSize(width: 0, height: -8)
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
+            shadow.set()
+            sheet.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.setFill() }
+            shape.fill()
+            NSGraphicsContext.restoreGraphicsState()
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            image.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// The corner radius a sheet is drawn with.
+    static let sheetRadius = 16.0
+
     func close() {
+        for sheet in presented { sheet.close() }
         window.contentView = nil
         view = nil
         window.close()
@@ -236,21 +331,21 @@ final class Canvas {
     var dark: Bool { window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     /// What the window's accessibility elements carrying an identifier
-    /// read, in reading order.
+    /// read, in reading order, then each sheet's drawn over it, framed
+    /// where it is drawn.
     func readings() -> [Reading] {
         // The whole window, its toolbar among it: a Mac app's global
         // actions live there.
         guard window.contentView != nil else { return [] }
-        let root: NSObject = window
         let scene = window.frame
-        return Accessibility.identified(under: root).map { id, element in
+        return drawnWindows.flatMap { _, elements, onScreen in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, onScreen) } }.map { id, element, onScreen in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
             // SwiftUI answers `accessibilityValue(_:)` as the value's
             // description; a field's text is its value.
             let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
             // Screen points, from the bottom left, made the scene's.
-            let frame = Accessibility.frame(element).map { frame in
+            let frame = Accessibility.frame(element).map(onScreen).map { frame in
                 CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
             }
             return Reading(
@@ -271,8 +366,9 @@ final class Canvas {
         "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
     ]
 
-    /// Every element of the window, its toolbar among them, as the evidence
-    /// reads it: text the toolbar holds its title, a heading; the toolbar
+    /// Every element of the window, its toolbar among them, and of each
+    /// sheet drawn over it, framed where it is drawn, as the evidence reads
+    /// it: text the toolbar holds its title, a heading; the toolbar
     /// item SwiftUI's navigation stack adds `back`; the first pane of a
     /// split view beside another the `sidebar`.
     func found() -> [Found] {
@@ -281,15 +377,15 @@ final class Canvas {
             CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
         }
         var found: [Found] = []
-        func walk(_ element: NSObject) {
+        func walk(_ element: NSObject, _ onScreen: @escaping (NSRect) -> NSRect) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
                children.contains(where: { Accessibility.string($0, "Role") == "AXSplitter" }),
-               let pane = Accessibility.frame(first), pane.width < scene.width {
+               let pane = Accessibility.frame(first).map(onScreen), pane.width < scene.width {
                 found.append(Found(id: nil, role: "sidebar", frame: inScene(pane)))
             }
-            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
+            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(onScreen).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 let value = Accessibility.attribute(element, "Value") as? String
                 let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
@@ -301,9 +397,11 @@ final class Canvas {
                     enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
                 ))
             }
-            for child in children { walk(child) }
+            for child in children { walk(child, onScreen) }
         }
-        for child in Accessibility.children(window) { walk(child) }
+        for (_, elements, onScreen) in drawnWindows {
+            for element in elements { walk(element, onScreen) }
+        }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
         return found.map { item in
@@ -333,8 +431,8 @@ final class Canvas {
     /// The field drawn at `element`, made first responder, edited through
     /// the window's field editor.
     func editor(for element: NSObject) -> FieldEditor? {
-        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
-              let editor = window.fieldEditor(false, for: field) as? NSTextView
+        guard let field = textField(at: Accessibility.frame(element)), let shown = field.window, shown.makeFirstResponder(field),
+              let editor = shown.fieldEditor(false, for: field) as? NSTextView
         else { return nil }
         return FieldEditor(editor)
     }
@@ -374,15 +472,18 @@ final class Canvas {
         }
     }
 
-    /// The editable AppKit field drawn where `frame` (screen points) is.
+    /// The editable AppKit field drawn where `frame` (screen points, of the
+    /// field's own window: the host window's or a sheet's) is.
     private func textField(at frame: NSRect?) -> NSTextField? {
-        // The window's frame view: the toolbar's fields are outside its
-        // content view.
-        guard let frame, let root = window.contentView?.superview ?? window.contentView else { return nil }
+        guard let frame else { return nil }
         func fields(_ view: NSView) -> [NSTextField] {
             ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
         }
-        return fields(root).filter(\.isEditable).first { field in
+        // Each window's frame view: the toolbar's fields are outside its
+        // content view.
+        let roots = drawnWindows.compactMap { $0.window.contentView?.superview ?? $0.window.contentView }
+        return roots.flatMap(fields).filter(\.isEditable).first { field in
+            guard let window = field.window else { return false }
             let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
             return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
         }
