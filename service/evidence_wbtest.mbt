@@ -55,6 +55,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     ]),
     approximations: [],
     runtime: None,
+    undrawn: None,
   }
   let drawn : @hostwire.CapturesManifest = {
     host_build: None,
