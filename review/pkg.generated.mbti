@@ -114,7 +114,7 @@ pub struct Outcome {
   reviewer : Reviewer
   why : String
   errors : FixedArray[Found]
-  warnings : FixedArray[(Found?, Judged?, Explanation?)]
+  warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
   review : FixedArray[Judged]
   unused : FixedArray[String]
@@ -206,6 +206,9 @@ pub struct Verdict {
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
 pub fn Verdict::request(Self) -> String
 pub impl @json.ToJson for Verdict
+
+#derive(Eq, @debug.Debug)
+type Warned
 
 // Type aliases
 

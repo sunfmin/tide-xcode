@@ -466,6 +466,22 @@ pub fn Reviewer::all() -> Array[Reviewer] {
 }
 
 ///|
+/// A warning, the rules' or the reviewer's.
+#derive(Eq, Debug)
+enum Warned {
+  Ruled(Found)
+  Judged(Judged)
+}
+
+///|
+impl ToJson for Warned with fn to_json(self) {
+  match self {
+    Ruled(found) => ToJson::to_json(found)
+    Judged(judged) => ToJson::to_json(judged)
+  }
+}
+
+///|
 /// What `review check` decided.
 #derive(Eq, Debug)
 pub struct Outcome {
@@ -473,7 +489,7 @@ pub struct Outcome {
   reviewer : Reviewer
   why : String
   errors : FixedArray[Found]
-  warnings : FixedArray[(Found?, Judged?, Explanation?)]
+  warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
   review : FixedArray[Judged]
   unused : FixedArray[String]
@@ -484,7 +500,7 @@ pub struct Outcome {
 /// review done or not needed.
 pub fn Outcome::pass(self : Outcome) -> Bool {
   self.errors.length() == 0 &&
-  self.warnings.iter().all(w => w.2 is Some(_)) &&
+  self.warnings.iter().all(w => w.1 is Some(_)) &&
   (self.reviewer == Done || self.reviewer == NotNeeded)
 }
 
@@ -498,7 +514,7 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
       "\{errors} error(s): correct each; an explanation does not clear an error",
     )
   }
-  let open = self.warnings.iter().filter(w => w.2 is None).count()
+  let open = self.warnings.iter().filter(w => w.1 is None).count()
   if open > 0 {
     why.push(
       "\{open} open warning(s): correct each, or record an explanation naming its key",
@@ -517,13 +533,9 @@ pub impl ToJson for Outcome with fn to_json(self) {
   let warnings = self.warnings
     .iter()
     .map(w => {
-      let json = match w {
-        (Some(found), _, _) => ToJson::to_json(found)
-        (_, Some(judged), _) => ToJson::to_json(judged)
-        _ => Json::null()
-      }
+      let json = ToJson::to_json(w.0)
       guard json is Object(o) else { json }
-      match w.2 {
+      match w.1 {
         Some(e) => {
           o["resolution"] = Json::string("explained")
           o["explanation"] = {
@@ -643,17 +655,17 @@ pub fn check(
     .iter()
     .filter(f => f.finding.severity() == Error)
     .collect()
-  let warnings : Array[(Found?, Judged?, Explanation?)] = []
+  let warnings : Array[(Warned, Explanation?)] = []
   for f in request.findings {
     if f.finding.severity() == Warning {
-      warnings.push((Some(f), None, explain(f.finding.key())))
+      warnings.push((Ruled(f), explain(f.finding.key())))
     }
   }
   let review = []
   if reviewer == Done {
     for j in record.unwrap().verdict.findings {
       match j.severity {
-        Warning => warnings.push((None, Some(j), explain(j.key())))
+        Warning => warnings.push((Judged(j), explain(j.key())))
         _ => review.push(j)
       }
     }
