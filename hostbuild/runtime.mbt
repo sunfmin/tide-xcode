@@ -506,19 +506,17 @@ let runtime_files : Array[(String, String)] = [
       #|        defer { NSGraphicsContext.restoreGraphicsState() }
       #|        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
       #|        NSRect(origin: .zero, size: bounds.size).clip()
-      #|        // Frame points, made the bitmap's, which starts at `bounds`.
-      #|        func drawn(_ view: NSView, _ rect: NSRect) -> NSRect {
-      #|            view.convert(rect, to: frame).offsetBy(dx: -bounds.minX, dy: -bounds.minY)
-      #|        }
+      #|        // Frame points: the bitmap starts at `bounds`.
+      #|        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
       #|        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
-      #|            let shape = drawn(glass, glass.bounds)
+      #|            let shape = glass.convert(glass.bounds, to: frame)
       #|            let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
       #|            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
       #|            NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
       #|            guard let content = glass.contentView,
       #|                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
       #|            content.cacheDisplay(in: content.bounds, to: label)
-      #|            label.draw(in: drawn(content, content.bounds), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      #|            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
       #|        }
       #|    }
       #|
@@ -6055,4 +6053,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "36b79b60ce7d89a9"
+pub let runtime_digest : String = "98d8bdb928b43737"

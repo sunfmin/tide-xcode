@@ -238,22 +238,20 @@ final class HostTests: XCTestCase {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") {}.buttonStyle(.borderedProminent) }
             }
         }))
-        // The toolbar items' platters, in the window's points from its top
+        // The toolbar items' platters, in the frame's points from its bottom
         // left, as AppKit lays them out: Cancel leading, Save trailing.
         let frame = try XCTUnwrap(canvas.window.contentView?.superview)
         func platters(_ view: NSView) -> [NSView] {
             (String(describing: type(of: view)) == "NSToolbarPlatterView" ? [view] : []) + view.subviews.flatMap(platters)
         }
-        let items = platters(frame).map { $0.convert($0.bounds, to: frame) }
-            .map { CGRect(x: $0.minX, y: frame.bounds.height - $0.maxY, width: $0.width, height: $0.height) }
-            .sorted { $0.minX < $1.minX }
+        let items = platters(frame).map { $0.convert($0.bounds, to: frame) }.sorted { $0.minX < $1.minX }
         XCTAssertEqual(items.count, 2, "platters: \(items)")
         let (cancel, save) = try (XCTUnwrap(items.first), XCTUnwrap(items.last))
         let (png, _, _) = try canvas.png()
         let image = try XCTUnwrap(NSBitmapImageRep(data: png))
         // The button's edge, beside its label: the platter's fill, in pixels.
         func fill(_ frame: CGRect) -> NSColor? {
-            image.colorAt(x: Int((frame.minX + 6) * 2), y: Int(frame.midY * 2))?.usingColorSpace(.sRGB)
+            image.colorAt(x: Int((frame.minX + 6) * 2), y: image.pixelsHigh - Int(frame.midY * 2))?.usingColorSpace(.sRGB)
         }
         func accent(_ color: NSColor?) -> Bool {
             guard let color else { return false }
