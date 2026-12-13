@@ -1,0 +1,29 @@
+{
+  "tip": "b4b377b77ef6fea4d42f40d14ce8ff3d4f20b204",
+  "from": "0a01abd0635a5cf845c6f402366db544c3ea984f",
+  "pool": 65,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/release.mbt:224:10: replace o.get(\"failing\") is Some(Object(f)) with false in screenshots [m-324c4db70adcecc1]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "service/project.mbt:439:28: replace + with - in measure [m-c3de83f85e2629ab]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "service/release.mbt:203:10: replace !unknown.is_empty() with false in screenshots [m-30f1b550749b43f4]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/replay.mbt:209:27: replace > with < in compare_hosts [m-6a3e75b8160059dd]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/release.mbt:135:43: replace && with || in screenshots [m-1c6ce82e8f733848]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

@@ -182,6 +182,19 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(try SceneHost.digest(fixture), expected.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    /// The same sources reached through a link (a mutation tool's tree,
+    /// /tmp for /private/tmp) are the same revision.
+    func testTheRevisionIsTheSameThroughALink() throws {
+        let fixture = HostTests.package.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/revision")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let link = dir.appendingPathComponent("fixtures")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.deletingLastPathComponent())
+        XCTAssertEqual(try SceneHost.digest(link.appendingPathComponent("revision")), try SceneHost.digest(fixture))
+    }
+
     func testWhatTheHostCannotDoIsRefusedWithTheFix() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
         XCTAssertEqual(host.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error,
