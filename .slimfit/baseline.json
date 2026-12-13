@@ -247,6 +247,12 @@
       "metric": "test_seconds",
       "level": 765.457,
       "reason": "the rise bought the end-to-end tests of the real binary: the WebdriverIO conformance and webdriver cases, swift builds of the hosts and generated projects, real xcodebuild archives; their time is the real programs they check"
+    },
+    {
+      "suite": "runtime",
+      "metric": "uncovered_lines",
+      "level": 857.0,
+      "reason": "the rise is the iOS host (ADR 0021/0022): code that runs only with the signed iOS host app or a device, its tests skipped without the development signing credentials; kept span by span"
     }
   ],
   "measured": {
