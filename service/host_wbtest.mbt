@@ -144,6 +144,7 @@ async test "every host command line for a relative project names only absolute p
   }
   let requests : Array[@core.Request] = [
     Host(dir~, verb="captures", args=[]),
+    Evidence(dir~),
     Measure(dir~, samples=1),
     Upgrade(dir~, verb=Apply(dry_run=false, resolved=[], replay=true)),
     Version(dir~, bump=Some(Patch), to=None, dry_run=false, replay=true),
@@ -168,6 +169,11 @@ async test "every host command line for a relative project names only absolute p
       msg="no `\{verb}` in \{lines.join(" | ")}",
     )
   }
+  // `evidence` starts its host with the variants it draws.
+  assert_true(
+    lines.any(l => l.has_prefix("captures ") && l.contains("--variants")),
+    msg="no evidence `captures` in \{lines.join(" | ")}",
+  )
   // Every word naming the project, and every shot a screenshots plan
   // names, is an absolute path.
   let named = []
