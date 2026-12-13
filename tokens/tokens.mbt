@@ -113,31 +113,21 @@ fn Rule::finding(
 
 ///|
 /// The Dynamic Type text styles, by SwiftUI's names, with their default
-/// sizes in points on iOS and on macOS, and their own weight on iOS: a
-/// style heavier than `regular` counts as bold.
-let text_styles : FixedArray[(String, Double, Double, String)] = [
-  ("largeTitle", 34.0, 26.0, "regular"),
-  ("title", 28.0, 22.0, "regular"),
-  ("title2", 22.0, 17.0, "regular"),
-  ("title3", 20.0, 15.0, "regular"),
-  ("headline", 17.0, 13.0, "semibold"),
-  ("subheadline", 15.0, 11.0, "regular"),
-  ("body", 17.0, 13.0, "regular"),
-  ("callout", 16.0, 12.0, "regular"),
-  ("footnote", 13.0, 10.0, "regular"),
-  ("caption", 12.0, 10.0, "regular"),
-  ("caption2", 11.0, 10.0, "regular"),
+/// sizes in points on iOS and on macOS, and whether the style is bold: the
+/// one bold style, `headline`, is `semibold`.
+let text_styles : FixedArray[(String, Double, Double, Bool)] = [
+  ("largeTitle", 34.0, 26.0, false),
+  ("title", 28.0, 22.0, false),
+  ("title2", 22.0, 17.0, false),
+  ("title3", 20.0, 15.0, false),
+  ("headline", 17.0, 13.0, true),
+  ("subheadline", 15.0, 11.0, false),
+  ("body", 17.0, 13.0, false),
+  ("callout", 16.0, 12.0, false),
+  ("footnote", 13.0, 10.0, false),
+  ("caption", 12.0, 10.0, false),
+  ("caption2", 11.0, 10.0, false),
 ]
-
-///|
-/// The text style `style`'s own weight; `regular` for one none of them.
-fn style_weight(style : String?) -> String {
-  text_styles
-  .iter()
-  .find_first(s => Some(s.0) == style)
-  .map(s => s.3)
-  .unwrap_or("regular")
-}
 
 ///|
 /// The weights SwiftUI names, lightest first.
@@ -467,7 +457,14 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
         // A text style keeps its own weight unless the token names one.
         weight: t
         .string_or_none("weight")
-        .unwrap_or_else(() => style_weight(t.string_or_none("style"))),
+        .unwrap_or_else(() => {
+          let style = t.string_or_none("style")
+          if text_styles.iter().any(s => Some(s.0) == style && s.3) {
+            "semibold"
+          } else {
+            "regular"
+          }
+        }),
       }
     })
   let measures = (key : String, field : String) => {
@@ -557,7 +554,7 @@ fn DesignSystem::type_size(
   for s in text_styles {
     if Some(s.0) == style {
       points = if mac { s.2 } else { s.1 }
-      bold_style = s.3 != "regular"
+      bold_style = s.3
     }
   }
   if t.size is Some(size) {
@@ -712,9 +709,7 @@ pub fn DesignSystem::check(self : DesignSystem) -> Array[@design.Finding] {
           // Each platform's value, the first below the need reported: a
           // fixed pair reads the same on every one.
           for platform in self.hosts() {
-            let back = b.resolve(platform, appearance).over(base(appearance))
-            let front = f.resolve(platform, appearance).over(back)
-            let have = contrast(front, back)
+            let have = drawn_contrast(f, b, platform, appearance)
             if have < need {
               let on = if f is System(_) || b is System(_) {
                 " on \{platform.name()}"
@@ -781,6 +776,19 @@ fn DesignSystem::hosts(self : DesignSystem) -> Array[@design.Platform] {
 }
 
 ///|
+/// The contrast of `fg` drawn over `bg` on `platform` in `appearance`, a
+/// translucent `bg` over the window's base.
+fn drawn_contrast(
+  fg : ColorValue,
+  bg : ColorValue,
+  platform : @design.Platform,
+  appearance : String,
+) -> Double {
+  let back = bg.resolve(platform, appearance).over(base(appearance))
+  contrast(fg.resolve(platform, appearance).over(back), back)
+}
+
+///|
 /// The system colors meant for text, most prominent first.
 let text_colors : FixedArray[String] = [
   "label", "secondaryLabel", "tertiaryLabel",
@@ -804,10 +812,7 @@ fn DesignSystem::reaches(
         self
         .hosts()
         .iter()
-        .all(platform => {
-          let back = b.resolve(platform, appearance).over(base(appearance))
-          contrast(fg.resolve(platform, appearance).over(back), back) >= need
-        })
+        .all(platform => drawn_contrast(fg, b, platform, appearance) >= need)
     }
   })
 }

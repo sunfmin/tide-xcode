@@ -2174,7 +2174,6 @@ let template_files : Array[(String, String)] = [
       #|                    .semantic(item.id)
       #|                default:
       #|                    Text(LocalizedStringKey(item.label), bundle: .module)
-      #|                        // A banner is set as the design system's pair declares it: secondary text, in the bold style 3:1 holds for.
       #|                        .font(item.role == "banner" ? DesignTokens.Fonts.button : DesignTokens.Fonts.body)
       #|                        .foregroundStyle(item.role == "banner" ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
       #|                        .semantic(item.id)
@@ -2872,23 +2871,17 @@ let template_files : Array[(String, String)] = [
       #|
       #|public enum DesignTokens {
       #|  public enum Colors {
+      #|    public static let textOnAccent = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0xFFFFFF))
+      #|    public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))
       #|    #if canImport(UIKit)
       #|    public static let textPrimary = Color(uiColor: .label)
-      #|    #else
-      #|    public static let textPrimary = Color(nsColor: .labelColor)
-      #|    #endif
-      #|    #if canImport(UIKit)
       #|    public static let textSecondary = Color(uiColor: .secondaryLabel)
-      #|    #else
-      #|    public static let textSecondary = Color(nsColor: .secondaryLabelColor)
-      #|    #endif
-      #|    public static let textOnAccent = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0xFFFFFF))
-      #|    #if canImport(UIKit)
       #|    public static let surfaceBase = Color(uiColor: .systemBackground)
       #|    #else
+      #|    public static let textPrimary = Color(nsColor: .labelColor)
+      #|    public static let textSecondary = Color(nsColor: .secondaryLabelColor)
       #|    public static let surfaceBase = Color(nsColor: .textBackgroundColor)
       #|    #endif
-      #|    public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))
       #|  }
       #|
       #|  public enum Fonts {

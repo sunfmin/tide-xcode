@@ -258,7 +258,8 @@ test "system colors: `label` on `systemGroupedBackground` passes, and the Swift 
   let swift = @tokens.read(Json::object(system_colored())).swift()
   for
     line in [
-      "    #if canImport(UIKit)\n    public static let textPrimary = Color(uiColor: .label)\n    #else\n    public static let textPrimary = Color(nsColor: .labelColor)\n    #endif",
+      "    #if canImport(UIKit)\n    public static let textPrimary = Color(uiColor: .label)",
+      "    #else\n    public static let textPrimary = Color(nsColor: .labelColor)",
       "    public static let surfaceBase = Color(uiColor: .systemGroupedBackground)",
       "    public static let surfaceBase = Color(nsColor: .windowBackgroundColor)",
       "    public static let surfaceRow = adaptive(light: .secondarySystemGroupedBackground, dark: PlatformColor(rgb: 0x1C1C1E))",
@@ -375,37 +376,27 @@ test "system colors: a failing pair names the system color that passes for its t
   // `label`, and `secondaryLabel` passes only where 3:1 applies.
   let s = system()
   s["platforms"] = ["iOS", "macOS"]
-  s["colors"] = {
-    "text.primary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
-    "surface.base": {
-      "light": "secondarySystemGroupedBackground",
-      "dark": "secondarySystemGroupedBackground",
-    },
+  let colors = (text : String, surface : String) => {
+    s["colors"] = {
+      "text.primary": { "light": text, "dark": text },
+      "surface.base": { "light": surface, "dark": surface },
+    }
   }
-  let fix = contrast_fix(s)
+  colors("secondaryLabel", "secondarySystemGroupedBackground")
   assert_eq(
-    fix, "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform; `secondaryLabel` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`",
+    contrast_fix(s),
+    "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform; `secondaryLabel` reaches only 3:1, for text 18 pt and above or bold: give the pair such a `text`",
   )
   // Following the advice passes.
-  s["colors"] = {
-    "text.primary": { "light": "label", "dark": "label" },
-    "surface.base": {
-      "light": "secondarySystemGroupedBackground",
-      "dark": "secondarySystemGroupedBackground",
-    },
-  }
+  colors("label", "secondarySystemGroupedBackground")
   assert_eq(found(s), [])
-  // `tertiaryLabel` falls short of 3:1 too: the closest that passes is
-  // named, and nothing is said of 3:1.
-  s["colors"] = {
-    "text.primary": { "light": "tertiaryLabel", "dark": "tertiaryLabel" },
-    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
-  }
+  // `tertiaryLabel` falls short of 3:1 too: nothing is said of 3:1.
+  colors("tertiaryLabel", "systemBackground")
   assert_eq(
     contrast_fix(s),
     "set `text.primary` to `label` in light and dark, which reaches 4.50:1 on `surface.base` on every declared platform",
   )
-  // For large text, `secondaryLabel` is the closest that passes.
+  // For large text, `secondaryLabel` is the least prominent that passes.
   s["contrast"] = [
     {
       "foreground": "text.primary",
