@@ -9,19 +9,9 @@ import {
 // Values
 pub async fn handle(@core.Request, emit? : async (@json.Json) -> Unit, provider? : String) -> @core.Answer
 
-pub async fn webdriver(WebdriverOptions, async (@json.Json) -> Unit) -> @core.Answer
-
 // Errors
 
 // Types and methods
-pub(all) struct WebdriverOptions {
-  port : Int32
-  tide_host : String
-  package_dir : String?
-  product : String?
-  idle : Int32
-  provider : String
-}
 
 // Type aliases
 

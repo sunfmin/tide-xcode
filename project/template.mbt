@@ -101,8 +101,9 @@ let template_files : Array[(String, String)] = [
       #|/// remote client or replay reads (ADR 0002, "Generate any interchange
       #|/// representation from Swift").
       #|public struct Catalog: Codable, Equatable {
-      #|    /// The version of the module boundary this catalog came through.
-      #|    public static let abi = 1
+      #|    /// The version of the module boundary this catalog came through: 2
+      #|    /// since a library answers what its views sent (`sent`).
+      #|    public static let abi = 2
       #|
       #|    public var abi: Int
       #|    public var prototype: String
@@ -245,6 +246,10 @@ let template_files : Array[(String, String)] = [
       #|        /// `run`, as the prototype now reads it: after a reload, the run a
       #|        /// previous build left, or a refusal naming why it no longer reads.
       #|        case adopt
+      #|        /// The actions the drawn views sent since last asked, oldest first,
+      #|        /// each encoded from its typed action: what a press or an edit on
+      #|        /// a production view asked for.
+      #|        case sent
       #|    }
       #|
       #|    public var op: Op
@@ -267,12 +272,15 @@ let template_files : Array[(String, String)] = [
       #|    public var run: JSONValue?
       #|    public var screen: String?
       #|    public var semantics: [SemanticItem]?
+      #|    /// `sent`'s answer.
+      #|    public var actions: [JSONValue]?
       #|    public var error: String?
       #|
-      #|    public init(run: JSONValue? = nil, screen: String? = nil, semantics: [SemanticItem]? = nil, error: String? = nil) {
+      #|    public init(run: JSONValue? = nil, screen: String? = nil, semantics: [SemanticItem]? = nil, actions: [JSONValue]? = nil, error: String? = nil) {
       #|        self.run = run
       #|        self.screen = screen
       #|        self.semantics = semantics
+      #|        self.actions = actions
       #|        self.error = error
       #|    }
       #|}
@@ -289,6 +297,11 @@ let template_files : Array[(String, String)] = [
       #|        self.variant = variant
       #|    }
       #|}
+      #|
+      #|/// What the drawn views sent, until the host asks (`ModuleRequest.Op.sent`).
+      #|/// One list for the library: the host asks right after each input it
+      #|/// gives, on the main thread, so each action is of the session it touched.
+      #|nonisolated(unsafe) var sentActions: [JSONValue] = []
       #|
       #|/// The library side of the boundary, for prototype `P`.
       #|public enum Module<P: Prototype> {
@@ -313,6 +326,9 @@ let template_files : Array[(String, String)] = [
       #|    static func reply(to request: ModuleRequest) throws -> ModuleReply {
       #|        var run: Run<P>
       #|        switch request.op {
+      #|        case .sent:
+      #|            defer { sentActions.removeAll() }
+      #|            return ModuleReply(actions: sentActions)
       #|        case .start, .finish:
       #|            guard let scenario = P.scenarios.first(where: { $0.id == request.scenario }) else {
       #|                let known = P.scenarios.map(\.id).joined(separator: ", ")
@@ -374,7 +390,9 @@ let template_files : Array[(String, String)] = [
       #|              let run = try? request.run.decode(Run<P>.self)
       #|        else { return nil }
       #|        let root = AnyView(
-      #|            P.view(run.state) { _ in }
+      #|            P.view(run.state) { action in
+      #|                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
+      #|            }
       #|                .environment(\.presentation, request.presentation)
       #|                .variant(request.variant)
       #|        )
@@ -428,7 +446,8 @@ let template_files : Array[(String, String)] = [
       #|
       #|extension View {
       #|    /// Names this view by its semantic ID, for accessibility, scrolling and
-      #|    /// focus.
+      #|    /// focus. Name a control, never a container: SwiftUI gives a
+      #|    /// container's identifier to every element inside it, over their own.
       #|    public func semantic(_ id: String) -> some View {
       #|        self.id(id).accessibilityIdentifier(id)
       #|    }
@@ -497,6 +516,9 @@ let template_files : Array[(String, String)] = [
       #|    static var name: String { get }
       #|    /// Every scenario, each a repeatable start, actions and expectations.
       #|    static var scenarios: [Scenario<Self>] { get }
+      #|    /// The variants it is shown and captured in: `Variant.standard` unless
+      #|    /// it names its own.
+      #|    static var variants: [Variant] { get }
       #|    /// The screen `state` shows.
       #|    static func screen(of state: State) -> String
       #|    /// The semantic items `state` shows, each with its stable ID: what a

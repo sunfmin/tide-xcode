@@ -448,8 +448,15 @@ async test "no request can reach App Store Connect: no package imports a network
   let found = []
   let read = Ref(0)
   let skipped = (path : String) => {
-    path.contains("_build") || path.contains(".build") || path.contains(".git")
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains("node_modules")
   }
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
+  // package that may import a network library: its sources open no
+  // connection of their own, which the loop below holds it to.
+  let listener = "./endpoint"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
@@ -459,8 +466,19 @@ async test "no request can reach App Store Connect: no package imports a network
           client in [
             "async/http", "async/socket", "async/tls", "async/websocket",
           ] {
-          if text.contains(client) {
+          if text.contains(client) && path != listener {
             found.push("\{path}: \{client}")
+          }
+        }
+      } else if path == listener && name.has_suffix(".mbt") {
+        let text = @fs.read_text("\{path}/\{name}")
+        for
+          client in [
+            "@http.get", "@http.post", "@http.put", "@http.Client", "@socket.Tcp::connect",
+            "@socket.connect", "@tls.", "Conn::connect", "@websocket.connect",
+          ] {
+          if text.contains(client) {
+            found.push("\{path}/\{name}: \{client}")
           }
         }
       }

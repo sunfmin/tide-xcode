@@ -28,8 +28,10 @@ async fn answer(
 ) -> @core.Answer {
   match request {
     Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
-      webdriver(
-        { port, tide_host, package_dir, product, idle, provider, },
+      @endpoint.webdriver(
+        (
+          { port, tide_host, package_dir, product, idle, provider, } :
+          @endpoint.WebdriverOptions),
         emit,
       )
     Doctor =>
