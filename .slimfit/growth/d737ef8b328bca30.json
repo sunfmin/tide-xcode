@@ -1,0 +1,10 @@
+{
+  "tree": "dbb512df6a529d0443b3925f4103c133afb8e6dc+d1fba762150c532c",
+  "lines": 1154,
+  "serves": "tide-xcode#7",
+  "considered": "Reusing the upgrade's plan and rollback for version (done: version writes the manifest through apply and its rollback record), the check's step runner for archives (done), service/project.mbt's JSON reader for the listing (done), and deleting the per-platform xcodebuild argument copies (done: one xcodebuild builder serves check and rehearse).",
+  "reviewer": "codex:01a26e0e-0b3e-7831-8a9f-7f3e0bad4dba:default",
+  "author": "claude-code:9a83a299-3aa0-5664-a54e-4fc5735bf335:opus",
+  "cut": "In project/files.mbt and service/release.mbt, share the XcodeGen command and unsigned xcodebuild arguments between check and rehearsal. In service/release.mbt, reuse service/project.mbt’s JSON reader for an existing listing. In project/release.mbt, use the standard UTF-8 encoder’s byte length, derive the accepted text keys from listing_fields, and build the identical seed text once for all editions and locales. In core/core.mbt and core/json.mbt, derive ToJson for Ran and Archive and serialize their arrays directly, and fold the release exit-code arms into the existing blocked branch.",
+  "answer": "Made every cut: project::xcodegen and project::xcodebuild serve check and rehearse; ready() reads the listing through read(); utf8.encode's length counts keywords; the listing's keys derive from listing_fields; the seed's text is built once; Ran and Archive derive ToJson and their arrays serialize directly; Ready and Rehearsed share Upgraded's blocked arm."
+}
