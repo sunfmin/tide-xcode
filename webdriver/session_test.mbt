@@ -227,7 +227,7 @@ test "a session opens its scenario, or the first, in its prototype's first varia
     open,
     Open(
       scenario="list-two",
-      finished=None,
+      finished=Some(true),
       variant=Some("mac-light"),
       restore=None,
       store=None,
@@ -494,17 +494,22 @@ test "Select reads its scenario and variant, and refuses another target" {
 }
 
 ///|
-test "Select within a prototype switches scenario and variant; another prototype's scene is opened anew" {
+test "Select opens the scene anew on the scenario finished, as captures draw it, in the prototype's variant or another prototype's first" {
   let session = opened()
   let same = session.select(catalogs, "empty", None)
   assert_eq(same.commands, [
-    Scenario(scenario="empty", finished=None),
-    Variant(variant="mac-light"),
-    Focus(target=None),
+    Close,
+    Open(
+      scenario="empty",
+      finished=Some(true),
+      variant=Some("mac-light"),
+      restore=None,
+      store=None,
+    ),
   ])
   assert_eq(same.variant, light)
   let darker = session.select(catalogs, "empty", Some(dark))
-  assert_eq(darker.commands[1], Variant(variant="mac-dark"))
+  assert_eq(darker.commands[1], @webdriver.open("empty", "mac-dark"))
   // Not applied until the host has shown it.
   assert_eq(session.scenario, "list-two")
   session.selected(darker)
@@ -518,7 +523,7 @@ test "Select within a prototype switches scenario and variant; another prototype
     Close,
     Open(
       scenario="notes",
-      finished=None,
+      finished=Some(true),
       variant=Some("notes-light"),
       restore=None,
       store=None,
@@ -856,7 +861,7 @@ test "a session bound to a target lists, opens and selects only its device's var
   )
   assert_eq(
     phone.select(ios_catalogs, "empty", Some(phone_dark)).commands[1],
-    Variant(variant="iphone-dark"),
+    @webdriver.open("empty", "iphone-dark"),
   )
   assert_eq(
     any.select(ios_catalogs, "empty", Some(pad_light)).variant,

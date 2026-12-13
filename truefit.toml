@@ -636,6 +636,16 @@ check = [
 ]
 
 [[promise]]
+name = "ios-app-ends-after-sigkill"
+says = "After SIGKILL the app ends itself: it reads its input from launch, even before its scene connects, and exits when the input ends with the tide-host."
+source = "docs/adr/0022-ios-host-lifecycle.md:7"
+why = "the input's end is one event the reader thread sees; the host test kills the real binary once and waits for its app"
+check = [
+    "test IOSHostSetupTests/testTheAppsInputIsHeldFromItsStartAndItsEndIsSaidAtOnce",
+    "test IOSHostTests/testTheAppEndsWhenItsServeIsKilled",
+]
+
+[[promise]]
 name = "stale-identifier-taken-back"
 says = "When no identifier is free, one whose owner is gone is taken back and its app ended; one a live owner holds never is, and the refusal names each owner."
 source = "docs/adr/0022-ios-host-lifecycle.md:9"
