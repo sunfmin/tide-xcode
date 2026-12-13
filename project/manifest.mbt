@@ -311,3 +311,87 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
   }
   found
 }
+
+///|
+/// Which part of the app version `version` raises.
+#derive(Eq, Debug)
+pub(all) enum Bump {
+  Major
+  Minor
+  Patch
+}
+
+///|
+/// Every bump, in the order the manual lists them.
+pub fn Bump::all() -> Array[Bump] {
+  [Major, Minor, Patch]
+}
+
+///|
+pub impl @help.Table for Bump with fn code(self) {
+  match self {
+    Major => "major"
+    Minor => "minor"
+    Patch => "patch"
+  }
+}
+
+///|
+pub impl @help.Table for Bump with fn help(self) {
+  match self {
+    Major => "`1.4.2` becomes `2.0.0`."
+    Minor => "`1.4.2` becomes `1.5.0`."
+    Patch => "`1.4.2` becomes `1.4.3`."
+  }
+}
+
+///|
+/// The parts of an app version `app_version` accepts, three of them.
+fn version_parts(v : String) -> Array[Int32] {
+  let parts = v
+    .split(".")
+    .map(p => {
+      p.iter().fold(init=0, (n, c) => n * 10 + (c.to_int() - '0'.to_int()))
+    })
+    .to_array()
+  while parts.length() < 3 {
+    parts.push(0)
+  }
+  parts
+}
+
+///|
+/// The manifest of the next build: its build one higher, its app version
+/// `to` when given, else raised as `bump` says, else the same. A
+/// version lower than this one, or none App Store Connect takes, is a
+/// problem, as `problems` words one.
+pub fn Manifest::next(
+  self : Manifest,
+  bump~ : Bump?,
+  to~ : String?,
+) -> Result[Manifest, String] {
+  let was = version_parts(self.app_version)
+  let version = match (to, bump) {
+    (Some(v), _) => v
+    (None, Some(Major)) => "\{was[0] + 1}.0.0"
+    (None, Some(Minor)) => "\{was[0]}.\{was[1] + 1}.0"
+    (None, Some(Patch)) => "\{was[0]}.\{was[1]}.\{was[2] + 1}"
+    (None, None) => self.app_version
+  }
+  if !app_version(version) {
+    return Err(
+      "the app version `\{version}` is not one to three integers joined by `.`, such as `1.2.3`",
+    )
+  }
+  let now = version_parts(version)
+  if now[0] < was[0] ||
+    (
+      now[0] == was[0] &&
+      (now[1] < was[1] || (now[1] == was[1] && now[2] < was[2]))
+    ) {
+    return Err(
+      "the app version `\{version}` is lower than the project's `\{self.app_version}`: App Store Connect takes only a higher one",
+    )
+  }
+  Ok({ ..self, app_version: version, build: self.build + 1, })
+}

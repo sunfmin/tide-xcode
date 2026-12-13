@@ -64,8 +64,9 @@ priv struct Seen {
 
 ///|
 /// Reads the project at `dir`, refused when it is none, a newer build wrote
-/// it, or its manifest or design system has a problem.
-async fn see(dir : String) -> Seen {
+/// it, or its manifest or design system has a problem. `manifest`, when
+/// given, stands for the one on disk: the one `version` is about to write.
+async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
   let path = at(dir, @project.manifest_path)
   if !@fs.exists(path) {
     raise Stop(
@@ -76,7 +77,10 @@ async fn see(dir : String) -> Seen {
       ),
     )
   }
-  let manifest = read(path, "the manifest", @project.Manifest::read)
+  let manifest = match manifest {
+    Some(m) => m
+    None => read(path, "the manifest", @project.Manifest::read)
+  }
   let problems = manifest.problems()
   if !problems.is_empty() {
     raise Stop(@core.Answer::bad_project(problems))
@@ -182,13 +186,15 @@ async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
 /// `upgrade`: brings the project at `dir` to this build's files, each
 /// written, kept or offered as the plan says; with `dry_run`, only answers
 /// the plan. Every file it writes is recorded first, so a failed write puts
-/// back all it had written.
+/// back all it had written. `manifest`, when given, is written first, in
+/// place of the one on disk, and recorded as the files are.
 async fn apply(
   dir : String,
   dry_run~ : Bool,
   resolved~ : Array[String],
+  manifest? : @project.Manifest,
 ) -> @core.Answer {
-  let seen = see(dir)
+  let seen = see(dir, manifest?)
   let mut ledger = seen.ledger
   for path in resolved {
     match ledger.unwrap_or(@project.Ledger::empty()).resolve(seen.files, path) {
@@ -203,17 +209,26 @@ async fn apply(
   }
   let (steps, next) = @project.plan(seen.files, ledger, seen.disk)
   let checks = checks(dir, seen.manifest)
+  let answer = dry_run => {
+    @core.Answer::upgraded(steps, dry_run~, checks~, manifest=seen.manifest)
+  }
   if dry_run {
-    return @core.Answer::upgraded(steps, dry_run=true, checks~)
+    return answer(true)
   }
   let writes = steps.filter(s => {
     s.action is (Create | Update | Conflict | Retire)
   })
-  if writes.is_empty() && ledger == seen.ledger && seen.ledger == Some(next) {
-    return @core.Answer::upgraded(steps, dry_run=false, checks~)
+  if writes.is_empty() &&
+    manifest is None &&
+    ledger == seen.ledger &&
+    seen.ledger == Some(next) {
+    return answer(false)
   }
-  record(dir, seen.ledger, writes)
+  record(dir, seen.ledger, writes, manifest=manifest is Some(_))
   try {
+    if manifest is Some(m) {
+      put(at(dir, @project.manifest_path), m.text())
+    }
     for path in resolved {
       @fs.remove(at(dir, path + @project.offered_suffix), allow_missing=true)
     }
@@ -245,23 +260,30 @@ async fn apply(
       )
     }
   }
-  @core.Answer::upgraded(steps, dry_run=false, checks~)
+  answer(false)
 }
 
 ///|
 /// Records what undoes the writes `steps` are about to make: the ledger
 /// before them, each file they replace or remove, as it is, and each they
-/// create, with the digest it will have.
+/// create, with the digest it will have; with `manifest`, the manifest as
+/// it is too.
 async fn record(
   dir : String,
   ledger : @project.Ledger?,
   steps : Array[@project.Step],
+  manifest~ : Bool,
 ) -> Unit {
   let root = at(dir, rollback_dir)
   @fs.remove(root, recursive=true, allow_missing=true)
   let created : Array[Json] = []
   let replaced : Array[Json] = []
   let offered : Array[Json] = []
+  if manifest {
+    replaced.push(Json::string(@project.manifest_path))
+    let text = existing(at(dir, @project.manifest_path)).unwrap_or("")
+    put(at(root, "files/\{@project.manifest_path}"), text)
+  }
   for s in steps {
     match (s.action, s.content) {
       (Create, Some(text)) =>
@@ -377,4 +399,21 @@ async fn rollback(dir : String) -> @core.Answer {
     removed=FixedArray::from_array(removed),
     kept=FixedArray::from_array(kept),
   )
+}
+
+///|
+/// `version`: the manifest's next build, its app version raised as `bump`
+/// says or set `to`, written and upgraded as one upgrade, which
+/// `upgrade --rollback` undoes whole.
+async fn version(
+  dir : String,
+  bump~ : @project.Bump?,
+  to~ : String?,
+  dry_run~ : Bool,
+) -> @core.Answer {
+  let now = see(dir).manifest
+  match now.next(bump~, to~) {
+    Ok(next) => apply(dir, dry_run~, resolved=[], manifest=next)
+    Err(problem) => raise Stop(@core.Answer::bad_project([problem]))
+  }
 }

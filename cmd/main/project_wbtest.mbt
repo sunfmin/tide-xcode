@@ -280,3 +280,47 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
   assert_true(error.contains("Model.swift"), msg=error)
   assert_true(error.contains(".build/tide/logs/1-swift.log"), msg=error)
 }
+
+///|
+async test "version raises the build and app version and upgrades; a conflict in an edited file blocks, and a rollback undoes it whole" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let manifest = @fs.read_text("\{dir}/tide-xcode.json")
+  let (code, out) = tide(exe, ["version", dir, "--bump", "minor", "--dry-run"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq((field(out, "app_version"), field(out, "build")), ("1.1.0", 2))
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), manifest)
+  let (code, out) = tide(exe, ["version", dir, "--bump", "minor"])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  assert_eq(actions(out).get("project.yml"), Some("update"))
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  assert_true(yaml.contains("MARKETING_VERSION: \"1.1.0\""))
+  assert_true(yaml.contains("CURRENT_PROJECT_VERSION: \"2\""))
+  assert_true(
+    @fs.read_text("\{dir}/tide-xcode.json").contains(
+      "\"app_version\": \"1.1.0\"",
+    ),
+  )
+  // The owner edits project.yml; the next version conflicts with it.
+  let mine = yaml + "# my own setting\n"
+  @fs.write_text("\{dir}/project.yml", mine, create_mode=CreateOrTruncate)
+  let bumped = @fs.read_text("\{dir}/tide-xcode.json")
+  let (code, out) = tide(exe, ["version", dir, "--to", "2.0"])
+  assert_eq((code, field(out, "status")), (20, "conflict"), msg=out.stringify())
+  assert_eq(field(out, "conflicts"), ["project.yml"])
+  assert_eq(@fs.read_text("\{dir}/project.yml"), mine)
+  assert_true(
+    @fs.read_text("\{dir}/project.yml.tide-new").contains(
+      "MARKETING_VERSION: \"2.0\"",
+    ),
+  )
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "restored"), ["tide-xcode.json"])
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), bumped)
+  assert_eq(@fs.read_text("\{dir}/project.yml"), mine)
+  assert_false(@fs.exists("\{dir}/project.yml.tide-new"))
+  let (code, out) = tide(exe, ["version", dir, "--to", "1.0.9"])
+  assert_eq((code, code_of(out)), (11, "bad_project"))
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), bumped)
+}

@@ -13,6 +13,7 @@ enum Command {
   New
   Inspect
   Upgrade
+  Version
   Check
   Guidance
   Tokens
@@ -201,6 +202,31 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Version =>
+      @help.CommandHelp::new(
+        "version",
+        group=by_the_agent,
+        text=(
+          #|Moves the project to its next build: raises `build` in the manifest by one, and the app version as `--bump` says or to `--to`, then upgrades. Run it before each build you deliver: App Store Connect takes each build number once per version.
+          #|
+          #|It answers what `upgrade` answers, `app_version` and `build` the new ones, and exits {const:blocked} on a conflict as `upgrade` does: the manifest is written, the edited file left as it is, this build's text beside it. `upgrade --rollback` undoes it whole, the manifest with it. It refuses with `bad_project` a version lower than the project's or one App Store Connect does not take, and what `inspect` refuses.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "bump",
+            help="Which part of the app version to raise; none keeps it.",
+            values=@project.Bump::all().map(b => {
+              (@help.Table::code(b), @help.Table::help(b))
+            }),
+          ),
+          @help.Arg::option(
+            "to",
+            help="The app version to set, such as `1.2.0`, in place of `--bump`.",
+          ),
+          @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+        ],
+      )
     Check =>
       @help.CommandHelp::new(
         "check",
@@ -383,6 +409,7 @@ fn manual() -> @help.Help[Command] {
       New,
       Inspect,
       Upgrade,
+      Version,
       Check,
       Guidance,
       Tokens,
@@ -520,6 +547,25 @@ fn request(
       match some("dir") {
         Some(dir) => Ok(Check(dir~))
         None => Err("`check` takes the project's directory")
+      }
+    Version =>
+      match (some("dir"), some("bump"), some("to")) {
+        (None, _, _) => Err("`version` takes the project's directory")
+        (Some(_), Some(_), Some(_)) =>
+          Err("`version` takes `--bump` or `--to`, not both")
+        (Some(dir), bump, to) =>
+          Ok(
+            Version(
+              dir~,
+              bump=bump.bind(b => {
+                @project.Bump::all()
+                .iter()
+                .find_first(x => @help.Table::code(x) == b)
+              }),
+              to~,
+              dry_run=args.flags.get("dry-run").unwrap_or(false),
+            ),
+          )
       }
     Upgrade => {
       let flag = (name : String) => args.flags.get(name).unwrap_or(false)

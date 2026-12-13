@@ -38,6 +38,9 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
   Check(dir~ : String)
+  /// `tide-xcode version <dir>`: the next build, its app version raised as
+  /// `bump` says or set `to`.
+  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
 }
 
 ///|
@@ -272,6 +275,8 @@ pub(all) enum Answer {
     dry_run~ : Bool,
     steps~ : FixedArray[@project.Step],
     checks~ : FixedArray[String],
+    app_version~ : String,
+    build~ : Int32,
     blocked~ : Bool,
   )
   /// `inspect`'s answer: the manifest, the skeleton that last wrote the
@@ -476,12 +481,15 @@ pub fn Answer::upgraded(
   steps : Array[@project.Step],
   dry_run~ : Bool,
   checks~ : Array[String],
+  manifest~ : @project.Manifest,
 ) -> Answer {
   let steps = FixedArray::from_array(steps)
   Upgraded(
     dry_run~,
     steps~,
     checks=FixedArray::from_array(checks),
+    app_version=manifest.app_version,
+    build=manifest.build,
     blocked=!conflicts(steps).is_empty(),
   )
 }

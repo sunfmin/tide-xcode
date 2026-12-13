@@ -67,6 +67,15 @@ pub impl @json.ToJson for Action
 pub impl @help.Table for Action
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Bump {
+  Major
+  Minor
+  Patch
+}
+pub fn Bump::all() -> Array[Self]
+pub impl @help.Table for Bump
+
+#derive(Eq, @debug.Debug)
 pub(all) struct File {
   path : String
   content : String
@@ -105,6 +114,7 @@ pub(all) struct Manifest {
   core_flows : FixedArray[Flow]
 }
 pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
+pub fn Manifest::next(Self, bump~ : Bump?, to~ : String?) -> Result[Self, String]
 pub fn Manifest::problems(Self) -> Array[String]
 pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
 pub fn Manifest::text(Self) -> String

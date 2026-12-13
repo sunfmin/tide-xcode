@@ -57,6 +57,14 @@ pub impl ToJson for Request with fn to_json(self) {
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
     Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Version(dir~, bump~, to~, dry_run~) =>
+      {
+        "command": "version",
+        "dir": Json::string(dir),
+        "bump": bump.map(b => code(b)).unwrap_or(Json::null()),
+        "to": optional_json(to),
+        "dry_run": Json::boolean(dry_run),
+      }
   }
 }
 
@@ -196,6 +204,13 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("check", _) => Check(dir=field(object, "dir", path))
+    ("version", _) =>
+      Version(
+        dir=field(object, "dir", path),
+        bump=coded(@project.Bump::all(), object.get("bump"), path),
+        to=optional_from(object.get("to"), path),
+        dry_run=object.get("dry_run") is Some(True),
+      )
     _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
@@ -270,11 +285,13 @@ pub impl ToJson for Answer with fn to_json(self) {
     Asked(request) => ToJson::to_json(request)
     Recorded(record) => ToJson::to_json(record)
     Checked(outcome, ..) => ToJson::to_json(outcome)
-    Upgraded(dry_run~, steps~, checks~, blocked~) =>
+    Upgraded(dry_run~, steps~, checks~, app_version~, build~, blocked~) =>
       {
         "status": Json::string(if blocked { "conflict" } else { "current" }),
         "dry_run": Json::boolean(dry_run),
         "skeleton": Json::number(@project.skeleton.to_double()),
+        "app_version": Json::string(app_version),
+        "build": Json::number(build.to_double()),
         "files": ToJson::to_json(steps),
         "conflicts": ToJson::to_json(conflicts(steps)),
         "checks": ToJson::to_json(checks),

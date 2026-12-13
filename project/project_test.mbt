@@ -232,3 +232,29 @@ test "no check names a simulator, on any platform" {
   )
   assert_true(@project.simulated(["xcrun", "simctl", "boot"]))
 }
+
+///|
+test "the next build raises the build, and the app version as asked; never lower" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let m = { ..m, app_version: "1.4.2", build: 9, }
+  let next = (bump, to) => {
+    match m.next(bump~, to~) {
+      Ok(n) => "\{n.app_version} (\{n.build})"
+      Err(e) => e
+    }
+  }
+  assert_eq(next(None, None), "1.4.2 (10)")
+  assert_eq(next(Some(@project.Bump::Major), None), "2.0.0 (10)")
+  assert_eq(next(Some(Minor), None), "1.5.0 (10)")
+  assert_eq(next(Some(Patch), None), "1.4.3 (10)")
+  assert_eq(next(None, Some("1.5")), "1.5 (10)")
+  assert_true(next(None, Some("1.4.1")).contains("lower"))
+  assert_true(next(None, Some("v2")).contains("not one to three integers"))
+}
