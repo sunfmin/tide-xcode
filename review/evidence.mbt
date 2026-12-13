@@ -77,6 +77,16 @@ fn Capture::at(self : Capture, element : String) -> String {
 }
 
 ///|
+/// A scenario its host did not draw, as its drawing ended the host's app:
+/// its state, the host, and the crash that ended it (ADR 0021).
+#derive(Eq, Debug, ToJson)
+pub(all) struct Uncovered {
+  state : String
+  host : String
+  why : String
+}
+
+///|
 /// The evidence of one source revision: every capture its platform's own
 /// host made of it. A capture another host drew, or naming none, is kept
 /// apart as historical (ADR 0002): no rule, scope or review reads it.
@@ -86,6 +96,14 @@ pub struct Evidence {
   captures : FixedArray[Capture]
   /// Each historical capture's id, and why it is no evidence.
   historical : FixedArray[(String, String)]
+  /// Each scenario a host did not draw, and why.
+  uncovered : FixedArray[Uncovered]
+}
+
+///|
+/// The scenarios a host did not draw, and why.
+pub fn Evidence::uncovered(self : Evidence) -> Array[Uncovered] {
+  Array::from_fixed_array(self.uncovered)
 }
 
 ///|
@@ -219,7 +237,7 @@ pub fn Evidence::read(
   what : String,
 ) -> Evidence raise @input.InputError {
   let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
-    "revision", "captures",
+    "revision", "captures", "uncovered",
   ])
   let captures = o
     .items("captures")
@@ -237,10 +255,23 @@ pub fn Evidence::read(
       why => historical.push((c.id(), why))
     }
   }
+  let uncovered = o
+    .items("uncovered")
+    .mapi((i, u) => {
+      let u = @input.Obj::new(u, "\{o.at("uncovered")}[\{i}]", [
+        "state", "host", "why",
+      ])
+      {
+        state: u.string("state"),
+        host: u.string("host"),
+        why: u.string("why"),
+      }
+    })
   {
     revision: o.string("revision"),
     captures: FixedArray::from_array(trusted),
     historical: FixedArray::from_array(historical),
+    uncovered: FixedArray::from_array(uncovered),
   }
 }
 
@@ -364,9 +395,14 @@ pub(all) struct Drawn {
 }
 
 ///|
-/// The evidence file of `revision` holding `captures`, as `Evidence::read`
-/// reads it. What a host does not read, it leaves out.
-pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
+/// The evidence file of `revision` holding `captures`, and the scenarios
+/// left `uncovered` when any is, as `Evidence::read` reads it. What a host
+/// does not read, it leaves out.
+pub fn drawn(
+  revision : String,
+  captures : Array[Drawn],
+  uncovered~ : Array[Uncovered] = [],
+) -> Json {
   let file = captures.map(c => {
     let capture : Json = {
       "screen": Json::string(c.screen),
@@ -379,12 +415,16 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
     }
     capture
   })
-  {
+  let json : Map[String, Json] = {
     "kind": Json::string(evidence_kind),
     "version": 1,
     "revision": Json::string(revision),
     "captures": Json::array(file),
   }
+  if !uncovered.is_empty() {
+    json["uncovered"] = ToJson::to_json(uncovered)
+  }
+  Json::object(json)
 }
 
 ///|

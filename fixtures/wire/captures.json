@@ -88,6 +88,9 @@
       "width" : 786
     }
   ],
+  "crashed" : {
+    "add-sheet" : "the iOS host's app has ended in `open`, of session capture-add-sheet-iphone-light, scenario add-sheet, variant iphone-light: EXC_BAD_ACCESS (SIGSEGV); report: /Users/me/Library/Logs/DiagnosticReports/tide-ios-host-2026-12-14-050000.ips"
+  },
   "failing" : {
     "list-two" : [
       "screen is list, not detail"

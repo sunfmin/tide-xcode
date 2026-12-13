@@ -23,6 +23,7 @@
 - **Compatibility mode** is an iOS app running on a Mac, as the iOS host's app runs there. It serves no iPhone or iPad target.
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
+- An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.

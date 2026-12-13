@@ -20,4 +20,6 @@ tide-xcode passes the project's platforms to the host, and a capture of a platfo
 
 iOS's SwiftUI on the Mac overflows the main thread's stack drawing a `Stepper` in a grouped Form section with a clear row background, in the trial and again in a host test. Which of the two triggers it is not settled. A screen captured here uses buttons in its place.
 
+Amended 2026-12-14, Claude for Felix, after a second trial's sheet held one: `check` names each `Stepper` inside a `Form` on iOS or iPadOS. A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.
+
 After a crash macOS lists the app as running for more than 30 s, so a relaunch takes another identifier.

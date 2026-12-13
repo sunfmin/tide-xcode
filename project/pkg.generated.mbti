@@ -47,6 +47,8 @@ pub let fixtures : Array[String]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
 
+pub fn hazards(Array[@design.Platform], Array[(String, String)]) -> Array[Hazard]
+
 pub fn host(String, @json.Json, String, Manifest, String, on~ : @design.Platform, extra? : Array[String]) -> Array[String]
 
 pub let ledger_kind : String
@@ -220,6 +222,14 @@ pub(all) struct Gap {
   fix : String
 }
 pub impl @json.ToJson for Gap
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Hazard {
+  file : String
+  line : Int32
+  warning : String
+  fix : String
+}
 
 #derive(Eq, @debug.Debug)
 type Ledger

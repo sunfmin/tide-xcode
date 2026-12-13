@@ -987,6 +987,7 @@ fn captures_manifest(
     captures,
     uncovered: [],
     failing: {},
+    crashed: None,
   }
   m
 }
@@ -1049,6 +1050,21 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     _ => true
   }
   assert_true(unread, msg="a capture with no elements is refused")
+  // A scenario whose drawing crashed the iOS host's app is uncovered, with
+  // the crash; what else the host drew is evidence as ever.
+  let crash = "the iOS host's app has ended in `open`, of session capture-add-sheet-iphone-light, scenario add-sheet: EXC_BAD_ACCESS (SIGSEGV); report: /r/tide-ios-host-1.ips"
+  let crashed = @hostwire.CapturesManifest::{
+    ..ios,
+    crashed: Some({ "add-sheet": crash }),
+  }
+  let partial = @review.Evidence::read(
+    @project.evidence("r1", [crashed, mac], variants, strings~),
+    "the evidence",
+  )
+  assert_eq(partial.captures().length(), 2)
+  assert_eq(partial.uncovered(), [
+    { state: "add-sheet", host: "iOS", why: crash, },
+  ])
   let refused = try {
     @project.evidence(
       "r1",
@@ -1151,4 +1167,44 @@ test "the starter's design system is the system's colors and passes its check on
       "    public static let button = Font.system(.headline, weight: .semibold)\n",
     ),
   )
+}
+
+///|
+test "a Stepper inside a Form is a hazard on iOS and iPadOS, named before any host runs" {
+  let sheet =
+    #|struct AddSheet: View {
+    #|    @State var count = 1
+    #|    var body: some View {
+    #|        NavigationStack {
+    #|            Form {
+    #|                Section("Water") {
+    #|                    Stepper("Every \(count) days", value: $count, in: 1...30)
+    #|                }
+    #|            }
+    #|            // Stepper in a comment is not read.
+    #|        }
+    #|    }
+    #|}
+    #|struct Outside: View {
+    #|    @State var n = 0
+    #|    var body: some View { VStack { Stepper("n", value: $n) } }
+    #|}
+    #|struct FormStyleOnly: View {
+    #|    var body: some View { Text("Form").formStyle(.grouped) }
+    #|}
+    #|struct OneLine: View {
+    #|    @State var n = 0
+    #|    var body: some View { Form { Stepper("n", value: $n) } }
+    #|}
+  let files = [("Sources/Plants/Screens.swift", sheet)]
+  let found = @project.hazards([IOS], files)
+  assert_eq(found.map(h => (h.file, h.line)), [
+    ("Sources/Plants/Screens.swift", 7),
+    ("Sources/Plants/Screens.swift", 23),
+  ])
+  assert_true(found[0].warning.contains("ADR 0021"), msg=found[0].warning)
+  assert_true(found[0].fix.contains("buttons"), msg=found[0].fix)
+  assert_eq(@project.hazards([IPadOS, MacOS], files).length(), 2)
+  // A Mac's host draws it.
+  assert_eq(@project.hazards([MacOS], files), [])
 }

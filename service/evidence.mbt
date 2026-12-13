@@ -89,6 +89,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     revision~,
     captures=written.captures().length(),
     failing=FixedArray::from_array(failing),
+    uncovered=FixedArray::from_array(written.uncovered()),
     steps=FixedArray::from_array(ran),
   )
 }

@@ -25,7 +25,7 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
-pub fn drawn(String, Array[Drawn]) -> @json.Json
+pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered]) -> @json.Json
 
 pub let evidence_kind : String
 
@@ -151,11 +151,13 @@ pub struct Evidence {
   revision : String
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
+  uncovered : FixedArray[Uncovered]
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
+pub fn Evidence::uncovered(Self) -> Array[Uncovered]
 
 #derive(Eq, @debug.Debug)
 pub struct Explanation {
@@ -253,6 +255,7 @@ pub struct Request {
   scope : Scope
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
+  uncovered : FixedArray[Uncovered]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
   approved : FixedArray[Capture]
@@ -327,6 +330,13 @@ pub(all) enum Taste {
   Better
   Worse
   Tie
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Uncovered {
+  state : String
+  host : String
+  why : String
 }
 
 #derive(Eq, @debug.Debug)
