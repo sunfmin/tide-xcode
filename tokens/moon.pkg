@@ -1,0 +1,10 @@
+// A project's design system: its SwiftUI tokens read, checked before any
+// screen is built, and written as Swift. Pure: no I/O.
+import {
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "moonbitlang/core/math",
+}
+
+proof_enabled = true

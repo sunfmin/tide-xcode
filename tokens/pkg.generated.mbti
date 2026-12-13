@@ -1,0 +1,114 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/tokens"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+}
+
+// Values
+pub fn bold(String) -> Bool
+
+pub fn contrast(Rgb, Rgb) -> Double
+
+pub let kind : String
+
+pub fn large_text(Double, Bool) -> Bool
+
+pub fn minimum_contrast(Bool) -> Double
+
+pub fn ratio(Double) -> String
+
+pub fn read(@json.Json) -> DesignSystem raise @input.InputError
+
+pub fn swift_name(String) -> String
+
+pub let version : Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct ColorToken {
+  name : String
+  light : Rgb?
+  dark : Rgb?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DesignSystem {
+  platforms : FixedArray[@design.Platform]
+  locales : FixedArray[String]
+  appearances : FixedArray[String]
+  text_sizes : FixedArray[String]
+  colors : FixedArray[ColorToken]
+  pairs : FixedArray[Pair]
+  types : FixedArray[TypeToken]
+  spacing : FixedArray[Measure]
+  minimum_target : Double
+  motion : FixedArray[Measure]
+  read_findings : FixedArray[@design.Finding]
+}
+pub fn DesignSystem::appearances(Self) -> Array[String]
+pub fn DesignSystem::check(Self) -> Array[@design.Finding]
+pub fn DesignSystem::locales(Self) -> Array[String]
+pub fn DesignSystem::minimum_target(Self) -> Double
+pub fn DesignSystem::swift(Self) -> String
+pub fn DesignSystem::targets(Self, @design.Platform) -> Bool
+pub fn DesignSystem::text_sizes(Self) -> Array[String]
+pub fn DesignSystem::token_of(Self, Rgb, String) -> String?
+
+#derive(Eq, @debug.Debug)
+pub struct Measure {
+  name : String
+  value : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Pair {
+  foreground : String
+  background : String
+  text : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Rgb {
+  r : Int32
+  g : Int32
+  b : Int32
+}
+pub fn Rgb::hex(Self) -> String
+pub fn Rgb::parse(String) -> Self?
+pub fn Rgb::value(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Rule {
+  Malformed
+  Appearance
+  Contrast
+  Scaling
+  Variants
+  TypeSize
+  Weight
+  Target
+}
+pub fn Rule::all() -> Array[Self]
+pub fn Rule::severity(Self) -> @design.Severity
+pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug)
+pub struct TypeToken {
+  name : String
+  style : String?
+  family : String?
+  size : Double?
+  relative_to : String?
+  weight : String
+}
+
+// Type aliases
+
+// Traits

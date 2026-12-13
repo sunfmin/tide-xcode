@@ -1,0 +1,7 @@
+// Reading the JSON another program wrote, strictly: each object's kind,
+// version and fields checked, every unknown one refused. Pure: no I/O.
+import {
+  "moonbitlang/core/json",
+}
+
+proof_enabled = true

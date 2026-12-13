@@ -3,11 +3,46 @@
 pub let binary : String = "tide-xcode"
 
 ///|
+/// The environment variable naming the reviewer program `review run` starts.
+pub let reviewer_variable : String = "TIDE_XCODE_REVIEWER"
+
+///|
+/// The seconds `review run` waits for the reviewer before it counts it
+/// unavailable.
+pub let reviewer_limit : Int32 = 900
+
+///|
 /// A command, as data: what the binary parsed.
 #derive(Eq, Debug)
 pub(all) enum Request {
   /// `tide-xcode doctor`.
   Doctor
+  /// `tide-xcode guidance`: the catalog's entries matching every filter.
+  Guidance(
+    platform~ : @design.Platform?,
+    kind~ : @design.Kind?,
+    how~ : @design.Method?,
+    group~ : String?,
+    topic~ : String?,
+    ids~ : FixedArray[String],
+  )
+  /// `tide-xcode tokens check|swift <file>`.
+  Tokens(verb~ : TokensVerb, system~ : String)
+  /// `tide-xcode review request|run|check`.
+  Review(ReviewVerb)
+  /// `tide-xcode new <dir>`: a new project, as its options declare it.
+  New(dir~ : String, options~ : NewOptions)
+  /// `tide-xcode inspect <dir>`.
+  Inspect(dir~ : String)
+  /// `tide-xcode upgrade <dir>`.
+  Upgrade(dir~ : String, verb~ : UpgradeVerb)
+  /// `tide-xcode check <dir>`: runs the project's checks.
+  Check(dir~ : String)
+  /// `tide-xcode version <dir>`: the next build, its app version raised as
+  /// `bump` says or set `to`.
+  Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
+  /// `tide-xcode release <verb> <dir>`.
+  Release(verb~ : ReleaseVerb, dir~ : String)
   /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
   /// (0 takes a free one) with `tide_host serve` on the prototype's package
   /// and product; a session unused for `idle` seconds ends (0: never).
@@ -18,6 +53,106 @@ pub(all) enum Request {
     product~ : String?,
     idle~ : Int32,
   )
+}
+
+///|
+/// What `release` does.
+#derive(Eq, Debug)
+pub(all) enum ReleaseVerb {
+  /// Answers what each target needs to sign, and every gap to delivery.
+  Readiness
+  /// Archives each target unsigned and answers what an upload would send.
+  Rehearse
+  /// Refused: the owner submits.
+  Submit
+  /// Refused: the owner publishes.
+  Publish
+}
+
+///|
+/// Every verb of `release`, in the order the manual lists them.
+pub fn ReleaseVerb::all() -> Array[ReleaseVerb] {
+  [Readiness, Rehearse, Submit, Publish]
+}
+
+///|
+pub impl @help.Table for ReleaseVerb with fn code(self) {
+  match self {
+    Readiness => "readiness"
+    Rehearse => "rehearse"
+    Submit => "submit"
+    Publish => "publish"
+  }
+}
+
+///|
+pub impl @help.Table for ReleaseVerb with fn help(self) {
+  match self {
+    Readiness =>
+      "Answers what each target needs to sign, and every gap between the project and its delivery."
+    Rehearse =>
+      "Archives each target unsigned, checks each archive, and answers what an upload would send. Sends nothing."
+    Submit =>
+      "Refused: the owner submits a build for review, in App Store Connect."
+    Publish =>
+      "Refused: the owner releases an approved version, in App Store Connect."
+  }
+}
+
+///|
+/// What `new` was given, unchecked: the manifest judges it.
+#derive(Eq, Debug)
+pub(all) struct NewOptions {
+  name : String
+  bundle_id : String
+  summary : String
+  platforms : FixedArray[String]
+  locales : FixedArray[String]
+  editions : FixedArray[String]
+}
+
+///|
+/// What `upgrade` does.
+#derive(Eq, Debug)
+pub(all) enum UpgradeVerb {
+  /// Brings the project to this build's files; with `dry_run`, only answers
+  /// the plan. Each of `resolved` is a conflict the owner merged.
+  Apply(dry_run~ : Bool, resolved~ : FixedArray[String])
+  /// Undoes the last upgrade that wrote anything.
+  Rollback
+}
+
+///|
+/// What `tokens` does with the design system.
+#derive(Eq, Debug)
+pub(all) enum TokensVerb {
+  /// Answers every finding.
+  Check
+  /// Answers the SwiftUI source.
+  Swift
+}
+
+///|
+/// The files a review reads: the evidence of this revision, the evidence
+/// last reviewed, the design system, and the revision the change is at.
+#derive(Eq, Debug)
+pub(all) struct Change {
+  evidence : String
+  base : String?
+  system : String
+  revision : String
+}
+
+///|
+/// What `review` does.
+#derive(Eq, Debug)
+pub(all) enum ReviewVerb {
+  /// Answers the review request of a change.
+  Ask(Change)
+  /// Starts the reviewer on a request and answers its record.
+  Run(request~ : String)
+  /// Answers whether a change passes.
+  Check(Change, record~ : String?, explanations~ : String?)
 }
 
 ///|
@@ -34,6 +169,38 @@ pub(all) struct Finding {
 pub(all) enum Refusal {
   /// The arguments do not parse.
   Usage
+  /// A file named could not be read.
+  Unreadable
+  /// A document is not JSON, or lacks a field or has one of the wrong type.
+  BadInput
+  /// A document is of another kind than the command reads.
+  UnknownKind
+  /// A document's version is not the one the command reads.
+  UnknownVersion
+  /// A document holds a field the command does not know.
+  UnknownField
+  /// The evidence was captured at another revision than the change's.
+  StaleEvidence
+  /// The design system has errors: no screen is reviewed on it.
+  DesignSystem
+  /// The reviewer could not be started or answered no verdict.
+  ReviewerUnavailable
+  /// A manifest, or `new`'s options, declare what a project cannot have.
+  BadProject
+  /// `new`'s directory holds something already.
+  NotEmpty
+  /// The directory holds no project `new` made.
+  NotAProject
+  /// A newer tide-xcode last wrote the project.
+  NewerSkeleton
+  /// A file could not be written; the upgrade was undone.
+  WriteFailed
+  /// There is no upgrade to undo.
+  NoRollback
+  /// A check of the project failed.
+  BuildFailed
+  /// An irreversible store action, which only the owner takes.
+  OwnerOnly
   /// The native host did not start.
   NoHost
   /// The endpoint could not listen on its port.
@@ -43,13 +210,49 @@ pub(all) enum Refusal {
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
-  [Usage, NoHost, ListenFailed]
+  [
+    Usage,
+    Unreadable,
+    BadInput,
+    UnknownKind,
+    UnknownVersion,
+    UnknownField,
+    StaleEvidence,
+    DesignSystem,
+    ReviewerUnavailable,
+    BadProject,
+    NotEmpty,
+    NotAProject,
+    NewerSkeleton,
+    WriteFailed,
+    NoRollback,
+    BuildFailed,
+    OwnerOnly,
+    NoHost,
+    ListenFailed,
+  ]
 }
 
 ///|
 pub impl @help.Table for Refusal with fn code(self) {
   match self {
     Usage => "usage"
+    Unreadable => "unreadable"
+    BadInput => "bad_input"
+    UnknownKind => "unknown_kind"
+    UnknownVersion => "unknown_version"
+    UnknownField => "unknown_field"
+    StaleEvidence => "stale_evidence"
+    DesignSystem => "design_system"
+    ReviewerUnavailable => "reviewer_unavailable"
+    BadProject => "bad_project"
+    NotEmpty => "not_empty"
+    NotAProject => "not_a_project"
+    NewerSkeleton => "newer_skeleton"
+    WriteFailed => "write_failed"
+    NoRollback => "no_rollback"
+    BuildFailed => "build_failed"
+    OwnerOnly => "owner_only"
     NoHost => "no_host"
     ListenFailed => "listen_failed"
   }
@@ -60,11 +263,69 @@ pub impl @help.Table for Refusal with fn help(self) {
   match self {
     Usage =>
       "The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes."
+    Unreadable =>
+      "A file named could not be read: the message names it. Check the path."
+    BadInput =>
+      "A document is not JSON, or a field is missing or of the wrong type: the message names where."
+    UnknownKind =>
+      "A document names another `kind` than the command reads: pass the file the command's help names."
+    UnknownVersion =>
+      "A document's `version` is not the one this build reads: write it in the version the command's help gives, or use the build that wrote it."
+    UnknownField =>
+      "A document holds a field the command does not know: remove it, or correct its spelling."
+    StaleEvidence =>
+      "The evidence was captured at another revision than `--revision`: capture the screens again at the change's revision."
+    DesignSystem =>
+      "The design system has errors, each a fault: correct them with `tokens check` before any screen is reviewed or the Swift written."
+    ReviewerUnavailable =>
+      "No independent review could be had: the reviewer program is not set, does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
+    BadProject =>
+      "The manifest, or `new`'s options, declare what a project cannot have: each fault names one thing and what it may be."
+    NotEmpty =>
+      "`new`'s directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything. Run `upgrade` on a project `new` made."
+    NotAProject =>
+      "The directory holds no `tide-xcode.json`: it is no project `new` made. Run `new` first."
+    NewerSkeleton =>
+      "A newer tide-xcode last wrote the project (its `.tide/ledger.json` records a newer skeleton): upgrade tide-xcode first."
+    WriteFailed =>
+      "A file could not be written: every file the upgrade had written was put back as it was, and the ledger with it. The message names the file and why."
+    NoRollback =>
+      "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
+    BuildFailed =>
+      "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
+    OwnerOnly =>
+      "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
     NoHost =>
       "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
     ListenFailed =>
       "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
   }
+}
+
+///|
+/// One check `check` ran: its command line, the seconds it took and its log.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Ran {
+  command : String
+  seconds : Double
+  log : String
+}
+
+///|
+/// One target's archive, as `release rehearse` made and checked it, and
+/// what an upload of it would send.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Archive {
+  target : String
+  platform : String
+  archive : String
+  seconds : Double
+  /// The file an upload would send: `<Name>.ipa` or `<Name>.pkg`.
+  sends : String
+  bundle_id : String
+  app_version : String
+  build : String
+  kilobytes : Int32
 }
 
 ///|
@@ -84,6 +345,64 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+  /// `guidance`'s answer: the entries matched, of the catalog's total.
+  Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
+  /// `tokens check`'s answer: every finding of the design system, blocked
+  /// when one is an error. Made by `Answer::tokens`.
+  Tokens(findings~ : FixedArray[@design.Finding], blocked~ : Bool)
+  /// `tokens swift`'s answer: the SwiftUI source.
+  Swift(swift~ : String)
+  /// `review request`'s answer.
+  Asked(@review.Request)
+  /// `review run`'s answer.
+  Recorded(@review.Record)
+  /// `review check`'s answer, blocked unless it passes. Made by
+  /// `Answer::checked`.
+  Checked(@review.Outcome, blocked~ : Bool)
+  /// `new`'s and `upgrade`'s answer: the plan, done unless `dry_run`;
+  /// blocked when a file is in conflict. Made by `Answer::upgraded`, which
+  /// derives `blocked` from the steps: `exit_code`, proved, may not.
+  Upgraded(
+    dry_run~ : Bool,
+    steps~ : FixedArray[@project.Step],
+    checks~ : FixedArray[String],
+    app_version~ : String,
+    build~ : Int32,
+    blocked~ : Bool,
+  )
+  /// `inspect`'s answer: the manifest, the skeleton that last wrote the
+  /// project, and the plan `upgrade` would carry out.
+  Inspected(
+    manifest~ : @project.Manifest,
+    skeleton~ : Int32?,
+    steps~ : FixedArray[@project.Step],
+    checks~ : FixedArray[String],
+  )
+  /// `upgrade --rollback`'s answer: what was put back, removed, and kept
+  /// because it was edited since.
+  RolledBack(
+    restored~ : FixedArray[String],
+    removed~ : FixedArray[String],
+    kept~ : FixedArray[String],
+  )
+  /// `check`'s answer: each check run, in order, all passed.
+  Built(steps~ : FixedArray[Ran])
+  /// `release readiness`'s answer, blocked while a gap blocks. Made by
+  /// `Answer::ready`, which derives `blocked` from the gaps.
+  Ready(
+    signing~ : FixedArray[@project.Signing],
+    gaps~ : FixedArray[@project.Gap],
+    blocked~ : Bool,
+  )
+  /// `release rehearse`'s answer: each archive, what an upload would send
+  /// of it, and every gap; blocked while a gap blocks. Made by
+  /// `Answer::rehearsed`.
+  Rehearsed(
+    gaps~ : FixedArray[@project.Gap],
+    archives~ : FixedArray[Archive],
+    locales~ : FixedArray[String],
+    blocked~ : Bool,
+  )
   /// `webdriver`'s answer once its stdin closed: where it served and how many
   /// requests it answered.
   Stopped(url~ : String, requests~ : Int32)
@@ -116,6 +435,15 @@ pub fn ExitCode::get(self : ExitCode) -> Int32 {
 }
 
 ///|
+/// The exit code of a check that found its change blocked: `tokens check`
+/// with an error, `review check` not passing.
+pub fn blocked_exit() -> ExitCode where {
+  proof_ensure: result => 0 <= result.code && result.code <= 125,
+} {
+  ExitCode::new(20)
+}
+
+///|
 /// The exit code a command refused for this reason exits with.
 pub fn Refusal::exit_code(
   self : Refusal,
@@ -124,8 +452,24 @@ pub fn Refusal::exit_code(
 } {
   match self {
     Usage => ExitCode::new(2)
-    NoHost => ExitCode::new(3)
-    ListenFailed => ExitCode::new(4)
+    Unreadable => ExitCode::new(3)
+    BadInput => ExitCode::new(4)
+    UnknownKind => ExitCode::new(5)
+    UnknownVersion => ExitCode::new(6)
+    UnknownField => ExitCode::new(7)
+    StaleEvidence => ExitCode::new(8)
+    DesignSystem => ExitCode::new(9)
+    ReviewerUnavailable => ExitCode::new(10)
+    BadProject => ExitCode::new(11)
+    NotEmpty => ExitCode::new(12)
+    NotAProject => ExitCode::new(13)
+    NewerSkeleton => ExitCode::new(14)
+    WriteFailed => ExitCode::new(15)
+    NoRollback => ExitCode::new(16)
+    BuildFailed => ExitCode::new(17)
+    OwnerOnly => ExitCode::new(18)
+    NoHost => ExitCode::new(19)
+    ListenFailed => ExitCode::new(21)
   }
 }
 
@@ -147,7 +491,23 @@ pub fn Answer::refuse(code : Refusal, message : String, fix : String) -> Answer 
 }
 
 ///|
-/// The exit code: derived here, from the first fault's refusal.
+/// `tokens check`'s answer: blocked when a finding is an error.
+pub fn Answer::tokens(findings : Array[@design.Finding]) -> Answer {
+  Tokens(
+    findings=FixedArray::from_array(findings),
+    blocked=findings.iter().any(f => f.severity() == Error),
+  )
+}
+
+///|
+/// `review check`'s answer: blocked unless the change passes.
+pub fn Answer::checked(outcome : @review.Outcome) -> Answer {
+  Checked(outcome, blocked=!outcome.pass())
+}
+
+///|
+/// The exit code: derived here, from the first fault's refusal, or a
+/// check's finding.
 pub fn Answer::exit_code(
   self : Answer,
 ) -> ExitCode where {
@@ -160,6 +520,138 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(1)
       }
+    Tokens(blocked~, ..) =>
+      if blocked {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
+    Checked(_, blocked~) =>
+      if blocked {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
+    Upgraded(blocked~, ..) | Ready(blocked~, ..) | Rehearsed(blocked~, ..) =>
+      if blocked {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
     _ => ExitCode::new(0)
   }
+}
+
+///|
+/// The refusal of a document that did not read: its code by why.
+pub fn Answer::input(error : @input.InputError) -> Answer {
+  let (code, fix) = match error {
+    BadInput(_) =>
+      (
+        BadInput,
+        "correct the document where the message says, then run the command again",
+      )
+    UnknownKind(_) =>
+      (UnknownKind, "pass the file of the kind the command's `--help` names")
+    UnknownVersion(_) =>
+      (
+        UnknownVersion,
+        "write the document in the version the command's `--help` gives",
+      )
+    UnknownField(_) =>
+      (
+        UnknownField,
+        "remove the field, or correct its spelling, as the command's `--help` lists its fields",
+      )
+  }
+  Answer::refuse(code, error.message(), fix)
+}
+
+///|
+/// The refusal of a design system with errors: one fault for each.
+pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
+  let faults = errors.map(f => {
+    code: DesignSystem,
+    message: "\{f.key()}: \{f.message()}",
+    fix: f.fix(),
+  })
+
+  Refused(
+    error="the design system has \{errors.length()} error(s): correct them before reviewing screens or writing Swift",
+    faults=FixedArray::from_array(faults),
+  )
+}
+
+///|
+/// The paths of `steps` in conflict: an upgrade with any is blocked.
+pub fn conflicts(steps : FixedArray[@project.Step]) -> Array[String] {
+  steps.iter().filter(s => s.action == Conflict).map(s => s.path).collect()
+}
+
+///|
+/// `new`'s and `upgrade`'s answer: blocked when a file is in conflict.
+pub fn Answer::upgraded(
+  steps : Array[@project.Step],
+  dry_run~ : Bool,
+  checks~ : Array[String],
+  manifest~ : @project.Manifest,
+) -> Answer {
+  let steps = FixedArray::from_array(steps)
+  Upgraded(
+    dry_run~,
+    steps~,
+    checks=FixedArray::from_array(checks),
+    app_version=manifest.app_version,
+    build=manifest.build,
+    blocked=!conflicts(steps).is_empty(),
+  )
+}
+
+///|
+/// The refusal of a manifest with problems: one fault for each.
+pub fn Answer::bad_project(problems : Array[String]) -> Answer {
+  Refused(
+    error="the project declares \{problems.length()} thing(s) it cannot have",
+    faults=FixedArray::from_array(
+      problems.map(p => {
+        code: BadProject,
+        message: p,
+        fix: "correct it in tide-xcode.json (or `new`'s options) as the message says",
+      }),
+    ),
+  )
+}
+
+///|
+/// Whether any of `gaps` blocks a delivery.
+fn blocking(gaps : Array[@project.Gap]) -> Bool {
+  gaps.iter().any(g => g.weight == Blocking)
+}
+
+///|
+/// `release readiness`'s answer: blocked while a gap blocks.
+pub fn Answer::ready(
+  signing : Array[@project.Signing],
+  gaps : Array[@project.Gap],
+) -> Answer {
+  Ready(
+    signing=FixedArray::from_array(signing),
+    gaps=FixedArray::from_array(gaps),
+    blocked=blocking(gaps),
+  )
+}
+
+///|
+/// `release rehearse`'s answer: blocked while a gap blocks.
+pub fn Answer::rehearsed(
+  gaps : Array[@project.Gap],
+  archives : Array[Archive],
+  locales : Array[String],
+) -> Answer {
+  Rehearsed(
+    gaps=FixedArray::from_array(gaps),
+    archives=FixedArray::from_array(archives),
+    locales=FixedArray::from_array(locales),
+    blocked=blocking(gaps),
+  )
 }

@@ -2,10 +2,14 @@
 // and does it.
 import {
   "tide-xcode/core",
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "tide-xcode/project",
+  "tide-xcode/review",
+  "tide-xcode/tokens",
   "tide-xcode/protocol",
   "tide-xcode/webdriver",
-  "moonbitlang/core/json",
-  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/async",
   "moonbitlang/core/async/aqueue",
   "moonbitlang/core/async/fs",
@@ -14,4 +18,7 @@ import {
   "moonbitlang/core/async/socket",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/async/websocket",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
 }

@@ -1,10 +1,10 @@
 # tide-xcode
 
-A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It serves a prototype's sessions to WebDriver clients and answers diagnostics and help. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
+A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It generates and upgrades a project, checks its design system, records the independent review of each UI change, and serves a prototype's sessions to WebDriver clients. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
 
 ## Use
 
-Run `tide-xcode doctor` on a new host. Read `tide-xcode --help` for the current command list and `tide-xcode <command> --help` for inputs and results. [Agent skill](skills/tide-xcode/SKILL.md).
+Run `tide-xcode doctor` on a new host, then `tide-xcode new` for a project. Read `tide-xcode --help` for the current command list and `tide-xcode <command> --help` for inputs and results. [Agent skill](skills/tide-xcode/SKILL.md).
 
 ## Develop
 
@@ -17,11 +17,18 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Approval and integration](docs/adr/0005-approval.md)
 - [End-to-end acceptance](docs/adr/0006-reference-app.md)
 - [The native host](docs/adr/0007-native-host.md)
-- [The WebDriver endpoint](docs/adr/0008-webdriver-endpoint.md)
+- [The recorded independent review](docs/adr/0008-review-workflow.md)
+- [The generated project](docs/adr/0009-generated-project.md)
+- [Delivery](docs/adr/0010-delivery.md)
+- [The WebDriver endpoint](docs/adr/0011-webdriver-endpoint.md)
 
 ## Native host
 
 The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.
+
+## App template
+
+[`templates/app`](templates/app/Package.swift) is the package `new` writes. After editing it, run `sh scripts/templates.sh templates/app project/template.mbt`.
 
 ## WebDriver endpoint
 

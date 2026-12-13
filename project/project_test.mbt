@@ -1,0 +1,363 @@
+///|
+/// A manifest of the starter on every platform, in English and Chinese.
+fn manifest(name~ : String = "Todo") -> @project.Manifest {
+  @project.Manifest::new(
+    name~,
+    bundle_id="com.example.todo",
+    summary="A to-do list.",
+    platforms=@design.Platform::all(),
+    locales=["en", "zh-Hans"],
+    editions=["main"],
+  )
+}
+
+///|
+/// The template's design system, read.
+fn system() -> @tokens.DesignSystem raise {
+  @tokens.read(@json.parse(@project.seed_design_system(manifest())))
+}
+
+///|
+/// What a fresh write leaves on disk: each file's digest.
+fn written(files : Array[@project.File]) -> Map[String, String] {
+  Map::from_array(files.map(f => (f.path, @project.digest(f.content))))
+}
+
+///|
+/// The action the plan takes on `path`.
+fn action(steps : Array[@project.Step], path : String) -> @project.Action? {
+  for s in steps {
+    if s.path == path {
+      return Some(s.action)
+    }
+  }
+  None
+}
+
+///|
+test "a new project creates every file, and a rerun changes none" {
+  let files = @project.files(manifest(), system())
+  let (steps, ledger) = @project.plan(files, None, Map([]))
+  assert_true(steps.iter().all(s => s.action == Create))
+  let (again, ledger2) = @project.plan(files, Some(ledger), written(files))
+  assert_true(again.iter().all(s => s.action == Unchanged))
+  assert_eq(ledger, ledger2)
+}
+
+///|
+test "the template's name becomes the project's, in paths and text" {
+  let files = @project.files(manifest(), system())
+  assert_true(files.iter().all(f => !f.path.contains("TideStarter")))
+  assert_true(files.iter().all(f => !f.content.contains("TideStarter")))
+  assert_true(files.iter().any(f => f.path == "Sources/TodoApp/Model.swift"))
+  assert_true(files.iter().any(f => f.path == "Sources/TideScene/Module.swift"))
+}
+
+///|
+test "an edited file is kept; an untouched one is brought to the new build" {
+  let old = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(old, None, Map([]))
+  let disk = written(old)
+  disk["Sources/TodoApp/Screens.swift"] = @project.digest("my own screens")
+  // The next build writes Model.swift and Screens.swift otherwise: an
+  // untouched file is updated, an edited one in conflict.
+  let new = old.map(f => {
+    if f.path == "Sources/TodoApp/Model.swift" ||
+      f.path == "Sources/TodoApp/Screens.swift" {
+      @project.File::{ ..f, content: f.content + "// next build\n", }
+    } else {
+      f
+    }
+  })
+  let (steps, next) = @project.plan(new, Some(ledger), disk)
+  assert_eq(action(steps, "Sources/TodoApp/Model.swift"), Some(Update))
+  assert_eq(action(steps, "Sources/TodoApp/Screens.swift"), Some(Conflict))
+  // An edit where the build writes the same: kept.
+  disk["Sources/TodoApp/Launch.swift"] = @project.digest("edited launch")
+  let (steps, _) = @project.plan(new, Some(ledger), disk)
+  assert_eq(action(steps, "Sources/TodoApp/Launch.swift"), Some(Kept))
+  // The conflict keeps the ledger's old digest: it stays an edit until the
+  // owner resolves it.
+  assert_eq(
+    next.digest_of("Sources/TodoApp/Screens.swift"),
+    ledger.digest_of("Sources/TodoApp/Screens.swift"),
+  )
+}
+
+///|
+test "a resolved conflict is kept from then on" {
+  let old = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(old, None, Map([]))
+  let disk = written(old)
+  disk["Sources/TodoApp/Screens.swift"] = @project.digest("merged by hand")
+  let new = old.map(f => {
+    if f.path == "Sources/TodoApp/Screens.swift" {
+      @project.File::{ ..f, content: f.content + "// next build\n", }
+    } else {
+      f
+    }
+  })
+  let resolved = ledger.resolve(new, "Sources/TodoApp/Screens.swift").unwrap()
+  let (steps, _) = @project.plan(new, Some(resolved), disk)
+  assert_eq(action(steps, "Sources/TodoApp/Screens.swift"), Some(Kept))
+  assert_eq(ledger.resolve(new, "no/such/file"), None)
+}
+
+///|
+test "a file in the way that tide-xcode did not write is a conflict, never overwritten" {
+  let files = @project.files(manifest(), system())
+  let (steps, ledger) = @project.plan(
+    files,
+    None,
+    Map([("Package.swift", @project.digest("someone else's"))]),
+  )
+  assert_eq(action(steps, "Package.swift"), Some(Conflict))
+  assert_eq(ledger.digest_of("Package.swift"), None)
+}
+
+///|
+test "a seed is the project's once written: edited, it is kept" {
+  let files = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(files, None, Map([]))
+  let disk = written(files)
+  disk[@project.design_system_path] = @project.digest("{\"my\": \"tokens\"}")
+  disk["Sources/TodoApp/Localizable.xcstrings"] = @project.digest("{}")
+  let (steps, _) = @project.plan(files, Some(ledger), disk)
+  assert_eq(action(steps, @project.design_system_path), Some(Kept))
+  assert_eq(action(steps, "Sources/TodoApp/Localizable.xcstrings"), Some(Kept))
+}
+
+///|
+test "a deleted file stays deleted; a retired one is removed unless edited" {
+  let files = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(files, None, Map([]))
+  let disk = written(files)
+  disk.remove("Sources/TodoApp/Launch.swift")
+  let fewer = files.filter(f => {
+    f.path != "Sources/TodoApp/Scenarios.swift" &&
+    f.path != "Sources/TodoApp/Screens.swift"
+  })
+  disk["Sources/TodoApp/Screens.swift"] = @project.digest("edited")
+  let (steps, next) = @project.plan(fewer, Some(ledger), disk)
+  assert_eq(action(steps, "Sources/TodoApp/Launch.swift"), Some(Deleted))
+  assert_eq(action(steps, "Sources/TodoApp/Scenarios.swift"), Some(Retire))
+  assert_eq(action(steps, "Sources/TodoApp/Screens.swift"), Some(Kept))
+  assert_eq(next.digest_of("Sources/TodoApp/Scenarios.swift"), None)
+  assert_eq(next.digest_of("Sources/TodoApp/Screens.swift"), None)
+}
+
+///|
+test "the manifest reads back as written, and a wrong one names each problem" {
+  let m = manifest()
+  assert_eq(@project.Manifest::read(@json.parse(m.text())), m)
+  assert_eq(m.problems(), [])
+  let bad = @project.Manifest::{
+    ..m,
+    name: "9lives",
+    bundle_id: "todo",
+    locales: ["zh-Hans", "fr"],
+    editions: ["Main", "main", "main"],
+    app_version: "1.x",
+    build: 0,
+  }
+  assert_eq(bad.problems().length(), 8, msg=bad.problems().join("\n"))
+  assert_eq(@project.Manifest::{ ..m, name: "SwiftUI", }.problems().length(), 1)
+  assert_eq(@project.Manifest::{ ..m, platforms: [], }.problems().length(), 1)
+}
+
+///|
+test "the string catalog and design system hold the manifest's locales and platforms" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    locales: ["en"],
+    platforms: [@design.Platform::MacOS],
+  }
+  let files = @project.files(m, system())
+  let catalog = files.filter(f => {
+      f.path == "Sources/TodoApp/Localizable.xcstrings"
+    })[0].content
+  assert_false(catalog.contains("zh-Hans"))
+  let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  assert_eq(ds.check().filter(f => f.severity() == Error), [])
+  assert_eq(@project.supported_locales(), ["en", "zh-Hans"])
+}
+
+///|
+test "project.yml has a target per edition and platform, iPhone and iPad in one" {
+  let m = @project.Manifest::{ ..manifest(), editions: ["main", "cn"], }
+  let yaml = @project.project_yaml(m)
+  for target in ["Todo-iOS:", "Todo-macOS:", "Todo-cn-iOS:", "Todo-cn-macOS:"] {
+    assert_true(yaml.contains("\n  \{target}\n"), msg=target)
+  }
+  assert_true(yaml.contains("PRODUCT_BUNDLE_IDENTIFIER: com.example.todo.cn\n"))
+  assert_true(yaml.contains("TARGETED_DEVICE_FAMILY: \"1,2\""))
+  assert_true(yaml.contains("EDITION_CN"))
+  let ipad = @project.project_yaml(@project.Manifest::{
+    ..manifest(),
+    platforms: [@design.Platform::IPadOS],
+  })
+  assert_true(ipad.contains("TARGETED_DEVICE_FAMILY: \"2\""))
+  assert_false(ipad.contains("macOS:\n    type"))
+}
+
+///|
+test "the template's DesignTokens.swift is what `tokens swift` writes of its design system" {
+  let (system, swift) = @project.template_tokens()
+  assert_eq(@tokens.read(@json.parse(system)).swift(), swift)
+}
+
+///|
+test "no check names a simulator, on any platform" {
+  for
+    platforms in [
+      [@design.Platform::IOS],
+      [IPadOS],
+      [MacOS],
+      [IOS, IPadOS, MacOS],
+    ] {
+    let m = @project.Manifest::new(
+      name="Todo",
+      bundle_id="com.example.todo",
+      summary="",
+      platforms~,
+      locales=["en"],
+      editions=["main", "cn"],
+    )
+    let checks = @project.checks("Todo", m)
+    assert_true(checks.iter().all(c => !@project.simulated(c)))
+    assert_true(checks.iter().all(c => !c.contains("-sdk")))
+  }
+  assert_true(
+    @project.simulated(["xcodebuild", "-destination", "platform=iOS Simulator"]),
+  )
+  assert_true(@project.simulated(["xcrun", "simctl", "boot"]))
+}
+
+///|
+test "the next build raises the build, and the app version as asked; never lower" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let m = { ..m, app_version: "1.4.2", build: 9, }
+  let next = (bump, to) => {
+    match m.next(bump~, to~) {
+      Ok(n) => "\{n.app_version} (\{n.build})"
+      Err(e) => e
+    }
+  }
+  assert_eq(next(None, None), "1.4.2 (10)")
+  assert_eq(next(Some(@project.Bump::Major), None), "2.0.0 (10)")
+  assert_eq(next(Some(Minor), None), "1.5.0 (10)")
+  assert_eq(next(Some(Patch), None), "1.4.3 (10)")
+  assert_eq(next(None, Some("1.5")), "1.5 (10)")
+  assert_true(next(None, Some("1.4.1")).contains("lower"))
+  assert_true(next(None, Some("v2")).contains("not one to three integers"))
+}
+
+///|
+test "the asset catalog's accent and the icon's fill are the design system's accent, in each appearance" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS, MacOS],
+    locales=["en"],
+    editions=["main"],
+  )
+  let (text, _) = @project.template_tokens()
+  let system = @tokens.read(@json.parse(text))
+  let files = @project.files(m, system)
+  let content = (path : String) => {
+    guard files.iter().find_first(f => f.path == path) is Some(f) else {
+      fail("no \{path}")
+    }
+    f.content
+  }
+  let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
+  assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
+  assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
+  let icon = content("App/AppIcon.icon/icon.json")
+  assert_true(
+    icon.contains("extended-srgb:0.03922,0.37255,0.80000,1.00000"),
+    msg=icon,
+  )
+  assert_true(
+    content("App/AppIcon.icon/Assets/glyph.svg").contains(">T</text>"),
+  )
+  let yaml = content("project.yml")
+  assert_true(yaml.contains("ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon"))
+  assert_true(
+    yaml.contains("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor"),
+  )
+  // A design system without an accent: no color, no icon, nothing named.
+  let bare = @tokens.read(
+    @json.parse(text.replace(old="\"accent\"", new="\"accent2\"")),
+  )
+  let files = @project.files(m, bare)
+  assert_true(files.iter().all(f => !f.path.contains("AccentColor")))
+  assert_true(files.iter().all(f => !f.path.contains("AppIcon")))
+  assert_true(
+    files
+    .iter()
+    .all(f => f.path != "project.yml" || !f.content.contains("AppIcon")),
+  )
+}
+
+///|
+test "the listing is held to App Store Connect's limits, keywords counted in bytes" {
+  let m = @project.Manifest::new(
+    name="Todo",
+    bundle_id="com.example.todo",
+    summary="",
+    platforms=[IOS],
+    locales=["en", "zh-Hans"],
+    editions=["main"],
+  )
+  fn text(name : String, keywords : String) -> Json {
+    {
+      "name": Json::string(name),
+      "subtitle": "",
+      "description": "A list.",
+      "keywords": Json::string(keywords),
+      "promotional_text": "",
+      "whats_new": "",
+      "screenshots": ["complete-item"],
+    }
+  }
+  fn listing(en : Json, zh : Json?) -> Json {
+    let locales : Map[String, Json] = { "en": en }
+    if zh is Some(zh) {
+      locales["zh-Hans"] = zh
+    }
+    {
+      "kind": "tide-xcode.listing",
+      "version": 1,
+      "privacy_url": "https://example.com/p",
+      "support_url": "example.com/s",
+      "marketing_url": "",
+      "editions": { "main": Json::object(locales) },
+    }
+  }
+  let keys = (json : Json) => @project.listing_gaps(m, json).map(g => g.key)
+  // 34 CJK characters are 102 bytes: over keywords' 100.
+  let cjk = "待办".repeat(17)
+  assert_eq(
+    keys(listing(text("Todo", "todo,list"), Some(text("待办", cjk)))),
+    ["listing.support_url", "listing.main.zh-Hans.keywords"],
+  )
+  assert_eq(keys(listing(text("T", ""), Some(text("A".repeat(31), "todo")))), [
+    "listing.support_url", "listing.main.en.name", "listing.main.zh-Hans.name",
+  ])
+  assert_eq(keys(listing(text("Todo", ""), None)), [
+    "listing.support_url", "listing.main.zh-Hans",
+  ])
+  assert_eq(@project.store_locale("en"), "en-US")
+  let team = { ..m, team: Some("abc"), }.problems()
+  assert_true(team.iter().any(p => p.contains("no Team ID")))
+  assert_true({ ..m, team: Some("ABCDE12345"), }.problems().is_empty())
+}

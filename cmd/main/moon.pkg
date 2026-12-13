@@ -1,8 +1,12 @@
 import {
   "tide-xcode/core",
+  "tide-xcode/design",
   "tide-xcode/help",
   "tide-xcode/output",
+  "tide-xcode/project",
+  "tide-xcode/review",
   "tide-xcode/service",
+  "tide-xcode/tokens",
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
@@ -11,6 +15,7 @@ import {
 
 import {
   "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
 } for "wbtest"

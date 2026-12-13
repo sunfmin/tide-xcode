@@ -1,0 +1,39 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/input"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn parse(String, String) -> @json.Json raise InputError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror InputError {
+  BadInput(String)
+  UnknownKind(String)
+  UnknownVersion(String)
+  UnknownField(String)
+}
+pub fn InputError::message(Self) -> String
+
+// Types and methods
+pub struct Obj(Map[String, @json.Json], String)
+pub fn Obj::at(Self, String) -> String
+pub fn Obj::entries(Self, String) -> Array[(String, @json.Json)] raise InputError
+pub fn Obj::flag(Self, String, Bool) -> Bool raise InputError
+pub fn Obj::get(Self, String) -> @json.Json?
+pub fn Obj::items(Self, String) -> Array[@json.Json] raise InputError
+pub fn Obj::new(@json.Json, String, Array[String]) -> Self raise InputError
+pub fn Obj::number(Self, String) -> Double raise InputError
+pub fn Obj::number_or_none(Self, String) -> Double? raise InputError
+pub fn Obj::stamped(@json.Json, String, String, Int32, Array[String]) -> Self raise InputError
+pub fn Obj::string(Self, String) -> String raise InputError
+pub fn Obj::string_or_none(Self, String) -> String? raise InputError
+pub fn Obj::strings(Self, String) -> Array[String] raise InputError
+
+// Type aliases
+
+// Traits

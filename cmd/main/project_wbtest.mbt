@@ -1,0 +1,471 @@
+///|
+/// A fresh directory of its own for one test's project.
+async fn scratch() -> String {
+  @fs.tmpdir(prefix="tide-xcode-project")
+}
+
+///|
+/// A new project `Todo` at `<root>/Todo`, made by the real binary `exe`:
+/// its directory.
+async fn todo(exe : String, root : String) -> String {
+  let dir = "\{root}/Todo"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--locales",
+    "en,zh-Hans",
+  ])
+  guard code == 0 else { fail("new exited \{code}: \{out.stringify()}") }
+  dir
+}
+
+///|
+/// Each file's action in an `upgrade` or `inspect` answer.
+fn actions(json : Json) -> Map[String, String] {
+  let found = Map([])
+  guard field(json, "files") is Array(files) else { return found }
+  for f in files {
+    guard field(f, "path") is String(p) && field(f, "action") is String(a) else {
+      continue
+    }
+    found[p] = a
+  }
+  found
+}
+
+///|
+/// The manifest of the project at `dir`, its field `key` set to `value`.
+async fn redeclare(dir : String, key : String, value : Json) -> Unit {
+  let path = "\{dir}/tide-xcode.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) else {
+    fail("the manifest is no object")
+  }
+  o[key] = value
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "new writes a project that inspects current, with its core flow closed, and a rerun writes nothing" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let (code, out) = tide(exe, ["inspect", dir])
+  assert_eq(code, 0)
+  assert_eq(field(out, "status"), "current")
+  assert_true(actions(out).values().all(a => a == "unchanged"))
+  assert_true(actions(out).contains("Sources/TodoApp/Scenarios.swift"))
+  assert_true(actions(out).contains("project.yml"))
+  guard field(out, "core_flows") is Array([flow]) else {
+    fail("not one core flow: \{out.stringify()}")
+  }
+  assert_eq(field(flow, "integration"), "closed")
+  guard field(out, "checks") is Array(checks) else { fail("no checks") }
+  assert_true(
+    checks.iter().all(c => !c.stringify().contains("simulator")),
+    msg=out.stringify(),
+  )
+  let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
+  let (code, again) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(again, "status")), (0, "current"))
+  assert_eq(@fs.read_text("\{dir}/.tide/ledger.json"), ledger)
+}
+
+///|
+async test "new refuses a directory that holds something, and options a project cannot have" {
+  let exe = binary()
+  let root = scratch()
+  let dir = todo(exe, root)
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo",
+  ])
+  assert_eq((code, code_of(out)), (12, "not_empty"))
+  let (code, out) = tide(exe, [
+    "new",
+    "\{root}/Bad",
+    "--name",
+    "9lives",
+    "--bundle-id",
+    "todo",
+    "--platforms",
+    "ios,watchos",
+    "--locales",
+    "en,fr",
+  ])
+  assert_eq((code, code_of(out)), (11, "bad_project"))
+  guard field(out, "faults") is Array(faults) else { fail("no faults") }
+  assert_eq(faults.length(), 4, msg=out.stringify())
+  assert_false(@fs.exists("\{root}/Bad"))
+}
+
+///|
+async test "inspect and upgrade refuse a directory new did not make" {
+  let exe = binary()
+  let (code, out) = tide(exe, ["inspect", scratch()])
+  assert_eq((code, code_of(out)), (13, "not_a_project"))
+  let (code, out) = tide(exe, ["upgrade", scratch(), "--rollback"])
+  assert_eq((code, code_of(out)), (16, "no_rollback"))
+}
+
+///|
+async test "an upgrade after a manifest change rewrites what it owns and keeps every local edit" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let screens = "\{dir}/Sources/TodoApp/Screens.swift"
+  let mine = @fs.read_text(screens) + "// my own change\n"
+  @fs.write_text(screens, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "editions", ["main", "cn"])
+  redeclare(dir, "build", 2)
+  let (code, out) = tide(exe, ["upgrade", dir, "--dry-run"])
+  assert_eq(code, 0)
+  assert_eq(actions(out).get("project.yml"), Some("update"))
+  assert_eq(actions(out).get("Sources/TodoApp/Screens.swift"), Some("kept"))
+  assert_false(@fs.read_text("\{dir}/project.yml").contains("Todo-cn-iOS"))
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  assert_true(yaml.contains("Todo-cn-iOS:"))
+  assert_true(yaml.contains("CURRENT_PROJECT_VERSION: \"2\""))
+  assert_eq(@fs.read_text(screens), mine)
+  let (_, out) = tide(exe, ["upgrade", dir])
+  assert_eq(@fs.read_text(screens), mine)
+  assert_true(
+    actions(out).values().all(a => a == "unchanged" || a == "kept"),
+    msg=out.stringify(),
+  )
+}
+
+///|
+async test "a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = "\{dir}/project.yml"
+  let mine = @fs.read_text(yaml) + "# my own setting\n"
+  @fs.write_text(yaml, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "app_version", "1.1.0")
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(out, "status")), (20, "conflict"))
+  assert_eq(field(out, "conflicts"), ["project.yml"])
+  assert_eq(@fs.read_text(yaml), mine)
+  assert_true(
+    @fs.read_text("\{yaml}.tide-new").contains("MARKETING_VERSION: \"1.1.0\""),
+  )
+  let (code, out) = tide(exe, ["inspect", dir])
+  assert_eq((code, field(out, "status")), (0, "conflict"))
+  // The owner merges the new version into their file.
+  @fs.write_text(
+    yaml,
+    mine.replace_all(old="1.0.0", new="1.1.0"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir, "--resolved", "project.yml"])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  assert_eq(actions(out).get("project.yml"), Some("kept"))
+  assert_false(@fs.exists("\{yaml}.tide-new"))
+  let (code, _) = tide(exe, ["upgrade", dir, "--resolved", "no/such.swift"])
+  assert_eq(code, 2)
+}
+
+///|
+async test "rollback puts back the last upgrade: replaced files, created ones and the ledger" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
+  @fs.remove("\{dir}/.gitignore")
+  redeclare(dir, "build", 7)
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_true(@fs.read_text("\{dir}/project.yml").contains("\"7\""))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "restored"), ["project.yml"])
+  assert_eq(@fs.read_text("\{dir}/project.yml"), yaml)
+  assert_eq(@fs.read_text("\{dir}/.tide/ledger.json"), ledger)
+  assert_false(@fs.exists("\{dir}/.gitignore"))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq((code, code_of(out)), (16, "no_rollback"))
+}
+
+///|
+async test "an upgrade that cannot write puts back everything it wrote" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  let ledger_path = "\{dir}/.tide/ledger.json"
+  let ledger = @fs.read_text(ledger_path)
+  redeclare(dir, "build", 3)
+  @fs.chmod(ledger_path, 0x124)
+  let (code, out) = tide(exe, ["upgrade", dir])
+  @fs.chmod(ledger_path, 0x1a4)
+  assert_eq((code, code_of(out)), (15, "write_failed"))
+  assert_eq(@fs.read_text("\{dir}/project.yml"), yaml)
+  assert_eq(@fs.read_text(ledger_path), ledger)
+}
+
+///|
+async test "a project a newer tide-xcode wrote is refused" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let path = "\{dir}/.tide/ledger.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) else { fail("ledger") }
+  o["skeleton"] = Json::number((@project.skeleton + 1).to_double())
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, code_of(out)), (14, "newer_skeleton"))
+}
+
+///|
+async test "a changed design system rewrites DesignTokens.swift; one with an error is refused" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let system = "\{dir}/design/design-system.json"
+  let tokens = "\{dir}/Sources/TodoApp/DesignTokens.swift"
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="\"xs\": 4", new="\"xs\": 6"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_eq(
+    actions(out).get("Sources/TodoApp/DesignTokens.swift"),
+    Some("update"),
+  )
+  assert_eq(actions(out).get("design/design-system.json"), Some("kept"))
+  assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="#1C1C1E", new="#FFFFFF"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, code_of(out)), (9, "design_system"))
+}
+
+///|
+async test "check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log" {
+  let exe = binary()
+  let dir = "\{scratch()}/Mac"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
+    "macos",
+  ])
+  assert_eq(code, 0, msg=out.stringify())
+  let (code, out) = tide(exe, ["check", dir])
+  assert_eq((code, field(out, "status")), (0, "pass"), msg=out.stringify())
+  guard field(out, "steps") is Array(steps) else { fail("no steps") }
+  assert_eq(steps.length(), 3, msg=out.stringify())
+  for s in steps {
+    guard field(s, "seconds") is Number(seconds, ..) &&
+      field(s, "log") is String(log) else {
+      fail("no seconds or log: \{s.stringify()}")
+    }
+    assert_true(seconds >= 0.0 && @fs.exists(log))
+  }
+  // The app carries the icon and accent color the design system gave it.
+  let app = "\{dir}/.build/tide/DerivedData/Build/Products/Debug/Mac.app/Contents"
+  assert_true(@fs.exists("\{app}/Resources/AppIcon.icns"))
+  assert_true(@fs.read_text("\{app}/Info.plist").contains("AccentColor"))
+  let model = "\{dir}/Sources/MacApp/Model.swift"
+  @fs.write_text(
+    model,
+    @fs.read_text(model) + "\nlet broken: Int = \"not a number\"\n",
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["check", dir])
+  assert_eq((code, code_of(out)), (17, "build_failed"))
+  guard field(out, "error") is String(error) else { fail("no error") }
+  assert_true(error.contains("swift test"), msg=error)
+  assert_true(error.contains("Model.swift"), msg=error)
+  assert_true(error.contains(".build/tide/logs/1-swift.log"), msg=error)
+}
+
+///|
+async test "version raises the build and app version and upgrades; a conflict in an edited file blocks, and a rollback undoes it whole" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let manifest = @fs.read_text("\{dir}/tide-xcode.json")
+  let (code, out) = tide(exe, ["version", dir, "--bump", "minor", "--dry-run"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq((field(out, "app_version"), field(out, "build")), ("1.1.0", 2))
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), manifest)
+  let (code, out) = tide(exe, ["version", dir, "--bump", "minor"])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  assert_eq(actions(out).get("project.yml"), Some("update"))
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  assert_true(yaml.contains("MARKETING_VERSION: \"1.1.0\""))
+  assert_true(yaml.contains("CURRENT_PROJECT_VERSION: \"2\""))
+  assert_true(
+    @fs.read_text("\{dir}/tide-xcode.json").contains(
+      "\"app_version\": \"1.1.0\"",
+    ),
+  )
+  // The owner edits project.yml; the next version conflicts with it.
+  let mine = yaml + "# my own setting\n"
+  @fs.write_text("\{dir}/project.yml", mine, create_mode=CreateOrTruncate)
+  let bumped = @fs.read_text("\{dir}/tide-xcode.json")
+  let (code, out) = tide(exe, ["version", dir, "--to", "2.0"])
+  assert_eq((code, field(out, "status")), (20, "conflict"), msg=out.stringify())
+  assert_eq(field(out, "conflicts"), ["project.yml"])
+  assert_eq(@fs.read_text("\{dir}/project.yml"), mine)
+  assert_true(
+    @fs.read_text("\{dir}/project.yml.tide-new").contains(
+      "MARKETING_VERSION: \"2.0\"",
+    ),
+  )
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "restored"), ["tide-xcode.json"])
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), bumped)
+  assert_eq(@fs.read_text("\{dir}/project.yml"), mine)
+  assert_false(@fs.exists("\{dir}/project.yml.tide-new"))
+  let (code, out) = tide(exe, ["version", dir, "--to", "1.0.9"])
+  assert_eq((code, code_of(out)), (11, "bad_project"))
+  assert_eq(@fs.read_text("\{dir}/tide-xcode.json"), bumped)
+}
+
+///|
+/// The project at `dir` made ready to deliver: its team, and its listing's
+/// URLs and descriptions written.
+async fn fill_in(dir : String) -> Unit {
+  redeclare(dir, "team", "ABCDE12345")
+  let path = "\{dir}/store/listing.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("editions") is Some(Object(editions)) else {
+    fail("no listing")
+  }
+  o["privacy_url"] = "https://example.com/privacy"
+  o["support_url"] = "https://example.com/support"
+  for _, locales in editions {
+    guard locales is Object(locales) else { fail("no locales") }
+    for _, text in locales {
+      guard text is Object(text) else { fail("no text") }
+      text["description"] = "Keep track of what to do."
+    }
+  }
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq((code, field(out, "status")), (20, "blocked"), msg=out.stringify())
+  guard field(out, "signing") is Array(signing) else { fail("no signing") }
+  assert_eq(signing.length(), 2)
+  assert_eq(field(signing[0], "bundle_id"), "com.example.todo")
+  let blocking = (out : Json) => {
+    guard field(out, "gaps") is Array(gaps) else { return [] }
+    gaps
+    .filter(g => field(g, "weight") == "blocking")
+    .map(g => field(g, "key").stringify())
+  }
+  assert_eq(blocking(out), [
+    "\"signing.team\"", "\"listing.privacy_url\"", "\"listing.support_url\"", "\"listing.main.en.description\"",
+    "\"listing.main.zh-Hans.description\"",
+  ])
+  fill_in(dir)
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  // A required-reason API the privacy manifest does not declare blocks.
+  let model = "\{dir}/Sources/TodoApp/Model.swift"
+  @fs.write_text(
+    model,
+    @fs.read_text(model) +
+    "\nlet lastOpened = UserDefaults.standard.double(forKey: \"lastOpened\")\n",
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq(code, 20)
+  assert_eq(blocking(out), [
+    "\"privacy.api.NSPrivacyAccessedAPICategoryUserDefaults\"",
+  ])
+  let privacy = "\{dir}/App/PrivacyInfo.xcprivacy"
+  @fs.write_text(
+    privacy,
+    @fs.read_text(privacy).replace(
+      old="<key>NSPrivacyAccessedAPITypes</key>\n\t<array/>",
+      new="<key>NSPrivacyAccessedAPITypes</key>\n\t<array><dict><key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string><key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array></dict></array>",
+    ),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["release", "readiness", dir])
+  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
+  assert_true(out.stringify().contains("\"device.launch\""))
+  assert_true(out.stringify().contains("\"store.screenshots\""))
+}
+
+///|
+async test "rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's" {
+  let exe = binary()
+  let dir = "\{scratch()}/Mac"
+  let (code, _) = tide(exe, [
+    "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
+    "macos",
+  ])
+  assert_eq(code, 0)
+  fill_in(dir)
+  let (code, out) = tide(exe, ["version", dir, "--to", "1.2.0"])
+  assert_eq(code, 0, msg=out.stringify())
+  let (code, out) = tide(exe, ["release", "rehearse", dir])
+  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
+  assert_eq(field(out, "uploaded"), false)
+  guard field(out, "would_upload") is Array([sent]) else {
+    fail("not one upload: \{out.stringify()}")
+  }
+  assert_eq(field(sent, "sends"), "Mac.pkg")
+  assert_eq(field(sent, "bundle_id"), "com.example.mac")
+  assert_eq((field(sent, "app_version"), field(sent, "build")), ("1.2.0", "2"))
+  guard field(sent, "archive") is String(archive) else { fail("no archive") }
+  assert_true(@fs.exists("\{archive}/Products/Applications/Mac.app"))
+  // An archive that disagrees with the manifest blocks.
+  redeclare(dir, "build", 9)
+  let (code, out) = tide(exe, ["release", "rehearse", dir])
+  assert_eq(code, 20)
+  assert_true(out.stringify().contains("export.Mac-macOS.version"))
+  for verb in ["submit", "publish"] {
+    let (code, out) = tide(exe, ["release", verb, dir], env={
+      "FACTORIUM_WORKER": "test",
+    })
+    assert_eq((code, code_of(out)), (18, "owner_only"))
+    guard field(out, "error") is String(error) else { fail("no error") }
+    assert_true(error.contains("FACTORIUM_WORKER"), msg=error)
+  }
+}
+
+///|
+async test "no request can reach App Store Connect: no package imports a network client" {
+  let found = []
+  let read = Ref(0)
+  let skipped = (path : String) => {
+    path.contains("_build") || path.contains(".build") || path.contains(".git")
+  }
+  @fs.walk(".", exclude=skipped, (path, names) => {
+    for name in names {
+      if name == "moon.pkg" {
+        read.val += 1
+        let text = @fs.read_text("\{path}/\{name}")
+        for
+          client in [
+            "async/http", "async/socket", "async/tls", "async/websocket",
+          ] {
+          if text.contains(client) {
+            found.push("\{path}: \{client}")
+          }
+        }
+      }
+    }
+  })
+  assert_eq(found, [])
+  assert_true(read.val >= 9, msg="read \{read.val} moon.pkg")
+}

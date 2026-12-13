@@ -1,0 +1,59 @@
+///|
+test "every request reads back from its JSON" {
+  let change : @core.Change = {
+    evidence: "e.json",
+    base: Some("b.json"),
+    system: "s.json",
+    revision: "abc",
+  }
+  let requests : Array[@core.Request] = [
+    Doctor,
+    Guidance(
+      platform=Some(MacOS),
+      kind=Some(ReviewRequirement),
+      how=None,
+      group=Some("无障碍"),
+      topic=None,
+      ids=["AD-075"],
+    ),
+    Tokens(verb=Swift, system="s.json"),
+    Review(Ask({ ..change, base: None, })),
+    Review(Run(request="-")),
+    Review(Check(change, record=Some("r.json"), explanations=None)),
+    Check(dir="Todo"),
+    Release(verb=Rehearse, dir="Todo"),
+    Version(dir="Todo", bump=Some(Minor), to=None, dry_run=true),
+    Version(dir="Todo", bump=None, to=Some("2.0"), dry_run=false),
+  ]
+  for request in requests {
+    assert_eq(round_trip(request), request)
+  }
+  assert_eq(
+    ToJson::to_json(requests[4]).stringify(),
+    "{\"command\":\"review\",\"verb\":\"run\",\"request\":\"-\"}",
+  )
+}
+
+///|
+test "a check blocked by an error exits 20, a passing one 0" {
+  let error = @design.Finding::new(
+    "token_contrast",
+    Error,
+    at="contrast.a/b@dark",
+    message="m",
+    fix="f",
+    guidance=["AD-075"],
+  )
+  let warning = @design.Finding::new(
+    "token_weight",
+    Warning,
+    at="typography.body",
+    message="m",
+    fix="f",
+    guidance=["AD-027"],
+  )
+  assert_eq(@core.Answer::tokens([warning, error]).exit_code().get(), 20)
+  assert_eq(@core.Answer::tokens([warning]).exit_code().get(), 0)
+  assert_eq(@core.blocked_exit().get(), 20)
+  assert_eq(@core.Answer::refuse(StaleEvidence, "m", "f").exit_code().get(), 8)
+}

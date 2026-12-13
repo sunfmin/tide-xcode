@@ -1,9 +1,72 @@
 ///|
 /// `{"command": "doctor"}`: the command's name in snake case under
-/// `command`, its fields beside it.
+/// `command`, its fields beside it; a command with verbs, its verb under
+/// `verb`.
 pub impl ToJson for Request with fn to_json(self) {
+  let code = (t : &@help.Table) => Json::string(t.code())
   match self {
     Doctor => { "command": "doctor" }
+    Guidance(platform~, kind~, how~, group~, topic~, ids~) =>
+      {
+        "command": "guidance",
+        "platform": platform.map(p => code(p)).unwrap_or(Json::null()),
+        "kind": kind.map(k => code(k)).unwrap_or(Json::null()),
+        "method": how.map(m => code(m)).unwrap_or(Json::null()),
+        "group": optional_json(group),
+        "topic": optional_json(topic),
+        "ids": ToJson::to_json(ids),
+      }
+    Tokens(verb~, system~) =>
+      {
+        "command": "tokens",
+        "verb": match verb {
+          Check => "check"
+          Swift => "swift"
+        },
+        "system": Json::string(system),
+      }
+    Review(Ask(change)) => change_json("request", change)
+    Review(Run(request~)) =>
+      { "command": "review", "verb": "run", "request": Json::string(request) }
+    Review(Check(change, record~, explanations~)) => {
+      guard change_json("check", change) is Object(o) else { Json::null() }
+      o["record"] = optional_json(record)
+      o["explanations"] = optional_json(explanations)
+      Json::object(o)
+    }
+    New(dir~, options~) =>
+      {
+        "command": "new",
+        "dir": Json::string(dir),
+        "name": Json::string(options.name),
+        "bundle_id": Json::string(options.bundle_id),
+        "summary": Json::string(options.summary),
+        "platforms": ToJson::to_json(options.platforms),
+        "locales": ToJson::to_json(options.locales),
+        "editions": ToJson::to_json(options.editions),
+      }
+    Inspect(dir~) => { "command": "inspect", "dir": Json::string(dir) }
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
+      {
+        "command": "upgrade",
+        "verb": "apply",
+        "dir": Json::string(dir),
+        "dry_run": Json::boolean(dry_run),
+        "resolved": ToJson::to_json(resolved),
+      }
+    Upgrade(dir~, verb=Rollback) =>
+      { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
+    Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Release(verb~, dir~) =>
+      { "command": "release", "verb": code(verb), "dir": Json::string(dir) }
+    Version(dir~, bump~, to~, dry_run~) =>
+      {
+        "command": "version",
+        "dir": Json::string(dir),
+        "bump": bump.map(b => code(b)).unwrap_or(Json::null()),
+        "to": optional_json(to),
+        "dry_run": Json::boolean(dry_run),
+      }
     Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
       {
         "command": "webdriver",
@@ -17,13 +80,154 @@ pub impl ToJson for Request with fn to_json(self) {
 }
 
 ///|
+/// The string field `key` of a request's JSON.
+fn field(
+  object : Map[String, Json],
+  key : String,
+  path : @json.JsonPath,
+) -> String raise @json.JsonDecodeError {
+  guard object.get(key) is Some(String(s)) else {
+    raise path.error("a request names its `\{key}`")
+  }
+  s
+}
+
+///|
+/// A review verb's JSON with the change's files.
+fn change_json(verb : String, change : Change) -> Json {
+  {
+    "command": "review",
+    "verb": Json::string(verb),
+    "evidence": Json::string(change.evidence),
+    "base": optional_json(change.base),
+    "system": Json::string(change.system),
+    "revision": Json::string(change.revision),
+  }
+}
+
+///|
+/// The entry of `all` whose code is the string `json`, or `None` for
+/// `null` or no field.
+fn[T : @help.Table] coded(
+  all : Array[T],
+  json : Json?,
+  path : @json.JsonPath,
+) -> T? raise @json.JsonDecodeError {
+  match json {
+    None | Some(Null) => None
+    Some(String(code)) =>
+      match @design.by_code(all, code) {
+        None => raise path.error("no code `\{code}`")
+        found => found
+      }
+    Some(_) => raise path.error("a code is a string")
+  }
+}
+
+///|
+/// The change a review verb's JSON names.
+fn change_from(
+  object : Map[String, Json],
+  path : @json.JsonPath,
+) -> Change raise @json.JsonDecodeError {
+  guard object.get("evidence") is Some(String(evidence)) &&
+    object.get("system") is Some(String(system)) &&
+    object.get("revision") is Some(String(revision)) else {
+    raise path.error("a review names its `evidence`, `system` and `revision`")
+  }
+  { evidence, base: optional_from(object.get("base"), path), system, revision, }
+}
+
+///|
 pub impl @json.FromJson for Request with fn from_json(json, path) {
   guard json is Object(object) && object.get("command") is Some(String(command)) else {
     raise path.error("a request is an object naming its `command`")
   }
-  match command {
-    "doctor" => Doctor
-    "webdriver" => {
+  let verb = match object.get("verb") {
+    Some(String(verb)) => verb
+    _ => ""
+  }
+  match (command, verb) {
+    ("doctor", _) => Doctor
+    ("guidance", _) =>
+      Guidance(
+        platform=coded(@design.Platform::all(), object.get("platform"), path),
+        kind=coded(@design.Kind::all(), object.get("kind"), path),
+        how=coded(@design.Method::all(), object.get("method"), path),
+        group=optional_from(object.get("group"), path),
+        topic=optional_from(object.get("topic"), path),
+        ids=match object.get("ids") {
+          Some(ids) => @json.from_json(ids, path~)
+          None => []
+        },
+      )
+    ("tokens", "check" | "swift") => {
+      guard object.get("system") is Some(String(system)) else {
+        raise path.error("`tokens` names its `system`")
+      }
+      Tokens(verb=if verb == "check" { Check } else { Swift }, system~)
+    }
+    ("review", "request") => Review(Ask(change_from(object, path)))
+    ("review", "run") => {
+      guard object.get("request") is Some(String(request)) else {
+        raise path.error("`review run` names its `request`")
+      }
+      Review(Run(request~))
+    }
+    ("review", "check") =>
+      Review(
+        Check(
+          change_from(object, path),
+          record=optional_from(object.get("record"), path),
+          explanations=optional_from(object.get("explanations"), path),
+        ),
+      )
+    ("new", _) =>
+      New(dir=field(object, "dir", path), options={
+        name: field(object, "name", path),
+        bundle_id: field(object, "bundle_id", path),
+        summary: field(object, "summary", path),
+        platforms: @json.from_json(
+          object.get("platforms").unwrap_or(Json::array([])),
+          path~,
+        ),
+        locales: @json.from_json(
+          object.get("locales").unwrap_or(Json::array([])),
+          path~,
+        ),
+        editions: @json.from_json(
+          object.get("editions").unwrap_or(Json::array([])),
+          path~,
+        ),
+      })
+    ("inspect", _) => Inspect(dir=field(object, "dir", path))
+    ("upgrade", "apply") =>
+      Upgrade(
+        dir=field(object, "dir", path),
+        verb=Apply(
+          dry_run=object.get("dry_run") is Some(True),
+          resolved=@json.from_json(
+            object.get("resolved").unwrap_or(Json::array([])),
+            path~,
+          ),
+        ),
+      )
+    ("upgrade", "rollback") =>
+      Upgrade(dir=field(object, "dir", path), verb=Rollback)
+    ("check", _) => Check(dir=field(object, "dir", path))
+    ("release", _) =>
+      match coded(ReleaseVerb::all(), object.get("verb"), path) {
+        Some(verb) => Release(verb~, dir=field(object, "dir", path))
+        None => raise path.error("`release` names its `verb`")
+      }
+    ("version", _) =>
+      Version(
+        dir=field(object, "dir", path),
+        bump=coded(@project.Bump::all(), object.get("bump"), path),
+        to=optional_from(object.get("to"), path),
+        dry_run=object.get("dry_run") is Some(True),
+      )
+    ("webdriver", _) => {
       guard object.get("port") is Some(Number(port, ..)) &&
         object.get("tide_host") is Some(String(tide_host)) &&
         object.get("idle") is Some(Number(idle, ..)) else {
@@ -37,7 +241,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         idle=idle.to_int(),
       )
     }
-    _ => raise path.error("no command `\{command}`")
+    _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
 
@@ -98,18 +302,111 @@ pub impl ToJson for Answer with fn to_json(self) {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
+    Guidance(entries~, total~) =>
+      {
+        "count": Json::number(entries.length().to_double()),
+        "total": Json::number(total.to_double()),
+        "entries": ToJson::to_json(entries),
+      }
+    Tokens(findings~, blocked~) =>
+      {
+        "design_system": Json::string(if blocked { "blocked" } else { "pass" }),
+        "findings": ToJson::to_json(findings),
+      }
+    Swift(swift~) => { "swift": Json::string(swift) }
+    Asked(request) => ToJson::to_json(request)
+    Recorded(record) => ToJson::to_json(record)
+    Checked(outcome, ..) => ToJson::to_json(outcome)
+    Upgraded(dry_run~, steps~, checks~, app_version~, build~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "conflict" } else { "current" }),
+        "dry_run": Json::boolean(dry_run),
+        "skeleton": Json::number(@project.skeleton.to_double()),
+        "app_version": Json::string(app_version),
+        "build": Json::number(build.to_double()),
+        "files": ToJson::to_json(steps),
+        "conflicts": ToJson::to_json(conflicts(steps)),
+        "checks": ToJson::to_json(checks),
+      }
+    Inspected(manifest~, skeleton~, steps~, checks~) =>
+      {
+        "project": ToJson::to_json(manifest),
+        "skeleton": {
+          "project": optional_json(skeleton),
+          "tool": Json::number(@project.skeleton.to_double()),
+        },
+        "status": Json::string(project_status(steps)),
+        "files": ToJson::to_json(steps),
+        "conflicts": ToJson::to_json(conflicts(steps)),
+        "core_flows": Json::array(
+          Array::from_fixed_array(manifest.core_flows).map(f => {
+            guard ToJson::to_json(f) is Object(o) else { Json::null() }
+            o["integration"] = "closed"
+            o["why"] = Json::string(integration_closed)
+            Json::object(o)
+          }),
+        ),
+        "checks": ToJson::to_json(checks),
+      }
+    RolledBack(restored~, removed~, kept~) =>
+      {
+        "restored": ToJson::to_json(restored),
+        "removed": ToJson::to_json(removed),
+        "kept": ToJson::to_json(kept),
+      }
+    Built(steps~) => { "status": "pass", "steps": ToJson::to_json(steps) }
+    Ready(signing~, gaps~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "blocked" } else { "ready" }),
+        "signing": ToJson::to_json(signing),
+        "gaps": ToJson::to_json(gaps),
+      }
+    Rehearsed(gaps~, archives~, locales~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "blocked" } else { "ready" }),
+        "uploaded": false,
+        "would_upload": ToJson::to_json(archives),
+        "listing_locales": ToJson::to_json(locales),
+        "gaps": ToJson::to_json(gaps),
+      }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
 }
 
 ///|
-/// Reads the first variant whose fields fit.
+/// Why a core flow's integration is closed: this build reads no approval.
+pub let integration_closed : String = "no verified owner approval of its screens and behavior (docs/adr/0005-approval.md): it stays on fixtures"
+
+///|
+/// Where a project stands: `conflict` when a file is, `behind` when an
+/// upgrade would write something, else `current`.
+fn project_status(steps : FixedArray[@project.Step]) -> String {
+  if !conflicts(steps).is_empty() {
+    "conflict"
+  } else if steps.iter().any(s => s.action is (Create | Update | Retire)) {
+    "behind"
+  } else {
+    "current"
+  }
+}
+
+///|
+/// Reads the first variant whose fields fit. `guidance`, `tokens` and
+/// `review request` and `check` answers are read by no command, and are
+/// refused here; a review record reads back whole.
 pub impl @json.FromJson for Answer with fn from_json(json, path) {
   guard json is Object(object) else {
     raise path.error("an answer is an object")
   }
-  if object.get("findings") is Some(findings) {
+  if object.get("kind") is Some(String(kind)) && kind == @review.record_kind {
+    Recorded(
+      @review.Record::read(json) catch {
+        e => raise path.error(e.message())
+      },
+    )
+  } else if object.get("findings") is Some(findings) &&
+    object.get("design_system") is None {
     Doctor(findings=@json.from_json(findings, path~))
   } else if object.get("stopped") is Some(String(url)) &&
     object.get("requests") is Some(Number(requests, ..)) {
@@ -118,7 +415,7 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))
   } else {
-    raise path.error("no answer has these fields")
+    raise path.error("no answer read back has these fields")
   }
 }
 

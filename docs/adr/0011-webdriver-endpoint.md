@@ -1,4 +1,4 @@
-# 0008 · The WebDriver endpoint serves isolated sessions on loopback
+# 0011 · The WebDriver endpoint serves isolated sessions on loopback
 
 Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint: “Serve isolated SwiftUI sessions through the direct Moonlight WebDriver endpoint”, following “TIDE's serve/session boundaries: bind to loopback, with an explicit session capability and lifetime”, so that “the owner can iterate locally on the native host before remote transport ships”.
 

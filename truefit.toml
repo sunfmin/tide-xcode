@@ -26,8 +26,30 @@ tests = "runtime/test-names.sh"
 name = "fresh-design-review"
 says = "Run an independent fresh AI review for every UI change."
 source = "docs/adr/0003-design.md:15"
-kept = "The initial tool accepts no UI edits. Bind a changed-screen test when the review command lands."
-kept_until = "2027-01-12"
+check = [
+    "test a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried",
+    "test the author cannot assert the review: an edited or stale or partial record blocks",
+    "test an unavailable reviewer is refused and the change stays blocked",
+    "test changed-screen scope: only the variants that changed since the base are reviewed",
+]
+
+[[promise]]
+name = "reviewer-raises-no-error"
+says = "A reviewer's verdict contains only Warnings and Review items."
+source = "docs/adr/0008-review-workflow.md:11"
+check = ["test a reviewer raises no error: such a verdict is refused"]
+
+[[promise]]
+name = "explanation-never-clears-error"
+says = "An explanation can resolve a Warning, but never an Error."
+source = "docs/adr/0008-review-workflow.md:11"
+check = ["test an error blocks and an explanation does not clear it"]
+
+[[promise]]
+name = "reviewer-sees-request-alone"
+says = "`review run` starts the program named by `TIDE_XCODE_REVIEWER` with only the request on stdin."
+source = "docs/adr/0008-review-workflow.md:15"
+check = ["test a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried", "test the author cannot assert the review: an edited or stale or partial record blocks"]
 
 [[promise]]
 name = "pin-before-persist"
@@ -68,45 +90,95 @@ source = "docs/adr/0007-native-host.md:15"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
 
 [[promise]]
+name = "upgrade-keeps-edits"
+says = "An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write."
+source = "docs/adr/0009-generated-project.md:11"
+check = [
+    "test an upgrade after a manifest change rewrites what it owns and keeps every local edit",
+    "test a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner",
+    "test a file in the way that tide-xcode did not write is a conflict, never overwritten",
+    "test new refuses a directory that holds something, and options a project cannot have",
+]
+
+[[promise]]
+name = "failed-upgrade-recovers"
+says = "A failed upgrade puts back everything it wrote."
+source = "docs/adr/0009-generated-project.md:15"
+check = [
+    "test an upgrade that cannot write puts back everything it wrote",
+    "test rollback puts back the last upgrade: replaced files, created ones and the ledger",
+]
+
+[[promise]]
+name = "generated-flows-closed-no-simulator"
+says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
+source = "docs/adr/0009-generated-project.md:19"
+check = ["test new writes a project that inspects current, with its core flow closed, and a rerun writes nothing"]
+
+[[promise]]
+name = "check-no-simulator"
+says = "`check` runs the checks a project's `inspect` answers, in order, through one function that refuses any simulator."
+source = "docs/adr/0010-delivery.md:7"
+check = [
+    "test no check names a simulator, on any platform",
+    "test check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log",
+]
+
+[[promise]]
+name = "owner-only-store-actions"
+says = "`release submit` and `release publish` are refused always."
+source = "docs/adr/0010-delivery.md:11"
+check = [
+    "test rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's",
+    "test no request can reach App Store Connect: no package imports a network client",
+]
+
+[[promise]]
+name = "device-gaps-pending"
+says = "What only a device or the owner's account settles stays a pending gap: launch and layout on iPhone and iPad, the ADR 0002 budget on a device, touch and sensors, a signed install, the App Privacy answers."
+source = "docs/adr/0010-delivery.md:32"
+check = ["test readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending"]
+
+[[promise]]
 name = "endpoint-on-loopback"
 says = "It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the only way in from another machine."
-source = "docs/adr/0008-webdriver-endpoint.md:11"
+source = "docs/adr/0011-webdriver-endpoint.md:11"
 check = ["test webdriver listens on loopback alone, and its host neither listens nor takes global input"]
 
 [[promise]]
 name = "session-id-is-the-capability"
 says = "A session's id is 128 random bits, and holding it is the only way to drive that session, read its frames or open its socket."
-source = "docs/adr/0008-webdriver-endpoint.md:11"
+source = "docs/adr/0011-webdriver-endpoint.md:11"
 check = ["test webdriver keeps the owner session and an agent session apart"]
 
 [[promise]]
 name = "session-lifetime"
 says = "A session unused for its lifetime ends, as Delete Session ends it."
-source = "docs/adr/0008-webdriver-endpoint.md:11"
+source = "docs/adr/0011-webdriver-endpoint.md:11"
 check = ["test webdriver ends a session left unused for its lifetime, webdriver reconnects a socket, and tears a session and then the endpoint down"]
 
 [[promise]]
 name = "owner-apart-from-agents"
 says = "The owner's session and an agent's are two sessions, and one's input, focus and events never reach the other."
-source = "docs/adr/0008-webdriver-endpoint.md:11"
+source = "docs/adr/0011-webdriver-endpoint.md:11"
 check = ["test webdriver keeps the owner session and an agent session apart, webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
 [[promise]]
 name = "input-through-own-views"
 says = "Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor."
-source = "docs/adr/0008-webdriver-endpoint.md:15"
+source = "docs/adr/0011-webdriver-endpoint.md:15"
 check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged"]
 
 [[promise]]
 name = "no-global-input-event"
 says = "No global event is posted."
-source = "docs/adr/0008-webdriver-endpoint.md:15"
+source = "docs/adr/0011-webdriver-endpoint.md:15"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, webdriver listens on loopback alone, and its host neither listens nor takes global input"]
 
 [[promise]]
 name = "identity-survives-reorder-and-translation"
 says = "An element handle names its control by semantic ID and by which of that ID's controls it is, never by position, so a handle survives a reorder within its generation and an action record survives a translation."
-source = "docs/adr/0008-webdriver-endpoint.md:15"
+source = "docs/adr/0011-webdriver-endpoint.md:15"
 check = ["test webdriver keeps an action on its semantic identity through a row reorder and a translation, HostTests/testARowIsPressedByItsIdentityWhereverItIsAndScrolledToFirst"]
 why = "A reorder here is of rows on screen, not of events: each session's commands run alone under its lock, and a handle is resolved against the controls read under that lock by semantic ID and occurrence, so no interleaving makes it name another control."
 why_forever = true
@@ -114,23 +186,23 @@ why_forever = true
 [[promise]]
 name = "secure-text-stays"
 says = "Secure text never leaves the provider: an action typed into a secure field is recorded redacted."
-source = "docs/adr/0008-webdriver-endpoint.md:15"
+source = "docs/adr/0011-webdriver-endpoint.md:15"
 check = ["test webdriver leaks no secret typed into a secure field or held in its environment"]
 
 [[promise]]
 name = "frame-durable-on-capture"
 says = "A frame becomes durable only when a client captures it."
-source = "docs/adr/0008-webdriver-endpoint.md:19"
+source = "docs/adr/0011-webdriver-endpoint.md:19"
 check = ["test webdriver writes no live image anywhere, HostTests/testAShotIsAnsweredInMemoryWithItsSessionAndWrittenNowhere"]
 
 [[promise]]
 name = "pinned-frame-is-consistent"
 says = "A pin answers one frame's PNG with the state it was drawn at, under the session's lock, so no other frame comes between them."
-source = "docs/adr/0008-webdriver-endpoint.md:19"
+source = "docs/adr/0011-webdriver-endpoint.md:19"
 check = ["test webdriver pins a frame with the state it was drawn at while another client makes frames"]
 
 [[promise]]
 name = "binding-held-to-the-pin"
 says = "A test holds that copy to the profile the pin installs."
-source = "docs/adr/0008-webdriver-endpoint.md:23"
+source = "docs/adr/0011-webdriver-endpoint.md:23"
 check = ["test the vendored Moonlight binding says what the pinned profile says, webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]

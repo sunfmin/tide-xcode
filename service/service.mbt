@@ -1,4 +1,10 @@
 ///|
+/// A command ended early with its answer: a refusal.
+priv suberror Stop {
+  Stop(@core.Answer)
+}
+
+///|
 /// Answers every command: the one function the binary carries a `Request` to.
 /// A stream command's lines before its answer go to `emit`; `provider` is
 /// the name and version the binary answers clients with.
@@ -7,12 +13,260 @@ pub async fn handle(
   emit~ : async (Json) -> Unit = _ => (),
   provider~ : String = @core.binary,
 ) -> @core.Answer {
+  answer(request, emit, provider) catch {
+    Stop(answer) => answer
+    e =>
+      @core.Answer::refuse(Unreadable, e.to_string(), "check the paths given")
+  }
+}
+
+///|
+async fn answer(
+  request : @core.Request,
+  emit : async (Json) -> Unit,
+  provider : String,
+) -> @core.Answer {
   match request {
-    Doctor => Doctor(findings=[])
     Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
       webdriver(
         { port, tide_host, package_dir, product, idle, provider, },
         emit,
       )
+    Doctor =>
+      Doctor(
+        findings=FixedArray::from_array(
+          @design.problems().map(p => {
+            let line = ToJson::to_json(p).stringify()
+            {
+              finding: "the built-in design catalog does not read: \{line}",
+              fix: "correct design/apple.jsonl and build again",
+            }
+          }),
+        ),
+      )
+    Guidance(platform~, kind~, how~, group~, topic~, ids~) => {
+      let catalog = @design.catalog()
+      let entries = @design.select(
+        catalog,
+        platform?,
+        kind?,
+        how?,
+        group?,
+        topic?,
+        ids=Array::from_fixed_array(ids),
+      )
+      Guidance(entries=FixedArray::from_array(entries), total=catalog.length())
+    }
+    Tokens(verb~, system~) => {
+      let system = design_system(system)
+      let findings = system.check()
+      match verb {
+        Check => @core.Answer::tokens(findings)
+        Swift => {
+          let errors = findings.filter(f => f.severity() == Error)
+          if !errors.is_empty() {
+            raise Stop(@core.Answer::design_system(errors))
+          }
+          Swift(swift=system.swift())
+        }
+      }
+    }
+    New(dir~, options~) => create(dir, options)
+    Inspect(dir~) => inspect(dir)
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
+      apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved))
+    Upgrade(dir~, verb=Rollback) => rollback(dir)
+    Check(dir~) => check(dir)
+    Release(verb=Readiness, dir~) => {
+      let (_, signing, gaps) = ready(dir)
+      @core.Answer::ready(signing, gaps)
+    }
+    Release(verb=Rehearse, dir~) => rehearse(dir)
+    Release(verb=Submit, ..) => owner_only("submit")
+    Release(verb=Publish, ..) => owner_only("publish")
+    Version(dir~, bump~, to~, dry_run~) => version(dir, bump~, to~, dry_run~)
+    Review(Ask(change)) => Asked(review_request(change).0)
+    Review(Run(request~)) => Recorded(run_reviewer(request))
+    Review(Check(change, record~, explanations~)) => {
+      let (request, system, base) = review_request(change)
+      let record = match record {
+        Some(path) =>
+          Some(read(path, "the review record", @review.Record::read))
+        None => None
+      }
+      let explanations = match explanations {
+        Some(path) => read(path, "the explanations", @review.explanations)
+        None => []
+      }
+      let base_findings = match base {
+        Some(base) =>
+          @review.run(base.captures(), [], system).map(f => f.finding())
+        None => []
+      }
+      @core.Answer::checked(
+        @review.check(
+          request,
+          record,
+          explanations,
+          base_findings,
+          @design.catalog(),
+        ),
+      )
+    }
   }
+}
+
+///|
+/// The text of the file at `path`, `-` for stdin.
+async fn text(path : String) -> String {
+  let bytes = if path == "-" {
+    @stdio.stdin.read_all()
+  } else {
+    @fs.read_binary(path) catch {
+      e =>
+        raise Stop(
+          @core.Answer::refuse(
+            Unreadable,
+            "cannot read `\{path}`: \{e}",
+            "check the path, or pass `-` to read stdin",
+          ),
+        )
+    }
+  }
+  @utf8.decode(bytes) catch {
+    _ =>
+      raise Stop(
+        @core.Answer::refuse(
+          BadInput,
+          "`\{path}` is not UTF-8",
+          "pass the JSON file the command names",
+        ),
+      )
+  }
+}
+
+///|
+/// The file at `path`, `what`, read as JSON by `reader`: refused as the
+/// reader refuses.
+async fn[T] read(
+  path : String,
+  what : String,
+  reader : (Json) -> T raise @input.InputError,
+) -> T {
+  let text = text(path)
+  reader(@input.parse(text, what)) catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+}
+
+///|
+/// The design system at `path`.
+async fn design_system(path : String) -> @tokens.DesignSystem {
+  read(path, "the design system", @tokens.read)
+}
+
+///|
+/// The review request of `change`, with the design system and the base
+/// evidence it was made from. Refused when the design system has errors or
+/// the evidence is of another revision.
+async fn review_request(
+  change : @core.Change,
+) -> (@review.Request, @tokens.DesignSystem, @review.Evidence?) {
+  let system = design_system(change.system)
+  let errors = system.check().filter(f => f.severity() == Error)
+  if !errors.is_empty() {
+    raise Stop(@core.Answer::design_system(errors))
+  }
+  let evidence = read(change.evidence, "the evidence", json => {
+    @review.Evidence::read(json, "the evidence")
+  })
+  if evidence.revision() != change.revision {
+    raise Stop(
+      @core.Answer::refuse(
+        StaleEvidence,
+        "the evidence was captured at revision `\{evidence.revision()}`, not `\{change.revision}`",
+        "capture the screens again at `\{change.revision}`, then run the command again",
+      ),
+    )
+  }
+  let base = match change.base {
+    Some(path) =>
+      Some(
+        read(path, "the base evidence", json => {
+          @review.Evidence::read(json, "the base evidence")
+        }),
+      )
+    None => None
+  }
+  (@review.request(evidence, base, system, @design.catalog()), system, base)
+}
+
+///|
+/// The refusal of a review no reviewer gave.
+fn unavailable(why : String) -> Stop {
+  Stop(
+    @core.Answer::refuse(
+      ReviewerUnavailable,
+      why,
+      "set \{@core.reviewer_variable} to a program that reads a review request on stdin and answers its verdict on stdout, started fresh for each request; until one answers, the change stays blocked",
+    ),
+  )
+}
+
+///|
+/// Starts the reviewer on the request at `path`, given nothing but the
+/// request on stdin, and answers the record of its verdict.
+async fn run_reviewer(path : String) -> @review.Record {
+  let request_text = text(path)
+  let (digest, revision) = @review.Request::read(
+    @input.parse(request_text, "the review request"),
+  ) catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
+    reviewer != "" else {
+    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
+  }
+  let dir = @fs.tmpdir(prefix="tide-xcode-review")
+  let input = "\{dir}/request.json"
+  defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
+  @fs.write_text(input, request_text)
+  let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
+    @process.run(
+      reviewer,
+      [],
+      stdin=FromFile(input),
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+  }) catch {
+    e => raise unavailable("the reviewer `\{reviewer}` did not start: \{e}")
+  }
+  guard ran is Some(ran) else {
+    raise unavailable(
+      "the reviewer `\{reviewer}` answered nothing within \{@core.reviewer_limit} s",
+    )
+  }
+  if ran.exit_code != 0 {
+    let err = ran.stderr_text() catch { _ => "" }
+    raise unavailable(
+      "the reviewer `\{reviewer}` exited \{ran.exit_code}: \{err.trim()}",
+    )
+  }
+  let out = ran.stdout_text() catch {
+    _ => raise unavailable("the reviewer `\{reviewer}` answered no UTF-8")
+  }
+  let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+    e =>
+      raise unavailable(
+        "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
+      )
+  }
+  if verdict.request() != digest {
+    raise unavailable(
+      "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
+    )
+  }
+  @review.Record::new(digest, revision, reviewer, verdict)
 }

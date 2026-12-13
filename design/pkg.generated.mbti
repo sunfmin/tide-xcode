@@ -1,0 +1,119 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/design"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/help",
+}
+
+// Values
+pub fn[T : @help.Table] by_code(Array[T], String) -> T?
+
+pub fn catalog() -> Array[Entry]
+
+pub fn find(Array[Entry], String) -> Entry?
+
+pub fn pages(Array[Entry]) -> Int32
+
+pub fn problems() -> Array[Problem]
+
+pub fn read(String) -> (Array[Entry], Array[Problem])
+
+pub fn select(Array[Entry], platform? : Platform, kind? : Kind, how? : Method, group? : String, topic? : String, ids? : Array[String]) -> Array[Entry]
+
+pub let source_prefix : String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Entry {
+  id : String
+  group : String
+  topic : String
+  ios : Bool
+  ipados : Bool
+  macos : Bool
+  since : String?
+  kind : Kind
+  how : Method
+  guidance : String
+  evidence : String
+  url : String
+  section : String
+}
+pub fn Entry::applies(Self, Platform) -> Bool
+pub fn Entry::how(Self) -> Method
+pub fn Entry::id(Self) -> String
+pub fn Entry::kind(Self) -> Kind
+pub fn Entry::platforms(Self) -> Array[String]
+pub impl @json.ToJson for Entry
+
+#derive(Eq, @debug.Debug)
+pub struct Finding {
+  rule : String
+  severity : Severity
+  key : String
+  at : String
+  message : String
+  fix : String
+  guidance : FixedArray[String]
+}
+pub fn Finding::fix(Self) -> String
+pub fn Finding::key(Self) -> String
+pub fn Finding::message(Self) -> String
+pub fn Finding::new(String, Severity, at~ : String, message~ : String, fix~ : String, guidance~ : FixedArray[String]) -> Self
+pub fn Finding::rule(Self) -> String
+pub fn Finding::severity(Self) -> Severity
+pub impl @json.ToJson for Finding
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Kind {
+  Recommendation
+  ReviewRequirement
+  TechnicalRestriction
+}
+pub fn Kind::all() -> Array[Self]
+pub impl @help.Table for Kind
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Method {
+  Manual
+  Assisted
+  Automated
+}
+pub fn Method::all() -> Array[Self]
+pub impl @help.Table for Method
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Platform {
+  IOS
+  IPadOS
+  MacOS
+}
+pub fn Platform::all() -> Array[Self]
+pub fn Platform::name(Self) -> String
+pub fn Platform::parse(String) -> Self?
+pub impl @help.Table for Platform
+
+#derive(Eq, @debug.Debug)
+pub struct Problem {
+  line : Int32
+  message : String
+}
+pub impl @json.ToJson for Problem
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+  Review
+}
+pub fn Severity::all() -> Array[Self]
+pub impl @json.ToJson for Severity
+pub impl @help.Table for Severity
+
+// Type aliases
+
+// Traits

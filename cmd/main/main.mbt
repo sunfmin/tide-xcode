@@ -3,16 +3,281 @@
 let by_the_agent : String = "Run by the agent"
 
 ///|
+/// Who runs a command: the agent, for every UI change, before it lands.
+let for_each_change : String = "Run for every UI change"
+
+///|
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
+  New
+  Inspect
+  Upgrade
+  Version
+  Check
+  Release
+  Guidance
+  Tokens
+  Review
   Webdriver
   Help
 }
 
 ///|
+/// The help's own topic on design guidance and review.
+let design_topic : @help.Topic = @help.Topic::new(
+  "design",
+  (
+    #|Apple's design guidance, offline, and the independent review every UI change passes before it lands.
+    #|
+    #|## The catalog
+    #|
+    #|`tide-xcode` carries a catalog of {const:entries} entries paraphrasing Apple's Human Interface Guidelines, App Review Guidelines and developer documentation, from {const:pages} pages. Each entry has a stable id (`AD-` and three or more digits, never reused for another meaning), its group and topic, the platforms it applies to, the first release when its source names one (`since`, else `null`: recheck the source for each release), its kind, its method, the guidance, how to gather its `evidence`, and its `source`: the page under `https://developer.apple.com/` and its section. Run `tide-xcode guidance` to read entries, filtered.
+    #|
+    #|Its kinds keep three things apart:
+    #|
+    #|{table:kind}
+    #|
+    #|Its method says how evidence is gathered. It sets no severity: a rule does.
+    #|
+    #|{table:method}
+    #|
+    #|The platforms, as `--platform` takes them:
+    #|
+    #|{table:platform}
+    #|
+    #|## The design system
+    #|
+    #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `tokens swift` writes the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:
+    #|
+    #|- `platforms`: those it is built for, of `iOS`, `iPadOS`, `macOS`.
+    #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`).
+    #|- `colors`: `{"<name>": {"light": "#RRGGBB", "dark": "#RRGGBB"}}`. A name is lowercase-led parts of letters and digits joined by `.`; `text.primary` is `DesignTokens.Colors.textPrimary`.
+    #|- `contrast`: the text and background pairs the views use, `[{"foreground": "<color>", "background": "<color>", "text": "<type>"}]`, each judged in both appearances.
+    #|- `typography`: `{"<name>": {"style": "body", "weight": "regular"}}`, a Dynamic Type text style, or `{"family": "<font>", "size": 13, "relative_to": "caption"}`, a custom font that scales with one.
+    #|- `spacing`: `{"<name>": <points>}`. `controls`: `{"minimum_target": <points>}`. `motion`: `{"<name>": {"duration_ms": <ms>}}`.
+    #|
+    #|{table:token_rule}
+    #|
+    #|## Evidence
+    #|
+    #|The host captures each screen and state in each variant it reviews, at one source revision, and writes the evidence: `{"kind": "tide-xcode.evidence", "version": 1, "revision": "<commit>", "captures": [{"screen": "SignIn", "state": "empty", "variant": {"platform": "iOS", "size": "390x844", "appearance": "dark", "locale": "zh-Hans", "text_size": "accessibility3"}, "digest": "sha256:…", "image": "<path>", "elements": […]}]}`. A capture's id is `<screen>/<state>@<platform>,<size>,<appearance>,<locale>,<text size>`; a capture whose `digest` changed is a changed variant. Each element is what the host read from the rendered view and its accessibility tree: `{"id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground", "background", "frame": [x, y, width, height], "truncated", "hidden", "enabled"}`, all but `id` and `role` optional; `role` is one of `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker`, `container`; `localized` is `false` only when the locale's strings lack the text.
+    #|
+    #|## Severities
+    #|
+    #|{table:severity}
+    #|
+    #|The rules `tide-xcode` decides from the evidence alone:
+    #|
+    #|{table:review_rule}
+    #|
+    #|## The review of a change
+    #|
+    #|1. `tide-xcode review request --evidence <this revision's> --base <the last reviewed> --system <design system> --revision <commit> > request.json`: the captures added or changed since the base (every one without a base), every rule's findings, the entries a reviewer judges, all sealed by a digest.
+    #|2. `tide-xcode review run --request request.json > review.json`: `tide-xcode` starts the reviewer program `{const:reviewer}` names, fresh, with the request alone on stdin, and records its verdict. Only this command writes a record; the author never does.
+    #|3. `tide-xcode review check … --record review.json --explanations explanations.json`: whether the change passes, exit {const:blocked} when not.
+    #|
+    #|A change passes when no rule finds an error, every warning is corrected (gone from the evidence) or explained, and the review is done. A Review item is carried with the reviewer's evidence for the owner to weigh; no tool judges it. Where the independent review stands:
+    #|
+    #|{table:reviewer}
+    #|
+    #|An explanations file is `{"kind": "tide-xcode.explanations", "version": 1, "explanations": [{"finding": "<key>", "reason": "<why it may stay>", "by": "<who>"}]}`, each naming a warning's `key` as `review check` answers it. An explanation of an error clears nothing and is answered under `unused_explanations`.
+    #|
+    #|## The reviewer
+    #|
+    #|`{const:reviewer}` names a program that reads one review request on stdin and answers one verdict on stdout, as the request's `instructions` give it: an AI agent started fresh for each request, with no context of the author's. A wrapper around an agent's non-interactive mode serves. `tide-xcode` refuses a request edited after `review request` answered it, waits {const:reviewer_limit} s, and refuses with `reviewer_unavailable` when the program is not set, fails, runs past the limit, or answers no verdict on this request; the change then stays blocked.
+    #|
+    #|A record carries a digest of what it holds, so an edit is found; the digest is no signature, and a record forged whole with it recomputed is not told apart from one `review run` wrote.
+  ),
+)
+
+///|
+/// The help's own topic on a generated project.
+let project_topic : @help.Topic = @help.Topic::new(
+  "project",
+  (
+    #|A SwiftUI project for iOS, iPadOS and macOS that `tide-xcode new` writes and `tide-xcode upgrade` keeps current, built and tested on this Mac without a simulator.
+    #|
+    #|## What a project holds
+    #|
+    #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios"}]}`. It is the project's: edit it, then run `upgrade`. `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
+    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes` the native host loads (`swift run --package-path runtime tide-host`), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
+    #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
+    #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
+    #|- `App/Assets.xcassets`, the asset catalog, its `AccentColor` the design system's `accent` in each appearance, and `App/AppIcon.icon`, the app icon for every platform and size (Icon Composer's format): the app's initial on the accent. Both are written from the design system while it declares `accent`; replace the icon's glyph, `App/AppIcon.icon/Assets/glyph.svg`, with the app's own and an upgrade keeps it.
+    #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
+    #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
+    #|
+    #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified, and this build reads no approval, so `inspect` answers each core flow's integration `closed`.
+    #|
+    #|## Delivery
+    #|
+    #|`release` rehearses the delivery to TestFlight and the App Store; it uploads nothing, and submitting and publishing stay the owner's, in App Store Connect. What it reads:
+    #|
+    #|- `team` in the manifest, the owner's 10-character Team ID: absent until the owner writes it. `upgrade` writes it into each target as `DEVELOPMENT_TEAM`; every target signs automatically.
+    #|- `App/PrivacyInfo.xcprivacy`, the privacy manifest, the project's from the moment it is written: no tracking, no data collected and no required-reason API, as the template uses none. Declare there what the app collects, and each required-reason API its code uses: `release readiness` names each it finds undeclared.
+    #|- `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO` on each target: the template uses no encryption. Set it `YES` once the app does.
+    #|- `store/listing.json`, the store listing, the project's: `{"kind": "tide-xcode.listing", "version": 1, "privacy_url", "support_url", "marketing_url", "editions": {"<edition>": {"<locale>": {"name", "subtitle", "description", "keywords", "promotional_text", "whats_new", "screenshots": ["<scenario>"]}}}}`, each edition in each of the manifest's locales (`en` is App Store Connect's `en-US`). `readiness` holds it to App Store Connect's limits: a name of 2 to 30 characters, a subtitle of 30, a description of 1 to 4000, keywords of 100 bytes, promotional text of 170, what's new of 4000, and the privacy policy and support URLs.
+    #|
+    #|What only a device or the owner's account can settle stays a `pending` gap: launch on an iPhone and iPad, the performance budget on a device, touch and sensors, a signed install, the App Privacy answers and the store screenshots.
+    #|
+    #|## An upgrade keeps your edits
+    #|
+    #|`upgrade` compares each file with what tide-xcode last wrote and what this build writes, and acts on it:
+    #|
+    #|{table:action}
+    #|
+    #|Before it writes, it records how to undo it in `.tide/rollback/`: `upgrade --rollback` puts back each file it replaced or removed, removes each it created that was not edited since, and restores the ledger. A write that fails undoes the whole upgrade at once.
+    #|
+    #|## Building without a simulator
+    #|
+    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac, and `check` runs them, timing each: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned, into `.build/tide/`. None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+  ),
+)
+
+///|
 impl @help.Command for Command with fn help(self) {
   match self {
+    New =>
+      @help.CommandHelp::new(
+        "new",
+        group=by_the_agent,
+        text=(
+          #|Writes a new SwiftUI project into a missing or empty directory: its manifest, then every file `upgrade` writes. Read the topic [project](help:project) first.
+          #|
+          #|It answers what `upgrade` answers, every file `create`. It refuses with `not_empty` when the directory holds anything, and with `bad_project`, one fault each, when the options declare what a project cannot have.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "name",
+            help="The app's name: an ASCII letter, then letters and digits, at most 40. It names the targets, the package and the Swift types.",
+          ),
+          @help.Arg::option(
+            "bundle-id",
+            help="The main edition's bundle identifier, reverse-DNS, such as `com.example.todo`.",
+          ),
+          @help.Arg::option(
+            "summary",
+            help="What the app is for, in one sentence.",
+            default="",
+          ),
+          @help.Arg::option(
+            "platforms",
+            help="The platforms, joined by `,`.",
+            default="ios,ipados,macos",
+          ),
+          @help.Arg::option(
+            "locales",
+            help="The locales, joined by `,`, `en` first.",
+            default="en",
+          ),
+          @help.Arg::option(
+            "editions",
+            help="The editions, joined by `,`, the main one first.",
+            default="main",
+          ),
+        ],
+      )
+    Inspect =>
+      @help.CommandHelp::new(
+        "inspect",
+        group=by_the_agent,
+        text=(
+          #|Answers where a project stands: run it before an upgrade, and to read its core flows. It reads everything and changes nothing.
+          #|
+          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "closed", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project` or `design_system` when its manifest or design system has a problem.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
+    Upgrade =>
+      @help.CommandHelp::new(
+        "upgrade",
+        group=by_the_agent,
+        text=(
+          #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it after editing the manifest or the design system, and after updating tide-xcode. Read the topic [project](help:project) first.
+          #|
+          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. A rerun with nothing to do writes nothing.
+          #|
+          #|`--rollback` answers `{"restored": [<path>], "removed": [<path>], "kept": [<path>]}`, `kept` the files the upgrade created and that were edited since. It refuses with `no_rollback` when there is nothing to undo, and an upgrade that could not write with `write_failed`, once it has put everything back.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+          @help.Arg::option(
+            "resolved",
+            help="A conflict you merged: its file is yours from now on. Given again, each one.",
+            value_name="PATH",
+            repeatable=true,
+          ),
+          @help.Arg::flag(
+            "rollback",
+            help="Undo the last upgrade that wrote anything.",
+          ),
+        ],
+      )
+    Version =>
+      @help.CommandHelp::new(
+        "version",
+        group=by_the_agent,
+        text=(
+          #|Moves the project to its next build: raises `build` in the manifest by one, and the app version as `--bump` says or to `--to`, then upgrades. Run it before each build you deliver: App Store Connect takes each build number once per version.
+          #|
+          #|It answers what `upgrade` answers, `app_version` and `build` the new ones, and exits {const:blocked} on a conflict as `upgrade` does: the manifest is written, the edited file left as it is, this build's text beside it. `upgrade --rollback` undoes it whole, the manifest with it. It refuses with `bad_project` a version lower than the project's or one App Store Connect does not take, and what `inspect` refuses.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "bump",
+            help="Which part of the app version to raise; none keeps it.",
+            values=@project.Bump::all().map(b => {
+              (@help.Table::code(b), @help.Table::help(b))
+            }),
+          ),
+          @help.Arg::option(
+            "to",
+            help="The app version to set, such as `1.2.0`, in place of `--bump`.",
+          ),
+          @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+        ],
+      )
+    Release =>
+      @help.CommandHelp::new(
+        "release",
+        group=by_the_agent,
+        text=(
+          #|Rehearses a project's delivery to TestFlight and the App Store on this Mac, uploading nothing. Read the topic [project](help:project), its section on delivery, first.
+          #|
+          #|- `readiness` answers `{"status": "ready" | "blocked", "signing": [{"target", "platform", "bundle_id", "team", "style": "automatic", "entitlements", "capabilities"}], "gaps": [{"key", "weight", "message", "fix"}]}`, exit {const:blocked} while a gap is `blocking`. It reads the project and changes nothing.
+          #|- `rehearse` archives each target unsigned into `.build/tide/archives/`, checks each archive's bundle identifier, version, build, privacy manifest and icon against the manifest, and answers `{"status", "uploaded": false, "would_upload": [{"target", "platform", "sends", "bundle_id", "app_version", "build", "kilobytes", "archive", "seconds"}], "listing_locales", "gaps"}`, exit {const:blocked} while a gap is `blocking`. A failed archive is `build_failed`.
+          #|- `submit` and `publish` are refused, always, with `owner_only`: they cannot be undone, and the owner takes them in App Store Connect.
+          #|
+          #|Each gap weighs:
+          #|
+          #|{table:weight}
+        ),
+        args=[
+          @help.Arg::positional(
+            "verb",
+            help="What to do.",
+            values=@core.ReleaseVerb::all().map(v => {
+              (@help.Table::code(v), @help.Table::help(v))
+            }),
+          ),
+          @help.Arg::positional("dir", help="The project's directory."),
+        ],
+      )
+    Check =>
+      @help.CommandHelp::new(
+        "check",
+        group=by_the_agent,
+        text=(
+          #|Runs the checks `inspect` answers, in order, on this Mac: run it after every change to the project, before it is reviewed or delivered.
+          #|
+          #|It answers `{"status": "pass", "steps": [{"command", "seconds", "log"}]}`, each check's output kept in its log under `.build/tide/logs/`. It stops at the first check that fails, refusing with `build_failed`: the command, its exit code, its last error line and where its log is. It refuses a command that names a simulator, and what `inspect` refuses.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
@@ -20,8 +285,131 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Says whether this machine can run `tide-xcode`: reads everything, changes nothing.
           #|
-          #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix.
+          #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix. It names each line of the built-in design catalog that does not read.
         ),
+      )
+    Guidance =>
+      @help.CommandHelp::new(
+        "guidance",
+        group=by_the_agent,
+        text=(
+          #|Answers the design catalog's entries matching every filter given, offline: run it before designing a screen, and to read what a finding cites.
+          #|
+          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 142, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…"}}]}`; with no filter, every entry. `kind`, `method` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
+        ),
+        args=[
+          @help.Arg::option(
+            "platform",
+            help="Only entries that apply on this platform; those for every platform included.",
+            values=@design.Platform::all().map(p => {
+              (@help.Table::code(p), @help.Table::help(p))
+            }),
+          ),
+          @help.Arg::option(
+            "kind",
+            help="Only entries of this kind.",
+            values=@design.Kind::all().map(k => {
+              (@help.Table::code(k), @help.Table::help(k))
+            }),
+          ),
+          @help.Arg::option(
+            "method",
+            help="Only entries gathered this way.",
+            values=@design.Method::all().map(m => {
+              (@help.Table::code(m), @help.Table::help(m))
+            }),
+          ),
+          @help.Arg::option(
+            "group",
+            help="Only entries of this group, as an entry writes it (`无障碍`).",
+          ),
+          @help.Arg::option(
+            "topic",
+            help="Only entries of this topic, as an entry writes it (`文字对比度`).",
+          ),
+          @help.Arg::option(
+            "id",
+            help="Only this entry; given again, each entry named.",
+            repeatable=true,
+          ),
+        ],
+      )
+    Tokens =>
+      @help.CommandHelp::new(
+        "tokens",
+        group=by_the_agent,
+        text=(
+          #|Checks a project's design system, or writes it as SwiftUI: run `check` before any screen is built, and `swift` whenever the file changes.
+          #|
+          #|It reads the design system file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, whose fields the topic [design](help:design) gives; it writes nothing. `check` answers `{"design_system": "pass", "findings": [{"key": "token_contrast:contrast.text.primary/surface.base@dark", "rule": "token_contrast", "severity": "error", "at": "…", "message": "…", "fix": "…", "guidance": ["AD-075"]}]}` and exits {const:blocked}, `"design_system": "blocked"`, when a finding is an error. `swift` answers `{"swift": "<source>"}`, one `DesignTokens` namespace to save as a `.swift` file in the app (`jq -r .swift`), and refuses with `design_system` while an error stands. A warning does not block here: `review check` carries it until it is corrected or explained.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="What to do.", values=[
+            ("check", "Answers every finding of the design system."),
+            ("swift", "Answers the design system as SwiftUI source."),
+          ]),
+          @help.Arg::positional(
+            "system",
+            help="The design system file, `-` for stdin.",
+          ),
+        ],
+      )
+    Review =>
+      @help.CommandHelp::new(
+        "review",
+        group=for_each_change,
+        text=(
+          #|Reviews a UI change: asks for the independent review of the variants it changed, has a fresh reviewer give it, and decides whether the change passes. Read the topic [design](help:design) first.
+          #|
+          #|- `request` reads `--evidence`, `--base` when given, `--system` and `--revision`, and answers the review request, `{"kind": "tide-xcode.review-request", "version": 1, "revision", "instructions", "scope": [<capture>…], "added", "changed", "removed", "findings", "guidance", "digest"}`. It refuses with `stale_evidence` when the evidence was captured at another revision than `--revision`, and with `design_system` while the design system has an error.
+          #|- `run` reads `--request` and starts the reviewer `{const:reviewer}` names, with the request alone on stdin; it answers the record, `{"kind": "tide-xcode.review", "version": 1, "request": "<digest>", "revision", "reviewer", "verdict": {…}, "digest"}`. Save it for `check`. It refuses with `reviewer_unavailable` when there is no verdict to record, and with `bad_input` when the request was edited.
+          #|- `check` reads what `request` reads, `--record` and `--explanations` when given, and answers `{"status": "pass" | "blocked", "revision", "request", "scope", "removed", "reviewer": "done", "errors": […], "warnings": [{…, "resolution": "open" | "explained"}], "corrected": ["<key>"], "review": [{…, "judged_by": "reviewer"}], "unused_explanations": […], "blocking": ["<reason and what to do>"]}`, exit {const:blocked} when blocked. A warning the base evidence showed and this revision does not is `corrected`.
+          #|
+          #|Each reads only files: the evidence the host wrote, never a simulator. Pass the same `--evidence`, `--base`, `--system` and `--revision` to `request` and `check`: a record answers only the request they make, and any change to them makes it `stale`.
+        ),
+        args=[
+          @help.Arg::positional("verb", help="What to do.", values=[
+            ("request", "Answers the review request of the change."),
+            (
+              "run", "Starts the reviewer on a request and answers the record of its verdict.",
+            ),
+            ("check", "Answers whether the change passes."),
+          ]),
+          @help.Arg::option(
+            "evidence",
+            help="The evidence captured at `--revision`.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "base",
+            help="The evidence last reviewed; none puts every capture in scope.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "system",
+            help="The design system file.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "revision",
+            help="The source revision the change is at, such as `git rev-parse HEAD` prints.",
+          ),
+          @help.Arg::option(
+            "request",
+            help="`run`: the review request, `-` for stdin.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "record",
+            help="`check`: the record `run` answered.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "explanations",
+            help="`check`: the explanations of warnings that may stay.",
+            value_name="FILE",
+          ),
+        ],
       )
     Webdriver =>
       @help.CommandHelp::new(
@@ -86,19 +474,57 @@ impl @help.Command for Command with fn help(self) {
 ///|
 /// The binary's manual, assembled from the help written on each type.
 fn manual() -> @help.Help[Command] {
+  let catalog = @design.catalog()
   @help.Help::new(
     @core.binary,
     text=(
-      #|Helps agents build SwiftUI apps from screen review through release: it serves a prototype's sessions to WebDriver clients, and answers diagnostics and help.
+      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, the independent review of every UI change, and a prototype's sessions served to WebDriver clients.
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
       #|{table:refusal}
       #|
-      #|Run `tide-xcode doctor` first on a new host.
+      #|A check that finds its change blocked (`tokens check`, `review check`) answers as usual and exits {const:blocked}.
+      #|
+      #|Run `tide-xcode doctor` first on a new host, and `tide-xcode <command> --help` before a command's first run.
     ),
-    commands=[Doctor, Webdriver, Help],
-  ).table("refusal", @core.Refusal::all())
+    commands=[
+      Doctor,
+      New,
+      Inspect,
+      Upgrade,
+      Version,
+      Check,
+      Release,
+      Guidance,
+      Tokens,
+      Review,
+      Webdriver,
+      Help,
+    ],
+  )
+  .topic(project_topic)
+  .topic(design_topic)
+  .table("action", @project.Action::all())
+  .table("weight", [@project.Weight::Blocking, Pending])
+  .constant(
+    "locales",
+    @project.supported_locales().map(l => "`\{l}`").join(", "),
+  )
+  .constant("skeleton", @project.skeleton)
+  .table("refusal", @core.Refusal::all())
+  .table("kind", @design.Kind::all())
+  .table("method", @design.Method::all())
+  .table("platform", @design.Platform::all())
+  .table("severity", @design.Severity::all())
+  .table("token_rule", @tokens.Rule::all())
+  .table("review_rule", @review.Rule::all())
+  .table("reviewer", @review.Reviewer::all())
+  .constant("entries", catalog.length())
+  .constant("pages", @design.pages(catalog))
+  .constant("reviewer", @core.reviewer_variable)
+  .constant("reviewer_limit", @core.reviewer_limit)
+  .constant("blocked", @core.blocked_exit().get())
 }
 
 ///|
@@ -147,9 +573,9 @@ async fn main {
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
     Refused(why) => finish(@core.Answer::usage(why))
-    Run(Doctor, _) => finish(@service.handle(Doctor))
-    Run(Webdriver, args) =>
-      match webdriver(args) {
+    Run(Help, args) => help(manual, args)
+    Run(command, args) =>
+      match request(command, args) {
         Ok(request) =>
           finish(
             @service.handle(
@@ -160,7 +586,172 @@ async fn main {
           )
         Err(why) => finish(@core.Answer::usage(why))
       }
-    Run(Help, args) => help(manual, args)
+  }
+}
+
+///|
+/// `Run(command, args)` as its `Request`, or a `usage` refusal's message.
+fn request(
+  command : Command,
+  args : @argparse.Matches,
+) -> Result[@core.Request, String] {
+  let some = (name : String) => {
+    let v = value(args, name)
+    if v == "" {
+      None
+    } else {
+      Some(v)
+    }
+  }
+  let list = (name : String) => {
+    FixedArray::from_array(
+      value(args, name)
+      .split(",")
+      .map(s => s.trim().to_owned())
+      .filter(s => s != "")
+      .to_array(),
+    )
+  }
+  match command {
+    Doctor | Help => Ok(Doctor)
+    Webdriver => webdriver(args)
+    New =>
+      match (some("dir"), some("name"), some("bundle-id")) {
+        (Some(dir), Some(name), Some(bundle_id)) =>
+          Ok(
+            New(dir~, options={
+              name,
+              bundle_id,
+              summary: value(args, "summary"),
+              platforms: list("platforms"),
+              locales: list("locales"),
+              editions: list("editions"),
+            }),
+          )
+        _ =>
+          Err(
+            "`new` takes the directory, `--name <Name>` and `--bundle-id <id>`",
+          )
+      }
+    Inspect =>
+      match some("dir") {
+        Some(dir) => Ok(Inspect(dir~))
+        None => Err("`inspect` takes the project's directory")
+      }
+    Check =>
+      match some("dir") {
+        Some(dir) => Ok(Check(dir~))
+        None => Err("`check` takes the project's directory")
+      }
+    Release =>
+      match (some("verb"), some("dir")) {
+        (Some(verb), Some(dir)) =>
+          match
+            @core.ReleaseVerb::all()
+            .iter()
+            .find_first(v => @help.Table::code(v) == verb) {
+            Some(verb) => Ok(Release(verb~, dir~))
+            None =>
+              Err("`release` takes readiness, rehearse, submit or publish")
+          }
+        _ => Err("`release` takes its verb and the project's directory")
+      }
+    Version =>
+      match (some("dir"), some("bump"), some("to")) {
+        (None, _, _) => Err("`version` takes the project's directory")
+        (Some(_), Some(_), Some(_)) =>
+          Err("`version` takes `--bump` or `--to`, not both")
+        (Some(dir), bump, to) =>
+          Ok(
+            Version(
+              dir~,
+              bump=bump.bind(b => {
+                @project.Bump::all()
+                .iter()
+                .find_first(x => @help.Table::code(x) == b)
+              }),
+              to~,
+              dry_run=args.flags.get("dry-run").unwrap_or(false),
+            ),
+          )
+      }
+    Upgrade => {
+      let flag = (name : String) => args.flags.get(name).unwrap_or(false)
+      match some("dir") {
+        None => Err("`upgrade` takes the project's directory")
+        Some(dir) if flag("rollback") =>
+          if flag("dry-run") || args.values.get("resolved") is Some(_) {
+            Err("`upgrade --rollback` takes no `--dry-run` or `--resolved`")
+          } else {
+            Ok(Upgrade(dir~, verb=Rollback))
+          }
+        Some(dir) =>
+          Ok(
+            Upgrade(
+              dir~,
+              verb=Apply(
+                dry_run=flag("dry-run"),
+                resolved=FixedArray::from_array(
+                  args.values.get("resolved").unwrap_or([]),
+                ),
+              ),
+            ),
+          )
+      }
+    }
+    Guidance =>
+      Ok(
+        Guidance(
+          platform=some("platform").bind(c => {
+            @design.by_code(@design.Platform::all(), c)
+          }),
+          kind=some("kind").bind(c => @design.by_code(@design.Kind::all(), c)),
+          how=some("method").bind(c => @design.by_code(@design.Method::all(), c)),
+          group=some("group"),
+          topic=some("topic"),
+          ids=FixedArray::from_array(args.values.get("id").unwrap_or([])),
+        ),
+      )
+    Tokens =>
+      match (value(args, "verb"), some("system")) {
+        ("check", Some(system)) => Ok(Tokens(verb=Check, system~))
+        ("swift", Some(system)) => Ok(Tokens(verb=Swift, system~))
+        _ =>
+          Err("`tokens` takes `check` or `swift`, then the design system file")
+      }
+    Review => {
+      let change = () => {
+        match (some("evidence"), some("system"), some("revision")) {
+          (Some(evidence), Some(system), Some(revision)) => {
+            let c : @core.Change = {
+              evidence,
+              base: some("base"),
+              system,
+              revision,
+            }
+            Ok(c)
+          }
+          _ =>
+            Err(
+              "`review \{value(args, "verb")}` takes `--evidence <FILE>`, `--system <FILE>` and `--revision <REVISION>`",
+            )
+        }
+      }
+      match value(args, "verb") {
+        "request" => change().map(c => @core.Request::Review(Ask(c)))
+        "run" =>
+          match some("request") {
+            Some(request) => Ok(Review(Run(request~)))
+            None => Err("`review run` takes `--request <FILE>`, `-` for stdin")
+          }
+        _ =>
+          change().map(c => {
+            @core.Request::Review(
+              Check(c, record=some("record"), explanations=some("explanations")),
+            )
+          })
+      }
+    }
   }
 }
 

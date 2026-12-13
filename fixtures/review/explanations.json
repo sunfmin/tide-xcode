@@ -1,0 +1,11 @@
+{
+ "kind": "tide-xcode.explanations",
+ "version": 1,
+ "explanations": [
+  {
+   "finding": "target_size:SignIn/empty#help",
+   "reason": "The help button sits in the navigation bar, whose system hit area extends past its 30 pt glyph.",
+   "by": "author"
+  }
+ ]
+}

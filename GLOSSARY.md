@@ -9,9 +9,25 @@
 - **Integration** connects the reviewed path to real business services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
 - A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
+- A **guidance entry** is one line of the design catalog: Apple's guidance paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
+- A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
+- **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state in one variant, its image digest and its elements.
+- The **scope** of a change is the captures added or whose digest changed since the base evidence, the evidence last reviewed.
+- A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
+- An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
 - The **host** is the macOS process that loads a prototype's library and draws its runs offscreen.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
+- A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
+- An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.
+- The **ledger** records the digest of each file as tide-xcode last wrote it, and the **skeleton**, the version of what it writes.
+- A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited.
+- A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
+- A **rollback** undoes the last upgrade that wrote anything.
+- A **check** is one command that builds or tests a project on this Mac, never on a simulator.
+- The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
+- A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
+- A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
 - The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives the host over stdio.
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
