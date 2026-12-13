@@ -9,13 +9,15 @@ import TideScene
 @MainActor
 public final class Session {
     public let id: String
+    /// The prototype whose library draws it.
+    public let prototype: String
     public private(set) var scenario: String
     public private(set) var run: JSONValue
     public private(set) var screen: String
     public private(set) var semantics: [SemanticItem]
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
-    private let window: NSWindow
+    let window: NSWindow
     private var view: NSView?
     /// Whether the whole window, its title bar and toolbar among it, is the
     /// variant's size, as a device's screen holds its bars: a store
@@ -25,8 +27,9 @@ public final class Session {
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
 
-    init(id: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
+    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
         self.id = id
+        self.prototype = prototype
         self.scenario = scenario
         self.variant = variant
         self.whole = whole
@@ -90,14 +93,18 @@ public final class Session {
         return frame
     }
 
-    /// The window as drawn, written to `path` as a PNG at `scale` pixels a
-    /// point; `opaque`, on the window's background and without an alpha
-    /// channel, as App Store Connect takes a screenshot.
-    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+    /// The window as drawn, or the part of it `rect` (scene points) covers,
+    /// as a PNG at `scale` pixels a point, in memory: a frame is written
+    /// nowhere unless a capture asks (ADR 0004). `opaque`, on the window's
+    /// background and without an alpha channel, as App Store Connect takes a
+    /// screenshot.
+    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let frame = window.contentView?.superview ?? window.contentView!
-        let bounds = frame.bounds
-        func bitmap(alpha: Bool) throws -> NSBitmapImageRep {
-            guard let made = NSBitmapImageRep(
+        let whole = frame.bounds
+        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
+            .map { $0.intersection(whole) } ?? whole
+        func make(alpha: Bool) throws -> NSBitmapImageRep {
+            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: Int(bounds.width) * scale, pixelsHigh: Int(bounds.height) * scale,
                 bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
@@ -105,30 +112,36 @@ public final class Session {
             made.size = bounds.size
             return made
         }
-        let drawn = try bitmap(alpha: true)
+        let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        var image = drawn
+        var bitmap = drawn
         if opaque {
-            image = try bitmap(alpha: false)
+            bitmap = try make(alpha: false)
             NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
             window.effectiveAppearance.performAsCurrentDrawingAppearance {
                 NSColor.windowBackgroundColor.setFill()
-                bounds.fill()
+                NSRect(origin: .zero, size: bounds.size).fill()
             }
-            drawn.draw(in: bounds)
+            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
             NSGraphicsContext.restoreGraphicsState()
         }
-        let bitmap = image
         guard let png = bitmap.representation(using: .png, properties: [:]) else {
             throw HostError.refused("the frame does not encode as PNG")
         }
+        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
+    /// as `png` draws it.
+    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+        let (png, width, height) = try png(scale: scale, opaque: opaque)
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try png.write(to: path, options: .atomic)
         return Capture(
             path: path.path,
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
-            width: bitmap.pixelsWide, height: bitmap.pixelsHigh, scale: scale,
+            width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             presentation: presentation, revision: revision, semantics: semantics,
             approximations: variant.approximations + Capture.hostApproximations
@@ -143,7 +156,7 @@ public final class Session {
 
     /// What a client sees of the session.
     public var summary: SessionSummary {
-        SessionSummary(id: id, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
+        SessionSummary(id: id, prototype: prototype, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
     }
 
     private static func read(_ reply: ModuleReply) throws -> (JSONValue, String, [SemanticItem]) {
@@ -156,6 +169,7 @@ public final class Session {
 /// A session, as a client reads it.
 public struct SessionSummary: Codable, Equatable {
     public var id: String
+    public var prototype: String
     public var scenario: String
     public var screen: String
     public var variant: String

@@ -43,6 +43,16 @@ pub(all) enum Request {
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool)
   /// `tide-xcode release <verb> <dir>`.
   Release(verb~ : ReleaseVerb, dir~ : String)
+  /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
+  /// (0 takes a free one) with `tide_host serve` on the prototype's package
+  /// and product; a session unused for `idle` seconds ends (0: never).
+  Webdriver(
+    port~ : Int32,
+    tide_host~ : String,
+    package_dir~ : String?,
+    product~ : String?,
+    idle~ : Int32,
+  )
 }
 
 ///|
@@ -196,6 +206,10 @@ pub(all) enum Refusal {
   BuildFailed
   /// An irreversible store action, which only the owner takes.
   OwnerOnly
+  /// The native host did not start.
+  NoHost
+  /// The endpoint could not listen on its port.
+  ListenFailed
 }
 
 ///|
@@ -219,6 +233,8 @@ pub fn Refusal::all() -> Array[Refusal] {
     NoRollback,
     BuildFailed,
     OwnerOnly,
+    NoHost,
+    ListenFailed,
   ]
 }
 
@@ -242,6 +258,8 @@ pub impl @help.Table for Refusal with fn code(self) {
     NoRollback => "no_rollback"
     BuildFailed => "build_failed"
     OwnerOnly => "owner_only"
+    NoHost => "no_host"
+    ListenFailed => "listen_failed"
   }
 }
 
@@ -282,6 +300,10 @@ pub impl @help.Table for Refusal with fn help(self) {
       "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
     OwnerOnly =>
       "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
+    NoHost =>
+      "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
+    ListenFailed =>
+      "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
   }
 }
 
@@ -399,6 +421,9 @@ pub(all) enum Answer {
     locales~ : FixedArray[String],
     blocked~ : Bool,
   )
+  /// `webdriver`'s answer once its stdin closed: where it served and how many
+  /// requests it answered.
+  Stopped(url~ : String, requests~ : Int32)
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -461,6 +486,8 @@ pub fn Refusal::exit_code(
     NoRollback => ExitCode::new(16)
     BuildFailed => ExitCode::new(17)
     OwnerOnly => ExitCode::new(18)
+    NoHost => ExitCode::new(19)
+    ListenFailed => ExitCode::new(21)
   }
 }
 

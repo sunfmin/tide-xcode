@@ -1,0 +1,10 @@
+{
+  "tree": "520c4c80468f5386b260077edb77328546c76aaa+f7b56a793951ebeb",
+  "lines": 3049,
+  "serves": "tide-xcode#3",
+  "considered": "tide-cli's serve capability (POST /<command>, which cannot carry W3C WebDriver's fixed paths); moonlight-protocol's reference provider.mjs (JavaScript, not the native host); a git submodule for the MoonBit binding (factorium checks none out); the Tasks prototype as the conformance scene (the shared suite needs moonlight.conformance's exact controls)",
+  "reviewer": "codex:01a26e10-d0df-7ba2-b4b9-2145770f2dfe:default",
+  "author": "claude-code:5e0c62c0-1618-5aa9-bc2d-a672a013afeb:opus",
+  "cut": "In service/host.mbt, replace the pending-reply map with one pending ID and queue because the mutex already serializes requests. In service/webdriver.mbt, delete the unused timings array, take controls and focus from the wheel reply instead of asking the host again, and decode catalogs once for announcement, discovery, and selection. In webdriver/wire.mbt, build the combined route table once and delete the per-request identity copy. In runtime/Sources/TideHost/Controls.swift, read the accessibility frame once for both geometry and visibility, and use the declared role from the lookup to remove the unreachable role fallback. In runtime/Sources/TideHost/LoadedModule.swift and Host.swift, pass the four callbacks directly to the shared initializer and drop the Functions wrapper. In acceptance/acceptance.mjs, reuse one helper for both WebdriverIO attachments and delete the unused statSync import.",
+  "answer": "Made every cut named (commit 'Make the cuts the growth review named'): one reply queue, catalogs read once into a Catalog struct, the wheel reply's controls taken, one route table, one frame read and the role fallback removed, no Functions wrapper, one attach helper and the unused import dropped. What remains is the endpoint the issue asks for (W3C routes, BiDi, sessions), its Swift input path, the conformance scene the shared suite needs, and fifteen acceptance cases."
+}

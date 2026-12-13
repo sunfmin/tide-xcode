@@ -19,6 +19,7 @@ enum Command {
   Guidance
   Tokens
   Review
+  Webdriver
   Help
 }
 
@@ -412,6 +413,50 @@ impl @help.Command for Command with fn help(self) {
           ),
         ],
       )
+    Webdriver =>
+      @help.CommandHelp::new(
+        "webdriver",
+        group=by_the_agent,
+        stream=true,
+        text=(
+          #|Serves isolated SwiftUI sessions over the Moonlight WebDriver profile (W3C WebDriver Classic and a BiDi socket per session) on 127.0.0.1, with no desktop driver and no Appium. It starts `tide-host serve` as its child and drives each session's views through it.
+          #|
+          #|Once it listens it prints `{"serving": "<url>", "provider", "profile", "prototypes"}` on a line of its own; a client (WebdriverIO, the Moonlight conformance suite) connects to that URL. It serves until its stdin closes, then ends every session and the host and answers `{"stopped": "<url>", "requests": <n>}`.
+          #|
+          #|A session's id, which New Session answers, is 128 random bits: the one capability to drive that session, read its frames or subscribe to its events. A session unused for `--idle` seconds ends, as Delete Session ends it. Frames are answered in memory and written nowhere. Each request is one JSON line on stderr, `{"method", "path", "status", "ms", "host_ms"}`, never a body.
+        ),
+        args=[
+          @help.Arg::option(
+            "port",
+            help="The port on 127.0.0.1; 0 takes a free one.",
+            value_name="PORT",
+            default="0",
+          ),
+          @help.Arg::option(
+            "tide-host",
+            help="The `tide-host` program to start (`swift build --package-path runtime` builds it).",
+            value_name="PATH",
+            default="tide-host",
+            env="TIDE_XCODE_TIDE_HOST",
+          ),
+          @help.Arg::option(
+            "package",
+            help="The Swift package of the prototype the host loads; the host's own default when not given.",
+            value_name="DIR",
+          ),
+          @help.Arg::option(
+            "product",
+            help="The prototype's library product in that package.",
+            value_name="NAME",
+          ),
+          @help.Arg::option(
+            "idle",
+            help="Seconds a session lives without a command; 0 keeps it until it is deleted.",
+            value_name="SECONDS",
+            default="600",
+          ),
+        ],
+      )
     Help =>
       @help.CommandHelp::new(
         "help",
@@ -435,7 +480,7 @@ fn manual() -> @help.Help[Command] {
   @help.Help::new(
     @core.binary,
     text=(
-      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, and the independent review of every UI change.
+      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, the independent review of every UI change, and a prototype's sessions served to WebDriver clients.
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -456,6 +501,7 @@ fn manual() -> @help.Help[Command] {
       Guidance,
       Tokens,
       Review,
+      Webdriver,
       Help,
     ],
   )
@@ -532,7 +578,14 @@ async fn main {
     Run(Help, args) => help(manual, args)
     Run(command, args) =>
       match request(command, args) {
-        Ok(request) => finish(@service.handle(request))
+        Ok(request) =>
+          finish(
+            @service.handle(
+              request,
+              emit=line => @stdio.stdout.text.write(line.stringify() + "\n"),
+              provider="\{@core.binary}/\{version}",
+            ),
+          )
         Err(why) => finish(@core.Answer::usage(why))
       }
   }
@@ -563,6 +616,7 @@ fn request(
   }
   match command {
     Doctor | Help => Ok(Doctor)
+    Webdriver => webdriver(args)
     New =>
       match (some("dir"), some("name"), some("bundle-id")) {
         (Some(dir), Some(name), Some(bundle_id)) =>
@@ -700,6 +754,41 @@ fn request(
           })
       }
     }
+  }
+}
+
+///|
+/// `webdriver`'s request from its arguments, or why they do not make one.
+fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
+  let number = (name : String) => {
+    let text = value(args, name)
+    let n = @string.parse_int(text) catch { _ => -1 }
+    if n < 0 || (n > 65535 && name == "port") {
+      Err("--\{name} takes a number, not `\{text}`")
+    } else {
+      Ok(n)
+    }
+  }
+  let given = (name : String) => {
+    match value(args, name) {
+      "" => None
+      v => Some(v)
+    }
+  }
+  let port = number("port")
+  let idle = number("idle")
+  match (port, idle) {
+    (Ok(port), Ok(idle)) =>
+      Ok(
+        Webdriver(
+          port~,
+          tide_host=value(args, "tide-host"),
+          package_dir=given("package"),
+          product=given("product"),
+          idle~,
+        ),
+      )
+    (Err(why), _) | (_, Err(why)) => Err(why)
   }
 }
 

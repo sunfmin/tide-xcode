@@ -456,8 +456,15 @@ async test "no request can reach App Store Connect: no package imports a network
   let found = []
   let read = Ref(0)
   let skipped = (path : String) => {
-    path.contains("_build") || path.contains(".build") || path.contains(".git")
+    path.contains("_build") ||
+    path.contains(".build") ||
+    path.contains(".git") ||
+    path.contains("node_modules")
   }
+  // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
+  // package that may import a network library: its sources open no
+  // connection of their own, which the loop below holds it to.
+  let listener = "./endpoint"
   @fs.walk(".", exclude=skipped, (path, names) => {
     for name in names {
       if name == "moon.pkg" {
@@ -467,8 +474,19 @@ async test "no request can reach App Store Connect: no package imports a network
           client in [
             "async/http", "async/socket", "async/tls", "async/websocket",
           ] {
-          if text.contains(client) {
+          if text.contains(client) && path != listener {
             found.push("\{path}: \{client}")
+          }
+        }
+      } else if path == listener && name.has_suffix(".mbt") {
+        let text = @fs.read_text("\{path}/\{name}")
+        for
+          client in [
+            "@http.get", "@http.post", "@http.put", "@http.Client", "@socket.Tcp::connect",
+            "@socket.connect", "@tls.", "Conn::connect", "@websocket.connect",
+          ] {
+          if text.contains(client) {
+            found.push("\{path}/\{name}: \{client}")
           }
         }
       }
@@ -596,4 +614,22 @@ async test "release screenshots draws each named scenario in each locale on each
     ("store.screenshots.main.en.mac.complete-item", "blocking"),
     ("store.screenshots.main.zh-Hans.iphone-6.3.complete-item", "blocking"),
   ])
+}
+
+///|
+async test "rollback of an upgrade left in conflict removes the text it offered beside" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = "\{dir}/project.yml"
+  let mine = @fs.read_text(yaml) + "# my own setting\n"
+  @fs.write_text(yaml, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "app_version", "1.1.0")
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 20)
+  assert_true(@fs.exists("\{yaml}.tide-new"))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "removed"), ["project.yml.tide-new"])
+  assert_false(@fs.exists("\{yaml}.tide-new"))
+  assert_eq(@fs.read_text(yaml), mine)
 }

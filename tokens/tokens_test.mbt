@@ -205,3 +205,30 @@ test "the system as SwiftUI: adaptive colors, Dynamic Type fonts, spacing, motio
     assert_true(swift.contains(line + "\n"), msg=line)
   }
 }
+
+///|
+test "contrast: a macOS system judges a style at its macOS size, smaller than iOS's" {
+  // title2 is 22 pt on iOS, large text needing 3:1; on macOS it is 17 pt,
+  // body text needing 4.5:1, which #777777 on white (4.48:1) misses.
+  let pair = (platforms : Json) => {
+    let s = system()
+    s["platforms"] = platforms
+    s["colors"] = {
+      "text.primary": { "light": "#777777", "dark": "#F2F2F7" },
+      "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+    }
+    s["typography"] = { "subtitle": { "style": "title2" } }
+    s["contrast"] = [
+      {
+        "foreground": "text.primary",
+        "background": "surface.base",
+        "text": "subtitle",
+      },
+    ]
+    found(s).filter(f => f.0.has_prefix("token_contrast"))
+  }
+  assert_eq(pair(["iOS"]), [])
+  assert_eq(pair(["macOS"]), [
+    ("token_contrast:contrast.text.primary/surface.base@light", "error"),
+  ])
+}
