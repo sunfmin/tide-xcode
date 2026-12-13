@@ -5,7 +5,7 @@ pub let evidence_kind : String = "tide-xcode.evidence"
 ///|
 /// The rendering environment of one capture.
 #derive(Eq, Debug)
-pub struct Variant {
+pub(all) struct Variant {
   platform : @design.Platform
   size : String
   appearance : String
@@ -304,5 +304,81 @@ pub impl ToJson for Capture with fn to_json(self) {
       None => Json::null()
     },
     "elements": ToJson::to_json(self.elements),
+  }
+}
+
+///|
+/// One capture as a host drew it, for `drawn`: its screen and state, its
+/// variant, the host that drew it, its image and that image's SHA-256, and
+/// each semantic item the host read, `(id, role, label)`.
+#derive(Eq, Debug)
+pub(all) struct Drawn {
+  screen : String
+  state : String
+  variant : Variant
+  host : String
+  sha256 : String
+  image : String
+  semantics : Array[(String, String, String)]
+}
+
+///|
+/// The role a host's semantic item takes as an element: its own when it is
+/// one of `roles`, a field as `text_field`, a title, banner or status as
+/// `text`, anything else (a row, a list) as `container`.
+fn semantic_role(role : String) -> String {
+  if roles.contains(role) {
+    return role
+  }
+  match role {
+    "field" | "textbox" | "secure" => "text_field"
+    "title" | "banner" | "status" | "label" => "text"
+    _ => "container"
+  }
+}
+
+///|
+/// The evidence file of `revision` holding `captures`, as `Evidence::read`
+/// reads it: each semantic item an element with its id, role and label (its
+/// text, for text). What a host does not read, it leaves out.
+pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
+  let file = captures.map(c => {
+    let elements = c.semantics.map(item => {
+      let (id, role, label) = item
+      let role = semantic_role(role)
+      let element : Map[String, Json] = {
+        "id": Json::string(id),
+        "role": Json::string(role),
+      }
+      if label != "" {
+        element["label"] = Json::string(label)
+        if role == "text" {
+          element["text"] = Json::string(label)
+        }
+      }
+      Json::object(element)
+    })
+    let capture : Json = {
+      "screen": Json::string(c.screen),
+      "state": Json::string(c.state),
+      "variant": {
+        "platform": Json::string(c.variant.platform.name()),
+        "size": Json::string(c.variant.size),
+        "appearance": Json::string(c.variant.appearance),
+        "locale": Json::string(c.variant.locale),
+        "text_size": Json::string(c.variant.text_size),
+      },
+      "host": Json::string(c.host),
+      "digest": Json::string("sha256:\{c.sha256}"),
+      "image": Json::string(c.image),
+      "elements": Json::array(elements),
+    }
+    capture
+  })
+  {
+    "kind": Json::string(evidence_kind),
+    "version": 1,
+    "revision": Json::string(revision),
+    "captures": Json::array(file),
   }
 }

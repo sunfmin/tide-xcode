@@ -65,42 +65,18 @@ pub fn evidence_variants(
 }
 
 ///|
-/// The roles a host's semantic item takes in the evidence: its own when the
-/// review knows it, a field as `text_field`, a title, banner or status as
-/// `text`, anything else (a row, a list) as `container`.
-fn evidence_role(role : String) -> String {
-  match role {
-    "button"
-    | "link"
-    | "toggle"
-    | "slider"
-    | "tab"
-    | "menu"
-    | "picker"
-    | "image"
-    | "text"
-    | "text_field"
-    | "container" => role
-    "field" | "textbox" | "secure" => "text_field"
-    "title" | "banner" | "status" | "label" => "text"
-    _ => "container"
-  }
-}
-
-///|
 /// The evidence of `revision`, `{"kind": "tide-xcode.evidence", …}` as
 /// `review request` reads it, from the manifests the hosts' `captures`
 /// wrote in `variants`: each capture's screen, its scenario as the state,
 /// its variant's platform, size, appearance, locale and text size, the host
-/// that drew it, its image and digest, and each semantic item the host read
-/// as an element. A capture of a variant `variants` does not name is
-/// refused.
+/// that drew it, its image and digest, and each semantic item the host read.
+/// A capture of a variant `variants` does not name is refused.
 pub fn evidence(
   revision : String,
   manifests : Array[@hostwire.CapturesManifest],
   variants : Array[EvidenceVariant],
 ) -> Json raise @input.InputError {
-  let captures : Array[Json] = []
+  let drawn : Array[@review.Drawn] = []
   for manifest in manifests {
     for c in manifest.captures {
       guard variants.iter().find_first(v => v.id() == c.variant) is Some(v) else {
@@ -108,41 +84,22 @@ pub fn evidence(
           "the \{manifest.host} host captured `\{c.scenario}` in the variant `\{c.variant}`, none asked for",
         )
       }
-      let elements = c.semantics.map(item => {
-        let role = evidence_role(item.role)
-        let element : Map[String, Json] = {
-          "id": Json::string(item.id),
-          "role": Json::string(role),
-        }
-        if item.label != "" {
-          element["label"] = Json::string(item.label)
-          if role == "text" {
-            element["text"] = Json::string(item.label)
-          }
-        }
-        Json::object(element)
-      })
-      captures.push({
-        "screen": Json::string(c.screen),
-        "state": Json::string(c.scenario),
-        "variant": {
-          "platform": Json::string(v.display.platform.name()),
-          "size": Json::string("\{v.display.width}x\{v.display.height}"),
-          "appearance": Json::string(v.appearance),
-          "locale": Json::string(v.locale),
-          "text_size": Json::string(v.text_size),
+      drawn.push({
+        screen: c.screen,
+        state: c.scenario,
+        variant: {
+          platform: v.display.platform,
+          size: "\{v.display.width}x\{v.display.height}",
+          appearance: v.appearance,
+          locale: v.locale,
+          text_size: v.text_size,
         },
-        "host": Json::string(c.host),
-        "digest": Json::string("sha256:\{c.sha256}"),
-        "image": Json::string(c.path),
-        "elements": Json::array(elements),
+        host: c.host,
+        sha256: c.sha256,
+        image: c.path,
+        semantics: c.semantics.map(s => (s.id, s.role, s.label)),
       })
     }
   }
-  {
-    "kind": Json::string(@review.evidence_kind),
-    "version": 1,
-    "revision": Json::string(revision),
-    "captures": Json::array(captures),
-  }
+  @review.drawn(revision, drawn)
 }

@@ -15,6 +15,8 @@ pub fn check(Request, Record?, Array[Explanation], Array[@design.Finding], Array
 
 pub fn digest(String) -> String
 
+pub fn drawn(String, Array[Drawn]) -> @json.Json
+
 pub let evidence_kind : String
 
 pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
@@ -50,6 +52,17 @@ pub struct Capture {
 }
 pub fn Capture::id(Self) -> String
 pub impl @json.ToJson for Capture
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Drawn {
+  screen : String
+  state : String
+  variant : Variant
+  host : String
+  sha256 : String
+  image : String
+  semantics : Array[(String, String, String)]
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Element {
@@ -208,7 +221,7 @@ pub struct Scope {
 pub fn Scope::ids(Self) -> Array[String]
 
 #derive(Eq, @debug.Debug)
-pub struct Variant {
+pub(all) struct Variant {
   platform : @design.Platform
   size : String
   appearance : String
