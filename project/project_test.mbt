@@ -712,11 +712,16 @@ test "every run over a project's scenes is partitioned by the hosts its platform
   assert_eq(m.hosts(), [IOS, MacOS])
   assert_eq({ ..m, platforms: [MacOS, IPadOS], }.hosts(), [MacOS, IOS])
   assert_eq({ ..m, platforms: [IPadOS], }.hosts(), [IOS])
+  // A host draws the variants of the project's platforms alone: no iPad
+  // capture without iPadOS.
+  let m = { ..m, platforms: [IOS, MacOS], }
   for platform in @design.Platform::all() {
     let argv = @project.host("/h", {}, "/p", m, "replay", on=platform, extra=[
       "--out", "o",
     ])
-    assert_eq(argv[argv.length() - 4:].to_owned(), [
+    assert_eq(argv[argv.length() - 6:].to_owned(), [
+      "--targets",
+      "iOS,macOS",
       "--platform",
       platform.host().name(),
       "--out",

@@ -1,0 +1,10 @@
+{
+  "tree": "1f10743f44b13e322cd681e727ef9d035b0d2f64+997d8b1aacbb20ff",
+  "lines": 494,
+  "serves": "tide-xcode#42",
+  "considered": "The first launch's bundle-identifier loop (now shared with reload as IOSHost.launch), the catalog reply's runtime.textScales (now read instead of a new Hosting requirement), SceneHost.uncovered and Variant.refusal for what a host owes, and Launched.tail for the console; crash reports and sampling had no existing reader to reuse",
+  "reviewer": "codex:01a27078-619d-7ab3-b540-5359548fb689:default",
+  "author": "claude-code:867df304-aa67-5d88-b5c0-6948f59f566a:opus",
+  "cut": "In runtime/Sources/TideHost/IOSHost.swift, share the initial launch and reload bundle-ID retry loop, letting reload pass its already-built first bundle and keeping each caller’s timing and error reporting. In runtime/Sources/TideHost/Captures.swift, reuse the catalog reply’s runtime.textScales with a true default for macOS, delete the new Hosting requirement and both implementations in IOSHost.swift, and compute the eligible variants once before splitting drawn and unscaled variants. Regenerate hostbuild/runtime.mbt from the shorter Swift sources. In runtime/Tests/TideHostTests/IOSHostTests.swift, delete the old unconditional Mac-only uncovered assertion because the new conditional assertion already checks the full list.",
+  "answer": "Made every cut: IOSHost.launch serves both the first launch and reload (reload passes its built bundle, keeps its ReloadReport timing and errors); Captures reads listed.runtime?.textScales ?? true and computes drawable once; the Hosting requirement and both implementations are gone; runtime.mbt regenerated; the contradicting Mac-only uncovered assertion deleted. Net 21 fewer lines; 35 macOS tests green after."
+}

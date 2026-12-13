@@ -24,25 +24,40 @@ public enum Captures {
 
     /// Draws them through `host`'s own commands, the ones every host
     /// answers alike: each in a session of its own, opened finished,
-    /// captured and closed.
+    /// captured and closed. With `targets`, the target platforms the
+    /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
+    /// is neither drawn nor owed: a project without iPadOS gets no iPad
+    /// capture.
     @MainActor
-    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil) throws -> Manifest {
+    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
+                             targets: Set<String>? = nil) throws -> Manifest {
         let catalog = host.catalog
-        let uncovered: [Uncovered]
-        if let given {
-            uncovered = given.compactMap { v in v.refusal(on: host.platform).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
-        } else {
-            uncovered = host.handle(HostCommand(.catalog)).uncovered ?? []
+        let listed = host.handle(HostCommand(.catalog))
+        let declared = { (device: String) -> Bool in
+            guard let targets, let target = Variant.devices[device]?.target else { return true }
+            return targets.contains(target)
         }
+        let asked = (given ?? catalog.variants).filter { declared($0.platform) }
+        let refused: [Uncovered]
+        if given != nil {
+            refused = asked.compactMap { v in v.refusal(on: host.platform).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+        } else {
+            refused = (listed.uncovered ?? []).filter { declared($0.platform) }
+        }
+        let drawable = asked.filter { $0.refusal(on: host.platform) == nil }
+        // A text size the runtime draws as Large would be a capture no
+        // larger than the base one: owed by a runtime where text grows.
+        let textScales = listed.runtime?.textScales ?? true
+        let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
         for scenario in catalog.scenarios {
-            for variant in given ?? catalog.variants where variant.refusal(on: host.platform) == nil {
+            for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
                 captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: uncovered, failing: failing(catalog))
+                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog))
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
@@ -62,6 +77,12 @@ public enum Captures {
         _ = host.handle(HostCommand(.close, session: session))
         guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
         return capture
+    }
+
+    /// Why `variant` is left to a runtime where text grows.
+    static func unscaled(_ variant: Variant) -> Uncovered {
+        Uncovered(variant: variant.id, platform: variant.platform,
+                  reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0021-captures.md)")
     }
 
     static func failing(_ catalog: Catalog) -> [String: [String]] {

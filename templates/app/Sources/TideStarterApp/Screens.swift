@@ -1,17 +1,23 @@
 import SwiftUI
 import TideScene
 
-// The screens, each in its platform's idiom (design/plan.md): on iOS and
-// iPadOS one navigation stack over one grouped background, a large title on
-// the list alone; on the Mac a split view, the items in the sidebar and the
-// opened one beside them in a plain pane, adding and saving in the toolbar
-// and the menu bar.
+// The screens, each in its platform's idiom (design/plan.md): on the
+// iPhone, and an iPad's compact width, one navigation stack over one grouped
+// background, a large title on the list alone; on the Mac and an iPad's
+// regular width a split view, the items in the sidebar and the opened one
+// beside them. The Mac adds and saves in the toolbar and the menu bar.
 
 /// The app's root: the list, with what the user opened beside it on the
-/// Mac and pushed on top of it on iOS.
+/// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
 struct AppRoot: View {
     let state: AppState
     let send: (AppAction) -> Void
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// An iPad shows the sidebar beside the item in either orientation,
+    /// never over it, until the user hides it.
+    @State private var columns = NavigationSplitViewVisibility.all
+    #endif
 
     var body: some View {
         root
@@ -25,35 +31,13 @@ struct AppRoot: View {
     }
 
     #if os(macOS)
-    private var root: some View {
-        NavigationSplitView {
-            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: opened?.id, send: send)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
-        } detail: {
-            Group {
-                if let item = opened {
-                    ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
-                } else if !state.items.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
-                    } description: {
-                        Text("Select an item to rename it or mark it done.", bundle: .module)
-                    }
-                } else {
-                    ListStatus(list: state.list, send: send)
-                }
-            }
-            .toolbar {
-                if case .loaded = state.list {
-                    ToolbarItem(placement: .navigation) {
-                        ItemComposer(draft: state.draft, missing: state.missing, send: send)
-                    }
-                }
-            }
-        }
-    }
+    private var root: some View { split }
     #else
-    private var root: some View {
+    @ViewBuilder private var root: some View {
+        if sizeClass == .regular { split } else { stack }
+    }
+
+    private var stack: some View {
         NavigationStack(path: Binding(get: { state.path }, set: { path in
             if path.count < state.path.count {
                 send(.back)
@@ -61,7 +45,7 @@ struct AppRoot: View {
                 send(.open(id: id))
             }
         })) {
-            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: nil, send: send)
+            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, send: send)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .detail(let id):
@@ -73,24 +57,71 @@ struct AppRoot: View {
         }
     }
     #endif
+
+    /// The items in the sidebar, the opened one beside them; with none
+    /// opened, the pane says why, or asks for one.
+    private var split: some View {
+        #if os(macOS)
+        NavigationSplitView { sidebar } detail: { pane }
+        #else
+        NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }
+            .navigationSplitViewStyle(.balanced)
+        #endif
+    }
+
+    private var sidebar: some View {
+        ItemListScreen(
+            list: state.list, draft: state.draft, missing: state.missing, sidebar: true, selected: opened?.id,
+            send: send
+        )
+        .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+    }
+
+    private var pane: some View {
+        Group {
+            if let item = opened {
+                ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+            } else if !state.items.isEmpty {
+                ContentUnavailableView {
+                    Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+                } description: {
+                    Text("Select an item to rename it or mark it done.", bundle: .module)
+                }
+            } else {
+                ListStatus(list: state.list, send: send)
+            }
+        }
+        #if os(macOS)
+        .toolbar {
+            if case .loaded = state.list {
+                ToolbarItem(placement: .navigation) {
+                    ItemComposer(draft: state.draft, missing: state.missing, send: send)
+                }
+            }
+        }
+        #endif
+    }
 }
 
 /// The list: its typed inputs are the list's phase, the draft, which field
-/// lacks its input, and the item opened beside it on the Mac.
+/// lacks its input, whether it is a split view's sidebar, and the item
+/// opened beside it there.
 public struct ItemListScreen: View {
     let list: ListPhase
     let draft: String
     let missing: String?
+    let sidebar: Bool
     let selected: String?
     let send: (AppAction) -> Void
 
     public init(
-        list: ListPhase, draft: String, missing: String? = nil, selected: String? = nil,
+        list: ListPhase, draft: String, missing: String? = nil, sidebar: Bool = false, selected: String? = nil,
         send: @escaping (AppAction) -> Void
     ) {
         self.list = list
         self.draft = draft
         self.missing = missing
+        self.sidebar = sidebar
         self.selected = selected
         self.send = send
     }
@@ -102,26 +133,26 @@ public struct ItemListScreen: View {
     @ViewBuilder private var content: some View {
         if case .loaded(let items) = list {
             ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
-        } else {
-            #if os(macOS)
+        } else if sidebar {
             // The pane beside says why there are none.
             Color.clear
-            #else
+        } else {
             ListStatus(list: list, send: send)
-            #endif
         }
     }
 
-    #if os(macOS)
-    /// The sidebar: the items, each opening beside it. Adding is the
-    /// toolbar's, as every global action is.
     @ViewBuilder private func loaded(_ items: [Item]) -> some View {
-        if items.isEmpty {
-            Color.clear
-        } else {
-            List(selection: Binding(get: { selected }, set: { id in
-                if let id { open(id) } else if selected != nil { send(.back) }
-            })) {
+        if sidebar { sidebarList(items) } else { stackList(items) }
+    }
+
+    /// The sidebar: the items, each opening beside it. On the Mac adding
+    /// is the toolbar's, as every global action is; on an iPad the row
+    /// after the items adds one, as on the iPhone.
+    private func sidebarList(_ items: [Item]) -> some View {
+        List(selection: Binding(get: { selected }, set: { id in
+            if let id { open(id) } else if selected != nil { send(.back) }
+        })) {
+            Section {
                 ForEach(items) { item in
                     // Pressed as a button, as assistive clients and
                     // recorded flows press it; selected as a row.
@@ -129,7 +160,8 @@ public struct ItemListScreen: View {
                         .buttonStyle(.plain)
                         .tag(item.id)
                 }
-            }
+                composer
+            } footer: { lacking }
         }
     }
 
@@ -139,10 +171,11 @@ public struct ItemListScreen: View {
         if selected != nil { send(.back) }
         send(.open(id: id))
     }
-    #else
-    /// The list: the items, then the row that adds one, in one grouped
-    /// list on one background.
-    private func loaded(_ items: [Item]) -> some View {
+
+    /// The stack's list: the items, then the row that adds one, in one
+    /// grouped list on one background. Never on the Mac.
+    @ViewBuilder private func stackList(_ items: [Item]) -> some View {
+        #if !os(macOS)
         List {
             if items.isEmpty {
                 Section { ListStatus(list: list, send: send) }
@@ -152,16 +185,28 @@ public struct ItemListScreen: View {
                     NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
                         .frame(minHeight: DesignTokens.Controls.minimumTarget)
                 }
-                ItemComposer(draft: draft, missing: missing, send: send)
-            } footer: {
-                if missing == StarterID.draft {
-                    Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
-                }
-            }
+                composer
+            } footer: { lacking }
         }
         .listStyle(.insetGrouped)
+        #endif
     }
-    #endif
+
+    /// The row that adds an item, and what it lacks: the iPhone's and the
+    /// iPad's; the Mac's is in the toolbar.
+    @ViewBuilder private var composer: some View {
+        #if !os(macOS)
+        ItemComposer(draft: draft, missing: missing, send: send)
+        #endif
+    }
+
+    @ViewBuilder private var lacking: some View {
+        #if !os(macOS)
+        if missing == StarterID.draft {
+            Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
+        }
+        #endif
+    }
 }
 
 /// Why the list shows no items: loading, failed, denied, or none yet, each

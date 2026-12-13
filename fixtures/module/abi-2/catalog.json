@@ -89,7 +89,16 @@
     {
       "dark" : true,
       "height" : 852,
-      "id" : "iphone-dark-xxl",
+      "id" : "iphone-dark",
+      "locale" : "en_US",
+      "platform" : "iPhone",
+      "textSize" : "large",
+      "width" : 393
+    },
+    {
+      "dark" : false,
+      "height" : 852,
+      "id" : "iphone-xxl",
       "locale" : "en_US",
       "platform" : "iPhone",
       "textSize" : "xxxLarge",
@@ -99,6 +108,15 @@
       "dark" : false,
       "height" : 1180,
       "id" : "ipad-light",
+      "locale" : "en_US",
+      "platform" : "iPad",
+      "textSize" : "large",
+      "width" : 820
+    },
+    {
+      "dark" : true,
+      "height" : 1180,
+      "id" : "ipad-dark",
       "locale" : "en_US",
       "platform" : "iPad",
       "textSize" : "large",
