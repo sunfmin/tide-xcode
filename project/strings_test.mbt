@@ -66,6 +66,7 @@ test "check: a key missing from the catalog, or to review, is named in each loca
     #|let f = Text("Brand")
     #|/* Text("Also a comment") */
     #|let g = Text("Line\nbreak \u{2014} \"quoted\"")
+    #|let h = SwiftUI.Text("Missing")
   let strings = @project.Strings::new(
     catalog=Some(
       catalog([
@@ -79,7 +80,13 @@ test "check: a key missing from the catalog, or to review, is named in each loca
     sources=[("Sources/AApp/A.swift", source)],
   )
   assert_eq(strings.missing(["en", "de"]).map(m => (m.key, m.state, m.at)), [
-    ("Missing", "missing", ["Sources/AApp/A.swift:2", "Sources/AApp/A.swift:5"]),
+    (
+      "Missing",
+      "missing",
+      [
+        "Sources/AApp/A.swift:2", "Sources/AApp/A.swift:5", "Sources/AApp/A.swift:10",
+      ],
+    ),
     ("Review me", "needs_review", ["Sources/AApp/A.swift:3"]),
   ])
 }

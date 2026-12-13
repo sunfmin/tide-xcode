@@ -338,8 +338,7 @@ fn keyed(cs : Array[Char], at : Int32) -> Bool {
         return k < 0 ||
           !(cs[k].is_ascii_alphabetic() ||
           cs[k].is_ascii_digit() ||
-          cs[k] == '_' ||
-          cs[k] == '.')
+          cs[k] == '_')
       }
     }
     false
