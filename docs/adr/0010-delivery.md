@@ -27,6 +27,12 @@ Read 2026-12-13 on developer.apple.com:
 
 Recheck them before each release of tide-xcode that changes `release`.
 
+## Store screenshots
+
+`release screenshots` draws the scenarios the listing names through the native host, never a simulator. Each display a platform requires is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x. The window, bars included, is the display; the image is opaque.
+
+Each screenshot records its approximations. A listing naming an undeclared scenario is refused.
+
 ## Devices
 
 What only a device or the owner's account settles stays a pending gap: launch and layout on iPhone and iPad, the ADR 0002 budget on a device, touch and sensors, a signed install, the App Privacy answers.

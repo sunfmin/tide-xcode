@@ -111,6 +111,30 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
     }
 
+    func testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing() throws {
+        let iphone = Variant("iphone", platform: "iPhone", width: 393, height: 852, locale: "en")
+        let path = out.appendingPathComponent("shot.png").path
+        let taken = try Screenshots.take(host, .init(shots: [.init(path: path, scenario: "detail", variant: iphone, scale: 3)]))
+        XCTAssertEqual(taken.unknown, [])
+        XCTAssertEqual(taken.captures.map { [$0.width, $0.height, $0.scale] }, [[1179, 2556, 3]])
+        XCTAssertTrue(taken.captures[0].approximations.contains("no software keyboard"))
+        let png = try Data(contentsOf: URL(fileURLWithPath: path))
+        // IHDR: width and height big-endian at 16 and 20, the colour type at
+        // 25: 2 is RGB, no alpha.
+        XCTAssertEqual(png[25], 2)
+        XCTAssertEqual(host.sessionIDs, [])
+
+        let other = out.appendingPathComponent("never.png").path
+        let refused = try Screenshots.take(host, .init(shots: [
+            .init(path: other, scenario: "detail", variant: iphone, scale: 3),
+            .init(path: other, scenario: "nope", variant: iphone, scale: 3),
+        ]))
+        XCTAssertEqual(refused.unknown, ["nope"])
+        XCTAssertTrue(refused.declared.contains("detail"))
+        XCTAssertEqual(refused.captures, [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: other))
+    }
+
     /// tide-xcode recomputes a project's revision to tell captures of its
     /// sources as they are (ADR 0005): fixtures/revision/revision.txt is the
     /// value both sides must give.

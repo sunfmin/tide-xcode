@@ -323,10 +323,14 @@ let template_files : Array[(String, String)] = [
       #|    public var package: URL
       #|    /// Its dynamic library product, e.g. `TasksScenes`.
       #|    public var product: String
+      #|    /// What every `swift build` of it takes besides, such as a scratch path
+      #|    /// and an edition's compilation condition.
+      #|    public var arguments: [String]
       #|
-      #|    public init(package: URL, product: String) {
+      #|    public init(package: URL, product: String, arguments: [String] = []) {
       #|        self.package = package.standardizedFileURL
       #|        self.product = product
+      #|        self.arguments = arguments
       #|    }
       #|
       #|    /// The directories a change to the prototype is saved in.
@@ -334,7 +338,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    /// Builds the product; answers its library and the build's seconds.
       #|    public func build() throws -> (library: URL, seconds: Double) {
-      #|        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product])
+      #|        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments)
       #|        guard built.status == 0 else {
       #|            let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
       #|            throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
@@ -348,18 +352,19 @@ let template_files : Array[(String, String)] = [
       #|}
       #|
       #|extension Builder {
-      #|    nonisolated(unsafe) private static var binPaths: [URL: URL] = [:]
+      #|    nonisolated(unsafe) private static var binPaths: [[String]: URL] = [:]
       #|
-      #|    /// Where SwiftPM puts the package's products: asked once per package,
-      #|    /// as it differs between SwiftPM's build systems.
+      #|    /// Where SwiftPM puts the package's products: asked once per package
+      #|    /// and arguments, as it differs between SwiftPM's build systems.
       #|    func binPath() throws -> URL {
-      #|        if let known = Builder.binPaths[package] { return known }
-      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"])
+      #|        let key = [package.path] + arguments
+      #|        if let known = Builder.binPaths[key] { return known }
+      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments)
       #|        guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
       #|            throw HostError.build("`swift build --show-bin-path` failed: \(asked.output)")
       #|        }
       #|        let path = URL(fileURLWithPath: String(line))
-      #|        Builder.binPaths[package] = path
+      #|        Builder.binPaths[key] = path
       #|        return path
       #|    }
       #|}
@@ -390,22 +395,80 @@ let template_files : Array[(String, String)] = [
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
       #|            for variant in catalog.variants {
-      #|                let session = "capture-\(scenario.id)-\(variant.id)"
-      #|                let opened = host.handle(HostCommand(.open, session: session, scenario: scenario.id, finished: true, variant: variant.id))
-      #|                if let error = opened.error { throw HostError.refused(error) }
-      #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-      #|                let captured = host.handle(HostCommand(.capture, session: session, path: path))
-      #|                _ = host.handle(HostCommand(.close, session: session))
-      #|                guard let capture = captured.capture else { throw HostError.refused(captured.error ?? "no capture") }
-      #|                captures.append(capture)
+      #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png")
+      #|                captures.append(try host.capture(scenario.id, in: variant, to: path))
       #|            }
       #|        }
-      #|        let failing = Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
-      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, captures: captures, failing: failing)
-      #|        let encoder = JSONEncoder()
-      #|        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, captures: captures, failing: failing(catalog))
       #|        try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
+      #|    }
+      #|
+      #|    static func failing(_ catalog: Catalog) -> [String: [String]] {
+      #|        Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
+      #|    }
+      #|
+      #|    static var encoder: JSONEncoder {
+      #|        let encoder = JSONEncoder()
+      #|        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+      #|        return encoder
+      #|    }
+      #|}
+      #|
+      #|/// Store screenshots: each shot a plan names, one scenario's finished frame
+      #|/// in a variant of its own at a scale of its own, opaque, as App Store
+      #|/// Connect takes it. Which displays, sizes and locales is the plan's to say
+      #|/// (tide-xcode's `release screenshots` writes it); the host only draws.
+      #|public enum Screenshots {
+      #|    public struct Shot: Codable, Equatable {
+      #|        public var path: String
+      #|        public var scenario: String
+      #|        public var variant: Variant
+      #|        public var scale: Int
+      #|
+      #|        public init(path: String, scenario: String, variant: Variant, scale: Int) {
+      #|            self.path = path
+      #|            self.scenario = scenario
+      #|            self.variant = variant
+      #|            self.scale = scale
+      #|        }
+      #|    }
+      #|
+      #|    public struct Plan: Codable, Equatable {
+      #|        public var shots: [Shot]
+      #|
+      #|        public init(shots: [Shot]) { self.shots = shots }
+      #|    }
+      #|
+      #|    public struct Taken: Codable, Equatable {
+      #|        public var prototype: String
+      #|        public var revision: String
+      #|        /// The scenarios the plan names that the prototype does not declare:
+      #|        /// when any is, nothing is drawn.
+      #|        public var unknown: [String]
+      #|        /// Every scenario the prototype declares.
+      #|        public var declared: [String]
+      #|        public var captures: [Capture]
+      #|        /// Scenarios whose expectations did not hold, with what was found.
+      #|        public var failing: [String: [String]]
+      #|    }
+      #|
+      #|    @MainActor
+      #|    public static func take(_ host: SceneHost, _ plan: Plan) throws -> Taken {
+      #|        let catalog = host.module.catalog
+      #|        let declared = catalog.scenarios.map(\.id)
+      #|        var unknown: [String] = []
+      #|        for shot in plan.shots where !declared.contains(shot.scenario) && !unknown.contains(shot.scenario) {
+      #|            unknown.append(shot.scenario)
+      #|        }
+      #|        var captures: [Capture] = []
+      #|        if unknown.isEmpty {
+      #|            for shot in plan.shots {
+      #|                captures.append(try host.capture(shot.scenario, in: shot.variant, scale: shot.scale, store: true, to: URL(fileURLWithPath: shot.path)))
+      #|            }
+      #|        }
+      #|        return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
+      #|                     captures: captures, failing: Captures.failing(catalog))
       #|    }
       #|}
       #|
@@ -968,6 +1031,19 @@ let template_files : Array[(String, String)] = [
       #|        return reply
       #|    }
       #|
+      #|    /// `scenario`'s finished frame in `variant`, which the catalog need not
+      #|    /// declare, written to `path` at `scale`: in a session of its own,
+      #|    /// closed after. A `store` one is a screenshot as App Store Connect takes
+      #|    /// it: the whole window the variant's size, opaque.
+      #|    public func capture(_ scenario: String, in variant: Variant, scale: Int = 2, store: Bool = false, to path: URL) throws -> Capture {
+      #|        let id = "capture-\(scenario)-\(variant.id)"
+      #|        guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first") }
+      #|        let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario, variant: variant, reply: try module.ask(ModuleRequest(.finish, scenario: scenario)), whole: store)
+      #|        defer { session.close() }
+      #|        try session.draw(module)
+      #|        return try session.capture(to: path, revision: revision, scale: scale, opaque: store)
+      #|    }
+      #|
       #|    private func answer(_ command: HostCommand) throws -> HostReply {
       #|        switch command.command {
       #|        case .catalog:
@@ -1244,6 +1320,9 @@ let template_files : Array[(String, String)] = [
       #|        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
       #|        try? FileManager.default.removeItem(at: copy)
       #|        try FileManager.default.copyItem(at: path, to: copy)
+      #|        // SwiftPM's `Bundle.module` looks for a target's resources beside
+      #|        // the image, which is the copy; this names where they were built.
+      #|        setenv("PACKAGE_RESOURCE_BUNDLE_PATH", path.deletingLastPathComponent().path, 1)
       #|        guard let handle = dlopen(copy.path, RTLD_NOW | RTLD_LOCAL) else {
       #|            throw HostError.load("\(path.path) does not load: \(String(cString: dlerror()))")
       #|        }
@@ -1714,12 +1793,20 @@ let template_files : Array[(String, String)] = [
       #|    public private(set) var variant: Variant
       #|    let window: NSWindow
       #|    private var view: NSView?
+      #|    /// Whether the whole window, its title bar and toolbar among it, is the
+      #|    /// variant's size, as a device's screen holds its bars: a store
+      #|    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
+      #|    private let whole: Bool
+      #|    /// The points the bars take, which a `whole` window draws its view that
+      #|    /// much shorter by: measured on each draw.
+      #|    private var bars: Double = 0
       #|
-      #|    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply) throws {
+      #|    init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
       #|        self.id = id
       #|        self.prototype = prototype
       #|        self.scenario = scenario
       #|        self.variant = variant
+      #|        self.whole = whole
       #|        (run, screen, semantics) = try Session.read(reply)
       #|        window = HostWindow(
       #|            contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
@@ -1744,9 +1831,24 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// Draws the run with `module`, until the frame is complete. A new
-      #|    /// library draws into a new view: `fresh` after a reload.
+      #|    /// library draws into a new view: `fresh` after a reload. A `whole`
+      #|    /// window is drawn again with its view shorter by the bars it measured,
+      #|    /// and refused unless it is then the variant's size.
       #|    func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-      #|        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: variant), into: fresh ? nil : view)
+      #|        let frame = try drawOnce(module, fresh: fresh)
+      #|        guard whole, frame.bounds.height != variant.height else { return }
+      #|        bars = frame.bounds.height - (variant.height - bars)
+      #|        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+      #|        let redrawn = try drawOnce(module, fresh: false)
+      #|        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
+      #|            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
+      #|        }
+      #|    }
+      #|
+      #|    private func drawOnce(_ module: LoadedModule, fresh: Bool) throws -> NSView {
+      #|        var drawing = variant
+      #|        drawing.height -= bars
+      #|        let drawn = try module.render(RenderRequest(run: run, presentation: presentation, variant: drawing), into: fresh ? nil : view)
       #|        let new = drawn !== view
       #|        if new {
       #|            view = drawn
@@ -1762,38 +1864,58 @@ let template_files : Array[(String, String)] = [
       #|            frame.layoutSubtreeIfNeeded()
       #|            frame.display()
       #|        }
+      #|        return frame
       #|    }
       #|
       #|    /// The window as drawn, or the part of it `rect` (scene points) covers,
-      #|    /// as a PNG at 2x, in memory: a frame is written nowhere unless a
-      #|    /// capture asks (ADR 0004).
-      #|    func png(_ rect: Rect? = nil) throws -> (png: Data, width: Int, height: Int) {
+      #|    /// as a PNG at `scale` pixels a point, in memory: a frame is written
+      #|    /// nowhere unless a capture asks (ADR 0004). `opaque`, on the window's
+      #|    /// background and without an alpha channel, as App Store Connect takes a
+      #|    /// screenshot.
+      #|    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
       #|        let frame = window.contentView?.superview ?? window.contentView!
       #|        let whole = frame.bounds
       #|        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
       #|            .map { $0.intersection(whole) } ?? whole
-      #|        guard bounds.width >= 1, bounds.height >= 1, let bitmap = NSBitmapImageRep(
-      #|            bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * 2), pixelsHigh: Int(bounds.height * 2),
-      #|            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-      #|            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-      #|        ) else { throw HostError.refused("no bitmap of \(bounds.size)") }
-      #|        bitmap.size = bounds.size
-      #|        frame.cacheDisplay(in: bounds, to: bitmap)
+      #|        func make(alpha: Bool) throws -> NSBitmapImageRep {
+      #|            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
+      #|                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
+      #|                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
+      #|                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+      #|            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+      #|            made.size = bounds.size
+      #|            return made
+      #|        }
+      #|        let drawn = try make(alpha: true)
+      #|        frame.cacheDisplay(in: bounds, to: drawn)
+      #|        var bitmap = drawn
+      #|        if opaque {
+      #|            bitmap = try make(alpha: false)
+      #|            NSGraphicsContext.saveGraphicsState()
+      #|            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      #|            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+      #|                NSColor.windowBackgroundColor.setFill()
+      #|                NSRect(origin: .zero, size: bounds.size).fill()
+      #|            }
+      #|            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
+      #|            NSGraphicsContext.restoreGraphicsState()
+      #|        }
       #|        guard let png = bitmap.representation(using: .png, properties: [:]) else {
       #|            throw HostError.refused("the frame does not encode as PNG")
       #|        }
       #|        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
       #|    }
       #|
-      #|    /// The window as drawn, written to `path` as a PNG at 2x.
-      #|    func capture(to path: URL, revision: String) throws -> Capture {
-      #|        let (png, width, height) = try png()
+      #|    /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
+      #|    /// as `png` draws it.
+      #|    func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+      #|        let (png, width, height) = try png(scale: scale, opaque: opaque)
       #|        try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
       #|        try png.write(to: path, options: .atomic)
       #|        return Capture(
       #|            path: path.path,
       #|            sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
-      #|            width: width, height: height, scale: 2,
+      #|            width: width, height: height, scale: scale,
       #|            session: id, scenario: scenario, screen: screen, variant: variant.id,
       #|            presentation: presentation, revision: revision, semantics: semantics,
       #|            approximations: variant.approximations + Capture.hostApproximations
@@ -1852,6 +1974,7 @@ let template_files : Array[(String, String)] = [
       #|    /// What every capture of the macOS host leaves out.
       #|    public static let hostApproximations = [
       #|        "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
+      #|        "the window's title is resolved by AppKit in the host's language, not the variant's locale",
       #|        "a focused field draws its caret but no focus ring",
       #|    ]
       #|}
@@ -6302,7 +6425,8 @@ let template_files : Array[(String, String)] = [
       #|/// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
       #|/// prints JSON on stdout; `serve` one reply per command line.
       #|let usage = """
-      #|    usage: tide-host <serve|export|captures|replay|measure> [--package <dir>] [--product <name>] [--out <path>] [--samples <n>]
+      #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
+      #|           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
@@ -6310,6 +6434,11 @@ let template_files : Array[(String, String)] = [
       #|      captures  writes every scenario's finished frame in every variant to
       #|                --out (default ./captures), with manifest.json binding each
       #|                to its evidence
+      #|      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
+      #|                scenario, variant, scale and path), opaque, and prints what
+      #|                it took, to the file --out when given; a scenario the
+      #|                prototype does not declare is named in `unknown`, and
+      #|                nothing is drawn
       #|      replay    replays every scenario and prints what each means: its
       #|                expectations and failures, the screens and run it reaches,
       #|                the elements shown; to the file --out when given
@@ -6318,7 +6447,8 @@ let template_files : Array[(String, String)] = [
       #|                report with its verdict; to the file --out when given
       #|
       #|    The package defaults to the reference prototype, Examples/Tasks, and
-      #|    its product to TasksScenes.
+      #|    its product to TasksScenes. --define builds the library with that
+      #|    compilation condition, --scratch-path into that directory.
       #|    """
       #|
       #|struct Options {
@@ -6329,6 +6459,8 @@ let template_files : Array[(String, String)] = [
       #|    var product = "TasksScenes"
       #|    var out: URL?
       #|    var samples = 20
+      #|    var plan: URL?
+      #|    var arguments: [String] = []
       #|
       #|    init(_ arguments: [String]) throws {
       #|        var rest = arguments[...]
@@ -6340,6 +6472,9 @@ let template_files : Array[(String, String)] = [
       #|            case "--package": package = URL(fileURLWithPath: value)
       #|            case "--product": product = value
       #|            case "--out": out = URL(fileURLWithPath: value)
+      #|            case "--plan": plan = URL(fileURLWithPath: value)
+      #|            case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
+      #|            case "--scratch-path": self.arguments += ["--scratch-path", value]
       #|            case "--samples":
       #|                guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
       #|                samples = n
@@ -6375,8 +6510,9 @@ let template_files : Array[(String, String)] = [
       #|    do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
       #|    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
       #|    defer { try? FileManager.default.removeItem(at: scratch) }
+      #|    /// The prototype, built and loaded: what every command but `measure` runs on.
       #|    func loaded() throws -> SceneHost {
-      #|        try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch)
+      #|        try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
       #|    }
       #|    do {
       #|        switch options.command {
@@ -6404,6 +6540,10 @@ let template_files : Array[(String, String)] = [
       #|        case "captures":
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
       #|            emit(try Captures.write(try loaded(), to: out))
+      #|        case "screenshots":
+      #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
+      #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
+      #|            emit(try Screenshots.take(try loaded(), shots), to: options.out)
       #|        case "replay":
       #|            emit(try Replay.run(try loaded()), to: options.out)
       #|        case "measure":

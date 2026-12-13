@@ -27,6 +27,8 @@ pub let design_system_path : String
 
 pub fn digest(String) -> String
 
+pub fn displays(Manifest) -> Array[Display]
+
 pub fn documents() -> Array[String]
 
 pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String]) -> Array[File] raise DocumentError
@@ -40,8 +42,6 @@ pub fn host(String, Manifest, String, extra? : Array[String]) -> Array[String]
 pub let ledger_kind : String
 
 pub let ledger_path : String
-
-pub fn listing_gaps(Manifest, @json.Json) -> Array[Gap] raise @input.InputError
 
 pub let listing_kind : String
 
@@ -61,13 +61,31 @@ pub let openapi_path : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 
+pub fn png_size(Bytes) -> (Int32, Int32, Bool)?
+
 pub let privacy_path : String
 
 pub fn project_yaml(Manifest, accent? : Bool) -> String
 
+pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
+
 pub fn read_replay(@json.Json) -> Array[Replayed] raise @input.InputError
 
-pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap]) -> (Array[Signing], Array[Gap])
+pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
+
+pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
+
+pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool)?)?) -> Array[Gap]
+
+pub let screenshots_dir : String
+
+pub let screenshots_kind : String
+
+pub let screenshots_most : Int32
+
+pub let screenshots_path : String
+
+pub fn screenshots_record(String, Array[Screenshot]) -> String
 
 pub fn seed_design_system(Manifest) -> String
 
@@ -135,6 +153,17 @@ pub(all) struct Changed {
   scenario : String
   title : String
   what : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Display {
+  id : String
+  name : String
+  platform : String
+  width : Int32
+  height : Int32
+  scale : Int32
+  accepted : FixedArray[(Int32, Int32)]
 }
 
 #derive(Eq, @debug.Debug)
@@ -238,6 +267,30 @@ pub struct Replayed {
   run : Array[(String, String)]
   elements : Array[Element]
 }
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Screenshot {
+  edition : String
+  locale : String
+  store_locale : String
+  display : String
+  scenario : String
+  path : String
+  width : Int32
+  height : Int32
+  sha256 : String
+  approximations : FixedArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Shot {
+  edition : String
+  locale : String
+  display : Display
+  scenario : String
+  path : String
+}
+pub fn Shot::variant(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {

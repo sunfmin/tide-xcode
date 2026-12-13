@@ -144,8 +144,33 @@ check = [
 [[promise]]
 name = "device-gaps-pending"
 says = "What only a device or the owner's account settles stays a pending gap: launch and layout on iPhone and iPad, the ADR 0002 budget on a device, touch and sensors, a signed install, the App Privacy answers."
-source = "docs/adr/0010-delivery.md:32"
+source = "docs/adr/0010-delivery.md:38"
 check = ["test readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending"]
+
+[[promise]]
+name = "store-screenshots-sizes"
+says = "Each display a platform requires is drawn at a size App Store Connect takes, its points times its scale: iPhone 393×852 at 3x, iPad 1032×1376 at 2x, Mac 1440×900 at 2x."
+source = "docs/adr/0010-delivery.md:32"
+check = [
+    "test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused",
+    "test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them",
+    "test HostTests/testAScreenshotIsItsVariantsPointsTimesItsScaleOpaqueAndAnUndeclaredScenarioDrawsNothing",
+]
+
+[[promise]]
+name = "store-screenshots-undeclared-refused"
+says = "A listing naming an undeclared scenario is refused."
+source = "docs/adr/0010-delivery.md:34"
+check = ["test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused"]
+
+[[promise]]
+name = "store-screenshots-no-simulator"
+says = "`release screenshots` draws the scenarios the listing names through the native host, never a simulator."
+source = "docs/adr/0010-delivery.md:32"
+check = [
+    "test release screenshots draws each named scenario in each locale on each required display at App Store Connect's sizes, opaque; an undeclared scenario is refused",
+    "test HostTests/testNoSimulatorIsUsedOrEvenStartable",
+]
 
 [[promise]]
 name = "replay-blocks-changed-semantics"

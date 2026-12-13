@@ -439,11 +439,21 @@ pub impl ToJson for Answer with fn to_json(self) {
         "signing": ToJson::to_json(signing),
         "gaps": ToJson::to_json(gaps),
       }
-    Rehearsed(gaps~, archives~, locales~, blocked~) =>
+    Drawn(record~, screenshots~, failing~, gaps~, steps~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "blocked" } else { "drawn" }),
+        "record": Json::string(record),
+        "screenshots": ToJson::to_json(screenshots),
+        "failing": ToJson::to_json(failing),
+        "gaps": ToJson::to_json(gaps),
+        "steps": ToJson::to_json(steps),
+      }
+    Rehearsed(gaps~, archives~, screenshots~, locales~, blocked~) =>
       {
         "status": Json::string(if blocked { "blocked" } else { "ready" }),
         "uploaded": false,
         "would_upload": ToJson::to_json(archives),
+        "screenshots": ToJson::to_json(screenshots),
         "listing_locales": ToJson::to_json(locales),
         "gaps": ToJson::to_json(gaps),
       }
