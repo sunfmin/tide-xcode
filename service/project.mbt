@@ -1,0 +1,399 @@
+///|
+/// Where an upgrade keeps what undoes it, in the project.
+let rollback_dir : String = ".tide/rollback"
+
+///|
+/// The rollback record's kind.
+let rollback_kind : String = "tide-xcode.rollback"
+
+///|
+/// `dir`/`path`.
+fn at(dir : String, path : String) -> String {
+  "\{dir}/\{path}"
+}
+
+///|
+/// The directory part of `path`, empty for none.
+fn parent(path : String) -> String {
+  match path.rev_find("/") {
+    Some(i) => path[:i].to_owned()
+    None => ""
+  }
+}
+
+///|
+/// The text at `path`, or `None` when there is no file.
+async fn existing(path : String) -> String? {
+  if !@fs.exists(path) {
+    return None
+  }
+  let bytes = @fs.read_binary(path)
+  Some(
+    @utf8.decode(bytes) catch {
+      _ => "\u{0}binary \{bytes.length()} \{@project.digest(bytes.to_string())}"
+    },
+  )
+}
+
+///|
+/// Writes `text` to `path`, its directories made first.
+async fn put(path : String, text : String) -> Unit {
+  let dir = parent(path)
+  if dir != "" {
+    @fs.mkdir(dir, recursive=true, allow_existing=true)
+  }
+  @fs.write_text(path, text, create_mode=CreateOrTruncate)
+}
+
+///|
+/// The commands that build and test the project at `dir` on this Mac, none
+/// of them on a simulator: the host's tests, then each Xcode target built
+/// for a generic device.
+fn checks(dir : String, m : @project.Manifest) -> Array[String] {
+  let found = [
+    "swift test --package-path \{dir}",
+    "xcodegen generate --spec \{dir}/project.yml --project \{dir}",
+  ]
+  let ios = m.platforms.contains(IOS) || m.platforms.contains(IPadOS)
+  for i, edition in m.editions {
+    let suffix = if i == 0 { "" } else { "-\{edition}" }
+    for platform in ["iOS", "macOS"] {
+      if (platform == "iOS" && ios) ||
+        (platform == "macOS" && m.platforms.contains(MacOS)) {
+        found.push(
+          "xcodebuild build -project \{dir}/\{m.name}.xcodeproj -scheme \{m.name}\{suffix}-\{platform} -destination generic/platform=\{platform} CODE_SIGNING_ALLOWED=NO",
+        )
+      }
+    }
+  }
+  found
+}
+
+///|
+/// A project as this build sees it: its manifest, the ledger tide-xcode
+/// last wrote, the files this build writes and each one's digest on disk.
+priv struct Seen {
+  manifest : @project.Manifest
+  ledger : @project.Ledger?
+  files : Array[@project.File]
+  disk : Map[String, String]
+}
+
+///|
+/// Reads the project at `dir`, refused when it is none, a newer build wrote
+/// it, or its manifest or design system has a problem.
+async fn see(dir : String) -> Seen {
+  let path = at(dir, @project.manifest_path)
+  if !@fs.exists(path) {
+    raise Stop(
+      @core.Answer::refuse(
+        NotAProject,
+        "`\{dir}` holds no `\{@project.manifest_path}`: it is no project `\{@core.binary} new` made",
+        "run `\{@core.binary} new \{dir} --name <Name> --bundle-id <id>` on a missing or empty directory",
+      ),
+    )
+  }
+  let manifest = read(path, "the manifest", @project.Manifest::read)
+  let problems = manifest.problems()
+  if !problems.is_empty() {
+    raise Stop(@core.Answer::bad_project(problems))
+  }
+  let ledger_path = at(dir, @project.ledger_path)
+  let ledger = if @fs.exists(ledger_path) {
+    Some(read(ledger_path, "the ledger", @project.Ledger::read))
+  } else {
+    None
+  }
+  if ledger is Some(l) && l.skeleton() > @project.skeleton {
+    raise Stop(
+      @core.Answer::refuse(
+        NewerSkeleton,
+        "`\{dir}` was last written by skeleton \{l.skeleton()}; this \{@core.binary} writes skeleton \{@project.skeleton}",
+        "upgrade \{@core.binary}, then run the command again",
+      ),
+    )
+  }
+  let system_text = match existing(at(dir, @project.design_system_path)) {
+    Some(text) => text
+    None => @project.seed_design_system(manifest)
+  }
+  let system = @tokens.read(@input.parse(system_text, "the design system")) catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  let errors = system.check().filter(f => f.severity() == Error)
+  if !errors.is_empty() {
+    raise Stop(@core.Answer::design_system(errors))
+  }
+  let files = @project.files(manifest, system)
+  let disk = Map([])
+  let paths = files.map(f => f.path())
+  if ledger is Some(l) {
+    paths.append(l.paths())
+  }
+  for path in paths {
+    if existing(at(dir, path)) is Some(text) {
+      disk[path] = @project.digest(text)
+    }
+  }
+  { manifest, ledger, files, disk, }
+}
+
+///|
+/// `inspect`: where the project stands, changing nothing.
+async fn inspect(dir : String) -> @core.Answer {
+  let seen = see(dir)
+  let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)
+  Inspected(
+    manifest=seen.manifest,
+    skeleton=seen.ledger.map(l => l.skeleton()),
+    steps=FixedArray::from_array(steps),
+    checks=FixedArray::from_array(checks(dir, seen.manifest)),
+  )
+}
+
+///|
+/// `new`: writes the manifest of `options` into the missing or empty `dir`,
+/// then the project.
+async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
+  let platforms = []
+  let problems = []
+  for name in options.platforms {
+    match @design.Platform::parse(name) {
+      Some(p) => platforms.push(p)
+      None =>
+        problems.push(
+          "the platform `\{name}` is none of \{@design.Platform::all().map(p => @help.Table::code(p)).join(", ")}",
+        )
+    }
+  }
+  let manifest = @project.Manifest::new(
+    name=options.name,
+    bundle_id=options.bundle_id,
+    summary=options.summary,
+    platforms~,
+    locales=Array::from_fixed_array(options.locales),
+    editions=Array::from_fixed_array(options.editions),
+  )
+  let problems = problems + manifest.problems()
+  if !problems.is_empty() {
+    raise Stop(@core.Answer::bad_project(problems))
+  }
+  if @fs.exists(dir) {
+    let empty = @fs.kind(dir) == Directory &&
+      @fs.readdir(dir, include_hidden=true).is_empty()
+    if !empty {
+      raise Stop(
+        @core.Answer::refuse(
+          NotEmpty,
+          "`\{dir}` exists and is not an empty directory",
+          "name a missing or empty directory; on a project `new` made, run `\{@core.binary} upgrade \{dir}`",
+        ),
+      )
+    }
+  }
+  put(at(dir, @project.manifest_path), manifest.text())
+  apply(dir, dry_run=false, resolved=[])
+}
+
+///|
+/// `upgrade`: brings the project at `dir` to this build's files, each
+/// written, kept or offered as the plan says; with `dry_run`, only answers
+/// the plan. Every file it writes is recorded first, so a failed write puts
+/// back all it had written.
+async fn apply(
+  dir : String,
+  dry_run~ : Bool,
+  resolved~ : Array[String],
+) -> @core.Answer {
+  let seen = see(dir)
+  let mut ledger = seen.ledger
+  for path in resolved {
+    match ledger.unwrap_or(@project.Ledger::empty()).resolve(seen.files, path) {
+      Some(l) => ledger = Some(l)
+      None =>
+        raise Stop(
+          @core.Answer::usage(
+            "`--resolved \{path}` names no file \{@core.binary} writes in this project",
+          ),
+        )
+    }
+  }
+  let (steps, next) = @project.plan(seen.files, ledger, seen.disk)
+  let checks = checks(dir, seen.manifest)
+  if dry_run {
+    return @core.Answer::upgraded(steps, dry_run=true, checks~)
+  }
+  let writes = steps.filter(s => {
+    s.action() is (Create | Update | Conflict | Retire)
+  })
+  if writes.is_empty() && ledger == seen.ledger && seen.ledger == Some(next) {
+    return @core.Answer::upgraded(steps, dry_run=false, checks~)
+  }
+  record(dir, seen.ledger, writes)
+  try {
+    for path in resolved {
+      @fs.remove(at(dir, path + @project.offered_suffix), allow_missing=true)
+    }
+    for s in writes {
+      match (s.action(), s.content()) {
+        (Create | Update, Some(text)) => put(at(dir, s.path()), text)
+        (Conflict, Some(text)) =>
+          put(at(dir, s.path() + @project.offered_suffix), text)
+        (Retire, _) => @fs.remove(at(dir, s.path()))
+        _ => ()
+      }
+    }
+    put(at(dir, @project.ledger_path), next.text())
+  } catch {
+    e => {
+      let undone = try {
+        let _ = rollback(dir)
+        "every file it had written was put back"
+      } catch {
+        undo =>
+          "putting back what it had written failed too: \{undo}; `.tide/rollback/` still holds it"
+      }
+      raise Stop(
+        @core.Answer::refuse(
+          WriteFailed,
+          "the upgrade could not write: \{e}; \{undone}",
+          "make the paths it names writable (a file or directory in the way, permissions, space), then run `\{@core.binary} upgrade \{dir}` again",
+        ),
+      )
+    }
+  }
+  @core.Answer::upgraded(steps, dry_run=false, checks~)
+}
+
+///|
+/// Records what undoes the writes `steps` are about to make: the ledger
+/// before them, each file they replace or remove, as it is, and each they
+/// create, with the digest it will have.
+async fn record(
+  dir : String,
+  ledger : @project.Ledger?,
+  steps : Array[@project.Step],
+) -> Unit {
+  let root = at(dir, rollback_dir)
+  @fs.remove(root, recursive=true, allow_missing=true)
+  let created : Array[Json] = []
+  let replaced : Array[Json] = []
+  let offered : Array[Json] = []
+  for s in steps {
+    match (s.action(), s.content()) {
+      (Create, Some(text)) =>
+        created.push({
+          "path": Json::string(s.path()),
+          "digest": Json::string(@project.digest(text)),
+        })
+      (Update | Retire, _) => {
+        replaced.push(Json::string(s.path()))
+        let text = existing(at(dir, s.path())).unwrap_or("")
+        put(at(root, "files/\{s.path()}"), text)
+      }
+      (Conflict, _) =>
+        offered.push(Json::string(s.path() + @project.offered_suffix))
+      _ => ()
+    }
+  }
+  let run : Json = {
+    "kind": Json::string(rollback_kind),
+    "version": Json::number(1),
+    "ledger": match ledger {
+      Some(l) => ToJson::to_json(l)
+      None => Json::null()
+    },
+    "created": Json::array(created),
+    "replaced": Json::array(replaced),
+    "offered": Json::array(offered),
+  }
+  put(at(root, "run.json"), run.stringify(indent=2) + "\n")
+}
+
+///|
+/// `upgrade --rollback`: puts the project back as it was before the last
+/// upgrade that wrote anything. A file that upgrade created and that was
+/// edited since is kept.
+async fn rollback(dir : String) -> @core.Answer {
+  let root = at(dir, rollback_dir)
+  let run_path = at(root, "run.json")
+  if !@fs.exists(run_path) {
+    raise Stop(
+      @core.Answer::refuse(
+        NoRollback,
+        "`\{dir}` holds no `\{rollback_dir}/run.json`: there is no upgrade to undo",
+        "nothing to do: `\{@core.binary} inspect \{dir}` answers where the project stands",
+      ),
+    )
+  }
+  let o = read(run_path, "the rollback record", json => {
+    @input.Obj::stamped(json, "the rollback record", rollback_kind, 1, [
+      "ledger", "created", "replaced", "offered",
+    ])
+  })
+  let restored = []
+  let removed = []
+  let kept = []
+  let reading = (f : () -> Unit raise @input.InputError) => {
+    f() catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+  }
+  let created = []
+  let replaced = []
+  let offered = []
+  let mut ledger = None
+  reading(() => {
+    for item in o.items("created") {
+      let c = @input.Obj::new(item, "the rollback record's created", [
+        "path", "digest",
+      ])
+      created.push((c.string("path"), c.string("digest")))
+    }
+    replaced.append(o.strings("replaced"))
+    offered.append(o.strings("offered"))
+    ledger = match o.get("ledger") {
+      Some(json) => Some(@project.Ledger::read(json))
+      None => None
+    }
+  })
+  for entry in created {
+    let (path, digest) = entry
+    match existing(at(dir, path)) {
+      Some(text) if @project.digest(text) == digest => {
+        @fs.remove(at(dir, path))
+        removed.push(path)
+      }
+      Some(_) => kept.push(path)
+      None => ()
+    }
+  }
+  for path in replaced {
+    let text = existing(at(root, "files/\{path}")).unwrap_or("")
+    // A file the upgrade never came to write is left untouched: it may be
+    // the very one that refused the write.
+    if existing(at(dir, path)) != Some(text) {
+      put(at(dir, path), text)
+      restored.push(path)
+    }
+  }
+  for path in offered {
+    if @fs.exists(at(dir, path)) {
+      @fs.remove(at(dir, path))
+      removed.push(path)
+    }
+  }
+  match ledger {
+    Some(l) =>
+      if existing(at(dir, @project.ledger_path)) != Some(l.text()) {
+        put(at(dir, @project.ledger_path), l.text())
+      }
+    None => @fs.remove(at(dir, @project.ledger_path), allow_missing=true)
+  }
+  @fs.remove(root, recursive=true, allow_missing=true)
+  RolledBack(
+    restored=FixedArray::from_array(restored),
+    removed=FixedArray::from_array(removed),
+    kept=FixedArray::from_array(kept),
+  )
+}

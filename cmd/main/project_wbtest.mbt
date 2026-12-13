@@ -1,0 +1,248 @@
+///|
+/// A fresh directory of its own for one test's project.
+async fn scratch() -> String {
+  @fs.tmpdir(prefix="tide-xcode-project")
+}
+
+///|
+/// A new project `Todo` at `<root>/Todo`, made by the real binary `exe`:
+/// its directory.
+async fn todo(exe : String, root : String) -> String {
+  let dir = "\{root}/Todo"
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--locales",
+    "en,zh-Hans",
+  ])
+  guard code == 0 else { fail("new exited \{code}: \{out.stringify()}") }
+  dir
+}
+
+///|
+/// Each file's action in an `upgrade` or `inspect` answer.
+fn actions(json : Json) -> Map[String, String] {
+  let found = Map([])
+  guard field(json, "files") is Array(files) else { return found }
+  for f in files {
+    guard field(f, "path") is String(p) && field(f, "action") is String(a) else {
+      continue
+    }
+    found[p] = a
+  }
+  found
+}
+
+///|
+/// The manifest of the project at `dir`, its field `key` set to `value`.
+async fn redeclare(dir : String, key : String, value : Json) -> Unit {
+  let path = "\{dir}/tide-xcode.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) else {
+    fail("the manifest is no object")
+  }
+  o[key] = value
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "new writes a project that inspects current, with its core flow closed, and a rerun writes nothing" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let (code, out) = tide(exe, ["inspect", dir])
+  assert_eq(code, 0)
+  assert_eq(field(out, "status"), "current")
+  assert_true(actions(out).values().all(a => a == "unchanged"))
+  assert_true(actions(out).contains("Sources/TodoApp/Scenarios.swift"))
+  assert_true(actions(out).contains("project.yml"))
+  guard field(out, "core_flows") is Array([flow]) else {
+    fail("not one core flow: \{out.stringify()}")
+  }
+  assert_eq(field(flow, "integration"), "closed")
+  guard field(out, "checks") is Array(checks) else { fail("no checks") }
+  assert_true(
+    checks.iter().all(c => !c.stringify().contains("simulator")),
+    msg=out.stringify(),
+  )
+  let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
+  let (code, again) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(again, "status")), (0, "current"))
+  assert_eq(@fs.read_text("\{dir}/.tide/ledger.json"), ledger)
+}
+
+///|
+async test "new refuses a directory that holds something, and options a project cannot have" {
+  let exe = binary()
+  let root = scratch()
+  let dir = todo(exe, root)
+  let (code, out) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo",
+  ])
+  assert_eq((code, code_of(out)), (12, "not_empty"))
+  let (code, out) = tide(exe, [
+    "new",
+    "\{root}/Bad",
+    "--name",
+    "9lives",
+    "--bundle-id",
+    "todo",
+    "--platforms",
+    "ios,watchos",
+    "--locales",
+    "en,fr",
+  ])
+  assert_eq((code, code_of(out)), (11, "bad_project"))
+  guard field(out, "faults") is Array(faults) else { fail("no faults") }
+  assert_eq(faults.length(), 4, msg=out.stringify())
+  assert_false(@fs.exists("\{root}/Bad"))
+}
+
+///|
+async test "inspect and upgrade refuse a directory new did not make" {
+  let exe = binary()
+  let (code, out) = tide(exe, ["inspect", scratch()])
+  assert_eq((code, code_of(out)), (13, "not_a_project"))
+  let (code, out) = tide(exe, ["upgrade", scratch(), "--rollback"])
+  assert_eq((code, code_of(out)), (16, "no_rollback"))
+}
+
+///|
+async test "an upgrade after a manifest change rewrites what it owns and keeps every local edit" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let screens = "\{dir}/Sources/TodoApp/Screens.swift"
+  let mine = @fs.read_text(screens) + "// my own change\n"
+  @fs.write_text(screens, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "editions", ["main", "cn"])
+  redeclare(dir, "build", 2)
+  let (code, out) = tide(exe, ["upgrade", dir, "--dry-run"])
+  assert_eq(code, 0)
+  assert_eq(actions(out).get("project.yml"), Some("update"))
+  assert_eq(actions(out).get("Sources/TodoApp/Screens.swift"), Some("kept"))
+  assert_false(@fs.read_text("\{dir}/project.yml").contains("Todo-cn-iOS"))
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  assert_true(yaml.contains("Todo-cn-iOS:"))
+  assert_true(yaml.contains("CURRENT_PROJECT_VERSION: \"2\""))
+  assert_eq(@fs.read_text(screens), mine)
+  let (_, out) = tide(exe, ["upgrade", dir])
+  assert_eq(@fs.read_text(screens), mine)
+  assert_true(
+    actions(out).values().all(a => a == "unchanged" || a == "kept"),
+    msg=out.stringify(),
+  )
+}
+
+///|
+async test "a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = "\{dir}/project.yml"
+  let mine = @fs.read_text(yaml) + "# my own setting\n"
+  @fs.write_text(yaml, mine, create_mode=CreateOrTruncate)
+  redeclare(dir, "app_version", "1.1.0")
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, field(out, "status")), (20, "conflict"))
+  assert_eq(field(out, "conflicts"), ["project.yml"])
+  assert_eq(@fs.read_text(yaml), mine)
+  assert_true(
+    @fs.read_text("\{yaml}.tide-new").contains("MARKETING_VERSION: \"1.1.0\""),
+  )
+  let (code, out) = tide(exe, ["inspect", dir])
+  assert_eq((code, field(out, "status")), (0, "conflict"))
+  // The owner merges the new version into their file.
+  @fs.write_text(
+    yaml,
+    mine.replace_all(old="1.0.0", new="1.1.0"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir, "--resolved", "project.yml"])
+  assert_eq((code, field(out, "status")), (0, "current"))
+  assert_eq(actions(out).get("project.yml"), Some("kept"))
+  assert_false(@fs.exists("\{yaml}.tide-new"))
+  let (code, _) = tide(exe, ["upgrade", dir, "--resolved", "no/such.swift"])
+  assert_eq(code, 2)
+}
+
+///|
+async test "rollback puts back the last upgrade: replaced files, created ones and the ledger" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
+  @fs.remove("\{dir}/.gitignore")
+  redeclare(dir, "build", 7)
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_true(@fs.read_text("\{dir}/project.yml").contains("\"7\""))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq(code, 0, msg=out.stringify())
+  assert_eq(field(out, "restored"), ["project.yml"])
+  assert_eq(@fs.read_text("\{dir}/project.yml"), yaml)
+  assert_eq(@fs.read_text("\{dir}/.tide/ledger.json"), ledger)
+  assert_false(@fs.exists("\{dir}/.gitignore"))
+  let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
+  assert_eq((code, code_of(out)), (16, "no_rollback"))
+}
+
+///|
+async test "an upgrade that cannot write puts back everything it wrote" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let yaml = @fs.read_text("\{dir}/project.yml")
+  let ledger_path = "\{dir}/.tide/ledger.json"
+  let ledger = @fs.read_text(ledger_path)
+  redeclare(dir, "build", 3)
+  @fs.chmod(ledger_path, 0x124)
+  let (code, out) = tide(exe, ["upgrade", dir])
+  @fs.chmod(ledger_path, 0x1a4)
+  assert_eq((code, code_of(out)), (15, "write_failed"))
+  assert_eq(@fs.read_text("\{dir}/project.yml"), yaml)
+  assert_eq(@fs.read_text(ledger_path), ledger)
+}
+
+///|
+async test "a project a newer tide-xcode wrote is refused" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let path = "\{dir}/.tide/ledger.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) else { fail("ledger") }
+  o["skeleton"] = Json::number((@project.skeleton + 1).to_double())
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, code_of(out)), (14, "newer_skeleton"))
+}
+
+///|
+async test "a changed design system rewrites DesignTokens.swift; one with an error is refused" {
+  let exe = binary()
+  let dir = todo(exe, scratch())
+  let system = "\{dir}/design/design-system.json"
+  let tokens = "\{dir}/Sources/TodoApp/DesignTokens.swift"
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="\"xs\": 4", new="\"xs\": 6"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  assert_eq(
+    actions(out).get("Sources/TodoApp/DesignTokens.swift"),
+    Some("update"),
+  )
+  assert_eq(actions(out).get("design/design-system.json"), Some("kept"))
+  assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
+  @fs.write_text(
+    system,
+    @fs.read_text(system).replace_all(old="#1C1C1E", new="#FFFFFF"),
+    create_mode=CreateOrTruncate,
+  )
+  let (code, out) = tide(exe, ["upgrade", dir])
+  assert_eq((code, code_of(out)), (9, "design_system"))
+}

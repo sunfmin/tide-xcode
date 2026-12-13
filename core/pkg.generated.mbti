@@ -7,6 +7,7 @@ import {
   "tide-xcode/design",
   "tide-xcode/help",
   "tide-xcode/input",
+  "tide-xcode/project",
   "tide-xcode/review",
 }
 
@@ -14,6 +15,8 @@ import {
 pub let binary : String
 
 pub fn blocked_exit() -> ExitCode
+
+pub let integration_closed : String
 
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
@@ -35,14 +38,19 @@ pub(all) enum Answer {
   Asked(@review.Request)
   Recorded(@review.Record)
   Checked(@review.Outcome, blocked~ : Bool)
+  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], blocked~ : Bool)
+  Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String])
+  RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
+pub fn Answer::bad_project(Array[String]) -> Self
 pub fn Answer::checked(@review.Outcome) -> Self
 pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
+pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String]) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
@@ -80,6 +88,16 @@ pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
 
 #derive(Eq, @debug.Debug)
+pub(all) struct NewOptions {
+  name : String
+  bundle_id : String
+  summary : String
+  platforms : FixedArray[String]
+  locales : FixedArray[String]
+  editions : FixedArray[String]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
   Unreadable
@@ -90,6 +108,12 @@ pub(all) enum Refusal {
   StaleEvidence
   DesignSystem
   ReviewerUnavailable
+  BadProject
+  NotEmpty
+  NotAProject
+  NewerSkeleton
+  WriteFailed
+  NoRollback
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -103,6 +127,9 @@ pub(all) enum Request {
   Guidance(platform~ : @design.Platform?, kind~ : @design.Kind?, how~ : @design.Method?, group~ : String?, topic~ : String?, ids~ : FixedArray[String])
   Tokens(verb~ : TokensVerb, system~ : String)
   Review(ReviewVerb)
+  New(dir~ : String, options~ : NewOptions)
+  Inspect(dir~ : String)
+  Upgrade(dir~ : String, verb~ : UpgradeVerb)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
@@ -118,6 +145,12 @@ pub(all) enum ReviewVerb {
 pub(all) enum TokensVerb {
   Check
   Swift
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UpgradeVerb {
+  Apply(dry_run~ : Bool, resolved~ : FixedArray[String])
+  Rollback
 }
 
 // Type aliases

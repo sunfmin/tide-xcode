@@ -18,3 +18,9 @@
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
 - The **host** is the macOS process that loads a prototype's library and draws its runs offscreen.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
+- A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
+- An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.
+- The **ledger** records the digest of each file as tide-xcode last wrote it, and the **skeleton**, the version of what it writes.
+- A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited.
+- A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
+- A **rollback** undoes the last upgrade that wrote anything.

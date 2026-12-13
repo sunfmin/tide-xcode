@@ -30,6 +30,35 @@ pub(all) enum Request {
   Tokens(verb~ : TokensVerb, system~ : String)
   /// `tide-xcode review request|run|check`.
   Review(ReviewVerb)
+  /// `tide-xcode new <dir>`: a new project, as its options declare it.
+  New(dir~ : String, options~ : NewOptions)
+  /// `tide-xcode inspect <dir>`.
+  Inspect(dir~ : String)
+  /// `tide-xcode upgrade <dir>`.
+  Upgrade(dir~ : String, verb~ : UpgradeVerb)
+}
+
+///|
+/// What `new` was given, unchecked: the manifest judges it.
+#derive(Eq, Debug)
+pub(all) struct NewOptions {
+  name : String
+  bundle_id : String
+  summary : String
+  platforms : FixedArray[String]
+  locales : FixedArray[String]
+  editions : FixedArray[String]
+}
+
+///|
+/// What `upgrade` does.
+#derive(Eq, Debug)
+pub(all) enum UpgradeVerb {
+  /// Brings the project to this build's files; with `dry_run`, only answers
+  /// the plan. Each of `resolved` is a conflict the owner merged.
+  Apply(dry_run~ : Bool, resolved~ : FixedArray[String])
+  /// Undoes the last upgrade that wrote anything.
+  Rollback
 }
 
 ///|
@@ -95,6 +124,18 @@ pub(all) enum Refusal {
   DesignSystem
   /// The reviewer could not be started or answered no verdict.
   ReviewerUnavailable
+  /// A manifest, or `new`'s options, declare what a project cannot have.
+  BadProject
+  /// `new`'s directory holds something already.
+  NotEmpty
+  /// The directory holds no project `new` made.
+  NotAProject
+  /// A newer tide-xcode last wrote the project.
+  NewerSkeleton
+  /// A file could not be written; the upgrade was undone.
+  WriteFailed
+  /// There is no upgrade to undo.
+  NoRollback
 }
 
 ///|
@@ -110,6 +151,12 @@ pub fn Refusal::all() -> Array[Refusal] {
     StaleEvidence,
     DesignSystem,
     ReviewerUnavailable,
+    BadProject,
+    NotEmpty,
+    NotAProject,
+    NewerSkeleton,
+    WriteFailed,
+    NoRollback,
   ]
 }
 
@@ -125,6 +172,12 @@ pub impl @help.Table for Refusal with fn code(self) {
     StaleEvidence => "stale_evidence"
     DesignSystem => "design_system"
     ReviewerUnavailable => "reviewer_unavailable"
+    BadProject => "bad_project"
+    NotEmpty => "not_empty"
+    NotAProject => "not_a_project"
+    NewerSkeleton => "newer_skeleton"
+    WriteFailed => "write_failed"
+    NoRollback => "no_rollback"
   }
 }
 
@@ -149,6 +202,18 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The design system has errors, each a fault: correct them with `tokens check` before any screen is reviewed or the Swift written."
     ReviewerUnavailable =>
       "No independent review could be had: the reviewer program is not set, does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
+    BadProject =>
+      "The manifest, or `new`'s options, declare what a project cannot have: each fault names one thing and what it may be."
+    NotEmpty =>
+      "`new`'s directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything. Run `upgrade` on a project `new` made."
+    NotAProject =>
+      "The directory holds no `tide-xcode.json`: it is no project `new` made. Run `new` first."
+    NewerSkeleton =>
+      "A newer tide-xcode last wrote the project (its `.tide/ledger.json` records a newer skeleton): upgrade tide-xcode first."
+    WriteFailed =>
+      "A file could not be written: every file the upgrade had written was put back as it was, and the ledger with it. The message names the file and why."
+    NoRollback =>
+      "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
   }
 }
 
@@ -183,6 +248,29 @@ pub(all) enum Answer {
   /// `review check`'s answer, blocked unless it passes. Made by
   /// `Answer::checked`.
   Checked(@review.Outcome, blocked~ : Bool)
+  /// `new`'s and `upgrade`'s answer: the plan, done unless `dry_run`;
+  /// blocked when a file is in conflict. Made by `Answer::upgraded`.
+  Upgraded(
+    dry_run~ : Bool,
+    steps~ : FixedArray[@project.Step],
+    checks~ : FixedArray[String],
+    blocked~ : Bool,
+  )
+  /// `inspect`'s answer: the manifest, the skeleton that last wrote the
+  /// project, and the plan `upgrade` would carry out.
+  Inspected(
+    manifest~ : @project.Manifest,
+    skeleton~ : Int32?,
+    steps~ : FixedArray[@project.Step],
+    checks~ : FixedArray[String],
+  )
+  /// `upgrade --rollback`'s answer: what was put back, removed, and kept
+  /// because it was edited since.
+  RolledBack(
+    restored~ : FixedArray[String],
+    removed~ : FixedArray[String],
+    kept~ : FixedArray[String],
+  )
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -237,6 +325,12 @@ pub fn Refusal::exit_code(
     StaleEvidence => ExitCode::new(8)
     DesignSystem => ExitCode::new(9)
     ReviewerUnavailable => ExitCode::new(10)
+    BadProject => ExitCode::new(11)
+    NotEmpty => ExitCode::new(12)
+    NotAProject => ExitCode::new(13)
+    NewerSkeleton => ExitCode::new(14)
+    WriteFailed => ExitCode::new(15)
+    NoRollback => ExitCode::new(16)
   }
 }
 
@@ -293,7 +387,7 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
-    Checked(_, blocked~) =>
+    Checked(_, blocked~) | Upgraded(blocked~, ..) =>
       if blocked {
         blocked_exit()
       } else {
@@ -340,5 +434,35 @@ pub fn Answer::design_system(errors : Array[@design.Finding]) -> Answer {
   Refused(
     error="the design system has \{errors.length()} error(s): correct them before reviewing screens or writing Swift",
     faults=FixedArray::from_array(faults),
+  )
+}
+
+///|
+/// `new`'s and `upgrade`'s answer: blocked when a file is in conflict.
+pub fn Answer::upgraded(
+  steps : Array[@project.Step],
+  dry_run~ : Bool,
+  checks~ : Array[String],
+) -> Answer {
+  Upgraded(
+    dry_run~,
+    steps=FixedArray::from_array(steps),
+    checks=FixedArray::from_array(checks),
+    blocked=steps.iter().any(s => s.action() == Conflict),
+  )
+}
+
+///|
+/// The refusal of a manifest with problems: one fault for each.
+pub fn Answer::bad_project(problems : Array[String]) -> Answer {
+  Refused(
+    error="the project declares \{problems.length()} thing(s) it cannot have",
+    faults=FixedArray::from_array(
+      problems.map(p => {
+        code: BadProject,
+        message: p,
+        fix: "correct it in tide-xcode.json (or `new`'s options) as the message says",
+      }),
+    ),
   )
 }

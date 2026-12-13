@@ -34,7 +34,42 @@ pub impl ToJson for Request with fn to_json(self) {
       o["explanations"] = optional_json(explanations)
       Json::object(o)
     }
+    New(dir~, options~) =>
+      {
+        "command": "new",
+        "dir": Json::string(dir),
+        "name": Json::string(options.name),
+        "bundle_id": Json::string(options.bundle_id),
+        "summary": Json::string(options.summary),
+        "platforms": ToJson::to_json(options.platforms),
+        "locales": ToJson::to_json(options.locales),
+        "editions": ToJson::to_json(options.editions),
+      }
+    Inspect(dir~) => { "command": "inspect", "dir": Json::string(dir) }
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
+      {
+        "command": "upgrade",
+        "verb": "apply",
+        "dir": Json::string(dir),
+        "dry_run": Json::boolean(dry_run),
+        "resolved": ToJson::to_json(resolved),
+      }
+    Upgrade(dir~, verb=Rollback) =>
+      { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
   }
+}
+
+///|
+/// The string field `key` of a request's JSON.
+fn field(
+  object : Map[String, Json],
+  key : String,
+  path : @json.JsonPath,
+) -> String raise @json.JsonDecodeError {
+  guard object.get(key) is Some(String(s)) else {
+    raise path.error("a request names its `\{key}`")
+  }
+  s
 }
 
 ///|
@@ -127,6 +162,38 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
           explanations=optional_from(object.get("explanations"), path),
         ),
       )
+    ("new", _) =>
+      New(dir=field(object, "dir", path), options={
+        name: field(object, "name", path),
+        bundle_id: field(object, "bundle_id", path),
+        summary: field(object, "summary", path),
+        platforms: @json.from_json(
+          object.get("platforms").unwrap_or(Json::array([])),
+          path~,
+        ),
+        locales: @json.from_json(
+          object.get("locales").unwrap_or(Json::array([])),
+          path~,
+        ),
+        editions: @json.from_json(
+          object.get("editions").unwrap_or(Json::array([])),
+          path~,
+        ),
+      })
+    ("inspect", _) => Inspect(dir=field(object, "dir", path))
+    ("upgrade", "apply") =>
+      Upgrade(
+        dir=field(object, "dir", path),
+        verb=Apply(
+          dry_run=object.get("dry_run") is Some(True),
+          resolved=@json.from_json(
+            object.get("resolved").unwrap_or(Json::array([])),
+            path~,
+          ),
+        ),
+      )
+    ("upgrade", "rollback") =>
+      Upgrade(dir=field(object, "dir", path), verb=Rollback)
     _ => raise path.error("no command `\{command}` `\{verb}`")
   }
 }
@@ -201,8 +268,66 @@ pub impl ToJson for Answer with fn to_json(self) {
     Asked(request) => ToJson::to_json(request)
     Recorded(record) => ToJson::to_json(record)
     Checked(outcome, ..) => ToJson::to_json(outcome)
+    Upgraded(dry_run~, steps~, checks~, blocked~) =>
+      {
+        "status": Json::string(if blocked { "conflict" } else { "current" }),
+        "dry_run": Json::boolean(dry_run),
+        "skeleton": Json::number(@project.skeleton.to_double()),
+        "files": ToJson::to_json(steps),
+        "conflicts": ToJson::to_json(conflicts(steps)),
+        "checks": ToJson::to_json(checks),
+      }
+    Inspected(manifest~, skeleton~, steps~, checks~) =>
+      {
+        "project": ToJson::to_json(manifest),
+        "skeleton": {
+          "project": optional_json(skeleton),
+          "tool": Json::number(@project.skeleton.to_double()),
+        },
+        "status": Json::string(project_status(steps)),
+        "files": ToJson::to_json(steps),
+        "conflicts": ToJson::to_json(conflicts(steps)),
+        "core_flows": Json::array(
+          Array::from_fixed_array(manifest.core_flows).map(f => {
+            guard ToJson::to_json(f) is Object(o) else { Json::null() }
+            o["integration"] = "closed"
+            o["why"] = Json::string(integration_closed)
+            Json::object(o)
+          }),
+        ),
+        "checks": ToJson::to_json(checks),
+      }
+    RolledBack(restored~, removed~, kept~) =>
+      {
+        "restored": ToJson::to_json(restored),
+        "removed": ToJson::to_json(removed),
+        "kept": ToJson::to_json(kept),
+      }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
+  }
+}
+
+///|
+/// Why a core flow's integration is closed: this build reads no approval.
+pub let integration_closed : String = "no verified owner approval of its screens and behavior (docs/adr/0005-approval.md): it stays on fixtures"
+
+///|
+/// The paths in conflict.
+fn conflicts(steps : FixedArray[@project.Step]) -> Array[String] {
+  steps.iter().filter(s => s.action() == Conflict).map(s => s.path()).collect()
+}
+
+///|
+/// Where a project stands: `conflict` when a file is, `behind` when an
+/// upgrade would write something, else `current`.
+fn project_status(steps : FixedArray[@project.Step]) -> String {
+  if steps.iter().any(s => s.action() == Conflict) {
+    "conflict"
+  } else if steps.iter().any(s => s.action() is (Create | Update | Retire)) {
+    "behind"
+  } else {
+    "current"
   }
 }
 
