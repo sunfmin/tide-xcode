@@ -71,5 +71,8 @@ async test "check's strings: a key the sources use that German lacks, named wher
       at: ["Sources/PantryApp/Add/AddView.swift:5"],
     },
   ])
+  // Without the app's sources, no source uses a string.
+  @fs.remove("\{project}/\{@project.strings_dir(m)}", recursive=true)
+  assert_eq(strings(project, m).missing(locales), [])
   @fs.remove(root, recursive=true)
 }

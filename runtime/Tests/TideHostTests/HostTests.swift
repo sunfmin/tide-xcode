@@ -261,6 +261,34 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// A tinted glass narrower than it is tall is filled with corners no
+    /// rounder than half its width, however large its corner radius: a
+    /// 20×60 pt glass of radius 100 is a capsule standing up, its straight
+    /// sides filled from 10 pt above its bottom.
+    func testAMacCaptureRoundsANarrowTintedGlassByHalfItsWidth() throws {
+        guard #available(macOS 26, *) else { throw XCTSkip("glass is macOS 26's") }
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let glass = NSGlassEffectView(frame: NSRect(x: 100, y: 100, width: 20, height: 60))
+        glass.cornerRadius = 100
+        glass.tintColor = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+        root.addSubview(glass)
+        canvas.place(root)
+        let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+        let shape = glass.convert(glass.bounds, to: frame)
+        let (png, _, _) = try canvas.png()
+        let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+        // A point of the frame, from its bottom left: the tint there or not.
+        func tinted(_ x: Double, _ y: Double) -> Bool {
+            guard let c = image.colorAt(x: Int(x * 2), y: image.pixelsHigh - Int(y * 2))?.usingColorSpace(.sRGB) else { return false }
+            return c.alphaComponent > 0.9 && c.redComponent - c.blueComponent > 0.5
+        }
+        XCTAssertTrue(tinted(shape.midX, shape.midY), "the glass at \(shape) is not tinted")
+        XCTAssertTrue(tinted(shape.minX + 1, shape.minY + 8), "the glass at \(shape) is rounder than half its width")
+        XCTAssertFalse(tinted(shape.minX + 0.5, shape.minY + 0.5), "the glass at \(shape) has a square corner")
+    }
+
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
     /// refused wherever it is asked for, by the session itself, and every
     /// run over the catalog leaves it out and names it, keeping the Mac
