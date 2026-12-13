@@ -134,6 +134,14 @@
       "commits_90d": 13,
       "commits_total": 13,
       "reason": "the macOS host behind Hosting: one handle(command) answers every host command; its churn is new commands, and its helpers are private"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Measure.swift",
+      "prod_lines": 289,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "one entry, run() -> Report, hides building, cold starts and the edit loop; EditPlan is its private helper; nothing is worth changing"
     }
   ],
   "kept_spans": [
