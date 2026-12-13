@@ -20,7 +20,7 @@ final class ScenarioTests: XCTestCase {
         var run = TideStarter.scenarios.first { $0.id == "recovered" }!.start
         run.send(.refresh)
         run.advance(300)
-        XCTAssertEqual(run.state.list, .failed("The server did not answer."))
+        XCTAssertEqual(run.state.list, .failed(TideStarter.failure))
         run.send(.refresh)
         run.advance(300)
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
@@ -39,17 +39,28 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items, TideStarter.sample)
     }
 
+    /// Add stays enabled at rest: a blank one says, beside the field, what
+    /// it lacks, until the user types.
+    func testABlankAddSaysWhatItLacksUntilTheUserTypes() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.add)
+        XCTAssertEqual(run.state.missing, StarterID.draft)
+        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.missing })
+        run.send(.edit(text: "W"))
+        XCTAssertNil(run.state.missing)
+    }
+
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
         let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-        XCTAssertEqual(run.state.items.first?.title, "Plan the first two screens")
+        XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
         XCTAssertEqual(run.state.items.first?.done, false)
     }
 
     func testOpeningAnItemStartsItsTitleAsTheDraft() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         run.send(.open(id: "item-second"))
-        XCTAssertEqual(run.state.titleDraft, "Review it on the host")
+        XCTAssertEqual(run.state.titleDraft, TideStarter.sample[1].title)
         XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
     }
 
@@ -58,6 +69,7 @@ final class ScenarioTests: XCTestCase {
         run.send(.editTitle(text: "  "))
         run.send(.rename)
         XCTAssertEqual(run.state.items, TideStarter.sample)
+        XCTAssertEqual(run.state.missing, StarterID.titleField)
     }
 
     func testTheAppLaunchesOnTheFixtures() {

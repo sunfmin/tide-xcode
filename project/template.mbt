@@ -20,6 +20,31 @@ let template_files : Array[(String, String)] = [
       #|        WindowGroup {
       #|            TideStarter.view(store.run.state) { store.send($0) }
       #|        }
+      #|        #if os(macOS)
+      #|        // The menu bar: what the toolbar and the item offer, with their
+      #|        // shortcuts, disabled where they do not apply rather than hidden.
+      #|        .commands {
+      #|            CommandGroup(replacing: .newItem) {
+      #|                Button("Add Item") { store.send(.add) }
+      #|                    .keyboardShortcut("n")
+      #|            }
+      #|            CommandGroup(replacing: .saveItem) {
+      #|                Button("Save") { store.send(.rename) }
+      #|                    .keyboardShortcut("s")
+      #|                    .disabled(opened == nil)
+      #|            }
+      #|            CommandMenu("Item") {
+      #|                Button("Mark as Done or Not Done") { if let id = opened { store.send(.toggle(id: id)) } }
+      #|                    .keyboardShortcut("d", modifiers: [.command, .shift])
+      #|                    .disabled(opened == nil)
+      #|            }
+      #|        }
+      #|        #endif
+      #|    }
+      #|
+      #|    private var opened: String? {
+      #|        guard case .detail(let id)? = store.run.state.path.last else { return nil }
+      #|        return id
       #|    }
       #|}
       #|
@@ -2924,6 +2949,26 @@ let template_files : Array[(String, String)] = [
       #|{
       #|  "sourceLanguage": "en",
       #|  "strings": {
+      #|    "A title can’t be empty.": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "标题不能为空。"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Access Needed": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "需要访问权限"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "Add": {
       #|      "localizations": {
       #|        "zh-Hans": {
@@ -2934,12 +2979,42 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
+      #|    "Add the first thing you want to get done.": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "添加你想完成的第一件事。"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Add the item": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "添加此项目"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "Allow Access": {
       #|      "localizations": {
       #|        "zh-Hans": {
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "允许访问"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Couldn’t Load Items": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "无法载入项目"
       #|          }
       #|        }
       #|      }
@@ -2964,12 +3039,12 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
-      #|    "Loading": {
+      #|    "Loading your items…": {
       #|      "localizations": {
       #|        "zh-Hans": {
       #|          "stringUnit": {
       #|            "state": "translated",
-      #|            "value": "正在载入"
+      #|            "value": "正在载入你的项目…"
       #|          }
       #|        }
       #|      }
@@ -3004,7 +3079,17 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
-      #|    "No items yet": {
+      #|    "No Item Selected": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "未选择项目"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "No Items Yet": {
       #|      "localizations": {
       #|        "zh-Hans": {
       #|          "stringUnit": {
@@ -3030,6 +3115,16 @@ let template_files : Array[(String, String)] = [
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "保存"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Select an item to rename it or mark it done.": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "选择一个项目来重命名或标记为完成。"
       #|          }
       #|        }
       #|      }
@@ -3060,6 +3155,16 @@ let template_files : Array[(String, String)] = [
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "重试"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Type a title first.": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "请先输入标题。"
       #|          }
       #|        }
       #|      }
@@ -3120,12 +3225,16 @@ let template_files : Array[(String, String)] = [
       #|    public var draft: String
       #|    /// What the user has typed for the opened item's title.
       #|    public var titleDraft: String
+      #|    /// The field whose button was pressed while it was blank: its screen
+      #|    /// says there what it lacks, as the button stays enabled at rest.
+      #|    public var missing: String?
       #|
-      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "") {
+      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "", missing: String? = nil) {
       #|        self.path = path
       #|        self.list = list
       #|        self.draft = draft
       #|        self.titleDraft = titleDraft
+      #|        self.missing = missing
       #|    }
       #|
       #|    public var items: [Item] {
@@ -3195,9 +3304,11 @@ let template_files : Array[(String, String)] = [
       #|            state.list = .denied
       #|        case .edit(text: let text):
       #|            state.draft = text
+      #|            state.missing = nil
       #|        case .add:
       #|            let title = state.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-      #|            guard !title.isEmpty, case .loaded(var items) = state.list else { return }
+      #|            guard case .loaded(var items) = state.list else { return }
+      #|            guard !title.isEmpty else { return state.missing = StarterID.draft }
       #|            items.append(Item(world.makeID("item"), title))
       #|            state.list = .loaded(items)
       #|            state.draft = ""
@@ -3205,16 +3316,20 @@ let template_files : Array[(String, String)] = [
       #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
       #|        case .editTitle(text: let text):
       #|            state.titleDraft = text
+      #|            state.missing = nil
       #|        case .rename:
       #|            let title = state.titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-      #|            guard !title.isEmpty, case .detail(let id)? = state.path.last else { return }
+      #|            guard case .detail(let id)? = state.path.last else { return }
+      #|            guard !title.isEmpty else { return state.missing = StarterID.titleField }
       #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, title, done: $0.done) : $0 })
       #|        case .open(id: let id):
       #|            guard let item = state.items.first(where: { $0.id == id }) else { return }
       #|            state.path.append(.detail(id))
       #|            state.titleDraft = item.title
+      #|            state.missing = nil
       #|        case .back:
       #|            _ = state.path.popLast()
+      #|            state.missing = nil
       #|        case .requestAccess:
       #|            world.schedule(.accessAnswered(granted: world.fixtures.grantsAccess), after: world.fixtures.latency)
       #|        case .accessAnswered(granted: let granted):
@@ -3226,9 +3341,14 @@ let template_files : Array[(String, String)] = [
       #|        switch state.path.last {
       #|        case .detail(let id)?:
       #|            guard let item = state.items.first(where: { $0.id == id }) else { return [] }
-      #|            return [
+      #|            var shown = [
       #|                SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
       #|                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+      #|            ]
+      #|            if state.missing == StarterID.titleField {
+      #|                shown.append(SemanticItem(StarterID.missing, role: "banner", label: "A title can’t be empty."))
+      #|            }
+      #|            return shown + [
       #|                SemanticItem(StarterID.rename, role: "button", label: "Save"),
       #|                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
       #|            ]
@@ -3236,7 +3356,7 @@ let template_files : Array[(String, String)] = [
       #|            var shown = [SemanticItem(StarterID.title, role: "title", label: "Items")]
       #|            switch state.list {
       #|            case .loading:
-      #|                shown.append(SemanticItem(StarterID.loading, role: "banner", label: "Loading"))
+      #|                shown.append(SemanticItem(StarterID.loading, role: "banner", label: "Loading your items…"))
       #|            case .failed(let reason):
       #|                shown.append(SemanticItem(StarterID.failure, role: "banner", label: reason))
       #|                shown.append(SemanticItem(StarterID.retry, role: "button", label: "Try Again"))
@@ -3246,7 +3366,10 @@ let template_files : Array[(String, String)] = [
       #|            case .loaded(let items):
       #|                shown.append(SemanticItem(StarterID.draft, role: "field", label: "New item"))
       #|                shown.append(SemanticItem(StarterID.add, role: "button", label: "Add"))
-      #|                if items.isEmpty { shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No items yet")) }
+      #|                if state.missing == StarterID.draft {
+      #|                    shown.append(SemanticItem(StarterID.missing, role: "banner", label: "Type a title first."))
+      #|                }
+      #|                if items.isEmpty { shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet")) }
       #|                shown += items.map { SemanticItem($0.id, role: "row", label: $0.title) }
       #|            }
       #|            return shown
@@ -3275,6 +3398,8 @@ let template_files : Array[(String, String)] = [
       #|    public static let titleField = "detail.title-field"
       #|    public static let rename = "detail.rename"
       #|    public static let toggle = "detail.toggle"
+      #|    /// What a blank field lacks, said beside it.
+      #|    public static let missing = "field.missing"
       #|}
       #|
     ),
@@ -3973,22 +4098,56 @@ let template_files : Array[(String, String)] = [
     ),
   ),
   (
+    "Sources/TideStarterApp/Sample.swift",
+    (
+      #|// The sample content every preview, scenario, capture and store screenshot
+      #|// shows, in one place: what a person using the app would really write.
+      #|// Replace it with the app's own; nothing else holds sample text.
+      #|
+      #|extension TideStarter {
+      #|    /// A short list, one item done.
+      #|    static let sample = [
+      #|        Item("item-first", "Book the dentist for next week"),
+      #|        Item("item-second", "Return the library books", done: true),
+      #|        Item("item-third", "Buy oat milk, eggs and coffee beans"),
+      #|    ]
+      #|
+      #|    /// A title too long for one line: every screen decides to wrap it.
+      #|    static let longTitle = Item(
+      #|        "item-long",
+      #|        "Call the landlord about the dripping kitchen tap and ask whether the plumber can come before Friday afternoon"
+      #|    )
+      #|
+      #|    /// More items than a screen holds.
+      #|    static let many: [Item] = sample + [
+      #|        "Renew the car insurance", "Pick up the dry cleaning", "Send Grandma a birthday card",
+      #|        "Water the balcony plants", "Pay the electricity bill", "Back up the laptop",
+      #|        "Book a table for Saturday", "Return the hiking boots", "Order new contact lenses",
+      #|        "Plan the weekend bike ride", "Fix the squeaky bedroom door", "Change the air filter",
+      #|        "Cancel the unused gym membership", "Print the boarding passes", "Clean out the fridge",
+      #|    ].enumerated().map { Item("item-\($0.offset + 4)", $0.element, done: $0.offset % 4 == 1) }
+      #|
+      #|    /// What the add-item scenario types.
+      #|    static let added = "Pick up the birthday cake"
+      #|    /// What the edit-item scenario renames the first item to.
+      #|    static let renamed = "Book the dentist for Tuesday morning"
+      #|    /// What the service says when it fails.
+      #|    static let failure = "The server didn’t answer. Check your connection and try again."
+      #|}
+      #|
+    ),
+  ),
+  (
     "Sources/TideStarterApp/Scenarios.swift",
     (
       #|import SwiftUI
       #|import TideScene
       #|
       #|extension TideStarter {
-      #|    static let sample = [
-      #|        Item("item-first", "Plan the first screen"),
-      #|        Item("item-second", "Review it on the host", done: true),
-      #|        Item("item-third", "Ask the owner to approve the core flow"),
-      #|    ]
-      #|
       #|    /// The service answers the sample.
       #|    static let loadsSample = AppFixtures(loads: [.items(sample)])
       #|    /// The service fails once, then answers the sample.
-      #|    static let failsOnce = AppFixtures(loads: [.failure("The server did not answer."), .items(sample)])
+      #|    static let failsOnce = AppFixtures(loads: [.failure(failure), .items(sample)])
       #|
       #|    /// The scenarios: every state a screen shows, and the flows between
       #|    /// them. Previews, tests, the native host and store screenshots all
@@ -4005,12 +4164,22 @@ let template_files : Array[(String, String)] = [
       #|            expect: [.shows(StarterID.empty), .items(role: "row", ids: [])]
       #|        ),
       #|        Scenario(
+      #|            "list-long", "A title too long for one line", state: AppState(list: .loaded([longTitle] + sample)),
+      #|            fixtures: loadsSample,
+      #|            expect: [.items(role: "row", ids: [longTitle.id] + sample.map(\.id))]
+      #|        ),
+      #|        Scenario(
+      #|            "list-many", "More items than the screen holds", state: AppState(list: .loaded(many)),
+      #|            fixtures: loadsSample,
+      #|            expect: [.items(role: "row", ids: many.map(\.id))]
+      #|        ),
+      #|        Scenario(
       #|            "list-loading", "Loading", state: AppState(list: .loading),
       #|            fixtures: loadsSample,
       #|            expect: [.shows(StarterID.loading), .hides(StarterID.add)]
       #|        ),
       #|        Scenario(
-      #|            "list-failure", "The service failed", state: AppState(list: .failed("The server did not answer.")),
+      #|            "list-failure", "The service failed", state: AppState(list: .failed(failure)),
       #|            fixtures: loadsSample,
       #|            expect: [.shows(StarterID.failure), .shows(StarterID.retry)]
       #|        ),
@@ -4029,14 +4198,14 @@ let template_files : Array[(String, String)] = [
       #|        Scenario(
       #|            "add-item", "Adds an item", state: AppState(list: .loaded(sample)),
       #|            fixtures: loadsSample,
-      #|            steps: [.send(.edit(text: "Write the release notes")), .send(.add)],
+      #|            steps: [.send(.edit(text: added)), .send(.add)],
       #|            expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
       #|        ),
       #|        Scenario(
       #|            "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
       #|            fixtures: loadsSample,
       #|            steps: [
-      #|                .send(.open(id: "item-first")), .send(.editTitle(text: "Plan the first two screens")),
+      #|                .send(.open(id: "item-first")), .send(.editTitle(text: renamed)),
       #|                .send(.rename), .send(.back),
       #|            ],
       #|            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
@@ -4065,6 +4234,8 @@ let template_files : Array[(String, String)] = [
       #|
       #|#Preview("Three items") { TideStarter.preview("list-loaded") }
       #|#Preview("Empty") { TideStarter.preview("list-empty") }
+      #|#Preview("Long title") { TideStarter.preview("list-long") }
+      #|#Preview("Many items") { TideStarter.preview("list-many") }
       #|#Preview("Failure") { TideStarter.preview("list-failure") }
       #|#Preview("Denied") { TideStarter.preview("list-denied") }
       #|#Preview("Detail") { TideStarter.preview("detail") }
@@ -4077,163 +4248,370 @@ let template_files : Array[(String, String)] = [
       #|import SwiftUI
       #|import TideScene
       #|
-      #|/// The app's root: the list, with what the user opened pushed on top.
+      #|// The screens, each in its platform's idiom (design/plan.md): on iOS and
+      #|// iPadOS one navigation stack over one grouped background, a large title on
+      #|// the list alone; on the Mac a split view, the items in the sidebar and the
+      #|// opened one beside them in a plain pane, adding and saving in the toolbar
+      #|// and the menu bar.
+      #|
+      #|/// The app's root: the list, with what the user opened beside it on the
+      #|/// Mac and pushed on top of it on iOS.
       #|struct AppRoot: View {
       #|    let state: AppState
       #|    let send: (AppAction) -> Void
       #|
       #|    var body: some View {
+      #|        root
+      #|            .tint(DesignTokens.Colors.accent)
+      #|            .controlSize(DesignTokens.Controls.size)
+      #|    }
+      #|
+      #|    private var opened: Item? {
+      #|        guard case .detail(let id)? = state.path.last else { return nil }
+      #|        return state.items.first { $0.id == id }
+      #|    }
+      #|
+      #|    #if os(macOS)
+      #|    private var root: some View {
+      #|        NavigationSplitView {
+      #|            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: opened?.id, send: send)
+      #|                .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+      #|        } detail: {
+      #|            Group {
+      #|                if let item = opened {
+      #|                    ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+      #|                } else if !state.items.isEmpty {
+      #|                    ContentUnavailableView {
+      #|                        Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+      #|                    } description: {
+      #|                        Text("Select an item to rename it or mark it done.", bundle: .module)
+      #|                    }
+      #|                } else {
+      #|                    ListStatus(list: state.list, send: send)
+      #|                }
+      #|            }
+      #|            .toolbar {
+      #|                if case .loaded = state.list {
+      #|                    ToolbarItem(placement: .navigation) {
+      #|                        ItemComposer(draft: state.draft, missing: state.missing, send: send)
+      #|                    }
+      #|                }
+      #|            }
+      #|        }
+      #|    }
+      #|    #else
+      #|    private var root: some View {
       #|        NavigationStack(path: Binding(get: { state.path }, set: { path in
-      #|            if path.count < state.path.count { send(.back) }
+      #|            if path.count < state.path.count {
+      #|                send(.back)
+      #|            } else if path.count > state.path.count, case .detail(let id)? = path.last {
+      #|                send(.open(id: id))
+      #|            }
       #|        })) {
-      #|            ItemListScreen(list: state.list, draft: state.draft, send: send)
+      #|            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, selected: nil, send: send)
       #|                .navigationDestination(for: Route.self) { route in
       #|                    switch route {
       #|                    case .detail(let id):
       #|                        if let item = state.items.first(where: { $0.id == id }) {
-      #|                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, send: send)
+      #|                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
       #|                        }
       #|                    }
       #|                }
       #|        }
-      #|        .tint(DesignTokens.Colors.accent)
-      #|        .controlSize(DesignTokens.Controls.size)
       #|    }
+      #|    #endif
       #|}
       #|
-      #|/// The list: its typed inputs are the list's phase and the draft.
+      #|/// The list: its typed inputs are the list's phase, the draft, which field
+      #|/// lacks its input, and the item opened beside it on the Mac.
       #|public struct ItemListScreen: View {
       #|    let list: ListPhase
       #|    let draft: String
+      #|    let missing: String?
+      #|    let selected: String?
       #|    let send: (AppAction) -> Void
       #|
-      #|    public init(list: ListPhase, draft: String, send: @escaping (AppAction) -> Void) {
+      #|    public init(
+      #|        list: ListPhase, draft: String, missing: String? = nil, selected: String? = nil,
+      #|        send: @escaping (AppAction) -> Void
+      #|    ) {
       #|        self.list = list
       #|        self.draft = draft
+      #|        self.missing = missing
+      #|        self.selected = selected
       #|        self.send = send
       #|    }
       #|
       #|    public var body: some View {
-      #|        VStack(spacing: 0) {
-      #|            switch list {
-      #|            case .loading:
-      #|                Spacer()
-      #|                ProgressView { Text("Loading", bundle: .module) }.semantic(StarterID.loading)
-      #|                Spacer()
-      #|            case .failed(let reason):
-      #|                notice("exclamationmark.triangle", Text(verbatim: reason), id: StarterID.failure,
-      #|                       button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
-      #|            case .denied:
-      #|                notice("lock", Text("This app needs access to your items.", bundle: .module), id: StarterID.denied,
-      #|                       button: (Text("Allow Access", bundle: .module), StarterID.requestAccess, .requestAccess))
-      #|            case .loaded(let items):
-      #|                composer
-      #|                if items.isEmpty {
-      #|                    notice("checklist", Text("No items yet", bundle: .module), id: StarterID.empty, button: nil)
-      #|                } else {
-      #|                    rows(items)
+      #|        content.navigationTitle(Text("Items", bundle: .module))
+      #|    }
+      #|
+      #|    @ViewBuilder private var content: some View {
+      #|        if case .loaded(let items) = list {
+      #|            ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
+      #|        } else {
+      #|            #if os(macOS)
+      #|            // The pane beside says why there are none.
+      #|            Color.clear
+      #|            #else
+      #|            ListStatus(list: list, send: send)
+      #|            #endif
+      #|        }
+      #|    }
+      #|
+      #|    #if os(macOS)
+      #|    /// The sidebar: the items, each opening beside it. Adding is the
+      #|    /// toolbar's, as every global action is.
+      #|    @ViewBuilder private func loaded(_ items: [Item]) -> some View {
+      #|        if items.isEmpty {
+      #|            Color.clear
+      #|        } else {
+      #|            List(selection: Binding(get: { selected }, set: { id in
+      #|                if let id { open(id) } else if selected != nil { send(.back) }
+      #|            })) {
+      #|                ForEach(items) { item in
+      #|                    // Pressed as a button, as assistive clients and
+      #|                    // recorded flows press it; selected as a row.
+      #|                    Button { open(item.id) } label: { ItemRow(item: item) }
+      #|                        .buttonStyle(.plain)
+      #|                        .tag(item.id)
       #|                }
       #|            }
       #|        }
-      #|        .background(DesignTokens.Colors.surfaceBase)
-      #|        .navigationTitle(Text("Items", bundle: .module))
       #|    }
       #|
-      #|    private var composer: some View {
-      #|        HStack(spacing: DesignTokens.Spacing.s) {
-      #|            TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
-      #|                Text("New item", bundle: .module)
+      #|    /// Opens `id` beside the list, in place of the one opened.
+      #|    private func open(_ id: String) {
+      #|        guard id != selected else { return }
+      #|        if selected != nil { send(.back) }
+      #|        send(.open(id: id))
+      #|    }
+      #|    #else
+      #|    /// The list: the items, then the row that adds one, in one grouped
+      #|    /// list on one background.
+      #|    private func loaded(_ items: [Item]) -> some View {
+      #|        List {
+      #|            if items.isEmpty {
+      #|                Section { ListStatus(list: list, send: send) }
       #|            }
-      #|            .textFieldStyle(.roundedBorder)
-      #|            .focusable(StarterID.draft)
-      #|            .onSubmit { send(.add) }
-      #|            Button { send(.add) } label: { Text("Add", bundle: .module) }
-      #|                .frame(minHeight: DesignTokens.Controls.minimumTarget)
-      #|                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-      #|                .semantic(StarterID.add)
-      #|        }
-      #|        .padding(DesignTokens.Spacing.m)
-      #|    }
-      #|
-      #|    private func rows(_ items: [Item]) -> some View {
-      #|        ScrollViewReader { proxy in
-      #|            List(items) { item in
-      #|                Button { send(.open(id: item.id)) } label: {
-      #|                    Label(item.title, systemImage: item.done ? "checkmark.circle.fill" : "circle")
-      #|                        .font(DesignTokens.Fonts.body)
-      #|                        .strikethrough(item.done)
-      #|                        .foregroundStyle(item.done ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
+      #|            Section {
+      #|                ForEach(items) { item in
+      #|                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+      #|                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
       #|                }
-      #|                .buttonStyle(.plain)
-      #|                .frame(minHeight: DesignTokens.Controls.minimumTarget)
-      #|                .accessibilityValue(doneness(item))
-      #|                .semantic(item.id)
+      #|                ItemComposer(draft: draft, missing: missing, send: send)
+      #|            } footer: {
+      #|                if missing == StarterID.draft {
+      #|                    Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
+      #|                }
       #|            }
-      #|            .scrolls(proxy)
+      #|        }
+      #|        .listStyle(.insetGrouped)
+      #|    }
+      #|    #endif
+      #|}
+      #|
+      #|/// Why the list shows no items: loading, failed, denied, or none yet, each
+      #|/// with its one action. Nothing while it has items.
+      #|struct ListStatus: View {
+      #|    let list: ListPhase
+      #|    let send: (AppAction) -> Void
+      #|
+      #|    var body: some View {
+      #|        switch list {
+      #|        case .loading:
+      #|            ProgressView { Text("Loading your items…", bundle: .module) }
+      #|                .semantic(StarterID.loading)
+      #|                .frame(maxWidth: .infinity, maxHeight: .infinity)
+      #|        case .failed(let reason):
+      #|            notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(verbatim: reason),
+      #|                   id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
+      #|        case .denied:
+      #|            notice("lock", Text("Access Needed", bundle: .module), Text("This app needs access to your items.", bundle: .module),
+      #|                   id: StarterID.denied, button: (Text("Allow Access", bundle: .module), StarterID.requestAccess, .requestAccess))
+      #|        case .loaded(let items) where items.isEmpty:
+      #|            ContentUnavailableView {
+      #|                Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
+      #|            } description: {
+      #|                Text("Add the first thing you want to get done.", bundle: .module)
+      #|            }
+      #|        case .loaded:
+      #|            EmptyView()
       #|        }
       #|    }
       #|
       #|    private func notice(
-      #|        _ symbol: String, _ text: Text, id: String,
-      #|        button: (Text, String, AppAction)?
+      #|        _ symbol: String, _ title: Text, _ description: Text, id: String,
+      #|        button: (Text, String, AppAction)
       #|    ) -> some View {
-      #|        VStack(spacing: DesignTokens.Spacing.m) {
-      #|            Spacer()
-      #|            Image(systemName: symbol).font(.largeTitle).foregroundStyle(DesignTokens.Colors.textSecondary)
-      #|            text.font(DesignTokens.Fonts.body).multilineTextAlignment(.center).semantic(id)
-      #|            if let (title, buttonID, action) = button {
-      #|                Button { send(action) } label: { title.font(DesignTokens.Fonts.button) }
-      #|                    .buttonStyle(.borderedProminent)
-      #|                    .semantic(buttonID)
-      #|            }
-      #|            Spacer()
+      #|        ContentUnavailableView {
+      #|            Label { title } icon: { Image(systemName: symbol) }
+      #|        } description: {
+      #|            description.semantic(id)
+      #|        } actions: {
+      #|            Button { send(button.2) } label: { button.0 }
+      #|                .buttonStyle(.borderedProminent)
+      #|                .semantic(button.1)
       #|        }
-      #|        .padding(DesignTokens.Spacing.m)
-      #|        .frame(maxWidth: .infinity)
       #|    }
       #|}
       #|
-      #|/// One item, opened: its typed inputs are the item and the title being
-      #|/// typed for it.
+      #|/// One item as a row: its check, then its title, wrapped.
+      #|struct ItemRow: View {
+      #|    let item: Item
+      #|
+      #|    var body: some View {
+      #|        Label {
+      #|            // A long title wraps, as people write them: never cut.
+      #|            Text(verbatim: item.title)
+      #|                .fixedSize(horizontal: false, vertical: true)
+      #|                .strikethrough(item.done)
+      #|                .foregroundStyle(item.done ? Color.secondary : Color.primary)
+      #|        } icon: {
+      #|            // The one bold mark: a done item's check, in the accent.
+      #|            Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+      #|                .foregroundStyle(item.done ? DesignTokens.Colors.accent : Color.secondary)
+      #|        }
+      #|        .accessibilityElement(children: .combine)
+      #|        .accessibilityValue(doneness(item))
+      #|        .semantic(item.id)
+      #|    }
+      #|}
+      #|
+      #|/// What adds an item: its button and the field its title is typed in.
+      #|/// On iOS a row of the list, the button leading in the accent; on the Mac
+      #|/// in the toolbar, the field as wide as a title needs, never the window's.
+      #|struct ItemComposer: View {
+      #|    let draft: String
+      #|    let missing: String?
+      #|    let send: (AppAction) -> Void
+      #|
+      #|    var body: some View {
+      #|        HStack(spacing: DesignTokens.Spacing.s) {
+      #|            #if os(macOS)
+      #|            field.textFieldStyle(.roundedBorder).frame(width: 240)
+      #|            add.help(Text("Add the item", bundle: .module))
+      #|            #else
+      #|            add.buttonStyle(.borderless)
+      #|                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+      #|            field
+      #|            #endif
+      #|        }
+      #|    }
+      #|
+      #|    /// Add: a plain plus in the Mac toolbar, the accent's filled plus
+      #|    /// leading the iPhone's row.
+      #|    private var add: some View {
+      #|        Button { send(.add) } label: {
+      #|            #if os(macOS)
+      #|            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+      #|            #else
+      #|            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
+      #|                .labelStyle(.iconOnly)
+      #|                .font(.title2)
+      #|                .foregroundStyle(DesignTokens.Colors.accent)
+      #|            #endif
+      #|        }
+      #|        .semantic(StarterID.add)
+      #|    }
+      #|
+      #|    /// The draft's field. On the Mac, where the toolbar has no room below
+      #|    /// it, a blank Add is answered in the field's own prompt.
+      #|    private var field: some View {
+      #|        TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
+      #|            missing == StarterID.draft ? Text("Type a title first.", bundle: .module) : Text("New item", bundle: .module)
+      #|        }
+      #|        .focusable(StarterID.draft)
+      #|        .onSubmit { send(.add) }
+      #|    }
+      #|}
+      #|
+      #|/// One item, opened: its typed inputs are the item, the title being typed
+      #|/// for it, and which field lacks its input. The title is said once, in its
+      #|/// own field; Save is the toolbar's.
       #|public struct ItemDetailScreen: View {
       #|    let item: Item
       #|    let titleDraft: String
+      #|    let missing: String?
       #|    let send: (AppAction) -> Void
       #|
-      #|    public init(item: Item, titleDraft: String, send: @escaping (AppAction) -> Void) {
+      #|    public init(item: Item, titleDraft: String, missing: String? = nil, send: @escaping (AppAction) -> Void) {
       #|        self.item = item
       #|        self.titleDraft = titleDraft
+      #|        self.missing = missing
       #|        self.send = send
       #|    }
       #|
-      #|    private var canRename: Bool {
-      #|        let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-      #|        return !title.isEmpty && title != item.title
+      #|    public var body: some View {
+      #|        content
+      #|            .toolbar {
+      #|                ToolbarItem(placement: .confirmationAction) {
+      #|                    Button { send(.rename) } label: { Text("Save", bundle: .module) }
+      #|                        #if os(macOS)
+      #|                        .buttonStyle(.borderedProminent)
+      #|                        #endif
+      #|                        .keyboardShortcut(.defaultAction)
+      #|                        .semantic(StarterID.rename)
+      #|                }
+      #|            }
       #|    }
       #|
-      #|    public var body: some View {
-      #|        Form {
-      #|            Text(verbatim: item.title).font(DesignTokens.Fonts.title).semantic(StarterID.detailTitle)
-      #|            HStack(spacing: DesignTokens.Spacing.s) {
-      #|                TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) })) {
-      #|                    Text("Title", bundle: .module)
-      #|                }
-      #|                .focusable(StarterID.titleField)
-      #|                .onSubmit { send(.rename) }
-      #|                Button { send(.rename) } label: { Text("Save", bundle: .module) }
-      #|                    .frame(minHeight: DesignTokens.Controls.minimumTarget)
-      #|                    .disabled(!canRename)
-      #|                    .semantic(StarterID.rename)
-      #|            }
-      #|            Button { send(.toggle(id: item.id)) } label: {
-      #|                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
-      #|            }
-      #|            .accessibilityValue(doneness(item))
-      #|            .semantic(StarterID.toggle)
+      #|    private var titleField: some View {
+      #|        TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
+      #|            Text("Title", bundle: .module)
       #|        }
-      #|        .formStyle(.grouped)
-      #|        .navigationTitle(Text(verbatim: item.title))
+      #|        .focusable(StarterID.titleField)
+      #|        .onSubmit { send(.rename) }
       #|    }
+      #|
+      #|    private var lacking: some View {
+      #|        Text("A title can’t be empty.", bundle: .module).semantic(StarterID.missing)
+      #|    }
+      #|
+      #|    private var toggle: some View {
+      #|        Button { send(.toggle(id: item.id)) } label: {
+      #|            Label {
+      #|                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
+      #|            } icon: {
+      #|                Image(systemName: item.done ? "arrow.uturn.backward.circle" : "checkmark.circle")
+      #|            }
+      #|        }
+      #|        .accessibilityValue(doneness(item))
+      #|        .semantic(StarterID.toggle)
+      #|    }
+      #|
+      #|    #if os(macOS)
+      #|    /// A plain pane, no cards: the title as the pane's heading, edited in
+      #|    /// place, at a readable width, then what is done to it.
+      #|    private var content: some View {
+      #|        ScrollView {
+      #|            VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
+      #|                VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) {
+      #|                    titleField
+      #|                        .textFieldStyle(.plain)
+      #|                        .font(.title2.weight(.semibold))
+      #|                    if missing == StarterID.titleField { lacking.foregroundStyle(.secondary) }
+      #|                }
+      #|                toggle.controlSize(.large)
+      #|            }
+      #|            .padding(20)
+      #|            .frame(maxWidth: 560, alignment: .leading)
+      #|            .frame(maxWidth: .infinity, alignment: .leading)
+      #|        }
+      #|    }
+      #|    #else
+      #|    private var content: some View {
+      #|        Form {
+      #|            Section {
+      #|                titleField.font(.title3.weight(.semibold))
+      #|            } footer: {
+      #|                if missing == StarterID.titleField { lacking }
+      #|            }
+      #|            Section { toggle }
+      #|        }
+      #|        .navigationBarTitleDisplayMode(.inline)
+      #|    }
+      #|    #endif
       #|}
       #|
       #|/// Whether `item` is done, as assistive technologies read it on its row and
@@ -5346,7 +5724,7 @@ let template_files : Array[(String, String)] = [
       #|        var run = TideStarter.scenarios.first { $0.id == "recovered" }!.start
       #|        run.send(.refresh)
       #|        run.advance(300)
-      #|        XCTAssertEqual(run.state.list, .failed("The server did not answer."))
+      #|        XCTAssertEqual(run.state.list, .failed(TideStarter.failure))
       #|        run.send(.refresh)
       #|        run.advance(300)
       #|        XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
@@ -5365,17 +5743,28 @@ let template_files : Array[(String, String)] = [
       #|        XCTAssertEqual(run.state.items, TideStarter.sample)
       #|    }
       #|
+      #|    /// Add stays enabled at rest: a blank one says, beside the field, what
+      #|    /// it lacks, until the user types.
+      #|    func testABlankAddSaysWhatItLacksUntilTheUserTypes() {
+      #|        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+      #|        run.send(.add)
+      #|        XCTAssertEqual(run.state.missing, StarterID.draft)
+      #|        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.missing })
+      #|        run.send(.edit(text: "W"))
+      #|        XCTAssertNil(run.state.missing)
+      #|    }
+      #|
       #|    func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
       #|        let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
       #|        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-      #|        XCTAssertEqual(run.state.items.first?.title, "Plan the first two screens")
+      #|        XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
       #|        XCTAssertEqual(run.state.items.first?.done, false)
       #|    }
       #|
       #|    func testOpeningAnItemStartsItsTitleAsTheDraft() {
       #|        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
       #|        run.send(.open(id: "item-second"))
-      #|        XCTAssertEqual(run.state.titleDraft, "Review it on the host")
+      #|        XCTAssertEqual(run.state.titleDraft, TideStarter.sample[1].title)
       #|        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
       #|    }
       #|
@@ -5384,6 +5773,7 @@ let template_files : Array[(String, String)] = [
       #|        run.send(.editTitle(text: "  "))
       #|        run.send(.rename)
       #|        XCTAssertEqual(run.state.items, TideStarter.sample)
+      #|        XCTAssertEqual(run.state.missing, StarterID.titleField)
       #|    }
       #|
       #|    func testTheAppLaunchesOnTheFixtures() {
@@ -5605,6 +5995,51 @@ let template_files : Array[(String, String)] = [
       #|  "controls": { "minimum_target": 44, "mac_control_size": "regular" },
       #|  "motion": { "standard": { "duration_ms": 250 } }
       #|}
+      #|
+    ),
+  ),
+  (
+    "design/plan.md",
+    (
+      #|# Design plan
+      #|
+      #|The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list.
+      #|
+      #|## Brief
+      #|
+      #|A personal to-do list: see what is left, add a thing in a few keystrokes, rename it, tick it off. One feeling: calm. Nothing on screen competes with the list.
+      #|
+      #|## Tokens
+      #|
+      #|- Tint: the design system's `accent`, on every interactive element and nothing else (AD-159). All other colors are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).
+      #|- Type roles: the platform's text styles, no custom sizes. iOS: large title on the list, `title3` semibold for the item's title on its own screen, `body` for rows. Mac: 13 pt `body`, `title2` semibold for the opened item's heading (AD-175). Three sizes a screen at most (AD-151).
+      #|- Spacing: the design system's 4/8/16/24 scale; the Mac window's margins 20 pt, related controls 8 pt (AD-183).
+      #|- Controls: 44 pt targets on iOS; on the Mac `.controlSize` decides, never 44 pt.
+      #|
+      #|## Layout
+      #|
+      #|- iOS and iPadOS: one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
+      #|- macOS: a `NavigationSplitView`. The sidebar holds the items, which are the navigation. The detail pane is plain, with no cards and no grouped form: the opened item's title is its heading, edited in place, at a readable width of at most 560 pt. The toolbar holds the global actions: the new item's field, 240 pt wide and never the window's width, with Add, and Save, the one prominent action (AD-166, AD-168, AD-170, AD-173). Each toolbar command is in the menu bar with its shortcut: Add Item ⌘N, Save ⌘S, and Mark as Done or Not Done ⇧⌘D (AD-174).
+      #|- States: loading says what it loads, and a failure says what happened and offers Try Again. Denied asks for access, and an empty list invites the first item (AD-187, AD-193, AD-194). On the Mac each of these fills the content pane, not the sidebar. A long title wraps; many items scroll (AD-190).
+      #|- Primary actions stay enabled at rest. A blank Add or Save says beside its field what it lacks (AD-196).
+      #|
+      #|## The one bold place
+      #|
+      #|A done item's check: a filled circle in the accent. Everything around it stays quiet (AD-148).
+      #|
+      #|## Sample content
+      #|
+      #|`Sources/<Name>App/Sample.swift` holds every sample the previews, scenarios, captures and store screenshots show: plausible items a person would write, a long title and more items than a screen holds (AD-188, AD-189, AD-190).
+      #|
+      #|## Reviewed against the brief and the catalog
+      #|
+      #|What the review changed from the first draft, kept so the next review starts from it (AD-152):
+      #|
+      #|- The inline "New item" field and Add button above the list, on a white band, became a row of the grouped list on iOS and the toolbar's on the Mac.
+      #|- The detail's title, shown three times, is now said once.
+      #|- Add and Save, greyed out until typed into, are enabled at rest and say what they lack.
+      #|- The Mac's stretched iOS column became a split view with a toolbar and menu commands; its detail became a plain pane, not a grouped form.
+      #|- Developer-speak samples ("Review it on the host") became a person's to-dos.
       #|
     ),
   ),

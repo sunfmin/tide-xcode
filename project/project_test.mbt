@@ -128,6 +128,17 @@ test "a seed is the project's once written: edited, it is kept" {
 }
 
 ///|
+test "a new project starts with the starter's design plan, the project's to rewrite" {
+  let plan = @project.files(manifest(), system()).filter(f => {
+    f.path == "design/plan.md"
+  })
+  assert_eq(plan.length(), 1)
+  assert_true(plan[0].ownership is Seed)
+  assert_true(plan[0].content.has_prefix("# Design plan\n"))
+  assert_true(plan[0].content.contains("## The one bold place"))
+}
+
+///|
 test "a deleted file stays deleted; a retired one is removed unless edited" {
   let files = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(files, None, Map([]))

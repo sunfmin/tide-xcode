@@ -490,7 +490,10 @@ let runtime_files : Array[(String, String)] = [
       #|    /// What the window's accessibility elements carrying an identifier
       #|    /// read, in reading order.
       #|    func readings() -> [Reading] {
-      #|        guard let root = window.contentView else { return [] }
+      #|        // The whole window, its toolbar among it: a Mac app's global
+      #|        // actions live there.
+      #|        guard window.contentView != nil else { return [] }
+      #|        let root: NSObject = window
       #|        let scene = window.frame
       #|        return Accessibility.identified(under: root).map { id, element in
       #|            let role = Accessibility.string(element, "Role") ?? ""
@@ -564,7 +567,9 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// The editable AppKit field drawn where `frame` (screen points) is.
       #|    private func textField(at frame: NSRect?) -> NSTextField? {
-      #|        guard let frame, let root = window.contentView else { return nil }
+      #|        // The window's frame view: the toolbar's fields are outside its
+      #|        // content view.
+      #|        guard let frame, let root = window.contentView?.superview ?? window.contentView else { return nil }
       #|        func fields(_ view: NSView) -> [NSTextField] {
       #|            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
       #|        }
@@ -613,6 +618,11 @@ let runtime_files : Array[(String, String)] = [
       #|    override var isKeyWindow: Bool { true }
       #|    override var isMainWindow: Bool { true }
       #|    override var canBecomeKey: Bool { true }
+      #|    // Never ordered in (ADR 0007), so the window server never makes it
+      #|    // key: AppKit asks these for the look, and draws the sidebar, the
+      #|    // toolbar and every tinted control inactive unless they answer true.
+      #|    @objc var hasKeyAppearance: Bool { true }
+      #|    @objc var hasMainAppearance: Bool { true }
       #|}
       #|#endif
       #|
@@ -2001,9 +2011,10 @@ let runtime_files : Array[(String, String)] = [
       #|/// frame, each from a monotonic timestamp at the input to the frame drawn
       #|/// or the file written. Edits are made to a copy of the package, kept in
       #|/// the user's cache so its build stays warm between runs; the package
-      #|/// itself is never written. Any prototype whose app library holds the
-      #|/// anchors `EditPlan` edits is measured: the reference prototype and every
-      #|/// app `tide-xcode new` writes.
+      #|/// itself is never written. Any prototype is measured whose views write a
+      #|/// label its first list scenario shows and whose state is a struct
+      #|/// (`EditPlan`): the reference prototype, every app `tide-xcode new`
+      #|/// writes, and the apps grown from them.
       #|public struct Measure {
       #|    public var package: URL
       #|    public var product: String
@@ -2230,13 +2241,19 @@ let runtime_files : Array[(String, String)] = [
       #|    /// they cannot; then puts the sources back.
       #|    @MainActor
       #|    func editLoop(_ host: any Hosting, copy: URL, frame: String) throws -> [Edit] {
-      #|        let plan = try EditPlan(copy, product: product)
+      #|        // What the measured frame draws first, then what its scene
+      #|        // declares: an edit to a label it does not draw is never visible.
+      #|        let drawn = host.handle(HostCommand(.controls, session: "a")).controls?
+      #|            .filter { !$0.traits.contains("offscreen") }.map(\.label) ?? []
+      #|        let declared = host.handle(HostCommand(.inspect, session: "a")).session?.semantics.map(\.label) ?? []
+      #|        let shown = drawn + declared.filter { !drawn.contains($0) }
+      #|        let plan = try EditPlan(copy, product: product, shown: shown)
       #|        defer { plan.restore() }
       #|        var reports: [ReloadReport] = []
       #|        host.watch { reports.append($0) }
       #|        var previous = host.handle(HostCommand(.capture, session: "a", path: frame)).capture?.sha256
       #|        var edits: [Edit] = []
-      #|        let steps = (0..<Swift.max(3, Swift.min(samples, 10))).map { ("view \($0 + 1): the Add button's label", plan.view($0)) }
+      #|        let steps = (0..<Swift.max(3, Swift.min(samples, 10))).map { ("view \($0 + 1): the label \(plan.label)…", plan.view($0)) }
       #|            + [("state: an optional field added", plan.compatible), ("state: a required field added", plan.incompatible), ("restore", plan.original)]
       #|        for (name, edit) in steps {
       #|            let start = Monotonic.now()
@@ -2275,46 +2292,76 @@ let runtime_files : Array[(String, String)] = [
       #|}
       #|
       #|/// The edits the measurement saves to the copy of a prototype's app
-      #|/// library, `Sources/<Name>App` for the product `<Name>Scenes`: the label
-      #|/// `"Add"` in its Screens.swift, and a field after the state's `draft`.
-      #|/// Each is written whole and renamed over the file, as an editor saves.
+      #|/// library, `Sources/<Name>App` for the product `<Name>Scenes`, each found
+      #|/// through the scenes rather than by the starter's text: the view edit
+      #|/// renames a label the measured session shows (`Text("<label>"`,
+      #|/// `Button("<label>"`, `Label("<label>"` or `navigationTitle("<label>"`),
+      #|/// the first a view of the library writes so of the labels its frame draws,
+      #|/// then of those its scene declares; the
+      #|/// state edits add a field to the state type the prototype's
+      #|/// `screen(of:)` takes. Each is written whole and renamed over the file,
+      #|/// as an editor saves.
       #|struct EditPlan {
       #|    let screens: URL
       #|    let model: URL
       #|    let screensText: String
       #|    let modelText: String
+      #|    /// The view's text the view edits rename, `Text("Add"` say.
+      #|    let label: String
+      #|    /// The state type's opening line, which the state edits add a field
+      #|    /// after.
+      #|    let field: String
       #|
-      #|    init(_ package: URL, product: String) throws {
+      #|    /// The views that name a label by its literal.
+      #|    static let views = ["Text(", "Button(", "Label(", "navigationTitle("]
+      #|
+      #|    init(_ package: URL, product: String, shown labels: [String]) throws {
       #|        let name = product.hasSuffix("Scenes") ? String(product.dropLast("Scenes".count)) : product
       #|        let library = package.appendingPathComponent("Sources/\(name)App")
-      #|        let files = (try? FileManager.default.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)) ?? []
+      #|        let files = FileManager.default.enumerator(at: library, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
       #|        let sources = files.filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
       #|            .compactMap { url in (try? String(contentsOf: url, encoding: .utf8)).map { (url, $0) } }
-      #|        guard let screens = sources.first(where: { $0.0.lastPathComponent == "Screens.swift" && $0.1.contains(EditPlan.label) }),
-      #|              let model = sources.first(where: { $0.1.contains(EditPlan.field) })
-      #|        else {
-      #|            throw HostError.refused("the measurement edits the app library \(library.path): its Screens.swift needs the label `\(EditPlan.label)` and a Swift file the state's `\(EditPlan.field.trimmingCharacters(in: .newlines))`")
+      #|        let anchors = labels.filter { !$0.isEmpty }.flatMap { label in EditPlan.views.map { "\($0)\"\(label)\"" } }
+      #|        let view = anchors.lazy.compactMap { anchor in sources.first { $0.1.contains(anchor) }.map { ($0, anchor) } }.first
+      #|        let state = EditPlan.stateDeclaration(sources)
+      #|        guard let ((screens, screensText), label) = view, let ((model, modelText), field) = state else {
+      #|            let missing = [
+      #|                view == nil ? "a view writing one of the labels its first list scenario shows (\(labels.map { "`\($0)`" }.joined(separator: ", "))) as `Text(\"<label>\"`, `Button(\"<label>\"`, `Label(\"<label>\"` or `navigationTitle(\"<label>\"`" : nil,
+      #|                state == nil ? "the declaration of the state type its `screen(of:)` takes" : nil,
+      #|            ].compactMap { $0 }
+      #|            throw HostError.refused("the measurement edits the app library \(library.path): it needs \(missing.joined(separator: ", and "))")
       #|        }
-      #|        (self.screens, screensText) = screens
-      #|        (self.model, modelText) = model
+      #|        (self.screens, self.screensText, self.label) = (screens, screensText, label)
+      #|        (self.model, self.modelText, self.field) = (model, modelText, field)
       #|    }
       #|
-      #|    static let label = "\"Add\""
-      #|    static let field = "public var draft: String\n"
+      #|    /// The file declaring the state type `screen(of:)` takes, and the line
+      #|    /// that opens its declaration.
+      #|    static func stateDeclaration(_ sources: [(URL, String)]) -> ((URL, String), String)? {
+      #|        let signature = #/static func screen\(of \w+: (\w+)\)/#
+      #|        guard let type = sources.lazy.compactMap({ try? signature.firstMatch(in: $0.1)?.1 }).first else { return nil }
+      #|        // The line opening `struct <type>`, whatever comes before (`public`)
+      #|        // and after (conformances, generics) it.
+      #|        guard let line = try? Regex("(?m)^.*\\bstruct \(type)\\b.*\\{\n") else { return nil }
+      #|        for source in sources {
+      #|            if let match = try? line.firstMatch(in: source.1) { return (source, String(source.1[match.range])) }
+      #|        }
+      #|        return nil
+      #|    }
       #|
       #|    /// Saves `file` as its original text with `old` replaced by `new`.
       #|    private func save(_ file: URL, _ text: String, _ old: String, _ new: String) -> () throws -> Void {
       #|        { try text.replacingOccurrences(of: old, with: new).write(to: file, atomically: true, encoding: .utf8) }
       #|    }
       #|
-      #|    func view(_ n: Int) -> () throws -> Void { save(screens, screensText, EditPlan.label, "\"Add \(n + 1)\"") }
-      #|    var compatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var note: String?\n") }
-      #|    var incompatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var revision: Int = 0\n") }
+      #|    func view(_ n: Int) -> () throws -> Void { save(screens, screensText, label, label.dropLast() + " \(n + 1)\"") }
+      #|    var compatible: () throws -> Void { save(model, modelText, field, field + "    public var measuredNote: String?\n") }
+      #|    var incompatible: () throws -> Void { save(model, modelText, field, field + "    public var measuredRevision: Int = 0\n") }
       #|
       #|    var original: () throws -> Void {
       #|        {
-      #|            try save(screens, screensText, EditPlan.label, EditPlan.label)()
-      #|            try save(model, modelText, EditPlan.field, EditPlan.field)()
+      #|            try save(screens, screensText, label, label)()
+      #|            try save(model, modelText, field, field)()
       #|        }
       #|    }
       #|
@@ -5046,4 +5093,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "0cb5c4cb9da4fddb"
+pub let runtime_digest : String = "596fc887bbcd55f3"

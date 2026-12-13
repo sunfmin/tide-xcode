@@ -280,23 +280,40 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(host.sessionIDs, [], "every session it opened is closed")
     }
 
-    func testTheMeasurementEditsAnyAppLibraryByItsAnchors() throws {
-        let tasks = try EditPlan(HostTests.package, product: "TasksScenes")
+    func testTheMeasurementEditsAnyAppLibraryThroughWhatItsScenesShow() throws {
+        let tasks = try EditPlan(HostTests.package, product: "TasksScenes", shown: ["Tasks", "New task", "Add"])
         XCTAssertEqual([tasks.screens.lastPathComponent, tasks.model.lastPathComponent], ["Screens.swift", "Tasks.swift"])
-        let app = out.appendingPathComponent("Sources/TodoApp")
-        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
-        try "let add = SemanticItem(\"add\", role: \"button\", label: \"Add\")\npublic var draft: String\n"
-            .write(to: app.appendingPathComponent("Model.swift"), atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try EditPlan(out, product: "TodoScenes")) { error in
-            XCTAssertTrue("\(error)".contains("its Screens.swift needs the label `\"Add\"`"), "\(error)")
+        // An app grown from the starter: its own words, its own state type,
+        // its files wherever it keeps them.
+        let app = out.appendingPathComponent("Sources/ShelfApp")
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Views"), withIntermediateDirectories: true)
+        let model = """
+            enum Shelf: Prototype {
+                static func screen(of state: Library) -> String { "list" }
+            }
+            let add = SemanticItem("add", role: "button", label: "Add Book")
+            public struct Library: Codable, Equatable {
+                public var books: [String]
+            }
+
+            """
+        try model.write(to: app.appendingPathComponent("Shelf.swift"), atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try EditPlan(out, product: "ShelfScenes", shown: ["Library", "Add Book"])) { error in
+            XCTAssertTrue("\(error)".contains("it needs a view writing one of the labels its first list scenario shows (`Library`, `Add Book`)"), "\(error)")
         }
-        try "Text(\"Add\", bundle: .module)\n".write(to: app.appendingPathComponent("Screens.swift"), atomically: true, encoding: .utf8)
-        let todo = try EditPlan(out, product: "TodoScenes")
-        XCTAssertEqual([todo.screens.lastPathComponent, todo.model.lastPathComponent], ["Screens.swift", "Model.swift"])
-        try todo.view(1)()
-        XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add 2\", bundle: .module)\n")
-        todo.restore()
-        XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add\", bundle: .module)\n")
+        let view = "Button(\"Add Book\") { }\n.navigationTitle(\"Library\")\n"
+        try view.write(to: app.appendingPathComponent("Views/Shelves.swift"), atomically: true, encoding: .utf8)
+        let shelf = try EditPlan(out, product: "ShelfScenes", shown: ["Library", "Add Book"])
+        XCTAssertEqual([shelf.screens.lastPathComponent, shelf.model.lastPathComponent], ["Shelves.swift", "Shelf.swift"])
+        XCTAssertEqual(shelf.label, "navigationTitle(\"Library\"")
+        try shelf.view(1)()
+        XCTAssertEqual(try String(contentsOf: shelf.screens, encoding: .utf8), "Button(\"Add Book\") { }\n.navigationTitle(\"Library 2\")\n")
+        try shelf.compatible()
+        XCTAssertTrue(try String(contentsOf: shelf.model, encoding: .utf8)
+            .contains("public struct Library: Codable, Equatable {\n    public var measuredNote: String?\n    public var books"))
+        shelf.restore()
+        XCTAssertEqual(try String(contentsOf: shelf.screens, encoding: .utf8), view)
+        XCTAssertEqual(try String(contentsOf: shelf.model, encoding: .utf8), model)
     }
 
     func testTheMeasurementsFramesLiveInADirectoryOfTheirOwnRemovedWhateverTheEnd() throws {

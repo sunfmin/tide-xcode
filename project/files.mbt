@@ -339,7 +339,10 @@ pub fn files(
         }
       }
       found.push({ path: named, content, ownership: Owned, })
-    } else if documents().contains(path) || module_seeds.contains(path) {
+    } else if documents().contains(path) ||
+      module_seeds.contains(path) ||
+      // The design plan: the project's from the moment it is written.
+      path == "design/plan.md" {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
       found.push({ path, content: seed_design_system(m), ownership: Seed, })

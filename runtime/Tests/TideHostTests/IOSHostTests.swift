@@ -372,7 +372,7 @@ final class IOSHostTests: XCTestCase {
     /// again on its run where the new state reads it, else on its
     /// scenario's start with the reason.
     func testAnEditRelaunchesTheAppKeepingEachRunThatStillReads() throws {
-        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes")
+        let plan = try EditPlan(IOSHostTests.tasks!, product: "TasksScenes", shown: ["Add"])
         defer {
             plan.restore()
             _ = host.reload()
