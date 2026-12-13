@@ -2,7 +2,9 @@
 /// `evidence`: draws every scenario of the project at `dir` in every variant
 /// its design system requires, each on its own platform's host (ADR 0016),
 /// and writes the evidence `review request` reads, at the revision of the
-/// project's sources the hosts drew.
+/// project's sources the hosts drew. A host that captures nothing costs
+/// only its own platforms, named failed in the evidence; refused only when
+/// no host drew.
 async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let m = see(dir).manifest
   let system = design_system(at(dir, @project.design_system_path))
@@ -16,6 +18,8 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let ran : Array[@core.Ran] = []
   let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
+  let lost : Array[@review.Failed] = []
+  let mut first : @core.Answer? = None
   for host in m.hosts() {
     let mine = variants.filter(v => v.0.platform.host() == host)
     if mine.is_empty() {
@@ -37,19 +41,27 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     let (seconds, code) = step(argv, log)
     ran.push({ command: argv.join(" "), seconds, log, })
     if code != 0 {
-      raise Stop(
-        failed(
-          dir,
-          argv,
-          code,
-          seconds,
-          log,
-          failure=(
-            "the \{name} host captured nothing",
-            "correct what the log names, then run it again",
-          ),
+      // A host that drew nothing costs only its own platforms: the others'
+      // captures are kept, and these are named failed with the cause.
+      let refused = failed(
+        dir,
+        argv,
+        code,
+        seconds,
+        log,
+        failure=(
+          "the \{name} host captured nothing",
+          "correct what the log names, then run it again",
         ),
       )
+      guard refused is Refused(error=why, ..) else { raise Stop(refused) }
+      for p in @design.Platform::all() {
+        if mine.iter().any(v => v.0.platform == p) {
+          lost.push({ platform: p, host: name, why, })
+        }
+      }
+      first = Some(first.unwrap_or(refused))
+      continue
     }
     let raw = text("\{out}/\{name}/manifest.json")
     let manifest : @hostwire.CapturesManifest = @hostwire.read(
@@ -74,8 +86,18 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     }
     manifests.push(manifest)
   }
+  // No host drew anything: there is no evidence to write.
+  if manifests.is_empty() && first is Some(refused) {
+    raise Stop(refused)
+  }
   let strings = strings(dir, m)
-  let json = @project.evidence(revision, manifests, variants, strings~) catch {
+  let json = @project.evidence(
+    revision,
+    manifests,
+    variants,
+    strings~,
+    failed=lost,
+  ) catch {
     e => raise Stop(@core.Answer::input(e))
   }
   // What it writes reads as `review request` reads it.
@@ -90,6 +112,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     captures=written.captures().length(),
     failing=FixedArray::from_array(failing),
     uncovered=FixedArray::from_array(written.uncovered()),
+    failed=written.failed,
     steps=FixedArray::from_array(ran),
   )
 }

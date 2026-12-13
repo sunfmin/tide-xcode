@@ -694,6 +694,21 @@ check = ["test IOSHostTests/testAScenarioThatCrashesTheAppCostsCapturesOnlyItsel
 why = "captures draws one scenario at a time on the main actor: the crash ends the app between two commands of one run, and the test crashes a real app mid-captures, so no interleaving is left to search"
 why_forever = true
 
+[[promise]]
+name = "failing-host-costs-only-its-platforms"
+says = "`evidence` runs every host its platforms need, whatever an earlier one did."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
+check = [
+    "test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause",
+    "test a platform whose host failed is not covered: the evidence keeps the other platforms' captures, names the failed one with its cause, and the check is blocked",
+]
+
+[[promise]]
+name = "evidence-refused-only-when-no-host-drew"
+says = "`evidence` is refused only when no host captures anything: there is then no evidence to write."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
 # A run of the iOS host and the app it launches, every order of its steps,
 # a signal and SIGKILL among them (docs/adr/0022-ios-host-lifecycle.md).
 [[model]]

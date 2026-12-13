@@ -87,6 +87,26 @@ pub(all) struct Uncovered {
 }
 
 ///|
+/// A platform its host drew nothing of at this revision, as the host failed
+/// before it captured: the platform, the host, and the failure naming its
+/// log. Each other platform's captures are evidence as ever.
+#derive(Eq, Debug)
+pub(all) struct Failed {
+  platform : @design.Platform
+  host : String
+  why : String
+}
+
+///|
+pub impl ToJson for Failed with fn to_json(self) {
+  {
+    "platform": Json::string(self.platform.name()),
+    "host": Json::string(self.host),
+    "why": Json::string(self.why),
+  }
+}
+
+///|
 /// The evidence of one source revision: every capture its platform's own
 /// host made of it. A capture another host drew, or naming none, is kept
 /// apart as historical (ADR 0002): no rule, scope or review reads it.
@@ -98,6 +118,8 @@ pub struct Evidence {
   historical : FixedArray[(String, String)]
   /// Each scenario a host did not draw, and why.
   uncovered : FixedArray[Uncovered]
+  /// Each platform whose host failed, drawing none of it.
+  failed : FixedArray[Failed]
 }
 
 ///|
@@ -191,6 +213,18 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
 }
 
 ///|
+/// The platform `o` names under `platform`.
+fn platform(o : @input.Obj) -> @design.Platform raise @input.InputError {
+  let name = o.string("platform")
+  guard @design.Platform::parse(name) is Some(platform) else {
+    raise @input.BadInput(
+      "\{o.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
+    )
+  }
+  platform
+}
+
+///|
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements",
@@ -202,12 +236,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       ])
     None => raise @input.BadInput("\{path} lacks `variant`")
   }
-  let name = v.string("platform")
-  guard @design.Platform::parse(name) is Some(platform) else {
-    raise @input.BadInput(
-      "\{v.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
-    )
-  }
+  let platform = platform(v)
   {
     screen: o.string("screen"),
     state: o.string("state"),
@@ -237,7 +266,7 @@ pub fn Evidence::read(
   what : String,
 ) -> Evidence raise @input.InputError {
   let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
-    "revision", "captures", "uncovered",
+    "revision", "captures", "uncovered", "failed",
   ])
   let captures = o
     .items("captures")
@@ -267,11 +296,20 @@ pub fn Evidence::read(
         why: u.string("why"),
       }
     })
+  let failed = o
+    .items("failed")
+    .mapi((i, f) => {
+      let f = @input.Obj::new(f, "\{o.at("failed")}[\{i}]", [
+        "platform", "host", "why",
+      ])
+      { platform: platform(f), host: f.string("host"), why: f.string("why"), }
+    })
   {
     revision: o.string("revision"),
     captures: FixedArray::from_array(trusted),
     historical: FixedArray::from_array(historical),
     uncovered: FixedArray::from_array(uncovered),
+    failed: FixedArray::from_array(failed),
   }
 }
 
@@ -395,13 +433,15 @@ pub(all) struct Drawn {
 }
 
 ///|
-/// The evidence file of `revision` holding `captures`, and the scenarios
-/// left `uncovered` when any is, as `Evidence::read` reads it. What a host
-/// does not read, it leaves out.
+/// The evidence file of `revision` holding `captures`, the scenarios left
+/// `uncovered` when any is, and the platforms whose host `failed` when any
+/// did, as `Evidence::read` reads it. What a host does not read, it leaves
+/// out.
 pub fn drawn(
   revision : String,
   captures : Array[Drawn],
   uncovered~ : Array[Uncovered] = [],
+  failed~ : Array[Failed] = [],
 ) -> Json {
   let file = captures.map(c => {
     let capture : Json = {
@@ -423,6 +463,9 @@ pub fn drawn(
   }
   if !uncovered.is_empty() {
     json["uncovered"] = ToJson::to_json(uncovered)
+  }
+  if !failed.is_empty() {
+    json["failed"] = ToJson::to_json(failed)
   }
   Json::object(json)
 }
