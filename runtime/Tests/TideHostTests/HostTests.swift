@@ -306,6 +306,47 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(canvas.undrawn, ["an alert"])
     }
 
+    /// A stock Mac control's parts are read as its own, named as VoiceOver
+    /// names them: a Stepper's arrows and a scroller's parts marked `part`
+    /// with their control's name, a Picker or a TextField by the label
+    /// titling it, and a toolbar item framed by its control, never by the
+    /// slot its viewer lays out (52 pt tall in a 52 pt toolbar, on macOS
+    /// 27.2). Scroll bars are shown always, as with a mouse attached, so the
+    /// sidebar's list draws its scroller.
+    func testAMacStockControlsPartsAreItsOwnAndAToolbarItemIsItsControlsSize() throws {
+        UserDefaults.standard.set("Always", forKey: "AppleShowScrollBars")
+        defer { UserDefaults.standard.removeObject(forKey: "AppleShowScrollBars") }
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 900, height: 500), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("r0")) {
+                ForEach(0..<60) { Text("Recipe \($0)").tag("r\($0)") }
+            }
+        } detail: {
+            Form {
+                Stepper("Servings: 4", value: .constant(4), in: 1...12)
+                Picker("Category", selection: .constant("a")) { Text("Soup").tag("a"); Text("Bread").tag("b") }
+                Picker(selection: .constant("a")) { Text("Soup").tag("a") } label: { Text("Kind") }
+                TextField(text: .constant("Leek soup")) { Text("Title") }
+                TextField("Notes", text: .constant(""))
+            }
+            .toolbar { ToolbarItem { Button {} label: { Label("Add", systemImage: "plus") } } }
+        }))
+        let found = canvas.found()
+        let controls = found.filter { ["button", "picker", "text_field"].contains($0.role) && $0.frame.width > 0 && $0.frame.height > 0 }
+        XCTAssertEqual(controls.filter { ($0.label ?? "").isEmpty }.map { "\($0.role) \($0.frame)" }, [], "every control named")
+        let parts = controls.filter(\.part)
+        XCTAssertEqual(parts.filter { $0.label == "Servings: 4" }.count, 2, "the stepper's arrows: \(parts)")
+        XCTAssertTrue(parts.contains { $0.label != "Servings: 4" }, "the scroller's parts: \(parts)")
+        XCTAssertEqual(controls.filter { $0.role == "picker" }.map(\.label), ["Category", "Kind"])
+        XCTAssertEqual(controls.filter { $0.role == "text_field" }.map(\.label), ["Title", "Notes"])
+        XCTAssertEqual(controls.filter { !$0.part && $0.role == "button" }.map(\.label), ["Hide Sidebar", "Add"])
+        let add = try XCTUnwrap(controls.first { $0.label == "Add" })
+        let bar = try XCTUnwrap(found.first { $0.role == "toolbar" })
+        XCTAssertLessThan(add.frame.height, 44, "the toolbar's control, not its slot: \(add.frame) in \(bar.frame)")
+        XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
+    }
+
     /// A capture's undrawn presentations fail its scenario in the manifest,
     /// beside the scenario's own failed expectations.
     func testACaptureMissingWhatItsScenarioPresentsFailsTheScenario() {

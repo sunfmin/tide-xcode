@@ -103,6 +103,7 @@ pub fn evidence(
           enabled: e.enabled,
           prominent: e.prominent,
           heading: e.heading,
+          part: e.part,
           background: e.background,
         }),
       })

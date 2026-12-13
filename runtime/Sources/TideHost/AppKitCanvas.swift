@@ -48,6 +48,15 @@ enum Accessibility {
         return found
     }
 
+    /// The name VoiceOver reads of `element`: its label, its title, or
+    /// the text of the element titling it, as a `Picker`'s or a
+    /// `TextField`'s label titles it.
+    static func name(_ element: NSObject) -> String? {
+        string(element, "Label") ?? string(element, "Title") ?? (attribute(element, "TitleUIElement") as? NSObject).flatMap {
+            string($0, "Value") ?? string($0, "Label") ?? string($0, "Title")
+        }
+    }
+
     static func frame(_ element: NSObject) -> NSRect? {
         if let frame = attribute(element, "Frame") as? NSRect { return frame }
         guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
@@ -380,7 +389,8 @@ final class Canvas {
     func found() -> [Found] {
         let scene = window.frame
         var found: [Found] = []
-        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect) {
+        // `control`: the stock control `element` is a part of, if any.
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
@@ -388,19 +398,24 @@ final class Canvas {
                let pane = Accessibility.frame(first).map(inScene), pane.width < scene.width {
                 found.append(Found(id: nil, role: "sidebar", frame: pane))
             }
-            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
+            if var mapped = Canvas.roles[role], let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 let value = Accessibility.attribute(element, "Value") as? String
-                let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+                // A part is named as its control: a scroller, which no app
+                // names, by its role (`scroll bar`), as VoiceOver reads it.
+                let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
+                    ?? Accessibility.name(element)
                 let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
-                let control = !["text", "image", "container", "toolbar"].contains(mapped)
+                let acted = !["text", "image", "container", "toolbar"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
-                    enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
+                    enabled: !acted || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading",
+                    part: control != nil
                 ))
             }
-            for child in children { walk(child, inScene) }
+            let stock = Canvas.stockControls.contains(role) ? element : control
+            for child in children { walk(child, inScene, of: stock) }
         }
         for (_, elements, inScene) in drawnWindows {
             for element in elements { walk(element, inScene) }
@@ -416,12 +431,33 @@ final class Canvas {
         }
     }
 
+    /// AppKit's stock controls whose parts are elements of their own (a
+    /// stepper's arrows, a scroller's arrows and pages): each part is read
+    /// as its control's, named as it is.
+    private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
+
+    /// The toolbar item `element` is the viewer of, if it is one.
+    private static func toolbarItem(_ element: NSObject) -> NSToolbarItem? {
+        guard element.responds(to: NSSelectorFromString("item")) else { return nil }
+        return element.value(forKey: "item") as? NSToolbarItem
+    }
+
     /// Whether `element` is the back button of a navigation stack: the
     /// toolbar item SwiftUI adds for it, read from the item's viewer.
     private static func isBack(_ element: NSObject) -> Bool {
-        guard element.responds(to: NSSelectorFromString("item")),
-              let item = element.value(forKey: "item") as? NSToolbarItem else { return false }
-        return item.itemIdentifier.rawValue.hasSuffix("navigationStack.back")
+        toolbarItem(element)?.itemIdentifier.rawValue.hasSuffix("navigationStack.back") == true
+    }
+
+    /// `element`'s screen frame as it is drawn: a toolbar item's, the
+    /// control its viewer holds, never the slot the viewer takes of the
+    /// toolbar's height.
+    private static func drawnFrame(_ element: NSObject) -> NSRect? {
+        guard toolbarItem(element) != nil, let viewer = element as? NSView, let window = viewer.window else {
+            return Accessibility.frame(element)
+        }
+        let held = viewer.subviews.filter { !$0.isHidden }.map { $0.convert($0.bounds, to: nil) }
+        guard let first = held.first else { return Accessibility.frame(element) }
+        return window.convertToScreen(held.dropFirst().reduce(first) { $0.union($1) })
     }
 
     /// Presses `element` as an assistive client would: the view's own

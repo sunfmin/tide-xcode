@@ -30,6 +30,7 @@
         ],
         "heading" : false,
         "id" : "navigation-bar",
+        "part" : false,
         "prominent" : false,
         "role" : "toolbar"
       },
@@ -44,6 +45,7 @@
         "heading" : false,
         "id" : "add",
         "label" : "Add",
+        "part" : false,
         "prominent" : true,
         "role" : "button"
       },
@@ -58,6 +60,7 @@
         ],
         "heading" : false,
         "id" : "container",
+        "part" : false,
         "prominent" : false,
         "role" : "container"
       }
