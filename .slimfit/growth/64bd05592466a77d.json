@@ -1,0 +1,10 @@
+{
+  "tree": "7f935b9d8d12d75859defc9b4233616392fe1a29+d201a5f384626876",
+  "lines": 583,
+  "serves": "tide-xcode#9",
+  "considered": "the listing validator's edition/locale traversal (now also yields the shots), the host's Captures.write and SceneHost session open (now one SceneHost.capture both use), check's step (extended with a stdout file rather than a second runner), scripts/templates.sh and its staleness test (reused for templates/host)",
+  "reviewer": "codex:01a26e27-8bb1-77c2-aac9-804c29a645d5:default",
+  "author": "claude-code:adecc0c9-88f2-581d-afe2-24ce06d0f5c4:opus",
+  "cut": "In project/release.mbt and project/screenshots.mbt, reuse the listing validator’s edition and locale traversal to generate shots and delete the unused Display.to_json implementation. In service/release.mbt, reuse one helper for the host’s unknown, declared, and approximations string arrays, then write the manifest into the staged screenshot tree and rename that tree once after every edition finishes. In runtime/Sources/tide-host/main.swift, reuse one lazy SceneHost constructor across serve, export, captures, and screenshots.",
+  "answer": "Made every cut: read_listing walks the listing once and answers its gaps and its shots (shots() deleted), Display.to_json deleted; one strings() helper for unknown, declared and approximations; the record is written into the staged tree and the tree renamed once; main.swift builds the SceneHost through one host() function (serve keeps one instance). Tests green after: project 20/20, runtime 16/16, cmd/main 31/31."
+}

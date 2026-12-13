@@ -31,9 +31,7 @@ async fn ready(
   let m = seen.manifest
   let listing_path = at(dir, @project.listing_path)
   let (listing, shots) = if @fs.exists(listing_path) {
-    read(listing_path, "the listing", json => {
-      (@project.listing_gaps(m, json), @project.shots(m, json))
-    })
+    read(listing_path, "the listing", json => @project.read_listing(m, json))
   } else {
     let none : Array[@project.Shot] = []
     let gaps = [
@@ -110,9 +108,8 @@ async fn screenshots(dir : String) -> @core.Answer {
       ),
     )
   }
-  let shots = read(listing_path, "the listing", json => {
-    let _ = @project.listing_gaps(m, json)
-    @project.shots(m, json)
+  let (_, shots) = read(listing_path, "the listing", json => {
+    @project.read_listing(m, json)
   })
   let work = at(dir, @project.check_dir)
   let staging = "\{work}/screenshots"
@@ -202,19 +199,12 @@ async fn screenshots(dir : String) -> @core.Answer {
         ),
       )
     }
-    let strings = (key : String) => {
-      match o.get(key) {
-        Some(Array(a)) =>
-          a.filter_map(x => if x is String(x) { Some(x) } else { None })
-        _ => []
-      }
-    }
-    let unknown = strings("unknown")
+    let unknown = strings(o.get("unknown"))
     if !unknown.is_empty() {
       raise Stop(
         @core.Answer::refuse(
           BadProject,
-          "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings("declared").join(", ")}",
+          "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
           "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
         ),
       )
@@ -238,11 +228,6 @@ async fn screenshots(dir : String) -> @core.Answer {
           _ => 0
         }
       }
-      let approximations = match c.get("approximations") {
-        Some(Array(a)) =>
-          a.filter_map(x => if x is String(x) { Some(x) } else { None })
-        _ => []
-      }
       taken.push({
         edition: s.edition,
         locale: s.locale,
@@ -256,22 +241,20 @@ async fn screenshots(dir : String) -> @core.Answer {
           Some(String(d)) => d
           _ => ""
         },
-        approximations: FixedArray::from_array(approximations),
+        approximations: FixedArray::from_array(strings(c.get("approximations"))),
       })
     }
   }
-  // Every edition drew: the staging takes the place of the screenshots.
+  // Every edition drew: the staged tree, its record in it, takes the place
+  // of the screenshots at once.
+  put(
+    "\{staging}/\{@project.screenshots_path}",
+    @project.screenshots_record(revision, taken),
+  )
   let target = at(dir, @project.screenshots_dir)
   @fs.remove(target, recursive=true, allow_missing=true)
-  @fs.mkdir(target, recursive=true, allow_existing=true)
-  for edition in m.editions {
-    let from = "\{staging}/\{@project.screenshots_dir}/\{edition}"
-    if @fs.exists(from) {
-      @fs.rename(from, "\{target}/\{edition}")
-    }
-  }
+  @fs.rename("\{staging}/\{@project.screenshots_dir}", target)
   let record = at(dir, @project.screenshots_path)
-  put(record, @project.screenshots_record(revision, taken))
   @core.Answer::drawn(
     record,
     taken,
@@ -279,6 +262,13 @@ async fn screenshots(dir : String) -> @core.Answer {
     gaps=@project.screenshot_gaps(shots, drawn(dir, shots)),
     steps=ran,
   )
+}
+
+///|
+/// The strings of `json`, an array the host answered; none when it is not.
+fn strings(json : Json?) -> Array[String] {
+  guard json is Some(Array(a)) else { return [] }
+  a.filter_map(x => if x is String(x) { Some(x) } else { None })
 }
 
 ///|

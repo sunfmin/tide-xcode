@@ -37,8 +37,6 @@ pub let ledger_kind : String
 
 pub let ledger_path : String
 
-pub fn listing_gaps(Manifest, @json.Json) -> Array[Gap] raise @input.InputError
-
 pub let listing_kind : String
 
 pub let listing_path : String
@@ -57,6 +55,8 @@ pub let privacy_path : String
 
 pub fn project_yaml(Manifest, accent? : Bool) -> String
 
+pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
+
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
@@ -74,8 +74,6 @@ pub let screenshots_path : String
 pub fn screenshots_record(String, Array[Screenshot]) -> String
 
 pub fn seed_design_system(Manifest) -> String
-
-pub fn shots(Manifest, @json.Json) -> Array[Shot]
 
 pub fn simulated(Array[String]) -> Bool
 
@@ -133,7 +131,6 @@ pub(all) struct Display {
   scale : Int32
   accepted : FixedArray[(Int32, Int32)]
 }
-pub impl @json.ToJson for Display
 
 #derive(Eq, @debug.Debug)
 pub(all) struct File {

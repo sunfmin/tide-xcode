@@ -35,17 +35,6 @@ pub(all) struct Display {
 }
 
 ///|
-pub impl ToJson for Display with fn to_json(self) {
-  {
-    "id": Json::string(self.id),
-    "name": Json::string(self.name),
-    "pixels": Json::string(
-      "\{self.width * self.scale}x\{self.height * self.scale}",
-    ),
-  }
-}
-
-///|
 /// The displays App Store Connect requires (Apple, “Screenshot
 /// specifications”, read 2026-12-13, ADR 0010), by the platform that
 /// requires each: an iPhone with Dynamic Island, medium display, portrait;
@@ -123,38 +112,31 @@ pub fn Shot::variant(self : Shot) -> Json {
 }
 
 ///|
-/// Every screenshot the listing `json` names: each edition and locale of
-/// `m` it holds, on each display `m` requires, each scenario in the order
-/// it lists them. An edition or locale it lacks is a listing gap, not a
-/// shot.
-pub fn shots(m : Manifest, json : Json) -> Array[Shot] {
-  let found = []
-  guard json is Object(o) && o.get("editions") is Some(Object(editions)) else {
-    return found
-  }
-  for e in m.editions {
-    guard editions.get(e) is Some(Object(locales)) else { continue }
-    for l in m.locales {
-      guard locales.get(l) is Some(Object(text)) &&
-        text.get("screenshots") is Some(Array(names)) else {
-        continue
+/// The screenshots edition `e` lists in locale `l`, `names` in order, on
+/// each display `m` requires.
+fn shots_of(
+  m : Manifest,
+  e : String,
+  l : String,
+  names : Array[String],
+) -> Array[Shot] {
+  displays(m)
+  .iter()
+  .flat_map(display => {
+    names
+    .iter()
+    .mapi((i, scenario) => {
+      let n = if i < 9 { "0\{i + 1}" } else { "\{i + 1}" }
+      {
+        edition: e,
+        locale: l,
+        display,
+        scenario,
+        path: "\{screenshots_dir}/\{e}/\{l}/\{display.id}/\{n}-\{scenario}.png",
       }
-      for display in displays(m) {
-        for i, name in names {
-          guard name is String(scenario) else { continue }
-          let n = if i < 9 { "0\{i + 1}" } else { "\{i + 1}" }
-          found.push({
-            edition: e,
-            locale: l,
-            display,
-            scenario,
-            path: "\{screenshots_dir}/\{e}/\{l}/\{display.id}/\{n}-\{scenario}.png",
-          })
-        }
-      }
-    }
-  }
-  found
+    })
+  })
+  .collect()
 }
 
 ///|

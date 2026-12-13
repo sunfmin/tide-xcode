@@ -238,14 +238,16 @@ let listing_fields : Array[(String, Bool, Int32)] = [
 ]
 
 ///|
-/// Everything App Store Connect would refuse of the listing `json`: each
-/// edition and locale of `m`, its fields within their limits, and the URLs
-/// it needs.
-pub fn listing_gaps(
+/// The listing `json` read: everything App Store Connect would refuse of
+/// it (each edition and locale of `m`, its fields within their limits, and
+/// the URLs it needs), and each screenshot it names, on each display `m`
+/// requires. An edition or locale it lacks is a gap, not a shot.
+pub fn read_listing(
   m : Manifest,
   json : Json,
-) -> Array[Gap] raise @input.InputError {
+) -> (Array[Gap], Array[Shot]) raise @input.InputError {
   let gaps = []
+  let shots = []
   let gap = (key, message, fix) => {
     gaps.push({ key, weight: Blocking, message, fix, })
   }
@@ -322,7 +324,9 @@ pub fn listing_gaps(
           )
         }
       }
-      let named = f.strings("screenshots").length()
+      let names = f.strings("screenshots")
+      shots.append(shots_of(m, e, l, names))
+      let named = names.length()
       if named == 0 || named > screenshots_most {
         gap(
           "\{at}.screenshots",
@@ -332,7 +336,7 @@ pub fn listing_gaps(
       }
     }
   }
-  gaps
+  (gaps, shots)
 }
 
 ///|

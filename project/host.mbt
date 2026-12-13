@@ -2026,10 +2026,14 @@ let host_files : Array[(String, String)] = [
       #|    do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
       #|    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
       #|    defer { try? FileManager.default.removeItem(at: scratch) }
+      #|    /// The prototype, built and loaded: what every command but `measure` runs on.
+      #|    func host() throws -> SceneHost {
+      #|        try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
+      #|    }
       #|    do {
       #|        switch options.command {
       #|        case "serve":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
+      #|            let host = try host()
       #|            host.watch { report in emit(HostReply(reload: report), pretty: false) }
       #|            emit(HostReply(catalog: host.module.catalog), pretty: false)
       #|            Thread.detachNewThread {
@@ -2048,16 +2052,13 @@ let host_files : Array[(String, String)] = [
       #|            }
       #|            RunLoop.main.run()
       #|        case "export":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
-      #|            emit(host.module.catalog)
+      #|            emit(try host().module.catalog)
       #|        case "captures":
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
-      #|            emit(try Captures.write(host, to: options.out))
+      #|            emit(try Captures.write(try host(), to: options.out))
       #|        case "screenshots":
       #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
       #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-      #|            let host = try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
-      #|            emit(try Screenshots.take(host, shots))
+      #|            emit(try Screenshots.take(try host(), shots))
       #|        case "measure":
       #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples).run())
       #|        default:

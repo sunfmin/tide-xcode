@@ -343,7 +343,7 @@ test "the listing is held to App Store Connect's limits, keywords counted in byt
       "editions": { "main": Json::object(locales) },
     }
   }
-  let keys = (json : Json) => @project.listing_gaps(m, json).map(g => g.key)
+  let keys = (json : Json) => @project.read_listing(m, json).0.map(g => g.key)
   // 34 CJK characters are 102 bytes: over keywords' 100.
   let cjk = "待办".repeat(17)
   assert_eq(
@@ -385,7 +385,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
       "editions": { "main": locales },
     }
   }
-  let shots = @project.shots(m, listing(["complete-item", "detail"]))
+  let shots = @project.read_listing(m, listing(["complete-item", "detail"])).1
   // `pro` is missing from the listing: a listing gap, no shot.
   assert_eq(shots.length(), 1 * 2 * 3 * 2)
   assert_eq(
@@ -413,7 +413,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     ),
   )
   let keys = (json : Json) => {
-    @project.listing_gaps(m, json)
+    @project.read_listing(m, json).0
     .map(g => g.key)
     .filter(k => k.has_suffix("screenshots"))
   }
@@ -429,12 +429,17 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
 ///|
 test "a screenshot missing, of a size App Store Connect does not take, or with alpha blocks; none taken yet is pending" {
   let m = { ..manifest(), platforms: [IOS], locales: ["en"], }
-  let listing : Json = {
-    "editions": {
-      "main": { "en": { "screenshots": ["complete-item", "detail"] } },
-    },
+  let text : Json = {
+    "name": "Todo",
+    "description": "A list.",
+    "screenshots": ["complete-item", "detail"],
   }
-  let shots = @project.shots(m, listing)
+  let listing : Json = {
+    "kind": "tide-xcode.listing",
+    "version": 1,
+    "editions": { "main": { "en": text } },
+  }
+  let shots = @project.read_listing(m, listing).1
   assert_eq(shots.length(), 2)
   let gaps = (drawn : Map[String, (Int32, Int32, Bool)]) => {
     @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
