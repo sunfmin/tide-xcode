@@ -89,6 +89,14 @@ final class Canvas {
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
+        // In front and key, as the app's window a capture stands for is:
+        // offscreen, and the host never active, so no one's focus moves.
+        // Otherwise the toolbar and every tinted control draw greyed.
+        window.orderFrontRegardless()
+        window.makeKey()
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
     }
 
@@ -193,7 +201,10 @@ final class Canvas {
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.
     func readings() -> [Reading] {
-        guard let root = window.contentView else { return [] }
+        // The whole window, its toolbar among it: a Mac app's global
+        // actions live there.
+        guard window.contentView != nil else { return [] }
+        let root: NSObject = window
         let scene = window.frame
         return Accessibility.identified(under: root).map { id, element in
             let role = Accessibility.string(element, "Role") ?? ""
@@ -267,7 +278,9 @@ final class Canvas {
 
     /// The editable AppKit field drawn where `frame` (screen points) is.
     private func textField(at frame: NSRect?) -> NSTextField? {
-        guard let frame, let root = window.contentView else { return nil }
+        // The window's frame view: the toolbar's fields are outside its
+        // content view.
+        guard let frame, let root = window.contentView?.superview ?? window.contentView else { return nil }
         func fields(_ view: NSView) -> [NSTextField] {
             ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
         }
@@ -312,6 +325,15 @@ struct FieldEditor {
 
 /// An offscreen window that draws as the active one: it is never shown,
 /// never takes the user's focus, and its controls look as in a focused app.
+/// The host's application: drawn as the active app, as the app a capture
+/// stands for is when its window is in front, without ever taking the
+/// user's focus (its activation policy is `prohibited`). Otherwise AppKit
+/// and SwiftUI draw every tinted control, the toolbar's and a prominent
+/// button's among them, in an inactive app's grey.
+final class HostApplication: NSApplication {
+    override var isActive: Bool { true }
+}
+
 final class HostWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }

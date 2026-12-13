@@ -2,16 +2,10 @@ import SwiftUI
 import TideScene
 
 extension TideStarter {
-    static let sample = [
-        Item("item-first", "Plan the first screen"),
-        Item("item-second", "Review it on the host", done: true),
-        Item("item-third", "Ask the owner to approve the core flow"),
-    ]
-
     /// The service answers the sample.
     static let loadsSample = AppFixtures(loads: [.items(sample)])
     /// The service fails once, then answers the sample.
-    static let failsOnce = AppFixtures(loads: [.failure("The server did not answer."), .items(sample)])
+    static let failsOnce = AppFixtures(loads: [.failure(failure), .items(sample)])
 
     /// The scenarios: every state a screen shows, and the flows between
     /// them. Previews, tests, the native host and store screenshots all
@@ -28,12 +22,22 @@ extension TideStarter {
             expect: [.shows(StarterID.empty), .items(role: "row", ids: [])]
         ),
         Scenario(
+            "list-long", "A title too long for one line", state: AppState(list: .loaded([longTitle] + sample)),
+            fixtures: loadsSample,
+            expect: [.items(role: "row", ids: [longTitle.id] + sample.map(\.id))]
+        ),
+        Scenario(
+            "list-many", "More items than the screen holds", state: AppState(list: .loaded(many)),
+            fixtures: loadsSample,
+            expect: [.items(role: "row", ids: many.map(\.id))]
+        ),
+        Scenario(
             "list-loading", "Loading", state: AppState(list: .loading),
             fixtures: loadsSample,
             expect: [.shows(StarterID.loading), .hides(StarterID.add)]
         ),
         Scenario(
-            "list-failure", "The service failed", state: AppState(list: .failed("The server did not answer.")),
+            "list-failure", "The service failed", state: AppState(list: .failed(failure)),
             fixtures: loadsSample,
             expect: [.shows(StarterID.failure), .shows(StarterID.retry)]
         ),
@@ -52,14 +56,14 @@ extension TideStarter {
         Scenario(
             "add-item", "Adds an item", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
-            steps: [.send(.edit(text: "Write the release notes")), .send(.add)],
+            steps: [.send(.edit(text: added)), .send(.add)],
             expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
         ),
         Scenario(
             "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [
-                .send(.open(id: "item-first")), .send(.editTitle(text: "Plan the first two screens")),
+                .send(.open(id: "item-first")), .send(.editTitle(text: renamed)),
                 .send(.rename), .send(.back),
             ],
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
@@ -88,6 +92,8 @@ extension TideStarter {
 
 #Preview("Three items") { TideStarter.preview("list-loaded") }
 #Preview("Empty") { TideStarter.preview("list-empty") }
+#Preview("Long title") { TideStarter.preview("list-long") }
+#Preview("Many items") { TideStarter.preview("list-many") }
 #Preview("Failure") { TideStarter.preview("list-failure") }
 #Preview("Denied") { TideStarter.preview("list-denied") }
 #Preview("Detail") { TideStarter.preview("detail") }

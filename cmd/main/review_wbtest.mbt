@@ -500,6 +500,26 @@ async test "help design lists the taste entries by platform, each with its metho
 }
 
 ///|
+async test "help design asks for the design plan before any screen is built, reviewed against the taste entries" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "## The design plan", "Before the first screen is built or rebuilt, write the app's design plan in `design/plan.md`",
+      "the one place boldness goes", "review the plan against the brief and the taste entries above",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  assert_true(
+    out.find("## Taste").unwrap() < out.find("## The design plan").unwrap(),
+  )
+  assert_true(
+    out.find("## The design plan").unwrap() <
+    out.find("## The design system").unwrap(),
+  )
+}
+
+///|
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])

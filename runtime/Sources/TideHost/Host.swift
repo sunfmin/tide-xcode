@@ -28,7 +28,7 @@ public final class SceneHost {
     /// Builds the prototype and loads it; `scratch` holds the library's
     /// copies.
     public init(_ builder: Builder, scratch: URL) throws {
-        _ = NSApplication.shared
+        _ = HostApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         Accessibility.enable()
         self.builder = builder

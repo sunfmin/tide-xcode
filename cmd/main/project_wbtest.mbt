@@ -754,14 +754,14 @@ async test "a replay around a version that keeps every scenario passes; a templa
   let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
   assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
   assert_eq(field(field(out, "replay"), "changed"), [])
-  assert_eq(field(field(out, "replay"), "scenarios"), 10)
+  assert_eq(field(field(out, "replay"), "scenarios"), 12)
   // An older template added another item in `add-item`: this build's
   // template changes what that scenario reaches.
-  let path = "Sources/MacApp/Scenarios.swift"
+  let path = "Sources/MacApp/Sample.swift"
   let current = @fs.read_text("\{dir}/\{path}")
   let older = current.replace(
-    old="Write the release notes",
-    new="Write the notes",
+    old="Pick up the birthday cake",
+    new="Pick up the cake",
   )
   as_written(dir, path, older)
   let (code, out) = tide(exe, ["upgrade", dir, "--replay"])
@@ -771,7 +771,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
   }
   assert_eq(field(changed, "scenario"), "add-item")
   let what = field(changed, "what").stringify()
-  assert_true(what.contains("Write the release notes"), msg=what)
+  assert_true(what.contains("Pick up the birthday cake"), msg=what)
   assert_true(what.contains("element `item-1`"), msg=what)
   assert_eq(@fs.read_text("\{dir}/\{path}"), current)
   let (code, out) = tide(exe, ["upgrade", dir, "--rollback"])
