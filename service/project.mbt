@@ -140,7 +140,7 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
 async fn inspect(
   dir : String,
   verdicts~ : String?,
-  captures~ : String?,
+  captures~ : Array[String],
 ) -> @core.Answer {
   let seen = see(dir)
   let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)

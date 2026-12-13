@@ -1,13 +1,13 @@
 ///|
 /// Each core flow's integration, judged from the owner's verdicts that
-/// `moonlight verdicts` answered into `verdicts`, the captures of
-/// `tide-host captures` at `captures`, and the project's trot-cli ledger
+/// `moonlight verdicts` answered into `verdicts`, the captures each host's
+/// `tide-host captures` wrote at `captures`, and the project's trot-cli ledger
 /// (ADR 0005). Without `verdicts`, none: `inspect` answers each closed.
 async fn integration(
   dir : String,
   m : @project.Manifest,
   verdicts~ : String?,
-  captures~ : String?,
+  captures~ : Array[String],
 ) -> Array[@approval.Decision] {
   guard verdicts is Some(path) else { return [] }
   let verdicts = read(path, "the verdicts", json => {
@@ -42,7 +42,7 @@ async fn integration(
     unpinned,
     signed,
     targets: Array::from_fixed_array(m.platforms),
-    shots: shots(dir, captures),
+    shots: shots(dir, Array::from_fixed_array(m.platforms), captures),
     ledger,
     verdicts,
   })
@@ -120,18 +120,39 @@ async fn recorded(
 }
 
 ///|
-/// The captures `tide-host captures` wrote into `manifest`, and the variants
-/// it left to another host, if they are of the project's sources as they
-/// are and each image is the one it names; else why they judge nothing.
+/// The captures each host's `tide-host captures` wrote into `manifests`, as
+/// one for a project targeting `targets` (`@approval.combine`), if each is
+/// of the project's sources as they are and each image is the one it names;
+/// else why they judge nothing.
 async fn shots(
   dir : String,
-  manifest : String?,
+  targets : Array[@design.Platform],
+  manifests : Array[String],
 ) -> Result[@approval.Captured, String] {
-  guard manifest is Some(path) else {
+  if manifests.is_empty() {
     return Err(
-      "no captures named: pass `--captures` with the manifest.json `tide-host captures` wrote for the project",
+      "no captures named: pass `--captures` with the manifest.json each host's `tide-host captures` wrote for the project, once per host",
     )
   }
+  let read = []
+  for path in manifests {
+    match manifest(dir, path) {
+      Ok(m) => read.push(m)
+      Err(why) => return Err(why)
+    }
+  }
+  @approval.combine(targets, read)
+}
+
+///|
+/// The captures `tide-host captures` wrote into the manifest at `path`, the
+/// host it names, and the variants it left to another host, if they are of
+/// the project's sources as they are and each image is the one it names;
+/// else why they judge nothing.
+async fn manifest(
+  dir : String,
+  path : String,
+) -> Result[(String, String?, @approval.Captured), String] {
   let json = read(path, "the captures", json => json)
   guard json is Object(o) &&
     o.get("revision") is Some(String(revision)) &&
@@ -200,7 +221,11 @@ async fn shots(
       uncovered.push(@approval.Uncovered::{ variant, platform, reason, })
     }
   }
-  Ok({ shots: found, uncovered, })
+  let host = match o.get("host") {
+    Some(String(h)) => Some(h)
+    _ => None
+  }
+  Ok((path, host, { shots: found, uncovered, }))
 }
 
 ///|

@@ -266,6 +266,83 @@ pub(all) struct Captured {
 }
 
 ///|
+/// What each host's `tide-host captures` wrote of the project now, as one,
+/// for a project targeting `targets`: each manifest is its path, the host
+/// it names (none when it names none) and what it holds. A variant one
+/// manifest leaves uncovered is no gap when the manifest of its platform's
+/// host captured it; one still uncovered whose host has no manifest here
+/// names that host. One manifest is taken as it is; of several, each must
+/// name a host, and no two the same one.
+pub fn combine(
+  targets : Array[@design.Platform],
+  manifests : Array[(String, String?, Captured)],
+) -> Result[Captured, String] {
+  let seen : Array[String] = []
+  for m in manifests {
+    let (path, host, _) = m
+    match host {
+      None if manifests.length() > 1 =>
+        return Err(
+          "\{path} names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
+        )
+      None => ()
+      Some(h) if !@design.hosts.iter().any(p => p.name() == h) =>
+        return Err(
+          "\{path} names the host `\{h}`, none of \{@design.hosts.map(p => p.name()).join(", ")}",
+        )
+      Some(h) if seen.contains(h) => {
+        let missing : Array[String] = []
+        for t in targets {
+          let n = t.host().name()
+          if n != h && !seen.contains(n) && !missing.contains(n) {
+            missing.push(n)
+          }
+        }
+        let none = if missing.is_empty() {
+          ""
+        } else {
+          ", and none of the \{missing.join(" or ")} host's"
+        }
+        return Err(
+          "two manifests of the \{h} host are named\{none}: pass `--captures` once per host",
+        )
+      }
+      Some(h) => seen.push(h)
+    }
+  }
+  let shots = []
+  let uncovered : Array[Uncovered] = []
+  for m in manifests {
+    shots.append(m.2.shots)
+  }
+  for m in manifests {
+    for u in m.2.uncovered {
+      if uncovered.iter().any(k => k.variant == u.variant) {
+        continue
+      }
+      let host = @design.Platform::of_device(u.platform).map(p => {
+        p.host().name()
+      })
+      if host is Some(h) &&
+        manifests
+        .iter()
+        .any(o => {
+          o.1 == Some(h) && o.2.shots.iter().any(s => s.variant == u.variant)
+        }) {
+        continue
+      }
+      let reason = match host {
+        Some(h) if !seen.contains(h) =>
+          "\{u.reason}: pass the \{h} host's manifest too, `--captures` once per host"
+        _ => u.reason
+      }
+      uncovered.push({ ..u, reason, })
+    }
+  }
+  Ok({ shots, uncovered, })
+}
+
+///|
 /// A flow as the project's trot-cli ledger holds it now, as Moonlight
 /// covers it: its steps (the route and each state on it) and its script
 /// (the actions and the outcome it expects), each by its SHA-256.

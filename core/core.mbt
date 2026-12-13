@@ -33,7 +33,7 @@ pub(all) enum Request {
   /// `tide-xcode new <dir>`: a new project, as its options declare it.
   New(dir~ : String, options~ : NewOptions)
   /// `tide-xcode inspect <dir> [--verdicts <path>] [--captures <path>]`.
-  Inspect(dir~ : String, verdicts~ : String?, captures~ : String?)
+  Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String])
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.

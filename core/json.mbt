@@ -50,7 +50,7 @@ pub impl ToJson for Request with fn to_json(self) {
         "command": "inspect",
         "dir": Json::string(dir),
         "verdicts": optional_json(verdicts),
-        "captures": optional_json(captures),
+        "captures": ToJson::to_json(captures),
       }
     Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
       {
@@ -225,7 +225,10 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       Inspect(
         dir=field(object, "dir", path),
         verdicts=optional_from(object.get("verdicts"), path),
-        captures=optional_from(object.get("captures"), path),
+        captures=@json.from_json(
+          object.get("captures").unwrap_or(Json::array([])),
+          path~,
+        ),
       )
     ("upgrade", "apply") =>
       Upgrade(
