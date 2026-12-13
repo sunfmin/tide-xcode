@@ -148,6 +148,85 @@ final class IOSHostSetupTests: XCTestCase {
             XCTAssertTrue(shown.contains("platform IOS"), "\(built.lastPathComponent): \(shown)")
         }
     }
+
+    /// The app's input is read from its start, each line held until it is
+    /// answered, and its end is said at once, nothing waiting on it.
+    func testTheAppsInputIsHeldFromItsStartAndItsEndIsSaidAtOnce() throws {
+        let pipe = Pipe()
+        let reader = pipe.fileHandleForReading
+        let ended = expectation(description: "ended")
+        let input = CommandLoop.Input({
+            var line = Data()
+            while let byte = reader.readData(ofLength: 1).first, byte != 10 { line.append(byte) }
+            return line.isEmpty ? nil : String(decoding: line, as: UTF8.self)
+        }, ended: { ended.fulfill() })
+        pipe.fileHandleForWriting.write(Data("one\ntwo\n".utf8))
+        try pipe.fileHandleForWriting.close()
+        wait(for: [ended], timeout: 5)
+        XCTAssertEqual([input.next(), input.next()], ["one", "two"], "held though no one answered them before the end")
+    }
+
+    /// Only an app of the identifiers given whose host is gone, its input a
+    /// pipe no one writes, is ended; one whose host holds its input runs on.
+    func testAnAppWhoseHostIsGoneIsEndedAndOneWithItsHostRunsOn() throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-reclaim-\(getpid())")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let orphan = try StandIn(bundleID: "dev.tidexcode.test-orphan.\(getpid())", in: scratch)
+        let held = try StandIn(bundleID: "dev.tidexcode.test-held.\(getpid())", in: scratch)
+        defer { held.end() }
+        orphan.loseHost()
+        XCTAssertEqual(IOSHost.reclaim([orphan.bundleID, held.bundleID]), [orphan.bundleID])
+        XCTAssertNotEqual(kill(orphan.pid, 0), 0, "ended")
+        XCTAssertEqual(kill(held.pid, 0), 0, "its host holds it: running")
+        XCTAssertEqual(IOSHost.reclaim([held.bundleID]), [])
+    }
+}
+
+/// An app that holds an identifier as the iOS host's app does, launched by
+/// `open` with its stdin a named pipe this process writes, as `Launched`
+/// launches it; it never reads it, as an app hung before it serves.
+@MainActor
+final class StandIn {
+    let bundleID: String
+    let pid: Int32
+    private var writer: Int32
+
+    init(bundleID: String, in directory: URL) throws {
+        self.bundleID = bundleID
+        let app = directory.appendingPathComponent("\(bundleID).app")
+        let contents = app.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        let executable = contents.appendingPathComponent("MacOS/stand-in")
+        try "#!/bin/sh\nexec sleep 600\n".write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        let info: [String: Any] = ["CFBundleExecutable": "stand-in", "CFBundleIdentifier": bundleID, "CFBundlePackageType": "APPL"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+        let stdin = directory.appendingPathComponent("\(bundleID).stdin")
+        try? FileManager.default.removeItem(at: stdin)
+        guard mkfifo(stdin.path, 0o600) == 0 else { throw HostError.load("no pipe at \(stdin.path)") }
+        writer = Darwin.open(stdin.path, O_RDWR)
+        let opened = try Command.run(["open", "-n", "--stdin", stdin.path, app.path])
+        guard opened.status == 0 else { throw HostError.load("the stand-in did not launch: \(opened.output)") }
+        let deadline = Date().addingTimeInterval(10)
+        var found: Int32?
+        while found == nil, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            found = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier
+        }
+        guard let found else { throw HostError.load("the stand-in \(bundleID) is not listed running") }
+        pid = found
+    }
+
+    /// Its host gone: its input has no writer.
+    func loseHost() {
+        Darwin.close(writer)
+        writer = -1
+    }
+
+    func end() {
+        if writer >= 0 { loseHost() }
+        kill(pid, SIGKILL)
+    }
 }
 
 /// The iOS host running: the app signed for development and launched on
@@ -490,5 +569,42 @@ final class IOSHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.path))
         XCTAssertEqual(try Command.run(["security", "list-keychains", "-d", "user"]).output, keychains, "the search list untouched")
         XCTAssertEqual(Command.ran.filter { $0.contains { $0.contains("simctl") || $0.contains("Simulator") } }, [])
+    }
+
+    /// `tide-host serve --platform iOS` killed with SIGKILL, nothing of it
+    /// ending its app: the app ends within seconds, its input ended with
+    /// its host.
+    func testTheAppEndsWhenItsServeIsKilled() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["serve", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes"]
+        let (stdin, stdout) = (Pipe(), Pipe())
+        (process.standardInput, process.standardOutput) = (stdin, stdout)
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        let ready = try XCTUnwrap(Lines(stdout.fileHandleForReading).next(within: 900), "serve said nothing")
+        let pid = try XCTUnwrap(try JSONDecoder().decode(HostReply.self, from: Data(ready.utf8)).runtime?.pid, ready)
+        XCTAssertEqual(kill(pid, 0), 0, "its app runs")
+        kill(process.processIdentifier, SIGKILL)
+        let deadline = Date().addingTimeInterval(5)
+        while kill(pid, 0) == 0, Date() < deadline { usleep(50_000) }
+        XCTAssertNotEqual(kill(pid, 0), 0, "the app ended within 5 s of its host")
+    }
+
+    /// Every identifier held by an app whose host is gone: a new host ends
+    /// one and starts under it.
+    func testANewHostStartsWhenEveryIdentifierIsHeldByAnAppWhoseHostIsGone() throws {
+        let scratch = IOSHostTests.scratch.appendingPathComponent("reclaimed")
+        let standIns = try IOSHost.bundleIDs.filter { !IOSHost.running($0) }.map { try StandIn(bundleID: $0, in: scratch.appendingPathComponent("stand-ins")) }
+        defer { standIns.forEach { $0.end() } }
+        standIns.forEach { $0.loseHost() }
+        XCTAssertTrue(IOSHost.bundleIDs.allSatisfy(IOSHost.running), "every identifier held")
+        let started = try IOSHost(package: IOSHostTests.tasks!, product: "TasksScenes", scratch: scratch)
+        defer { started.close() }
+        XCTAssertNil(started.handle(HostCommand(.open, session: "a", scenario: "list-loaded")).error)
+        if let taken = standIns.first(where: { $0.bundleID == started.bundleID }) {
+            XCTAssertNotEqual(kill(taken.pid, 0), 0, "the stand-in that held \(taken.bundleID) ended")
+        }
     }
 }

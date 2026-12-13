@@ -106,17 +106,24 @@ public final class IOSHost: Hosting {
     /// and signed for it by `assemble`, the first's given as `first` when
     /// built already; with the identifier and the build's seconds. A device
     /// runs the first alone, ending what ran under it: it is one host's at
-    /// a time.
+    /// a time. When every one runs, the apps among them whose host is gone
+    /// are ended first (`reclaim`), and their identifiers tried.
     static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
                        assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
-        for (index, candidate) in (device == nil ? candidates : [candidates[0]]).enumerated()
-        where device != nil || (index == 0 && first != nil) || !IOSHost.running(candidate) {
-            let bundle = try index == 0 ? first ?? assemble(candidate) : assemble(candidate)
-            do {
-                return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
-            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-                continue
+        var reclaimed: [String] = []
+        for pass in 0..<2 {
+            for (index, candidate) in (device == nil ? candidates : [candidates[0]]).enumerated()
+            where device != nil || (pass == 0 ? (index == 0 && first != nil) || !IOSHost.running(candidate) : reclaimed.contains(candidate)) {
+                let bundle = try index == 0 ? first ?? assemble(candidate) : assemble(candidate)
+                do {
+                    return (try Launched.start(bundle.app, bundleID: candidate, on: device, in: directory), candidate, bundle.seconds)
+                } catch let error where "\(error)".contains(Launched.alreadyRunning) {
+                    continue
+                }
             }
+            if device != nil { break }
+            reclaimed = reclaim(candidates)
+            if reclaimed.isEmpty { break }
         }
         throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
     }
@@ -124,6 +131,43 @@ public final class IOSHost: Hosting {
     /// Whether an app `bundleID` runs on this Mac now.
     static func running(_ bundleID: String) -> Bool {
         NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
+    }
+
+    /// Ends each app of `bundleIDs` running on this Mac whose host is gone
+    /// (`hostGone`), saying so on stderr; answers their identifiers.
+    static func reclaim(_ bundleIDs: [String]) -> [String] {
+        var ended: [String] = []
+        for app in NSWorkspace.shared.runningApplications {
+            guard let id = app.bundleIdentifier, bundleIDs.contains(id), hostGone(app.processIdentifier) else { continue }
+            let pid = app.processIdentifier
+            kill(pid, SIGKILL)
+            let deadline = Date().addingTimeInterval(5)
+            while kill(pid, 0) == 0, Date() < deadline { usleep(10_000) }
+            FileHandle.standardError.write(Data("tide-host: ended the iOS host's app \(pid) (\(id)), whose host is gone: its identifier is free\n".utf8))
+            ended.append(id)
+        }
+        return ended
+    }
+
+    /// Whether the app `pid`'s host is gone: its stdin, the named pipe its
+    /// host writes, has no writer. A reader opened anew reads the end of a
+    /// pipe with no writer, and EAGAIN while one holds it; kqueue and poll
+    /// say neither on macOS. A pipe with bytes waiting is left as it is,
+    /// not read.
+    static func hostGone(_ pid: Int32) -> Bool {
+        var info = vnode_fdinfowithpath()
+        guard proc_pidfdinfo(pid, 0, PROC_PIDFDVNODEPATHINFO, &info, Int32(MemoryLayout<vnode_fdinfowithpath>.size)) > 0,
+              info.pvip.vip_vi.vi_stat.vst_mode & S_IFMT == S_IFIFO
+        else { return false }
+        let path = withUnsafeBytes(of: info.pvip.vip_path) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+        let pipe = Darwin.open(path, O_RDONLY | O_NONBLOCK)
+        guard pipe >= 0 else { return false }
+        defer { Darwin.close(pipe) }
+        var waiting: Int32 = 0
+        var byte: UInt8 = 0
+        // FIONREAD, `_IOR('f', 127, int)`, which Swift does not import.
+        let bytesWaiting: UInt = 0x4004_667F
+        return ioctl(pipe, bytesWaiting, &waiting) == 0 && waiting == 0 && Darwin.read(pipe, &byte, 1) == 0
     }
 
     /// The prototype's build arguments with its scratch path kept apart

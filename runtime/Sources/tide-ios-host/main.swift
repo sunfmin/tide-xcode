@@ -90,9 +90,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
             return reply
         }
-        if let inbox { CommandLoop.start(inbox: inbox, answer) } else { CommandLoop.start(answer) }
+        if let inbox { CommandLoop.start(inbox: inbox, answer) } else if let input { CommandLoop.start(input, answer) }
     }
 }
+
+/// The host's commands on this Mac, read from launch: the app ends at once
+/// at their end, its host closed or gone, whatever its main thread is doing
+/// (`CommandLoop.Input`). A device's come in the inbox.
+let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : CommandLoop.Input { _exit(0) }
 
 UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
 #else
