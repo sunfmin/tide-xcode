@@ -951,22 +951,22 @@ let runtime_files : Array[(String, String)] = [
       #|    func take(_ candidates: [String]) -> Taken {
       #|        locked {
       #|            var owners: [String: Int32] = [:]
-      #|            var stale: [(String, Claim?, Int32)] = []
+      #|            var taken: (String, ended: Int32?, owner: Int32?)?
       #|            for candidate in candidates {
       #|                let claim = read(candidate)
       #|                if let claim, claim.owner != me, alive(claim.owner) {
       #|                    owners[candidate] = claim.owner
       #|                } else if let running = app(candidate) {
-      #|                    if claim?.owner == me { owners[candidate] = me } else { stale.append((candidate, claim, running)) }
+      #|                    if claim?.owner == me { owners[candidate] = me } else if taken == nil { taken = (candidate, running, claim?.owner) }
       #|                } else {
-      #|                    write(candidate, Claim(owner: me))
-      #|                    return .taken(candidate, ended: nil, owner: nil)
+      #|                    taken = (candidate, nil, nil)
+      #|                    break
       #|                }
       #|            }
-      #|            guard let (candidate, claim, running) = stale.first else { return .held(owners) }
-      #|            end(running, candidate)
+      #|            guard let (candidate, ended, owner) = taken else { return .held(owners) }
+      #|            if let ended { end(ended, candidate) }
       #|            write(candidate, Claim(owner: me))
-      #|            return .taken(candidate, ended: running, owner: claim?.owner)
+      #|            return .taken(candidate, ended: ended, owner: owner)
       #|        }
       #|    }
       #|
@@ -985,12 +985,17 @@ let runtime_files : Array[(String, String)] = [
       #|    /// Ends every app `me` owns and gives up its identifier: what a process
       #|    /// does on its way out.
       #|    func endAll() {
-      #|        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-      #|        for bundleID in files.filter({ $0.pathExtension == "json" }).map({ $0.deletingPathExtension().lastPathComponent }) {
-      #|            guard let claim = read(bundleID), claim.owner == me else { continue }
+      #|        for (bundleID, claim) in all() where claim.owner == me {
       #|            if let pid = claim.app ?? app(bundleID) { Darwin.kill(pid, SIGKILL) }
       #|            try? FileManager.default.removeItem(at: file(bundleID))
       #|        }
+      #|    }
+      #|
+      #|    /// Every claim, by its identifier.
+      #|    func all() -> [String: Claim] {
+      #|        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+      #|        let ids = files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+      #|        return Dictionary(uniqueKeysWithValues: ids.compactMap { id in read(id).map { (id, $0) } })
       #|    }
       #|
       #|    /// The owner of each identifier `held` names, as a refusal says it.
@@ -1029,17 +1034,16 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// Ends the apps this process owns when it exits, and when SIGTERM,
       #|    /// SIGINT or SIGHUP ends it: once, before its first claim.
-      #|    static let endOnExit: Void = {
+      #|    static let endOnExit: [DispatchSourceSignal] = {
       #|        atexit { Claims.shared.endAll() }
-      #|        for signal in [SIGTERM, SIGINT, SIGHUP] {
+      #|        return [SIGTERM, SIGINT, SIGHUP].map { signal in
       #|            Darwin.signal(signal, SIG_IGN)
       #|            let source = DispatchSource.makeSignalSource(signal: signal, queue: .global())
       #|            source.setEventHandler { exit(128 + signal) }
       #|            source.resume()
-      #|            sources.append(source)
+      #|            return source
       #|        }
       #|    }()
-      #|    nonisolated(unsafe) private static var sources: [DispatchSourceSignal] = []
       #|}
       #|
       #|/// Whether this Mac's console session can show the iOS host's app: one of
@@ -1827,11 +1831,9 @@ let runtime_files : Array[(String, String)] = [
       #|                let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, in: directory)
       #|                claims.launched(candidate, app: launched.runtime.pid)
       #|                return (launched, candidate, bundle.seconds)
-      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-      #|                claims.release(candidate)
       #|            } catch {
       #|                claims.release(candidate)
-      #|                throw error
+      #|                guard "\(error)".contains(Launched.alreadyRunning) else { throw error }
       #|            }
       #|        }
       #|    }
@@ -5607,4 +5609,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "6ee94aa6378280b9"
+pub let runtime_digest : String = "5bae0037266a8575"

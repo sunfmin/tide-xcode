@@ -502,15 +502,9 @@ final class IOSHostTests: XCTestCase {
         process.arguments = ["captures", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes", "--out", out.path]
         process.standardOutput = FileHandle.nullDevice
         try process.run()
-        let file = Claims.shared.directory
         let deadline = Date().addingTimeInterval(600)
         while process.isRunning, Date() < deadline {
-            let claims = (try? FileManager.default.contentsOfDirectory(at: file, includingPropertiesForKeys: nil)) ?? []
-            for url in claims where url.pathExtension == "json" {
-                guard let claim = (try? Data(contentsOf: url)).flatMap({ try? JSONDecoder().decode(Claims.Claim.self, from: $0) }),
-                      claim.owner == process.processIdentifier, let app = claim.app else { continue }
-                return (process, app)
-            }
+            if let app = Claims.shared.all().values.first(where: { $0.owner == process.processIdentifier })?.app { return (process, app) }
             usleep(100_000)
         }
         return (process, nil)

@@ -137,11 +137,9 @@ public final class IOSHost: Hosting {
                 let launched = try Launched.start(bundle.app, bundleID: candidate, on: nil, in: directory)
                 claims.launched(candidate, app: launched.runtime.pid)
                 return (launched, candidate, bundle.seconds)
-            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
-                claims.release(candidate)
             } catch {
                 claims.release(candidate)
-                throw error
+                guard "\(error)".contains(Launched.alreadyRunning) else { throw error }
             }
         }
     }
