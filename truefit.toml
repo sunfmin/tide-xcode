@@ -23,6 +23,18 @@ tests = "runtime/test-names.sh"
 # standins = ["<directory>"]
 
 [[promise]]
+name = "platform-picks-host"
+says = "The iOS host draws iPhone and iPad targets, and the macOS host draws macOS targets, at every stage, development included."
+source = "docs/adr/0015-platform-host.md:7"
+check = ["test IOSHostTests/testAMacVariantIsRefusedNamingTheMacOSHost, IOSHostTests/testOnlyTheSceneIsDrawnAtTheVariantsSizeByIOSOnThisMac"]
+
+[[promise]]
+name = "no-host-stands-in"
+says = "The other host never stands in, and neither does a simulator or a virtual machine."
+source = "docs/adr/0015-platform-host.md:7"
+check = ["test IOSHostSetupTests/testWithoutSigningCredentialsTheIOSHostStopsWithTheFixAndNothingStandsIn, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
+
+[[promise]]
 name = "fresh-design-review"
 says = "Run an independent fresh AI review for every UI change."
 source = "docs/adr/0003-design.md:15"

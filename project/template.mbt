@@ -1148,10 +1148,15 @@ let template_files : Array[(String, String)] = [
       #|
       #|    private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
       #|        let variants = module.catalog.variants
-      #|        guard let id else { return variants[0] }
-      #|        guard let found = variants.first(where: { $0.id == id }) else {
-      #|            throw HostError.refused("no variant \(id); variants are \(variants.map(\.id).joined(separator: ", "))")
+      #|        guard let found = id.map({ id in variants.first { $0.id == id } }) ?? variants.first else {
+      #|            throw HostError.refused("no variant \(id ?? ""); variants are \(variants.map(\.id).joined(separator: ", "))")
       #|        }
+      #|        #if os(iOS)
+      #|        // A target's platform picks its host (ADR 0015).
+      #|        guard found.platform != "Mac" else {
+      #|            throw HostError.refused("\(found.id) is a Mac variant: the macOS host draws it, never the iOS host (ADR 0015)")
+      #|        }
+      #|        #endif
       #|        return found
       #|    }
       #|
@@ -1219,6 +1224,7 @@ let template_files : Array[(String, String)] = [
     "Sources/TideHost/IOSHost.swift",
     (
       #|#if os(macOS)
+      #|import AppKit
       #|import Foundation
       #|import TideScene
       #|
@@ -1250,8 +1256,9 @@ let template_files : Array[(String, String)] = [
       #|/// start with the reason (docs/adr/0007-native-host.md).
       #|@MainActor
       #|public final class IOSHost: Hosting {
-      #|    /// The app's bundle identifier.
-      #|    public static let bundleID = "dev.tidexcode.host"
+      #|    /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
+      #|    /// so each host running at once takes one no other app of them holds.
+      #|    public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }
       #|    /// The runtime package, which holds `tide-ios-host`.
       #|    public static let runtimePackage = URL(fileURLWithPath: #filePath)
       #|        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -1259,8 +1266,10 @@ let template_files : Array[(String, String)] = [
       #|    /// The prototype's library, built for iOS.
       #|    public let builder: Builder
       #|    /// The iOS host's app, built for iOS.
-      #|    let app: Builder
+      #|    let app: AppBuild
       #|    let signing: DevelopmentSigning
+      #|    /// The identifier this host's app runs under.
+      #|    public private(set) var bundleID: String
       #|    private let scratch: URL
       #|    public private(set) var catalog: Catalog
       #|    public private(set) var catalogs: [Catalog] = []
@@ -1285,19 +1294,40 @@ let template_files : Array[(String, String)] = [
       #|                environment: [String: String] = ProcessInfo.processInfo.environment) throws {
       #|        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
       #|        self.scratch = scratch
-      #|        signing = try DevelopmentSigning(environment, bundleID: IOSHost.bundleID, device: try DevelopmentSigning.provisioningUDID(), scratch: scratch)
+      #|        signing = try DevelopmentSigning(environment, device: try DevelopmentSigning.provisioningUDID(), scratch: scratch)
+      #|        _ = try signing.profile(for: IOSHost.bundleIDs[0])
       #|        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
       #|        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
       #|        let package = package.standardizedFileURL
       #|        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package) + ios)
-      #|        app = Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
-      #|                      arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios)
+      #|        app = AppBuild(Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
+      #|                               arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios))
       #|        revision = try SceneHost.digest(package)
-      #|        let bundle = try IOSHost.assemble(builder, app, signing, revision: revision, in: scratch.appendingPathComponent("app-0"))
-      #|        buildSeconds = bundle.seconds
-      #|        let launched = try Launched(bundle.app, in: scratch.appendingPathComponent("app-0"))
+      #|        let directory = scratch.appendingPathComponent("app-0")
+      #|        var launched: Launched?
+      #|        var bundleID = IOSHost.bundleIDs[0]
+      #|        for candidate in IOSHost.bundleIDs where !IOSHost.running(candidate) {
+      #|            bundleID = candidate
+      #|            let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
+      #|            buildSeconds = bundle.seconds
+      #|            do {
+      #|                launched = try Launched(bundle.app, in: directory)
+      #|                break
+      #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
+      #|                continue
+      #|            }
+      #|        }
+      #|        guard let launched else {
+      #|            throw HostError.load("every identifier of the iOS host's app is running (\(IOSHost.bundleIDs.joined(separator: ", "))): close a host first")
+      #|        }
+      #|        self.bundleID = bundleID
       #|        (runtime, catalog, catalogs) = (launched.runtime, launched.catalog, launched.catalogs)
       #|        running = launched
+      #|    }
+      #|
+      #|    /// Whether an app `bundleID` runs on this Mac now.
+      #|    static func running(_ bundleID: String) -> Bool {
+      #|        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
       #|    }
       #|
       #|    /// The prototype's build arguments with its scratch path kept apart
@@ -1346,7 +1376,7 @@ let template_files : Array[(String, String)] = [
       #|        let directory = scratch.appendingPathComponent("app-\(loads)")
       #|        let bundle: (app: URL, seconds: Double)
       #|        do {
-      #|            bundle = try IOSHost.assemble(builder, app, signing, revision: revision, in: directory)
+      #|            bundle = try IOSHost.assemble(builder, app, signing, bundleID: bundleID, revision: revision, in: directory)
       #|        } catch {
       #|            try? FileManager.default.removeItem(at: directory)
       #|            return ReloadReport(revision: self.revision, buildSeconds: 0, loadMs: 0, sessions: [], error: "\(error)")
@@ -1415,12 +1445,19 @@ let template_files : Array[(String, String)] = [
       #|    /// The pid of the app running now.
       #|    public var pid: Int32? { running?.runtime.pid }
       #|
-      #|    /// Builds the library and the app for iOS and puts them in an app
-      #|    /// bundle in `directory`, signed: an iOS app as a Mac runs one, inside
-      #|    /// its wrapper. Answers the wrapper and the builds' seconds.
-      #|    static func assemble(_ library: Builder, _ app: Builder, _ signing: DevelopmentSigning, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
+      #|    /// Builds the library, and the app when the runtime changed, for iOS,
+      #|    /// and puts them in an app bundle in `directory`, signed: an iOS app as
+      #|    /// a Mac runs one, inside its wrapper. Answers the wrapper and the
+      #|    /// builds' seconds.
+      #|    static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
       #|        let built = try library.build()
-      #|        let (executable, appSeconds) = try app.build("tide-ios-host")
+      #|        let (executable, seconds) = try app.executable()
+      #|        return (try bundle(built.library, executable, signing, bundleID: bundleID, revision: revision, in: directory), built.seconds + seconds)
+      #|    }
+      #|
+      #|    /// Puts `library` and the app's `executable` in a signed app bundle in
+      #|    /// `directory`; answers its wrapper.
+      #|    static func bundle(_ built: URL, _ executable: URL, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> URL {
       #|        let files = FileManager.default
       #|        try? files.removeItem(at: directory)
       #|        let wrapper = directory.appendingPathComponent("TideHost.app")
@@ -1428,24 +1465,24 @@ let template_files : Array[(String, String)] = [
       #|        let frameworks = bundle.appendingPathComponent("Frameworks")
       #|        try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
       #|        try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
-      #|        let library = frameworks.appendingPathComponent(built.library.lastPathComponent)
-      #|        try files.copyItem(at: built.library, to: library)
+      #|        let library = frameworks.appendingPathComponent(built.lastPathComponent)
+      #|        try files.copyItem(at: built, to: library)
       #|        // SwiftPM's resource bundles, where `Bundle.module` finds them in an
       #|        // app: beside its executable.
-      #|        for resource in (try? files.contentsOfDirectory(at: built.library.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+      #|        for resource in (try? files.contentsOfDirectory(at: built.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
       #|        where resource.pathExtension == "bundle" {
       #|            try files.copyItem(at: resource, to: bundle.appendingPathComponent(resource.lastPathComponent))
       #|        }
-      #|        try PropertyListSerialization.data(fromPropertyList: info(library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
+      #|        try PropertyListSerialization.data(fromPropertyList: info(bundleID: bundleID, library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
       #|            .write(to: bundle.appendingPathComponent("Info.plist"))
-      #|        try signing.sign(bundle, libraries: [library], scratch: directory)
+      #|        try signing.sign(bundle, bundleID: bundleID, libraries: [library], scratch: directory)
       #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
-      #|        return (wrapper, built.seconds + appSeconds)
+      #|        return wrapper
       #|    }
       #|
       #|    /// The app's Info.plist: an iOS app for iPhone and iPad, with one scene,
       #|    /// naming its library and the revision it was built from.
-      #|    static func info(library: String, revision: String) -> [String: Any] {
+      #|    static func info(bundleID: String, library: String, revision: String) -> [String: Any] {
       #|        [
       #|            "CFBundleExecutable": "tide-ios-host",
       #|            "CFBundleIdentifier": bundleID,
@@ -1465,6 +1502,26 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
+      #|/// The iOS host's app's executable, built for iOS again only when the
+      #|/// runtime's sources changed: a prototype's edit leaves it as it is.
+      #|@MainActor
+      #|final class AppBuild {
+      #|    let builder: Builder
+      #|    private var built: (digest: String, file: URL)?
+      #|
+      #|    init(_ builder: Builder) { self.builder = builder }
+      #|
+      #|    /// The executable, and the seconds its build took now: none when the
+      #|    /// runtime is as it was built.
+      #|    func executable() throws -> (URL, Double) {
+      #|        let digest = try SceneHost.digest(builder.package)
+      #|        if let built, built.digest == digest { return (built.file, 0) }
+      #|        let (file, seconds) = try builder.build("tide-ios-host")
+      #|        built = (digest, file)
+      #|        return (file, seconds)
+      #|    }
+      #|}
+      #|
       #|/// The iOS host's app, launched: its stdio, through two named pipes in its
       #|/// directory, and its process, which `end` stops.
       #|@MainActor
@@ -1477,6 +1534,8 @@ let template_files : Array[(String, String)] = [
       #|    private let errors: URL
       #|    /// How long a command may take before the app is taken for hung.
       #|    static let patience: TimeInterval = 60
+      #|    /// What `open` says when an instance of the app runs already.
+      #|    static let alreadyRunning = "-10670"
       #|
       #|    /// Launches `app` as a new instance, its stdin and stdout pipes in
       #|    /// `directory`, and reads its runtime and catalog.
@@ -2326,7 +2385,7 @@ let template_files : Array[(String, String)] = [
       #|/// that is already on this Mac, and changes neither: the identity is
       #|/// imported into a keychain made for each signing, outside the user's
       #|/// search list, and deleted as soon as the signing ends.
-      #|public struct DevelopmentSigning {
+      #|public final class DevelopmentSigning {
       #|    /// What the credentials are read from: the identity, as a base64 PKCS#12,
       #|    /// its password, and the team.
       #|    public static let variables = ["APPLE_DEV_P12_B64", "APPLE_DEV_P12_PASSWORD", "APPLE_DEV_TEAM"]
@@ -2343,15 +2402,16 @@ let template_files : Array[(String, String)] = [
       #|    public let team: String
       #|    /// The identity's certificate, by its SHA-1, as `codesign` names it.
       #|    public let identity: String
-      #|    /// The profile that lets the identity run `bundleID` on this Mac.
-      #|    public let profile: Profile
-      #|    public let bundleID: String
+      #|    /// The provisioning UDID of the Mac the app runs on.
+      #|    public let device: String
+      #|    private let profiles: [URL]
+      #|    private var found: [String: Profile] = [:]
       #|
-      #|    /// Reads the credentials from `environment` and finds the profile that
-      #|    /// lets them run `bundleID` on `device`, a provisioning UDID; refuses
-      #|    /// with the fix when either is missing, the credentials first. `scratch`
-      #|    /// holds the keychain while the identity is read from it.
-      #|    public init(_ environment: [String: String], bundleID: String, device: @autoclosure () throws -> String,
+      #|    /// Reads the credentials from `environment`, and the identity from them,
+      #|    /// for an app to run on `device`, a provisioning UDID; refuses with the
+      #|    /// fix when they are missing, before `device` is read. `scratch` holds
+      #|    /// the keychain while the identity is read from it.
+      #|    public init(_ environment: [String: String], device: @autoclosure () throws -> String,
       #|                profiles: [URL] = DevelopmentSigning.profileDirectories, scratch: URL) throws {
       #|        let missing = DevelopmentSigning.variables.filter { (environment[$0] ?? "").isEmpty }
       #|        guard missing.isEmpty, let p12 = Data(base64Encoded: environment["APPLE_DEV_P12_B64"]!, options: .ignoreUnknownCharacters) else {
@@ -2364,7 +2424,7 @@ let template_files : Array[(String, String)] = [
       #|        self.p12 = p12
       #|        password = environment["APPLE_DEV_P12_PASSWORD"]!
       #|        team = environment["APPLE_DEV_TEAM"]!
-      #|        self.bundleID = bundleID
+      #|        self.profiles = profiles
       #|        identity = try DevelopmentSigning.withKeychain(p12, password, in: scratch) { keychain in
       #|            let found = try DevelopmentSigning.run(["security", "find-identity", "-v", "-p", "codesigning", keychain.path])
       #|            guard let hash = found.split(separator: "\n").lazy.compactMap({ line in
@@ -2374,21 +2434,32 @@ let template_files : Array[(String, String)] = [
       #|            }
       #|            return String(hash)
       #|        }
-      #|        profile = try Profile.find(team: team, bundleID: bundleID, certificate: identity, device: try device(), in: profiles)
+      #|        self.device = try device()
       #|    }
       #|
-      #|    /// The entitlements the app is signed with: the profile's identifier
-      #|    /// for this app, its team, and whether a debugger may attach.
-      #|    public var entitlements: [String: Any] {
-      #|        ["application-identifier": "\(team).\(bundleID)", "com.apple.developer.team-identifier": team, "get-task-allow": profile.getTaskAllow]
+      #|    /// The profile that lets the identity run `bundleID` on the device, read
+      #|    /// once.
+      #|    public func profile(for bundleID: String) throws -> Profile {
+      #|        if let known = found[bundleID] { return known }
+      #|        let profile = try Profile.find(team: team, bundleID: bundleID, certificate: identity, device: device, in: profiles)
+      #|        found[bundleID] = profile
+      #|        return profile
       #|    }
       #|
-      #|    /// Signs `app`: each of `libraries` inside it first, then the app with
-      #|    /// its entitlements and the profile embedded.
-      #|    public func sign(_ app: URL, libraries: [URL], scratch: URL) throws {
-      #|        try FileManager.default.copyItem(at: profile.path, to: app.appendingPathComponent("embedded.mobileprovision"))
+      #|    /// The entitlements the app `bundleID` is signed with: its identifier,
+      #|    /// its team, and whether a debugger may attach, as its profile allows.
+      #|    public func entitlements(_ bundleID: String) throws -> [String: Any] {
+      #|        ["application-identifier": "\(team).\(bundleID)", "com.apple.developer.team-identifier": team,
+      #|         "get-task-allow": try profile(for: bundleID).getTaskAllow]
+      #|    }
+      #|
+      #|    /// Signs `app`, whose identifier is `bundleID`: each of `libraries`
+      #|    /// inside it first, then the app with its entitlements and its profile
+      #|    /// embedded.
+      #|    public func sign(_ app: URL, bundleID: String, libraries: [URL], scratch: URL) throws {
+      #|        try FileManager.default.copyItem(at: try profile(for: bundleID).path, to: app.appendingPathComponent("embedded.mobileprovision"))
       #|        let entitlements = scratch.appendingPathComponent("entitlements.plist")
-      #|        try PropertyListSerialization.data(fromPropertyList: self.entitlements, format: .xml, options: 0).write(to: entitlements)
+      #|        try PropertyListSerialization.data(fromPropertyList: try self.entitlements(bundleID), format: .xml, options: 0).write(to: entitlements)
       #|        try DevelopmentSigning.withKeychain(p12, password, in: scratch) { keychain in
       #|            let sign = ["codesign", "--force", "--timestamp=none", "--sign", identity, "--keychain", keychain.path]
       #|            for library in libraries { _ = try DevelopmentSigning.run(sign + [library.path]) }
@@ -2543,7 +2614,7 @@ let template_files : Array[(String, String)] = [
       #|/// under a container that sets the variant's traits. Its accessibility
       #|/// elements are read in process; its fields are edited through UIKit's own
       #|/// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
-      #|/// (docs/adr/0007-native-host.md).
+      #|/// (docs/adr/0015-platform-host.md).
       #|@MainActor
       #|final class Canvas {
       #|    /// The scene every session's window is placed in: the app's, set as it
@@ -2650,15 +2721,17 @@ let template_files : Array[(String, String)] = [
       #|        settle()
       #|    }
       #|
-      #|    /// Turns the run loop until no layer of the window is animating, as a
-      #|    /// navigation push does, for at most a second: a frame is of the state
-      #|    /// reached, never of a transition to it.
+      #|    /// Turns the run loop while a view controller transition, such as a
+      #|    /// navigation push, is under way, for at most a second: a frame is of
+      #|    /// the state reached, never of the way to it. A scroll indicator's fade
+      #|    /// is no transition.
       #|    private func settle() {
-      #|        func animating(_ layer: CALayer) -> Bool {
-      #|            !(layer.animationKeys() ?? []).isEmpty || (layer.sublayers ?? []).contains(where: animating)
+      #|        func transitioning(_ controller: UIViewController) -> Bool {
+      #|            controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
+      #|                || controller.presentedViewController.map(transitioning) == true
       #|        }
       #|        let deadline = Date().addingTimeInterval(1)
-      #|        while animating(window.layer), Date() < deadline {
+      #|        while transitioning(container), Date() < deadline {
       #|            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
       #|        }
       #|        window.layoutIfNeeded()
