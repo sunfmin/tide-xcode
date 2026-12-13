@@ -13,6 +13,7 @@
     "locale": "en",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:signin-r1-light-en-large",
    "image": "captures/SignIn-empty-light-en-large.png",
    "elements": [
@@ -87,6 +88,7 @@
     "locale": "en",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:signin-r1-dark-en-large",
    "image": "captures/SignIn-empty-dark-en-large.png",
    "elements": [
@@ -161,6 +163,7 @@
     "locale": "zh-Hans",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:signin-r1-light-zh-Hans-large",
    "image": "captures/SignIn-empty-light-zh-Hans-large.png",
    "elements": [
@@ -235,6 +238,7 @@
     "locale": "en",
     "text_size": "accessibility3"
    },
+   "host": "iOS",
    "digest": "sha256:signin-r1-light-en-accessibility3",
    "image": "captures/SignIn-empty-light-en-accessibility3.png",
    "elements": [
@@ -309,6 +313,7 @@
     "locale": "en",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:home-light-en-large",
    "image": "captures/Home-list-light-en-large.png",
    "elements": [
@@ -340,6 +345,7 @@
     "locale": "en",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:home-dark-en-large",
    "image": "captures/Home-list-dark-en-large.png",
    "elements": [
@@ -371,6 +377,7 @@
     "locale": "zh-Hans",
     "text_size": "large"
    },
+   "host": "iOS",
    "digest": "sha256:home-light-zh-Hans-large",
    "image": "captures/Home-list-light-zh-Hans-large.png",
    "elements": [
@@ -402,6 +409,7 @@
     "locale": "en",
     "text_size": "accessibility3"
    },
+   "host": "iOS",
    "digest": "sha256:home-light-en-accessibility3",
    "image": "captures/Home-list-light-en-accessibility3.png",
    "elements": [

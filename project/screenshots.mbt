@@ -25,8 +25,8 @@ pub(all) struct Display {
   id : String
   /// Its name in App Store Connect.
   name : String
-  /// The platform the host's variant stands for: `iPhone`, `iPad` or `Mac`.
-  platform : String
+  /// The platform that requires it, whose own host alone draws it.
+  platform : @design.Platform
   width : Int32
   height : Int32
   scale : Int32
@@ -39,49 +39,40 @@ pub(all) struct Display {
 /// specifications”, read 2026-12-13, ADR 0010), by the platform that
 /// requires each: an iPhone with Dynamic Island, medium display, portrait;
 /// the 13-inch iPad, portrait; the Mac, 16:10.
-let required_displays : Array[(@design.Platform, Display)] = [
-  (
-    IOS,
-    {
-      id: "iphone-6.3",
-      name: "iPhone 6.3-inch display",
-      platform: "iPhone",
-      width: 393,
-      height: 852,
-      scale: 3,
-      accepted: [(1179, 2556), (1206, 2622)],
-    },
-  ),
-  (
-    IPadOS,
-    {
-      id: "ipad-13",
-      name: "iPad 13-inch display",
-      platform: "iPad",
-      width: 1032,
-      height: 1376,
-      scale: 2,
-      accepted: [(2064, 2752), (2048, 2732)],
-    },
-  ),
-  (
-    MacOS,
-    {
-      id: "mac",
-      name: "Mac",
-      platform: "Mac",
-      width: 1440,
-      height: 900,
-      scale: 2,
-      accepted: [(1280, 800), (1440, 900), (2560, 1600), (2880, 1800)],
-    },
-  ),
+let required_displays : Array[Display] = [
+  {
+    id: "iphone-6.3",
+    name: "iPhone 6.3-inch display",
+    platform: IOS,
+    width: 393,
+    height: 852,
+    scale: 3,
+    accepted: [(1179, 2556), (1206, 2622)],
+  },
+  {
+    id: "ipad-13",
+    name: "iPad 13-inch display",
+    platform: IPadOS,
+    width: 1032,
+    height: 1376,
+    scale: 2,
+    accepted: [(2064, 2752), (2048, 2732)],
+  },
+  {
+    id: "mac",
+    name: "Mac",
+    platform: MacOS,
+    width: 1440,
+    height: 900,
+    scale: 2,
+    accepted: [(1280, 800), (1440, 900), (2560, 1600), (2880, 1800)],
+  },
 ]
 
 ///|
 /// The displays `m`'s platforms require screenshots of.
 pub fn displays(m : Manifest) -> Array[Display] {
-  required_displays.filter(d => m.platforms.contains(d.0)).map(d => d.1)
+  required_displays.filter(d => m.platforms.contains(d.platform))
 }
 
 ///|
@@ -97,12 +88,20 @@ pub(all) struct Shot {
 }
 
 ///|
+/// Why no host here draws `self`, or "" when the macOS host does: only its
+/// platform's own host draws a screenshot (ADR 0002).
+pub fn Shot::undrawable(self : Shot) -> String {
+  self.display.platform.unavailable()
+}
+
+///|
 /// The variant the host draws `self` in, as its `Variant` reads JSON: the
-/// display's points, light, the default text size, the shot's locale.
+/// display's device, points, light, the default text size, the shot's
+/// locale.
 pub fn Shot::variant(self : Shot) -> Json {
   {
     "id": Json::string("\{self.display.id}-\{self.locale}"),
-    "platform": Json::string(self.display.platform),
+    "platform": Json::string(self.display.platform.device()),
     "width": Json::number(self.display.width.to_double()),
     "height": Json::number(self.display.height.to_double()),
     "dark": false,
@@ -162,14 +161,39 @@ pub fn png_size(bytes : Bytes) -> (Int32, Int32, Bool)? {
 ///|
 /// Every gap between `shots` and what App Store Connect takes, `drawn`
 /// answering each shot's path with its file's size and alpha, `None` when
-/// there is no PNG there. `None` for `drawn` when no screenshots were ever
-/// taken: one pending gap, to take them.
+/// there is no PNG there. A shot no host here draws blocks, whatever file
+/// is at its path: an older AppKit drawing of an iPhone is no screenshot of
+/// one. `None` for `drawn` when no screenshots were ever taken: one pending
+/// gap, to take them.
 pub fn screenshot_gaps(
   shots : Array[Shot],
   drawn : ((String) -> (Int32, Int32, Bool)?)?,
 ) -> Array[Gap] {
+  let undrawn = []
+  let drawable = []
+  let gap = (into : Array[Gap], shot : Shot, message : String, fix : String) => {
+    into.push({
+      key: "store.screenshots.\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}",
+      weight: Blocking,
+      message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`\{message}",
+      fix,
+    })
+  }
+  for shot in shots {
+    match shot.undrawable() {
+      "" => drawable.push(shot)
+      why =>
+        gap(
+          undrawn,
+          shot,
+          " has no host to draw it: \{why}",
+          "draw it on an \{shot.display.platform.host().name()} host; none stands in for one",
+        )
+    }
+  }
   guard drawn is Some(drawn) else {
     return [
+      ..undrawn,
       {
         key: "store.screenshots",
         weight: Pending,
@@ -178,33 +202,31 @@ pub fn screenshot_gaps(
       },
     ]
   }
-  let gaps = []
-  for shot in shots {
-    let at = "\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}"
-    let gap = (message : String) => {
-      gaps.push({
-        key: "store.screenshots.\{at}",
-        weight: Blocking,
-        message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`, \{shot.path}, \{message}",
-        fix: "run `release screenshots` on the project again",
-      })
+  for shot in drawable {
+    let again = (message : String) => {
+      gap(
+        undrawn,
+        shot,
+        ", \{shot.path}, \{message}",
+        "run `release screenshots` on the project again",
+      )
     }
     match drawn(shot.path) {
-      None => gap("is missing")
+      None => again("is missing")
       Some((w, h, alpha)) => {
         let sizes = shot.display.accepted
           .iter()
           .map(s => "\{s.0}x\{s.1}")
           .collect()
         if !shot.display.accepted.contains((w, h)) {
-          gap("is \{w}x\{h}: App Store Connect takes \{sizes.join(", ")}")
+          again("is \{w}x\{h}: App Store Connect takes \{sizes.join(", ")}")
         } else if alpha {
-          gap("has an alpha channel, which App Store Connect refuses")
+          again("has an alpha channel, which App Store Connect refuses")
         }
       }
     }
   }
-  gaps
+  undrawn
 }
 
 ///|
@@ -222,6 +244,8 @@ pub(all) struct Screenshot {
   width : Int32
   height : Int32
   sha256 : String
+  /// The host that drew it: its provenance.
+  host : String
   approximations : FixedArray[String]
 }
 
@@ -258,7 +282,7 @@ pub fn read_screenshots(
   .mapi((i, item) => {
     let s = @input.Obj::new(item, "the screenshots' record's [\{i}]", [
       "edition", "locale", "store_locale", "display", "scenario", "path", "width",
-      "height", "sha256", "approximations",
+      "height", "sha256", "host", "approximations",
     ])
     {
       edition: s.string("edition"),
@@ -270,6 +294,7 @@ pub fn read_screenshots(
       width: s.number("width").to_int(),
       height: s.number("height").to_int(),
       sha256: s.string("sha256"),
+      host: s.string_or_none("host").unwrap_or(""),
       approximations: FixedArray::from_array(s.strings("approximations")),
     }
   })

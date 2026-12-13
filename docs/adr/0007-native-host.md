@@ -12,4 +12,8 @@ A session holds its run as JSON: the state and its world, a clock, identifiers, 
 
 ## Sessions and capture
 
-Each session owns its run, presentation, variant and offscreen window. Closing one leaves the others unchanged. The host captures only its own windows and synthesizes no input events. It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands. Each capture records the approximations of its variant.
+Each session owns its run, presentation, variant and offscreen window. Closing one leaves the others unchanged. The host captures only its own windows and synthesizes no input events. It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands. Each capture records its platform, its host and what the macOS host draws differently.
+
+## Mac variants only
+
+Amended 2026-12-13 by [ADR 0016](0016-target-host.md). This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy. Its catalog answers its Mac variants and names the rest `uncovered`.

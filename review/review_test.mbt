@@ -55,9 +55,11 @@ fn capture(
   locale~ : String = "en",
   text_size~ : String = "large",
   platform~ : String = "iOS",
+  host~ : String = "iOS",
   digest~ : String = "d1",
 ) -> Json {
   {
+    "host": Json::string(host),
     "screen": Json::string(screen),
     "state": Json::string(state),
     "variant": {
@@ -583,4 +585,51 @@ test "with nothing changed since the base, no review is needed" {
   let o = outcome(r, None)
   assert_eq(o.get("reviewer"), Some("not_needed"))
   assert_eq(o.get("status"), Some("pass"))
+}
+
+///|
+test "an iPhone capture the macOS host drew is historical: no rule, scope or review reads it, and the check is blocked" {
+  let base = evidence("r1", covered("S", "s", [button("submit")]))
+  // The same images, now drawn by AppKit or naming no host.
+  let appkit = covered("S", "s", [button("submit")]).map(c => {
+    guard c is Object(o) else { c }
+    let o = o.copy()
+    o["host"] = "macOS"
+    Json::object(o)
+  })
+  let mac = capture(
+    "S",
+    "s",
+    [button("submit")],
+    platform="macOS",
+    host="macOS",
+  )
+  let current = evidence("r2", [..appkit, mac])
+  assert_eq(current.captures().map(c => c.id()), [
+    "S/s@macOS,390x844,light,en,large",
+  ])
+  assert_eq(current.historical().length(), 4)
+  assert_eq(
+    current.historical()[0],
+    (
+      "S/s@iOS,390x844,light,en,large", "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
+    ),
+  )
+  let r = @review.request(current, Some(base), system(), @design.catalog())
+  assert_eq(r.scope().ids(), ["S/s@macOS,390x844,light,en,large"])
+  let o = outcome(r, None)
+  assert_eq(o.get("status"), Some("blocked"))
+  guard o.get("blocking") is Some(Array(why)) else { fail("no blocking") }
+  assert_eq(
+    why[0],
+    "`S/s@iOS,390x844,light,en,large` is an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now: capture it on its platform's own host, or leave it out of this revision's evidence",
+  )
+  // Naming no host is no provenance either.
+  let unnamed = covered("S", "s", [button("submit")]).map(c => {
+    guard c is Object(o) else { c }
+    let o = o.copy()
+    o.remove("host")
+    Json::object(o)
+  })
+  assert_eq(evidence("r3", unnamed).captures(), [])
 }

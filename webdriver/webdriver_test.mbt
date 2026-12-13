@@ -168,3 +168,25 @@ test "perform actions reads moves, releases, keys and scrolls in order" {
     Scroll(x=1, y=2, dx=0, dy=300, origin=None),
   ])
 }
+
+///|
+test "the endpoint offers only a variant whose platform's host is driven here: never an iPhone or iPad one" {
+  let mac : Json = {
+    "id": "mac-dark",
+    "platform": "Mac",
+    "locale": "en",
+    "width": 1024,
+    "height": 720,
+    "dark": true,
+  }
+  assert_true(@webdriver.wire_variant(mac) is Some(("mac-dark", _)))
+  guard mac is Object(o) else { abort("an object") }
+  for device in ["iPhone", "iPad", "watch"] {
+    let other = o.copy()
+    other["platform"] = Json::string(device)
+    assert_eq(@webdriver.wire_variant(Json::object(other)), None)
+  }
+  let unnamed = o.copy()
+  unnamed.remove("platform")
+  assert_eq(@webdriver.wire_variant(Json::object(unnamed)), None)
+}

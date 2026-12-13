@@ -1,0 +1,10 @@
+{
+  "tree": "113405fcdb3bad63cce5833535f89f1fb14530ed+084bf12c0261dc67",
+  "lines": 271,
+  "serves": "tide-xcode#17",
+  "considered": "Variant.approximations (deleted: no mobile frame is drawn any more), the existing Display/required_displays pairing (folded so a display carries its @design.Platform, one matrix), Platform::parse and the HostError.refused path (reused for every refusal), the existing screenshot gap builder and the evidence duplicate-id loop (reused)",
+  "reviewer": "codex:01a26e92-17e9-73c1-b58a-dbacfc8d7daf:default",
+  "author": "claude-code:f6eea1f4-5b48-5548-a402-6da393f9bb21:opus",
+  "cut": "In design/design.mbt, have Platform::host return the existing Platform values IOS and MacOS, reuse Platform::name for the wire names, and drop the parallel Host enum and name method. In approval/approval.mbt, have conflict return the validated platform or the existing reason so evidence can reuse the lookup result. In review/evidence.mbt, classify each capture in the existing duplicate-ID loop and append it to the appropriate list after one provenance check. In project/screenshots.mbt, classify each shot once and reuse the existing gap builder for unavailable hosts, keeping host gaps first and preserving their remedies.",
+  "answer": "Made all four cuts: the Host enum and Host::name are gone (Platform::host answers IOS or MacOS, its name the host's, hosts is Array[Platform]); approval's conflict+evidence became one targeted() returning Result[Platform, String], reused for uncovered variants and shots; evidence classifies in the duplicate-id loop with one provenance call; screenshot_gaps classifies each shot once and builds every gap with one closure, host gaps first, remedies kept. What remains is the enforcement the issue requires in each caller (host sessions, captures, screenshots, approval, review, endpoint), 384 net lines."
+}

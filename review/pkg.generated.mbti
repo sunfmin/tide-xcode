@@ -43,6 +43,7 @@ pub struct Capture {
   screen : String
   state : String
   variant : Variant
+  host : String?
   digest : String
   image : String?
   elements : FixedArray[Element]
@@ -74,8 +75,10 @@ pub impl @json.ToJson for Element
 pub struct Evidence {
   revision : String
   captures : FixedArray[Capture]
+  historical : FixedArray[(String, String)]
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
+pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
 
@@ -141,6 +144,7 @@ pub struct Request {
   digest : String
   scope : Scope
   captures : FixedArray[Capture]
+  historical : FixedArray[(String, String)]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
 }
