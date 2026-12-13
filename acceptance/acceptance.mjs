@@ -173,7 +173,7 @@ const cases = [
     assert.equal((await control(b, 'tasks.draft')).value, 'Water plants')
     state = await b.moonlightReset()
     assert.equal(state.generation, 2)
-    assert.equal((await control(b, 'tasks.draft')).value, '', 'a reset returns to the scenario start')
+    assert.equal((await control(b, 'tasks.draft')).value, '', 'a reset draws the scenario anew')
 
     state = await b.moonlightSelect('list-loaded', dark)
     assert.deepEqual([state.generation, state.variant], [3, dark])
@@ -183,6 +183,36 @@ const cases = [
     state = await b.moonlightSelect('detail')
     assert.deepEqual([state.scenario, state.variant], ['detail', dark], 'select keeps the variant')
     assert.ok(await control(b, 'detail.toggle'))
+  }],
+
+  ['draws a scenario with steps after them, as the host captures it: select then capture has the manifest digest', async (ctx) => {
+    // What `inspect` asks the owner to approve is the captures manifest's
+    // frame; a session's capture is the only one Moonlight takes as a version.
+    // The manifest names a digest as its hex, a Moonlight capture as sha256:<hex>.
+    const out = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-captures-'))
+    ctx.cleanup.push(() => rmSync(out, { recursive: true, force: true }))
+    execFileSync(opt('--tide-host'), ['captures', '--package', opt('--package'), '--product', 'TasksScenes', '--out', out], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
+    const drawn = (scenario) => manifest.captures.filter((c) => c.scenario === scenario && c.platform === 'Mac').map((c) => `sha256:${c.sha256}`)
+    const steps = drawn('add-task')
+    assert.equal(steps.length, 2, 'the macOS host captures add-task in mac-light and mac-dark')
+    assert.notDeepEqual(steps, drawn('list-loaded'), 'add-task after its steps is not the list it starts on')
+    const e = await ctx.endpoint()
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded', 'moonlight:target': { platform: 'macos', deviceFamily: 'mac' } })
+    try {
+      const { variants } = (await b.moonlightListScenarios()).scenarios.find((s) => s.id === 'add-task')
+      const live = []
+      for (const v of variants) {
+        await b.moonlightSelect('add-task', v)
+        live.push((await b.moonlightCapture()).digest)
+      }
+      assert.deepEqual(live, steps, 'select, then capture, draws what the host captures draw')
+    } finally { await b.deleteSession() }
+    // A session opened on it draws the same.
+    const opened = await open(e.url, { 'moonlight:scenario': 'add-task', 'moonlight:target': { platform: 'macos', deviceFamily: 'mac' } })
+    try {
+      assert.equal((await opened.moonlightCapture()).digest, steps[0], 'a session opened on add-task draws it after its steps')
+    } finally { await opened.deleteSession() }
   }],
 
   ['clicks, types and scrolls the Tasks list through its own views', async (ctx) => {
