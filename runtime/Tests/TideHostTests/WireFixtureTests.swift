@@ -155,7 +155,7 @@ enum Samples {
             Element(id: "container", role: "container", label: nil, text: nil, frame: [0, 0, 393, 852], enabled: true,
                     prominent: false, heading: false, background: "#F2F2F7"),
         ],
-        approximations: ["text drawn at the Mac's text size"], runtime: runtime
+        approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"]
     )
     static let uncovered = Uncovered(variant: "mac-light", platform: "Mac", reason: "only a macOS host renders macOS")
 
