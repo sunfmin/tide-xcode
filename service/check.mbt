@@ -1,0 +1,108 @@
+///|
+/// `line` without its terminal escapes (`ESC [ … letter`): the compilers
+/// colour their diagnostics even into a file.
+fn plain(line : StringView) -> String {
+  let found = StringBuilder()
+  let mut escaped = false
+  for c in line {
+    if c == '\u{1b}' {
+      escaped = true
+    } else if escaped {
+      if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+        escaped = false
+      }
+    } else {
+      found.write_char(c)
+    }
+  }
+  found.to_string().trim().to_owned()
+}
+
+///|
+/// What a failed step answers of its log: the first diagnostic that names
+/// where it is (`<file>:<line>:<col>: error: …`), else the last line naming
+/// an error, else the last line.
+fn last_error(log : String) -> String {
+  let lines = log.split("\n").map(plain).filter(l => l != "").to_array()
+  match lines.search_by(l => l.contains(": error:")) {
+    Some(i) => return lines[i]
+    None => ()
+  }
+  for i = lines.length() - 1; i >= 0; i = i - 1 {
+    if lines[i].contains("error") {
+      return lines[i]
+    }
+  }
+  lines.last().unwrap_or("(no output)")
+}
+
+///|
+/// Runs `argv` with its output in the log `log`, refusing a simulator: the
+/// one function a check runs a program through. Answers the seconds it took
+/// and its exit code.
+async fn step(argv : Array[String], log : String) -> (Double, Int32) {
+  if @project.simulated(argv) {
+    raise Stop(
+      @core.Answer::refuse(
+        BuildFailed,
+        "`\{argv.join(" ")}` names a simulator, which no check may use",
+        "build for a generic device (`-destination generic/platform=iOS`) and run the scenarios on this Mac",
+      ),
+    )
+  }
+  put(log, "")
+  let out = @process.redirect_to_file(log, create_mode=CreateOrTruncate)
+  let start = @async.now()
+  let code = @process.run(
+      argv[0],
+      argv[1:],
+      stdin=Empty,
+      stdout=Shared(out),
+      stderr=Shared(out),
+      accepted_exit_code=_ => true,
+    ).exit_code catch {
+      e => {
+        out.close()
+        @fs.write_text(log, "error: cannot start `\{argv[0]}`: \{e}\n")
+        127
+      }
+    }
+  out.close()
+  (((@async.now() - start) / 100L).to_double() / 10.0, code)
+}
+
+///|
+/// `check`: runs each of the project's checks in order, timing each, and
+/// stops at the first that fails.
+async fn check(dir : String) -> @core.Answer {
+  let seen = see(dir)
+  let logs = at(dir, "\{@project.check_dir}/logs")
+  let ran : Array[@core.Ran] = []
+  for i, argv in @project.checks(dir, seen.manifest) {
+    let log = "\{logs}/\{i + 1}-\{argv[0]}.log"
+    let (seconds, code) = step(argv, log)
+    if code != 0 {
+      raise Stop(failed(dir, argv, code, seconds, log))
+    }
+    ran.push({ command: argv.join(" "), seconds, log, })
+  }
+  Built(steps=FixedArray::from_array(ran))
+}
+
+///|
+/// The refusal of `argv`, a step that exited `code` after `seconds`: its
+/// last error, and its log.
+async fn failed(
+  dir : String,
+  argv : Array[String],
+  code : Int32,
+  seconds : Double,
+  log : String,
+) -> @core.Answer {
+  let said = existing(log).unwrap_or("")
+  @core.Answer::refuse(
+    BuildFailed,
+    "`\{argv.join(" ")}` exited \{code} after \{seconds}s: \{last_error(said)}; its log is \{log}",
+    "read the log, correct what it names, then run the command again on `\{dir}`",
+  )
+}

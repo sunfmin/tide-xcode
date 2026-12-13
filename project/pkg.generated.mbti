@@ -11,15 +11,33 @@ import {
 }
 
 // Values
+pub let accent_token : String
+
+pub fn assets(Manifest, @tokens.DesignSystem) -> Array[File]
+
+pub let check_dir : String
+
+pub fn checks(String, Manifest) -> Array[Array[String]]
+
+pub fn delivery_seeds(Manifest) -> Array[File]
+
 pub let design_system_path : String
 
 pub fn digest(String) -> String
 
 pub fn files(Manifest, @tokens.DesignSystem) -> Array[File]
 
+pub fn has_accent(@tokens.DesignSystem) -> Bool
+
 pub let ledger_kind : String
 
 pub let ledger_path : String
+
+pub fn listing_gaps(Manifest, @json.Json) -> Array[Gap] raise @input.InputError
+
+pub let listing_kind : String
+
+pub let listing_path : String
 
 pub let manifest_kind : String
 
@@ -29,19 +47,33 @@ pub let offered_suffix : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 
-pub fn project_yaml(Manifest) -> String
+pub let privacy_path : String
+
+pub fn project_yaml(Manifest, accent? : Bool) -> String
+
+pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap]) -> (Array[Signing], Array[Gap])
 
 pub fn seed_design_system(Manifest) -> String
+
+pub fn simulated(Array[String]) -> Bool
 
 pub let skeleton : Int32
 
 pub fn starter_flows() -> FixedArray[Flow]
+
+pub fn store_locale(String) -> String
 
 pub fn supported_locales() -> Array[String]
 
 pub fn targets(Manifest) -> Array[Target]
 
 pub fn template_tokens() -> (String, String)
+
+pub fn used_categories(Array[(String, String)]) -> Array[(String, String, String)]
+
+pub fn xcodebuild(String, Manifest, Target, String, extra? : Array[String]) -> Array[String]
+
+pub fn xcodegen(String) -> Array[String]
 
 // Errors
 
@@ -61,6 +93,15 @@ pub impl @json.ToJson for Action
 pub impl @help.Table for Action
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Bump {
+  Major
+  Minor
+  Patch
+}
+pub fn Bump::all() -> Array[Self]
+pub impl @help.Table for Bump
+
+#derive(Eq, @debug.Debug)
 pub(all) struct File {
   path : String
   content : String
@@ -74,6 +115,15 @@ pub(all) struct Flow {
   scenarios : FixedArray[String]
 }
 pub impl @json.ToJson for Flow
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Gap {
+  key : String
+  weight : Weight
+  message : String
+  fix : String
+}
+pub impl @json.ToJson for Gap
 
 #derive(Eq, @debug.Debug)
 type Ledger
@@ -97,8 +147,10 @@ pub(all) struct Manifest {
   app_version : String
   build : Int32
   core_flows : FixedArray[Flow]
+  team : String?
 }
 pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
+pub fn Manifest::next(Self, bump~ : Bump?, to~ : String?) -> Result[Self, String]
 pub fn Manifest::problems(Self) -> Array[String]
 pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
 pub fn Manifest::text(Self) -> String
@@ -109,6 +161,17 @@ pub(all) enum Ownership {
   Owned
   Seed
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Signing {
+  target : String
+  platform : String
+  bundle_id : String
+  team : String?
+  entitlements : String?
+  capabilities : FixedArray[String]
+}
+pub impl @json.ToJson for Signing
 
 #derive(Eq, @debug.Debug)
 pub struct Step {
@@ -125,6 +188,14 @@ pub(all) struct Target {
   bundle_id : String
   family : String?
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Weight {
+  Blocking
+  Pending
+}
+pub impl @json.ToJson for Weight
+pub impl @help.Table for Weight
 
 #derive(Eq, @debug.Debug)
 type Written

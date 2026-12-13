@@ -12,6 +12,7 @@ import {
   "tide-xcode/review",
   "tide-xcode/tokens",
   "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {
