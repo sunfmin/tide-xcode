@@ -173,6 +173,8 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
+        // Glass, and its tint, came with macOS 26: before it there is none.
+        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
         var bitmap = drawn
         if opaque {
             bitmap = try make(alpha: false)
@@ -189,6 +191,39 @@ final class Canvas {
             throw HostError.refused("the frame does not encode as PNG")
         }
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    /// Fills each glass AppKit tints, a `.borderedProminent` toolbar
+    /// button's platter among them, with its tint, its content drawn over
+    /// it, as a focused window on screen draws it: the window server
+    /// composites the tint, and `cacheDisplay` leaves it out, the button
+    /// drawn as untinted as its neighbours.
+    @available(macOS 26, *)
+    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        func tinted(_ view: NSView) -> [NSGlassEffectView] {
+            let glass = (view as? NSGlassEffectView).flatMap { $0.tintColor == nil || $0.isHiddenOrHasHiddenAncestor ? nil : $0 }
+            return (glass.map { [$0] } ?? []) + view.subviews.flatMap(tinted)
+        }
+        let glasses = tinted(frame)
+        guard !glasses.isEmpty else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSRect(origin: .zero, size: bounds.size).clip()
+        // Frame points, made the bitmap's, which starts at `bounds`.
+        func drawn(_ view: NSView, _ rect: NSRect) -> NSRect {
+            view.convert(rect, to: frame).offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+        }
+        for glass in glasses {
+            let shape = drawn(glass, glass.bounds)
+            let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
+            guard let content = glass.contentView,
+                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+            content.cacheDisplay(in: content.bounds, to: label)
+            label.draw(in: drawn(content, content.bounds), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
     }
 
     func close() {

@@ -223,6 +223,46 @@ final class HostTests: XCTestCase {
                       "the selected row draws no accent: \(Set(fills.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent) \($0.alphaComponent)" }))")
     }
 
+    /// A Mac capture draws a `.borderedProminent` toolbar button filled with
+    /// the accent, as a focused window on screen does (measured with
+    /// `screencapture -l` of a key window on macOS 27.2: ~#0091FE behind
+    /// Save), never the untinted glass of its neighbours: AppKit tints the
+    /// item's glass platter, which the window server composites and
+    /// `cacheDisplay` leaves out.
+    func testAMacCaptureFillsAProminentToolbarButtonWithTheAccentAsAFocusedWindowDraws() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationStack {
+            Text("Body").frame(width: 600, height: 400).toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") {}.buttonStyle(.borderedProminent) }
+            }
+        }))
+        // The toolbar items' platters, in the window's points from its top
+        // left, as AppKit lays them out: Cancel leading, Save trailing.
+        let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+        func platters(_ view: NSView) -> [NSView] {
+            (String(describing: type(of: view)) == "NSToolbarPlatterView" ? [view] : []) + view.subviews.flatMap(platters)
+        }
+        let items = platters(frame).map { $0.convert($0.bounds, to: frame) }
+            .map { CGRect(x: $0.minX, y: frame.bounds.height - $0.maxY, width: $0.width, height: $0.height) }
+            .sorted { $0.minX < $1.minX }
+        XCTAssertEqual(items.count, 2, "platters: \(items)")
+        let (cancel, save) = try (XCTUnwrap(items.first), XCTUnwrap(items.last))
+        let (png, _, _) = try canvas.png()
+        let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+        // The button's edge, beside its label: the platter's fill, in pixels.
+        func fill(_ frame: CGRect) -> NSColor? {
+            image.colorAt(x: Int((frame.minX + 6) * 2), y: Int(frame.midY * 2))?.usingColorSpace(.sRGB)
+        }
+        func accent(_ color: NSColor?) -> Bool {
+            guard let color else { return false }
+            return color.alphaComponent > 0.9 && color.blueComponent - color.redComponent > 0.5
+        }
+        XCTAssertTrue(accent(fill(save)), "Save at \(save) draws \(String(describing: fill(save))), not the accent")
+        XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
+    }
+
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
     /// refused wherever it is asked for, by the session itself, and every
     /// run over the catalog leaves it out and names it, keeping the Mac
