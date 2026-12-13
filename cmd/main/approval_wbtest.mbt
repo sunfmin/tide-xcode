@@ -151,10 +151,12 @@ fn visual(variant : String) -> Json {
 }
 
 ///|
-let flow_subject : Json = {
-  "kind": "flow",
-  "project": "Todo",
-  "flow": "complete-item",
+let flow_subject : Json = flow_of("complete-item")
+
+///|
+/// The Moonlight subject of the recorded flow `name`.
+fn flow_of(name : String) -> Json {
+  { "kind": "flow", "project": "Todo", "flow": Json::string(name) }
 }
 
 ///|
@@ -228,18 +230,34 @@ async fn capture(
 }
 
 ///|
-/// Records the flow `complete-item` in the project's trot-cli ledger.
-async fn record_flow(dir : String) -> Unit {
-  @fs.mkdir(
-    "\{dir}/qa/flows/complete-item",
-    recursive=true,
-    allow_existing=true,
-  )
+/// Records the flow `name` in the project's trot-cli ledger, bound to
+/// `target` (none: unbound) and last replayed with `verdict` on `runtime`
+/// (by default a device of the target's family; no `verdict`: never
+/// replayed). Every flow shares the script `e2e/complete-item.spec.ts`.
+async fn record_flow(
+  dir : String,
+  name~ : String = "complete-item",
+  target~ : (String, String)? = Some(("macos", "mac")),
+  verdict~ : String? = Some("green"),
+  runtime~ : Json? = None,
+) -> Unit {
+  @fs.mkdir("\{dir}/qa/flows/\{name}", recursive=true, allow_existing=true)
   @fs.mkdir("\{dir}/e2e", recursive=true, allow_existing=true)
-  let flow : Json = {
+  let bound = match target {
+    Some((platform, family)) =>
+      Some(
+        (
+          {
+            "platform": Json::string(platform),
+            "deviceFamily": Json::string(family),
+          } : Json),
+      )
+    None => None
+  }
+  let flow : Map[String, Json] = {
     "kind": "trot-cli.flow",
     "version": 1,
-    "name": "complete-item",
+    "name": Json::string(name),
     "title": "Complete an item",
     "description": "Open an item, mark it done, return to the list",
     "engine": "scene",
@@ -259,11 +277,42 @@ async fn record_flow(dir : String) -> Unit {
       },
     ],
   }
+  if bound is Some(t) {
+    flow["target"] = t
+  }
   @fs.write_text(
-    "\{dir}/qa/flows/complete-item/flow.json",
-    flow.stringify(),
+    "\{dir}/qa/flows/\{name}/flow.json",
+    Json::object(flow).stringify(),
     create_mode=CreateOrTruncate,
   )
+  let replay = "\{dir}/qa/flows/\{name}/replay.json"
+  match verdict {
+    None => if @fs.exists(replay) { @fs.remove(replay) }
+    Some(verdict) => {
+      let record : Map[String, Json] = {
+        "kind": "trot-cli.replay",
+        "version": 1,
+        "commit": "f0eb7b1",
+        "verdict": Json::string(verdict),
+        "findings": [],
+        "pictures": [],
+      }
+      if bound is Some(t) && target is Some((platform, family)) {
+        record["target"] = t
+        record["runtime"] = runtime.unwrap_or({
+          "platform": Json::string(platform),
+          "deviceFamily": Json::string(family),
+          "environment": "device",
+          "osVersion": "27.2",
+        })
+      }
+      @fs.write_text(
+        replay,
+        Json::object(record).stringify(),
+        create_mode=CreateOrTruncate,
+      )
+    }
+  }
   @fs.write_text(
     "\{dir}/e2e/complete-item.spec.ts",
     "// press done, expect the list\n",
@@ -272,10 +321,10 @@ async fn record_flow(dir : String) -> Unit {
 }
 
 ///|
-/// The ledger's flow `complete-item` as Moonlight covers it.
-async fn flow_covers(dir : String) -> Json {
+/// The ledger's flow `name` as Moonlight covers it.
+async fn flow_covers(dir : String, name~ : String = "complete-item") -> Json {
   let definition = @json.parse(
-    @fs.read_text("\{dir}/qa/flows/complete-item/flow.json"),
+    @fs.read_text("\{dir}/qa/flows/\{name}/flow.json"),
   )
   guard @approval.recorded(
       definition,
@@ -369,7 +418,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
   }
   assert_eq(why, [
     "scenario `add-item` has no capture: run `tide-host captures` on the project",
-    "flow `add-item` is not recorded: record qa/flows/add-item/flow.json with trot-cli (`trot-cli explore --help`)",
+    "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json with trot-cli bound to macos/mac (`trot-cli explore begin --target macos/mac`), and name it in the core flow's `flows`",
   ])
   // No captures named: insufficient.
   let (_, out) = tide(exe, ["inspect", dir, "--verdicts", v.file()])
@@ -445,6 +494,8 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
         "closed",
         [
           "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+          // The Mac's recorded flow judges no iPhone.
+           "flow `complete-item`, for ios/iphone: it is bound to macos/mac, not ios/iphone: name the flow recorded for ios/iphone in the core flow's `flows`",
         ],
         0,
       ),
@@ -476,7 +527,9 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
   let owner = passkey(root, "owner")
   redeclare(dir, "platforms", ["iOS", "macOS"])
   redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+  name_flows(dir, { "ios/iphone": "complete-item-iphone" })
   record_flow(dir)
+  record_flow(dir, name="complete-item-iphone", target=Some(("ios", "iphone")))
   let mac = capture(dir, "\{root}/mac", uncovered=[
     {
       "variant": "iphone-light",
@@ -508,6 +561,11 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     })
   }
   v.sign(owner, flow_subject, flow_covers(dir))
+  v.sign(
+    owner,
+    flow_of("complete-item-iphone"),
+    flow_covers(dir, name="complete-item-iphone"),
+  )
   let file = v.file()
   // Each capture approved on its own host, each host's manifest named: open.
   assert_eq(
@@ -587,7 +645,29 @@ async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, nami
   let owner = passkey(root, "owner")
   redeclare(dir, "platforms", ["iOS", "iPadOS"])
   redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
-  record_flow(dir)
+  name_flows(dir, {
+    "ios/iphone": "complete-item-iphone",
+    "ipados/ipad": "complete-item-ipad",
+  })
+  // Each replayed green by the iOS host's app on the Mac.
+  let compatibility : Json = {
+    "platform": "ipados",
+    "deviceFamily": "mac",
+    "environment": "compatibility",
+    "osVersion": "27.2",
+  }
+  record_flow(
+    dir,
+    name="complete-item-iphone",
+    target=Some(("ios", "iphone")),
+    runtime=Some(compatibility),
+  )
+  record_flow(
+    dir,
+    name="complete-item-ipad",
+    target=Some(("ipados", "ipad")),
+    runtime=Some(compatibility),
+  )
   let ios = capture(
     dir,
     "\{root}/ios",
@@ -606,7 +686,9 @@ async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, nami
       "digest": Json::string(@approval.sha256_hex(shot.1)),
     })
   }
-  v.sign(owner, flow_subject, flow_covers(dir))
+  for name in ["complete-item-iphone", "complete-item-ipad"] {
+    v.sign(owner, flow_of(name), flow_covers(dir, name~))
+  }
   let file = v.file()
   let flow = (captures : String) => {
     let (code, out) = tide(exe, [
@@ -661,4 +743,136 @@ async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, nami
       msg=w,
     )
   }
+}
+
+///|
+/// Names, in the manifest's core flow `complete-item`, the trot-cli flow
+/// recorded for each target of `flows`.
+async fn name_flows(dir : String, flows : Map[String, Json]) -> Unit {
+  let path = "\{dir}/tide-xcode.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("core_flows") is Some(Array(declared)) else {
+    fail("the manifest has no core flows")
+  }
+  for f in declared {
+    if f is Object(f) && f.get("id") is Some(String("complete-item")) {
+      f["flows"] = Json::object(flows)
+    }
+  }
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
+async test "inspect opens a core flow over iPhone and Mac only with a verdict and a green replay on each target's flow, and keeps it closed on a flow bound to no target or another" {
+  let exe = binary()
+  let root = scratch()
+  let dir = todo(exe, root)
+  let owner = passkey(root, "owner")
+  redeclare(dir, "platforms", ["iOS", "macOS"])
+  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+  name_flows(dir, {
+    "ios/iphone": "complete-item-iphone",
+    "macos/mac": "complete-item-mac",
+  })
+  let iphone = () => {
+    record_flow(
+      dir,
+      name="complete-item-iphone",
+      target=Some(("ios", "iphone")),
+    )
+  }
+  iphone()
+  record_flow(dir, name="complete-item-mac")
+  let mac = capture(dir, "\{root}/mac")
+  let ios = capture(dir, "\{root}/ios", host="iOS", variants=[
+    ("iphone-light", b"PNG iphone", "iPhone"),
+  ])
+  let v : Verdicts = { root, rows: [], last: Map([]), }
+  for
+    shot in [
+      ("mac-light", b"PNG light"),
+      ("mac-dark", b"PNG dark"),
+      ("iphone-light", b"PNG iphone"),
+    ] {
+    v.sign(owner, visual(shot.0), {
+      "version": 1,
+      "digest": Json::string(@approval.sha256_hex(shot.1)),
+    })
+  }
+  v.sign(
+    owner,
+    flow_of("complete-item-mac"),
+    flow_covers(dir, name="complete-item-mac"),
+  )
+  let judged = () => {
+    integration(exe, dir, v.file(), mac, more=[ios]).get("complete-item")
+  }
+  // The Mac's flow approved, the iPhone's not: closed, naming it.
+  guard judged() is Some(("closed", [why], 1)) else {
+    fail("open without the iPhone flow's verdict")
+  }
+  assert_eq(
+    why, "flow `complete-item-iphone`: the owner has given no verdict on it",
+  )
+  v.sign(
+    owner,
+    flow_of("complete-item-iphone"),
+    flow_covers(dir, name="complete-item-iphone"),
+  )
+  assert_eq(judged(), Some(("open", [], 0)))
+  // The iPhone flow's last replay not green, or none: closed.
+  record_flow(
+    dir,
+    name="complete-item-iphone",
+    target=Some(("ios", "iphone")),
+    verdict=Some("setup-failed"),
+  )
+  guard judged() is Some(("closed", [red], 0)) else { fail("open on red") }
+  assert_true(
+    red.contains("its last replay is setup-failed, not green"),
+    msg=red,
+  )
+  record_flow(
+    dir,
+    name="complete-item-iphone",
+    target=Some(("ios", "iphone")),
+    verdict=None,
+  )
+  guard judged() is Some(("closed", [never], 0)) else {
+    fail("open unreplayed")
+  }
+  assert_true(never.contains("it has never been replayed"), msg=never)
+  // Its verdict stands, but the flow names no target, or another: closed.
+  record_flow(dir, name="complete-item-iphone", target=None)
+  guard judged() is Some(("closed", [unbound], 0)) else {
+    fail("open on an unbound flow")
+  }
+  assert_true(
+    unbound.contains("flow `complete-item-iphone`, for ios/iphone") &&
+    unbound.contains("it is bound to no target"),
+    msg=unbound,
+  )
+  record_flow(dir, name="complete-item-iphone", target=Some(("ipados", "ipad")))
+  guard judged() is Some(("closed", [other], 0)) else {
+    fail("open on another target's flow")
+  }
+  assert_true(
+    other.contains("it is bound to ipados/ipad, not ios/iphone"),
+    msg=other,
+  )
+  // A core flow naming no flow for the iPhone falls back to its own id,
+  // the Mac's flow here: closed.
+  name_flows(dir, { "macos/mac": "complete-item-mac" })
+  iphone()
+  guard judged() is Some(("closed", [fallback], 1)) else {
+    fail("open without the iPhone's flow named")
+  }
+  assert_true(
+    fallback.contains("flow `complete-item`, for ios/iphone, is not recorded"),
+    msg=fallback,
+  )
 }

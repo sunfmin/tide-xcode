@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Its verdict counts for a target only when that flow is bound to it and was last replayed green there, on a runtime of that platform and family or, on iPhone and iPad, the iOS host's app on a Mac.",
+  "source": "docs/adr/0014-integration-boundary.md:21"
+}

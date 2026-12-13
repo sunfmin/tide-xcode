@@ -157,7 +157,33 @@ fn image(digest : String) -> Json {
 }
 
 ///|
-let edit_flow : Recorded = { steps: "steps-1", script: "script-1", }
+let edit_flow : Recorded = {
+  steps: "steps-1",
+  script: "script-1",
+  target: None,
+  replay: None,
+}
+
+///|
+/// `r` bound to `platform`'s target and last replayed green there, on a
+/// device of its family.
+fn on(r : Recorded, platform : @design.Platform) -> Recorded {
+  let target = platform.target()
+  {
+    ..r,
+    target: Some(target),
+    replay: Some({
+      verdict: "green",
+      target: Some(target),
+      runtime: Some({
+        platform: target.platform,
+        device_family: target.device_family,
+        environment: Device,
+        os_version: "27.2",
+      }),
+    }),
+  }
+}
 
 ///|
 fn steps(r : Recorded) -> Json {
@@ -170,11 +196,13 @@ let core : FixedArray[@project.Flow] = [
     id: "edit-item",
     summary: "Edit an item and save it.",
     scenarios: ["edit-item"],
+    flows: [],
   },
   {
     id: "complete-item",
     summary: "Complete an item.",
     scenarios: ["complete-item"],
+    flows: [],
   },
 ]
 
@@ -186,7 +214,12 @@ let shots : Array[Shot] = [
 ]
 
 ///|
-let complete_flow : Recorded = { steps: "steps-2", script: "script-2", }
+let complete_flow : Recorded = {
+  steps: "steps-2",
+  script: "script-2",
+  target: None,
+  replay: None,
+}
 
 ///|
 /// The owner's verdicts approving both core flows as they are.
@@ -221,7 +254,10 @@ fn facts(
     signed: verdicts.map(v => v.id).filter(id => !unsigned.contains(id)),
     targets,
     shots: Ok({ shots, uncovered, }),
-    ledger: Map([("edit-item", Ok(edit)), ("complete-item", Ok(complete_flow))]),
+    ledger: Map([
+      ("edit-item", Ok(on(edit, targets[0]))),
+      ("complete-item", Ok(on(complete_flow, targets[0]))),
+    ]),
     verdicts,
   }
 }
@@ -273,7 +309,7 @@ test "approval keeps a core flow closed on missing evidence: no verdict, no capt
   assert_eq(open_flows(decisions), ["complete-item"])
   assert_eq(reasons(decisions, "edit-item"), [
     "scenario `edit-item` has no capture: run `tide-host captures` on the project",
-    "flow `edit-item` is not recorded: record qa/flows/edit-item/flow.json with trot-cli (`trot-cli explore --help`)",
+    "flow `edit-item`, for ios/iphone, is not recorded: record qa/flows/edit-item/flow.json with trot-cli bound to ios/iphone (`trot-cli explore begin --target ios/iphone`), and name it in the core flow's `flows`",
   ])
   // Captures that are not of the sources as they are judge nothing.
   let decisions = decide(core, {
@@ -498,6 +534,8 @@ test "approval takes no iPhone capture the macOS host drew, even with the approv
   assert_eq(reasons(decisions, "edit-item"), [
     "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
     "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    // One recorded flow judges one target: the Mac's is not named.
+     "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
   ])
   // Nothing for the owner to approve: the evidence is wrong.
   assert_eq(decisions[0].review, [])
@@ -538,6 +576,7 @@ test "approval names each variant left to an iOS host as missing coverage, a tar
   assert_eq(open_flows(decisions), [])
   assert_eq(reasons(decisions, "edit-item"), [
     "scenario `edit-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+    "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
   ])
   // A target the project declares that no variant stands for.
   assert_eq(
@@ -547,6 +586,7 @@ test "approval names each variant left to an iOS host as missing coverage, a tar
     ),
     [
       "the project targets iOS and no variant of the prototype covers it: declare an iPhone variant, which an iOS host renders",
+      "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
     ],
   )
   // An iPhone variant in a project that does not target iOS conflicts.
@@ -666,4 +706,51 @@ test "combine takes each host's manifest: a variant one leaves uncovered is no g
     is Ok({ uncovered: [_], .. }) else {
     fail("an iOS capture covered a Mac variant")
   }
+}
+
+///|
+test "a recorded flow judges a target only bound to it and last replayed green on it, on a runtime its platform accepts" {
+  let iphone = on(edit_flow, IOS)
+  assert_eq(bound(IOS, iphone), "")
+  assert_eq(
+    bound(IOS, edit_flow),
+    "it is bound to no target, so it judges none: record it again bound to ios/iphone (`trot-cli explore begin --target ios/iphone`)",
+  )
+  assert_eq(
+    bound(MacOS, iphone),
+    "it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
+  )
+  assert_eq(
+    bound(IOS, { ..iphone, replay: None, }),
+    "it has never been replayed: run `trot-cli replay --flow <flow>` on the iOS host",
+  )
+  guard iphone.replay is Some(green) else { fail("no replay") }
+  assert_true(
+    bound(IOS, {
+      ..iphone,
+      replay: Some({ ..green, verdict: "setup-failed", }),
+    }).has_prefix("its last replay is setup-failed, not green"),
+  )
+  assert_true(
+    bound(IOS, { ..iphone, replay: Some({ ..green, target: None, }), }).has_prefix(
+      "its last replay ran on no ios/iphone target",
+    ),
+  )
+  // The iOS host's app on a Mac counts for iPhone and iPad (ADR 0017); the
+  // macOS host and a simulator do not.
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  let ran = (runtime : @protocol.Runtime) => {
+    bound(IOS, { ..iphone, replay: Some({ ..green, runtime: Some(runtime), }), })
+  }
+  assert_eq(ran(on_mac), "")
+  assert_eq(
+    ran(@design.runtime(MacOS, system="macOS 27.2", idiom="mac", on_mac=false)),
+    "its last replay ran on macos on a mac (device, 27.2), which no iOS target accepts: run `trot-cli replay --flow <flow>` on the iOS host",
+  )
+  assert_true(ran({ ..on_mac, environment: Simulator, }) != "")
 }

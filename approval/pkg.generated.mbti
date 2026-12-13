@@ -16,7 +16,9 @@ pub fn decide(FixedArray[@project.Flow], Facts) -> Array[Decision]
 
 pub fn owner_key(String) -> Result[Bytes, String]
 
-pub fn recorded(@json.Json, Bytes?) -> Result[Recorded, String]
+pub fn recorded(@json.Json, Bytes?, replay? : Replay) -> Result[Recorded, String]
+
+pub fn replay(@json.Json) -> Result[Replay, String]
 
 pub fn revision(Bytes, Array[(String, Bytes)]) -> String
 
@@ -60,6 +62,15 @@ pub(all) struct Facts {
 pub(all) struct Recorded {
   steps : String
   script : String
+  target : @protocol.Target?
+  replay : Replay?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Replay {
+  verdict : String
+  target : @protocol.Target?
+  runtime : @protocol.Runtime?
 }
 
 #derive(Eq, @debug.Debug)
