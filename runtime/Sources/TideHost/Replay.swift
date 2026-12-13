@@ -32,8 +32,8 @@ public enum Replay {
     /// Opens each scenario finished in a session of its own, drawn, and
     /// reads what it reached.
     @MainActor
-    public static func run(_ host: SceneHost) throws -> Record {
-        let catalog = host.module.catalog
+    public static func run(_ host: any Hosting) throws -> Record {
+        let catalog = host.catalog
         var scenarios: [Scenario] = []
         for entry in catalog.scenarios {
             let session = "replay-\(entry.id)"

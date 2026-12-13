@@ -73,6 +73,12 @@ public struct HostCommand: Codable, Equatable {
     /// With `open`, from the iOS host to its app only: the run a previous
     /// build left, to carry over (`SceneHost.restore`).
     public var restore: JSONValue?
+    /// With `open`, in place of `variant`: a store screenshot's variant,
+    /// which the catalog need not declare. The whole window is its size,
+    /// as a device's screen holds its bars, and its captures are opaque.
+    public var store: Variant?
+    /// With `capture`: pixels a point; 2 when not given.
+    public var scale: Int?
 
     public init(
         _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,

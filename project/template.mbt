@@ -692,20 +692,41 @@ let template_files : Array[(String, String)] = [
       #|        public var failing: [String: [String]]
       #|    }
       #|
+      #|    /// Draws them through `host`'s own commands, the ones every host
+      #|    /// answers alike: each in a session of its own, opened finished,
+      #|    /// captured and closed.
       #|    @MainActor
-      #|    public static func write(_ host: SceneHost, to out: URL) throws -> Manifest {
-      #|        let catalog = host.module.catalog
+      #|    public static func write(_ host: any Hosting, to out: URL) throws -> Manifest {
+      #|        let catalog = host.catalog
+      #|        let listed = host.handle(HostCommand(.catalog))
       #|        var captures: [Capture] = []
       #|        for scenario in catalog.scenarios {
-      #|            for variant in catalog.variants where variant.refusal(on: Session.host) == nil {
-      #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png")
-      #|                captures.append(try host.capture(scenario.id, in: variant, to: path))
+      #|            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+      #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
+      #|                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
       #|            }
       #|        }
-      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: Session.host.rawValue, captures: captures,
-      #|                                uncovered: SceneHost.uncovered(catalog.variants), failing: failing(catalog))
+      #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
+      #|                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
       #|        try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
+      #|    }
+      #|
+      #|    /// `scenario`'s finished frame, in `variant` or as the store screenshot
+      #|    /// `store`, written to `path` at `scale`: in a session of its own,
+      #|    /// opened, captured and closed through `host`'s commands.
+      #|    @MainActor
+      #|    static func capture(_ host: any Hosting, _ scenario: String, variant: String? = nil, store: Variant? = nil, scale: Int? = nil, to path: String) throws -> Capture {
+      #|        let session = "capture-\(scenario)-\(store?.id ?? variant ?? "")"
+      #|        var open = HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant)
+      #|        open.store = store
+      #|        var shot = HostCommand(.capture, session: session, path: path)
+      #|        shot.scale = scale
+      #|        let opened = host.handle(open)
+      #|        let taken = opened.error == nil ? host.handle(shot) : opened
+      #|        _ = host.handle(HostCommand(.close, session: session))
+      #|        guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
+      #|        return capture
       #|    }
       #|
       #|    static func failing(_ catalog: Catalog) -> [String: [String]] {
@@ -764,9 +785,11 @@ let template_files : Array[(String, String)] = [
       #|        public var reason: String
       #|    }
       #|
+      #|    /// Draws them through `host`'s own commands, each in a store
+      #|    /// screenshot's session of its own, closed after.
       #|    @MainActor
-      #|    public static func take(_ host: SceneHost, _ plan: Plan) throws -> Taken {
-      #|        let catalog = host.module.catalog
+      #|    public static func take(_ host: any Hosting, _ plan: Plan) throws -> Taken {
+      #|        let catalog = host.catalog
       #|        let declared = catalog.scenarios.map(\.id)
       #|        var unknown: [String] = []
       #|        for shot in plan.shots where !declared.contains(shot.scenario) && !unknown.contains(shot.scenario) {
@@ -776,11 +799,11 @@ let template_files : Array[(String, String)] = [
       #|        var uncovered: [Refused] = []
       #|        if unknown.isEmpty {
       #|            for shot in plan.shots {
-      #|                if let why = shot.variant.refusal(on: Session.host) {
+      #|                if let why = shot.variant.refusal(on: host.platform) {
       #|                    uncovered.append(Refused(path: shot.path, reason: why))
       #|                    continue
       #|                }
-      #|                captures.append(try host.capture(shot.scenario, in: shot.variant, scale: shot.scale, store: true, to: URL(fileURLWithPath: shot.path)))
+      #|                captures.append(try Captures.capture(host, shot.scenario, store: shot.variant, scale: shot.scale, to: shot.path))
       #|            }
       #|        }
       #|        return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
@@ -928,24 +951,6 @@ let template_files : Array[(String, String)] = [
       #|        return reply
       #|    }
       #|
-      #|    #if os(macOS)
-      #|    /// `scenario`'s finished frame in `variant`, which the catalog need not
-      #|    /// declare, written to `path` at `scale`: in a session of its own,
-      #|    /// closed after. A `store` one is a screenshot as App Store Connect takes
-      #|    /// it: the whole window the variant's size, opaque.
-      #|    public func capture(_ scenario: String, in variant: Variant, scale: Int = 2, store: Bool = false, to path: URL) throws -> Capture {
-      #|        let id = "capture-\(scenario)-\(variant.id)"
-      #|        guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first") }
-      #|        let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario, variant: variant, reply: try module.ask(ModuleRequest(.finish, scenario: scenario)), whole: store)
-      #|        defer { session.close() }
-      #|        try session.draw(module)
-      #|        let (capture, png) = try session.capture(as: path, revision: revision, scale: scale, opaque: store)
-      #|        try Session.write(png, to: path)
-      #|        return capture
-      #|    }
-      #|
-      #|    #endif
-      #|
       #|    private func answer(_ command: HostCommand) throws -> HostReply {
       #|        switch command.command {
       #|        case .catalog:
@@ -967,7 +972,8 @@ let template_files : Array[(String, String)] = [
       #|            let module = self.module(showing: scenario)
       #|            let reply = try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario))
       #|            let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario,
-      #|                                      variant: try variant(command.variant, of: module), reply: reply)
+      #|                                      variant: try command.store ?? variant(command.variant, of: module), reply: reply,
+      #|                                      whole: command.store != nil)
       #|            try session.draw(module)
       #|            sessions[id] = session
       #|            return HostReply(session: session.summary)
@@ -995,7 +1001,7 @@ let template_files : Array[(String, String)] = [
       #|            try session.show(try variant(command.variant, of: module))
       #|        case .capture:
       #|            let path = URL(fileURLWithPath: try need(command.path, "path"))
-      #|            let (capture, png) = try session.capture(as: path, revision: revision)
+      #|            let (capture, png) = try session.capture(as: path, revision: revision, scale: command.scale ?? 2)
       #|            var reply = HostReply(session: session.summary, capture: capture)
       #|            #if os(macOS)
       #|            try Session.write(png, to: path)
@@ -1263,13 +1269,17 @@ let template_files : Array[(String, String)] = [
       #|import Foundation
       #|import TideScene
       #|
-      #|/// What `tide-host serve` and `measure` run on, for a target's platform:
-      #|/// the macOS host (`SceneHost`) for macOS, the iOS host (`IOSHost`) for
-      #|/// iPhone and iPad. Neither stands in for the other.
+      #|/// What `tide-host serve`, `captures`, `replay` and `measure` run on, for
+      #|/// a target's platform: the macOS host (`SceneHost`) for macOS, the iOS
+      #|/// host (`IOSHost`) for iPhone and iPad. Neither stands in for the other.
       #|@MainActor
       #|public protocol Hosting: AnyObject {
+      #|    /// The platform whose variants this host draws, and only those.
+      #|    var platform: HostPlatform { get }
       #|    /// The loaded prototype's catalog.
       #|    var catalog: Catalog { get }
+      #|    /// The digest of the sources the loaded prototype was built from.
+      #|    var revision: String { get }
       #|    /// Answers `command`; a refusal is a reply with `error`, never a throw.
       #|    func handle(_ command: HostCommand) -> HostReply
       #|    /// Reloads whenever a source of the prototype is saved, telling
@@ -1278,6 +1288,7 @@ let template_files : Array[(String, String)] = [
       #|}
       #|
       #|extension SceneHost: Hosting {
+      #|    public var platform: HostPlatform { Session.host }
       #|    public var catalog: Catalog { module.catalog }
       #|}
       #|
@@ -1291,6 +1302,7 @@ let template_files : Array[(String, String)] = [
       #|/// start with the reason (docs/adr/0007-native-host.md).
       #|@MainActor
       #|public final class IOSHost: Hosting {
+      #|    public let platform = HostPlatform.iOS
       #|    /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
       #|    /// so each host running at once takes one no other app of them holds.
       #|    public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }
@@ -2147,8 +2159,8 @@ let template_files : Array[(String, String)] = [
       #|    /// Opens each scenario finished in a session of its own, drawn, and
       #|    /// reads what it reached.
       #|    @MainActor
-      #|    public static func run(_ host: SceneHost) throws -> Record {
-      #|        let catalog = host.module.catalog
+      #|    public static func run(_ host: any Hosting) throws -> Record {
+      #|        let catalog = host.catalog
       #|        var scenarios: [Scenario] = []
       #|        for entry in catalog.scenarios {
       #|            let session = "replay-\(entry.id)"
@@ -2191,6 +2203,9 @@ let template_files : Array[(String, String)] = [
       #|    public private(set) var presentation = Presentation()
       #|    public private(set) var variant: Variant
       #|    let canvas: Canvas
+      #|    /// A store screenshot's session: the whole window the variant's size,
+      #|    /// its captures opaque.
+      #|    let whole: Bool
       #|
       #|    /// The platform this host renders, and it alone (ADR 0016).
       #|    public static let host = HostPlatform.here
@@ -2204,6 +2219,7 @@ let template_files : Array[(String, String)] = [
       #|        self.scenario = scenario
       #|        self.variant = variant
       #|        (run, screen, semantics) = try Session.read(reply)
+      #|        self.whole = whole
       #|        canvas = Canvas(variant, whole: whole)
       #|    }
       #|
@@ -2241,12 +2257,14 @@ let template_files : Array[(String, String)] = [
       #|        try canvas.png(rect, scale: scale, opaque: opaque)
       #|    }
       #|
-      #|    /// The window as drawn, as a PNG at `scale`, `opaque` as `png` draws
-      #|    /// it, with the capture it is when written to `path`.
+      #|    /// The window as drawn, as a PNG at `scale`, opaque as `png` draws it
+      #|    /// when the session is a store screenshot's, with the capture it is
+      #|    /// when written to `path`.
       #|    /// Refused unless the frame is the variant's width (and, opaque, its
       #|    /// height) times `scale` and drawn in its appearance.
-      #|    func capture(as path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> (capture: Capture, png: Data) {
+      #|    func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
       #|        try Session.admit(variant)
+      #|        let opaque = whole
       #|        let (png, width, height) = try png(scale: scale, opaque: opaque)
       #|        let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
       #|        guard width == wide, opaque ? height == high : height >= high else {
@@ -3090,6 +3108,12 @@ let template_files : Array[(String, String)] = [
       #|    /// With `open`, from the iOS host to its app only: the run a previous
       #|    /// build left, to carry over (`SceneHost.restore`).
       #|    public var restore: JSONValue?
+      #|    /// With `open`, in place of `variant`: a store screenshot's variant,
+      #|    /// which the catalog need not declare. The whole window is its size,
+      #|    /// as a device's screen holds its bars, and its captures are opaque.
+      #|    public var store: Variant?
+      #|    /// With `capture`: pixels a point; 2 when not given.
+      #|    public var scale: Int?
       #|
       #|    public init(
       #|        _ command: Name, session: String? = nil, scenario: String? = nil, finished: Bool? = nil,
@@ -7954,16 +7978,17 @@ let template_files : Array[(String, String)] = [
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
       #|      export    prints the catalog: every scenario, generated from Swift
-      #|      captures  writes every scenario's finished frame in every Mac variant
-      #|                to --out (default ./captures), with manifest.json binding
-      #|                each to its evidence and naming in `uncovered` each variant
-      #|                only an iOS host draws, none drawn here
+      #|      captures  writes every scenario's finished frame in every variant the
+      #|                host draws to --out (default ./captures), with manifest.json
+      #|                binding each to its evidence and its host and naming in
+      #|                `uncovered` each variant only the other host draws, none
+      #|                drawn here
       #|      screenshots draws each shot --plan names (Screenshots.Plan JSON: its
       #|                scenario, variant, scale and path), opaque, and prints what
       #|                it took, to the file --out when given; a scenario the
       #|                prototype does not declare is named in `unknown`, and
-      #|                nothing is drawn; a shot of an iPhone or iPad variant is
-      #|                named in `uncovered` with why, and not drawn
+      #|                nothing is drawn; a shot of a variant only the other host
+      #|                draws is named in `uncovered` with why, and not drawn
       #|      replay    replays every scenario and prints what each means: its
       #|                expectations and failures, the screens and run it reaches,
       #|                the elements shown; to the file --out when given
@@ -7971,15 +7996,17 @@ let template_files : Array[(String, String)] = [
       #|                visible frame on a copy of the package, and prints the
       #|                report with its verdict; to the file --out when given
       #|
-      #|    This host renders macOS alone (ADR 0002): an iPhone or iPad variant is
-      #|    refused wherever it is asked for, with the remedy.
+      #|    A variant's platform alone picks its host (ADR 0016): this one renders
+      #|    macOS alone, and refuses an iPhone or iPad variant with the remedy.
       #|
       #|    The package defaults to the reference prototype, Examples/Tasks, and
       #|    its product to TasksScenes. --define builds the library with that
       #|    compilation condition, --scratch-path into that directory.
       #|
-      #|    --platform iOS serves and measures on the iOS host: the library and the
-      #|    iOS host's app built for iOS, signed for development with the
+      #|    --platform iOS serves, captures, takes screenshots, replays and measures
+      #|    on the iOS host, which draws iPhone and iPad variants alone: the
+      #|    library and the iOS host's app built for iOS, signed for development
+      #|    with the
       #|    credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
       #|    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
       #|    on this Mac with Apple silicon. Without them it stops with the fix; the
@@ -8053,16 +8080,25 @@ let template_files : Array[(String, String)] = [
       #|    func loaded() throws -> SceneHost {
       #|        try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
       #|    }
+      #|    /// The host of `--platform`, built and running; `ended` ends what it
+      #|    /// started. The macOS host never stands in for the iOS host.
+      #|    var ended: () -> Void = {}
+      #|    defer { ended() }
+      #|    func hosting() throws -> any Hosting {
+      #|        switch options.platform {
+      #|        case .macOS: return try loaded()
+      #|        case .iOS:
+      #|            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"))
+      #|            ended = { host.close() }
+      #|            return host
+      #|        }
+      #|    }
       #|    do {
       #|        switch options.command {
       #|        case "serve":
-      #|            let host: any Hosting
-      #|            switch options.platform {
-      #|            case .macOS: host = try loaded()
-      #|            case .iOS:
-      #|                // The app ends with its input, which ends with this process.
-      #|                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch)
-      #|            }
+      #|            // The iOS host's app ends with its input, which ends with this
+      #|            // process.
+      #|            let host = try hosting()
       #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
       #|            CommandLoop.emit(HostReply(catalog: host.catalog))
       #|            CommandLoop.start { host.handle($0) }
@@ -8071,13 +8107,13 @@ let template_files : Array[(String, String)] = [
       #|            emit(try loaded().module.catalog)
       #|        case "captures":
       #|            let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-      #|            emit(try Captures.write(try loaded(), to: out))
+      #|            emit(try Captures.write(try hosting(), to: out))
       #|        case "screenshots":
       #|            guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
       #|            let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-      #|            emit(try Screenshots.take(try loaded(), shots), to: options.out)
+      #|            emit(try Screenshots.take(try hosting(), shots), to: options.out)
       #|        case "replay":
-      #|            emit(try Replay.run(try loaded()), to: options.out)
+      #|            emit(try Replay.run(try hosting()), to: options.out)
       #|        case "measure":
       #|            emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), to: options.out)
       #|        default:
