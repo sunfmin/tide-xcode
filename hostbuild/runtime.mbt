@@ -813,6 +813,9 @@ let runtime_files : Array[(String, String)] = [
       #|        public var uncovered: [Uncovered]
       #|        /// Scenarios whose expectations did not hold, with what was found.
       #|        public var failing: [String: [String]]
+      #|        /// Scenarios whose drawing ended the host's app, each with the
+      #|        /// error naming the crash: none of their variants drawn from it on.
+      #|        public var crashed: [String: String]
       #|    }
       #|
       #|    /// Draws them through `host`'s own commands, the ones every host
@@ -820,7 +823,9 @@ let runtime_files : Array[(String, String)] = [
       #|    /// captured and closed. With `targets`, the target platforms the
       #|    /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
       #|    /// is neither drawn nor owed: a project without iPadOS gets no iPad
-      #|    /// capture.
+      #|    /// capture. A scenario whose drawing ends the host's app costs only
+      #|    /// itself: it is named in `crashed`, the app launched again, and the
+      #|    /// rest drawn.
       #|    @MainActor
       #|    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
       #|                             targets: Set<String>? = nil) throws -> Manifest {
@@ -843,14 +848,21 @@ let runtime_files : Array[(String, String)] = [
       #|        let textScales = listed.runtime?.textScales ?? true
       #|        let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
       #|        var captures: [Capture] = []
+      #|        var crashed: [String: String] = [:]
       #|        for scenario in catalog.scenarios {
       #|            for variant in drawable where !unscaled.contains(variant) {
       #|                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-      #|                captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
+      #|                do {
+      #|                    captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
+      #|                } catch {
+      #|                    guard try host.relaunched() else { throw error }
+      #|                    crashed[scenario.id] = "\(error)"
+      #|                    break
+      #|                }
       #|            }
       #|        }
       #|        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-      #|                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog))
+      #|                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog), crashed: crashed)
       #|        try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
       #|        return manifest
       #|    }
@@ -1977,11 +1989,17 @@ let runtime_files : Array[(String, String)] = [
       #|    /// Reloads whenever a source of the prototype is saved, telling
       #|    /// `changed` what each reload did.
       #|    func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
+      #|    /// After a command whose drawing ended the app this host runs, the app
+      #|    /// launched again with no session open: whether it was. False when
+      #|    /// nothing ended; a launch that fails throws.
+      #|    func relaunched() throws -> Bool
       #|}
       #|
       #|extension SceneHost: Hosting {
       #|    public var platform: HostPlatform { Session.host }
       #|    public var catalog: Catalog { module.catalog }
+      #|    /// The macOS host draws in its own process: nothing of it ends alone.
+      #|    public func relaunched() throws -> Bool { false }
       #|}
       #|
       #|/// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -2195,6 +2213,17 @@ let runtime_files : Array[(String, String)] = [
       #|            }
       #|        }
       #|        return ReloadReport(revision: revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: outcomes)
+      #|    }
+      #|
+      #|    /// The app launched again, built from the sources as they are, when the
+      #|    /// last command ended it (a crash): the sessions it held are gone with
+      #|    /// it, none opened again, so the next command draws anew.
+      #|    public func relaunched() throws -> Bool {
+      #|        guard let running, running.ended else { return false }
+      #|        sessions = [:]
+      #|        let report = reload()
+      #|        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it ended: \(error)") }
+      #|        return true
       #|    }
       #|
       #|    /// Opens `session` again in the relaunched app, in its variant, on the
@@ -2544,6 +2573,9 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
       #|    }
+      #|
+      #|    /// Whether the app has ended.
+      #|    var ended: Bool { !alive() }
       #|
       #|    /// Ends the app: asked first, by the end of its input, then stopped;
       #|    /// waited for, so a relaunch never meets it.
@@ -5961,4 +5993,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "9c0d2249b9b5e9e2"
+pub let runtime_digest : String = "64244161cc305098"

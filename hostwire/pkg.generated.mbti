@@ -59,6 +59,7 @@ pub(all) struct CapturesManifest {
   captures : Array[Capture]
   uncovered : Array[Uncovered]
   failing : Map[String, Array[String]]
+  crashed : Map[String, String]?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

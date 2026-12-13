@@ -335,6 +335,10 @@ pub(all) struct CapturesManifest {
   captures : Array[Capture]
   uncovered : Array[Uncovered]
   failing : Map[String, Array[String]]
+  /// Each scenario whose drawing ended the host's app, with the error
+  /// naming the crash: none of it drawn from there on. None from an older
+  /// host.
+  crashed : Map[String, String]?
 }
 
 ///|

@@ -737,3 +737,45 @@ test "light/dark: a token naming a system color matches what the platform draws,
   }
   assert_true(fix.contains("`systemBackground`"), msg=fix)
 }
+
+///|
+test "a scenario whose drawing ended its host's app is uncovered: the evidence names it with the crash, and the check is blocked" {
+  let crash = "the iOS host's app has ended in `open`, of session capture-add-sheet-iphone-light, scenario add-sheet, variant iphone-light: EXC_BAD_ACCESS (SIGSEGV); report: /r/tide-ios-host-1.ips"
+  let uncovered : Array[@review.Uncovered] = [
+    { state: "add-sheet", host: "iOS", why: crash, },
+  ]
+  let file = @review.drawn("r1", [], uncovered~)
+  guard file is Object(o) && o.get("uncovered") is Some(Array(listed)) else {
+    fail("no uncovered in \{file.stringify()}")
+  }
+  assert_eq(listed.length(), 1)
+  // The drawn captures beside it read as ever.
+  let read = @review.Evidence::read(
+    {
+      "kind": "tide-xcode.evidence",
+      "version": 1,
+      "revision": "r1",
+      "captures": Json::array(covered("S", "s", [button("submit")])),
+      "uncovered": Json::array(listed),
+    },
+    "the evidence",
+  )
+  assert_eq(read.uncovered(), uncovered)
+  assert_eq(read.captures().length(), 4)
+  let r = @review.request(read, None, system(), @design.catalog())
+  guard ToJson::to_json(r) is Object(body) &&
+    body.get("uncovered") is Some(Array(said)) else {
+    fail("the request names no uncovered scenario")
+  }
+  assert_eq(said.length(), 1)
+  let o = outcome(r, None)
+  assert_eq(o.get("status"), Some("blocked"))
+  guard o.get("blocking") is Some(Array(why)) else { fail("no blocking") }
+  assert_eq(
+    why[0],
+    "the scenario `add-sheet` was not drawn on the iOS host: \{crash}. Correct what ended the app (ADR 0021), then run `evidence` again",
+  )
+  // Evidence without one is written and read as before.
+  guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
+  assert_eq(plain.get("uncovered"), None)
+}

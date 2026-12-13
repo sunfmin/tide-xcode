@@ -19,11 +19,17 @@ public protocol Hosting: AnyObject {
     /// Reloads whenever a source of the prototype is saved, telling
     /// `changed` what each reload did.
     func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
+    /// After a command whose drawing ended the app this host runs, the app
+    /// launched again with no session open: whether it was. False when
+    /// nothing ended; a launch that fails throws.
+    func relaunched() throws -> Bool
 }
 
 extension SceneHost: Hosting {
     public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
+    /// The macOS host draws in its own process: nothing of it ends alone.
+    public func relaunched() throws -> Bool { false }
 }
 
 /// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -237,6 +243,17 @@ public final class IOSHost: Hosting {
             }
         }
         return ReloadReport(revision: revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: outcomes)
+    }
+
+    /// The app launched again, built from the sources as they are, when the
+    /// last command ended it (a crash): the sessions it held are gone with
+    /// it, none opened again, so the next command draws anew.
+    public func relaunched() throws -> Bool {
+        guard let running, running.ended else { return false }
+        sessions = [:]
+        let report = reload()
+        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it ended: \(error)") }
+        return true
     }
 
     /// Opens `session` again in the relaunched app, in its variant, on the
@@ -586,6 +603,9 @@ final class Launched {
         }
         return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
     }
+
+    /// Whether the app has ended.
+    var ended: Bool { !alive() }
 
     /// Ends the app: asked first, by the end of its input, then stopped;
     /// waited for, so a relaunch never meets it.
