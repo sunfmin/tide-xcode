@@ -282,7 +282,7 @@ pub impl @help.Table for Refusal with fn help(self) {
 
 ///|
 /// One check `check` ran: its command line, the seconds it took and its log.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Ran {
   command : String
   seconds : Double
@@ -292,7 +292,7 @@ pub(all) struct Ran {
 ///|
 /// One target's archive, as `release rehearse` made and checked it, and
 /// what an upload of it would send.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Archive {
   target : String
   platform : String
@@ -505,13 +505,7 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
-    Upgraded(blocked~, ..) =>
-      if blocked {
-        blocked_exit()
-      } else {
-        ExitCode::new(0)
-      }
-    Ready(blocked~, ..) | Rehearsed(blocked~, ..) =>
+    Upgraded(blocked~, ..) | Ready(blocked~, ..) | Rehearsed(blocked~, ..) =>
       if blocked {
         blocked_exit()
       } else {

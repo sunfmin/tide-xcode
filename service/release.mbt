@@ -29,20 +29,18 @@ async fn ready(
 ) -> (Seen, Array[@project.Signing], Array[@project.Gap]) {
   let seen = see(dir)
   let m = seen.manifest
-  let listing = match existing(at(dir, @project.listing_path)) {
-    None =>
-      [
-        @project.Gap::{
-          key: "listing",
-          weight: Blocking,
-          message: "no store listing, \{@project.listing_path}",
-          fix: "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale, for you to fill in",
-        },
-      ]
-    Some(text) =>
-      @project.listing_gaps(m, @input.parse(text, "the listing")) catch {
-        e => raise Stop(@core.Answer::input(e))
-      }
+  let listing_path = at(dir, @project.listing_path)
+  let listing = if @fs.exists(listing_path) {
+    read(listing_path, "the listing", json => @project.listing_gaps(m, json))
+  } else {
+    [
+      @project.Gap::{
+        key: "listing",
+        weight: Blocking,
+        message: "no store listing, \{@project.listing_path}",
+        fix: "run `\{@core.binary} upgrade \{dir}`: it writes one for each edition and locale, for you to fill in",
+      },
+    ]
   }
   let (signing, gaps) = @project.readiness(
     m,
@@ -102,7 +100,7 @@ async fn rehearse(dir : String) -> @core.Answer {
   let (seen, _, gaps) = ready(dir)
   let m = seen.manifest
   let logs = at(dir, "\{@project.check_dir}/logs")
-  let generate = @project.checks(dir, m)[1]
+  let generate = @project.xcodegen(dir)
   let (_, code) = step(generate, "\{logs}/rehearse-xcodegen.log")
   if code != 0 {
     raise Stop(
@@ -113,21 +111,9 @@ async fn rehearse(dir : String) -> @core.Answer {
   for t in @project.targets(m) {
     let path = at(dir, "\{@project.check_dir}/archives/\{t.name}.xcarchive")
     @fs.remove(path, recursive=true, allow_missing=true)
-    let argv = [
-      "xcodebuild",
-      "archive",
-      "-project",
-      "\{dir}/\{m.name}.xcodeproj",
-      "-scheme",
-      t.name,
-      "-destination",
-      "generic/platform=\{t.platform}",
-      "-derivedDataPath",
-      "\{dir}/\{@project.check_dir}/DerivedData",
-      "-archivePath",
-      path,
-      "CODE_SIGNING_ALLOWED=NO",
-    ]
+    let argv = @project.xcodebuild(dir, m, t, "archive", extra=[
+      "-archivePath", path,
+    ])
     let log = "\{logs}/archive-\{t.name}.log"
     let (seconds, code) = step(argv, log)
     if code != 0 {

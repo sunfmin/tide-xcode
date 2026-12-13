@@ -62,7 +62,7 @@ pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Archive {
   target : String
   platform : String
@@ -117,7 +117,7 @@ pub(all) struct NewOptions {
   editions : FixedArray[String]
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Ran {
   command : String
   seconds : Double

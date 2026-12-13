@@ -71,6 +71,10 @@ pub fn template_tokens() -> (String, String)
 
 pub fn used_categories(Array[(String, String)]) -> Array[(String, String, String)]
 
+pub fn xcodebuild(String, Manifest, Target, String, extra? : Array[String]) -> Array[String]
+
+pub fn xcodegen(String) -> Array[String]
+
 // Errors
 
 // Types and methods

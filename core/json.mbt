@@ -329,17 +329,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "removed": ToJson::to_json(removed),
         "kept": ToJson::to_json(kept),
       }
-    Built(steps~) =>
-      {
-        "status": "pass",
-        "steps": Json::array(
-          Array::from_fixed_array(steps).map(s => {
-            "command": Json::string(s.command),
-            "seconds": Json::number(s.seconds),
-            "log": Json::string(s.log),
-          }),
-        ),
-      }
+    Built(steps~) => { "status": "pass", "steps": ToJson::to_json(steps) }
     Ready(signing~, gaps~, blocked~) =>
       {
         "status": Json::string(if blocked { "blocked" } else { "ready" }),
@@ -350,19 +340,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       {
         "status": Json::string(if blocked { "blocked" } else { "ready" }),
         "uploaded": false,
-        "would_upload": Json::array(
-          Array::from_fixed_array(archives).map(a => {
-            "target": Json::string(a.target),
-            "platform": Json::string(a.platform),
-            "sends": Json::string(a.sends),
-            "bundle_id": Json::string(a.bundle_id),
-            "app_version": Json::string(a.app_version),
-            "build": Json::string(a.build),
-            "kilobytes": Json::number(a.kilobytes.to_double()),
-            "archive": Json::string(a.archive),
-            "seconds": Json::number(a.seconds),
-          }),
-        ),
+        "would_upload": ToJson::to_json(archives),
         "listing_locales": ToJson::to_json(locales),
         "gaps": ToJson::to_json(gaps),
       }

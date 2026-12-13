@@ -189,24 +189,19 @@ pub fn store_locale(locale : String) -> String {
 /// The listing a new project starts from: each edition in each locale, its
 /// name the app's, everything else for the owner to write.
 fn listing_seed(m : Manifest) -> String {
-  let editions : Map[String, Json] = Map([])
-  for e in m.editions {
-    let locales : Map[String, Json] = Map([])
-    for l in m.locales {
-      locales[l] = {
-        "name": Json::string(m.name),
-        "subtitle": "",
-        "description": Json::string(m.summary),
-        "keywords": "",
-        "promotional_text": "",
-        "whats_new": "",
-        "screenshots": ToJson::to_json(
-          m.core_flows.iter().flat_map(f => f.scenarios.iter()).collect(),
-        ),
-      }
-    }
-    editions[e] = Json::object(locales)
+  let text : Json = {
+    "name": Json::string(m.name),
+    "subtitle": "",
+    "description": Json::string(m.summary),
+    "keywords": "",
+    "promotional_text": "",
+    "whats_new": "",
+    "screenshots": ToJson::to_json(
+      m.core_flows.iter().flat_map(f => f.scenarios.iter()).collect(),
+    ),
   }
+  let locales = Json::object(Map::from_array(m.locales.map(l => (l, text))))
+  let editions = Map::from_array(m.editions.map(e => (e, locales)))
   let json : Json = {
     "kind": Json::string(listing_kind),
     "version": 1,
@@ -241,26 +236,6 @@ let listing_fields : Array[(String, Bool, Int32)] = [
   ("promotional_text", true, 170),
   ("whats_new", true, 4000),
 ]
-
-///|
-/// The UTF-8 length of `s`, as App Store Connect counts keywords.
-fn utf8_length(s : String) -> Int32 {
-  s
-  .iter()
-  .fold(init=0, (n, c) => {
-    let v = c.to_int()
-    n +
-    (if v < 0x80 {
-      1
-    } else if v < 0x800 {
-      2
-    } else if v < 0x10000 {
-      3
-    } else {
-      4
-    })
-  })
-}
 
 ///|
 /// Everything App Store Connect would refuse of the listing `json`: each
@@ -319,15 +294,16 @@ pub fn listing_gaps(
         )
         continue
       }
-      let f = @input.Obj::new(text, "the listing's \{e}.\{l}", [
-        "name", "subtitle", "description", "keywords", "promotional_text", "whats_new",
-        "screenshots",
-      ])
+      let f = @input.Obj::new(
+        text,
+        "the listing's \{e}.\{l}",
+        listing_fields.map(f => f.0) + ["screenshots"],
+      )
       for field in listing_fields {
         let (key, optional, most) = field
         let value = f.string_or_none(key).unwrap_or("")
         let length = if key == "keywords" {
-          utf8_length(value)
+          @utf8.encode(value).length()
         } else {
           value.iter().count()
         }

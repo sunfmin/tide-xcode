@@ -284,26 +284,41 @@ pub let check_dir : String = ".build/tide"
 /// each app target built for a generic device, unsigned. None names a
 /// simulator.
 pub fn checks(dir : String, m : Manifest) -> Array[Array[String]] {
-  let found = [
-    ["swift", "test", "--package-path", dir],
-    ["xcodegen", "generate", "--spec", "\{dir}/project.yml", "--project", dir],
-  ]
-  for t in targets(m) {
-    found.push([
-      "xcodebuild",
-      "build",
-      "-project",
-      "\{dir}/\{m.name}.xcodeproj",
-      "-scheme",
-      t.name,
-      "-destination",
-      "generic/platform=\{t.platform}",
-      "-derivedDataPath",
-      "\{dir}/\{check_dir}/DerivedData",
-      "CODE_SIGNING_ALLOWED=NO",
-    ])
-  }
-  found
+  [["swift", "test", "--package-path", dir], xcodegen(dir)] +
+  targets(m).map(t => xcodebuild(dir, m, t, "build"))
+}
+
+///|
+/// The command that writes the Xcode project of the project at `dir`.
+pub fn xcodegen(dir : String) -> Array[String] {
+  ["xcodegen", "generate", "--spec", "\{dir}/project.yml", "--project", dir]
+}
+
+///|
+/// The `xcodebuild` command that runs `action` on target `t` of the project
+/// at `dir`, for a generic device, unsigned, into the checks' directory;
+/// `extra` before the signing setting.
+pub fn xcodebuild(
+  dir : String,
+  m : Manifest,
+  t : Target,
+  action : String,
+  extra~ : Array[String] = [],
+) -> Array[String] {
+  [
+    "xcodebuild",
+    action,
+    "-project",
+    "\{dir}/\{m.name}.xcodeproj",
+    "-scheme",
+    t.name,
+    "-destination",
+    "generic/platform=\{t.platform}",
+    "-derivedDataPath",
+    "\{dir}/\{check_dir}/DerivedData",
+  ] +
+  extra +
+  ["CODE_SIGNING_ALLOWED=NO"]
 }
 
 ///|
