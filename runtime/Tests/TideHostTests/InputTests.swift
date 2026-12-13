@@ -103,20 +103,21 @@ extension HostTests {
 
     func testAShotIsAnsweredInMemoryWithItsSessionAndWrittenNowhere() throws {
         ok(HostCommand(.open, session: "c", scenario: "moonlight.conformance"))
+        // The host under test writes only under its scratch: that tree is
+        // judged, never the user's temporary directory, which every process
+        // on the host shares and which TMPDIR does not move.
         let scratch = HostTests.standins.appendingPathComponent("loads")
-        func pngs() throws -> Set<String> {
-            Set(try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path).filter { $0.hasSuffix(".png") })
+        func written() throws -> [String] {
+            try FileManager.default.subpathsOfDirectory(atPath: scratch.path).sorted()
         }
-        let before = try FileManager.default.contentsOfDirectory(atPath: scratch.path)
-        let pngsBefore = try pngs()
+        let before = try written()
         let whole = ok(HostCommand(.shot, session: "c"))
         let png = Data(base64Encoded: whole.png!)!
         XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
         XCTAssertEqual(whole.session?.scenario, "moonlight.conformance")
         let part = Data(base64Encoded: ok(HostCommand(.shot, session: "c", target: "row:7")).png!)!
         XCTAssertLessThan(part.count, png.count)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratch.path), before)
-        XCTAssertEqual(try pngs(), pngsBefore)
+        XCTAssertEqual(try written(), before)
     }
 
     func testAWheelScrollsTheListUnderThePointOnly() {

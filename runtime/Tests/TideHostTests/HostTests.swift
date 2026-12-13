@@ -266,6 +266,25 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add\", bundle: .module)\n")
     }
 
+    func testTheMeasurementsFramesLiveInADirectoryOfTheirOwnRemovedWhateverTheEnd() throws {
+        struct Failed: Error {}
+        var seen: [URL] = []
+        let kept = try Measure.withFrames { frames in
+            seen.append(frames)
+            try Data([0x89]).write(to: frames.appendingPathComponent("cold.png"))
+            return frames
+        }
+        XCTAssertThrowsError(try Measure.withFrames { frames -> Void in
+            seen.append(frames)
+            try Data([0x89]).write(to: frames.appendingPathComponent("cold.png"))
+            throw Failed()
+        })
+        XCTAssertEqual(seen.count, 2)
+        XCTAssertNotEqual(seen[0], seen[1])
+        XCTAssertEqual(kept, seen[0])
+        for frames in seen { XCTAssertFalse(FileManager.default.fileExists(atPath: frames.path), frames.path) }
+    }
+
     func testMeasurementStatisticsAreNearestRank() {
         let stats = Measure.Stats((1...20).map(Double.init), failures: 1)
         XCTAssertEqual([stats.median, stats.p95, stats.min, stats.max], [10, 19, 1, 20])
