@@ -5,7 +5,7 @@ fn control(
   y : Int32,
   w : Int32,
   h : Int32,
-) -> @webdriver.HostControl {
+) -> @hostwire.Control {
   {
     id,
     role: "row",
@@ -128,7 +128,7 @@ test "secure text is never in an action record" {
   assert_eq(action.text, None)
   assert_true(action.redacted)
   assert_eq(secret.text(), "")
-  assert_eq(secret.to_wire("h").value, None)
+  assert_eq(@webdriver.to_wire(secret, "h").value, None)
 }
 
 ///|
@@ -171,27 +171,23 @@ test "perform actions reads moves, releases, keys and scrolls in order" {
 
 ///|
 test "the endpoint offers a variant of a platform whose host is driven here, never one of a device no table names" {
-  let mac : Json = {
-    "id": "mac-dark",
-    "platform": "Mac",
-    "locale": "en",
-    "width": 1024,
-    "height": 720,
-    "dark": true,
+  let mac : @hostwire.Variant = {
+    id: "mac-dark",
+    platform: "Mac",
+    locale: "en",
+    width: 1024,
+    height: 720,
+    dark: true,
+    text_size: "large",
   }
   assert_true(@webdriver.wire_variant(mac) is Some(("mac-dark", _)))
-  guard mac is Object(o) else { abort("an object") }
   for device in ["iPhone", "iPad"] {
-    let mobile = o.copy()
-    mobile["platform"] = Json::string(device)
-    assert_true(@webdriver.wire_variant(Json::object(mobile)) is Some(_))
+    assert_true(
+      @webdriver.wire_variant({ ..mac, platform: device, }) is Some(_),
+    )
   }
-  let watch = o.copy()
-  watch["platform"] = Json::string("watch")
-  assert_eq(@webdriver.wire_variant(Json::object(watch)), None)
-  let unnamed = o.copy()
-  unnamed.remove("platform")
-  assert_eq(@webdriver.wire_variant(Json::object(unnamed)), None)
+  assert_eq(@webdriver.wire_variant({ ..mac, platform: "watch", }), None)
+  assert_eq(@webdriver.wire_variant({ ..mac, platform: "", }), None)
 }
 
 ///|

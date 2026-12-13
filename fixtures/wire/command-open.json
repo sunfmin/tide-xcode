@@ -1,0 +1,25 @@
+{
+  "command" : "open",
+  "finished" : true,
+  "id" : 7,
+  "restore" : {
+    "state" : {
+      "draft" : "milk"
+    },
+    "world" : {
+      "now" : 1500
+    }
+  },
+  "scenario" : "list-empty",
+  "session" : "a",
+  "store" : {
+    "dark" : true,
+    "height" : 852,
+    "id" : "iphone-dark-xxl",
+    "locale" : "ja_JP",
+    "platform" : "iPhone",
+    "textSize" : "xxxLarge",
+    "width" : 393
+  },
+  "variant" : "iphone-light"
+}

@@ -168,87 +168,36 @@ async fn manifest(
   dir : String,
   path : String,
 ) -> Result[(String, String?, @approval.Captured), String] {
-  let json = read(path, "the captures", json => json)
-  guard json is Object(o) &&
-    o.get("revision") is Some(String(revision)) &&
-    o.get("captures") is Some(Array(list)) else {
-    return Err(
-      "\{path} is not the manifest `tide-xcode host <dir> captures` writes",
-    )
+  let raw = text(path)
+  let m : @hostwire.CapturesManifest = @hostwire.read(raw, path) catch {
+    e => return Err(e.message())
   }
   let now = source_revision(dir)
-  if revision != now {
+  if m.revision != now {
     return Err(
-      "the captures are of revision \{revision} and the project's sources of \{now}: run `tide-xcode host <dir> captures` again",
+      "the captures are of revision \{m.revision} and the project's sources of \{now}: run `tide-xcode host <dir> captures` again",
     )
   }
   let base = parent(path)
   let found = []
-  for item in list {
-    guard item is Object(c) &&
-      c.get("screen") is Some(String(screen)) &&
-      c.get("scenario") is Some(String(scenario)) &&
-      c.get("variant") is Some(String(variant)) &&
-      c.get("sha256") is Some(String(digest)) &&
-      c.get("path") is Some(String(image)) else {
-      return Err(
-        "\{path} holds a capture without its screen, scenario, variant, image and digest",
-      )
-    }
-    let image = if image.has_prefix("/") || base == "" {
-      image
+  for c in m.captures {
+    let image = if c.path.has_prefix("/") || base == "" {
+      c.path
     } else {
-      at(base, image)
+      at(base, c.path)
     }
     let bytes = @fs.read_binary(image) catch {
       _ =>
         return Err(
-          "the image of `\{scenario}` in `\{variant}`, \{image}, is missing",
+          "the image of `\{c.scenario}` in `\{c.variant}`, \{image}, is missing",
         )
     }
-    if @approval.sha256_hex(bytes) != digest {
+    if @approval.sha256_hex(bytes) != c.sha256 {
       return Err("the image \{image} is not the one its capture names")
     }
-    found.push(@approval.Shot::{
-      screen,
-      scenario,
-      variant,
-      platform: match c.get("platform") {
-        Some(String(p)) => p
-        _ => ""
-      },
-      host: match c.get("host") {
-        Some(String(h)) => Some(h)
-        _ => None
-      },
-      runtime: c.get("runtime").bind(@design.read_runtime),
-      limitations: match c.get("approximations") {
-        Some(Array(list)) =>
-          list.filter_map(a => if a is String(a) { Some(a) } else { None })
-        _ => []
-      },
-      digest,
-    })
+    found.push(@approval.Shot::of(c))
   }
-  let uncovered = []
-  if o.get("uncovered") is Some(Array(left)) {
-    for item in left {
-      guard item is Object(u) &&
-        u.get("variant") is Some(String(variant)) &&
-        u.get("platform") is Some(String(platform)) &&
-        u.get("reason") is Some(String(reason)) else {
-        return Err(
-          "\{path} holds an uncovered variant without its variant, platform and reason",
-        )
-      }
-      uncovered.push(@approval.Uncovered::{ variant, platform, reason, })
-    }
-  }
-  let host = match o.get("host") {
-    Some(String(h)) => Some(h)
-    _ => None
-  }
-  Ok((path, host, { shots: found, uncovered, }))
+  Ok((path, Some(m.host), { shots: found, uncovered: m.uncovered, }))
 }
 
 ///|

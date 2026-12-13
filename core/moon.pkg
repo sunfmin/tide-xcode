@@ -3,6 +3,7 @@
 import {
   "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/project",
   "tide-xcode/review",

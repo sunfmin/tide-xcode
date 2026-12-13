@@ -201,11 +201,18 @@ async fn capture(
     let c : Map[String, Json] = {
       "path": Json::string(path),
       "sha256": Json::string(@approval.sha256_hex(variant.1)),
+      "width": 2048,
+      "height": 1440,
+      "scale": 2,
+      "session": Json::string("capture-complete-item-\{variant.0}"),
       "scenario": "complete-item",
       "screen": "detail",
       "variant": Json::string(variant.0),
       "platform": Json::string(variant.2),
       "host": Json::string(host),
+      "presentation": {},
+      "revision": Json::string(revision_of(dir)),
+      "semantics": [],
       "approximations": ToJson::to_json(approximations),
     }
     if runtime is Some(r) {
@@ -608,7 +615,7 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     twice.contains("none of the iOS host's"),
     msg=twice,
   )
-  // A manifest that names no host, beside another: refused.
+  // A manifest that names no host is none a host wrote: refused.
   let bare = "\{root}/bare.json"
   guard @json.parse(@fs.read_text(ios)) is Object(o) else { fail("no ios") }
   o.remove("host")
@@ -621,7 +628,11 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     is Some(("closed", [hostless], 0)) else {
     fail("a manifest naming no host judged")
   }
-  assert_true(hostless.contains("names no host"), msg=hostless)
+  assert_true(
+    hostless.contains("bare.json is not what this tide-xcode's host writes") &&
+    hostless.contains("host"),
+    msg=hostless,
+  )
 }
 
 ///|

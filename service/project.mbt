@@ -406,9 +406,9 @@ async fn replay_scenarios(
       failure~,
       tool~,
     )
-    let json = text(out)
+    let raw = text(out)
     let replayed = @project.read_replay(
-      @input.parse(json, "the replay"),
+      @hostwire.read(raw, "the replay"),
       on=host,
     ) catch {
       e =>
@@ -433,9 +433,8 @@ async fn replay_scenarios(
 /// host.
 async fn measure(dir : String, samples : Int32, tool~ : String) -> @core.Answer {
   let seen = see(dir)
-  let hosts = seen.manifest.hosts()
   let reports = []
-  for host in hosts {
+  for host in seen.manifest.hosts() {
     let out = run_host(
       dir,
       seen.manifest,
@@ -445,11 +444,15 @@ async fn measure(dir : String, samples : Int32, tool~ : String) -> @core.Answer 
       extra=["--samples", samples.to_string()],
       tool~,
     )
-    reports.push((host.name(), read(out, "the measurement", json => json)))
+    let raw = text(out)
+    let measured : @hostwire.Measurement = @hostwire.read(
+      raw, "the measurement",
+    ) catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+    reports.push((host.name(), measured))
   }
-  let (report, over) = measurement(reports) catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
+  let (report, over) = measurement(reports)
   @core.Answer::measured(report, over)
 }
 
@@ -458,27 +461,25 @@ async fn measure(dir : String, samples : Int32, tool~ : String) -> @core.Answer 
 /// host's name: one host's report is its own; several are keyed by host,
 /// and each miss names its host.
 fn measurement(
-  reports : Array[(String, Json)],
-) -> (Json, Array[String]) raise @input.InputError {
+  reports : Array[(String, @hostwire.Measurement)],
+) -> (Json, Array[String]) {
+  let several = reports.length() > 1
   let over = []
   for report in reports {
-    let (host, json) = report
-    guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
-      raise @input.InputError::BadInput(
-        "the \{host} host's measurement has no list `over`: \{json.stringify()}",
-      )
-    }
-    let prefix = if reports.length() > 1 { "\{host} host: " } else { "" }
-    for line in missed {
-      if line is String(s) {
-        over.push(prefix + s)
-      }
+    let (host, measured) = report
+    for miss in measured.over {
+      over.push(if several { "\{host} host: \{miss}" } else { miss })
     }
   }
-  if reports.length() == 1 {
-    (reports[0].1, over)
-  } else {
-    (Json::object(Map::from_array(reports)), over)
+  match reports {
+    [(_, only)] => (ToJson::to_json(only), over)
+    _ =>
+      (
+        Json::object(
+          Map::from_array(reports.map(r => (r.0, ToJson::to_json(r.1)))),
+        ),
+        over,
+      )
   }
 }
 

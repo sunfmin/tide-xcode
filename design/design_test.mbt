@@ -372,22 +372,25 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
     @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",
   )
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS"), runtime=mac), "")
+  let measured : @hostwire.HostRuntime = {
+    pid: 1,
+    system: "iPadOS 27.2",
+    model: "Mac16,10",
+    ios_app_on_mac: true,
+    idiom: "pad",
+    screen_scale: 2,
+    screen_width: 820,
+    screen_height: 1180,
+    text_scales: false,
+  }
+  assert_eq(@design.host_runtime(measured), on_mac)
   assert_eq(
-    @design.read_runtime({
-      "system": "iPadOS 27.2",
-      "idiom": "pad",
-      "iOSAppOnMac": true,
-      "pid": 1,
+    @design.host_runtime({
+      ..measured,
+      system: "macOS 27.2",
+      idiom: "mac",
+      ios_app_on_mac: false,
     }),
-    Some(on_mac),
+    mac,
   )
-  assert_eq(
-    @design.read_runtime({
-      "system": "macOS 27.2",
-      "idiom": "mac",
-      "iOSAppOnMac": false,
-    }),
-    Some(mac),
-  )
-  assert_eq(@design.read_runtime({ "idiom": "pad" }), None)
 }

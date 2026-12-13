@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/json",
   "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
   "tide-xcode/tokens",
@@ -74,7 +75,7 @@ pub fn project_yaml(Manifest, accent? : Bool) -> String
 
 pub fn read_listing(Manifest, @json.Json) -> (Array[Gap], Array[Shot]) raise @input.InputError
 
-pub fn read_replay(@json.Json, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
+pub fn read_replay(@hostwire.ReplayRecord, on~ : @design.Platform) -> Array[Replayed] raise @input.InputError
 
 pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
@@ -304,7 +305,7 @@ pub(all) struct Shot {
   path : String
 }
 pub fn Shot::undrawable(Self) -> String
-pub fn Shot::variant(Self) -> @json.Json
+pub fn Shot::variant(Self) -> @hostwire.Variant
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Signing {
