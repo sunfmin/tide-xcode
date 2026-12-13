@@ -1306,6 +1306,8 @@ let template_files : Array[(String, String)] = [
       #|    /// The identifier this host's app runs under.
       #|    public private(set) var bundleID: String
       #|    private let scratch: URL
+      #|    /// The iPhone or iPad the app runs on; nil on this Mac.
+      #|    public let device: Device?
       #|    public private(set) var catalog: Catalog
       #|    public private(set) var catalogs: [Catalog] = []
       #|    public private(set) var revision: String
@@ -1325,11 +1327,14 @@ let template_files : Array[(String, String)] = [
       #|    /// build` arguments; `environment` holds the signing credentials.
       #|    /// Refused, naming the fix, when this Mac cannot run it: no signing
       #|    /// credentials, no profile for this Mac, no build.
-      #|    public init(package: URL, product: String, arguments: [String] = [], scratch: URL,
+      #|    /// With `device`, the app runs on that iPhone or iPad instead of this
+      #|    /// Mac: signed for it, installed and launched there by `devicectl`.
+      #|    public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil,
       #|                environment: [String: String] = ProcessInfo.processInfo.environment) throws {
       #|        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
       #|        self.scratch = scratch
-      #|        signing = try DevelopmentSigning(environment, device: try DevelopmentSigning.provisioningUDID(), scratch: scratch)
+      #|        self.device = device
+      #|        signing = try DevelopmentSigning(environment, device: try device?.udid ?? DevelopmentSigning.provisioningUDID(), scratch: scratch)
       #|        _ = try signing.profile(for: IOSHost.bundleIDs[0])
       #|        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
       #|        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
@@ -1341,12 +1346,14 @@ let template_files : Array[(String, String)] = [
       #|        let directory = scratch.appendingPathComponent("app-0")
       #|        var launched: Launched?
       #|        var bundleID = IOSHost.bundleIDs[0]
-      #|        for candidate in IOSHost.bundleIDs where !IOSHost.running(candidate) {
+      #|        // A device runs the first identifier, ending what ran under it: the
+      #|        // device is one host's at a time.
+      #|        for candidate in device == nil ? IOSHost.bundleIDs : [IOSHost.bundleIDs[0]] where device != nil || !IOSHost.running(candidate) {
       #|            bundleID = candidate
       #|            let bundle = try IOSHost.assemble(builder, app, signing, bundleID: candidate, revision: revision, in: directory)
       #|            buildSeconds = bundle.seconds
       #|            do {
-      #|                launched = try Launched(bundle.app, in: directory)
+      #|                launched = try Launched(bundle.app, bundleID: candidate, on: device, in: directory)
       #|                break
       #|            } catch let error where "\(error)".contains(Launched.alreadyRunning) {
       #|                continue
@@ -1384,6 +1391,7 @@ let template_files : Array[(String, String)] = [
       #|            reply = HostReply(reload: reload())
       #|        } else if let running {
       #|            reply = running.ask(command)
+      #|            if command.command == .catalog { reply.runtime = runtime }
       #|            if command.command == .capture, reply.error == nil, let png = reply.png.flatMap({ Data(base64Encoded: $0) }), let path = command.path {
       #|                // The app is sandboxed: the file is written here.
       #|                do { try Session.write(png, to: URL(fileURLWithPath: path)) } catch { reply.error = "\(error)" }
@@ -1423,7 +1431,7 @@ let template_files : Array[(String, String)] = [
       #|        try? FileManager.default.removeItem(at: scratch.appendingPathComponent("app-\(loads - 1)"))
       #|        let launched: Launched
       #|        do {
-      #|            launched = try Launched(bundle.app, in: directory)
+      #|            launched = try Launched(bundle.app, bundleID: bundleID, on: device, in: directory)
       #|        } catch {
       #|            return ReloadReport(revision: self.revision, buildSeconds: bundle.seconds, loadMs: Monotonic.since(start), sessions: [], error: "\(error)")
       #|        }
@@ -1550,75 +1558,212 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// The iOS host's app, launched: its stdio, through two named pipes in its
-      #|/// directory, and its process, which `end` stops.
+      #|/// A physical iPhone or iPad the iOS host's app runs on: its UDID, and the
+      #|/// Mac it is paired with when that is another, reached by SSH. The app
+      #|/// answers the host's commands over its stdio, which `devicectl device
+      #|/// process launch --console` connects to its stdout; each command is a file
+      #|/// `devicectl device copy to` writes into its inbox, as the console carries
+      #|/// no input (docs/adr/0017-ios-host.md).
+      #|public struct Device: Equatable, Sendable {
+      #|    /// The device's UDID, as `xcrun devicectl list devices` shows it.
+      #|    public var udid: String
+      #|    /// The SSH host the device is paired with; nil for this Mac.
+      #|    public var via: String?
+      #|
+      #|    public init(udid: String, via: String? = nil) {
+      #|        self.udid = udid
+      #|        self.via = via
+      #|    }
+      #|
+      #|    /// `<udid>` or `<udid>@<ssh host>`.
+      #|    public init(_ text: String) throws {
+      #|        let parts = text.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+      #|        guard let udid = parts.first, !udid.isEmpty, parts.count == 1 || !parts[1].isEmpty else {
+      #|            throw HostError.refused("--device takes <udid> or <udid>@<ssh host>, the UDID as `xcrun devicectl list devices` shows it")
+      #|        }
+      #|        self.init(udid: udid, via: parts.count == 2 ? parts[1] : nil)
+      #|    }
+      #|
+      #|    /// `arguments` as they run on the Mac the device is paired with.
+      #|    func command(_ arguments: [String]) -> [String] {
+      #|        guard let via else { return arguments }
+      #|        // SSH hands the remote shell one line: each word quoted.
+      #|        return ["ssh", "-o", "BatchMode=yes", via, "--"] + arguments.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+      #|    }
+      #|
+      #|    /// The `devicectl` command line that does `arguments` on this device.
+      #|    func devicectl(_ arguments: [String]) -> [String] { command(local(arguments)) }
+      #|
+      #|    private func local(_ arguments: [String]) -> [String] {
+      #|        ["xcrun", "devicectl", "device"] + arguments.prefix(2) + ["--device", udid] + arguments.dropFirst(2)
+      #|    }
+      #|
+      #|    /// Where a file bound for the device is put first, on the Mac it is
+      #|    /// paired with: relative to the remote home, where SSH starts commands.
+      #|    private func staged(_ name: String, local directory: URL) -> String {
+      #|        via == nil ? directory.appendingPathComponent(name).path : ".cache/tide-xcode/\(name)"
+      #|    }
+      #|
+      #|    /// Gives the app `bundleID` its `sequence`th command, `line`, in its
+      #|    /// inbox, staged first in `directory` or the paired Mac's cache.
+      #|    func send(_ line: String, _ sequence: Int, to bundleID: String, staging directory: URL) throws {
+      #|        let file = staged("command", local: directory)
+      #|        let copy = local(["copy", "to", "--domain-type", "appDataContainer", "--domain-identifier", bundleID,
+      #|                          "--source", file, "--destination", CommandLoop.inboxPath, "-q"])
+      #|        // One command line wherever it runs: the line written, then copied.
+      #|        let ran = try Command.run(command(["sh", "-c", "printf '%s' \"$1\" > \"$2\" && shift 2 && exec \"$@\"", "sh",
+      #|                                           CommandLoop.inboxLine(sequence, line), file] + copy))
+      #|        guard ran.status == 0 else { throw HostError.load("the command was not copied to \(udid): \(ran.output.trimmingCharacters(in: .whitespacesAndNewlines))") }
+      #|    }
+      #|
+      #|    /// Installs the signed `app` (the bundle itself, not the Mac's wrapper)
+      #|    /// on the device, copied first to the Mac it is paired with.
+      #|    func install(_ app: URL) throws {
+      #|        let path = staged(app.lastPathComponent, local: app.deletingLastPathComponent())
+      #|        if let via {
+      #|            for step in [command(["mkdir", "-p", ".cache/tide-xcode"]), ["rsync", "-a", "--delete", app.path + "/", "\(via):\(path)/"]] {
+      #|                let ran = try Command.run(step)
+      #|                guard ran.status == 0 else { throw HostError.load("the app was not copied to \(via): \(ran.output.trimmingCharacters(in: .whitespacesAndNewlines))") }
+      #|            }
+      #|        }
+      #|        let installed = try Command.run(devicectl(["install", "app", path]))
+      #|        guard installed.status == 0 else {
+      #|            throw HostError.load("the iOS host's app did not install on \(udid): \(installed.output.trimmingCharacters(in: .whitespacesAndNewlines)) (unlocked, developer mode on, listed by the team's profile)")
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|/// The iOS host's app, launched: on this Mac through two named pipes in
+      #|/// its directory, or on a device through `devicectl`'s console; its
+      #|/// process, which `end` stops.
       #|@MainActor
       #|final class Launched {
       #|    let runtime: HostRuntime
       #|    let catalog: Catalog
       #|    let catalogs: [Catalog]
-      #|    private let input: FileHandle
+      #|    /// Gives the app one command line; ends its input.
+      #|    private let send: (Data) throws -> Void
+      #|    private let close: () -> Void
       #|    private let lines: Lines
       #|    private let errors: URL
+      #|    /// Whether the app still runs, and how it is stopped when it does not
+      #|    /// end with its input.
+      #|    private let alive: () -> Bool
+      #|    private let stop: () -> Void
       #|    /// How long a command may take before the app is taken for hung.
       #|    static let patience: TimeInterval = 60
       #|    /// What `open` says when an instance of the app runs already.
       #|    static let alreadyRunning = "-10670"
       #|
-      #|    /// Launches `app` as a new instance, its stdin and stdout pipes in
-      #|    /// `directory`, and reads its runtime and catalog.
-      #|    init(_ app: URL, in directory: URL) throws {
-      #|        let (stdin, stdout) = (directory.appendingPathComponent("stdin"), directory.appendingPathComponent("stdout"))
-      #|        errors = directory.appendingPathComponent("stderr.log")
-      #|        for pipe in [stdin, stdout] {
-      #|            try? FileManager.default.removeItem(at: pipe)
-      #|            guard mkfifo(pipe.path, 0o600) == 0 else { throw HostError.load("no pipe at \(pipe.path): \(String(cString: strerror(errno)))") }
+      #|    /// Launches `app` as a new instance, on `device` or this Mac, its
+      #|    /// stdio's files in `directory`, and reads its runtime and catalog.
+      #|    init(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws {
+      #|        let errors = directory.appendingPathComponent("stderr.log")
+      #|        let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
+      #|        // The app's pid on this Mac, once it says it.
+      #|        var pid: Int32 = 0
+      #|        if let device {
+      #|            try device.install(app.appendingPathComponent("WrappedBundle").resolvingSymlinksInPath())
+      #|            let process = Process()
+      #|            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+      #|            process.arguments = device.devicectl(["process", "launch", "--console", "--terminate-existing", bundleID, CommandLoop.inboxArgument])
+      #|            let stdout = Pipe()
+      #|            FileManager.default.createFile(atPath: errors.path, contents: nil)
+      #|            (process.standardInput, process.standardOutput) = (FileHandle.nullDevice, stdout)
+      #|            process.standardError = try FileHandle(forWritingTo: errors)
+      #|            try process.run()
+      #|            lines = Lines(stdout.fileHandleForReading)
+      #|            var sent = 0
+      #|            send = { line in
+      #|                sent += 1
+      #|                try device.send(String(decoding: line, as: UTF8.self), sent, to: bundleID, staging: directory)
+      #|            }
+      #|            close = {
+      #|                sent += 1
+      #|                try? device.send(CommandLoop.end, sent, to: bundleID, staging: directory)
+      #|            }
+      #|            alive = { process.isRunning }
+      #|            stop = {
+      #|                process.terminate()
+      #|                process.waitUntilExit()
+      #|            }
+      #|        } else {
+      #|            let (stdin, stdout) = (directory.appendingPathComponent("stdin"), directory.appendingPathComponent("stdout"))
+      #|            for pipe in [stdin, stdout] {
+      #|                try? FileManager.default.removeItem(at: pipe)
+      #|                guard mkfifo(pipe.path, 0o600) == 0 else { throw HostError.load("no pipe at \(pipe.path): \(String(cString: strerror(errno)))") }
+      #|            }
+      #|            // Opened for reading and writing, neither end waits for the app's.
+      #|            let write = Darwin.open(stdin.path, O_RDWR), read = Darwin.open(stdout.path, O_RDWR)
+      #|            guard write >= 0, read >= 0 else { throw HostError.load("the app's pipes do not open: \(String(cString: strerror(errno)))") }
+      #|            let input = FileHandle(fileDescriptor: write, closeOnDealloc: true)
+      #|            send = { input.write($0 + Data("\n".utf8)) }
+      #|            close = { try? input.close() }
+      #|            lines = Lines(FileHandle(fileDescriptor: read, closeOnDealloc: true))
+      #|            let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
+      #|            guard opened.status == 0 else {
+      #|                throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
+      #|            }
+      #|            alive = { pid > 0 && kill(pid, 0) == 0 }
+      #|            stop = {
+      #|                kill(pid, SIGKILL)
+      #|                while kill(pid, 0) == 0 { usleep(10_000) }
+      #|            }
       #|        }
-      #|        // Opened for reading and writing, neither end waits for the app's.
-      #|        let write = Darwin.open(stdin.path, O_RDWR), read = Darwin.open(stdout.path, O_RDWR)
-      #|        guard write >= 0, read >= 0 else { throw HostError.load("the app's pipes do not open: \(String(cString: strerror(errno)))") }
-      #|        input = FileHandle(fileDescriptor: write, closeOnDealloc: true)
-      #|        lines = Lines(FileHandle(fileDescriptor: read, closeOnDealloc: true))
-      #|        let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
-      #|        guard opened.status == 0 else {
-      #|            throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
+      #|        let runtime = try Launched.runtime(lines, errors)
+      #|        if device == nil { pid = runtime.pid }
+      #|        (catalog, catalogs) = try Launched.catalog(lines, errors, stop)
+      #|        (self.runtime, self.send, self.close, self.lines, self.errors, self.alive, self.stop) = (runtime, send, close, lines, errors, alive, stop)
+      #|    }
+      #|
+      #|    /// The runtime the app writes first. On a device, `devicectl`'s own
+      #|    /// lines come before it.
+      #|    private static func runtime(_ lines: Lines, _ errors: URL) throws -> HostRuntime {
+      #|        let deadline = Date().addingTimeInterval(patience)
+      #|        var said: [String] = []
+      #|        while let line = lines.next(within: max(0, deadline.timeIntervalSinceNow)) {
+      #|            if let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(line.utf8)) { return runtime }
+      #|            if line.hasPrefix("{") { throw HostError.load("the iOS host's app did not start: \(line) \(tail(errors))") }
+      #|            said.append(line)
       #|        }
-      #|        guard let first = lines.next(within: Launched.patience) else {
-      #|            throw HostError.load("the iOS host's app wrote nothing within \(Int(Launched.patience)) s: \(Launched.tail(errors))")
-      #|        }
-      #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
-      #|            throw HostError.load("the iOS host's app did not start: \(first) \(Launched.tail(errors))")
-      #|        }
-      #|        self.runtime = runtime
-      #|        guard let line = lines.next(within: Launched.patience), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
+      #|        throw HostError.load("the iOS host's app wrote nothing within \(Int(patience)) s: \((said.suffix(3) + [tail(errors)]).joined(separator: " | "))")
+      #|    }
+      #|
+      #|    private static func catalog(_ lines: Lines, _ errors: URL, _ stop: () -> Void) throws -> (Catalog, [Catalog]) {
+      #|        guard let line = next(lines), let ready = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)),
       #|              let catalog = ready.catalog
       #|        else {
-      #|            kill(runtime.pid, SIGKILL)
-      #|            throw HostError.load("the iOS host's app answered no catalog: \(Launched.tail(errors))")
+      #|            stop()
+      #|            throw HostError.load("the iOS host's app answered no catalog: \(tail(errors))")
       #|        }
-      #|        self.catalog = catalog
-      #|        catalogs = ready.catalogs ?? [catalog]
+      #|        return (catalog, ready.catalogs ?? [catalog])
       #|    }
       #|
       #|    func ask(_ command: HostCommand) -> HostReply {
-      #|        input.write(((try? JSONEncoder().encode(command)) ?? Data()) + Data("\n".utf8))
-      #|        guard let answer = lines.next(within: Launched.patience) else {
-      #|            let alive = kill(runtime.pid, 0) == 0
-      #|            return HostReply(error: "the iOS host's app \(alive ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
+      #|        do { try send((try? JSONEncoder().encode(command)) ?? Data()) } catch { return HostReply(error: "\(error)") }
+      #|        guard let answer = Launched.next(lines) else {
+      #|            return HostReply(error: "the iOS host's app \(alive() ? "did not answer within \(Int(Launched.patience)) s" : "has ended"): \(Launched.tail(errors))")
       #|        }
       #|        return (try? JSONDecoder().decode(HostReply.self, from: Data(answer.utf8))) ?? HostReply(error: "the iOS host's app answered no reply: \(answer)")
       #|    }
       #|
-      #|    /// Ends the app: asked first, by the end of its input, then by a
-      #|    /// signal; waited for, so a relaunch never meets it.
+      #|    /// Ends the app: asked first, by the end of its input, then stopped;
+      #|    /// waited for, so a relaunch never meets it.
       #|    func end() {
-      #|        try? input.close()
+      #|        close()
       #|        let deadline = Date().addingTimeInterval(2)
-      #|        while kill(runtime.pid, 0) == 0, Date() < deadline { usleep(10_000) }
-      #|        if kill(runtime.pid, 0) == 0 {
-      #|            kill(runtime.pid, SIGKILL)
-      #|            while kill(runtime.pid, 0) == 0 { usleep(10_000) }
+      #|        while alive(), Date() < deadline { usleep(10_000) }
+      #|        if alive() { stop() }
+      #|    }
+      #|
+      #|    /// The app's next line within `patience`. Lines that are no JSON are
+      #|    /// `devicectl`'s own, said between the app's, and skipped.
+      #|    private static func next(_ lines: Lines) -> String? {
+      #|        let deadline = Date().addingTimeInterval(patience)
+      #|        while let line = lines.next(within: max(0, deadline.timeIntervalSinceNow)) {
+      #|            if line.hasPrefix("{") { return line }
       #|        }
+      #|        return nil
       #|    }
       #|
       #|    static func tail(_ file: URL) -> String {
@@ -2716,19 +2861,33 @@ let template_files : Array[(String, String)] = [
       #|    /// What a capture of `variant` in the iOS host's app does not show as
       #|    /// the device would.
       #|    static func approximations(of variant: Variant) -> [String] {
-      #|        let device = UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
-      #|        var found = [
-      #|            "iOS's UIKit and SwiftUI on a Mac with Apple silicon (an iOS app on the Mac, \(device) idiom), not on \(variant.platform) hardware",
-      #|            "the window is the variant's size in points; the scene's own screen is the Mac's, at scale \(Int(Canvas.scene?.screen.scale ?? 0))",
-      #|            "no safe areas, status bar, home indicator or Dynamic Island: the window's safe area is the Mac's",
-      #|            "no software keyboard: text is typed through UIKit's text input",
-      #|            "no touch, haptics or device sensors",
-      #|        ]
+      #|        let idiom = UIDevice.current.userInterfaceIdiom
+      #|        let device = idiom == .phone ? "iPhone" : "iPad"
+      #|        var found: [String]
+      #|        if ProcessInfo.processInfo.isiOSAppOnMac {
+      #|            found = [
+      #|                "iOS's UIKit and SwiftUI on a Mac with Apple silicon (an iOS app on the Mac, \(device) idiom), not on \(variant.platform) hardware",
+      #|                "the window is the variant's size in points; the scene's own screen is the Mac's, at scale \(Int(Canvas.scene?.screen.scale ?? 0))",
+      #|                "no safe areas, status bar, home indicator or Dynamic Island: the window's safe area is the Mac's",
+      #|                "no software keyboard: text is typed through UIKit's text input",
+      #|                "no touch, haptics or device sensors",
+      #|            ]
+      #|        } else {
+      #|            // On the device: its screen, safe area and keyboard are its own.
+      #|            let screen = Canvas.scene?.screen.bounds.size ?? .zero
+      #|            found = screen == CGSize(width: variant.width, height: variant.height) ? [] : [
+      #|                "the window is the variant's size in points (\(Int(variant.width))×\(Int(variant.height))) on this \(device)'s screen of \(Int(screen.width))×\(Int(screen.height)), at its origin"
+      #|            ]
+      #|            found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
+      #|        }
       #|        if variant.dynamicTypeSize != .large, !Canvas.textScales {
       #|            found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
       #|        }
-      #|        if variant.platform == "iPhone", UIDevice.current.userInterfaceIdiom != .phone {
+      #|        if variant.platform == "iPhone", idiom != .phone {
       #|            found.append("the iPhone idiom and compact width are trait overrides on the session's window; the process's device idiom is iPad")
+      #|        }
+      #|        if variant.platform == "iPad", idiom == .phone {
+      #|            found.append("the iPad idiom and regular width are trait overrides on the session's window; the process's device idiom is iPhone")
       #|        }
       #|        return found
       #|    }
@@ -3138,6 +3297,9 @@ let template_files : Array[(String, String)] = [
       #|    /// `catalog`'s answer: the loaded prototype's variants this host does
       #|    /// not draw, each with why. The catalogs answered leave them out.
       #|    public var uncovered: [Uncovered]?
+      #|    /// `catalog`'s answer on the iOS host: the runtime its app reported at
+      #|    /// launch, on this Mac or a device.
+      #|    public var runtime: HostRuntime?
       #|    /// `shot`'s PNG, base64.
       #|    public var png: String?
       #|    /// Milliseconds from reading the command to the frame drawn or the file
@@ -3314,18 +3476,54 @@ let template_files : Array[(String, String)] = [
       #|    /// answered with the commands there are.
       #|    public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
       #|        Thread.detachNewThread {
-      #|            while let line = readLine() {
-      #|                DispatchQueue.main.sync {
-      #|                    MainActor.assumeIsolated {
-      #|                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
-      #|                            let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
-      #|                            return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
-      #|                        }
-      #|                        emit(answer(command))
-      #|                    }
-      #|                }
-      #|            }
+      #|            while let line = readLine() { answerLine(line, answer) }
       #|            exit(0)
+      #|        }
+      #|    }
+      #|
+      #|    /// The argument that has a device's app read its commands from the
+      #|    /// file `Documents/command` of its container, which `devicectl device
+      #|    /// copy to` overwrites with each, as `devicectl`'s console carries no
+      #|    /// input (docs/adr/0017-ios-host.md).
+      #|    public static let inboxArgument = "--inbox"
+      #|    /// The inbox's path in the app's container.
+      #|    public static let inboxPath = "Documents/command"
+      #|    /// The command that ends the app, as the end of input does.
+      #|    public static let end = "end"
+      #|
+      #|    /// What the inbox holds for the `sequence`th command `line`: the Mac
+      #|    /// numbers each, so the app tells a new one from the one it answered.
+      #|    public static func inboxLine(_ sequence: Int, _ line: String) -> String { "\(sequence)\t\(line)\n" }
+      #|
+      #|    /// Answers each new command the file `inbox` holds (`inboxLine`), once,
+      #|    /// on stdout. A command is read only when its line is whole. Exits when
+      #|    /// the command is `end`.
+      #|    public static func start(inbox: URL, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+      #|        Thread.detachNewThread {
+      #|            var answered = 0
+      #|            while true {
+      #|                usleep(5_000)
+      #|                guard let data = try? Data(contentsOf: inbox), data.last == 10,
+      #|                      let tab = data.firstIndex(of: 9), let sequence = Int(String(decoding: data[..<tab], as: UTF8.self)),
+      #|                      sequence > answered
+      #|                else { continue }
+      #|                answered = sequence
+      #|                let line = String(decoding: data[(tab + 1)...].dropLast(), as: UTF8.self)
+      #|                if line == end { exit(0) }
+      #|                answerLine(line, answer)
+      #|            }
+      #|        }
+      #|    }
+      #|
+      #|    private static func answerLine(_ line: String, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+      #|        DispatchQueue.main.sync {
+      #|            MainActor.assumeIsolated {
+      #|                guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
+      #|                    let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
+      #|                    return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
+      #|                }
+      #|                emit(answer(command))
+      #|            }
       #|        }
       #|    }
       #|
@@ -3345,6 +3543,8 @@ let template_files : Array[(String, String)] = [
       #|    public var pid: Int32
       #|    /// `iOS 27.2`: the system the app's UIKit is.
       #|    public var system: String
+      #|    /// The hardware's model identifier, `iPhone18,2` on a device.
+      #|    public var model: String
       #|    /// True for an iOS app on a Mac with Apple silicon.
       #|    public var iOSAppOnMac: Bool
       #|    /// The device's idiom: `pad`, `phone` or `mac`.
@@ -3357,9 +3557,10 @@ let template_files : Array[(String, String)] = [
       #|    /// as measured at launch: false for an iOS app on the Mac.
       #|    public var textScales: Bool
       #|
-      #|    public init(pid: Int32, system: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
+      #|    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
       #|        self.pid = pid
       #|        self.system = system
+      #|        self.model = model
       #|        self.iOSAppOnMac = iOSAppOnMac
       #|        self.idiom = idiom
       #|        self.screenScale = screenScale
@@ -7949,7 +8150,7 @@ let template_files : Array[(String, String)] = [
       #|let usage = """
       #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
       #|           [--out <path>] [--plan <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
-      #|           [--platform <macOS|iOS>]
+      #|           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
       #|                reply per line; reloads on every saved source
@@ -7984,6 +8185,13 @@ let template_files : Array[(String, String)] = [
       #|    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
       #|    on this Mac with Apple silicon. Without them it stops with the fix; the
       #|    macOS host never stands in for iOS.
+      #|
+      #|    --device runs the iOS host's app on that iPhone or iPad instead of this
+      #|    Mac (serve with --platform iOS): signed for it, installed with `xcrun
+      #|    devicectl device install app` and launched with its console as the
+      #|    app's stdio. `<udid>@<ssh host>` reaches a device paired with another
+      #|    Mac over SSH. The device is unlocked, in developer mode, and listed by
+      #|    the team's profile.
       #|    """
       #|
       #|struct Options {
@@ -7997,6 +8205,7 @@ let template_files : Array[(String, String)] = [
       #|    var plan: URL?
       #|    var arguments: [String] = []
       #|    var platform = HostPlatform.macOS
+      #|    var device: Device?
       #|
       #|    init(_ arguments: [String]) throws {
       #|        var rest = arguments[...]
@@ -8014,6 +8223,7 @@ let template_files : Array[(String, String)] = [
       #|            case "--platform":
       #|                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
       #|                platform = found
+      #|            case "--device": device = try Device(value)
       #|            case "--samples":
       #|                guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
       #|                samples = n
@@ -8054,6 +8264,9 @@ let template_files : Array[(String, String)] = [
       #|        try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
       #|    }
       #|    do {
+      #|        if options.device != nil, options.command != "serve" || options.platform != .iOS {
+      #|            throw HostError.refused("--device runs `serve --platform iOS` on a device; \(options.command) runs on this Mac")
+      #|        }
       #|        switch options.command {
       #|        case "serve":
       #|            let host: any Hosting
@@ -8061,10 +8274,12 @@ let template_files : Array[(String, String)] = [
       #|            case .macOS: host = try loaded()
       #|            case .iOS:
       #|                // The app ends with its input, which ends with this process.
-      #|                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch)
+      #|                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch, device: options.device)
       #|            }
       #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
-      #|            CommandLoop.emit(HostReply(catalog: host.catalog))
+      #|            var ready = HostReply(catalog: host.catalog)
+      #|            ready.runtime = (host as? IOSHost)?.runtime
+      #|            CommandLoop.emit(ready)
       #|            CommandLoop.start { host.handle($0) }
       #|            RunLoop.main.run()
       #|        case "export":
