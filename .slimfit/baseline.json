@@ -191,6 +191,15 @@
       "function": "$s14TideStarterApp17LiveAccountClientV5chinaAcA10ChinaLogin_p_tcfC",
       "hash": "949c5443e8187be5",
       "reason": "the live account client: Sign in with Apple and the linked China login run only in a signed app against Apple's and the provider's services; the fixture client stands in at the seam the tests assert"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Push/Push.swift",
+      "start": 35,
+      "end": 73,
+      "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
+      "hash": "cc1e224082c548ee",
+      "reason": "the live push client: UNUserNotificationCenter authorization and APNs registration run only in a signed app; the fixture client stands in at the seam the tests assert"
     }
   ],
   "measured": {
