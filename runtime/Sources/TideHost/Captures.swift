@@ -20,6 +20,9 @@ public enum Captures {
         public var uncovered: [Uncovered]
         /// Scenarios whose expectations did not hold, with what was found.
         public var failing: [String: [String]]
+        /// Scenarios whose drawing ended the host's app, each with the
+        /// error naming the crash: none of their variants drawn from it on.
+        public var crashed: [String: String]
     }
 
     /// Draws them through `host`'s own commands, the ones every host
@@ -27,7 +30,9 @@ public enum Captures {
     /// captured and closed. With `targets`, the target platforms the
     /// project declares (`iOS`, `iPadOS`, `macOS`), a variant of any other
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
-    /// capture.
+    /// capture. A scenario whose drawing ends the host's app costs only
+    /// itself: it is named in `crashed`, the app launched again, and the
+    /// rest drawn.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
                              targets: Set<String>? = nil) throws -> Manifest {
@@ -50,14 +55,21 @@ public enum Captures {
         let textScales = listed.runtime?.textScales ?? true
         let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
+        var crashed: [String: String] = [:]
         for scenario in catalog.scenarios {
             for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-                captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
+                do {
+                    captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
+                } catch {
+                    guard try host.relaunched() else { throw error }
+                    crashed[scenario.id] = "\(error)"
+                    break
+                }
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog))
+                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog), crashed: crashed)
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }

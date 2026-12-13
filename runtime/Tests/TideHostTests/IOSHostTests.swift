@@ -458,7 +458,7 @@ final class IOSHostTests: XCTestCase {
     func detail(drawing body: String) throws -> () -> Void {
         let screens = IOSHostTests.tasks!.appendingPathComponent("Sources/TasksApp/Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
-        let title = "            Text(item.title).font(.title2).semantic(TasksID.detailTitle)\n"
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
         XCTAssertTrue(text.contains(title))
         try text.replacingOccurrences(of: title, with: body).write(to: screens, atomically: true, encoding: .utf8)
         let edited = host.reload()
@@ -482,6 +482,21 @@ final class IOSHostTests: XCTestCase {
         XCTAssertTrue(error.contains("crashed thread: "), error)
         XCTAssertTrue(error.contains("TaskDetailScreen"), "its own frame named: \(error)")
         XCTAssertTrue(error.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), error)
+    }
+
+    /// A scenario whose drawing crashes the app costs `captures` only
+    /// itself: named in `crashed` with the crash and its report, the app
+    /// launched again, every other scenario drawn.
+    func testAScenarioThatCrashesTheAppCostsCapturesOnlyItself() throws {
+        let undo = try detail(drawing: "            let _: Int = { () -> Int in fatalError(\"drawn to crash\") }()\n")
+        defer { undo() }
+        let manifest = try Captures.write(host, to: out, targets: ["iOS"])
+        XCTAssertEqual(Array(manifest.crashed.keys), ["detail"])
+        let crash = manifest.crashed["detail"] ?? ""
+        XCTAssertTrue(crash.contains("scenario detail"), crash)
+        XCTAssertTrue(crash.contains("report: \(CrashReport.directory.path)/tide-ios-host-"), crash)
+        XCTAssertFalse(manifest.captures.contains { $0.scenario == "detail" })
+        XCTAssertEqual(Set(manifest.captures.map(\.scenario)), Set(host.catalog.scenarios.map(\.id).filter { $0 != "detail" }))
     }
 
     /// iOS's SwiftUI on this Mac overflows the main thread's stack drawing
