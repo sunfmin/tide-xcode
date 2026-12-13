@@ -87,6 +87,8 @@ pub let instructions : String =
   #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
   #|
   #|A `warning` is a departure the author must correct or explain. A `review` is a judgment for the owner to weigh. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
+  #|
+  #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
 
 ///|
 /// A review request: what the reviewer judges, bound to a revision and to
@@ -101,6 +103,12 @@ pub struct Request {
   historical : FixedArray[(String, String)]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
+  /// The base's capture of each changed id: what taste is compared with.
+  approved : FixedArray[Capture]
+  /// The owner's critiques recalled for each capture of scope.
+  critiques : Json
+  /// The owner's reasons said more than once.
+  recurring : FixedArray[Recurring]
 }
 
 ///|
@@ -155,7 +163,45 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "historical": historical_json(self.historical),
     "findings": ToJson::to_json(self.findings),
     "guidance": ToJson::to_json(self.guidance),
+    "rubric": rubric(self.guidance),
+    "approved": ToJson::to_json(self.approved),
+    "critiques": self.critiques,
+    "recurring": ToJson::to_json(self.recurring),
   }
+}
+
+///|
+/// The yes/no questions of the guidance entries that ask one.
+fn rubric(guidance : FixedArray[@design.Entry]) -> Json {
+  Json::array(
+    guidance
+    .iter()
+    .filter_map(e => {
+      e
+      .question()
+      .map(q => {
+        (
+          {
+            "entry": Json::string(e.id()),
+            "question": Json::string(q),
+            "platforms": ToJson::to_json(e.platforms()),
+          } : Json)
+      })
+    })
+    .collect(),
+  )
+}
+
+///|
+/// The comparisons `review run` asks of the reviewer for this request.
+pub fn Request::comparisons(self : Request) -> Array[Comparison] {
+  comparisons(ToJson::to_json(self))
+}
+
+///|
+/// The owner's reasons said more than once.
+pub fn Request::recurring(self : Request) -> Array[Recurring] {
+  Array::from_fixed_array(self.recurring)
 }
 
 ///|
@@ -168,12 +214,15 @@ pub impl ToJson for Request with fn to_json(self) {
 ///|
 /// The request for `current`'s review against `base`, the evidence last
 /// reviewed: the captures in scope, every finding the rules make on all of
-/// `current`, and the catalog entries a reviewer judges on their platforms.
+/// `current`, the catalog entries a reviewer judges on their platforms,
+/// each changed capture's approved one, and the owner's `critiques`
+/// recalled for the captures most like them.
 pub fn request(
   current : Evidence,
   base : Evidence?,
   system : @tokens.DesignSystem,
   catalog : Array[@design.Entry],
+  critiques~ : Array[Critique] = [],
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
@@ -197,6 +246,18 @@ pub fn request(
       run(Array::from_fixed_array(current.captures), ids, system),
     ),
     guidance: FixedArray::from_array(guidance),
+    approved: FixedArray::from_array(
+      match base {
+        Some(base) =>
+          base.captures
+          .iter()
+          .filter(b => scope.changed.contains(b.id()))
+          .collect()
+        None => []
+      },
+    ),
+    critiques: recalled(captures, critiques),
+    recurring: FixedArray::from_array(recurring(critiques)),
   }
   { ..r, digest: digest(Json::object(r.body()).stringify()), }
 }
@@ -313,6 +374,8 @@ pub struct Record {
   revision : String
   reviewer : String
   verdict : Verdict
+  /// The reviewer's answer to each comparison of the request.
+  preferences : FixedArray[Preference]
   digest : String
 }
 
@@ -326,6 +389,7 @@ fn Record::body(self : Record) -> Map[String, Json] {
     "revision": Json::string(self.revision),
     "reviewer": Json::string(self.reviewer),
     "verdict": ToJson::to_json(self.verdict),
+    "preferences": ToJson::to_json(self.preferences),
   }
 }
 
@@ -337,15 +401,23 @@ pub impl ToJson for Record with fn to_json(self) {
 }
 
 ///|
-/// The record of `verdict`, answered by `reviewer` to the request of digest
-/// `request`, of `revision`.
+/// The record of `verdict` and `preferences`, answered by `reviewer` to the
+/// request of digest `request`, of `revision`.
 pub fn Record::new(
   request : String,
   revision : String,
   reviewer : String,
   verdict : Verdict,
+  preferences~ : Array[Preference] = [],
 ) -> Record {
-  let r = { request, revision, reviewer, verdict, digest: "", }
+  let r = {
+    request,
+    revision,
+    reviewer,
+    verdict,
+    preferences: FixedArray::from_array(preferences),
+    digest: "",
+  }
   { ..r, digest: digest(Json::object(r.body()).stringify()), }
 }
 
@@ -353,7 +425,7 @@ pub fn Record::new(
 /// A record's JSON read, refused when its shape is wrong.
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
-    "request", "revision", "reviewer", "verdict", "digest",
+    "request", "revision", "reviewer", "verdict", "preferences", "digest",
   ])
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
@@ -364,6 +436,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     revision: o.string("revision"),
     reviewer: o.string("reviewer"),
     verdict,
+    preferences: FixedArray::from_array(
+      o
+      .items("preferences")
+      .mapi((i, p) => preference(p, "the review record's preferences[\{i}]")),
+    ),
     digest: o.string("digest"),
   }
 }
@@ -377,7 +454,7 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "findings", "guidance", "digest",
+    "findings", "guidance", "rubric", "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -431,7 +508,8 @@ pub(all) enum Reviewer {
   Stale
   /// The record does not match its digest, or its verdict another request.
   Altered
-  /// The verdict leaves a capture of scope unexamined.
+  /// The verdict leaves a capture of scope unexamined, or a changed capture
+  /// uncompared with its approved one in an order.
   Incomplete
   /// A finding of the verdict cites no entry, an unknown one, or a capture
   /// outside scope.
@@ -465,7 +543,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
-      "The verdict leaves a capture of scope unexamined. Run `review run` again."
+      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again."
     Invalid =>
       "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
     Done => "The record answers this request, every capture of scope examined."
@@ -484,6 +562,8 @@ pub fn Reviewer::all() -> Array[Reviewer] {
 enum Warned {
   Ruled(Found)
   Judged(Judged)
+  /// The approved capture preferred in both orders.
+  Compared(Compared)
 }
 
 ///|
@@ -491,6 +571,7 @@ impl ToJson for Warned with fn to_json(self) {
   match self {
     Ruled(found) => ToJson::to_json(found)
     Judged(judged) => ToJson::to_json(judged)
+    Compared(compared) => ToJson::to_json(compared)
   }
 }
 
@@ -505,6 +586,8 @@ pub struct Outcome {
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
   review : FixedArray[Judged]
+  /// Each changed capture against its approved one; a tie is the owner's.
+  compared : FixedArray[Compared]
   unused : FixedArray[String]
 }
 
@@ -577,6 +660,8 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "warnings": Json::array(warnings),
     "corrected": ToJson::to_json(self.corrected),
     "review": ToJson::to_json(self.review),
+    "compared": ToJson::to_json(self.compared),
+    "recurring_critiques": ToJson::to_json(self.request.recurring),
     "unused_explanations": ToJson::to_json(self.unused),
     "blocking": ToJson::to_json(self.blocking()),
   }
@@ -619,6 +704,16 @@ fn judge(
     return (
       Incomplete,
       "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
+    )
+  }
+  let uncompared = request
+    .comparisons()
+    .filter(c => !record.preferences.iter().any(p => p.comparison == c.digest))
+    .map(c => "`\{c.capture}` (\{c.order.code()})")
+  if !uncompared.is_empty() {
+    return (
+      Incomplete,
+      "the reviewer did not compare \{uncompared.join(", ")} with the approved capture: run `review run` again",
     )
   }
   for f in record.verdict.findings {
@@ -680,12 +775,20 @@ pub fn check(
     }
   }
   let review = []
+  let settled = []
   if reviewer == Done {
-    for j in record.unwrap().verdict.findings {
+    let record = record.unwrap()
+    for j in record.verdict.findings {
       match j.severity {
         Warning => warnings.push((Judged(j), explain(j.key())))
         _ => review.push(j)
       }
+    }
+    for c in compared(request.comparisons(), record.preferences) {
+      if c.taste == Worse {
+        warnings.push((Compared(c), explain(c.key())))
+      }
+      settled.push(c)
     }
   }
   let now = request.findings.iter().map(f => f.finding.key()).collect()
@@ -703,6 +806,7 @@ pub fn check(
     warnings: FixedArray::from_array(warnings),
     corrected: FixedArray::from_array(corrected),
     review: FixedArray::from_array(review),
+    compared: FixedArray::from_array(settled),
     unused: FixedArray::from_array(unused),
   }
 }

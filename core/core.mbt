@@ -159,13 +159,15 @@ pub(all) enum TokensVerb {
 
 ///|
 /// The files a review reads: the evidence of this revision, the evidence
-/// last reviewed, the design system, and the revision the change is at.
+/// last reviewed, the design system, the revision the change is at, and
+/// the owner's critiques.
 #derive(Eq, Debug)
 pub(all) struct Change {
   evidence : String
   base : String?
   system : String
   revision : String
+  critiques : String?
 }
 
 ///|

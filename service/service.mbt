@@ -219,7 +219,15 @@ async fn review_request(
       )
     None => None
   }
-  (@review.request(evidence, base, system, @design.catalog()), system, base)
+  let critiques = match change.critiques {
+    Some(path) => read(path, "the critiques", @review.critiques)
+    None => []
+  }
+  (
+    @review.request(evidence, base, system, @design.catalog(), critiques~),
+    system,
+    base,
+  )
 }
 
 ///|
@@ -235,23 +243,14 @@ fn unavailable(why : String) -> Stop {
 }
 
 ///|
-/// Starts the reviewer on the request at `path`, given nothing but the
-/// request on stdin, and answers the record of its verdict.
-async fn run_reviewer(path : String) -> @review.Record {
-  let request_text = text(path)
-  let (digest, revision) = @review.Request::read(
-    @input.parse(request_text, "the review request"),
-  ) catch {
-    e => raise Stop(@core.Answer::input(e))
-  }
-  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
-    reviewer != "" else {
-    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
-  }
+/// Starts `reviewer`, fresh, with `text` alone on stdin, and answers what it
+/// printed: refused as unavailable when it fails, overruns or prints no
+/// UTF-8.
+async fn ask(reviewer : String, text : String) -> String {
   let dir = @fs.tmpdir(prefix="tide-xcode-review")
   let input = "\{dir}/request.json"
   defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
-  @fs.write_text(input, request_text)
+  @fs.write_text(input, text)
   let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
     @process.run(
       reviewer,
@@ -275,9 +274,29 @@ async fn run_reviewer(path : String) -> @review.Record {
       "the reviewer `\{reviewer}` exited \{ran.exit_code}: \{err.trim()}",
     )
   }
-  let out = ran.stdout_text() catch {
+  ran.stdout_text() catch {
     _ => raise unavailable("the reviewer `\{reviewer}` answered no UTF-8")
   }
+}
+
+///|
+/// Starts the reviewer on the request at `path`, given nothing but the
+/// request on stdin, then once more, fresh, on each comparison of a changed
+/// capture with its approved one, in each order; answers the record of its
+/// verdict and preferences.
+async fn run_reviewer(path : String) -> @review.Record {
+  let request_text = text(path)
+  let request = @input.parse(request_text, "the review request") catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  let (digest, revision) = @review.Request::read(request) catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
+    reviewer != "" else {
+    raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
+  }
+  let out = ask(reviewer, request_text)
   let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
     e =>
       raise unavailable(
@@ -289,5 +308,17 @@ async fn run_reviewer(path : String) -> @review.Record {
       "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
     )
   }
-  @review.Record::new(digest, revision, reviewer, verdict)
+  let preferences = []
+  for asked in @review.comparisons(request) {
+    let out = ask(reviewer, ToJson::to_json(asked).stringify())
+    preferences.push(
+      @review.Preference::read(@input.parse(out, "the preference"), asked) catch {
+        e =>
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered no preference on comparison \{asked.digest()}: \{e.message()}",
+          )
+      },
+    )
+  }
+  @review.Record::new(digest, revision, reviewer, verdict, preferences~)
 }

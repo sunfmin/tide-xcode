@@ -13,6 +13,16 @@ import {
 // Values
 pub fn check(Request, Record?, Array[Explanation], Array[@design.Finding], Array[@design.Entry]) -> Outcome
 
+pub let comparison_instructions : String
+
+pub let comparison_kind : String
+
+pub fn comparisons(@json.Json) -> Array[Comparison]
+
+pub fn critiques(@json.Json) -> Array[Critique] raise @input.InputError
+
+pub let critiques_kind : String
+
 pub fn digest(String) -> String
 
 pub let evidence_kind : String
@@ -23,15 +33,21 @@ pub let explanations_kind : String
 
 pub let instructions : String
 
+pub let preference_kind : String
+
 pub let record_kind : String
 
-pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry]) -> Request
+pub fn recurring(Array[Critique]) -> Array[Recurring]
+
+pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique]) -> Request
 
 pub let request_kind : String
 
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
+
+pub fn settle(Side, Side) -> Taste
 
 pub let verdict_kind : String
 
@@ -50,6 +66,34 @@ pub struct Capture {
 }
 pub fn Capture::id(Self) -> String
 pub impl @json.ToJson for Capture
+
+#derive(Eq, @debug.Debug)
+pub struct Compared {
+  capture : String
+  taste : Taste
+  reasons : FixedArray[String]
+}
+pub fn Compared::key(Self) -> String
+pub impl @json.ToJson for Compared
+
+#derive(Eq, @debug.Debug)
+pub struct Comparison {
+  capture : String
+  order : Order
+  digest : String
+  body : Map[String, @json.Json]
+}
+pub fn Comparison::digest(Self) -> String
+pub impl @json.ToJson for Comparison
+
+#derive(Eq, @debug.Debug)
+pub struct Critique {
+  capture : Capture
+  verdict : String
+  reason : String
+  by : String
+}
+pub impl @json.ToJson for Critique
 
 #derive(Eq, @debug.Debug)
 pub struct Element {
@@ -116,6 +160,12 @@ pub fn Judged::key(Self) -> String
 pub impl @json.ToJson for Judged
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Order {
+  NewFirst
+  ApprovedFirst
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Outcome {
   request : Request
   reviewer : Reviewer
@@ -124,6 +174,7 @@ pub struct Outcome {
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
   review : FixedArray[Judged]
+  compared : FixedArray[Compared]
   unused : FixedArray[String]
 }
 pub fn Outcome::blocking(Self) -> Array[String]
@@ -131,16 +182,35 @@ pub fn Outcome::pass(Self) -> Bool
 pub impl @json.ToJson for Outcome
 
 #derive(Eq, @debug.Debug)
+pub struct Preference {
+  comparison : String
+  capture : String
+  order : Order
+  preferred : Side
+  reason : String
+}
+pub fn Preference::read(@json.Json, Comparison) -> Self raise @input.InputError
+pub impl @json.ToJson for Preference
+
+#derive(Eq, @debug.Debug)
 pub struct Record {
   request : String
   revision : String
   reviewer : String
   verdict : Verdict
+  preferences : FixedArray[Preference]
   digest : String
 }
-pub fn Record::new(String, String, String, Verdict) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
+
+#derive(Eq, @debug.Debug)
+pub struct Recurring {
+  reason : String
+  captures : FixedArray[String]
+}
+pub impl @json.ToJson for Recurring
 
 #derive(Eq, @debug.Debug)
 pub struct Request {
@@ -151,10 +221,15 @@ pub struct Request {
   historical : FixedArray[(String, String)]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
+  approved : FixedArray[Capture]
+  critiques : @json.Json
+  recurring : FixedArray[Recurring]
 }
+pub fn Request::comparisons(Self) -> Array[Comparison]
 pub fn Request::digest(Self) -> String
 pub fn Request::findings(Self) -> Array[Found]
 pub fn Request::read(@json.Json) -> (String, String) raise @input.InputError
+pub fn Request::recurring(Self) -> Array[Recurring]
 pub fn Request::revision(Self) -> String
 pub fn Request::scope(Self) -> Scope
 pub impl @json.ToJson for Request
@@ -206,6 +281,19 @@ pub struct Scope {
   removed : FixedArray[String]
 }
 pub fn Scope::ids(Self) -> Array[String]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Side {
+  First
+  Second
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Taste {
+  Better
+  Worse
+  Tie
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Variant {

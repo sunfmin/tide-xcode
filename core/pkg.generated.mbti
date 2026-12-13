@@ -89,6 +89,7 @@ pub(all) struct Change {
   base : String?
   system : String
   revision : String
+  critiques : String?
 }
 
 #derive(Eq, @debug.Debug)
