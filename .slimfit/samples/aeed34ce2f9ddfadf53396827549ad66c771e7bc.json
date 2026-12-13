@@ -1,0 +1,31 @@
+{
+  "tip": "aeed34ce2f9ddfadf53396827549ad66c771e7bc",
+  "from": "4a48518dd491c6fbe9eeb13c147ae75300e8c283",
+  "pool": 419,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/release.mbt:122:8: replace mine.is_empty() with true in screenshots [m-4dafb80351304444]",
+        "outcome": "killed"
+      },
+      {
+        "name": "core/json.mbt:397:39: replace == with != in to_json [m-be7d720d63deb2a5]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/release.mbt:115:33: replace true with false in screenshots [m-fce9aee1be68a727]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/release.mbt:254:24: replace x is String(x) with false in strings [m-430ce5d1f1ad84f4]",
+        "outcome": "unviable"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Purchase/Purchase.swift:93:29: replace < with > in LivePurchaseClient.products",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

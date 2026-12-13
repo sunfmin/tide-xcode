@@ -485,6 +485,7 @@ async test "no request can reach App Store Connect: no package imports a network
     path.contains("_build") ||
     path.contains(".build") ||
     path.contains(".git") ||
+    path.contains(".slimfit") ||
     path.contains("node_modules")
   }
   // The WebDriver endpoint (ADR 0011) listens on 127.0.0.1 and is the one
@@ -687,6 +688,46 @@ async test "release screenshots draws each named scenario in each locale on the 
       ("store.screenshots.main.zh-Hans.mac.complete-item", "blocking"),
     ],
   )
+}
+
+///|
+async test "release screenshots names a scenario whose expectations fail once, however many editions draw it" {
+  let exe = binary()
+  let dir = "\{scratch()}/Todo"
+  let (code, _) = tide(exe, [
+    "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--platforms",
+    "macos",
+  ])
+  assert_eq(code, 0)
+  redeclare(dir, "editions", ["main", "cn"])
+  let (code, _) = tide(exe, ["upgrade", dir])
+  assert_eq(code, 0)
+  fill_in(dir)
+  // The cn edition's listing, its main's, both naming `complete-item`.
+  name_screenshots(dir, ["complete-item"])
+  let path = "\{dir}/store/listing.json"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("editions") is Some(Object(editions)) &&
+    editions.get("main") is Some(main) else {
+    fail("no listing")
+  }
+  editions["cn"] = main
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  let scenarios = "\{dir}/Sources/TodoApp/Scenarios.swift"
+  let text = @fs.read_text(scenarios)
+  let broken = text.replace(
+    old="expect: [.screen(\"list\"), .shows(\"item-third\")]",
+    new="expect: [.screen(\"list\"), .shows(\"no-such-item\")]",
+  )
+  assert_true(broken != text)
+  @fs.write_text(scenarios, broken, create_mode=CreateOrTruncate)
+  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  assert_eq((code, field(out, "status")), (0, "drawn"), msg=out.stringify())
+  assert_eq(field(out, "failing"), ["complete-item"], msg=out.stringify())
 }
 
 ///|
