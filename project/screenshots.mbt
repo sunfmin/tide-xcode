@@ -160,14 +160,15 @@ pub fn png_size(bytes : Bytes) -> (Int32, Int32, Bool)? {
 
 ///|
 /// Every gap between `shots` and what App Store Connect takes, `drawn`
-/// answering each shot's path with its file's size and alpha, `None` when
-/// there is no PNG there. A shot no host here draws blocks, whatever file
-/// is at its path: an older AppKit drawing of an iPhone is no screenshot of
-/// one. `None` for `drawn` when no screenshots were ever taken: one pending
-/// gap, to take them.
+/// answering each shot's path with its file's size and alpha and the host
+/// the record says drew it, `None` when there is no PNG there. A shot no
+/// host here draws blocks, whatever file is at its path, and so does one
+/// its platform's own host did not draw (ADR 0016): an older AppKit drawing
+/// of an iPhone is no screenshot of one. `None` for `drawn` when no
+/// screenshots were ever taken: one pending gap, to take them.
 pub fn screenshot_gaps(
   shots : Array[Shot],
-  drawn : ((String) -> (Int32, Int32, Bool)?)?,
+  drawn : ((String) -> (Int32, Int32, Bool, String?)?)?,
 ) -> Array[Gap] {
   let undrawn = []
   let drawable = []
@@ -213,12 +214,15 @@ pub fn screenshot_gaps(
     }
     match drawn(shot.path) {
       None => again("is missing")
-      Some((w, h, alpha)) => {
+      Some((w, h, alpha, host)) => {
         let sizes = shot.display.accepted
           .iter()
           .map(s => "\{s.0}x\{s.1}")
           .collect()
-        if !shot.display.accepted.contains((w, h)) {
+        let historical = shot.display.platform.provenance(host)
+        if historical != "" {
+          again("is \{historical}")
+        } else if !shot.display.accepted.contains((w, h)) {
           again("is \{w}x\{h}: App Store Connect takes \{sizes.join(", ")}")
         } else if alpha {
           again("has an alpha channel, which App Store Connect refuses")

@@ -154,7 +154,7 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(host.handle(HostCommand(.variant, session: "a", variant: "ipad-light")).error!.hasPrefix("variant ipad-light is an iPad screen"))
         XCTAssertEqual(ok(HostCommand(.inspect, session: "a")).session!.variant, "mac-light")
         let wrong = Variant("iphone", platform: "iPhone", width: 1024, height: 720)
-        XCTAssertThrowsError(try host.capture("detail", in: wrong, to: out.appendingPathComponent("x.png"))) { error in
+        XCTAssertThrowsError(try Captures.capture(host, "detail", store: wrong, to: out.appendingPathComponent("x.png").path)) { error in
             XCTAssertTrue("\(error)".hasPrefix("variant iphone is an iPhone screen"), "\(error)")
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("x.png").path))

@@ -81,9 +81,10 @@ pub impl ToJson for Request with fn to_json(self) {
         "dry_run": Json::boolean(dry_run),
         "replay": Json::boolean(replay),
       }
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
       {
         "command": "webdriver",
+        "platform": code(platform),
         "port": ToJson::to_json(port),
         "tide_host": ToJson::to_json(tide_host),
         "package": optional_json(package_dir),
@@ -274,6 +275,9 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         package_dir=optional_from(object.get("package"), path),
         product=optional_from(object.get("product"), path),
         idle=idle.to_int(),
+        platform=coded(@design.Platform::all(), object.get("platform"), path).unwrap_or(
+          MacOS,
+        ),
       )
     }
     ("add", _) => {

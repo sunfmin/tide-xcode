@@ -13,16 +13,17 @@ let usage = """
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
-      captures  writes every scenario's finished frame in every Mac variant
-                to --out (default ./captures), with manifest.json binding
-                each to its evidence and naming in `uncovered` each variant
-                only an iOS host draws, none drawn here
+      captures  writes every scenario's finished frame in every variant the
+                host draws to --out (default ./captures), with manifest.json
+                binding each to its evidence and its host and naming in
+                `uncovered` each variant only the other host draws, none
+                drawn here
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
                 prototype does not declare is named in `unknown`, and
-                nothing is drawn; a shot of an iPhone or iPad variant is
-                named in `uncovered` with why, and not drawn
+                nothing is drawn; a shot of a variant only the other host
+                draws is named in `uncovered` with why, and not drawn
       replay    replays every scenario and prints what each means: its
                 expectations and failures, the screens and run it reaches,
                 the elements shown; to the file --out when given
@@ -30,15 +31,17 @@ let usage = """
                 visible frame on a copy of the package, and prints the
                 report with its verdict; to the file --out when given
 
-    This host renders macOS alone (ADR 0002): an iPhone or iPad variant is
-    refused wherever it is asked for, with the remedy.
+    A variant's platform alone picks its host (ADR 0016): this one renders
+    macOS alone, and refuses an iPhone or iPad variant with the remedy.
 
     The package defaults to the reference prototype, Examples/Tasks, and
     its product to TasksScenes. --define builds the library with that
     compilation condition, --scratch-path into that directory.
 
-    --platform iOS serves and measures on the iOS host: the library and the
-    iOS host's app built for iOS, signed for development with the
+    --platform iOS serves, captures, takes screenshots, replays and measures
+    on the iOS host, which draws iPhone and iPad variants alone: the
+    library and the iOS host's app built for iOS, signed for development
+    with the
     credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
     (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
     on this Mac with Apple silicon. Without them it stops with the fix; the
@@ -112,16 +115,25 @@ func main() {
     func loaded() throws -> SceneHost {
         try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
     }
+    /// The host of `--platform`, built and running; `ended` ends what it
+    /// started. The macOS host never stands in for the iOS host.
+    var ended: () -> Void = {}
+    defer { ended() }
+    func hosting() throws -> any Hosting {
+        switch options.platform {
+        case .macOS: return try loaded()
+        case .iOS:
+            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"))
+            ended = { host.close() }
+            return host
+        }
+    }
     do {
         switch options.command {
         case "serve":
-            let host: any Hosting
-            switch options.platform {
-            case .macOS: host = try loaded()
-            case .iOS:
-                // The app ends with its input, which ends with this process.
-                host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch)
-            }
+            // The iOS host's app ends with its input, which ends with this
+            // process.
+            let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
             CommandLoop.emit(HostReply(catalog: host.catalog))
             CommandLoop.start { host.handle($0) }
@@ -130,13 +142,13 @@ func main() {
             emit(try loaded().module.catalog)
         case "captures":
             let out = options.out ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("captures")
-            emit(try Captures.write(try loaded(), to: out))
+            emit(try Captures.write(try hosting(), to: out))
         case "screenshots":
             guard let plan = options.plan else { fail("screenshots takes --plan <file>") }
             let shots = try JSONDecoder().decode(Screenshots.Plan.self, from: Data(contentsOf: plan))
-            emit(try Screenshots.take(try loaded(), shots), to: options.out)
+            emit(try Screenshots.take(try hosting(), shots), to: options.out)
         case "replay":
-            emit(try Replay.run(try loaded()), to: options.out)
+            emit(try Replay.run(try hosting()), to: options.out)
         case "measure":
             emit(try Measure(package: options.package, product: options.product, samples: options.samples, platform: options.platform).run(), to: options.out)
         default:

@@ -31,10 +31,10 @@
 - The **listing** is a project's store text, per edition and locale, as App Store Connect shows it.
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
-- A **screenshot** is a scenario the host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
-- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives the host over stdio.
+- A **screenshot** is a scenario its display's own host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
+- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio.
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
-- A **replay** runs every scenario of a project through its host and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
+- A **replay** runs every scenario of a project through each host its platforms need and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.

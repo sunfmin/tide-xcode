@@ -146,10 +146,10 @@ pub impl @help.Table for Platform with fn help(self) {
 }
 
 ///|
-/// The platforms whose hosts this tide-xcode drives: the macOS host alone.
-/// iOS and iPadOS wait for an iOS host, and nothing stands in for it
-/// (ADR 0016).
-pub let hosts : Array[Platform] = [MacOS]
+/// The platforms whose hosts this tide-xcode drives: the macOS host and
+/// the iOS host (ADR 0017). Taking one out stops its platforms with the
+/// remedy, and nothing stands in for it (ADR 0016).
+pub let hosts : Array[Platform] = [MacOS, IOS]
 
 ///|
 /// The platform whose host renders `self`'s screens (ADR 0016), as
@@ -219,7 +219,7 @@ pub fn Platform::unavailable(self : Platform) -> String {
   if hosts.contains(host) {
     return ""
   }
-  "\{self.name()} screens are rendered only by \{a(host.name())} host, and this tide-xcode has none yet: the macOS host renders macOS alone, so \{self.device()} coverage stays missing until an \{host.name()} host runs them. Nothing falls back to drawing them on the Mac"
+  "\{self.name()} screens are rendered only by \{a(host.name())} host, and this tide-xcode drives none: \{self.device()} coverage stays missing until \{a(host.name())} host runs them. No other host stands in for it"
 }
 
 ///|

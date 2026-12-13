@@ -3,13 +3,17 @@ import AppKit
 import Foundation
 import TideScene
 
-/// What `tide-host serve` and `measure` run on, for a target's platform:
-/// the macOS host (`SceneHost`) for macOS, the iOS host (`IOSHost`) for
-/// iPhone and iPad. Neither stands in for the other.
+/// What `tide-host serve`, `captures`, `replay` and `measure` run on, for
+/// a target's platform: the macOS host (`SceneHost`) for macOS, the iOS
+/// host (`IOSHost`) for iPhone and iPad. Neither stands in for the other.
 @MainActor
 public protocol Hosting: AnyObject {
+    /// The platform whose variants this host draws, and only those.
+    var platform: HostPlatform { get }
     /// The loaded prototype's catalog.
     var catalog: Catalog { get }
+    /// The digest of the sources the loaded prototype was built from.
+    var revision: String { get }
     /// Answers `command`; a refusal is a reply with `error`, never a throw.
     func handle(_ command: HostCommand) -> HostReply
     /// Reloads whenever a source of the prototype is saved, telling
@@ -18,6 +22,7 @@ public protocol Hosting: AnyObject {
 }
 
 extension SceneHost: Hosting {
+    public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
 }
 
@@ -31,6 +36,7 @@ extension SceneHost: Hosting {
 /// start with the reason (docs/adr/0007-native-host.md).
 @MainActor
 public final class IOSHost: Hosting {
+    public let platform = HostPlatform.iOS
     /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
     /// so each host running at once takes one no other app of them holds.
     public static let bundleIDs = ["dev.tidexcode.host"] + (2...8).map { "dev.tidexcode.host.\($0)" }

@@ -344,7 +344,7 @@ pub fn read_listing(
 /// stays pending whatever the project declares.
 let device_pending : Array[(String, String)] = [
   (
-    "device.launch", "the app's launch, safe areas, status bar and keyboard on an iPhone and an iPad: no host here renders iOS, and the macOS host never draws its screens",
+    "device.launch", "the app's launch, safe areas, status bar and keyboard on an iPhone and an iPad: the iOS host runs iOS on this Mac with Apple silicon, which is no device, and the macOS host never draws its screens",
   ),
   (
     "device.performance", "the ADR 0002 budget on a device: `tide-xcode measure` times it on this Mac only",

@@ -10,6 +10,9 @@ pub(all) struct WebdriverOptions {
   /// Seconds a session lives without a command; 0 keeps it until deleted.
   idle : Int32
   provider : String
+  /// The platform whose host serves every session: the iOS host for iOS
+  /// and iPadOS, the macOS host for macOS (ADR 0016).
+  platform : @design.Platform
 }
 
 ///|
@@ -75,6 +78,7 @@ pub async fn webdriver(
       options.tide_host,
       options.package_dir,
       options.product,
+      options.platform,
       line => provider.unasked(line),
     ) catch {
       e => {
@@ -82,7 +86,7 @@ pub async fn webdriver(
           @core.Answer::refuse(
             NoHost,
             "\{options.tide_host} serve did not start: \{host_failure(e)}",
-            "build it with `swift build --package-path runtime` and pass its path as `--tide-host`; check `--package` and `--product`",
+            "build it with `swift build --package-path runtime` and pass its path as `--tide-host`; check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`)",
           ),
         )
         return
@@ -113,6 +117,7 @@ pub async fn webdriver(
       "serving": Json::string(provider.url),
       "provider": Json::string(options.provider),
       "profile": Json::string(@protocol.profile_version),
+      "host": Json::string(options.platform.host().name()),
       "prototypes": Json::array(
         host.catalogs.map(c => Json::string(c.prototype)),
       ),

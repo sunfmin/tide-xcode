@@ -4,6 +4,7 @@
 // holds it to that.
 import {
   "tide-xcode/core",
+  "tide-xcode/design",
   "tide-xcode/protocol",
   "tide-xcode/webdriver",
   "moonbitlang/core/json",

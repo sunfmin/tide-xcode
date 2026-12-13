@@ -199,7 +199,7 @@ pub(all) enum Request {
   Measure(dir~ : String, samples~ : Int32)
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
-  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32)
+  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform)
   Add(dir~ : String, capability~ : @project.Module)
 }
 pub impl @json.FromJson for Request

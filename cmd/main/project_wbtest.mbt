@@ -409,17 +409,12 @@ async test "readiness answers each target's signing and every gap: blocked until
   let (code, out) = tide(exe, ["release", "readiness", dir])
   assert_eq(blocking(out), [])
   assert_true(out.stringify().contains("\"device.launch\""))
-  assert_true(out.stringify().contains("\"store.screenshots\""))
-  // What still blocks is each iPhone and iPad screenshot, until an iOS host
-  // draws it (ADR 0016).
-  assert_eq((code, field(out, "status")), (20, "blocked"), msg=out.stringify())
-  guard field(out, "gaps") is Array(gaps) else { fail("no gaps") }
-  let undrawn = gaps.filter(g => {
-    field(g, "weight") == "blocking" &&
-    field(g, "key") is String(k) &&
-    (k.contains(".iphone-6.3.") || k.contains(".ipad-13."))
-  })
-  assert_eq(undrawn.length(), 2 * 2 * 3)
+  // Every display has its host now (ADR 0016): none taken yet is one
+  // pending gap, iPhone and iPad among them.
+  assert_eq(gaps_of(out, "store.screenshots"), [
+    ("store.screenshots", "pending"),
+  ])
+  assert_eq((code, field(out, "status")), (0, "ready"), msg=out.stringify())
 }
 
 ///|
@@ -590,42 +585,62 @@ fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
 }
 
 ///|
-async test "release screenshots draws each named scenario in each locale on the Mac display at App Store Connect's sizes and leaves iPhone and iPad to an iOS host; an undeclared scenario is refused" {
+async test "release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused" {
   let exe = binary()
   let dir = "\{scratch()}/Todo"
   let (code, _) = tide(exe, [
     "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--locales",
-    "en,zh-Hans", "--platforms", "ios,ipados,macos",
+    "en,zh-Hans", "--platforms", "macos,ios,ipados",
   ])
   assert_eq(code, 0)
   fill_in(dir)
   let (code, _) = tide(exe, ["upgrade", dir])
   assert_eq(code, 0)
-  // No host here draws the iPhone and iPad displays: each blocks, before
-  // any screenshot is taken and after.
   let undrawn = (out : Json) => {
     gaps_of(out, "store.screenshots.").filter(g => !g.0.contains(".mac."))
   }
-  let (_, out) = tide(exe, ["release", "readiness", dir])
-  assert_eq(
-    gaps_of(out, "store.screenshots").filter(g => g.0 == "store.screenshots"),
-    [("store.screenshots", "pending")],
-  )
-  assert_eq(undrawn(out).length(), 1 * 2 * 3 * 2)
-  assert_true(undrawn(out).all(g => g.1 == "blocking"))
-  // A scenario the project does not declare: refused, naming it; nothing
-  // is drawn.
+  // Without the iOS host's signing credentials, whatever this machine has.
+  let unsigned = Map::from_array([
+    ("APPLE_DEV_P12_B64", ""),
+    ("APPLE_DEV_P12_PASSWORD", ""),
+    ("APPLE_DEV_TEAM", ""),
+  ])
+  // A scenario the project does not declare: refused by the first host,
+  // the macOS host, naming it; nothing is drawn.
   name_screenshots(dir, ["complete-item", "no-such-scenario"])
-  let (code, out) = tide(exe, ["release", "screenshots", dir])
+  let (code, out) = tide(exe, ["release", "screenshots", dir], env=unsigned)
   assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
   guard field(out, "error") is String(error) else { fail("no error") }
   assert_true(error.contains("`no-such-scenario`"), msg=error)
   assert_true(error.contains("complete-item"), msg=error)
   assert_false(@fs.exists("\{dir}/store/screenshots"))
+  // The iPhone and iPad displays are the iOS host's: without its
+  // credentials it stops with the fix, and nothing replaces the
+  // screenshots, the Mac's drawn by then among them.
   name_screenshots(dir, ["complete-item", "detail"])
-  let (code, out) = tide(exe, ["release", "screenshots", dir])
-  assert_eq(field(out, "status"), "blocked", msg=out.stringify())
-  assert_eq(code, 20, msg=out.stringify())
+  let (code, out) = tide(exe, ["release", "screenshots", dir], env=unsigned)
+  assert_eq((code, code_of(out)), (17, "build_failed"), msg=out.stringify())
+  assert_true(
+    out.stringify().contains("the iOS host drew nothing"),
+    msg=out.stringify(),
+  )
+  assert_false(@fs.exists("\{dir}/store/screenshots"))
+  // The Mac display alone, the project targeting macOS alone.
+  let manifest = "\{dir}/tide-xcode.json"
+  let targets = @fs.read_text(manifest)
+  guard @json.parse(targets) is Object(o) else { fail("no manifest") }
+  o["platforms"] = ["macOS"]
+  @fs.write_text(
+    manifest,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+  assert_eq(tide(exe, ["upgrade", dir]).0, 0)
+  let (code, out) = tide(exe, ["release", "screenshots", dir], env=unsigned)
+  @fs.write_text(manifest, targets, create_mode=CreateOrTruncate)
+  assert_eq(tide(exe, ["upgrade", dir]).0, 0)
+  assert_eq(field(out, "status"), "drawn", msg=out.stringify())
+  assert_eq(code, 0, msg=out.stringify())
   guard field(out, "screenshots") is Array(shots) else { fail("no shots") }
   // 2 scenarios, 2 locales, the Mac display alone.
   assert_eq(shots.length(), 4)
@@ -653,8 +668,10 @@ async test "release screenshots draws each named scenario in each locale on the 
     gaps_of(out, "store.screenshots").filter(g => g.0.contains(".mac.")),
     [],
   )
-  // An AppKit image of App Store Connect's iPhone size at an iPhone path
-  // fills nothing: the gap stays.
+  assert_true(undrawn(out).all(g => g.1 == "blocking"))
+  assert_eq(undrawn(out).length(), 2 * 2 * 2)
+  // An AppKit image of App Store Connect's iPhone size at an iPhone path,
+  // which the record names no host of, fills nothing: the gap stays.
   @fs.mkdir(
     "\{dir}/store/screenshots/main/en/iphone-6.3",
     recursive=true,

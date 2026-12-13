@@ -19,20 +19,41 @@ public enum Captures {
         public var failing: [String: [String]]
     }
 
+    /// Draws them through `host`'s own commands, the ones every host
+    /// answers alike: each in a session of its own, opened finished,
+    /// captured and closed.
     @MainActor
-    public static func write(_ host: SceneHost, to out: URL) throws -> Manifest {
-        let catalog = host.module.catalog
+    public static func write(_ host: any Hosting, to out: URL) throws -> Manifest {
+        let catalog = host.catalog
+        let listed = host.handle(HostCommand(.catalog))
         var captures: [Capture] = []
         for scenario in catalog.scenarios {
-            for variant in catalog.variants where variant.refusal(on: Session.host) == nil {
-                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png")
-                captures.append(try host.capture(scenario.id, in: variant, to: path))
+            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
+                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
             }
         }
-        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: Session.host.rawValue, captures: captures,
-                                uncovered: SceneHost.uncovered(catalog.variants), failing: failing(catalog))
+        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
+                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
         try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
+    }
+
+    /// `scenario`'s finished frame, in `variant` or as the store screenshot
+    /// `store`, written to `path` at `scale`: in a session of its own,
+    /// opened, captured and closed through `host`'s commands.
+    @MainActor
+    static func capture(_ host: any Hosting, _ scenario: String, variant: String? = nil, store: Variant? = nil, scale: Int? = nil, to path: String) throws -> Capture {
+        let session = "capture-\(scenario)-\(store?.id ?? variant ?? "")"
+        var open = HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant)
+        open.store = store
+        var shot = HostCommand(.capture, session: session, path: path)
+        shot.scale = scale
+        let opened = host.handle(open)
+        let taken = opened.error == nil ? host.handle(shot) : opened
+        _ = host.handle(HostCommand(.close, session: session))
+        guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
+        return capture
     }
 
     static func failing(_ catalog: Catalog) -> [String: [String]] {
@@ -91,9 +112,11 @@ public enum Screenshots {
         public var reason: String
     }
 
+    /// Draws them through `host`'s own commands, each in a store
+    /// screenshot's session of its own, closed after.
     @MainActor
-    public static func take(_ host: SceneHost, _ plan: Plan) throws -> Taken {
-        let catalog = host.module.catalog
+    public static func take(_ host: any Hosting, _ plan: Plan) throws -> Taken {
+        let catalog = host.catalog
         let declared = catalog.scenarios.map(\.id)
         var unknown: [String] = []
         for shot in plan.shots where !declared.contains(shot.scenario) && !unknown.contains(shot.scenario) {
@@ -103,11 +126,11 @@ public enum Screenshots {
         var uncovered: [Refused] = []
         if unknown.isEmpty {
             for shot in plan.shots {
-                if let why = shot.variant.refusal(on: Session.host) {
+                if let why = shot.variant.refusal(on: host.platform) {
                     uncovered.append(Refused(path: shot.path, reason: why))
                     continue
                 }
-                captures.append(try host.capture(shot.scenario, in: shot.variant, scale: shot.scale, store: true, to: URL(fileURLWithPath: shot.path)))
+                captures.append(try Captures.capture(host, shot.scenario, store: shot.variant, scale: shot.scale, to: shot.path))
             }
         }
         return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,

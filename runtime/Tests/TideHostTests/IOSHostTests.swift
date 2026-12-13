@@ -171,6 +171,46 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(iphone.revision, try SceneHost.digest(IOSHostTests.tasks!))
     }
 
+    /// `tide-host captures` and `replay` on the iOS host: every iPhone and
+    /// iPad variant drawn by iOS, named iOS, each Mac variant left
+    /// uncovered for the macOS host; the replay the macOS host's semantics.
+    func testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands() throws {
+        let manifest = try Captures.write(host, to: out)
+        XCTAssertEqual(manifest.host, "iOS")
+        XCTAssertEqual(manifest.revision, try SceneHost.digest(IOSHostTests.tasks!))
+        XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["iphone-light", "iphone-dark-xxl", "ipad-light"])
+        XCTAssertTrue(manifest.captures.allSatisfy { $0.host == "iOS" && $0.platform != "Mac" }, "\(manifest.captures.map { ($0.platform, $0.host) })")
+        XCTAssertTrue(manifest.captures.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["mac-light", "mac-dark"])
+        XCTAssertTrue(manifest.uncovered[0].reason.contains("run this one on the macOS host"), manifest.uncovered[0].reason)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("list-loaded/mac-light.png").path))
+
+        let replay = try Replay.run(host)
+        XCTAssertEqual(replay.scenarios.map(\.id), host.catalog.scenarios.map(\.id))
+        XCTAssertEqual(replay.revision, manifest.revision)
+        XCTAssertEqual(replay.host, "iOS")
+        XCTAssertEqual(replay.scenarios.first { $0.id == "add-task" }?.ends, "list")
+    }
+
+    /// A store screenshot of an iPhone display, drawn by iOS: the display's
+    /// points times its scale, opaque; a Mac display's is left to the
+    /// macOS host.
+    func testAStoreScreenshotOfAnIPhoneIsDrawnByIOSAtItsDisplaysPixelsOpaque() throws {
+        let iphone = Variant("iphone-6.9", platform: "iPhone", width: 440, height: 956, locale: "en")
+        let mac = Variant("mac", platform: "Mac", width: 1440, height: 900, locale: "en")
+        let (phone, desk) = (out.appendingPathComponent("phone.png").path, out.appendingPathComponent("mac.png").path)
+        let taken = try Screenshots.take(host, .init(shots: [
+            .init(path: phone, scenario: "list-loaded", variant: iphone, scale: 3),
+            .init(path: desk, scenario: "list-loaded", variant: mac, scale: 2),
+        ]))
+        XCTAssertEqual(taken.captures.map { [$0.width, $0.height, $0.scale] }, [[1320, 2868, 3]])
+        XCTAssertEqual(taken.captures.map(\.host), ["iOS"])
+        XCTAssertEqual(taken.uncovered.map(\.path), [desk], "the Mac shot is the macOS host's")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: desk))
+        // IHDR's colour type at 25: 2 is RGB, no alpha.
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: phone))[25], 2)
+    }
+
     func testAMacVariantIsRefusedNamingTheMacOSHost() {
         let refused = host.handle(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "mac-light"))
         XCTAssertEqual(refused.error, Variant.standard.first { $0.id == "mac-light" }?.refusal(on: .iOS))
