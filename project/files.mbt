@@ -8,11 +8,6 @@ pub let skeleton : Int32 = 4
 pub let design_system_path : String = "design/design-system.json"
 
 ///|
-/// The design plan's path in a project: written before its screens are
-/// built, the project's from the moment it is written (`help design`).
-pub let design_plan_path : String = "design/plan.md"
-
-///|
 /// Who a file belongs to once it is written.
 #derive(Eq, Debug)
 pub(all) enum Ownership {
@@ -346,7 +341,8 @@ pub fn files(
       found.push({ path: named, content, ownership: Owned, })
     } else if documents().contains(path) ||
       module_seeds.contains(path) ||
-      path == design_plan_path {
+      // The design plan: the project's from the moment it is written.
+      path == "design/plan.md" {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
       found.push({ path, content: seed_design_system(m), ownership: Seed, })

@@ -27,8 +27,6 @@ pub fn compare_replays(Array[Replayed], Array[Replayed]) -> Array[Changed]
 
 pub fn delivery_seeds(Manifest) -> Array[File]
 
-pub let design_plan_path : String
-
 pub let design_system_path : String
 
 pub fn digest(String) -> String

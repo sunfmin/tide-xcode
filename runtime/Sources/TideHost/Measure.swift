@@ -337,14 +337,11 @@ struct EditPlan {
     static func stateDeclaration(_ sources: [(URL, String)]) -> ((URL, String), String)? {
         let signature = #/static func screen\(of \w+: (\w+)\)/#
         guard let type = sources.lazy.compactMap({ try? signature.firstMatch(in: $0.1)?.1 }).first else { return nil }
+        // The line opening `struct <type>`, whatever comes before (`public`)
+        // and after (conformances, generics) it.
+        guard let line = try? Regex("(?m)^.*\\bstruct \(type)\\b.*\\{\n") else { return nil }
         for source in sources {
-            for line in source.1.split(separator: "\n", omittingEmptySubsequences: false) {
-                let words = line.split(whereSeparator: { " :{<".contains($0) })
-                if line.hasSuffix("{"), let at = words.firstIndex(of: "struct"), words.index(after: at) < words.endIndex,
-                   words[words.index(after: at)] == type {
-                    return (source, String(line) + "\n")
-                }
-            }
+            if let match = try? line.firstMatch(in: source.1) { return (source, String(source.1[match.range])) }
         }
         return nil
     }

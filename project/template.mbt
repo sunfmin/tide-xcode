@@ -21,40 +21,32 @@ let template_files : Array[(String, String)] = [
       #|            TideStarter.view(store.run.state) { store.send($0) }
       #|        }
       #|        #if os(macOS)
-      #|        .commands { ItemCommands(store: store) }
+      #|        // The menu bar: what the toolbar and the item offer, with their
+      #|        // shortcuts, disabled where they do not apply rather than hidden.
+      #|        .commands {
+      #|            CommandGroup(replacing: .newItem) {
+      #|                Button("Add Item") { store.send(.add) }
+      #|                    .keyboardShortcut("n")
+      #|            }
+      #|            CommandGroup(replacing: .saveItem) {
+      #|                Button("Save") { store.send(.rename) }
+      #|                    .keyboardShortcut("s")
+      #|                    .disabled(opened == nil)
+      #|            }
+      #|            CommandMenu("Item") {
+      #|                Button("Mark as Done or Not Done") { if let id = opened { store.send(.toggle(id: id)) } }
+      #|                    .keyboardShortcut("d", modifiers: [.command, .shift])
+      #|                    .disabled(opened == nil)
+      #|            }
+      #|        }
       #|        #endif
       #|    }
-      #|}
-      #|
-      #|#if os(macOS)
-      #|/// The menu bar's commands: each the toolbar and the item offer, with its
-      #|/// shortcut, disabled where it does not apply rather than hidden.
-      #|struct ItemCommands: Commands {
-      #|    let store: Store
       #|
       #|    private var opened: String? {
       #|        guard case .detail(let id)? = store.run.state.path.last else { return nil }
       #|        return id
       #|    }
-      #|
-      #|    var body: some Commands {
-      #|        CommandGroup(replacing: .newItem) {
-      #|            Button("Add Item") { store.send(.add) }
-      #|                .keyboardShortcut("n")
-      #|        }
-      #|        CommandGroup(replacing: .saveItem) {
-      #|            Button("Save") { store.send(.rename) }
-      #|                .keyboardShortcut("s")
-      #|                .disabled(opened == nil)
-      #|        }
-      #|        CommandMenu("Item") {
-      #|            Button("Mark as Done or Not Done") { if let id = opened { store.send(.toggle(id: id)) } }
-      #|                .keyboardShortcut("d", modifiers: [.command, .shift])
-      #|                .disabled(opened == nil)
-      #|        }
-      #|    }
       #|}
-      #|#endif
       #|
       #|/// Holds the app's run and moves its clock in real time: each action the
       #|/// reducer schedules is applied when it falls due.
@@ -4356,7 +4348,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|    @ViewBuilder private var content: some View {
       #|        if case .loaded(let items) = list {
-      #|            loaded(items)
+      #|            ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
       #|        } else {
       #|            #if os(macOS)
       #|            // The pane beside says why there are none.
@@ -4374,19 +4366,16 @@ let template_files : Array[(String, String)] = [
       #|        if items.isEmpty {
       #|            Color.clear
       #|        } else {
-      #|            ScrollViewReader { proxy in
-      #|                List(selection: Binding(get: { selected }, set: { id in
-      #|                    if let id { open(id) } else if selected != nil { send(.back) }
-      #|                })) {
-      #|                    ForEach(items) { item in
-      #|                        // Pressed as a button, as assistive clients and
-      #|                        // recorded flows press it; selected as a row.
-      #|                        Button { open(item.id) } label: { ItemRow(item: item) }
-      #|                            .buttonStyle(.plain)
-      #|                            .tag(item.id)
-      #|                    }
+      #|            List(selection: Binding(get: { selected }, set: { id in
+      #|                if let id { open(id) } else if selected != nil { send(.back) }
+      #|            })) {
+      #|                ForEach(items) { item in
+      #|                    // Pressed as a button, as assistive clients and
+      #|                    // recorded flows press it; selected as a row.
+      #|                    Button { open(item.id) } label: { ItemRow(item: item) }
+      #|                        .buttonStyle(.plain)
+      #|                        .tag(item.id)
       #|                }
-      #|                .scrolls(proxy)
       #|            }
       #|        }
       #|    }
@@ -4401,26 +4390,23 @@ let template_files : Array[(String, String)] = [
       #|    /// The list: the items, then the row that adds one, in one grouped
       #|    /// list on one background.
       #|    private func loaded(_ items: [Item]) -> some View {
-      #|        ScrollViewReader { proxy in
-      #|            List {
-      #|                if items.isEmpty {
-      #|                    Section { ListStatus(list: list, send: send) }
+      #|        List {
+      #|            if items.isEmpty {
+      #|                Section { ListStatus(list: list, send: send) }
+      #|            }
+      #|            Section {
+      #|                ForEach(items) { item in
+      #|                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+      #|                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
       #|                }
-      #|                Section {
-      #|                    ForEach(items) { item in
-      #|                        NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
-      #|                            .frame(minHeight: DesignTokens.Controls.minimumTarget)
-      #|                    }
-      #|                    ItemComposer(draft: draft, missing: missing, send: send)
-      #|                } footer: {
-      #|                    if missing == StarterID.draft {
-      #|                        Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
-      #|                    }
+      #|                ItemComposer(draft: draft, missing: missing, send: send)
+      #|            } footer: {
+      #|                if missing == StarterID.draft {
+      #|                    Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
       #|                }
       #|            }
-      #|            .listStyle(.insetGrouped)
-      #|            .scrolls(proxy)
       #|        }
+      #|        .listStyle(.insetGrouped)
       #|    }
       #|    #endif
       #|}
@@ -4504,24 +4490,29 @@ let template_files : Array[(String, String)] = [
       #|        HStack(spacing: DesignTokens.Spacing.s) {
       #|            #if os(macOS)
       #|            field.textFieldStyle(.roundedBorder).frame(width: 240)
-      #|            Button { send(.add) } label: {
-      #|                Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
-      #|            }
-      #|            .help(Text("Add the item", bundle: .module))
-      #|            .semantic(StarterID.add)
+      #|            add.help(Text("Add the item", bundle: .module))
       #|            #else
-      #|            Button { send(.add) } label: {
-      #|                Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
-      #|                    .labelStyle(.iconOnly)
-      #|                    .font(.title2)
-      #|                    .foregroundStyle(DesignTokens.Colors.accent)
-      #|            }
-      #|            .buttonStyle(.borderless)
-      #|            .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
-      #|            .semantic(StarterID.add)
+      #|            add.buttonStyle(.borderless)
+      #|                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
       #|            field
       #|            #endif
       #|        }
+      #|    }
+      #|
+      #|    /// Add: a plain plus in the Mac toolbar, the accent's filled plus
+      #|    /// leading the iPhone's row.
+      #|    private var add: some View {
+      #|        Button { send(.add) } label: {
+      #|            #if os(macOS)
+      #|            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+      #|            #else
+      #|            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
+      #|                .labelStyle(.iconOnly)
+      #|                .font(.title2)
+      #|                .foregroundStyle(DesignTokens.Colors.accent)
+      #|            #endif
+      #|        }
+      #|        .semantic(StarterID.add)
       #|    }
       #|
       #|    /// The draft's field. On the Mac, where the toolbar has no room below

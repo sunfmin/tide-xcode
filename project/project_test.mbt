@@ -130,7 +130,7 @@ test "a seed is the project's once written: edited, it is kept" {
 ///|
 test "a new project starts with the starter's design plan, the project's to rewrite" {
   let plan = @project.files(manifest(), system()).filter(f => {
-    f.path == @project.design_plan_path
+    f.path == "design/plan.md"
   })
   assert_eq(plan.length(), 1)
   assert_true(plan[0].ownership is Seed)

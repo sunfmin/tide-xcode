@@ -101,7 +101,7 @@ public struct ItemListScreen: View {
 
     @ViewBuilder private var content: some View {
         if case .loaded(let items) = list {
-            loaded(items)
+            ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
         } else {
             #if os(macOS)
             // The pane beside says why there are none.
@@ -119,19 +119,16 @@ public struct ItemListScreen: View {
         if items.isEmpty {
             Color.clear
         } else {
-            ScrollViewReader { proxy in
-                List(selection: Binding(get: { selected }, set: { id in
-                    if let id { open(id) } else if selected != nil { send(.back) }
-                })) {
-                    ForEach(items) { item in
-                        // Pressed as a button, as assistive clients and
-                        // recorded flows press it; selected as a row.
-                        Button { open(item.id) } label: { ItemRow(item: item) }
-                            .buttonStyle(.plain)
-                            .tag(item.id)
-                    }
+            List(selection: Binding(get: { selected }, set: { id in
+                if let id { open(id) } else if selected != nil { send(.back) }
+            })) {
+                ForEach(items) { item in
+                    // Pressed as a button, as assistive clients and
+                    // recorded flows press it; selected as a row.
+                    Button { open(item.id) } label: { ItemRow(item: item) }
+                        .buttonStyle(.plain)
+                        .tag(item.id)
                 }
-                .scrolls(proxy)
             }
         }
     }
@@ -146,26 +143,23 @@ public struct ItemListScreen: View {
     /// The list: the items, then the row that adds one, in one grouped
     /// list on one background.
     private func loaded(_ items: [Item]) -> some View {
-        ScrollViewReader { proxy in
-            List {
-                if items.isEmpty {
-                    Section { ListStatus(list: list, send: send) }
+        List {
+            if items.isEmpty {
+                Section { ListStatus(list: list, send: send) }
+            }
+            Section {
+                ForEach(items) { item in
+                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
                 }
-                Section {
-                    ForEach(items) { item in
-                        NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
-                            .frame(minHeight: DesignTokens.Controls.minimumTarget)
-                    }
-                    ItemComposer(draft: draft, missing: missing, send: send)
-                } footer: {
-                    if missing == StarterID.draft {
-                        Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
-                    }
+                ItemComposer(draft: draft, missing: missing, send: send)
+            } footer: {
+                if missing == StarterID.draft {
+                    Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrolls(proxy)
         }
+        .listStyle(.insetGrouped)
     }
     #endif
 }
@@ -249,24 +243,29 @@ struct ItemComposer: View {
         HStack(spacing: DesignTokens.Spacing.s) {
             #if os(macOS)
             field.textFieldStyle(.roundedBorder).frame(width: 240)
-            Button { send(.add) } label: {
-                Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
-            }
-            .help(Text("Add the item", bundle: .module))
-            .semantic(StarterID.add)
+            add.help(Text("Add the item", bundle: .module))
             #else
-            Button { send(.add) } label: {
-                Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
-                    .labelStyle(.iconOnly)
-                    .font(.title2)
-                    .foregroundStyle(DesignTokens.Colors.accent)
-            }
-            .buttonStyle(.borderless)
-            .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
-            .semantic(StarterID.add)
+            add.buttonStyle(.borderless)
+                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
             field
             #endif
         }
+    }
+
+    /// Add: a plain plus in the Mac toolbar, the accent's filled plus
+    /// leading the iPhone's row.
+    private var add: some View {
+        Button { send(.add) } label: {
+            #if os(macOS)
+            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+            #else
+            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
+                .labelStyle(.iconOnly)
+                .font(.title2)
+                .foregroundStyle(DesignTokens.Colors.accent)
+            #endif
+        }
+        .semantic(StarterID.add)
     }
 
     /// The draft's field. On the Mac, where the toolbar has no room below
