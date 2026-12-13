@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A transient frame becomes durable only on deliberate capture.",
+  "source": "docs/adr/0004-remote.md:11"
+}

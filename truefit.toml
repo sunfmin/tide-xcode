@@ -1,0 +1,49 @@
+# What truefit holds here, all of it judged by `truefit check` in gate.sh
+# (`truefit check --help`).
+#
+# Each promise a decision makes, tied to the test that keeps it (`truefit
+# --help`, "truefit promise"). A decision lives in an ADR,
+# docs/adr/<number>-<title>.md. CLAUDE.md is not a source: it tells the
+# tool's agents what to do, and promises nothing of the tool.
+[promises]
+sources = ["docs/adr/*.md"]
+# The suite's test names, read from the sources (scripts/test-names.sh):
+# MoonBit lists no test without running them all, and the gate's slimfit
+# check has run them already. A listing that fails fails `truefit check`.
+tests = "scripts/test-names.sh"
+
+# Each stand-in of a program the tool drives, declared as a [[standin]] with
+# the cases the real program answers (`truefit --help`, "truefit contract").
+# A stand-in goes in tests/standins/, where truefit looks unasked; one kept
+# anywhere else is found only once its directory is named here:
+#
+# [contract]
+# standins = ["<directory>"]
+
+[[promise]]
+name = "fresh-design-review"
+says = "Run an independent fresh AI review for every UI change."
+source = "docs/adr/0003-design.md:15"
+kept = "The initial tool accepts no UI edits. Bind a changed-screen test when the review command lands."
+kept_until = "2027-01-12"
+
+[[promise]]
+name = "pin-before-persist"
+says = "A transient frame becomes durable only on deliberate capture."
+source = "docs/adr/0004-remote.md:11"
+kept = "The initial tool has no live frames. Exercise capture against the provider when it lands."
+kept_until = "2027-01-12"
+
+[[promise]]
+name = "protect-affected-path"
+says = "Missing or unverifiable evidence keeps only the affected core path on fixtures."
+source = "docs/adr/0005-approval.md:7"
+kept = "Integration is unavailable in the scaffold. Test scope and missing evidence with the integration command."
+kept_until = "2027-01-12"
+
+[[promise]]
+name = "owner-consent"
+says = "Only an authenticated owner action can supply human approval."
+source = "docs/adr/0005-approval.md:13"
+kept = "The scaffold accepts no review input. Verify owner provenance at the first approval consumer."
+kept_until = "2027-01-12"

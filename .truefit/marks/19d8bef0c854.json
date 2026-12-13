@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Only an authenticated owner action can supply human approval.",
+  "source": "docs/adr/0005-approval.md:13"
+}
