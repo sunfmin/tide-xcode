@@ -1,7 +1,7 @@
 ///|
 /// Each core flow's integration, judged from the owner's verdicts that
 /// `moonlight verdicts` answered into `verdicts`, the captures each host's
-/// `tide-host captures` wrote at `captures`, and the project's trot-cli ledger
+/// `tide-xcode host <dir> captures` wrote at `captures`, and the project's trot-cli ledger
 /// (ADR 0005). Without `verdicts`, none: `inspect` answers each closed.
 async fn integration(
   dir : String,
@@ -135,7 +135,7 @@ async fn recorded(
 }
 
 ///|
-/// The captures each host's `tide-host captures` wrote into `manifests`, as
+/// The captures each host's `tide-xcode host <dir> captures` wrote into `manifests`, as
 /// one for a project targeting `targets` (`@approval.combine`), if each is
 /// of the project's sources as they are and each image is the one it names;
 /// else why they judge nothing.
@@ -146,7 +146,7 @@ async fn shots(
 ) -> Result[@approval.Captured, String] {
   if manifests.is_empty() {
     return Err(
-      "no captures named: pass `--captures` with the manifest.json each host's `tide-host captures` wrote for the project, once per host",
+      "no captures named: pass `--captures` with the manifest.json each host's `tide-xcode host <dir> captures` wrote for the project, once per host",
     )
   }
   let read = []
@@ -160,7 +160,7 @@ async fn shots(
 }
 
 ///|
-/// The captures `tide-host captures` wrote into the manifest at `path`, the
+/// The captures `tide-xcode host <dir> captures` wrote into the manifest at `path`, the
 /// host it names, and the variants it left to another host, if they are of
 /// the project's sources as they are and each image is the one it names;
 /// else why they judge nothing.
@@ -172,12 +172,14 @@ async fn manifest(
   guard json is Object(o) &&
     o.get("revision") is Some(String(revision)) &&
     o.get("captures") is Some(Array(list)) else {
-    return Err("\{path} is not the manifest `tide-host captures` writes")
+    return Err(
+      "\{path} is not the manifest `tide-xcode host <dir> captures` writes",
+    )
   }
   let now = source_revision(dir)
   if revision != now {
     return Err(
-      "the captures are of revision \{revision} and the project's sources of \{now}: run `tide-host captures` again",
+      "the captures are of revision \{revision} and the project's sources of \{now}: run `tide-xcode host <dir> captures` again",
     )
   }
   let base = parent(path)

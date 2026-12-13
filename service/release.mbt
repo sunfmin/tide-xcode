@@ -101,7 +101,7 @@ async fn screenshots_taken(dir : String) -> Array[@project.Screenshot] {
 /// the edition's compilation condition, and draws each shot the listing names
 /// into a staging directory. Only once every edition is drawn does it take
 /// the place of the project's screenshots, with their record.
-async fn screenshots(dir : String) -> @core.Answer {
+async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
   let seen = see(dir)
   let m = seen.manifest
   let listing_path = at(dir, @project.listing_path)
@@ -151,10 +151,8 @@ async fn screenshots(dir : String) -> @core.Answer {
       }
       let plan_path = "\{staging}/\{drawn_by}.plan.json"
       put(plan_path, plan.stringify())
-      // The host the project carries (ADR 0012) draws the edition's shots;
-      // a project older than the template that gave it `screenshots` is
-      // told to upgrade.
-      let argv = @project.host(dir, m, "screenshots", on=host, extra=[
+      // The host this tide-xcode built (ADR 0019) draws the edition's shots.
+      let argv = host_command(tool, dir, m, "screenshots", on=host, extra=[
         "--plan",
         plan_path,
         "--define",
@@ -177,7 +175,7 @@ async fn screenshots(dir : String) -> @core.Answer {
             log,
             failure=(
               "the \{host.name()} host drew nothing for `\{edition}`",
-              "correct what the log names; a project whose tide-host has no `screenshots` is older than this tide-xcode: run `\{@core.binary} upgrade \{dir}` first",
+              "correct what the log names, then run it again",
             ),
           ),
         )
@@ -195,7 +193,7 @@ async fn screenshots(dir : String) -> @core.Answer {
           @core.Answer::refuse(
             BuildFailed,
             "the host answered no captures for `\{edition}`: \{answer.stringify()}",
-            "run `\{@core.binary} upgrade \{dir}`: its tide-host is older than this tide-xcode",
+            "read the host's log, \{log}, and report it: the host this tide-xcode built answers `captures`",
           ),
         )
       }

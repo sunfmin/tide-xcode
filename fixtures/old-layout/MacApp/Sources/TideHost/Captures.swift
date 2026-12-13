@@ -1,0 +1,140 @@
+#if os(macOS)
+import Foundation
+import TideScene
+
+/// Every scenario's finished frame in every variant this host draws, for
+/// review and hand-off: `<out>/<scenario>/<variant>.png`, and
+/// `<out>/manifest.json` binding each to its screen, state, variant, host,
+/// digest and source revision, and naming the variants left to another host.
+public enum Captures {
+    public struct Manifest: Codable {
+        public var prototype: String
+        public var revision: String
+        /// The host that drew every capture.
+        public var host: String
+        public var captures: [Capture]
+        /// The variants another host owes, none drawn: missing coverage.
+        public var uncovered: [Uncovered]
+        /// Scenarios whose expectations did not hold, with what was found.
+        public var failing: [String: [String]]
+    }
+
+    /// Draws them through `host`'s own commands, the ones every host
+    /// answers alike: each in a session of its own, opened finished,
+    /// captured and closed.
+    @MainActor
+    public static func write(_ host: any Hosting, to out: URL) throws -> Manifest {
+        let catalog = host.catalog
+        let listed = host.handle(HostCommand(.catalog))
+        var captures: [Capture] = []
+        for scenario in catalog.scenarios {
+            for variant in catalog.variants where variant.refusal(on: host.platform) == nil {
+                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
+                captures.append(try capture(host, scenario.id, variant: variant.id, to: path))
+            }
+        }
+        let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
+                                uncovered: listed.uncovered ?? [], failing: failing(catalog))
+        try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
+        return manifest
+    }
+
+    /// `scenario`'s finished frame, in `variant` or as the store screenshot
+    /// `store`, written to `path` at `scale`: in a session of its own,
+    /// opened, captured and closed through `host`'s commands.
+    @MainActor
+    static func capture(_ host: any Hosting, _ scenario: String, variant: String? = nil, store: Variant? = nil, scale: Int? = nil, to path: String) throws -> Capture {
+        let session = "capture-\(scenario)-\(store?.id ?? variant ?? "")"
+        var open = HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant)
+        open.store = store
+        var shot = HostCommand(.capture, session: session, path: path)
+        shot.scale = scale
+        let opened = host.handle(open)
+        let taken = opened.error == nil ? host.handle(shot) : opened
+        _ = host.handle(HostCommand(.close, session: session))
+        guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
+        return capture
+    }
+
+    static func failing(_ catalog: Catalog) -> [String: [String]] {
+        Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
+    }
+
+    static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return encoder
+    }
+}
+
+/// Store screenshots: each shot a plan names, one scenario's finished frame
+/// in a variant of its own at a scale of its own, opaque, as App Store
+/// Connect takes it. Which displays, sizes and locales is the plan's to say
+/// (tide-xcode's `release screenshots` writes it); the host only draws.
+public enum Screenshots {
+    public struct Shot: Codable, Equatable {
+        public var path: String
+        public var scenario: String
+        public var variant: Variant
+        public var scale: Int
+
+        public init(path: String, scenario: String, variant: Variant, scale: Int) {
+            self.path = path
+            self.scenario = scenario
+            self.variant = variant
+            self.scale = scale
+        }
+    }
+
+    public struct Plan: Codable, Equatable {
+        public var shots: [Shot]
+
+        public init(shots: [Shot]) { self.shots = shots }
+    }
+
+    public struct Taken: Codable, Equatable {
+        public var prototype: String
+        public var revision: String
+        /// The scenarios the plan names that the prototype does not declare:
+        /// when any is, nothing is drawn.
+        public var unknown: [String]
+        /// Every scenario the prototype declares.
+        public var declared: [String]
+        public var captures: [Capture]
+        /// The shots this host does not draw, none written, each with why.
+        public var uncovered: [Refused]
+        /// Scenarios whose expectations did not hold, with what was found.
+        public var failing: [String: [String]]
+    }
+
+    public struct Refused: Codable, Equatable {
+        public var path: String
+        public var reason: String
+    }
+
+    /// Draws them through `host`'s own commands, each in a store
+    /// screenshot's session of its own, closed after.
+    @MainActor
+    public static func take(_ host: any Hosting, _ plan: Plan) throws -> Taken {
+        let catalog = host.catalog
+        let declared = catalog.scenarios.map(\.id)
+        var unknown: [String] = []
+        for shot in plan.shots where !declared.contains(shot.scenario) && !unknown.contains(shot.scenario) {
+            unknown.append(shot.scenario)
+        }
+        var captures: [Capture] = []
+        var uncovered: [Refused] = []
+        if unknown.isEmpty {
+            for shot in plan.shots {
+                if let why = shot.variant.refusal(on: host.platform) {
+                    uncovered.append(Refused(path: shot.path, reason: why))
+                    continue
+                }
+                captures.append(try Captures.capture(host, shot.scenario, store: shot.variant, scale: shot.scale, to: shot.path))
+            }
+        }
+        return Taken(prototype: catalog.prototype, revision: host.revision, unknown: unknown, declared: declared,
+                     captures: captures, uncovered: uncovered, failing: Captures.failing(catalog))
+    }
+}
+#endif

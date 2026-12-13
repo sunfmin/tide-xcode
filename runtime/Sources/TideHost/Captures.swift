@@ -5,7 +5,7 @@ import TideScene
 /// Every scenario's finished frame in every variant this host draws, for
 /// review and hand-off: `<out>/<scenario>/<variant>.png`, and
 /// `<out>/manifest.json` binding each to its screen, state, variant, host,
-/// digest and source revision, and naming the variants left to another host.
+/// digest and source revision, and naming the variants left to another host, and the host build that drew them.
 public enum Captures {
     public struct Manifest: Codable {
         public var prototype: String
@@ -23,7 +23,7 @@ public enum Captures {
     /// answers alike: each in a session of its own, opened finished,
     /// captured and closed.
     @MainActor
-    public static func write(_ host: any Hosting, to out: URL) throws -> Manifest {
+    public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil) throws -> Manifest {
         let catalog = host.catalog
         let listed = host.handle(HostCommand(.catalog))
         var captures: [Capture] = []
@@ -35,7 +35,7 @@ public enum Captures {
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
                                 uncovered: listed.uncovered ?? [], failing: failing(catalog))
-        try encoder.encode(manifest).write(to: out.appendingPathComponent("manifest.json"))
+        try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }
 

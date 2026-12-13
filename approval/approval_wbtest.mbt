@@ -308,7 +308,7 @@ test "approval keeps a core flow closed on missing evidence: no verdict, no capt
   let decisions = decide(core, f)
   assert_eq(open_flows(decisions), ["complete-item"])
   assert_eq(reasons(decisions, "edit-item"), [
-    "scenario `edit-item` has no capture: run `tide-host captures` on the project",
+    "scenario `edit-item` has no capture: run `tide-xcode host <dir> captures` on the project",
     "flow `edit-item`, for ios/iphone, is not recorded: record qa/flows/edit-item/flow.json with trot-cli bound to ios/iphone (`trot-cli explore begin --target ios/iphone`), and name it in the core flow's `flows`",
   ])
   // Captures that are not of the sources as they are judge nothing.
@@ -532,8 +532,8 @@ test "approval takes no iPhone capture the macOS host drew, even with the approv
   )
   assert_eq(open_flows(decisions), [])
   assert_eq(reasons(decisions, "edit-item"), [
-    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
-    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-light-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
     // One recorded flow judges one target: the Mac's is not named.
      "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
   ])
@@ -678,7 +678,7 @@ test "combine takes each host's manifest: a variant one leaves uncovered is no g
   assert_eq(
     combine(both, [of_mac, ("bare.json", None, of_ios.2)]),
     Err(
-      "bare.json names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
+      "bare.json names no host: of several manifests, each must be one host's, as `tide-xcode host <dir> captures` writes it",
     ),
   )
   // One manifest naming no host is taken as it is.

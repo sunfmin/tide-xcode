@@ -1,0 +1,28 @@
+{
+  "run" : {
+    "state" : {
+      "count" : 0,
+      "saved" : [
+
+      ]
+    },
+    "world" : {
+      "fixtures" : {
+        "latency" : 100
+      },
+      "nextID" : 1,
+      "now" : 100,
+      "pending" : [
+
+      ]
+    }
+  },
+  "screen" : "counter",
+  "semantics" : [
+    {
+      "id" : "count",
+      "label" : "0",
+      "role" : "title"
+    }
+  ]
+}
