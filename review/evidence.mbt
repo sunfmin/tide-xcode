@@ -302,10 +302,50 @@ pub impl ToJson for Capture with fn to_json(self) {
 }
 
 ///|
+/// One element as a host read it, for `drawn`: `Element`'s fields the host
+/// fills, its frame `[x, y, width, height]` in the window's points.
+#derive(Eq, Debug)
+pub(all) struct DrawnElement {
+  id : String
+  role : String
+  label : String?
+  text : String?
+  frame : Array[Double]
+  enabled : Bool
+  prominent : Bool
+  heading : Bool
+  background : String?
+}
+
+///|
+/// The element as the evidence writes it; what the host left out is left
+/// out.
+fn DrawnElement::to_json(self : DrawnElement) -> Json {
+  let o : Map[String, Json] = {
+    "id": Json::string(self.id),
+    "role": Json::string(self.role),
+    "frame": Json::array(self.frame.map(n => Json::number(n))),
+    "enabled": Json::boolean(self.enabled),
+    "prominent": Json::boolean(self.prominent),
+    "heading": Json::boolean(self.heading),
+  }
+  let optional : Array[(String, String?)] = [
+    ("label", self.label),
+    ("text", self.text),
+    ("background", self.background),
+  ]
+  for pair in optional {
+    if pair.1 is Some(v) {
+      o[pair.0] = Json::string(v)
+    }
+  }
+  Json::object(o)
+}
+
+///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, the host that drew it, its image and that image's SHA-256, and
-/// each element the host read, as the evidence writes it (`Element`'s
-/// fields, `frame` as `[x, y, width, height]`).
+/// each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -314,7 +354,7 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
-  elements : Array[Json]
+  elements : Array[DrawnElement]
 }
 
 ///|
@@ -329,7 +369,7 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
       "host": Json::string(c.host),
       "digest": Json::string("sha256:\{c.sha256}"),
       "image": Json::string(c.image),
-      "elements": Json::array(c.elements),
+      "elements": Json::array(c.elements.map(e => e.to_json())),
     }
     capture
   })

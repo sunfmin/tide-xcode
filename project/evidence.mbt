@@ -86,7 +86,17 @@ pub fn evidence(
         host: c.host,
         sha256: c.sha256,
         image: c.path,
-        elements: elements.map(e => ToJson::to_json(e)),
+        elements: elements.map(e => {
+          id: e.id,
+          role: e.role,
+          label: e.label,
+          text: e.text,
+          frame: e.frame,
+          enabled: e.enabled,
+          prominent: e.prominent,
+          heading: e.heading,
+          background: e.background,
+        }),
       })
     }
   }
