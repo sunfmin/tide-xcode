@@ -163,6 +163,38 @@ final class HostTests: XCTestCase {
         }
     }
 
+    func testAReplayReadsWhatEachScenarioMeansTheSameEachTime() throws {
+        let replay = try Replay.run(host)
+        XCTAssertEqual(try Replay.run(host), replay)
+        XCTAssertEqual(replay.scenarios.map(\.id), host.module.catalog.scenarios.map(\.id))
+        XCTAssertEqual(replay.revision, try SceneHost.digest(HostTests.package))
+        let added = replay.scenarios.first { $0.id == "add-task" }!
+        XCTAssertEqual(added.failures, [])
+        XCTAssertEqual(added.ends, "list")
+        XCTAssertTrue(added.elements.contains { $0.role == "row" })
+        XCTAssertNotEqual(added.run, replay.scenarios.first { $0.id == "list-loaded" }!.run)
+        XCTAssertEqual(host.sessionIDs, [], "every session it opened is closed")
+    }
+
+    func testTheMeasurementEditsAnyAppLibraryByItsAnchors() throws {
+        let tasks = try EditPlan(HostTests.package, product: "TasksScenes")
+        XCTAssertEqual([tasks.screens.lastPathComponent, tasks.model.lastPathComponent], ["Screens.swift", "Tasks.swift"])
+        let app = out.appendingPathComponent("Sources/TodoApp")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try "let add = SemanticItem(\"add\", role: \"button\", label: \"Add\")\npublic var draft: String\n"
+            .write(to: app.appendingPathComponent("Model.swift"), atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try EditPlan(out, product: "TodoScenes")) { error in
+            XCTAssertTrue("\(error)".contains("its Screens.swift needs the label `\"Add\"`"), "\(error)")
+        }
+        try "Text(\"Add\", bundle: .module)\n".write(to: app.appendingPathComponent("Screens.swift"), atomically: true, encoding: .utf8)
+        let todo = try EditPlan(out, product: "TodoScenes")
+        XCTAssertEqual([todo.screens.lastPathComponent, todo.model.lastPathComponent], ["Screens.swift", "Model.swift"])
+        try todo.view(1)()
+        XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add 2\", bundle: .module)\n")
+        todo.restore()
+        XCTAssertEqual(try String(contentsOf: todo.screens, encoding: .utf8), "Text(\"Add\", bundle: .module)\n")
+    }
+
     func testMeasurementStatisticsAreNearestRank() {
         let stats = Measure.Stats((1...20).map(Double.init), failures: 1)
         XCTAssertEqual([stats.median, stats.p95, stats.min, stats.max], [10, 19, 1, 20])

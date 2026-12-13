@@ -21,9 +21,11 @@ test "every request reads back from its JSON" {
     Review(Run(request="-")),
     Review(Check(change, record=Some("r.json"), explanations=None)),
     Check(dir="Todo"),
+    Measure(dir="Todo", samples=5),
     Release(verb=Rehearse, dir="Todo"),
-    Version(dir="Todo", bump=Some(Minor), to=None, dry_run=true),
-    Version(dir="Todo", bump=None, to=Some("2.0"), dry_run=false),
+    Version(dir="Todo", bump=Some(Minor), to=None, dry_run=true, replay=false),
+    Version(dir="Todo", bump=None, to=Some("2.0"), dry_run=false, replay=true),
+    Upgrade(dir="Todo", verb=Apply(dry_run=false, resolved=["a"], replay=true)),
   ]
   for request in requests {
     assert_eq(round_trip(request), request)
