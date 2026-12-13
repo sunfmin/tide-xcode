@@ -7,10 +7,12 @@
 # tool's agents what to do, and promises nothing of the tool.
 [promises]
 sources = ["docs/adr/*.md"]
-# The suite's test names, read from the sources (scripts/test-names.sh):
-# MoonBit lists no test without running them all, and the gate's slimfit
-# check has run them already. A listing that fails fails `truefit check`.
-tests = "scripts/test-names.sh"
+# The suite's test names, read from the sources: the MoonBit tests
+# (scripts/test-names.sh), then the Swift runtime's XCTests
+# (runtime/test-names.sh). Neither lists a test without running them all,
+# and the gate's slimfit check has run them already. A listing that fails
+# fails `truefit check`.
+tests = "runtime/test-names.sh"
 
 # Each stand-in of a program the tool drives, declared as a [[standin]] with
 # the cases the real program answers (`truefit --help`, "truefit contract").
@@ -47,3 +49,21 @@ says = "Only an authenticated owner action can supply human approval."
 source = "docs/adr/0005-approval.md:13"
 kept = "The scaffold accepts no review input. Verify owner provenance at the first approval consumer."
 kept_until = "2027-01-12"
+
+[[promise]]
+name = "reload-without-restart"
+says = "The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting."
+source = "docs/adr/0007-native-host.md:7"
+check = ["test HostTests/testAReloadKeepsEverySessionsRunWhenTheStateStillReads"]
+
+[[promise]]
+name = "no-desktop-input-or-capture"
+says = "The host captures only its own windows and synthesizes no input events."
+source = "docs/adr/0007-native-host.md:15"
+check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
+
+[[promise]]
+name = "no-listener-no-simulator"
+says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
+source = "docs/adr/0007-native-host.md:15"
+check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]

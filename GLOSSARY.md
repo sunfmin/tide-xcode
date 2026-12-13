@@ -9,3 +9,6 @@
 - **Integration** connects the reviewed path to real business services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
 - A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
+- A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
+- The **host** is the macOS process that loads a prototype's library and draws its runs offscreen.
+- A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.

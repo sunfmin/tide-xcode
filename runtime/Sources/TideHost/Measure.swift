@@ -1,0 +1,286 @@
+import Foundation
+import TideScene
+
+/// The performance budget of ADR 0002, measured on this host: cold start,
+/// warm switches of screen and state, PNG export and saved edit to visible
+/// frame, each from a monotonic timestamp at the input to the frame drawn
+/// or the file written. Edits are made to a copy of the package, kept in
+/// the user's cache so its build stays warm between runs; the package
+/// itself is never written.
+public struct Measure {
+    public var package: URL
+    public var product: String
+    public var samples: Int
+
+    /// ADR 0002's targets, in milliseconds.
+    public static let budget = ["switch_screen": 100.0, "switch_state": 100.0, "png": 500.0, "edit_to_visible": 3000.0]
+
+    public init(package: URL, product: String, samples: Int) {
+        self.package = package.standardizedFileURL
+        self.product = product
+        self.samples = samples
+    }
+
+    public struct Stats: Codable, Equatable {
+        public var count: Int
+        public var failures: Int
+        public var median: Double
+        public var p95: Double
+        public var min: Double
+        public var max: Double
+        public var samples: [Double]
+
+        /// Nearest-rank percentiles of `samples`, in milliseconds.
+        public init(_ samples: [Double], failures: Int = 0) {
+            let sorted = samples.sorted()
+            func rank(_ p: Double) -> Double {
+                sorted.isEmpty ? 0 : sorted[Swift.max(0, Int((p * Double(sorted.count)).rounded(.up)) - 1)]
+            }
+            count = samples.count
+            self.failures = failures
+            median = rank(0.5)
+            p95 = rank(0.95)
+            min = sorted.first ?? 0
+            max = sorted.last ?? 0
+            self.samples = samples.map { ($0 * 10).rounded() / 10 }
+        }
+    }
+
+    public struct Edit: Codable, Equatable {
+        public var edit: String
+        public var ms: Double
+        public var buildSeconds: Double
+        public var visible: Bool
+        public var sessions: [ReloadReport.Outcome]
+        public var error: String?
+    }
+
+    public struct Report: Codable {
+        public var machine: String
+        public var os: String
+        public var workspace: String
+        /// The first build of the copy, before anything is timed.
+        public var firstBuildSeconds: Double
+        public var coldStart: Stats
+        public var switchScreen: Stats
+        public var switchState: Stats
+        public var png: Stats
+        public var editToVisible: Stats
+        public var edits: [Edit]
+        public var budget: [String: Double]
+        /// Each budgeted measure, true when its p95 is within budget.
+        public var met: [String: Bool]
+        public var notes: [String]
+    }
+
+    @MainActor
+    public func run() throws -> Report {
+        let (root, copy) = try mirror()
+        let firstBuild = try Builder(package: copy, product: product).build()
+        let cold = try coldStarts(copy)
+        let host = try SceneHost(Builder(package: copy, product: product), scratch: root.appendingPathComponent("loads"))
+        let scenarios = host.module.catalog.scenarios
+        func first(_ screen: String) -> String? { scenarios.first { $0.screen == screen }?.id }
+        guard let list = first("list"), let other = scenarios.first(where: { $0.screen == "list" && $0.id != list })?.id,
+              let detail = scenarios.first(where: { $0.screen != "list" })?.id
+        else { throw HostError.refused("measuring needs two scenarios of the screen `list` and one of another screen") }
+        for (id, scenario) in [("a", list), ("b", detail)] {
+            if let error = host.handle(HostCommand(.open, session: id, scenario: scenario)).error { throw HostError.refused(error) }
+        }
+        let switchScreen = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? detail : list) }
+        let switchState = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? other : list) }
+        let frame = root.appendingPathComponent("frame.png").path
+        let png = repeatCommand(host) { _ in HostCommand(.capture, session: "a", path: frame) }
+        let edits = try editLoop(host, copy: copy, frame: frame)
+        let viewEdits = edits.filter { $0.edit.hasPrefix("view") }
+        let editStats = Stats(viewEdits.filter(\.visible).map(\.ms), failures: viewEdits.filter { !$0.visible }.count)
+        var met: [String: Bool] = [:]
+        for (name, stats) in [("switch_screen", switchScreen), ("switch_state", switchState), ("png", png), ("edit_to_visible", editStats)] {
+            met[name] = stats.failures == 0 && stats.count > 0 && stats.p95 <= Measure.budget[name]!
+        }
+        return Report(
+            machine: Measure.machine(), os: ProcessInfo.processInfo.operatingSystemVersionString,
+            workspace: root.path, firstBuildSeconds: firstBuild.seconds, coldStart: cold,
+            switchScreen: switchScreen, switchState: switchState, png: png, editToVisible: editStats, edits: edits,
+            budget: Measure.budget, met: met,
+            notes: [
+                "cold start: a new `tide-host serve` process, to its first frame written as PNG; it includes SwiftPM's up-to-date check of the prototype",
+                "warm switches and PNG: in one host process, two sessions open, from the command read to the frame drawn or the file written",
+                "edit to visible: from the save of a source in the copy to the reloaded frame written, its digest changed; the reload is started by the file watcher",
+                "no remote transport is measured here (ADR 0004)",
+            ]
+        )
+    }
+
+    /// The package's copy in the user's cache, with whatever it depends on
+    /// by path: the nearest directory above it holding a Package.swift.
+    func mirror() throws -> (root: URL, package: URL) {
+        var root = package.deletingLastPathComponent()
+        while root.path != "/", !FileManager.default.fileExists(atPath: root.appendingPathComponent("Package.swift").path) {
+            root = root.deletingLastPathComponent()
+        }
+        if root.path == "/" { root = package }
+        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("tide-xcode/measure/\(root.lastPathComponent)")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        let synced = try Command.run(["rsync", "-a", "--delete", "--exclude", ".build", "--exclude", ".swiftpm", root.path + "/", cache.path + "/"])
+        guard synced.status == 0 else { throw HostError.build("rsync failed: \(synced.output)") }
+        let relative = String(package.path.dropFirst(root.path.count))
+        return (cache, URL(fileURLWithPath: cache.path + relative))
+    }
+
+    /// New host processes, each timed from its start to its first PNG.
+    func coldStarts(_ copy: URL) throws -> Stats {
+        guard let executable = Bundle.main.executableURL, executable.lastPathComponent == "tide-host" else {
+            return Stats([], failures: 0)
+        }
+        var times: [Double] = []
+        var failures = 0
+        let frame = FileManager.default.temporaryDirectory.appendingPathComponent("tide-cold-\(getpid()).png").path
+        for _ in 0..<Swift.min(samples, 5) {
+            let commands = [HostCommand(.open, session: "a", scenario: nil), HostCommand(.capture, session: "a", path: frame)]
+            let start = Monotonic.now()
+            let process = Process()
+            process.executableURL = executable
+            process.arguments = ["serve", "--package", copy.path, "--product", product]
+            let input = Pipe(), output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            try process.run()
+            let reader = LineReader(output.fileHandleForReading)
+            guard let catalogLine = reader.next(),
+                  let first = try? JSONDecoder().decode(HostReply.self, from: Data(catalogLine.utf8)).catalog?.scenarios.first?.id
+            else { failures += 1; process.terminate(); continue }
+            var open = commands[0]
+            open.scenario = first
+            var ok = true
+            for command in [open, commands[1]] {
+                input.fileHandleForWriting.write(try JSONEncoder().encode(command) + Data("\n".utf8))
+                let line = reader.next() ?? "{}"
+                if (try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)))?.error != nil || line == "{}" { ok = false }
+            }
+            let elapsed = Monotonic.since(start)
+            try? input.fileHandleForWriting.close()
+            process.waitUntilExit()
+            if ok { times.append(elapsed) } else { failures += 1 }
+        }
+        return Stats(times, failures: failures)
+    }
+
+    @MainActor
+    func repeatCommand(_ host: SceneHost, _ command: (Int) -> HostCommand) -> Stats {
+        var times: [Double] = []
+        var failures = 0
+        for i in 0..<samples {
+            let reply = host.handle(command(i))
+            if reply.error == nil { times.append(reply.ms) } else { failures += 1 }
+        }
+        return Stats(times, failures: failures)
+    }
+
+    /// Saves edits to the copy, each timed to the reloaded frame: view
+    /// edits, then one state edit the running sessions can keep and one
+    /// they cannot; then puts the sources back.
+    @MainActor
+    func editLoop(_ host: SceneHost, copy: URL, frame: String) throws -> [Edit] {
+        let plan = try EditPlan(copy)
+        defer { plan.restore() }
+        var reports: [ReloadReport] = []
+        host.watch { reports.append($0) }
+        var previous = host.handle(HostCommand(.capture, session: "a", path: frame)).capture?.sha256
+        var edits: [Edit] = []
+        let steps = (0..<Swift.max(3, Swift.min(samples, 10))).map { ("view \($0 + 1): the Add button's label", plan.view($0)) }
+            + [("state: an optional field added", plan.compatible), ("state: a required field added", plan.incompatible), ("restore", plan.original)]
+        for (name, edit) in steps {
+            let start = Monotonic.now()
+            try edit()
+            let deadline = Date().addingTimeInterval(120)
+            while reports.isEmpty, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            guard let report = reports.popLast() else {
+                edits.append(Edit(edit: name, ms: Monotonic.since(start), buildSeconds: 0, visible: false, sessions: [], error: "no reload within 120s"))
+                continue
+            }
+            let capture = host.handle(HostCommand(.capture, session: "a", path: frame)).capture
+            let ms = Monotonic.since(start)
+            edits.append(Edit(
+                edit: name, ms: ms, buildSeconds: report.buildSeconds,
+                visible: capture != nil && capture?.sha256 != previous, sessions: report.sessions, error: report.error
+            ))
+            previous = capture?.sha256
+            reports.removeAll()
+        }
+        return edits
+    }
+
+    static func machine() -> String {
+        var size = 0
+        sysctlbyname("hw.model", nil, &size, nil, 0)
+        var model = [CChar](repeating: 0, count: size)
+        sysctlbyname("hw.model", &model, &size, nil, 0)
+        return String(cString: model)
+    }
+}
+
+/// The edits the measurement saves to the reference prototype's copy. Each
+/// is written whole and renamed over the file, as an editor saves.
+struct EditPlan {
+    let screens: URL
+    let model: URL
+    let screensText: String
+    let modelText: String
+
+    init(_ package: URL) throws {
+        screens = package.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        model = package.appendingPathComponent("Sources/TasksApp/Tasks.swift")
+        screensText = try String(contentsOf: screens, encoding: .utf8)
+        modelText = try String(contentsOf: model, encoding: .utf8)
+        guard screensText.contains(EditPlan.button), modelText.contains(EditPlan.field) else {
+            throw HostError.refused("the measurement edits the reference prototype: \(screens.path) needs `\(EditPlan.button)` and \(model.path) `\(EditPlan.field)`")
+        }
+    }
+
+    static let button = "Button(\"Add\")"
+    static let field = "public var draft: String\n"
+
+    func view(_ n: Int) -> () throws -> Void {
+        { try screensText.replacingOccurrences(of: EditPlan.button, with: "Button(\"Add \(n + 1)\")").write(to: screens, atomically: true, encoding: .utf8) }
+    }
+
+    var compatible: () throws -> Void {
+        { try modelText.replacingOccurrences(of: EditPlan.field, with: EditPlan.field + "    public var note: String?\n").write(to: model, atomically: true, encoding: .utf8) }
+    }
+
+    var incompatible: () throws -> Void {
+        { try modelText.replacingOccurrences(of: EditPlan.field, with: EditPlan.field + "    public var revision: Int = 0\n").write(to: model, atomically: true, encoding: .utf8) }
+    }
+
+    var original: () throws -> Void {
+        {
+            try screensText.write(to: screens, atomically: true, encoding: .utf8)
+            try modelText.write(to: model, atomically: true, encoding: .utf8)
+        }
+    }
+
+    func restore() { try? original() }
+}
+
+/// Lines read from a pipe, one at a time.
+final class LineReader {
+    private let handle: FileHandle
+    private var buffer = Data()
+
+    init(_ handle: FileHandle) { self.handle = handle }
+
+    func next() -> String? {
+        while true {
+            if let newline = buffer.firstIndex(of: 10) {
+                let line = buffer[..<newline]
+                buffer.removeSubrange(...newline)
+                return String(decoding: line, as: UTF8.self)
+            }
+            let chunk = handle.availableData
+            if chunk.isEmpty { return nil }
+            buffer.append(chunk)
+        }
+    }
+}
