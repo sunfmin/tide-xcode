@@ -1,0 +1,10 @@
+{
+  "tree": "1aa553ed50f8ffac8a97a64aa6466922ac7d052c+d1fba762150c532c",
+  "lines": 179,
+  "serves": "tide-xcode#53",
+  "considered": "Reusing the Seed ownership with a disk-read in service (rejected: plan could not tell merge from edit); a review rule over evidence (evidence carries no element text, so counting from the catalog is the only source); one shared walk over the catalog's strings for merging and counting.",
+  "reviewer": "codex:01a270a2-d403-7852-bb88-30259111eb90:default",
+  "author": "claude-code:5d281d01-ce46-5a38-b0d6-a5a8b8ea67b2:opus",
+  "cut": "In project/files.mbt, share source-language lookup and translatable-entry filtering between string_catalog and untranslated, and skip parsing a separate template lookup for new projects because the base already contains those translations. In project/plan.mbt, fold Merged into the existing Update arm by accepting either Merged ownership or a matching ledger digest, then place that arm before the no-ledger Conflict arm.",
+  "answer": "Made all three: translatable() shared by string_catalog and untranslated; the template's words parsed only when merging into a project's own catalog (template_words removed); Merged folded into the Update arm ahead of the no-ledger Conflict arm. The rest of the growth is tests (project_test, cmd/main project_wbtest) and help/ADR text."
+}

@@ -118,7 +118,13 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
       docs[doc] = text
     }
   }
-  let files = @project.files(manifest, system, docs~) catch {
+  let own = Map([])
+  for path in @project.merged_paths(manifest) {
+    if existing(at(dir, path)) is Some(text) {
+      own[path] = text
+    }
+  }
+  let files = @project.files(manifest, system, docs~, own~) catch {
     DocumentError(faults) => raise Stop(@core.Answer::module_document(faults))
   }
   let disk = Map([])
@@ -149,6 +155,9 @@ async fn inspect(
     skeleton=seen.ledger.map(l => l.skeleton()),
     steps=FixedArray::from_array(steps),
     checks=FixedArray::from_array(checks(dir, seen.manifest)),
+    untranslated=FixedArray::from_array(
+      @project.untranslated(seen.manifest, seen.files),
+    ),
     integration=FixedArray::from_array(
       integration(dir, seen.manifest, verdicts~, captures~).map(answered),
     ),
@@ -268,6 +277,7 @@ async fn apply(
       dry_run~,
       checks~,
       manifest=seen.manifest,
+      untranslated=@project.untranslated(seen.manifest, seen.files),
       replay?=replayed,
     )
   }

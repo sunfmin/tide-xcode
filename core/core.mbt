@@ -440,6 +440,8 @@ pub(all) enum Answer {
     app_version~ : String,
     build~ : Int32,
     replay~ : Replay?,
+    /// Each locale whose strings the string catalog leaves to translate.
+    untranslated~ : FixedArray[@project.Untranslated],
     blocked~ : Bool,
   )
   /// `inspect`'s answer: the manifest, the skeleton that last wrote the
@@ -450,6 +452,8 @@ pub(all) enum Answer {
     skeleton~ : Int32?,
     steps~ : FixedArray[@project.Step],
     checks~ : FixedArray[String],
+    /// Each locale whose strings the string catalog leaves to translate.
+    untranslated~ : FixedArray[@project.Untranslated],
     /// Each core flow's integration, as the approval package judged it.
     integration~ : FixedArray[Integration],
   )
@@ -717,6 +721,7 @@ pub fn Answer::upgraded(
   dry_run~ : Bool,
   checks~ : Array[String],
   manifest~ : @project.Manifest,
+  untranslated~ : Array[@project.Untranslated],
   replay? : Replay,
 ) -> Answer {
   let steps = FixedArray::from_array(steps)
@@ -727,6 +732,7 @@ pub fn Answer::upgraded(
     app_version=manifest.app_version,
     build=manifest.build,
     replay~,
+    untranslated=FixedArray::from_array(untranslated),
     blocked=!conflicts(steps).is_empty() ||
       (replay is Some(r) && !r.changed.is_empty()),
   )

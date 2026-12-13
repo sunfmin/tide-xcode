@@ -28,7 +28,7 @@
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
 - An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.
 - The **ledger** records the digest of each file as tide-xcode last wrote it, and the **skeleton**, the version of what it writes.
-- A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited.
+- A **seed** is a file tide-xcode writes once and the project owns from then on. Every other file it writes is tide-xcode's until edited. The design system and the string catalog are **merged** seeds: an upgrade adds a locale the manifest declares and they lack, keeping every edit.
 - A **conflict** is a file edited since tide-xcode wrote it, or written by someone else, that this build would write otherwise. Its text is offered beside it as <path>.tide-new.
 - A **rollback** undoes the last upgrade that wrote anything.
 - A **check** is one command that builds or tests a project on this Mac, never on a simulator.

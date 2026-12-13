@@ -154,7 +154,7 @@ pub impl @help.Table for Action with fn help(self) {
       "As tide-xcode last wrote it, and this build writes it otherwise: rewritten."
     Unchanged => "Already what this build writes: left."
     Kept =>
-      "Edited since tide-xcode wrote it while this build writes it as before, or one of the project's own files (the design system, the string catalog): left as it is."
+      "Edited since tide-xcode wrote it while this build writes it as before, or one of the project's own files (the design plan, the store listing): left as it is. The design system and the string catalog are the project's too: `upgrade` adds to them only a locale the manifest declares and they lack, every edit kept (an `update`)."
     Conflict =>
       "Edited, and this build writes it otherwise; or a file tide-xcode did not write is in its place. Left as it is, this build's text written beside it as `<path>.tide-new`. Merge what you want of it, delete it, then run `upgrade --resolved <path>`."
     Deleted =>
@@ -219,9 +219,11 @@ pub fn plan(
       (Some(now), _) if now == want => step(f.path, Unchanged, None, Some(want))
       (Some(_), _) if f.ownership == Seed =>
         step(f.path, Kept, None, Some(was.unwrap_or(want)))
-      (Some(_), None) => step(f.path, Conflict, Some(f.content), None)
-      (Some(now), Some(w)) if now == w =>
+      // As tide-xcode wrote it; or the project's own text with what it
+      // lacked added, nothing lost.
+      (Some(now), _) if f.ownership == Merged || was == Some(now) =>
         step(f.path, Update, Some(f.content), Some(want))
+      (Some(_), None) => step(f.path, Conflict, Some(f.content), None)
       (Some(_), Some(w)) if w == want => step(f.path, Kept, None, Some(w))
       (Some(_), Some(_)) => step(f.path, Conflict, Some(f.content), was)
     }
