@@ -26,13 +26,15 @@ struct Claims {
     /// The process claims are made for.
     var me: Int32 = getpid()
     /// Whether `pid` runs.
-    var alive: (Int32) -> Bool = { kill($0, 0) == 0 || errno == EPERM }
+    var alive: (Int32) -> Bool = { Darwin.kill($0, 0) == 0 || errno == EPERM }
     /// The pid of the app running under an identifier now. Asked of
     /// LaunchServices each time: `NSWorkspace`'s list changes only while
     /// the main run loop runs, which a command line tool's seldom does.
     var app: (String) -> Int32? = { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first?.processIdentifier }
     /// Ends `pid` and waits until no app runs under the identifier.
     var end: (Int32, String) -> Void = Claims.endApp
+    /// Ends `pid` at once, as `endAll` does on the way out.
+    var kill: (Int32) -> Void = { _ = Darwin.kill($0, SIGKILL) }
 
     /// This user's claims, shared by every tide-host of theirs.
     static let shared = Claims(directory: FileManager.default.homeDirectoryForCurrentUser
@@ -65,9 +67,11 @@ struct Claims {
         }
     }
 
-    /// Records the app `me` launched under `bundleID`.
+    /// Records the app `me` launched under `bundleID`, while `me` still owns
+    /// it: a signal's exit gives it up on another thread, and another host
+    /// may have taken it since (models/IOSAppLifecycle.tla, `Record`).
     func launched(_ bundleID: String, app pid: Int32) {
-        locked { write(bundleID, Claim(owner: me, app: pid)) }
+        locked { if read(bundleID)?.owner == me { write(bundleID, Claim(owner: me, app: pid)) } }
     }
 
     /// Gives up `bundleID` when `me` owns it.
@@ -81,7 +85,7 @@ struct Claims {
     /// does on its way out.
     func endAll() {
         for (bundleID, claim) in all() where claim.owner == me {
-            if let pid = claim.app ?? app(bundleID) { Darwin.kill(pid, SIGKILL) }
+            if let pid = claim.app ?? app(bundleID) { kill(pid) }
             try? FileManager.default.removeItem(at: file(bundleID))
         }
     }
