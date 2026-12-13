@@ -219,6 +219,18 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
 }
 
 ///|
+/// The platform `o` names under `platform`.
+fn platform(o : @input.Obj) -> @design.Platform raise @input.InputError {
+  let name = o.string("platform")
+  guard @design.Platform::parse(name) is Some(platform) else {
+    raise @input.BadInput(
+      "\{o.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
+    )
+  }
+  platform
+}
+
+///|
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements",
@@ -230,12 +242,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       ])
     None => raise @input.BadInput("\{path} lacks `variant`")
   }
-  let name = v.string("platform")
-  guard @design.Platform::parse(name) is Some(platform) else {
-    raise @input.BadInput(
-      "\{v.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
-    )
-  }
+  let platform = platform(v)
   {
     screen: o.string("screen"),
     state: o.string("state"),
@@ -301,13 +308,7 @@ pub fn Evidence::read(
       let f = @input.Obj::new(f, "\{o.at("failed")}[\{i}]", [
         "platform", "host", "why",
       ])
-      let name = f.string("platform")
-      guard @design.Platform::parse(name) is Some(platform) else {
-        raise @input.BadInput(
-          "\{f.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
-        )
-      }
-      { platform, host: f.string("host"), why: f.string("why"), }
+      { platform: platform(f), host: f.string("host"), why: f.string("why"), }
     })
   {
     revision: o.string("revision"),

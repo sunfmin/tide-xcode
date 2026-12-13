@@ -19,7 +19,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
   let lost : Array[@review.Failed] = []
-  let refusals : Array[@core.Answer] = []
+  let mut first : @core.Answer? = None
   for host in m.hosts() {
     let mine = variants.filter(v => v.0.platform.host() == host)
     if mine.is_empty() {
@@ -54,17 +54,13 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
           "correct what the log names, then run it again",
         ),
       )
-      let why = match refused {
-        Refused(error~, ..) => error
-        _ => "the \{name} host captured nothing; its log is \{log}"
-      }
-      for v in mine {
-        let platform = v.0.platform
-        if !lost.iter().any(f => f.platform == platform) {
-          lost.push({ platform, host: name, why, })
+      guard refused is Refused(error=why, ..) else { raise Stop(refused) }
+      for p in @design.Platform::all() {
+        if mine.iter().any(v => v.0.platform == p) {
+          lost.push({ platform: p, host: name, why, })
         }
       }
-      refusals.push(refused)
+      first = Some(first.unwrap_or(refused))
       continue
     }
     let raw = text("\{out}/\{name}/manifest.json")
@@ -91,8 +87,8 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     manifests.push(manifest)
   }
   // No host drew anything: there is no evidence to write.
-  if manifests.is_empty() && refusals is [first, ..] {
-    raise Stop(first)
+  if manifests.is_empty() && first is Some(refused) {
+    raise Stop(refused)
   }
   let strings = strings(dir, m)
   let json = @project.evidence(
