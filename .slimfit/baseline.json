@@ -118,6 +118,14 @@
       "commits_90d": 26,
       "commits_total": 26,
       "reason": "the binary's vocabulary as data, Request and Answer and their codes, shared by cmd and service: its size is the commands' count; splitting it would spread one concept"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "prod_lines": 493,
+      "commits_90d": 15,
+      "commits_total": 15,
+      "reason": "the iOS host behind the small Hosting protocol (handle, reload, watch, relaunched, close) the macOS host also implements; its size is the app's build, signing, launch and device lifecycle, all hidden behind it"
     }
   ],
   "kept_spans": [
