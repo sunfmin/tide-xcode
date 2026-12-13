@@ -1710,7 +1710,7 @@ let host_files : Array[(String, String)] = [
       #|            .map { $0.intersection(whole) } ?? whole
       #|        func make(alpha: Bool) throws -> NSBitmapImageRep {
       #|            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
-      #|                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width) * scale, pixelsHigh: Int(bounds.height) * scale,
+      #|                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
       #|                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
       #|                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
       #|            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
