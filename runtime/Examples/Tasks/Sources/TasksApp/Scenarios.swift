@@ -28,6 +28,11 @@ extension Tasks {
             expect: [.items(role: "row", ids: many.map(\.id))]
         ),
         Scenario(
+            "list-sidebar", "Three tasks beside the sidebar", state: TasksState(list: .loaded(sample), sidebar: true),
+            fixtures: loadsSample,
+            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
+        ),
+        Scenario(
             "list-empty", "No tasks yet", state: TasksState(list: .loaded([])),
             fixtures: TasksFixtures(loads: [.items([])]),
             expect: [.shows(TasksID.empty), .items(role: "row", ids: [])]

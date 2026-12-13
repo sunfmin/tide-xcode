@@ -28,6 +28,23 @@ pub(all) struct SemanticItem {
 }
 
 ///|
+/// One element of a frame, as the evidence reads it (`Element`): its
+/// identifier or role, its frame `[x, y, width, height]` in the window's
+/// points, and what `tide-xcode help design` says of each other field.
+#derive(Eq, Debug, ToJson, FromJson)
+pub(all) struct Element {
+  id : String
+  role : String
+  label : String?
+  text : String?
+  frame : Array[Double]
+  enabled : Bool
+  prominent : Bool
+  heading : Bool
+  background : String?
+}
+
+///|
 /// The focused field and the item scrolled to of a session
 /// (`Presentation`).
 #derive(Eq, Debug, ToJson, FromJson)
@@ -166,6 +183,9 @@ pub(all) struct Capture {
   presentation : Presentation
   revision : String
   semantics : Array[SemanticItem]
+  /// Every element the frame shows, as the evidence reads it; none in a
+  /// capture recorded before captures carried them.
+  elements : Array[Element]?
   approximations : Array[String]
   /// The runtime that drew it; none in a capture recorded before captures
   /// carried it.

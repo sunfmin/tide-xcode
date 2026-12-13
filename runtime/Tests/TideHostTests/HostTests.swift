@@ -332,4 +332,46 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(Measure.Stats([40], failures: 1).meets(100))
         XCTAssertFalse(Measure.Stats([]).meets(100))
     }
+
+    /// The evidence's fields the taste rules read, each from the drawn
+    /// window: the prominent action, a heading, the toolbar, the sidebar and
+    /// a pushed level's back button, every element's frame in the window's
+    /// points.
+    func testEachCaptureCarriesTheElementsTheTasteRulesRead() {
+        func elements(_ scenario: String) -> [Element] {
+            ok(HostCommand(.open, session: scenario, scenario: scenario, finished: true))
+            return capture(scenario, scenario).elements
+        }
+        func one(_ found: [Element], _ id: String) -> Element? { found.first { $0.id == id } }
+        let failure = elements("list-failure")
+        XCTAssertEqual(one(failure, "tasks.retry")?.prominent, true, "`.borderedProminent`: \(failure)")
+        let toolbar = one(failure, "toolbar")
+        XCTAssertEqual(toolbar?.role, "toolbar", "\(failure)")
+        XCTAssertEqual(toolbar.map { [$0.frame[0], $0.frame[1], $0.frame[2]] }, [0, 0, 1024], "the window's toolbar, across its top")
+        let settings = failure.first { $0.role == "button" && $0.label == "Settings" }
+        if let settings, let toolbar {
+            XCTAssertTrue(settings.frame[1] >= toolbar.frame[1] && settings.frame[1] + settings.frame[3] <= toolbar.frame[1] + toolbar.frame[3],
+                          "the toolbar's action lies in it: \(failure)")
+        } else {
+            XCTFail("no Settings button: \(failure)")
+        }
+
+        let list = elements("list-loaded")
+        XCTAssertEqual(one(list, "tasks.add").map { [$0.prominent, $0.enabled] }, [false, false], "a bordered button, disabled with no draft: \(list)")
+        XCTAssertNil(list.first { $0.role == "sidebar" }, "no split view")
+        XCTAssertTrue(list.allSatisfy { $0.frame.count == 4 && $0.frame[2] > 0 && $0.frame[3] > 0 })
+        XCTAssertNotNil(list.first { $0.role == "container" && $0.background != nil }, "\(list)")
+
+        let detail = elements("detail")
+        XCTAssertEqual(one(detail, "detail.title")?.heading, true, "the header trait: \(detail)")
+        XCTAssertEqual(one(detail, "detail.toggle")?.heading, false)
+        XCTAssertEqual(detail.filter { $0.role == "back" }.count, 1, "the pushed level's back button: \(detail)")
+        XCTAssertNil(list.first { $0.role == "back" }, "none at the root")
+
+        let split = elements("list-sidebar")
+        let sidebar = split.first { $0.role == "sidebar" }
+        XCTAssertEqual(sidebar.map { [$0.frame[0], $0.frame[1]] }, [0, 0], "the leading column: \(split)")
+        XCTAssertLessThan(sidebar?.frame[2] ?? 1024, 512)
+        XCTAssertNotNil(sidebar?.background)
+    }
 }

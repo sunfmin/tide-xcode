@@ -304,7 +304,8 @@ pub impl ToJson for Capture with fn to_json(self) {
 ///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, the host that drew it, its image and that image's SHA-256, and
-/// each semantic item the host read, `(id, role, label)`.
+/// each element the host read, as the evidence writes it (`Element`'s
+/// fields, `frame` as `[x, y, width, height]`).
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -313,45 +314,14 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
-  semantics : Array[(String, String, String)]
-}
-
-///|
-/// The role a host's semantic item takes as an element: its own when it is
-/// one of `roles`, a field as `text_field`, a title, banner or status as
-/// `text`, anything else (a row, a list) as `container`.
-fn semantic_role(role : String) -> String {
-  if roles.contains(role) {
-    return role
-  }
-  match role {
-    "field" | "textbox" | "secure" => "text_field"
-    "title" | "banner" | "status" | "label" => "text"
-    _ => "container"
-  }
+  elements : Array[Json]
 }
 
 ///|
 /// The evidence file of `revision` holding `captures`, as `Evidence::read`
-/// reads it: each semantic item an element with its id, role and label (its
-/// text, for text). What a host does not read, it leaves out.
+/// reads it. What a host does not read, it leaves out.
 pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
   let file = captures.map(c => {
-    let elements = c.semantics.map(item => {
-      let (id, role, label) = item
-      let role = semantic_role(role)
-      let element : Map[String, Json] = {
-        "id": Json::string(id),
-        "role": Json::string(role),
-      }
-      if label != "" {
-        element["label"] = Json::string(label)
-        if role == "text" {
-          element["text"] = Json::string(label)
-        }
-      }
-      Json::object(element)
-    })
     let capture : Json = {
       "screen": Json::string(c.screen),
       "state": Json::string(c.state),
@@ -359,7 +329,7 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
       "host": Json::string(c.host),
       "digest": Json::string("sha256:\{c.sha256}"),
       "image": Json::string(c.image),
-      "elements": Json::array(elements),
+      "elements": Json::array(c.elements),
     }
     capture
   })

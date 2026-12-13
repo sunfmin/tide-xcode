@@ -417,4 +417,38 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(try Command.run(["security", "list-keychains", "-d", "user"]).output, keychains, "the search list untouched")
         XCTAssertEqual(Command.ran.filter { $0.contains { $0.contains("simctl") || $0.contains("Simulator") } }, [])
     }
+
+    /// The evidence's fields the taste rules read, each from iOS's own
+    /// drawing: the prominent action, a heading, the navigation bar, a
+    /// pushed level's back button and, on iPad, the sidebar, every
+    /// element's frame in the window's points.
+    func testEachCaptureCarriesTheElementsTheTasteRulesRead() {
+        func elements(_ session: String, _ scenario: String, _ variant: String) -> [Element] {
+            ok(HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant))
+            defer { _ = host.handle(HostCommand(.close, session: session)) }
+            return capture(session, "\(scenario)-\(variant)").elements
+        }
+        func one(_ found: [Element], _ id: String) -> Element? { found.first { $0.id == id } }
+        let failure = elements("a", "list-failure", "iphone-light")
+        XCTAssertEqual(one(failure, "tasks.retry")?.prominent, true, "`.borderedProminent`: \(failure)")
+        let bar = failure.first { $0.role == "toolbar" }
+        XCTAssertEqual(bar.map { [$0.frame[0], $0.frame[2]] }, [0, 393], "the navigation bar, across the window: \(failure)")
+
+        let list = elements("a", "list-loaded", "iphone-light")
+        XCTAssertEqual(one(list, "tasks.add").map { [$0.prominent, $0.enabled] }, [false, false], "a plain button, disabled with no draft: \(list)")
+        XCTAssertTrue(list.allSatisfy { $0.frame.count == 4 && $0.frame[2] > 0 && $0.frame[3] > 0 })
+        XCTAssertNotNil(list.first { $0.role == "container" && $0.background != nil }, "\(list)")
+        XCTAssertNil(list.first { $0.role == "back" }, "none at the root")
+
+        let detail = elements("a", "detail", "iphone-light")
+        XCTAssertEqual(one(detail, "detail.title")?.heading, true, "the header trait: \(detail)")
+        XCTAssertEqual(one(detail, "detail.toggle")?.heading, false)
+        XCTAssertEqual(detail.filter { $0.role == "back" }.count, 1, "the pushed level's back button: \(detail)")
+
+        let split = elements("b", "list-sidebar", "ipad-light")
+        let sidebar = split.first { $0.role == "sidebar" }
+        XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")
+        XCTAssertLessThan(sidebar?.frame[2] ?? 820, 410)
+        XCTAssertNil(elements("x", "list-sidebar", "iphone-light").first { $0.role == "sidebar" }, "collapsed on a compact iPhone")
+    }
 }

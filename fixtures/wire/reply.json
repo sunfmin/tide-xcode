@@ -19,6 +19,49 @@
     "approximations" : [
       "text drawn at the Mac's text size"
     ],
+    "elements" : [
+      {
+        "enabled" : true,
+        "frame" : [
+          0,
+          0,
+          393,
+          96
+        ],
+        "heading" : false,
+        "id" : "navigation-bar",
+        "prominent" : false,
+        "role" : "toolbar"
+      },
+      {
+        "enabled" : true,
+        "frame" : [
+          16,
+          40,
+          88,
+          44
+        ],
+        "heading" : false,
+        "id" : "add",
+        "label" : "Add",
+        "prominent" : true,
+        "role" : "button"
+      },
+      {
+        "background" : "#F2F2F7",
+        "enabled" : true,
+        "frame" : [
+          0,
+          0,
+          393,
+          852
+        ],
+        "heading" : false,
+        "id" : "container",
+        "prominent" : false,
+        "role" : "container"
+      }
+    ],
     "height" : 1704,
     "host" : "iOS",
     "path" : "list-two/iphone-dark-xxl.png",

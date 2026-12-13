@@ -197,6 +197,74 @@ final class Canvas {
         }
     }
 
+    /// Every element of the window as the evidence reads it: each
+    /// accessibility element by its traits (a header a heading, the
+    /// navigation bar's back button `back`), the bars UIKit draws
+    /// `toolbar`, the shown primary column of a split view the `sidebar`,
+    /// and as `container`s the drawn view, its scroll views and their cells.
+    func found() -> [Found] {
+        var found: [Found] = []
+        var visited = Set<ObjectIdentifier>()
+        let fields = textInputs()
+        func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
+        // An element under an accessibility element is none of its own, as
+        // VoiceOver reads it; a view drawn fully transparent shows nothing.
+        func walk(_ element: NSObject, bar: Bool, within: Bool) {
+            guard visited.insert(ObjectIdentifier(element)).inserted else { return }
+            if let view = element as? UIView, view.alpha < 0.01 { return }
+            var bar = bar
+            let id = Canvas.identifier(element)
+            if let view = element as? UIView {
+                if view is UINavigationBar || view is UIToolbar {
+                    found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
+                    bar = true
+                } else if view === controller?.view || (view is UIScrollView && !(view is UITextView))
+                            || view is UICollectionViewCell || view is UITableViewCell {
+                    found.append(Found(id: id, role: "container", frame: box(view)))
+                }
+            }
+            if !within, element.isAccessibilityElement, let frame = frame(of: element) {
+                let traits = element.accessibilityTraits
+                let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
+                let input = textInput(of: element, among: fields)
+                var role: String?
+                if input != nil { role = "text_field" }
+                else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
+                else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
+                else if traits.contains(.link) { role = "link" }
+                else if traits.contains(.adjustable) { role = "slider" }
+                else if traits.contains(.image) { role = "image" }
+                else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
+                if let role {
+                    let text = role == "text_field" ? ((input as? UITextField)?.text ?? (input as? UITextView)?.text) : (role == "text" ? label : nil)
+                    found.append(Found(
+                        id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
+                        role: role, label: label, text: text, frame: frame,
+                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header)
+                    ))
+                }
+            }
+            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement) }
+        }
+        walk(window, bar: false, within: false)
+        found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
+        return found
+    }
+
+    /// The primary column of each split view drawn beside its other
+    /// columns, in the window's points.
+    private func sidebars() -> [CGRect] {
+        func all(_ controller: UIViewController) -> [UIViewController] {
+            [controller] + controller.children.flatMap(all)
+        }
+        return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
+            guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
+                  !primary.isHidden else { return nil }
+            let frame = primary.convert(primary.bounds, to: window).intersection(window.bounds)
+            return !frame.isNull && frame.width < window.bounds.width ? frame : nil
+        }
+    }
+
     /// Presses `element` as an assistive client would: the view's own
     /// action runs. False when it took no activation.
     func press(_ element: NSObject) -> Bool {

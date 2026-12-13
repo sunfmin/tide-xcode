@@ -96,6 +96,7 @@ public final class Session {
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
+            elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
             approximations: Canvas.approximations(of: variant), runtime: .current
         )
         return (capture, png)

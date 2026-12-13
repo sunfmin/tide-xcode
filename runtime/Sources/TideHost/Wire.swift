@@ -250,6 +250,8 @@ public struct Capture: Codable, Equatable {
     /// The digest of the prototype's sources the frame was built from.
     public var revision: String
     public var semantics: [SemanticItem]
+    /// Every element the frame shows, as the evidence reads it.
+    public var elements: [Element]
     /// What the frame does not show as the platform would.
     public var approximations: [String]
     /// The runtime that drew it, as the host measured it at launch: an

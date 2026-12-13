@@ -763,12 +763,53 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
       host,
       presentation: { focus: None, scroll: None, },
       revision: "r1",
-      semantics: [
-        { id: "add", role: "button", label: "Add", },
-        { id: "title", role: "title", label: "Items", },
-        { id: "row-1", role: "row", label: "Milk", },
-        { id: "draft", role: "field", label: "", },
-      ],
+      semantics: [{ id: "add", role: "button", label: "Add", }],
+      elements: Some([
+        {
+          id: "navigation-bar",
+          role: "toolbar",
+          label: None,
+          text: None,
+          frame: [0, 0, 393, 96],
+          enabled: true,
+          prominent: false,
+          heading: false,
+          background: None,
+        },
+        {
+          id: "navigation-title",
+          role: "text",
+          label: Some("Items"),
+          text: Some("Items"),
+          frame: [16, 52, 87, 41],
+          enabled: true,
+          prominent: false,
+          heading: true,
+          background: None,
+        },
+        {
+          id: "add",
+          role: "button",
+          label: Some("Add"),
+          text: None,
+          frame: [344, 100, 33, 44],
+          enabled: false,
+          prominent: true,
+          heading: false,
+          background: None,
+        },
+        {
+          id: "container",
+          role: "container",
+          label: None,
+          text: None,
+          frame: [0, 0, 393, 852],
+          enabled: true,
+          prominent: false,
+          heading: false,
+          background: Some("#F2F2F7"),
+        },
+      ]),
       approximations: [],
       runtime: None,
     }
@@ -797,6 +838,30 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(e.captures().map(c => c.id()), [
     "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,1440x900,light,en,large",
   ])
+  // Each element as the host read it: its frame, prominence, heading,
+  // state and background.
+  let read = e.captures()[0].elements
+  assert_eq(Array::from_fixed_array(read).map(x => x.id), [
+    "navigation-bar", "navigation-title", "add", "container",
+  ])
+  assert_eq(read[0].role, "toolbar")
+  assert_eq((read[1].heading, read[1].text), (true, Some("Items")))
+  assert_eq(
+    (read[2].prominent, read[2].enabled, read[2].y, read[2].height),
+    (true, false, Some(100.0), Some(44.0)),
+  )
+  assert_eq(read[3].background, Some("#F2F2F7"))
+  let bare = @hostwire.Capture::{
+    ..capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
+    elements: None,
+  }
+  let unread = try {
+    @project.evidence("r1", [manifest("iOS", [bare])], variants) |> ignore
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(unread, msg="a capture with no elements is refused")
   let refused = try {
     @project.evidence(
       "r1",

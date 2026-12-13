@@ -43,11 +43,14 @@ public struct TasksState: Codable, Equatable {
     public var path: [Route]
     public var list: ListPhase
     public var draft: String
+    /// Whether the list sits beside a sidebar of lists, a split view.
+    public var sidebar: Bool
 
-    public init(path: [Route] = [], list: ListPhase, draft: String = "") {
+    public init(path: [Route] = [], list: ListPhase, draft: String = "", sidebar: Bool = false) {
         self.path = path
         self.list = list
         self.draft = draft
+        self.sidebar = sidebar
     }
 
     var items: [TaskItem] {

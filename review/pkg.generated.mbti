@@ -105,7 +105,7 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
-  semantics : Array[(String, String, String)]
+  elements : Array[@json.Json]
 }
 
 #derive(Eq, @debug.Debug)
