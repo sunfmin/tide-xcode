@@ -329,17 +329,17 @@ async fn apply(
   answer(
     false,
     Some({
-      scenarios: after.fold(init=0, (n, h) => {
-        if h.1.length() > n {
-          h.1.length()
-        } else {
-          n
-        }
-      }),
+      scenarios: most_scenarios(after),
       changed: @project.compare_hosts(before, after),
       seconds: ((@async.now() - start) / 100L).to_double() / 10.0,
     }),
   )
+}
+
+///|
+/// The most scenarios any one host's replay holds.
+fn[H, R] most_scenarios(replays : Array[(H, Array[R])]) -> Int32 {
+  replays.fold(init=0, (n, h) => if h.1.length() > n { h.1.length() } else { n })
 }
 
 ///|
@@ -420,36 +420,47 @@ async fn replay_scenarios(
 async fn measure(dir : String, samples : Int32) -> @core.Answer {
   let seen = see(dir)
   let hosts = seen.manifest.hosts()
-  let reports : Map[String, Json] = Map([])
-  let over : Array[String] = []
+  let reports = []
   for host in hosts {
     let out = run_host(dir, seen.manifest, "measure", "measure", on=host, extra=[
       "--samples",
       samples.to_string(),
     ])
-    let prefix = if hosts.length() > 1 { "\{host.name()} host: " } else { "" }
-    reports[host.name()] = read(out, "the measurement", json => {
-      guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
-        raise @input.InputError::BadInput(
-          "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
-        )
-      }
-      for line in missed {
-        if line is String(s) {
-          over.push(prefix + s)
-        }
-      }
-      json
-    })
+    reports.push((host.name(), read(out, "the measurement", json => json)))
   }
-  @core.Answer::measured(
-    if hosts.length() == 1 {
-      reports.values().collect()[0]
-    } else {
-      Json::object(reports)
-    },
-    over,
-  )
+  let (report, over) = measurement(reports) catch {
+    e => raise Stop(@core.Answer::input(e))
+  }
+  @core.Answer::measured(report, over)
+}
+
+///|
+/// The report and the misses of the measurements of `reports`, each by its
+/// host's name: one host's report is its own; several are keyed by host,
+/// and each miss names its host.
+fn measurement(
+  reports : Array[(String, Json)],
+) -> (Json, Array[String]) raise @input.InputError {
+  let over = []
+  for report in reports {
+    let (host, json) = report
+    guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
+      raise @input.InputError::BadInput(
+        "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
+      )
+    }
+    let prefix = if reports.length() > 1 { "\{host} host: " } else { "" }
+    for line in missed {
+      if line is String(s) {
+        over.push(prefix + s)
+      }
+    }
+  }
+  if reports.length() == 1 {
+    (reports[0].1, over)
+  } else {
+    (Json::object(Map::from_array(reports)), over)
+  }
 }
 
 ///|
