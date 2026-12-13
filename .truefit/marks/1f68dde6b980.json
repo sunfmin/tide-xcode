@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Claude, for Felix, from the plant-care trial of 2026-12-14: on a locked session the app wrote nothing and the error named no reason, and seven apps outlived the runs that launched them, holding the identifiers until every later run was refused.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:3",
+  "why": "the decision's source, no promise"
+}

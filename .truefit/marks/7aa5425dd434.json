@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "When no identifier is free, one whose owner is gone is taken back and its app ended; one a live owner holds never is, and the refusal names each owner.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:9"
+}
