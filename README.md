@@ -24,6 +24,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Replay and the budget on the generated app](docs/adr/0012-replay-and-budget.md)
 - [Capability modules](docs/adr/0013-capability-modules.md)
 - [The integration boundary](docs/adr/0014-integration-boundary.md)
+- [Recordable starter flows](docs/adr/0015-recordable-starter.md)
 
 ## Native host
 

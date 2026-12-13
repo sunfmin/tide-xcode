@@ -121,7 +121,7 @@ check = [
 name = "generated-flows-closed-no-simulator"
 says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
 source = "docs/adr/0009-generated-project.md:19"
-check = ["test new writes a project that inspects current, with its core flow closed, and a rerun writes nothing"]
+check = ["test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing"]
 
 [[promise]]
 name = "check-no-simulator"
@@ -412,3 +412,24 @@ name = "modules-on-fixtures"
 says = "A project runs every module on its fixtures until the owner passes the live implementation."
 source = "docs/adr/0013-capability-modules.md:11"
 check = ["test add writes a module once: the manifest declares it, inspect lists it, a rerun writes nothing"]
+
+[[promise]]
+name = "starter-controls-own-ids"
+says = "So every control a starter screen draws carries its own ID, and no container's ID covers the controls inside it."
+source = "docs/adr/0015-recordable-starter.md:11"
+check = ["test webdriver drives the app template's own controls, each by its own semantic ID"]
+
+[[promise]]
+name = "starter-held-by-webdriverio"
+says = "A WebdriverIO case drives the template through `tide-xcode webdriver` and holds both rules in every scenario."
+source = "docs/adr/0015-recordable-starter.md:11"
+check = ["test webdriver drives the app template's own controls, each by its own semantic ID"]
+
+[[promise]]
+name = "starter-three-core-flows"
+says = "A new project declares three core flows: `create-item` (the scenario `add-item`), `edit-item` (`edit-item`) and `complete-item` (`complete-item`)."
+source = "docs/adr/0015-recordable-starter.md:7"
+check = [
+    "test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing",
+    "test webdriver drives the app template's own controls, each by its own semantic ID",
+]
