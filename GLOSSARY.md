@@ -9,7 +9,7 @@
 - **Integration** connects the reviewed path to real business services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
 - A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
-- A **guidance entry** is one line of the design catalog: Apple's guidance paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
+- A **guidance entry** is one line of the design catalog: Apple's guidance, or a **taste entry** (kind `taste`: what makes a screen good beyond conformance, with its basis and its source's licence), paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
 - A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state in one variant, its image digest and its elements.
 - The **scope** of a change is the captures added or whose digest changed since the base evidence, the evidence last reviewed.

@@ -1,0 +1,99 @@
+tide-xcode
+Third-party notices
+
+The design catalog (design/apple.jsonl) holds taste entries (sourceKind
+品味) paraphrased, in our own words, from the works below, each used under
+its licence. Each entry links the file it comes from. No text of these
+works is copied into the catalog beyond short rule names. The works were
+read in full on 2026-12-13 at the commits named.
+
+Apple's Human Interface Guidelines, App Review Guidelines, documentation
+and WWDC sessions are paraphrased with links and never quoted. No Apple
+Design Resources image, Mobbin screen or screenshot of Apple's apps is
+included.
+
+
+Impeccable, native layer
+  https://github.com/pbakaus/impeccable (commit 6a5c946)
+  Licence: Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+  Copyright 2025 Paul Bakaus
+  Taken: from skill/reference/ios.md, the iOS and iPadOS rules and the
+  "ported from a website" test; from audit.native.md, the five-dimension
+  0 to 4 native audit; from adapt.native.md, "restructure, don't stretch"
+  for iPad. Impeccable's NOTICE.md says ios.md is distilled from ehmo's
+  platform-design-skills (https://github.com/ehmo/platform-design-skills,
+  MIT License, ehmo).
+
+frontend-design (Anthropic)
+  https://github.com/anthropics/skills/tree/main/skills/frontend-design
+  (commit c82f95b)
+  Licence: Apache License 2.0 (skills/frontend-design/LICENSE.txt)
+  Copyright Anthropic, PBC
+  Taken: only the plan-then-critique process, "spend boldness in one
+  place", the guidance on writing copy, line length, and its list of the
+  defaults generated design clusters around. Not taken: its web
+  aesthetics or its brief for a distinctive identity, which conflicts with
+  platform conformance.
+
+bama, mac-design
+  https://github.com/daveebbelaar/bama/tree/main/skills/design/mac-design
+  (commit 22dc792)
+  Licence: MIT License
+  Copyright (c) 2026 Dave Ebbelaar
+  Taken: from design-rules.md, SKILL.md, toolbars.md, menus.md and
+  settings.md, the Mac rules on structure, toolbars, menus, settings,
+  windows, type, colour, spacing, undo and launch.
+
+apple-design (Emil Kowalski)
+  https://github.com/emilkowalski/skills/tree/main/skills/apple-design
+  (commit 8191efe)
+  Licence: MIT License
+  Copyright (c) 2026 Emil Kowalski
+  Taken: the motion and gesture rules (response, interruptibility,
+  springs, velocity handoff, spatial consistency, reduced motion,
+  multimodal feedback), restated in SwiftUI terms.
+
+Web Interface Guidelines (Vercel)
+  https://github.com/vercel-labs/web-interface-guidelines (commit 434b7f9)
+  Licence: MIT License
+  Copyright (c) 2025 Vercel Labs
+  Taken: only platform-neutral rules from command.md: errors with a next
+  step, inline validation, the submit action enabled at rest, undo for
+  destructive actions, interactive states, the ellipsis character.
+
+swiftui-design-principles
+  https://github.com/arjitj2/swiftui-design-principles (commit 791d22d)
+  Licence: MIT License
+  Copyright (c) 2026 arjitj2
+  Taken: one headline without repeated explanation; the spacing scale and
+  few type sizes.
+
+macos-golden-gate-design
+  https://github.com/gambadio/macos-golden-gate-design (commit b7068fc)
+  Licence: MIT License
+  Copyright (c) 2026 Ricardo Kupper
+  Taken: the window is the container; no cards in it.
+
+
+MIT License text, for the works above under it:
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+  OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The Apache License 2.0 text, for the works above under it: LICENSES/Apache-2.0.txt

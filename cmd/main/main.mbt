@@ -34,7 +34,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The catalog
     #|
-    #|`tide-xcode` carries a catalog of {const:entries} entries paraphrasing Apple's Human Interface Guidelines, App Review Guidelines and developer documentation, from {const:pages} pages. Each entry has a stable id (`AD-` and three or more digits, never reused for another meaning), its group and topic, the platforms it applies to, the first release when its source names one (`since`, else `null`: recheck the source for each release), its kind, its method, the guidance, how to gather its `evidence`, and its `source`: the page under `https://developer.apple.com/` and its section. Run `tide-xcode guidance` to read entries, filtered.
+    #|`tide-xcode` carries a catalog of {const:entries} entries paraphrasing Apple's Human Interface Guidelines, App Review Guidelines and developer documentation, and taste guidance (below), from {const:pages} pages. Each entry has a stable id (`AD-` and three or more digits, never reused for another meaning), its group and topic, the platforms it applies to, the first release when its source names one (`since`, else `null`: recheck the source for each release), its kind, its method, the guidance, how to gather its `evidence`, and its `source`: the page, under `https://developer.apple.com/` or for a taste entry one of the sources below, its section and its licence. Run `tide-xcode guidance` to read entries, filtered.
     #|
     #|Its kinds keep three things apart:
     #|
@@ -47,6 +47,20 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|The platforms, as `--platform` takes them:
     #|
     #|{table:platform}
+    #|
+    #|## Taste
+    #|
+    #|Conformance is not enough: a screen can pass every rule and still repeat its title three times, grey out its main action, or stretch an iPhone layout across a Mac window. The catalog's taste entries (`--kind taste`) name what makes a screen good, so what tide-xcode builds has taste by default. Each says what it can be checked from, its `basis`:
+    #|
+    #|{table:basis}
+    #|
+    #|Their sources, each other than Apple's named in the repository's NOTICE with its licence and what was taken (`source.licence` of an entry):
+    #|
+    #|{table:source}
+    #|
+    #|A rule for iOS and iPadOS (44 pt targets, Dynamic Type styles) is not a Mac rule (13 pt body, `.controlSize`, toolbar, sidebar and menus): each entry names the platforms it holds for. The taste entries by platform:
+    #|
+    #|{const:taste}
     #|
     #|## The design system
     #|
@@ -405,7 +419,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Answers the design catalog's entries matching every filter given, offline: run it before designing a screen, and to read what a finding cites.
           #|
-          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 142, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…"}}]}`; with no filter, every entry. `kind`, `method` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
+          #|It reads only the catalog built into the binary. It answers `{"count": 2, "total": 207, "entries": [{"id": "AD-075", "group": "无障碍", "topic": "文字对比度", "platforms": ["iOS", "iPadOS", "macOS"], "since": null, "kind": "recommendation", "method": "assisted", "basis": null, "guidance": "…", "evidence": "…", "source": {"url": "https://developer.apple.com/…", "section": "…", "licence": null}}]}`; with no filter, every entry. A taste entry names its `basis` and, when its source is not Apple's, the source's `licence`. `kind`, `method`, `basis` and the platforms are explained in the topic [design](help:design). A filter that matches nothing answers `"count": 0`.
         ),
         args=[
           @help.Arg::option(
@@ -658,6 +672,9 @@ fn manual() -> @help.Help[Command] {
   .table("kind", @design.Kind::all())
   .table("method", @design.Method::all())
   .table("platform", @design.Platform::all())
+  .table("basis", @design.Basis::all())
+  .table("source", @design.sources)
+  .constant("taste", @design.taste(catalog))
   .table("severity", @design.Severity::all())
   .table("token_rule", @tokens.Rule::all())
   .table("review_rule", @review.Rule::all())

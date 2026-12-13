@@ -13,3 +13,15 @@ Reproduce the initial counts with `jq -s '[length, (map(.url | split("#")[0]) | 
 Define an app-specific native design system before building screens. Reuse semantic colors, typography, spacing, controls, accessibility behavior and motion from a single set of tokens. Exercise size, text scale, light and dark appearances, localization and state changes.
 
 Run an independent fresh AI review for every UI change. Include the relevant guidance, context and captures. Classify a deterministic violation of a mandatory rule as **Error** and block it. A **Warning** requires correction or an explanation. A **Review** item requires judgment and evidence. The catalog's method describes how to gather evidence. It conveys no severity on its own. Human approval of core flows remains separate under ADR 0005.
+
+## Taste
+
+Amended 2026-12-13. Felix: “默认用 TIDE Xcode 做出来的东西就是有品位的。” Built into the tool, not installed as skills.
+
+Taste is part of the catalog: entries of kind `taste` (`品味`), each naming its platforms (an iOS rule is not a Mac rule) and its basis (captures, code or judgement).
+
+Sources, licences checked 2026-12-13: Impeccable's native layer (Apache-2.0) for iOS; bama's mac-design (MIT) for the Mac; Emil Kowalski's apple-design (MIT) for motion; Vercel's Web Interface Guidelines, arjitj2's swiftui-design-principles, gambadio's macos-golden-gate-design (MIT), in part.
+
+Anthropic's frontend-design (Apache-2.0) gives only its process, restraint, copy and generated-default list; its distinctive-identity brief conflicts with platform conformance. [NOTICE](../../NOTICE) names each source and what was taken. Apple is paraphrased, never quoted; no Apple Design Resources, Mobbin or Apple app screenshots are bundled.
+
+Now 207 entries from 67 pages, 65 of them taste.

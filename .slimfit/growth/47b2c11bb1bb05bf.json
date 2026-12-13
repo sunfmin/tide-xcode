@@ -1,0 +1,10 @@
+{
+  "tree": "cff7bdc1d4ea5e5655561ae6f91e007ec3a7fb97+f2abc10dde15c107",
+  "lines": 172,
+  "serves": "tide-xcode#31",
+  "considered": "the catalog's existing Kind/Method tables and select(); a per-line licence field; the Source enum with five matches (replaced by one data table); taste()'s own order array (Map keeps insertion order)",
+  "reviewer": "codex:01a26fc0-6f18-7632-b074-034ae171962b:default",
+  "author": "claude-code:683d1d44-07a9-58cc-bbf7-c1f5e689d927:opus",
+  "cut": "In design/design.mbt, reuse select(kind=Taste) and let the insertion-ordered Map preserve platform-section order, deleting taste’s parallel order array. Store only the resolved licence on Entry because its consumers already have the URL and never use the rest of the Source. Keep Source::of_url private and regenerate design/pkg.generated.mbti. In cmd/main/review_wbtest.mbt, fold the taste help and guidance assertions into the existing tests for those commands to reuse their setup.",
+  "answer": "Made the design.mbt cuts: taste() reuses select(kind=Taste) over an insertion-ordered Map, Entry keeps only the licence, of_url is private, mbti regenerated; Source became one data table before review. Kept the cmd/main taste tests separate: test lines are not source lines, so folding them changes no growth, and separate names say what each checks."
+}
