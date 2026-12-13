@@ -12,7 +12,7 @@ Reproduce the initial counts with `jq -s '[length, (map(.url | split("#")[0]) | 
 
 Define an app-specific native design system before building screens. Reuse semantic colors, typography, spacing, controls, accessibility behavior and motion from a single set of tokens. Exercise size, text scale, light and dark appearances, localization and state changes.
 
-Run an independent fresh AI review for every UI change; taste in pairs ([0020](0020-pairwise-taste.md)). Include the relevant guidance, context and captures. Classify a deterministic violation of a mandatory rule as **Error** and block it. A **Warning** requires correction or an explanation. A **Review** item requires judgment and evidence. The catalog's method describes how to gather evidence. It conveys no severity on its own. Human approval of core flows remains separate under ADR 0005.
+Run an independent fresh AI review for every UI change. Taste in pairs: [0020](0020-pairwise-taste.md). Include the relevant guidance, context and captures. Classify a deterministic violation of a mandatory rule as **Error** and block it. A **Warning** requires correction or an explanation. A **Review** item requires judgment and evidence. The catalog's method describes how to gather evidence. It conveys no severity on its own. Human approval of core flows remains separate under ADR 0005.
 
 ## Taste
 
