@@ -506,16 +506,17 @@ check = ["test a screenshot missing, of a size App Store Connect does not take, 
 [[promise]]
 name = "target-only-on-its-runtime"
 says = "A session asking `moonlight:target` opens only on a runtime that satisfies it."
-source = "docs/adr/0018-target-and-runtime.md:9"
+source = "docs/adr/0018-target-and-runtime.md:11"
 check = [
     "test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client",
-    "test a target the provider's runtime does not serve is refused, naming its runtime and compatibility mode",
+    "test the iOS host's app on a Mac serves iPhone and iPad targets in compatibility mode, only to a client that accepts it",
+    "test a device runtime serves its own target alone, and a target switch is refused",
 ]
 
 [[promise]]
 name = "every-state-observed"
 says = "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations."
-source = "docs/adr/0018-target-and-runtime.md:13"
+source = "docs/adr/0018-target-and-runtime.md:15"
 check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
 [[promise]]
