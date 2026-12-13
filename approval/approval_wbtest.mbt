@@ -769,7 +769,7 @@ test "a recorded flow judges a target only bound to it and last replayed green o
 }
 
 ///|
-test "a flow bound with the compatibility opt-in is bound to its target (tide-xcode#58)" {
+test "a flow bound with the compatibility opt-in is bound to its target" {
   let on_mac = @design.runtime(
     IOS,
     system="iOS 27.2",
