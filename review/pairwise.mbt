@@ -203,20 +203,26 @@ pub fn Preference::read(
       "the preference answers comparison \{comparison}, not \{asked.digest}",
     )
   }
-  let preferred = match o.string("preferred") {
-    "first" => First
-    "second" => Second
-    s =>
-      raise @input.BadInput(
-        "the preference's `preferred` is `\{s}`: it is `first` or `second`, a choice even when close",
-      )
-  }
+  let preferred = side(o)
   {
     comparison,
     capture: asked.capture,
     order: asked.order,
     preferred,
     reason: o.string("reason"),
+  }
+}
+
+///|
+/// The side `o` names as `preferred`, refused unless one of the two.
+fn side(o : @input.Obj) -> Side raise @input.InputError {
+  match o.string("preferred") {
+    "first" => First
+    "second" => Second
+    s =>
+      raise @input.BadInput(
+        "\{o.at("preferred")} is `\{s}`: it is `first` or `second`, a choice even when close",
+      )
   }
 }
 
@@ -231,11 +237,7 @@ fn preference(json : Json, path : String) -> Preference raise @input.InputError 
     "approved_first" => ApprovedFirst
     s => raise @input.BadInput("\{o.at("order")} `\{s}` is no order")
   }
-  let preferred = match o.string("preferred") {
-    "first" => First
-    "second" => Second
-    s => raise @input.BadInput("\{o.at("preferred")} `\{s}` is no side")
-  }
+  let preferred = side(o)
   {
     comparison: o.string("comparison"),
     capture: o.string("capture"),
