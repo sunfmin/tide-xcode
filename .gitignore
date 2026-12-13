@@ -3,3 +3,6 @@ _build/
 .mooncakes/
 # Written by cmd/main's pre-build (scripts/version.sh).
 /cmd/main/version.mbt
+# SwiftPM's build output and Xcode's package state.
+.build/
+.swiftpm/

@@ -1,0 +1,15 @@
+# 0007 · A native host loads the prototype as a library
+
+Accepted 2026-12-13. Codex for Felix, recorded on the first native scene runtime: “Prove the native scene runtime independently of protocol delivery”, choosing the local host first “because edit latency and view reuse can be measured independently”.
+
+## Boundary
+
+The [runtime package](../../runtime/Package.swift) holds TideScene and the macOS host. A prototype declares its state, actions, fixtures, scenarios and views once through `TideScene.Prototype`. Its package builds a dynamic library that exports four C functions. JSON and the rendered `NSView` are all that cross them. The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting. A loaded image stays in memory until the host exits.
+
+## State
+
+A session holds its run as JSON: the state and its world, a clock, identifiers, fixtures and pending work. A reload keeps the run when the new state type still decodes it. Otherwise the session restarts its scenario and the reload names the reason. A version number written by hand plays no part. Focus and scroll belong to the session's presentation, not the model.
+
+## Sessions and capture
+
+Each session owns its run, presentation, variant and offscreen window. Closing one leaves the others unchanged. The host captures only its own windows and synthesizes no input events. It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands. Each capture records the approximations of its variant.

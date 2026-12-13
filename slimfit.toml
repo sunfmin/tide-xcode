@@ -9,3 +9,16 @@ root = "."
 # The mutants of everything since the base run at promotion, picked by a
 # second agent, none at a landing (`slimfit help factorium`).
 mutants_target = "origin/main"
+
+# The Swift runtime (docs/adr/0007-native-host.md): TideScene and the host,
+# whose tests build and load the reference prototype.
+[[suite]]
+name = "runtime"
+preset = "swift"
+root = "runtime"
+
+# The reference prototype: its scenarios, reducer and catalog.
+[[suite]]
+name = "tasks"
+preset = "swift"
+root = "runtime/Examples/Tasks"
