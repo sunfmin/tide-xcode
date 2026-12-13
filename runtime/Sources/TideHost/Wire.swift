@@ -121,6 +121,9 @@ public struct HostReply: Codable, Equatable {
     /// `catalog`'s answer: the loaded prototype's variants this host does
     /// not draw, each with why. The catalogs answered leave them out.
     public var uncovered: [Uncovered]?
+    /// `catalog`'s answer on the iOS host: the runtime its app reported at
+    /// launch, on this Mac or a device.
+    public var runtime: HostRuntime?
     /// `shot`'s PNG, base64.
     public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file
@@ -297,18 +300,54 @@ public enum CommandLoop {
     /// answered with the commands there are.
     public static func start(_ answer: @escaping @MainActor (HostCommand) -> HostReply) {
         Thread.detachNewThread {
-            while let line = readLine() {
-                DispatchQueue.main.sync {
-                    MainActor.assumeIsolated {
-                        guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
-                            let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
-                            return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
-                        }
-                        emit(answer(command))
-                    }
-                }
-            }
+            while let line = readLine() { answerLine(line, answer) }
             exit(0)
+        }
+    }
+
+    /// The argument that has a device's app read its commands from the
+    /// file `Documents/command` of its container, which `devicectl device
+    /// copy to` overwrites with each, as `devicectl`'s console carries no
+    /// input (docs/adr/0017-ios-host.md).
+    public static let inboxArgument = "--inbox"
+    /// The inbox's path in the app's container.
+    public static let inboxPath = "Documents/command"
+    /// The command that ends the app, as the end of input does.
+    public static let end = "end"
+
+    /// What the inbox holds for the `sequence`th command `line`: the Mac
+    /// numbers each, so the app tells a new one from the one it answered.
+    public static func inboxLine(_ sequence: Int, _ line: String) -> String { "\(sequence)\t\(line)\n" }
+
+    /// Answers each new command the file `inbox` holds (`inboxLine`), once,
+    /// on stdout. A command is read only when its line is whole. Exits when
+    /// the command is `end`.
+    public static func start(inbox: URL, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+        Thread.detachNewThread {
+            var answered = 0
+            while true {
+                usleep(5_000)
+                guard let data = try? Data(contentsOf: inbox), data.last == 10,
+                      let tab = data.firstIndex(of: 9), let sequence = Int(String(decoding: data[..<tab], as: UTF8.self)),
+                      sequence > answered
+                else { continue }
+                answered = sequence
+                let line = String(decoding: data[(tab + 1)...].dropLast(), as: UTF8.self)
+                if line == end { exit(0) }
+                answerLine(line, answer)
+            }
+        }
+    }
+
+    private static func answerLine(_ line: String, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+        DispatchQueue.main.sync {
+            MainActor.assumeIsolated {
+                guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
+                    let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
+                    return emit(HostReply(error: "not a command: \(line); commands are \(names)"))
+                }
+                emit(answer(command))
+            }
         }
     }
 
@@ -328,6 +367,8 @@ public struct HostRuntime: Codable, Equatable {
     public var pid: Int32
     /// `iOS 27.2`: the system the app's UIKit is.
     public var system: String
+    /// The hardware's model identifier, `iPhone18,2` on a device.
+    public var model: String
     /// True for an iOS app on a Mac with Apple silicon.
     public var iOSAppOnMac: Bool
     /// The device's idiom: `pad`, `phone` or `mac`.
@@ -340,9 +381,10 @@ public struct HostRuntime: Codable, Equatable {
     /// as measured at launch: false for an iOS app on the Mac.
     public var textScales: Bool
 
-    public init(pid: Int32, system: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
+    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
         self.pid = pid
         self.system = system
+        self.model = model
         self.iOSAppOnMac = iOSAppOnMac
         self.idiom = idiom
         self.screenScale = screenScale
