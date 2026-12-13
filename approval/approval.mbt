@@ -286,25 +286,14 @@ pub fn combine(
           "\{path} names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
         )
       None => ()
-      Some(h) if !@design.hosts.iter().any(p => p.name() == h) =>
-        return Err(
-          "\{path} names the host `\{h}`, none of \{@design.hosts.map(p => p.name()).join(", ")}",
-        )
       Some(h) if seen.contains(h) => {
-        let missing : Array[String] = []
-        for t in targets {
-          let n = t.host().name()
-          if n != h && !seen.contains(n) && !missing.contains(n) {
-            missing.push(n)
-          }
-        }
-        let none = if missing.is_empty() {
-          ""
-        } else {
-          ", and none of the \{missing.join(" or ")} host's"
-        }
+        let none = @design.hosts
+          .filter(p => {
+            !seen.contains(p.name()) && targets.any(t => t.host() == p)
+          })
+          .map(p => ", and none of the \{p.name()} host's")
         return Err(
-          "two manifests of the \{h} host are named\{none}: pass `--captures` once per host",
+          "two manifests of the \{h} host are named\{none.join("")}: pass `--captures` once per host",
         )
       }
       Some(h) => seen.push(h)
@@ -314,8 +303,6 @@ pub fn combine(
   let uncovered : Array[Uncovered] = []
   for m in manifests {
     shots.append(m.2.shots)
-  }
-  for m in manifests {
     for u in m.2.uncovered {
       if uncovered.iter().any(k => k.variant == u.variant) {
         continue

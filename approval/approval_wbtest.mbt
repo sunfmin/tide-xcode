@@ -632,10 +632,6 @@ test "combine takes each host's manifest: a variant one leaves uncovered is no g
       "bare.json names no host: of several manifests, each must be one host's, as `tide-host captures` writes it",
     ),
   )
-  assert_eq(
-    combine(both, [("odd.json", Some("watchOS"), of_ios.2)]),
-    Err("odd.json names the host `watchOS`, none of macOS, iOS"),
-  )
   // One manifest naming no host is taken as it is.
   assert_eq(
     combine([MacOS], [("old.json", None, { shots: [mac], uncovered: [], })]),
