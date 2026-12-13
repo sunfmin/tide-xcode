@@ -427,7 +427,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
 }
 
 ///|
-test "a screenshot missing, of a size App Store Connect does not take, or with alpha blocks; none taken yet is pending" {
+test "a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending" {
   let m = { ..manifest(), platforms: [MacOS], locales: ["en"], }
   let text : Json = {
     "name": "Todo",
@@ -443,7 +443,7 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
   assert_eq(shots.length(), 2)
   let gaps = (
     shots : Array[@project.Shot],
-    drawn : Map[String, (Int32, Int32, Bool)],
+    drawn : Map[String, (Int32, Int32, Bool, String?)],
   ) => {
     @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
       (g.key, g.weight)
@@ -455,8 +455,8 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
     gaps(
       shots,
       Map::from_array([
-        (first, (2880, 1800, false)),
-        (second, (1440, 900, false)),
+        (first, (2880, 1800, false, Some("macOS"))),
+        (second, (1440, 900, false, Some("macOS"))),
       ]),
     ),
     [],
@@ -465,28 +465,33 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
     gaps(
       shots,
       Map::from_array([
-        (first, (2880, 1800, false)),
-        (second, (786, 1704, false)),
+        (first, (2880, 1800, false, Some("macOS"))),
+        (second, (786, 1704, false, Some("macOS"))),
       ]),
     ),
     [("store.screenshots.main.en.mac.detail", Blocking)],
   )
-  assert_eq(gaps(shots, Map::from_array([(second, (2880, 1800, true))])), [
-    ("store.screenshots.main.en.mac.complete-item", Blocking),
-    ("store.screenshots.main.en.mac.detail", Blocking),
-  ])
+  assert_eq(
+    gaps(shots, Map::from_array([(second, (2880, 1800, true, Some("macOS")))])),
+    [
+      ("store.screenshots.main.en.mac.complete-item", Blocking),
+      ("store.screenshots.main.en.mac.detail", Blocking),
+    ],
+  )
   assert_eq(@project.screenshot_gaps(shots, None).map(g => (g.key, g.weight)), [
     ("store.screenshots", Pending),
   ])
-  // An iPhone screenshot: no host here draws it, so it blocks whatever
-  // file of App Store Connect's size an AppKit run left at its path.
+  // An iPhone screenshot counts only drawn by the iOS host: one an AppKit
+  // run left at its path, or naming no host, blocks at App Store
+  // Connect's size.
   let phone = @project.read_listing({ ..m, platforms: [IOS], }, listing).1
+  let size = (host : String?) => (1179, 2556, false, host)
   assert_eq(
     gaps(
       phone,
       Map::from_array([
-        (phone[0].path, (1179, 2556, false)),
-        (phone[1].path, (1179, 2556, false)),
+        (phone[0].path, size(Some("macOS"))),
+        (phone[1].path, size(None)),
       ]),
     ),
     [
@@ -494,15 +499,25 @@ test "a screenshot missing, of a size App Store Connect does not take, or with a
       ("store.screenshots.main.en.iphone-6.3.detail", Blocking),
     ],
   )
-  let none = @project.screenshot_gaps(phone, None)
-  assert_eq(none.map(g => g.key), [
-    "store.screenshots.main.en.iphone-6.3.complete-item", "store.screenshots.main.en.iphone-6.3.detail",
-    "store.screenshots",
-  ])
+  let historical = @project.screenshot_gaps(
+    phone,
+    Some(_ => Some(size(Some("macOS")))),
+  )
   assert_true(
-    none[0].message.contains(
-      "has no host to draw it: iOS screens are rendered only by an iOS host",
+    historical[0].message.contains(
+      "is an iPhone screen the macOS host drew, where only an iOS host renders iOS",
     ),
+    msg=historical[0].message,
+  )
+  assert_eq(
+    gaps(
+      phone,
+      Map::from_array([
+        (phone[0].path, size(Some("iOS"))),
+        (phone[1].path, size(Some("iOS"))),
+      ]),
+    ),
+    [],
   )
 }
 
@@ -617,4 +632,40 @@ test "a replay record with a field the host does not write is refused" {
   }
   let read = Ok(@project.read_replay(bad)) catch { e => Err(e) }
   assert_true(read is Err(@input.UnknownField(_)))
+}
+
+///|
+test "every run over a project's scenes is partitioned by the hosts its platforms need, each on its own host" {
+  let m = manifest()
+  assert_eq(m.hosts(), [IOS, MacOS])
+  assert_eq({ ..m, platforms: [MacOS, IPadOS], }.hosts(), [MacOS, IOS])
+  assert_eq({ ..m, platforms: [IPadOS], }.hosts(), [IOS])
+  for platform in @design.Platform::all() {
+    let argv = @project.host("/p", m, "replay", on=platform, extra=[
+      "--out", "o",
+    ])
+    assert_eq(argv[argv.length() - 4:].to_owned(), [
+      "--platform",
+      platform.host().name(),
+      "--out",
+      "o",
+    ])
+  }
+}
+
+///|
+test "a change replayed on two hosts names the host of each difference; on one, as before" {
+  let before = replay_of([scenario("list", rows=["a"])])
+  let after = replay_of([scenario("list", rows=["b"])])
+  let one = @project.compare_hosts([(MacOS, before)], [(MacOS, after)])
+  assert_eq(one, @project.compare_replays(before, after))
+  let two = @project.compare_hosts([(IOS, before), (MacOS, before)], [
+    (IOS, after),
+    (MacOS, before),
+  ])
+  assert_eq(two.map(c => c.scenario), ["list"])
+  assert_true(
+    two[0].what.iter().all(w => w.has_prefix("on the iOS host: ")),
+    msg=two[0].what.join("; "),
+  )
 }

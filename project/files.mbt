@@ -437,11 +437,14 @@ fn storekit_test(dir : String, m : Manifest) -> Array[String] {
 
 ///|
 /// The command that runs `verb` of the native host the project at `dir`
-/// carries, `tide-host`, on its scenes library, `extra` after.
+/// carries, `tide-host`, on its scenes library, `extra` after: on the host
+/// of `on`'s platform, the iOS host for iOS and iPadOS, the macOS host for
+/// macOS (ADR 0016).
 pub fn host(
   dir : String,
   m : Manifest,
   verb : String,
+  on~ : @design.Platform,
   extra~ : Array[String] = [],
 ) -> Array[String] {
   [
@@ -455,8 +458,23 @@ pub fn host(
     dir,
     "--product",
     "\{m.name}Scenes",
+    "--platform",
+    on.host().name(),
   ] +
   extra
+}
+
+///|
+/// The hosts the project's platforms need, each once, in the order of its
+/// platforms: what every run over its scenes is partitioned by.
+pub fn Manifest::hosts(self : Manifest) -> Array[@design.Platform] {
+  let hosts = []
+  for p in self.platforms {
+    if !hosts.contains(p.host()) {
+      hosts.push(p.host())
+    }
+  }
+  hosts
 }
 
 ///|

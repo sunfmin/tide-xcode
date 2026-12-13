@@ -179,6 +179,30 @@ fn scenario_changes(b : Replayed, a : Replayed) -> Array[String] {
 }
 
 ///|
+/// What a change did to the scenarios on each host its replays were
+/// partitioned by, `before` and `after` in the same order of hosts: with
+/// several, each difference names its host.
+pub fn compare_hosts(
+  before : Array[(@design.Platform, Array[Replayed])],
+  after : Array[(@design.Platform, Array[Replayed])],
+) -> Array[Changed] {
+  let found = []
+  for i, (host, a) in after {
+    let b = before.get(i).map(h => h.1).unwrap_or([])
+    for c in compare_replays(b, a) {
+      found.push(
+        if after.length() > 1 {
+          { ..c, what: c.what.map(w => "on the \{host.name()} host: \{w}"), }
+        } else {
+          c
+        },
+      )
+    }
+  }
+  found
+}
+
+///|
 /// Each scenario whose semantics differ between the replay `before` a
 /// change and the one `after` it, in the order `after` declares them, then
 /// those it no longer declares: empty when the change kept every one.

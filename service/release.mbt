@@ -59,20 +59,27 @@ async fn ready(
 
 ///|
 /// What each of `shots` is in the project at `dir`, its size and alpha as
-/// its PNG's header says, by path; `None` when no screenshots were taken.
+/// its PNG's header says and the host its record says drew it, by path;
+/// `None` when no screenshots were taken.
 async fn drawn(
   dir : String,
   shots : Array[@project.Shot],
-) -> ((String) -> (Int32, Int32, Bool)?)? {
+) -> ((String) -> (Int32, Int32, Bool, String?)?)? {
   if !@fs.exists(at(dir, @project.screenshots_path)) {
     return None
+  }
+  let hosts : Map[String, String] = Map([])
+  for s in screenshots_taken(dir) {
+    if s.host != "" {
+      hosts[s.path] = s.host
+    }
   }
   let sizes = Map([])
   for shot in shots {
     let path = at(dir, shot.path)
     if @fs.exists(path) &&
-      @project.png_size(@fs.read_binary(path)) is Some(size) {
-      sizes[shot.path] = size
+      @project.png_size(@fs.read_binary(path)) is Some((w, h, alpha)) {
+      sizes[shot.path] = (w, h, alpha, hosts.get(shot.path))
     }
   }
   Some(path => sizes.get(path))
@@ -117,130 +124,141 @@ async fn screenshots(dir : String) -> @core.Answer {
   let taken : Array[@project.Screenshot] = []
   let failing : Array[String] = []
   let mut revision = ""
+  // Each edition's shots, drawn by each platform's own host apart: the iOS
+  // host's for iPhone and iPad displays, the macOS host's for Mac ones
+  // (ADR 0016). A host this tide-xcode does not drive leaves its displays
+  // a readiness gap, never drawn by another.
   for edition in m.editions {
-    // Only what the macOS host draws: a display of another platform's is
-    // a readiness gap, never drawn here (ADR 0002).
-    let mine = shots.filter(s => s.edition == edition && s.undrawable() == "")
-    if mine.is_empty() {
-      continue
-    }
-    let plan : Json = {
-      "shots": Json::array(
-        mine.map(s => {
-          "path": Json::string("\{staging}/\{s.path}"),
-          "scenario": Json::string(s.scenario),
-          "variant": s.variant(),
-          "scale": Json::number(s.display.scale.to_double()),
-        }),
-      ),
-    }
-    let plan_path = "\{staging}/\{edition}.plan.json"
-    put(plan_path, plan.stringify())
-    // The host the project carries (ADR 0012) draws the edition's shots;
-    // a project older than the template that gave it `screenshots` is
-    // told to upgrade.
-    let argv = @project.host(dir, m, "screenshots", extra=[
-      "--plan",
-      plan_path,
-      "--define",
-      "EDITION_\{edition.to_upper()}",
-      "--scratch-path",
-      "\{work}/scenes/\{edition}",
-      "--out",
-      "\{staging}/\{edition}.json",
-    ])
-    let log = "\{work}/logs/screenshots-\{edition}.log"
-    let (seconds, code) = step(argv, log)
-    ran.push({ command: argv.join(" "), seconds, log, })
-    if code != 0 {
-      raise Stop(
-        failed(
-          dir,
-          argv,
-          code,
-          seconds,
-          log,
-          failure=(
-            "the host drew nothing for `\{edition}`",
-            "correct what the log names; a project whose tide-host has no `screenshots` is older than this tide-xcode: run `\{@core.binary} upgrade \{dir}` first",
-          ),
-        ),
-      )
-    }
-    let text = existing("\{staging}/\{edition}.json").unwrap_or("")
-    let answer = @input.parse(text, "the host's answer") catch {
-      e => raise Stop(@core.Answer::input(e))
-    }
-    let o = match answer {
-      Object(o) => o
-      _ => Map([])
-    }
-    if o.get("captures") is None {
-      raise Stop(
-        @core.Answer::refuse(
-          BuildFailed,
-          "the host answered no captures for `\{edition}`: \{answer.stringify()}",
-          "run `\{@core.binary} upgrade \{dir}`: its tide-host is older than this tide-xcode",
-        ),
-      )
-    }
-    let unknown = strings(o.get("unknown"))
-    if !unknown.is_empty() {
-      raise Stop(
-        @core.Answer::refuse(
-          BadProject,
-          "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
-          "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
-        ),
-      )
-    }
-    if o.get("uncovered") is Some(Array([_, ..])) {
-      raise Stop(
-        @core.Answer::refuse(
-          BuildFailed,
-          "the host refused shots of `\{edition}` as another platform's: \{o.get("uncovered").unwrap().stringify()}",
-          "only the platform's own host draws its screenshots: nothing is taken in their place",
-        ),
-      )
-    }
-    if o.get("revision") is Some(String(r)) {
-      revision = r
-    }
-    if o.get("failing") is Some(Object(f)) {
-      for scenario, _ in f {
-        if !failing.contains(scenario) {
-          failing.push(scenario)
-        }
-      }
-    }
-    guard o.get("captures") is Some(Array(captures)) else { continue }
-    for i, s in mine {
-      guard captures.get(i) is Some(Object(c)) else { continue }
-      let number = (key : String) => {
-        match c.get(key) {
-          Some(Number(n, ..)) => n.to_int()
-          _ => 0
-        }
-      }
-      taken.push({
-        edition: s.edition,
-        locale: s.locale,
-        store_locale: @project.store_locale(s.locale),
-        display: s.display.id,
-        scenario: s.scenario,
-        path: s.path,
-        width: number("width"),
-        height: number("height"),
-        sha256: match c.get("sha256") {
-          Some(String(d)) => d
-          _ => ""
-        },
-        host: match c.get("host") {
-          Some(String(h)) => h
-          _ => ""
-        },
-        approximations: FixedArray::from_array(strings(c.get("approximations"))),
+    for host in m.hosts() {
+      let mine = shots.filter(s => {
+        s.edition == edition &&
+        s.display.platform.host() == host &&
+        s.undrawable() == ""
       })
+      if mine.is_empty() {
+        continue
+      }
+      let drawn_by = "\{edition}-\{host.name()}"
+      let plan : Json = {
+        "shots": Json::array(
+          mine.map(s => {
+            "path": Json::string("\{staging}/\{s.path}"),
+            "scenario": Json::string(s.scenario),
+            "variant": s.variant(),
+            "scale": Json::number(s.display.scale.to_double()),
+          }),
+        ),
+      }
+      let plan_path = "\{staging}/\{drawn_by}.plan.json"
+      put(plan_path, plan.stringify())
+      // The host the project carries (ADR 0012) draws the edition's shots;
+      // a project older than the template that gave it `screenshots` is
+      // told to upgrade.
+      let argv = @project.host(dir, m, "screenshots", on=host, extra=[
+        "--plan",
+        plan_path,
+        "--define",
+        "EDITION_\{edition.to_upper()}",
+        "--scratch-path",
+        "\{work}/scenes/\{edition}",
+        "--out",
+        "\{staging}/\{drawn_by}.json",
+      ])
+      let log = "\{work}/logs/screenshots-\{drawn_by}.log"
+      let (seconds, code) = step(argv, log)
+      ran.push({ command: argv.join(" "), seconds, log, })
+      if code != 0 {
+        raise Stop(
+          failed(
+            dir,
+            argv,
+            code,
+            seconds,
+            log,
+            failure=(
+              "the \{host.name()} host drew nothing for `\{edition}`",
+              "correct what the log names; a project whose tide-host has no `screenshots` is older than this tide-xcode: run `\{@core.binary} upgrade \{dir}` first",
+            ),
+          ),
+        )
+      }
+      let text = existing("\{staging}/\{drawn_by}.json").unwrap_or("")
+      let answer = @input.parse(text, "the host's answer") catch {
+        e => raise Stop(@core.Answer::input(e))
+      }
+      let o = match answer {
+        Object(o) => o
+        _ => Map([])
+      }
+      if o.get("captures") is None {
+        raise Stop(
+          @core.Answer::refuse(
+            BuildFailed,
+            "the host answered no captures for `\{edition}`: \{answer.stringify()}",
+            "run `\{@core.binary} upgrade \{dir}`: its tide-host is older than this tide-xcode",
+          ),
+        )
+      }
+      let unknown = strings(o.get("unknown"))
+      if !unknown.is_empty() {
+        raise Stop(
+          @core.Answer::refuse(
+            BadProject,
+            "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
+            "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
+          ),
+        )
+      }
+      if o.get("uncovered") is Some(Array([_, ..])) {
+        raise Stop(
+          @core.Answer::refuse(
+            BuildFailed,
+            "the host refused shots of `\{edition}` as another platform's: \{o.get("uncovered").unwrap().stringify()}",
+            "only the platform's own host draws its screenshots: nothing is taken in their place",
+          ),
+        )
+      }
+      if o.get("revision") is Some(String(r)) {
+        revision = r
+      }
+      if o.get("failing") is Some(Object(f)) {
+        for scenario, _ in f {
+          if !failing.contains(scenario) {
+            failing.push(scenario)
+          }
+        }
+      }
+      guard o.get("captures") is Some(Array(captures)) else { continue }
+      for i, s in mine {
+        guard captures.get(i) is Some(Object(c)) else { continue }
+        let number = (key : String) => {
+          match c.get(key) {
+            Some(Number(n, ..)) => n.to_int()
+            _ => 0
+          }
+        }
+        taken.push({
+          edition: s.edition,
+          locale: s.locale,
+          store_locale: @project.store_locale(s.locale),
+          display: s.display.id,
+          scenario: s.scenario,
+          path: s.path,
+          width: number("width"),
+          height: number("height"),
+          sha256: match c.get("sha256") {
+            Some(String(d)) => d
+            _ => ""
+          },
+          host: match c.get("host") {
+            Some(String(h)) => h
+            _ => ""
+          },
+          approximations: FixedArray::from_array(
+            strings(c.get("approximations")),
+          ),
+        })
+      }
     }
   }
   // Every edition drew: the staged tree, its record in it, takes the place

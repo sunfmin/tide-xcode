@@ -329,8 +329,14 @@ async fn apply(
   answer(
     false,
     Some({
-      scenarios: after.length(),
-      changed: @project.compare_replays(before, after),
+      scenarios: after.fold(init=0, (n, h) => {
+        if h.1.length() > n {
+          h.1.length()
+        } else {
+          n
+        }
+      }),
+      changed: @project.compare_hosts(before, after),
       seconds: ((@async.now() - start) / 100L).to_double() / 10.0,
     }),
   )
@@ -346,13 +352,15 @@ async fn run_host(
   m : @project.Manifest,
   verb : String,
   name : String,
+  on~ : @design.Platform,
   extra~ : Array[String] = [],
   failure? : (String, String),
 ) -> String {
+  let name = "\{name}-\{on.host().name()}"
   let out = at(dir, "\{@project.check_dir}/\{name}.json")
   let log = at(dir, "\{@project.check_dir}/logs/\{name}.log")
   @fs.remove(out, allow_missing=true)
-  let argv = @project.host(dir, m, verb, extra=extra + ["--out", out])
+  let argv = @project.host(dir, m, verb, on~, extra=extra + ["--out", out])
   let (seconds, code) = step(argv, log)
   if code != 0 {
     raise Stop(failed(dir, argv, code, seconds, log, failure?))
@@ -361,15 +369,16 @@ async fn run_host(
 }
 
 ///|
-/// Every scenario of the project at `dir` replayed through the host it
-/// carries, `label` naming its record and log. `written` says the upgrade
-/// is written by then, and how to undo it, should the replay fail.
+/// Every scenario of the project at `dir` replayed through each host its
+/// platforms need, apart, `label` naming the records and logs. `written`
+/// says the upgrade is written by then, and how to undo it, should a
+/// replay fail.
 async fn replay_scenarios(
   dir : String,
   m : @project.Manifest,
   label : String,
   written~ : Bool = false,
-) -> Array[@project.Replayed] {
+) -> Array[(@design.Platform, Array[@project.Replayed])] {
   let failure = if written {
     (
       "the upgrade is written, but its scenarios no longer replay",
@@ -380,31 +389,60 @@ async fn replay_scenarios(
       "the scenarios do not replay before the upgrade, so it wrote nothing", "correct what the log names, or upgrade without `--replay`",
     )
   }
-  let out = run_host(dir, m, "replay", "replay-\{label}", failure~)
-  read(out, "the replay", @project.read_replay)
+  let replays = []
+  for host in m.hosts() {
+    let out = run_host(dir, m, "replay", "replay-\{label}", on=host, failure~)
+    replays.push((host, read(out, "the replay", @project.read_replay)))
+  }
+  replays
 }
 
 ///|
-/// `measure`: the ADR 0002 budget timed on the project's scenes by the host
-/// it carries, `samples` of each warm measure; over budget when one is
-/// not met.
+/// `measure`: the ADR 0002 budget timed on the project's scenes by each
+/// host its platforms need, apart, `samples` of each warm measure; over
+/// budget when one is not met on one of them. With one host the report is
+/// its own; with several, each host's by its name, and each miss names its
+/// host.
 async fn measure(dir : String, samples : Int32) -> @core.Answer {
   let seen = see(dir)
-  let out = run_host(dir, seen.manifest, "measure", "measure", extra=[
-    "--samples",
-    samples.to_string(),
-  ])
-  read(out, "the measurement", json => {
-    guard json is Object(o) && o.get("over") is Some(Array(over)) else {
-      raise @input.InputError::BadInput(
-        "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
+  let hosts = seen.manifest.hosts()
+  let reports : Map[String, Json] = Map([])
+  let over : Array[String] = []
+  for host in hosts {
+    let out = run_host(dir, seen.manifest, "measure", "measure", on=host, extra=[
+      "--samples",
+      samples.to_string(),
+    ])
+    let (report, missed) = read(out, "the measurement", json => {
+      guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
+        raise @input.InputError::BadInput(
+          "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
+        )
+      }
+      (
+        json,
+        missed.filter_map(line => if line is String(s) { Some(s) } else { None }),
+      )
+    })
+    reports[host.name()] = report
+    for line in missed {
+      over.push(
+        if hosts.length() > 1 {
+          "\{host.name()} host: \{line}"
+        } else {
+          line
+        },
       )
     }
-    @core.Answer::measured(
-      json,
-      over.filter_map(line => if line is String(s) { Some(s) } else { None }),
-    )
-  })
+  }
+  @core.Answer::measured(
+    if hosts.length() == 1 {
+      reports.values().collect()[0]
+    } else {
+      Json::object(reports)
+    },
+    over,
+  )
 }
 
 ///|

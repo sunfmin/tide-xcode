@@ -19,6 +19,8 @@ pub let check_dir : String
 
 pub fn checks(String, Manifest) -> Array[Array[String]]
 
+pub fn compare_hosts(Array[(@design.Platform, Array[Replayed])], Array[(@design.Platform, Array[Replayed])]) -> Array[Changed]
+
 pub fn compare_replays(Array[Replayed], Array[Replayed]) -> Array[Changed]
 
 pub fn delivery_seeds(Manifest) -> Array[File]
@@ -37,7 +39,7 @@ pub let fixtures : Array[String]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
 
-pub fn host(String, Manifest, String, extra? : Array[String]) -> Array[String]
+pub fn host(String, Manifest, String, on~ : @design.Platform, extra? : Array[String]) -> Array[String]
 
 pub let ledger_kind : String
 
@@ -75,7 +77,7 @@ pub fn read_screenshots(@json.Json) -> Array[Screenshot] raise @input.InputError
 
 pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sources~ : Array[(String, String)], listing~ : Array[Gap], screenshots~ : Array[Gap]) -> (Array[Signing], Array[Gap])
 
-pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool)?)?) -> Array[Gap]
+pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?) -> Array[Gap]
 
 pub let screenshots_dir : String
 
@@ -223,6 +225,7 @@ pub(all) struct Manifest {
   modules : FixedArray[Module]
   owner_key : String?
 }
+pub fn Manifest::hosts(Self) -> Array[@design.Platform]
 pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
 pub fn Manifest::next(Self, bump~ : Bump?, to~ : String?) -> Result[Self, String]
 pub fn Manifest::problems(Self) -> Array[String]

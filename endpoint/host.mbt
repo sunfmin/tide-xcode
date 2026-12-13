@@ -61,17 +61,19 @@ fn Catalog::read(json : Json) -> Catalog? {
 }
 
 ///|
-/// Starts the host on `prototype`'s package and product (its own defaults
-/// when not given) and waits for its first line, the catalog it built.
+/// Starts the host of `platform` on `prototype`'s package and product (its
+/// own defaults when not given) and waits for its first line, the catalog
+/// it built: only the variants that host draws.
 /// `unasked` gets each line it writes unasked.
 async fn Host::start(
   group : @async.TaskGroup,
   tide_host : String,
   package_dir : String?,
   product : String?,
+  platform : @design.Platform,
   unasked : async (Json) -> Unit,
 ) -> Host {
-  let args = ["serve"]
+  let args = ["serve", "--platform", platform.host().name()]
   if package_dir is Some(dir) {
     args.push("--package")
     args.push(dir)

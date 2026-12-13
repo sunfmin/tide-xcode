@@ -12,6 +12,10 @@ The macOS host refuses every non-Mac variant in its sessions, its library's rend
 
 A catalog run draws the Mac variants and names the rest `uncovered`, so a mixed project keeps its Mac results. Captures name their platform and host. Each is refused unless its frame has its variant's size and appearance; nothing is cropped or resized. macOS takes no [Dynamic Type](https://developer.apple.com/documentation/swiftui/environmentvalues/dynamictypesize), so a Mac variant keeps `large`.
 
+## Wired
+
+Every run over a project's scenes is partitioned by the hosts its platforms need: `release screenshots`, `upgrade --replay` and `measure` run each host apart, and `webdriver --platform` serves one host's variants. `tide-host captures`, `screenshots` and `replay` go through the commands both hosts answer. A screenshot counts only when its record names its own host. Codex chose, for Felix, to land this before every consumer is ready; [ADR 0017](0017-ios-host.md) holds the host.
+
 ## Old evidence
 
 A mobile capture another host drew, or naming none, is historical even when its PNG is an approved one. It opens no flow and passes no review. An iPhone or iPad store screenshot is a blocking gap until an iOS host draws it, whatever file sits at its path. Mac verdicts on unchanged images still hold.
