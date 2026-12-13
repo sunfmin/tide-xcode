@@ -739,11 +739,14 @@ let runtime_files : Array[(String, String)] = [
       #|    /// What every `swift build` of it takes besides, such as a scratch path
       #|    /// and an edition's compilation condition.
       #|    public var arguments: [String]
+      #|    /// Whether it builds for the simulator the iOS host's captures draw in.
+      #|    public var forSimulator: Bool
       #|
-      #|    public init(package: URL, product: String, arguments: [String] = []) {
+      #|    public init(package: URL, product: String, arguments: [String] = [], forSimulator: Bool = false) {
       #|        self.package = package.standardizedFileURL
       #|        self.product = product
       #|        self.arguments = arguments
+      #|        self.forSimulator = forSimulator
       #|    }
       #|
       #|    /// The directories a change to the prototype is saved in.
@@ -761,7 +764,7 @@ let runtime_files : Array[(String, String)] = [
       #|    /// Builds the product; answers where `file`, named as the product
       #|    /// builds it, is put, and the build's seconds.
       #|    func build(_ file: String) throws -> (URL, Double) {
-      #|        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments)
+      #|        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments, forSimulator: forSimulator)
       #|        guard built.status == 0 else {
       #|            let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
       #|            throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
@@ -780,7 +783,7 @@ let runtime_files : Array[(String, String)] = [
       #|    func binPath() throws -> URL {
       #|        let key = [package.path] + arguments
       #|        if let known = Builder.binPaths[key] { return known }
-      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true)
+      #|        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true, forSimulator: forSimulator)
       #|        guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
       #|            throw HostError.build("`swift build --show-bin-path` failed: \(asked.errors)\(asked.output)")
       #|        }
@@ -1161,10 +1164,11 @@ let runtime_files : Array[(String, String)] = [
       #|#if os(macOS)
       #|import Foundation
       #|
-      #|/// The one place the host starts another program. It refuses anything that
-      #|/// would boot or drive a simulator (ADR 0002: none in development or in
-      #|/// automated checks), and keeps every command line it ran, so a test can
-      #|/// show none did.
+      #|/// The one place the host starts another program. `run` refuses anything
+      #|/// that would boot or drive a simulator (ADR 0002: none in development or
+      #|/// in automated checks); `simulate` alone drives one, for the iOS host's
+      #|/// captures (ADR 0017). It keeps every command line it ran, so a test can
+      #|/// show which did.
       #|public enum Command {
       #|    nonisolated(unsafe) public private(set) static var ran: [[String]] = []
       #|    private static let lock = NSLock()
@@ -1183,12 +1187,25 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// Runs `arguments` (the program first, looked up on PATH), its stdout
       #|    /// and stderr together, or with `apart`, its stdout in `output` and its
-      #|    /// stderr in `errors`.
+      #|    /// stderr in `errors`. `forSimulator` lets it name the simulator: a
+      #|    /// build of the iOS host for the simulator its captures draw in.
       #|    @discardableResult
-      #|    public static func run(_ arguments: [String], in directory: URL? = nil, environment: [String: String]? = nil, apart: Bool = false) throws -> Result {
-      #|        if let word = arguments.first(where: { argument in forbidden.contains { argument.contains($0) } }) {
+      #|    public static func run(_ arguments: [String], in directory: URL? = nil, environment: [String: String]? = nil, apart: Bool = false, forSimulator: Bool = false) throws -> Result {
+      #|        if !forSimulator, let word = arguments.first(where: { argument in forbidden.contains { argument.contains($0) } }) {
       #|            throw HostError.refused("`\(arguments.joined(separator: " "))` would use a simulator (\(word)); the host runs on macOS alone (ADR 0002)")
       #|        }
+      #|        return try start(arguments, in: directory, environment: environment, apart: apart)
+      #|    }
+      #|
+      #|    /// Runs `xcrun simctl <arguments>` as `run` runs a command: the one
+      #|    /// way the host drives a simulator, the kept one its captures draw in
+      #|    /// (`Simulator`, docs/adr/0017-ios-host.md).
+      #|    @discardableResult
+      #|    public static func simulate(_ arguments: [String], environment: [String: String]? = nil, apart: Bool = false) throws -> Result {
+      #|        try start(["xcrun", "simctl"] + arguments, in: nil, environment: environment, apart: apart)
+      #|    }
+      #|
+      #|    private static func start(_ arguments: [String], in directory: URL?, environment: [String: String]?, apart: Bool) throws -> Result {
       #|        lock.withLock { ran.append(arguments) }
       #|        let process = Process()
       #|        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -2033,12 +2050,20 @@ let runtime_files : Array[(String, String)] = [
       #|    public let builder: Builder
       #|    /// The iOS host's app, built for iOS.
       #|    let app: AppBuild
-      #|    let signing: DevelopmentSigning
+      #|    /// The development signing; none in a simulator, which runs the app
+      #|    /// as the linker signed it.
+      #|    let signing: DevelopmentSigning?
       #|    /// The identifier this host's app runs under.
       #|    public private(set) var bundleID: String
       #|    private let scratch: URL
       #|    /// The iPhone or iPad the app runs on; nil on this Mac.
       #|    public let device: Device?
+      #|    /// The kept simulator the app runs in instead of this Mac.
+      #|    public let simulator: Simulator?
+      #|    /// The key of the app's Info.plist naming what it was built from, the
+      #|    /// prototype's revision and the runtime's: a simulator installs it
+      #|    /// again only when it changed.
+      #|    nonisolated static let buildKey = "TideBuild"
       #|    public private(set) var catalog: Catalog
       #|    public private(set) var catalogs: [Catalog] = []
       #|    public private(set) var revision: String
@@ -2060,26 +2085,38 @@ let runtime_files : Array[(String, String)] = [
       #|    /// credentials, no profile for this Mac, no build.
       #|    /// With `device`, the app runs on that iPhone or iPad instead of this
       #|    /// Mac: signed for it, installed and launched there by `devicectl`.
-      #|    public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil,
+      #|    /// With `simulator`, the app runs in that kept simulator: built for
+      #|    /// the simulator, unsigned, installed and launched by `simctl`; it
+      #|    /// needs no signing credentials and no unlocked session.
+      #|    public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil,
       #|                environment: [String: String] = ProcessInfo.processInfo.environment) throws {
       #|        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
       #|        self.scratch = scratch
       #|        self.device = device
-      #|        signing = try DevelopmentSigning(environment, device: try device?.udid ?? DevelopmentSigning.provisioningUDID(), scratch: scratch)
-      #|        _ = try signing.profile(for: IOSHost.bundleIDs[0])
+      #|        self.simulator = simulator
+      #|        if simulator == nil {
+      #|            let signing = try DevelopmentSigning(environment, device: try device?.udid ?? DevelopmentSigning.provisioningUDID(), scratch: scratch)
+      #|            _ = try signing.profile(for: IOSHost.bundleIDs[0])
+      #|            self.signing = signing
+      #|        } else {
+      #|            signing = nil
+      #|        }
       #|        // Before the build, not after it: launched on a locked session, the
       #|        // app writes nothing until a watchdog ends it.
-      #|        if device == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
-      #|        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
-      #|        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
+      #|        if device == nil, simulator == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
+      #|        let platform = simulator == nil ? "iphoneos" : "iphonesimulator"
+      #|        let sdk = try Command.run(["xcrun", "--sdk", platform, "--show-sdk-path"], forSimulator: simulator != nil).output.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|        let ios = ["--triple", simulator == nil ? "arm64-apple-ios17.0" : "arm64-apple-ios17.0-simulator", "--sdk", sdk]
       #|        let package = package.standardizedFileURL
-      #|        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package) + ios)
+      #|        let kind = simulator == nil ? "ios" : "ios-simulator"
+      #|        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package, kind: kind) + ios, forSimulator: simulator != nil)
       #|        app = AppBuild(Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
-      #|                               arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios))
+      #|                               arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios,
+      #|                               forSimulator: simulator != nil))
       #|        revision = try SceneHost.digest(package)
       #|        let directory = scratch.appendingPathComponent("app-0")
       #|        let (builder, app, signing, revision) = (builder, app, signing, revision)
-      #|        let (launched, bundleID, seconds) = try IOSHost.launch(IOSHost.bundleIDs, on: device, in: directory) {
+      #|        let (launched, bundleID, seconds) = try IOSHost.launch(IOSHost.bundleIDs, on: device, simulator: simulator, in: directory) {
       #|            try IOSHost.assemble(builder, app, signing, bundleID: $0, revision: revision, in: directory)
       #|        }
       #|        (self.bundleID, buildSeconds) = (bundleID, seconds)
@@ -2093,11 +2130,33 @@ let runtime_files : Array[(String, String)] = [
       #|    /// the build's seconds. Refused at once on a session that cannot show
       #|    /// it (`Console`). A device runs the first alone, ending what ran under
       #|    /// it: it is one host's at a time.
-      #|    static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, in directory: URL,
+      #|    /// A simulator runs one app of the iOS host at a time, the first, as
+      #|    /// its window is the one it shows: a run that finds it held waits for
+      #|    /// it, saying so.
+      #|    static func launch(_ candidates: [String], first: (app: URL, seconds: Double)? = nil, on device: Device?, simulator: Simulator? = nil, in directory: URL,
       #|                       claims: Claims = .shared, assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
       #|        if let device {
       #|            let bundle = try first ?? assemble(candidates[0])
       #|            return (try Launched.start(bundle.app, bundleID: candidates[0], on: device, in: directory), candidates[0], bundle.seconds)
+      #|        }
+      #|        if let simulator {
+      #|            _ = Claims.endOnExit
+      #|            let key = IOSHost.claim(simulator)
+      #|            var told = false
+      #|            while case .held(let owners) = claims.take([key]) {
+      #|                if !told { FileHandle.standardError.write(Data("tide-host: the simulator \(Simulator.name(simulator.family)) is held by \(claims.owners(owners)): waiting for it\n".utf8)) }
+      #|                told = true
+      #|                usleep(500_000)
+      #|            }
+      #|            do {
+      #|                let bundle = try first ?? assemble(candidates[0])
+      #|                let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
+      #|                claims.launched(key, app: launched.runtime.pid)
+      #|                return (launched, candidates[0], bundle.seconds)
+      #|            } catch {
+      #|                claims.release(key)
+      #|                throw error
+      #|            }
       #|        }
       #|        if let refusal = Console.refusal() { throw HostError.refused(refusal) }
       #|        _ = Claims.endOnExit
@@ -2128,12 +2187,13 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// The prototype's build arguments with its scratch path kept apart
       #|    /// from the macOS build's: `<path>-ios`, or the package's `.build/ios`.
-      #|    static func iOSScratch(_ arguments: [String], _ package: URL) -> [String] {
+      #|    /// `kind` is `ios-simulator` for a simulator's build.
+      #|    static func iOSScratch(_ arguments: [String], _ package: URL, kind: String = "ios") -> [String] {
       #|        var kept: [String] = []
-      #|        var scratch = package.appendingPathComponent(".build/ios").path
+      #|        var scratch = package.appendingPathComponent(".build/\(kind)").path
       #|        var rest = arguments[...]
       #|        while let argument = rest.popFirst() {
-      #|            if argument == "--scratch-path", let path = rest.popFirst() { scratch = path + "-ios" } else { kept.append(argument) }
+      #|            if argument == "--scratch-path", let path = rest.popFirst() { scratch = path + "-" + kind } else { kept.append(argument) }
       #|        }
       #|        return kept + ["--scratch-path", scratch]
       #|    }
@@ -2199,9 +2259,9 @@ let runtime_files : Array[(String, String)] = [
       #|        // launched under another identifier no app holds.
       #|        let launched: Launched
       #|        let before = bundleID
-      #|        defer { if bundleID != before { Claims.shared.release(before) } }
+      #|        defer { if bundleID != before, simulator == nil { Claims.shared.release(before) } }
       #|        do {
-      #|            (launched, bundleID, _) = try IOSHost.launch([bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID }, first: bundle, on: device, in: directory) {
+      #|            (launched, bundleID, _) = try IOSHost.launch([bundleID] + IOSHost.bundleIDs.filter { $0 != bundleID }, first: bundle, on: device, simulator: simulator, in: directory) {
       #|                try IOSHost.assemble(self.builder, self.app, self.signing, bundleID: $0, revision: revision, in: directory)
       #|            }
       #|        } catch {
@@ -2257,10 +2317,21 @@ let runtime_files : Array[(String, String)] = [
       #|        watcher = nil
       #|        running?.end()
       #|        running = nil
-      #|        if device == nil { Claims.shared.release(bundleID) }
+      #|        if let simulator { Claims.shared.release(IOSHost.claim(simulator)) } else if device == nil { Claims.shared.release(bundleID) }
       #|        sessions = [:]
       #|        try? FileManager.default.removeItem(at: scratch)
       #|    }
+      #|
+      #|    /// Whether `verb` of `tide-host` runs the iOS host's app in the kept
+      #|    /// simulators, `asked` (`--runtime`) when given: `captures`, which only
+      #|    /// runs and captures, does; the others run it on this Mac
+      #|    /// (docs/adr/0017-ios-host.md).
+      #|    public static func inSimulator(_ verb: String, asked: String?) -> Bool {
+      #|        asked.map { $0 == "simulator" } ?? (verb == "captures")
+      #|    }
+      #|
+      #|    /// What a run claims of `simulator` while its app runs there.
+      #|    static func claim(_ simulator: Simulator) -> String { "simulator.\(simulator.udid)" }
       #|
       #|    /// The pid of the app running now.
       #|    public var pid: Int32? { running?.runtime.pid }
@@ -2269,10 +2340,17 @@ let runtime_files : Array[(String, String)] = [
       #|    /// and puts them in an app bundle in `directory`, signed: an iOS app as
       #|    /// a Mac runs one, inside its wrapper. The signing's keychain is made
       #|    /// while they build. Answers the wrapper and the builds' seconds.
-      #|    static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
+      #|    /// Without `signing`, for a simulator: the bundle itself, unsigned
+      #|    /// but for what the linker signed, naming what it was built from.
+      #|    static func assemble(_ library: Builder, _ app: AppBuild, _ signing: DevelopmentSigning?, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, seconds: Double) {
       #|        let files = FileManager.default
       #|        try? files.removeItem(at: directory)
       #|        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+      #|        guard let signing else {
+      #|            let built = try build(library: library.build, app: app.executable)
+      #|            let bundle = try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: "\(revision) \(app.digest ?? "")", in: directory)
+      #|            return (bundle.app, built.seconds)
+      #|        }
       #|        var seconds = 0.0
       #|        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
       #|            let built = try build(library: library.build, app: app.executable)
@@ -2294,9 +2372,11 @@ let runtime_files : Array[(String, String)] = [
       #|
       #|    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
       #|    /// in its wrapper in `directory`; answers the bundle and its library.
-      #|    static func bundle(_ built: URL, _ executable: URL, bundleID: String, revision: String, in directory: URL) throws -> (app: URL, libraries: [URL]) {
+      #|    /// With `build`, for a simulator: in `directory` itself, as a simulator's
+      #|    /// app, `build` naming what it was built from (`IOSHost.buildKey`).
+      #|    static func bundle(_ built: URL, _ executable: URL, bundleID: String, revision: String, build: String? = nil, in directory: URL) throws -> (app: URL, libraries: [URL]) {
       #|        let files = FileManager.default
-      #|        let bundle = directory.appendingPathComponent("TideHost.app/Wrapper/TideHost.app")
+      #|        let bundle = directory.appendingPathComponent(build == nil ? "TideHost.app/Wrapper/TideHost.app" : "TideHost.app")
       #|        let frameworks = bundle.appendingPathComponent("Frameworks")
       #|        try files.createDirectory(at: frameworks, withIntermediateDirectories: true)
       #|        try files.copyItem(at: executable, to: bundle.appendingPathComponent("tide-ios-host"))
@@ -2308,7 +2388,12 @@ let runtime_files : Array[(String, String)] = [
       #|        where resource.pathExtension == "bundle" {
       #|            try files.copyItem(at: resource, to: bundle.appendingPathComponent(resource.lastPathComponent))
       #|        }
-      #|        try PropertyListSerialization.data(fromPropertyList: info(bundleID: bundleID, library: library.lastPathComponent, revision: revision), format: .xml, options: 0)
+      #|        var info = info(bundleID: bundleID, library: library.lastPathComponent, revision: revision)
+      #|        if let build {
+      #|            info["CFBundleSupportedPlatforms"] = ["iPhoneSimulator"]
+      #|            info[IOSHost.buildKey] = build
+      #|        }
+      #|        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
       #|            .write(to: bundle.appendingPathComponent("Info.plist"))
       #|        return (bundle, [library])
       #|    }
@@ -2343,6 +2428,9 @@ let runtime_files : Array[(String, String)] = [
       #|    private var built: (digest: String, file: URL)?
       #|
       #|    init(_ builder: Builder) { self.builder = builder }
+      #|
+      #|    /// The digest of the runtime it was last built from.
+      #|    var digest: String? { built?.digest }
       #|
       #|    /// The executable, and the seconds its build took now: none when the
       #|    /// runtime is as it was built.
@@ -2459,20 +2547,21 @@ let runtime_files : Array[(String, String)] = [
       #|    /// at launch, saying so on stderr: on a loaded Mac its first write of a
       #|    /// preference has hung in cfprefsd for 20 minutes, while the next
       #|    /// launch started at once (docs/adr/0021-captures.md).
-      #|    static func start(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws -> Launched {
+      #|    static func start(_ app: URL, bundleID: String, on device: Device? = nil, simulator: Simulator? = nil, in directory: URL) throws -> Launched {
       #|        do {
-      #|            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+      #|            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, in: directory)
       #|        } catch let error where "\(error)".contains(silent) {
       #|            FileHandle.standardError.write(Data("tide-host: \(error); launching it again, once\n".utf8))
-      #|            return try Launched(app, bundleID: bundleID, on: device, in: directory)
+      #|            return try Launched(app, bundleID: bundleID, on: device, simulator: simulator, in: directory)
       #|        }
       #|    }
       #|    /// What `open` says when an instance of the app runs already.
       #|    static let alreadyRunning = "-10670"
       #|
-      #|    /// Launches `app` as a new instance, on `device` or this Mac, its
-      #|    /// stdio's files in `directory`, and reads its runtime and catalog.
-      #|    init(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws {
+      #|    /// Launches `app` as a new instance, on `device`, in `simulator` or on
+      #|    /// this Mac, its stdio's files in `directory`, and reads its runtime
+      #|    /// and catalog.
+      #|    init(_ app: URL, bundleID: String, on device: Device?, simulator: Simulator? = nil, in directory: URL) throws {
       #|        let errors = directory.appendingPathComponent("stderr.log")
       #|        let launched = Date()
       #|        let send: (Data) throws -> Void, close: () -> Void, lines: Lines, alive: () -> Bool, stop: () -> Void
@@ -2513,18 +2602,31 @@ let runtime_files : Array[(String, String)] = [
       #|            send = { input.write($0 + Data("\n".utf8)) }
       #|            close = { try? input.close() }
       #|            lines = Lines(FileHandle(fileDescriptor: read, closeOnDealloc: true))
-      #|            let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
-      #|            guard opened.status == 0 else {
-      #|                throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
-      #|            }
-      #|            // Before it says its pid, the app is the one launched under
-      #|            // its identifier.
-      #|            alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
-      #|            stop = {
-      #|                if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
-      #|                guard pid > 0 else { return }
-      #|                kill(pid, SIGKILL)
-      #|                while kill(pid, 0) == 0 { usleep(10_000) }
+      #|            if let simulator {
+      #|                // The app opens the pipes itself; it ends at the end of its
+      #|                // input, which ends with this process however it ends.
+      #|                try simulator.install(app, bundleID: bundleID)
+      #|                let launchedPid = try simulator.launch(bundleID, stdio: directory, errors: errors)
+      #|                pid = launchedPid
+      #|                alive = { kill(launchedPid, 0) == 0 }
+      #|                stop = {
+      #|                    kill(launchedPid, SIGKILL)
+      #|                    while kill(launchedPid, 0) == 0 { usleep(10_000) }
+      #|                }
+      #|            } else {
+      #|                let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
+      #|                guard opened.status == 0 else {
+      #|                    throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
+      #|                }
+      #|                // Before it says its pid, the app is the one launched under
+      #|                // its identifier.
+      #|                alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
+      #|                stop = {
+      #|                    if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
+      #|                    guard pid > 0 else { return }
+      #|                    kill(pid, SIGKILL)
+      #|                    while kill(pid, 0) == 0 { usleep(10_000) }
+      #|                }
       #|            }
       #|        }
       #|        // On a device, `devicectl`'s own lines come before the runtime.
@@ -2532,7 +2634,7 @@ let runtime_files : Array[(String, String)] = [
       #|        guard let first = Launched.next(lines, skipped: &said) else {
       #|            let ended = !alive()
       #|            // Where its main thread is, read before it is ended.
-      #|            let stuck = device == nil ? Launched.instance(bundleID, since: launched).flatMap { Launched.mainThread(of: $0.processIdentifier) } : nil
+      #|            let stuck = simulator != nil ? Launched.mainThread(of: pid) : device == nil ? Launched.instance(bundleID, since: launched).flatMap { Launched.mainThread(of: $0.processIdentifier) } : nil
       #|            // Never left running: it would hold its identifier and the
       #|            // machine until a watchdog ends it.
       #|            stop()
@@ -2540,7 +2642,7 @@ let runtime_files : Array[(String, String)] = [
       #|            if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
       #|                throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
       #|            }
-      #|            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
+      #|            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil && simulator == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
       #|        }
       #|        guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
       #|            stop()
@@ -3823,6 +3925,236 @@ let runtime_files : Array[(String, String)] = [
     ),
   ),
   (
+    "Sources/TideHost/Simulator.swift",
+    (
+      #|#if os(macOS)
+      #|import Foundation
+      #|
+      #|/// An iOS simulator the iOS host's captures draw in: one per device class,
+      #|/// `tide-xcode iPhone` and `tide-xcode iPad`, made once on the newest iOS
+      #|/// runtime installed and kept booted between runs, so a run only installs
+      #|/// and launches the iOS host's app in it. It runs while the Mac's session
+      #|/// is locked, where the iOS host's app on the Mac gets no window, and its
+      #|/// text grows with the text size (docs/adr/0017-ios-host.md).
+      #|public struct Simulator: Equatable, Sendable {
+      #|    public var udid: String
+      #|    /// The device class it stands for, as `Variant.platform` names it:
+      #|    /// `iPhone` or `iPad`.
+      #|    public var family: String
+      #|
+      #|    public init(udid: String, family: String) {
+      #|        self.udid = udid
+      #|        self.family = family
+      #|    }
+      #|
+      #|    /// The device classes a simulator stands for.
+      #|    public static let families = ["iPhone", "iPad"]
+      #|
+      #|    /// The name of the kept simulator of `family`.
+      #|    public static func name(_ family: String) -> String { "tide-xcode \(family)" }
+      #|
+      #|    /// The kept simulator of `family`, made when there is none and booted
+      #|    /// when it is not: what every capture run of it shares. Never shut down.
+      #|    public static func kept(_ family: String) throws -> Simulator {
+      #|        let listed = try simctl(["list", "-j", "devices", "available"])
+      #|        let simulator: Simulator
+      #|        if let found = try find(family, in: Data(listed.utf8)) {
+      #|            simulator = found
+      #|        } else {
+      #|            let runtimes = try simctl(["list", "-j", "runtimes", "available"])
+      #|            guard let (runtime, type) = try newest(family, in: Data(runtimes.utf8)) else {
+      #|                throw HostError.refused("no iOS simulator runtime with an \(family) is installed: install one in Xcode › Settings › Components, or capture on the iOS host's app on the Mac (`--runtime mac`)")
+      #|            }
+      #|            let udid = try simctl(["create", name(family), type, runtime]).trimmingCharacters(in: .whitespacesAndNewlines)
+      #|            simulator = Simulator(udid: udid, family: family)
+      #|        }
+      #|        try simulator.boot()
+      #|        return simulator
+      #|    }
+      #|
+      #|    /// The kept simulator of `family` that `simctl list -j devices` lists,
+      #|    /// on the newest runtime that holds one.
+      #|    static func find(_ family: String, in listed: Data) throws -> Simulator? {
+      #|        struct Listed: Decodable {
+      #|            struct Device: Decodable { var name: String; var udid: String }
+      #|            var devices: [String: [Device]]
+      #|        }
+      #|        let devices = try JSONDecoder().decode(Listed.self, from: listed).devices
+      #|        for runtime in devices.keys.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
+      #|            if let device = devices[runtime]?.first(where: { $0.name == name(family) }) { return Simulator(udid: device.udid, family: family) }
+      #|        }
+      #|        return nil
+      #|    }
+      #|
+      #|    /// The newest iOS runtime `simctl list -j runtimes` lists, with the
+      #|    /// first device type of `family` it supports: what a kept simulator is
+      #|    /// made of.
+      #|    static func newest(_ family: String, in listed: Data) throws -> (runtime: String, type: String)? {
+      #|        struct Listed: Decodable {
+      #|            struct Runtime: Decodable {
+      #|                struct DeviceType: Decodable { var identifier: String; var productFamily: String }
+      #|                var identifier: String
+      #|                var version: String
+      #|                var platform: String?
+      #|                var supportedDeviceTypes: [DeviceType]?
+      #|            }
+      #|            var runtimes: [Runtime]
+      #|        }
+      #|        let runtimes = try JSONDecoder().decode(Listed.self, from: listed).runtimes
+      #|            .filter { $0.platform == "iOS" }
+      #|            .sorted { $0.version.compare($1.version, options: .numeric) == .orderedDescending }
+      #|        for runtime in runtimes {
+      #|            if let type = runtime.supportedDeviceTypes?.first(where: { $0.productFamily == family }) { return (runtime.identifier, type.identifier) }
+      #|        }
+      #|        return nil
+      #|    }
+      #|
+      #|    /// Boots it unless it runs, and waits until it has booted.
+      #|    func boot() throws {
+      #|        let booted = try Command.simulate(["boot", udid])
+      #|        // "Unable to boot device in current state: Booted".
+      #|        guard booted.status == 0 || booted.output.contains("current state: Booted") else {
+      #|            throw HostError.load("the simulator \(Simulator.name(family)) (\(udid)) did not boot: \(booted.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+      #|        }
+      #|        _ = try Simulator.simctl(["bootstatus", udid, "-b"])
+      #|    }
+      #|
+      #|    /// Installs `app`, unless the one installed under `bundleID` was built
+      #|    /// as it was: same `IOSHost.buildKey` in its Info.plist.
+      #|    func install(_ app: URL, bundleID: String) throws {
+      #|        let key = { (bundle: URL) in NSDictionary(contentsOf: bundle.appendingPathComponent("Info.plist"))?[IOSHost.buildKey] as? String }
+      #|        if let installed = try? Command.simulate(["get_app_container", udid, bundleID, "app"]), installed.status == 0,
+      #|           let mine = key(app), key(URL(fileURLWithPath: installed.output.trimmingCharacters(in: .whitespacesAndNewlines))) == mine {
+      #|            return
+      #|        }
+      #|        _ = try Simulator.simctl(["install", udid, app.path])
+      #|    }
+      #|
+      #|    /// Launches `bundleID`, ending the one running, its stdio the pipes in
+      #|    /// `stdio` and its stderr `errors`; answers its pid on this Mac.
+      #|    func launch(_ bundleID: String, stdio: URL, errors: URL) throws -> Int32 {
+      #|        var environment = ProcessInfo.processInfo.environment
+      #|        environment["SIMCTL_CHILD_" + CommandLoop.stdioVariable] = stdio.path
+      #|        let said = try Command.simulate(["launch", "--terminate-running-process", "--stderr=\(errors.path)", udid, bundleID], environment: environment)
+      #|        // "dev.tidexcode.host: 92204".
+      #|        guard said.status == 0, let pid = said.output.split(separator: ":").last.flatMap({ Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) else {
+      #|            throw HostError.load("the iOS host's app did not launch in the simulator \(Simulator.name(family)) (\(udid)): \(said.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+      #|        }
+      #|        return pid
+      #|    }
+      #|
+      #|    /// `xcrun simctl <arguments>`'s stdout; thrown when it fails.
+      #|    static func simctl(_ arguments: [String]) throws -> String {
+      #|        let ran = try Command.simulate(arguments, apart: true)
+      #|        guard ran.status == 0 else {
+      #|            throw HostError.load("`xcrun simctl \(arguments.joined(separator: " "))` failed: \((ran.errors + ran.output).trimmingCharacters(in: .whitespacesAndNewlines))")
+      #|        }
+      #|        return ran.output
+      #|    }
+      #|}
+      #|#endif
+      #|
+      #|#if os(macOS)
+      #|import TideScene
+      #|
+      #|/// The iOS host in the kept simulators: an `IOSHost` for each device class
+      #|/// a command asks, in that class's simulator, started when first asked, so
+      #|/// an iPhone variant draws on an iPhone's screen and an iPad variant on an
+      #|/// iPad's. A session stays in the simulator it was opened in. It answers
+      #|/// the commands the iOS host answers (docs/adr/0017-ios-host.md).
+      #|@MainActor
+      #|public final class SimulatorHosts: Hosting {
+      #|    public let platform = HostPlatform.iOS
+      #|    /// Starts the iOS host in the kept simulator of a device class.
+      #|    private let start: (String) throws -> IOSHost
+      #|    private var hosts: [String: IOSHost] = [:]
+      #|    /// The device class each open session was opened in.
+      #|    private var classes: [String: String] = [:]
+      #|    private var changed: (@MainActor (ReloadReport) -> Void)?
+      #|
+      #|    /// Starts the iPhone's at once: its catalog is the prototype's.
+      #|    public init(_ start: @escaping (String) throws -> IOSHost) throws {
+      #|        self.start = start
+      #|        hosts["iPhone"] = try start("iPhone")
+      #|    }
+      #|
+      #|    /// The iOS host every command without a session or variant goes to.
+      #|    private var first: IOSHost { hosts["iPhone"]! }
+      #|    public var catalog: Catalog { first.catalog }
+      #|    public var revision: String { first.revision }
+      #|    /// The runtime the iPhone's simulator reported at its launch.
+      #|    public var runtime: HostRuntime { first.runtime }
+      #|
+      #|    /// The device class `command` draws in: its session's, else its
+      #|    /// variant's, the iPhone's when it names none.
+      #|    func deviceClass(of command: HostCommand) -> String { SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants) }
+      #|
+      #|    /// The same, `opened` the device class of each open session.
+      #|    static func deviceClass(of command: HostCommand, opened: [String: String], variants: [Variant]) -> String {
+      #|        if let session = command.session, let known = opened[session] { return known }
+      #|        let platform = command.store?.platform ?? command.variant.flatMap { id in variants.first { $0.id == id }?.platform }
+      #|        return platform == "iPad" ? "iPad" : "iPhone"
+      #|    }
+      #|
+      #|    public func handle(_ command: HostCommand) -> HostReply {
+      #|        if command.command == .reload {
+      #|            let reports = hosts.keys.sorted().compactMap { hosts[$0]?.reload() }
+      #|            var merged = reports[0]
+      #|            merged.sessions = reports.flatMap(\.sessions)
+      #|            merged.error = reports.compactMap(\.error).first
+      #|            merged.buildSeconds = reports.map(\.buildSeconds).reduce(0, +)
+      #|            return HostReply(reload: merged)
+      #|        }
+      #|        let device = deviceClass(of: command)
+      #|        let host: IOSHost
+      #|        do {
+      #|            host = try hosts[device] ?? started(device)
+      #|        } catch {
+      #|            var reply = HostReply(error: "\(error)")
+      #|            reply.id = command.id
+      #|            return reply
+      #|        }
+      #|        let reply = host.handle(command)
+      #|        if let session = command.session {
+      #|            if command.command == .close { classes[session] = nil } else if reply.error == nil { classes[session] = device }
+      #|        }
+      #|        return reply
+      #|    }
+      #|
+      #|    private func started(_ device: String) throws -> IOSHost {
+      #|        let host = try start(device)
+      #|        hosts[device] = host
+      #|        if let changed { host.watch(changed) }
+      #|        return host
+      #|    }
+      #|
+      #|    public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
+      #|        self.changed = changed
+      #|        for host in hosts.values { host.watch(changed) }
+      #|    }
+      #|
+      #|    /// Whether the last command's simulator app ended and was launched
+      #|    /// again: its sessions are gone with it.
+      #|    public func relaunched() throws -> Bool {
+      #|        for (device, host) in hosts where try host.relaunched() {
+      #|            classes = classes.filter { $0.value != device }
+      #|            return true
+      #|        }
+      #|        return false
+      #|    }
+      #|
+      #|    /// Ends each app; the simulators stay booted.
+      #|    public func close() {
+      #|        for host in hosts.values { host.close() }
+      #|        hosts = [:]
+      #|        classes = [:]
+      #|    }
+      #|}
+      #|#endif
+      #|
+    ),
+  ),
+  (
     "Sources/TideHost/UIKitCanvas.swift",
     (
       #|#if os(iOS)
@@ -3897,11 +4229,16 @@ let runtime_files : Array[(String, String)] = [
       #|                "no touch, haptics or device sensors",
       #|            ]
       #|        } else {
-      #|            // On the device: its screen, safe area and keyboard are its own.
+      #|            // On the device or in a simulator of it: its screen and safe
+      #|            // area are its own.
       #|            let screen = Canvas.scene?.screen.bounds.size ?? .zero
       #|            found = screen == CGSize(width: variant.width, height: variant.height) ? [] : [
       #|                "the window is the variant's size in points (\(Int(variant.width))×\(Int(variant.height))) on this \(device)'s screen of \(Int(screen.width))×\(Int(screen.height)), at its origin"
       #|            ]
+      #|            if HostRuntime.simulated {
+      #|                found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
+      #|                found.append("no touch, haptics or device sensors")
+      #|            }
       #|            found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
       #|        }
       #|        if variant.dynamicTypeSize != .large, !Canvas.textScales {
@@ -4229,6 +4566,21 @@ let runtime_files : Array[(String, String)] = [
       #|}
       #|
       #|extension HostRuntime {
+      #|    /// Whether the app runs in an iOS simulator.
+      #|    static var simulated: Bool {
+      #|        #if targetEnvironment(simulator)
+      #|        true
+      #|        #else
+      #|        false
+      #|        #endif
+      #|    }
+      #|
+      #|    /// The hardware's model identifier: in a simulator, the device's it
+      #|    /// simulates (`iPhone18,3`), as its `hw.machine` is the Mac's `arm64`.
+      #|    static var model: String {
+      #|        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Sysctl.string("hw.machine")
+      #|    }
+      #|
       #|    /// The device, or the Mac, the iOS host's app runs on, read from UIKit
       #|    /// once its window scene is set.
       #|    @MainActor static func measure() -> HostRuntime {
@@ -4242,8 +4594,8 @@ let runtime_files : Array[(String, String)] = [
       #|        default: idiom = "\(device.userInterfaceIdiom.rawValue)"
       #|        }
       #|        return HostRuntime(
-      #|            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: Sysctl.string("hw.machine"),
-      #|            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom,
+      #|            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model,
+      #|            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, simulator: simulated, idiom: idiom,
       #|            screenScale: Double(screen?.scale ?? 0), screenWidth: Double(screen?.bounds.width ?? 0), screenHeight: Double(screen?.bounds.height ?? 0),
       #|            textScales: Canvas.textScales
       #|        )
@@ -4682,6 +5034,24 @@ let runtime_files : Array[(String, String)] = [
       #|    public static let inboxArgument = "--inbox"
       #|    /// The inbox's path in the app's container.
       #|    public static let inboxPath = "Documents/command"
+      #|    /// The environment variable, without `simctl`'s `SIMCTL_CHILD_` prefix,
+      #|    /// naming the directory of the pipes a simulator's app talks over:
+      #|    /// `stdin` and `stdout`, made by the Mac, whose files a simulator's
+      #|    /// process opens as its own (docs/adr/0017-ios-host.md).
+      #|    public static let stdioVariable = "TIDE_HOST_STDIO"
+      #|
+      #|    /// In a simulator, the app's input, its pipe `stdin`, with its stdout
+      #|    /// moved onto the pipe `stdout`; nil when `stdioVariable` names none.
+      #|    public static func simulatorStdio() -> FileHandle? {
+      #|        guard let directory = ProcessInfo.processInfo.environment[stdioVariable] else { return nil }
+      #|        let output = Darwin.open(directory + "/stdout", O_WRONLY)
+      #|        let input = Darwin.open(directory + "/stdin", O_RDONLY)
+      #|        guard output >= 0, input >= 0 else { return nil }
+      #|        dup2(output, STDOUT_FILENO)
+      #|        Darwin.close(output)
+      #|        return FileHandle(fileDescriptor: input, closeOnDealloc: true)
+      #|    }
+      #|
       #|    /// The command that ends the app, as the end of input does.
       #|    public static let end = "end"
       #|
@@ -4753,6 +5123,9 @@ let runtime_files : Array[(String, String)] = [
       #|    public var model: String
       #|    /// True for an iOS app on a Mac with Apple silicon.
       #|    public var iOSAppOnMac: Bool
+      #|    /// True in an iOS simulator, whose `model` is the device it simulates
+      #|    /// (ADR 0017). None in a runtime recorded before runtimes carried it.
+      #|    public var simulator: Bool?
       #|    /// The device's idiom: `pad`, `phone` or `mac`.
       #|    public var idiom: String
       #|    /// The scene's screen: its scale and size in points.
@@ -4768,11 +5141,12 @@ let runtime_files : Array[(String, String)] = [
       #|    /// each toolkit's canvas).
       #|    @MainActor public static let current = HostRuntime.measure()
       #|
-      #|    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
+      #|    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, simulator: Bool = false, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
       #|        self.pid = pid
       #|        self.system = system
       #|        self.model = model
       #|        self.iOSAppOnMac = iOSAppOnMac
+      #|        self.simulator = simulator
       #|        self.idiom = idiom
       #|        self.screenScale = screenScale
       #|        self.screenWidth = screenWidth
@@ -5706,7 +6080,7 @@ let runtime_files : Array[(String, String)] = [
       #|let usage = """
       #|    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
       #|           [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
-      #|           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
+      #|           [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
       #|           [--targets <iOS,iPadOS,macOS>]
       #|
       #|      serve     reads one command per line on stdin (HostCommand), answers one
@@ -5752,6 +6126,16 @@ let runtime_files : Array[(String, String)] = [
       #|    app would get no window. It ends its app however it ends but SIGKILL,
       #|    and takes back an identifier whose app outlived a tide-host killed so.
       #|
+      #|    --runtime picks where the iOS host's app runs: `mac`, as an iOS app on
+      #|    this Mac, signed, its session unlocked; `simulator`, in the kept iOS
+      #|    simulators, `tide-xcode iPhone` and `tide-xcode iPad`, made on the newest
+      #|    iOS runtime installed and booted once, never shut down: unsigned, needing
+      #|    no signing credentials and no unlocked session, its text growing with
+      #|    the text size. Each iPhone variant draws in the iPhone's, each iPad
+      #|    variant in the iPad's. Left out, `captures` runs in the simulators, and
+      #|    `serve`, `screenshots`, `replay` and `measure` on this Mac. Each
+      #|    capture records its runtime, `simulator` true in a simulator.
+      #|
       #|    --host-build {"tool", "digest"} names the host build in every record
       #|    it writes, as `host_build`: tide-xcode passes the one it built
       #|    (docs/adr/0019-host-in-tide-xcode.md).
@@ -5782,6 +6166,8 @@ let runtime_files : Array[(String, String)] = [
       #|    var arguments: [String] = []
       #|    var platform = HostPlatform.macOS
       #|    var device: Device?
+      #|    /// Where the iOS host's app runs, `mac` or `simulator`, when given.
+      #|    var runtime: String?
       #|    var hostBuild: HostBuild?
       #|    var targets: Set<String>?
       #|
@@ -5803,6 +6189,9 @@ let runtime_files : Array[(String, String)] = [
       #|                guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
       #|                platform = found
       #|            case "--device": device = try Device(value)
+      #|            case "--runtime":
+      #|                guard ["mac", "simulator"].contains(value) else { throw HostError.refused("--runtime takes mac or simulator") }
+      #|                runtime = value
       #|            case "--targets":
       #|                let named = Set(value.split(separator: ",").map(String.init))
       #|                let known = Set(Variant.devices.values.map(\.target))
@@ -5857,6 +6246,15 @@ let runtime_files : Array[(String, String)] = [
       #|        switch options.platform {
       #|        case .macOS: return try loaded()
       #|        case .iOS:
+      #|            if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
+      #|                let scratch = scratch.appendingPathComponent("ios")
+      #|                let hosts = try SimulatorHosts { device in
+      #|                    try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
+      #|                                scratch: scratch.appendingPathComponent(device), simulator: try Simulator.kept(device))
+      #|                }
+      #|                ended = { hosts.close() }
+      #|                return hosts
+      #|            }
       #|            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device)
       #|            ended = { host.close() }
       #|            return host
@@ -5866,6 +6264,9 @@ let runtime_files : Array[(String, String)] = [
       #|        if options.device != nil, options.platform != .iOS {
       #|            throw HostError.refused("--device runs the iOS host's app on a device: give it with --platform iOS")
       #|        }
+      #|        if options.runtime != nil, options.platform != .iOS || options.device != nil {
+      #|            throw HostError.refused("--runtime picks where the iOS host's app runs on this Mac: give it with --platform iOS and no --device")
+      #|        }
       #|        switch options.command {
       #|        case "serve":
       #|            // The iOS host's app ends with its input, which ends with this
@@ -5873,7 +6274,7 @@ let runtime_files : Array[(String, String)] = [
       #|            let host = try hosting()
       #|            host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
       #|            var ready = HostReply(catalog: host.catalog)
-      #|            ready.runtime = (host as? IOSHost)?.runtime ?? .current
+      #|            ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
       #|            CommandLoop.emit(ready)
       #|            CommandLoop.start { host.handle($0) }
       #|            RunLoop.main.run()
@@ -6011,8 +6412,9 @@ let runtime_files : Array[(String, String)] = [
       #|/// at their end, its host closed or gone however it ended, whatever its main
       #|/// thread is doing, even before its scene connects. On 2026-12-14 apps hung
       #|/// before serving outlived their killed hosts and held every identifier for
-      #|/// 40 min. A device's come in the inbox.
-      #|let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : Lines(.standardInput) { _exit(0) }
+      #|/// 40 min. A device's come in the inbox; a simulator's in the pipe
+      #|/// `CommandLoop.simulatorStdio` opens, as `simctl launch` passes no input.
+      #|let input = CommandLine.arguments.contains(CommandLoop.inboxArgument) ? nil : Lines(CommandLoop.simulatorStdio() ?? .standardInput) { _exit(0) }
       #|
       #|UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))
       #|#else
@@ -6026,4 +6428,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "30114c616c9ff09a"
+pub let runtime_digest : String = "72bdf880d2f8f26e"

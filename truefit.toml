@@ -580,11 +580,11 @@ check = ["test webdriver passes the shared Moonlight conformance suite and refus
 
 [[promise]]
 name = "only-ios-host-counts-for-mobile"
-says = "A simulator, a virtual machine or the macOS host never counts."
-source = "docs/adr/0017-ios-host.md:29"
+says = "A virtual machine, a simulator of another family or the macOS host never counts."
+source = "docs/adr/0017-ios-host.md:27"
 check = [
-    "test an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform",
-    "test inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
+    "test an iPhone or iPad screen counts from a device or a simulator of its family or the iOS host's app on a Mac, never from another platform",
+    "test inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
 ]
 
 [[promise]]
@@ -683,3 +683,15 @@ source = "docs/adr/0021-captures.md:23"
 check = ["test IOSHostTests/testAScenarioThatCrashesTheAppCostsCapturesOnlyItself"]
 why = "captures draws one scenario at a time on the main actor: the crash ends the app between two commands of one run, and the test crashes a real app mid-captures, so no interleaving is left to search"
 why_forever = true
+
+[[promise]]
+name = "captures-in-kept-simulators"
+says = "`captures`, which `evidence` runs, draws iPhone and iPad variants in the kept simulators, `tide-xcode iPhone` and `tide-xcode iPad`: made once on the newest iOS runtime installed, booted on first use, never shut down."
+source = "docs/adr/0023-simulator-captures.md:7"
+check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened"]
+
+[[promise]]
+name = "simulator-app-unsigned"
+says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
+source = "docs/adr/0023-simulator-captures.md:13"
+check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom"]

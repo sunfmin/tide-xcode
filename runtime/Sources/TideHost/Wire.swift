@@ -374,6 +374,24 @@ public enum CommandLoop {
     public static let inboxArgument = "--inbox"
     /// The inbox's path in the app's container.
     public static let inboxPath = "Documents/command"
+    /// The environment variable, without `simctl`'s `SIMCTL_CHILD_` prefix,
+    /// naming the directory of the pipes a simulator's app talks over:
+    /// `stdin` and `stdout`, made by the Mac, whose files a simulator's
+    /// process opens as its own (docs/adr/0017-ios-host.md).
+    public static let stdioVariable = "TIDE_HOST_STDIO"
+
+    /// In a simulator, the app's input, its pipe `stdin`, with its stdout
+    /// moved onto the pipe `stdout`; nil when `stdioVariable` names none.
+    public static func simulatorStdio() -> FileHandle? {
+        guard let directory = ProcessInfo.processInfo.environment[stdioVariable] else { return nil }
+        let output = Darwin.open(directory + "/stdout", O_WRONLY)
+        let input = Darwin.open(directory + "/stdin", O_RDONLY)
+        guard output >= 0, input >= 0 else { return nil }
+        dup2(output, STDOUT_FILENO)
+        Darwin.close(output)
+        return FileHandle(fileDescriptor: input, closeOnDealloc: true)
+    }
+
     /// The command that ends the app, as the end of input does.
     public static let end = "end"
 
@@ -445,6 +463,9 @@ public struct HostRuntime: Codable, Equatable {
     public var model: String
     /// True for an iOS app on a Mac with Apple silicon.
     public var iOSAppOnMac: Bool
+    /// True in an iOS simulator, whose `model` is the device it simulates
+    /// (ADR 0017). None in a runtime recorded before runtimes carried it.
+    public var simulator: Bool?
     /// The device's idiom: `pad`, `phone` or `mac`.
     public var idiom: String
     /// The scene's screen: its scale and size in points.
@@ -460,11 +481,12 @@ public struct HostRuntime: Codable, Equatable {
     /// each toolkit's canvas).
     @MainActor public static let current = HostRuntime.measure()
 
-    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
+    public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, simulator: Bool = false, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
         self.pid = pid
         self.system = system
         self.model = model
         self.iOSAppOnMac = iOSAppOnMac
+        self.simulator = simulator
         self.idiom = idiom
         self.screenScale = screenScale
         self.screenWidth = screenWidth

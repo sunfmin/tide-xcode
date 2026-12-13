@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It amends [ADR 0017](0017-ios-host.md)'s \"a simulator never counts\" and [ADR 0002](0002-scenes.md)'s \"no simulator\", for captures alone.",
+  "source": "docs/adr/0023-simulator-captures.md:3"
+}

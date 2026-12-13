@@ -1,0 +1,120 @@
+import Foundation
+import TideScene
+import XCTest
+
+@testable import TideHost
+
+/// The kept simulators the iOS host's captures draw in (ADR 0017): found by
+/// name, made of the newest iOS runtime, the app bundled for them unsigned,
+/// and each command routed to its device class's.
+@MainActor
+final class SimulatorTests: XCTestCase {
+    func testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne() throws {
+        let listed = Data("""
+            {"devices": {
+              "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [{"name": "tide-xcode iPhone", "udid": "OLD"}],
+              "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [{"name": "iPhone 17", "udid": "OTHER"}, {"name": "tide-xcode iPhone", "udid": "NEW"}],
+              "com.apple.CoreSimulator.SimRuntime.watchOS-12-0": []
+            }}
+            """.utf8)
+        XCTAssertEqual(try Simulator.find("iPhone", in: listed), Simulator(udid: "NEW", family: "iPhone"))
+        XCTAssertNil(try Simulator.find("iPad", in: listed), "none made yet: `kept` makes it")
+        XCTAssertEqual(Simulator.name("iPad"), "tide-xcode iPad")
+    }
+
+    func testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily() throws {
+        let listed = Data("""
+            {"runtimes": [
+              {"identifier": "iOS-26-0", "version": "26.0", "platform": "iOS", "supportedDeviceTypes": [{"identifier": "iPhone-16", "productFamily": "iPhone"}]},
+              {"identifier": "iOS-27-2", "version": "27.2", "platform": "iOS", "supportedDeviceTypes": [
+                {"identifier": "iPhone-18-Pro", "productFamily": "iPhone"}, {"identifier": "iPad-Air", "productFamily": "iPad"}]},
+              {"identifier": "watchOS-12-0", "version": "12.0", "platform": "watchOS", "supportedDeviceTypes": [{"identifier": "Watch", "productFamily": "Apple Watch"}]},
+              {"identifier": "iOS-27-10", "version": "27.10", "platform": "iOS", "supportedDeviceTypes": [{"identifier": "iPhone-Duo", "productFamily": "iPhone"}]}
+            ]}
+            """.utf8)
+        let iPhone = try XCTUnwrap(Simulator.newest("iPhone", in: listed))
+        XCTAssertEqual(iPhone.runtime, "iOS-27-10", "27.10 is newer than 27.2")
+        XCTAssertEqual(iPhone.type, "iPhone-Duo")
+        let iPad = try XCTUnwrap(Simulator.newest("iPad", in: listed))
+        XCTAssertEqual([iPad.runtime, iPad.type], ["iOS-27-2", "iPad-Air"], "the newest runtime that has an iPad")
+        XCTAssertNil(try Simulator.newest("Apple TV", in: listed))
+    }
+
+    func testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-bundle-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let built = directory.appendingPathComponent("built")
+        try FileManager.default.createDirectory(at: built.appendingPathComponent("Tasks_Tasks.bundle"), withIntermediateDirectories: true)
+        let library = built.appendingPathComponent("libTasksScenes.dylib"), executable = built.appendingPathComponent("tide-ios-host")
+        try Data("lib".utf8).write(to: library)
+        try Data("exe".utf8).write(to: executable)
+        let app = directory.appendingPathComponent("app")
+        let bundle = try IOSHost.bundle(library, executable, bundleID: "dev.tidexcode.host", revision: "r1", build: "r1 d1", in: app)
+        XCTAssertEqual(bundle.app.standardizedFileURL.path, app.appendingPathComponent("TideHost.app").path, "no Mac wrapper around it")
+        let info = try XCTUnwrap(NSDictionary(contentsOf: bundle.app.appendingPathComponent("Info.plist")))
+        XCTAssertEqual(info["CFBundleSupportedPlatforms"] as? [String], ["iPhoneSimulator"])
+        XCTAssertEqual(info[IOSHost.buildKey] as? String, "r1 d1")
+        XCTAssertEqual(info["TideRevision"] as? String, "r1")
+        for file in ["tide-ios-host", "Frameworks/libTasksScenes.dylib", "Tasks_Tasks.bundle"] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: bundle.app.appendingPathComponent(file).path), file)
+        }
+        let mac = try IOSHost.bundle(library, executable, bundleID: "dev.tidexcode.host", revision: "r1", in: directory.appendingPathComponent("mac"))
+        XCTAssertEqual(mac.app.path, directory.appendingPathComponent("mac/TideHost.app/Wrapper/TideHost.app").path)
+        XCTAssertNil(NSDictionary(contentsOf: mac.app.appendingPathComponent("Info.plist"))?[IOSHost.buildKey], "on the Mac it is built anew each launch")
+    }
+
+    func testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened() {
+        let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
+                        Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)]
+        func device(_ command: HostCommand, opened: [String: String] = [:]) -> String {
+            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants)
+        }
+        XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "ipad-dark")), "iPad")
+        XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "iphone-light")), "iPhone")
+        var store = HostCommand(.open, session: "b", scenario: "s")
+        store.store = Variant("ipad-13", platform: "iPad", width: 1032, height: 1376)
+        XCTAssertEqual(device(store), "iPad", "a store screenshot's display")
+        XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a": "iPad"]), "iPad")
+        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
+    }
+
+    func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {
+        XCTAssertTrue(IOSHost.inSimulator("captures", asked: nil))
+        for verb in ["serve", "replay", "measure", "screenshots"] { XCTAssertFalse(IOSHost.inSimulator(verb, asked: nil), verb) }
+        XCTAssertFalse(IOSHost.inSimulator("captures", asked: "mac"))
+        XCTAssertTrue(IOSHost.inSimulator("serve", asked: "simulator"))
+    }
+
+    func testOnlySimulateDrivesASimulatorAndRunStillRefusesIt() {
+        XCTAssertThrowsError(try Command.run(["xcrun", "simctl", "list"])) { error in
+            XCTAssertTrue("\(error)".contains("would use a simulator (simctl)"))
+        }
+        let before = Command.ran.count
+        _ = try? Command.simulate(["help"])
+        XCTAssertEqual(Command.ran.dropFirst(before).first, ["xcrun", "simctl", "help"])
+    }
+
+    /// The whole path, in the kept simulators: opt in with
+    /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
+    /// simulator runtime installed (the gate's tests drive none, ADR 0002).
+    func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        let manifest = try Captures.write(hosts, to: scratch.appendingPathComponent("out"), targets: ["iOS", "iPadOS"])
+        XCTAssertEqual(manifest.uncovered, [], "text grows in a simulator: iphone-xxl is drawn")
+        let drawn = Dictionary(manifest.captures.map { ($0.scenario + "/" + $0.variant, $0) }) { a, _ in a }
+        let base = try XCTUnwrap(drawn["list-loaded/iphone-light"]), large = try XCTUnwrap(drawn["list-loaded/iphone-xxl"])
+        XCTAssertNotEqual(base.sha256, large.sha256)
+        XCTAssertEqual(base.runtime?.simulator, true)
+        XCTAssertEqual(base.runtime?.idiom, "phone")
+        XCTAssertEqual(drawn["list-loaded/ipad-light"]?.runtime?.idiom, "pad", "an iPad variant draws in the iPad's simulator")
+    }
+}

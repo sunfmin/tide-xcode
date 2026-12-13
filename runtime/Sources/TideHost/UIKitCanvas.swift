@@ -70,11 +70,16 @@ final class Canvas {
                 "no touch, haptics or device sensors",
             ]
         } else {
-            // On the device: its screen, safe area and keyboard are its own.
+            // On the device or in a simulator of it: its screen and safe
+            // area are its own.
             let screen = Canvas.scene?.screen.bounds.size ?? .zero
             found = screen == CGSize(width: variant.width, height: variant.height) ? [] : [
                 "the window is the variant's size in points (\(Int(variant.width))×\(Int(variant.height))) on this \(device)'s screen of \(Int(screen.width))×\(Int(screen.height)), at its origin"
             ]
+            if HostRuntime.simulated {
+                found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
+                found.append("no touch, haptics or device sensors")
+            }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
@@ -402,6 +407,21 @@ final class Canvas {
 }
 
 extension HostRuntime {
+    /// Whether the app runs in an iOS simulator.
+    static var simulated: Bool {
+        #if targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The hardware's model identifier: in a simulator, the device's it
+    /// simulates (`iPhone18,3`), as its `hw.machine` is the Mac's `arm64`.
+    static var model: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Sysctl.string("hw.machine")
+    }
+
     /// The device, or the Mac, the iOS host's app runs on, read from UIKit
     /// once its window scene is set.
     @MainActor static func measure() -> HostRuntime {
@@ -415,8 +435,8 @@ extension HostRuntime {
         default: idiom = "\(device.userInterfaceIdiom.rawValue)"
         }
         return HostRuntime(
-            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: Sysctl.string("hw.machine"),
-            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom,
+            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model,
+            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, simulator: simulated, idiom: idiom,
             screenScale: Double(screen?.scale ?? 0), screenWidth: Double(screen?.bounds.width ?? 0), screenHeight: Double(screen?.bounds.height ?? 0),
             textScales: Canvas.textScales
         )

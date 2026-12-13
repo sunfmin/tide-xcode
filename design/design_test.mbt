@@ -338,7 +338,7 @@ test "the manual lists taste entries by platform, in catalog order" {
 }
 
 ///|
-test "an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform" {
+test "an iPhone or iPad screen counts from a device or a simulator of its family or the iOS host's app on a Mac, never from another platform" {
   let iphone = @design.runtime(
     IOS,
     system="iOS 27.2",
@@ -357,7 +357,26 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
     idiom="mac",
     on_mac=false,
   )
-  let simulator = { ..iphone, environment: Simulator, }
+  let simulator = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
+    simulator=true,
+  )
+  assert_eq(simulator.environment, Simulator)
+  assert_eq(simulator.device_family, "iphone")
+  let ipad_simulator = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=false,
+    simulator=true,
+  )
+  assert_eq(
+    @design.runtime_name(ipad_simulator),
+    "ipados on an ipad (simulator, 27.2)",
+  )
   assert_eq(@design.Platform::provenance(IOS, Some("iOS"), runtime=iphone), "")
   assert_eq(@design.Platform::provenance(IOS, Some("iOS"), runtime=on_mac), "")
   assert_eq(
@@ -365,10 +384,21 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
     "",
   )
   assert_eq(@design.Platform::provenance(IPadOS, Some("iOS")), "")
+  // Felix, 2026-12-14: a simulator of the screen's family counts (ADR 0017).
   assert_eq(
     @design.Platform::provenance(IOS, Some("iOS"), runtime=simulator),
-    "an iPhone screen drawn by ios on an iphone (simulator, 27.2), which no iOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
+    "",
   )
+  assert_eq(
+    @design.Platform::provenance(IPadOS, Some("iOS"), runtime=ipad_simulator),
+    "",
+  )
+  assert_eq(
+    @design.Platform::provenance(IPadOS, Some("iOS"), runtime=simulator),
+    "an iPad screen drawn by ios on an iphone (simulator, 27.2), which no iPadOS target accepts: historical, evidence of nothing now. Capture it again on the iOS host (`tide-xcode host <dir> captures --platform iOS`)",
+  )
+  let vm = { ..iphone, environment: VirtualMachine, }
+  assert_true(@design.Platform::provenance(IOS, Some("iOS"), runtime=vm) != "")
   assert_true(
     @design.Platform::provenance(MacOS, Some("macOS"), runtime=on_mac) != "",
   )
@@ -378,6 +408,7 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
     system: "iPadOS 27.2",
     model: "Mac16,10",
     ios_app_on_mac: true,
+    simulator: None,
     idiom: "pad",
     screen_scale: 2,
     screen_width: 820,
@@ -393,6 +424,15 @@ test "an iPhone or iPad screen counts from a device of its family or the iOS hos
       ios_app_on_mac: false,
     }),
     mac,
+  )
+  assert_eq(
+    @design.host_runtime({
+      ..measured,
+      model: "iPad19,2",
+      ios_app_on_mac: false,
+      simulator: Some(true),
+    }),
+    ipad_simulator,
   )
 }
 

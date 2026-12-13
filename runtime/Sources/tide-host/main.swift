@@ -8,7 +8,7 @@ import TideScene
 let usage = """
     usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
-           [--platform <macOS|iOS>] [--device <udid>[@<ssh host>]] [--host-build <json>]
+           [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
            [--targets <iOS,iPadOS,macOS>]
 
       serve     reads one command per line on stdin (HostCommand), answers one
@@ -54,6 +54,16 @@ let usage = """
     app would get no window. It ends its app however it ends but SIGKILL,
     and takes back an identifier whose app outlived a tide-host killed so.
 
+    --runtime picks where the iOS host's app runs: `mac`, as an iOS app on
+    this Mac, signed, its session unlocked; `simulator`, in the kept iOS
+    simulators, `tide-xcode iPhone` and `tide-xcode iPad`, made on the newest
+    iOS runtime installed and booted once, never shut down: unsigned, needing
+    no signing credentials and no unlocked session, its text growing with
+    the text size. Each iPhone variant draws in the iPhone's, each iPad
+    variant in the iPad's. Left out, `captures` runs in the simulators, and
+    `serve`, `screenshots`, `replay` and `measure` on this Mac. Each
+    capture records its runtime, `simulator` true in a simulator.
+
     --host-build {"tool", "digest"} names the host build in every record
     it writes, as `host_build`: tide-xcode passes the one it built
     (docs/adr/0019-host-in-tide-xcode.md).
@@ -84,6 +94,8 @@ struct Options {
     var arguments: [String] = []
     var platform = HostPlatform.macOS
     var device: Device?
+    /// Where the iOS host's app runs, `mac` or `simulator`, when given.
+    var runtime: String?
     var hostBuild: HostBuild?
     var targets: Set<String>?
 
@@ -105,6 +117,9 @@ struct Options {
                 guard let found = HostPlatform(rawValue: value) else { throw HostError.refused("--platform takes macOS or iOS") }
                 platform = found
             case "--device": device = try Device(value)
+            case "--runtime":
+                guard ["mac", "simulator"].contains(value) else { throw HostError.refused("--runtime takes mac or simulator") }
+                runtime = value
             case "--targets":
                 let named = Set(value.split(separator: ",").map(String.init))
                 let known = Set(Variant.devices.values.map(\.target))
@@ -159,6 +174,15 @@ func main() {
         switch options.platform {
         case .macOS: return try loaded()
         case .iOS:
+            if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
+                let scratch = scratch.appendingPathComponent("ios")
+                let hosts = try SimulatorHosts { device in
+                    try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
+                                scratch: scratch.appendingPathComponent(device), simulator: try Simulator.kept(device))
+                }
+                ended = { hosts.close() }
+                return hosts
+            }
             let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device)
             ended = { host.close() }
             return host
@@ -168,6 +192,9 @@ func main() {
         if options.device != nil, options.platform != .iOS {
             throw HostError.refused("--device runs the iOS host's app on a device: give it with --platform iOS")
         }
+        if options.runtime != nil, options.platform != .iOS || options.device != nil {
+            throw HostError.refused("--runtime picks where the iOS host's app runs on this Mac: give it with --platform iOS and no --device")
+        }
         switch options.command {
         case "serve":
             // The iOS host's app ends with its input, which ends with this
@@ -175,7 +202,7 @@ func main() {
             let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
             var ready = HostReply(catalog: host.catalog)
-            ready.runtime = (host as? IOSHost)?.runtime ?? .current
+            ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
             CommandLoop.emit(ready)
             CommandLoop.start { host.handle($0) }
             RunLoop.main.run()

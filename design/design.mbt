@@ -358,12 +358,14 @@ pub fn Platform::target(self : Platform) -> @protocol.Target {
 /// Mac. The iOS host's app runs on the device of its idiom, or on a Mac in
 /// compatibility mode, which serves an iPhone or iPad target to a client
 /// that accepts compatibility mode for it (ADR 0018), and whose captures
-/// count for them here (ADR 0017).
+/// count for them here (ADR 0017). With `simulator`, it runs in an iOS
+/// simulator of the device of its idiom, whose captures count here too.
 pub fn runtime(
   host : Platform,
   system~ : String,
   idiom~ : String,
   on_mac~ : Bool,
+  simulator~ : Bool = false,
 ) -> @protocol.Runtime {
   let os_version = match system.rev_find(" ") {
     Some(at) => system.clamped_view(start=at + 1).to_owned()
@@ -392,7 +394,12 @@ pub fn runtime(
           "phone" => "iphone"
           other => other
         }
-        { platform, device_family, environment: Device, os_version, }
+        let environment : @protocol.Environment = if simulator {
+          Simulator
+        } else {
+          Device
+        }
+        { platform, device_family, environment, os_version, }
       }
     }
   }
@@ -407,26 +414,41 @@ pub fn runtime_name(runtime : @protocol.Runtime) -> String {
 ///|
 /// The runtime a host measured at launch, as the profile names it: the
 /// macOS host's when its idiom is `mac` and it is no iOS app, else the iOS
-/// host's app's.
+/// host's app's, in a simulator when it says so.
 pub fn host_runtime(measured : @hostwire.HostRuntime) -> @protocol.Runtime {
   let on_mac = measured.ios_app_on_mac
   let host = if measured.idiom == "mac" && !on_mac { MacOS } else { IOS }
-  runtime(host, system=measured.system, idiom=measured.idiom, on_mac~)
+  runtime(
+    host,
+    system=measured.system,
+    idiom=measured.idiom,
+    on_mac~,
+    simulator=measured.simulator.unwrap_or(false),
+  )
 }
 
 ///|
 /// Whether a frame `runtime` drew counts as evidence of `self`'s screens:
 /// a runtime that satisfies its target, a device of its family, or, for
 /// iPhone and iPad, the iOS host's app on a Mac in compatibility mode. Felix,
-/// 2026-12-13, control session: "Mac 上的 iOS host 算数" (ADR 0017). A
-/// simulator, a virtual machine or another platform's runtime never counts.
+/// 2026-12-13, control session: "Mac 上的 iOS host 算数" (ADR 0017). Felix,
+/// 2026-12-14: a simulator of its family counts too, for captures (ADR
+/// 0017). A virtual machine, a simulator of another family or another
+/// platform's runtime never counts. How a Moonlight client takes a
+/// runtime stays the protocol's (`Runtime::satisfies`).
 pub fn Platform::accepts(self : Platform, runtime : @protocol.Runtime) -> Bool {
-  runtime.satisfies(self.target()) ||
+  let target = self.target()
+  runtime.satisfies(target) ||
   (
     self.host() is IOS &&
     runtime.environment is Compatibility &&
     runtime.device_family == "mac" &&
     (runtime.platform == "ios" || runtime.platform == "ipados")
+  ) ||
+  (
+    runtime.environment is Simulator &&
+    runtime.platform == target.platform &&
+    runtime.device_family == target.device_family
   )
 }
 

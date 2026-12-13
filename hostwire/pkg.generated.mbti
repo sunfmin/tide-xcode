@@ -168,6 +168,7 @@ pub(all) struct HostRuntime {
   system : String
   model : String
   ios_app_on_mac : Bool
+  simulator : Bool?
   idiom : String
   screen_scale : Double
   screen_width : Double
