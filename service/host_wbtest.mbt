@@ -50,3 +50,97 @@ async test "ensure refuses a runtime that does not build, naming its log" {
   assert_false(@fs.exists("\{root}/bad/stamp"))
   @fs.remove(root, recursive=true)
 }
+
+///|
+/// The path that reaches `to`, an absolute path, from `here`, another.
+fn relative_to(here : String, to : String) -> String {
+  let up = here.split("/").filter(s => s != "").map(_ => "..").to_array()
+  up.join("/") + to
+}
+
+///|
+async test "every host command line for a relative project names only absolute paths" {
+  let root = @fs.tmpdir(prefix="tide-xcode-relative")
+  let project = "\{root}/Todo"
+  let created = handle(
+    New(dir=project, options={
+      name: "Todo",
+      bundle_id: "com.example.todo",
+      summary: "",
+      platforms: ["iOS", "macOS"],
+      locales: ["en"],
+      editions: ["main"],
+    }),
+  )
+  assert_true(
+    created.exit_code().get() == 0,
+    msg=ToJson::to_json(created).stringify(),
+  )
+  // A recorder in the built host's place: each command line it is started
+  // with, one per line, then it fails, as a host that drew nothing does.
+  let record = "\{root}/record"
+  let host = "\{root}/host"
+  @fs.write_text(
+    host,
+    "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '\{record}'\nexit 1\n",
+  )
+  @process.run("chmod", ["+x", host]) |> ignore
+  let dir = relative_to(@env.current_dir().unwrap(), project)
+  assert_false(dir.has_prefix("/"))
+  recorder.val = Some(host)
+  defer {
+    recorder.val = None
+  }
+  let requests : Array[@core.Request] = [
+    Host(dir~, verb="captures", args=[]),
+    Measure(dir~, samples=1),
+    Upgrade(dir~, verb=Apply(dry_run=false, resolved=[], replay=true)),
+    Version(dir~, bump=Some(Patch), to=None, dry_run=false, replay=true),
+    Release(verb=Screenshots, dir~),
+    Webdriver(
+      port=0,
+      tide_host="",
+      package_dir=Some(dir),
+      product=None,
+      idle=0,
+      platform=IOS,
+    ),
+  ]
+  for request in requests {
+    handle(request) |> ignore
+  }
+  let lines = @fs.read_text(record).trim().split("\n").to_array()
+  let verbs = lines.map(l => l.split(" ").next().unwrap().to_owned())
+  for verb in ["captures", "measure", "replay", "screenshots", "serve"] {
+    assert_true(
+      verbs.contains(verb),
+      msg="no `\{verb}` in \{lines.join(" | ")}",
+    )
+  }
+  // Every word naming the project, and every shot a screenshots plan
+  // names, is an absolute path.
+  let named = []
+  for line in lines {
+    let words = line.split(" ").map(w => w.to_owned()).to_array()
+    for i, word in words {
+      if word.contains("tide-xcode-relative") {
+        named.push(word)
+      }
+      if word == "--plan" {
+        guard @json.parse(@fs.read_text(words[i + 1])) is Object(plan) &&
+          plan.get("shots") is Some(Array(shots)) else {
+          fail("no shots in the plan \{words[i + 1]}")
+        }
+        for shot in shots {
+          guard shot is Object(s) && s.get("path") is Some(String(path)) else {
+            fail("a shot without a path")
+          }
+          named.push(path)
+        }
+      }
+    }
+  }
+  assert_true(named.length() > lines.length(), msg=named.join(" "))
+  assert_eq(named.filter(p => !p.has_prefix("/")), [])
+  @fs.remove(root, recursive=true)
+}

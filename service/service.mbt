@@ -26,7 +26,7 @@ async fn answer(
   emit : async (Json) -> Unit,
   provider : String,
 ) -> @core.Answer {
-  match request {
+  match absolute(request, @env.current_dir().unwrap_or(".")) {
     Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) => {
       // No `--tide-host`: the host this tide-xcode builds (ADR 0019).
       let tide_host = if tide_host == "" {
@@ -288,4 +288,45 @@ async fn run_reviewer(path : String) -> @review.Record {
     )
   }
   @review.Record::new(digest, revision, reviewer, verdict)
+}
+
+///|
+/// `request` with the directory it names, a project's or a prototype's
+/// package, made absolute against `here`, the current directory: the one
+/// place it is resolved. Every path a command builds from it, and every host
+/// it starts is given, is then absolute too; the iOS host's app, which
+/// `open` starts in another directory, finds nothing at a relative one.
+fn absolute(request : @core.Request, here : String) -> @core.Request {
+  let resolve = (dir : String) => {
+    if dir.has_prefix("/") {
+      dir
+    } else if dir == "." {
+      here
+    } else {
+      "\{here}/\{dir}"
+    }
+  }
+  match request {
+    New(dir~, options~) => New(dir=resolve(dir), options~)
+    Inspect(dir~, verdicts~, captures~) =>
+      Inspect(dir=resolve(dir), verdicts~, captures~)
+    Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
+    Check(dir~) => Check(dir=resolve(dir))
+    Measure(dir~, samples~) => Measure(dir=resolve(dir), samples~)
+    Host(dir~, verb~, args~) => Host(dir=resolve(dir), verb~, args~)
+    Version(dir~, bump~, to~, dry_run~, replay~) =>
+      Version(dir=resolve(dir), bump~, to~, dry_run~, replay~)
+    Release(verb~, dir~) => Release(verb~, dir=resolve(dir))
+    Add(dir~, capability~) => Add(dir=resolve(dir), capability~)
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
+      Webdriver(
+        port~,
+        tide_host~,
+        package_dir=package_dir.map(resolve),
+        product~,
+        idle~,
+        platform~,
+      )
+    Doctor | Guidance(..) | Tokens(..) | Review(_) => request
+  }
 }
