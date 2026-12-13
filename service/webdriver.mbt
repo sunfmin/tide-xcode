@@ -303,13 +303,13 @@ async fn Provider::answer(
       look(scene, ask)
       @json.to_json(session.inspection(self.state(scene)))
     }
-    Extension(Select) => {
-      let (scenario, variant) = session.selection(body)
+    Extension(Select) | Extension(Reset) => {
+      let (scenario, variant) = if routed.command is Extension(Select) {
+        session.selection(body)
+      } else {
+        (session.scenario, Some(session.variant))
+      }
       self.select(scene, ask, scenario, variant)
-      @json.to_json(self.state(scene))
-    }
-    Extension(Reset) => {
-      self.select(scene, ask, session.scenario, Some(session.variant))
       @json.to_json(self.state(scene))
     }
     Extension(Reload) => {
@@ -428,7 +428,7 @@ async fn Provider::acted(
   changed : Array[String],
 ) -> Unit {
   self.framed(scene)
-  self.publish(
+  publish(
     scene,
     @protocol.event_action,
     @json.to_json(
@@ -556,7 +556,7 @@ async fn Provider::reloaded(
       _ => ()
     }
     self.framed(scene)
-    self.publish(
+    publish(
       scene,
       @protocol.event_reloaded,
       @json.to_json(
@@ -585,18 +585,12 @@ async fn Provider::unasked(self : Provider, line : @hostwire.Reply) -> Unit {
 /// The session's next frame, announced to its subscribers.
 async fn Provider::framed(self : Provider, scene : Scene) -> Unit {
   scene.session.framed()
-  self.publish(scene, @protocol.event_frame, @json.to_json(self.state(scene)))
+  publish(scene, @protocol.event_frame, @json.to_json(self.state(scene)))
 }
 
 ///|
 /// Sends `event` to each socket of the session subscribed to it.
-async fn Provider::publish(
-  self : Provider,
-  scene : Scene,
-  event : String,
-  params : Json,
-) -> Unit {
-  ignore(self)
+async fn publish(scene : Scene, event : String, params : Json) -> Unit {
   guard scene.session.event(event, params) is Some(text) else { return }
   scene.sending.acquire()
   defer scene.sending.release()

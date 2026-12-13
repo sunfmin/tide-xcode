@@ -609,39 +609,33 @@ test "BiDi refuses what the profile has not: unknown events, contexts, methods a
       "error": o.get("error").unwrap_or(Json::null()),
     }
   }
-  assert_eq(error("not json"), {
-    "id": Json::null(),
-    "error": "invalid argument",
-  })
-  assert_eq(
-    error(
+  let refusals : Array[(String, Json)] = [
+    ("not json", { "id": Json::null(), "error": "invalid argument" }),
+    (
       "{\"id\":1,\"method\":\"session.subscribe\",\"params\":{\"events\":[\"log.entryAdded\"]}}",
+      { "id": 1, "error": "invalid argument" },
     ),
-    { "id": 1, "error": "invalid argument" },
-  )
-  assert_eq(
-    error(
+    (
       "{\"id\":2,\"method\":\"session.subscribe\",\"params\":{\"events\":[\"moonlight:scene\"],\"contexts\":[]}}",
+      { "id": 2, "error": "invalid argument" },
     ),
-    { "id": 2, "error": "invalid argument" },
-  )
-  assert_eq(
-    error(
+    (
       "{\"id\":3,\"method\":\"session.unsubscribe\",\"params\":{\"subscriptions\":[\"sub-9\"]}}",
+      { "id": 3, "error": "invalid argument" },
     ),
-    { "id": 3, "error": "invalid argument" },
-  )
-  assert_eq(
-    error(
+    (
       "{\"id\":4,\"method\":\"session.unsubscribe\",\"params\":{\"events\":[\"moonlight:scene.frame\"]}}",
+      { "id": 4, "error": "invalid argument" },
     ),
-    { "id": 4, "error": "invalid argument" },
-  )
-  assert_eq(error("{\"id\":5,\"method\":\"browsingContext.navigate\"}"), {
-    "id": 5,
-    "error": "unknown command",
-  })
-  assert_eq(error("{\"id\":6}"), { "id": 6, "error": "invalid argument" })
+    (
+      "{\"id\":5,\"method\":\"browsingContext.navigate\"}",
+      { "id": 5, "error": "unknown command" },
+    ),
+    ("{\"id\":6}", { "id": 6, "error": "invalid argument" }),
+  ]
+  for refusal in refusals {
+    assert_eq(error(refusal.0), refusal.1, msg=refusal.0)
+  }
   assert_eq(
     session.message("{\"id\":7,\"method\":\"session.status\"}", counter),
     {

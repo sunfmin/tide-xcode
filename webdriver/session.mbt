@@ -306,17 +306,7 @@ pub fn Session::new(
   }
   guard catalog_of(catalogs, scenario) is Some(catalog) &&
     catalog.variants is [(variant_id, variant), ..] else {
-    raise WireError(
-      SessionNotCreated,
-      "no scenario \{scenario}",
-      Some({
-        reason: UnknownScenario,
-        matches: None,
-        generation: None,
-        supported: None,
-        runtimes: None,
-      }),
-    )
+    raise fail(SessionNotCreated, "no scenario \{scenario}", UnknownScenario)
   }
   let session = {
     id,

@@ -3,7 +3,12 @@
 /// naming it: built now in the user's cache when absent (ADR 0019), refused
 /// as `build_failed` when it does not build.
 async fn host_built(tool : String) -> @hostbuild.Host {
-  ensure(tool~) catch {
+  ensure_files(
+    @hostbuild.runtime(),
+    @hostbuild.runtime_digest,
+    tool~,
+    root=cache_root(),
+  ) catch {
     NotBuilt(why) =>
       raise Stop(
         @core.Answer::refuse(
@@ -77,20 +82,11 @@ fn cache_root() -> String {
 }
 
 ///|
-/// The host built from the runtime this binary carries, `tool` naming this
-/// tide-xcode: built when absent into `<root>/<digest>/`, the runtime's
-/// files written there, `swift build --product tide-host` run there in the
-/// debug configuration, under a lock, a stamp written last; every other
-/// digest's build under `root` removed after.
-async fn ensure(
-  tool~ : String,
-  root~ : String = cache_root(),
-) -> @hostbuild.Host {
-  ensure_files(@hostbuild.runtime(), @hostbuild.runtime_digest, tool~, root~)
-}
-
-///|
-/// `ensure` of `files`, built under the name `digest`.
+/// The host built from `files`, the runtime, `tool` naming this tide-xcode:
+/// built when absent into `<root>/<digest>/`, the files written there,
+/// `swift build --product tide-host` run there in the debug configuration,
+/// under a lock, a stamp written last; every other digest's build under
+/// `root` removed after.
 async fn ensure_files(
   files : Array[(String, String)],
   digest : String,
