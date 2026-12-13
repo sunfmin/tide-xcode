@@ -1,8 +1,16 @@
 ///|
+/// A program a test stands in for the host this tide-xcode builds, to read
+/// the command lines it is started with; none outside a test.
+let recorder : Ref[String?] = Ref(None)
+
+///|
 /// The macOS host this tide-xcode built from the runtime it carries, `tool`
 /// naming it: built now in the user's cache when absent (ADR 0019), refused
 /// as `build_failed` when it does not build.
 async fn host_built(tool : String) -> @hostbuild.Host {
+  if recorder.val is Some(exe) {
+    return { exe, build: { tool, digest: @hostbuild.runtime_digest, }, }
+  }
   ensure_files(
     @hostbuild.runtime(),
     @hostbuild.runtime_digest,
