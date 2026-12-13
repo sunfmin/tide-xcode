@@ -92,8 +92,23 @@ public struct Measure {
         public var notes: [String]
     }
 
+    /// Runs `body` with a new directory of its own for the frames it
+    /// writes, and removes it, files included, however `body` ends: the
+    /// measurement leaves no image behind (ADR 0002).
+    static func withFrames<T>(_ body: (URL) throws -> T) throws -> T {
+        let frames = FileManager.default.temporaryDirectory.appendingPathComponent("tide-measure-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: frames) }
+        return try body(frames)
+    }
+
     @MainActor
     public func run() throws -> Report {
+        try Measure.withFrames { try run(frames: $0) }
+    }
+
+    @MainActor
+    func run(frames: URL) throws -> Report {
         let (root, copy) = try mirror()
         let firstBuild: Double
         let host: any Hosting
@@ -107,7 +122,7 @@ public struct Measure {
             (firstBuild, runtime, host) = (ios.buildSeconds, ios.runtime, ios)
         }
         defer { (host as? IOSHost)?.close() }
-        let cold = try coldStarts(copy)
+        let cold = try coldStarts(copy, frame: frames.appendingPathComponent("cold.png").path)
         let scenarios = host.catalog.scenarios
         func first(_ screen: String) -> String? { scenarios.first { $0.screen == screen }?.id }
         guard let list = first("list"), let other = scenarios.first(where: { $0.screen == "list" && $0.id != list })?.id,
@@ -118,7 +133,7 @@ public struct Measure {
         }
         let switchScreen = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? detail : list) }
         let switchState = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? other : list) }
-        let frame = root.appendingPathComponent("frame.png").path
+        let frame = frames.appendingPathComponent("frame.png").path
         let png = repeatCommand(host) { _ in HostCommand(.capture, session: "a", path: frame) }
         let edits = try editLoop(host, copy: copy, frame: frame)
         let viewEdits = edits.filter { $0.edit.hasPrefix("view") }
@@ -172,13 +187,12 @@ public struct Measure {
     }
 
     /// New host processes, each timed from its start to its first PNG.
-    func coldStarts(_ copy: URL) throws -> Stats {
+    func coldStarts(_ copy: URL, frame: String) throws -> Stats {
         guard let executable = Bundle.main.executableURL, executable.lastPathComponent == "tide-host" else {
             return Stats([], failures: 0)
         }
         var times: [Double] = []
         var failures = 0
-        let frame = FileManager.default.temporaryDirectory.appendingPathComponent("tide-cold-\(getpid()).png").path
         for _ in 0..<Swift.min(samples, 5) {
             let start = Monotonic.now()
             let process = Process()
