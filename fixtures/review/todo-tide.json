@@ -1,0 +1,593 @@
+{
+ "kind": "tide-xcode.evidence",
+ "version": 1,
+ "revision": "83b3ed7",
+ "captures": [
+  {
+   "screen": "list",
+   "state": "list-loaded",
+   "variant": {
+    "platform": "iOS",
+    "size": "393x852",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "host": "iOS",
+   "digest": "sha256:016220a8ae68e71c796be826e52e99b622def5a5e61a8e50842ad9b4fe72f054",
+   "image": "iOS/list-loaded/iphone-light.png",
+   "elements": [
+    {
+     "id": "items.header",
+     "role": "container",
+     "frame": [
+      0,
+      0,
+      393,
+      198
+     ],
+     "background": "#FFFFFF"
+    },
+    {
+     "id": "items.list",
+     "role": "container",
+     "frame": [
+      0,
+      198,
+      393,
+      654
+     ],
+     "background": "#ECECEC"
+    },
+    {
+     "id": "navigation-bar",
+     "role": "toolbar",
+     "frame": [
+      0,
+      0,
+      393,
+      123
+     ]
+    },
+    {
+     "id": "items.title",
+     "role": "text",
+     "text": "Items",
+     "label": "Items",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      16,
+      74,
+      87,
+      41
+     ],
+     "verbatim": false,
+     "heading": true
+    },
+    {
+     "id": "items.draft",
+     "role": "text_field",
+     "frame": [
+      16,
+      143.5,
+      320.5,
+      33
+     ],
+     "label": "New item"
+    },
+    {
+     "id": "items.add",
+     "role": "button",
+     "frame": [
+      344,
+      138,
+      33,
+      44
+     ],
+     "label": "Add",
+     "enabled": false
+    },
+    {
+     "id": "items.rows",
+     "role": "container",
+     "frame": [
+      16,
+      198,
+      361,
+      200
+     ],
+     "background": "#FFFFFF"
+    },
+    {
+     "id": "item-first",
+     "role": "button",
+     "frame": [
+      16,
+      198,
+      361,
+      65.5
+     ],
+     "label": "Plan the first screen"
+    },
+    {
+     "id": "item-second",
+     "role": "button",
+     "frame": [
+      16,
+      263.5,
+      361,
+      66
+     ],
+     "label": "Review it on the host"
+    },
+    {
+     "id": "item-third",
+     "role": "button",
+     "frame": [
+      16,
+      329.5,
+      361,
+      68.5
+     ],
+     "label": "Ask the owner to approve the core flow"
+    }
+   ]
+  },
+  {
+   "screen": "list",
+   "state": "detail",
+   "variant": {
+    "platform": "iOS",
+    "size": "393x852",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "host": "iOS",
+   "digest": "sha256:ba2ee8e81f3c0e97763e14e868c84d327ce5c13424375f69c6ca9ab6a9a9a95d",
+   "image": "iOS/detail/iphone-light.png",
+   "elements": [
+    {
+     "id": "detail.page",
+     "role": "container",
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "background": "#ECECEC"
+    },
+    {
+     "id": "navigation-bar",
+     "role": "toolbar",
+     "frame": [
+      0,
+      0,
+      393,
+      115
+     ]
+    },
+    {
+     "id": "detail.back",
+     "role": "back",
+     "frame": [
+      8,
+      30,
+      30,
+      30
+     ],
+     "label": "Items"
+    },
+    {
+     "id": "detail.navigation-title",
+     "role": "text",
+     "text": "Plan the first screen",
+     "label": "Plan the first screen",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      16,
+      74,
+      312,
+      41
+     ],
+     "verbatim": true,
+     "heading": true
+    },
+    {
+     "id": "detail.form",
+     "role": "container",
+     "frame": [
+      16,
+      122,
+      361,
+      173
+     ],
+     "background": "#FFFFFF"
+    },
+    {
+     "id": "detail.cell-1",
+     "role": "container",
+     "frame": [
+      16,
+      122,
+      361,
+      62.5
+     ]
+    },
+    {
+     "id": "detail.cell-2",
+     "role": "container",
+     "frame": [
+      16,
+      184.5,
+      361,
+      66
+     ]
+    },
+    {
+     "id": "detail.cell-3",
+     "role": "container",
+     "frame": [
+      16,
+      250.5,
+      361,
+      44
+     ]
+    },
+    {
+     "id": "detail.title",
+     "role": "text",
+     "text": "Plan the first screen",
+     "label": "Plan the first screen",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      36,
+      135,
+      312,
+      41
+     ],
+     "verbatim": true
+    },
+    {
+     "id": "detail.title-field",
+     "role": "text_field",
+     "frame": [
+      36,
+      196,
+      272,
+      44
+     ],
+     "label": "Title",
+     "text": "Plan the first screen",
+     "verbatim": true,
+     "points": 17
+    },
+    {
+     "id": "detail.rename",
+     "role": "button",
+     "frame": [
+      316,
+      196,
+      45,
+      44
+     ],
+     "label": "Save",
+     "enabled": false
+    },
+    {
+     "id": "detail.toggle",
+     "role": "button",
+     "frame": [
+      36,
+      252.5,
+      105,
+      40
+     ],
+     "label": "Mark as done"
+    }
+   ]
+  },
+  {
+   "screen": "list",
+   "state": "list-loaded",
+   "variant": {
+    "platform": "macOS",
+    "size": "1024x748",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "host": "macOS",
+   "digest": "sha256:221c6eaa03e18ed6fb6b6928c50ec464a32078f85d99ea812a94e5f2095180af",
+   "image": "macOS/list-loaded/mac-light.png",
+   "elements": [
+    {
+     "id": "toolbar",
+     "role": "toolbar",
+     "frame": [
+      0,
+      0,
+      1024,
+      28
+     ]
+    },
+    {
+     "id": "items.title",
+     "role": "text",
+     "text": "Items",
+     "label": "Items",
+     "points": 13,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      482,
+      5,
+      60,
+      18
+     ],
+     "verbatim": false,
+     "heading": true
+    },
+    {
+     "id": "items.content",
+     "role": "container",
+     "frame": [
+      0,
+      28,
+      1024,
+      720
+     ],
+     "background": "#FFFFFF"
+    },
+    {
+     "id": "items.draft",
+     "role": "text_field",
+     "frame": [
+      16,
+      54,
+      920,
+      21
+     ],
+     "label": "New item"
+    },
+    {
+     "id": "items.add",
+     "role": "button",
+     "frame": [
+      944,
+      42,
+      40,
+      44
+     ],
+     "label": "Add",
+     "enabled": false
+    },
+    {
+     "id": "items.rows",
+     "role": "container",
+     "frame": [
+      16,
+      113,
+      968,
+      153
+     ]
+    },
+    {
+     "id": "item-first",
+     "role": "button",
+     "frame": [
+      16,
+      113,
+      968,
+      51
+     ],
+     "label": "Plan the first screen"
+    },
+    {
+     "id": "item-second",
+     "role": "button",
+     "frame": [
+      16,
+      164,
+      968,
+      51
+     ],
+     "label": "Review it on the host"
+    },
+    {
+     "id": "item-third",
+     "role": "button",
+     "frame": [
+      16,
+      215,
+      968,
+      51
+     ],
+     "label": "Ask the owner to approve the core flow"
+    }
+   ]
+  },
+  {
+   "screen": "list",
+   "state": "detail",
+   "variant": {
+    "platform": "macOS",
+    "size": "1024x772",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "host": "macOS",
+   "digest": "sha256:8e266766b364c4b70cff123835d79f50c508a35070b4fdeab06e39d4333a09a3",
+   "image": "macOS/detail/mac-light.png",
+   "elements": [
+    {
+     "id": "toolbar",
+     "role": "toolbar",
+     "frame": [
+      0,
+      0,
+      1024,
+      51
+     ]
+    },
+    {
+     "id": "detail.back",
+     "role": "back",
+     "frame": [
+      32,
+      12,
+      16,
+      26
+     ],
+     "label": "Items"
+    },
+    {
+     "id": "detail.navigation-title",
+     "role": "text",
+     "text": "Plan the first screen",
+     "label": "Plan the first screen",
+     "points": 15,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      58,
+      14,
+      140,
+      22
+     ],
+     "verbatim": true,
+     "heading": true
+    },
+    {
+     "id": "detail.content",
+     "role": "container",
+     "frame": [
+      0,
+      51,
+      1024,
+      721
+     ],
+     "background": "#F6F6F6"
+    },
+    {
+     "id": "detail.form",
+     "role": "container",
+     "frame": [
+      156.5,
+      70.5,
+      687,
+      153
+     ],
+     "background": "#F2F2F2"
+    },
+    {
+     "id": "detail.cell-1",
+     "role": "container",
+     "frame": [
+      156.5,
+      70.5,
+      687,
+      50
+     ]
+    },
+    {
+     "id": "detail.cell-2",
+     "role": "container",
+     "frame": [
+      156.5,
+      120.5,
+      687,
+      63.5
+     ]
+    },
+    {
+     "id": "detail.cell-3",
+     "role": "container",
+     "frame": [
+      156.5,
+      184,
+      687,
+      39.5
+     ]
+    },
+    {
+     "id": "detail.title",
+     "role": "text",
+     "text": "Plan the first screen",
+     "label": "Plan the first screen",
+     "points": 26,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "frame": [
+      166,
+      80,
+      236,
+      32
+     ],
+     "verbatim": true
+    },
+    {
+     "id": "detail.title-label",
+     "role": "text",
+     "text": "Title",
+     "label": "Title",
+     "points": 13,
+     "weight": "regular",
+     "foreground": "#1C1C1E",
+     "frame": [
+      166,
+      143,
+      26,
+      16
+     ],
+     "verbatim": false
+    },
+    {
+     "id": "detail.title-field",
+     "role": "text_field",
+     "frame": [
+      380,
+      143,
+      401,
+      18
+     ],
+     "label": "Title",
+     "text": "Plan the first screen",
+     "verbatim": true,
+     "points": 13
+    },
+    {
+     "id": "detail.rename",
+     "role": "button",
+     "frame": [
+      789,
+      130,
+      45,
+      44
+     ],
+     "label": "Save",
+     "enabled": false
+    },
+    {
+     "id": "detail.toggle",
+     "role": "button",
+     "frame": [
+      166,
+      194,
+      96,
+      20
+     ],
+     "label": "Mark as done"
+    }
+   ]
+  }
+ ]
+}

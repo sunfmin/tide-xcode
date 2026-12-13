@@ -534,3 +534,44 @@ async test "NOTICE names every source but Apple's, with its licence" {
     @fs.read_text("LICENSES/Apache-2.0.txt").contains("Apache License"),
   )
 }
+
+///|
+async test "taste: TodoTide's captures at 83b3ed7 name each defect its catalog issue saw" {
+  // fixtures/review/todo-tide.json transcribes four of TodoTide's captures
+  // (evidence/83b3ed7: iOS list-loaded and detail on iPhone, macOS
+  // list-loaded and detail), their frames measured on the PNGs.
+  let (code, json) = tide(binary(), [
+    "review",
+    "request",
+    "--evidence",
+    "\{fixtures}/todo-tide.json",
+    "--system",
+    "\{fixtures}/todo-tide-system.json",
+    "--revision",
+    "83b3ed7",
+  ])
+  assert_eq(code, 0)
+  let found = keys(field(json, "findings"))
+  for
+    defect in [
+      // "Plan the first screen" three times: navigation title, heading, field.
+      "repeated_text:list/detail#detail.navigation-title",
+      // `Save` grey at rest; `Add` grey at rest; neither screen has a
+      // prominent action.
+       "primary_action:list/detail#detail.rename", "primary_action:list/list-loaded#items.add",
+      "primary_action:list/detail", "primary_action:list/list-loaded",
+      // A white header band over a grey grouped background.
+       "backgrounds:list/list-loaded",
+      // Sample text "Review it on the host".
+       "sample_content:list/list-loaded#item-second",
+      // The iOS layout stretched on the Mac: an unbounded text field, no
+      // sidebar, no toolbar, iOS targets, a card shell.
+       "readable_width:list/list-loaded#items.draft", "mac_navigation:list/detail#detail.back",
+      "mac_toolbar:list/list-loaded", "mac_sizing:list/list-loaded#items.add", "card:list/detail#detail.form",
+    ] {
+    assert_true(
+      found.contains(defect),
+      msg="\{defect} not in \{found.join(", ")}",
+    )
+  }
+}

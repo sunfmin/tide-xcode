@@ -25,3 +25,7 @@ Sources, licences checked 2026-12-13: Impeccable's native layer (Apache-2.0) for
 Anthropic's frontend-design (Apache-2.0) gives only its process, restraint, copy and generated-default list; its distinctive-identity brief conflicts with platform conformance. [NOTICE](../../NOTICE) names each source and what was taken. Apple is paraphrased, never quoted; no Apple Design Resources, Mobbin or Apple app screenshots are bundled.
 
 Now 207 entries from 67 pages, 65 of them taste.
+
+## Taste rules
+
+2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt; field >600 pt or 80%; >80 chars/line; 2 full-width fills; card inset ≥1 pt; gaps ±0.5 pt off scale; edges 1–4 pt; >4 styles. Approvals retune.

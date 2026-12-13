@@ -1,0 +1,513 @@
+// The taste rules: what the catalog's taste entries checkable from the
+// captures and the view tree (`basis: 截图`) say, judged on one capture's
+// elements and their frames. Each threshold, and the captures it was
+// measured on, is recorded in ADR 0003.
+
+///|
+/// The most prominent actions a screen shows.
+let most_prominent : Int32 = 2
+
+///|
+/// The iOS touch target, in points: no Mac control's height.
+let ios_target : Double = 44.0
+
+///|
+/// Sizes of iOS's text styles that no macOS text style has, in points.
+let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
+
+///|
+/// The widest a Mac text field reads well, in points, and as a share of
+/// the window's width.
+let field_most : Double = 600.0
+
+///|
+let field_share : Double = 0.8
+
+///|
+/// The most characters a line of text holds and still reads well.
+let line_most : Double = 80.0
+
+///|
+/// Leading edges this far apart, in points, are meant to be one edge.
+let edge_least : Double = 1.0
+
+///|
+let edge_most : Double = 4.0
+
+///|
+/// The most distinct size and weight pairs of text on one screen.
+let styles_most : Int32 = 4
+
+///|
+/// Words of a developer's, a test's or the tool's own vocabulary, which a
+/// person using the app would not write.
+let developer_words : Array[String] = [
+  "lorem", "ipsum", "test", "dummy", "foo", "placeholder", "host", "capture", "scenario",
+  "fixture", "simulator", "debug",
+]
+
+///|
+/// Nouns that, followed by a number (`Item 1`), name a placeholder.
+let generic_nouns : Array[String] = [
+  "item", "task", "row", "cell", "entry", "note", "user", "test", "title", "sample",
+]
+
+///|
+/// A frame: x, y, width, height, in points.
+priv struct Box {
+  x : Double
+  y : Double
+  w : Double
+  h : Double
+}
+
+///|
+fn Element::box(self : Element) -> Box? {
+  match (self.x, self.y, self.width, self.height) {
+    (Some(x), Some(y), Some(w), Some(h)) => Some({ x, y, w, h, })
+    _ => None
+  }
+}
+
+///|
+/// Whether `self` lies within `other`, to half a point.
+fn Box::within(self : Box, other : Box) -> Bool {
+  self.x >= other.x - 0.5 &&
+  self.y >= other.y - 0.5 &&
+  self.x + self.w <= other.x + other.w + 0.5 &&
+  self.y + self.h <= other.y + other.h + 0.5
+}
+
+///|
+fn Box::same(self : Box, other : Box) -> Bool {
+  self.within(other) && other.within(self)
+}
+
+///|
+/// Whether `e` lies within one of `among`, itself aside.
+fn held(e : Element, among : Array[Element]) -> Bool {
+  e.box() is Some(b) &&
+  among.iter().any(t => t.id != e.id && t.box() is Some(tb) && b.within(tb))
+}
+
+///|
+/// The window of `variant`, in points, as its size `<width>x<height>` says.
+fn window(variant : Variant) -> Box? {
+  match variant.size.split("x").to_array() {
+    [w, h] => {
+      let w = @string.parse_int(w) catch { _ => return None }
+      let h = @string.parse_int(h) catch { _ => return None }
+      Some({ x: 0.0, y: 0.0, w: w.to_double(), h: h.to_double(), })
+    }
+    _ => None
+  }
+}
+
+///|
+/// Whether `role` groups others: the containers, the toolbar and sidebar.
+fn grouping(role : String) -> Bool {
+  role == "container" || role == "toolbar" || role == "sidebar"
+}
+
+///|
+/// The innermost element of `among` grouping `e`, `e` itself aside.
+fn parent(among : Array[Element], e : Element) -> Element? {
+  guard e.box() is Some(b) else { None }
+  let mut best : (Element, Double)? = None
+  for c in among {
+    guard grouping(c.role) && c.id != e.id && c.box() is Some(cb) else {
+      continue
+    }
+    guard b.within(cb) && !b.same(cb) else { continue }
+    let area = cb.w * cb.h
+    match best {
+      Some((_, a)) if a <= area => ()
+      _ => best = Some((c, area))
+    }
+  }
+  best.map(p => p.0)
+}
+
+///|
+/// The ids of `elements`, quoted, the first three and a count of the rest.
+fn names(elements : Array[Element]) -> String {
+  let shown = elements.iter().take(3).map(e => "`\{e.id}`").collect()
+  let more = elements.length() - shown.length()
+  if more > 0 {
+    "\{shown.join(", ")} and \{more} more"
+  } else {
+    shown.join(", ")
+  }
+}
+
+///|
+/// A number of points as the messages write it.
+fn pt(value : Double) -> String {
+  let rounded = (value * 10.0).round() / 10.0
+  if rounded == rounded.floor() {
+    rounded.to_int().to_string()
+  } else {
+    rounded.to_string()
+  }
+}
+
+///|
+/// The words of `text`, lowercased: its runs of letters and digits.
+fn words(text : String) -> Array[String] {
+  let out = []
+  let buf = StringBuilder()
+  for c in text {
+    if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+      buf.write_char(c)
+    } else if c >= 'A' && c <= 'Z' {
+      buf.write_char((c.to_int() + 32).unsafe_to_char())
+    } else {
+      if buf.to_string() != "" {
+        out.push(buf.to_string())
+      }
+      buf.reset()
+    }
+  }
+  if buf.to_string() != "" {
+    out.push(buf.to_string())
+  }
+  out
+}
+
+///|
+/// Whether `text` is one identifier: no spaces, its letters joined by `_`
+/// or `.`, or a lowercase letter followed by an uppercase one.
+fn identifier(text : String) -> Bool {
+  let cs = text.to_array()
+  if cs.length() < 3 || cs.iter().any(c => c == ' ') {
+    return false
+  }
+  let lower = (c : Char) => c >= 'a' && c <= 'z'
+  let upper = (c : Char) => c >= 'A' && c <= 'Z'
+  for i in 1..<cs.length() {
+    let joined = i + 1 < cs.length() &&
+      (cs[i] == '_' || cs[i] == '.') &&
+      (lower(cs[i - 1]) || upper(cs[i - 1])) &&
+      (lower(cs[i + 1]) || upper(cs[i + 1]))
+    if joined || (lower(cs[i - 1]) && upper(cs[i])) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Why `text` reads as developer text, or `None`.
+fn developer(text : String) -> String? {
+  let ws = words(text)
+  for w in ws {
+    if developer_words.contains(w) {
+      return Some("the word \"\{w}\"")
+    }
+  }
+  for i in 1..<ws.length() {
+    if generic_nouns.contains(ws[i - 1]) &&
+      ws[i].iter().all(c => c >= '0' && c <= '9') {
+      return Some("a placeholder \"\{ws[i - 1]} \{ws[i]}\"")
+    }
+  }
+  if identifier(text.trim().to_owned()) {
+    return Some("an identifier")
+  }
+  None
+}
+
+///|
+/// What the taste rules find in the capture `c`, against `system`.
+fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
+  let id = c.id()
+  let screen = "\{c.screen}/\{c.state}"
+  let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
+  let mac = c.variant.platform is MacOS
+  let win = window(c.variant)
+  let add = (rule : Rule, at : String, message : String, fix : String) => {
+    gather.add(rule.finding(at, message, fix), id)
+  }
+  // The same text twice.
+  let said : Array[(String, Array[Element])] = []
+  for e in shown {
+    guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
+      continue
+    }
+    let t = t.trim().to_owned()
+    guard t != "" else { continue }
+    match said.search_by(s => s.0 == t) {
+      Some(i) => said[i].1.push(e)
+      None => said.push((t, [e]))
+    }
+  }
+  for s in said {
+    if s.1.length() > 1 {
+      add(
+        Repeated,
+        c.at(s.1[0].id),
+        "\{names(s.1)} all read \"\{s.0}\"",
+        "say it once: keep the one the screen needs, usually the title, and cut or reword the rest",
+      )
+    }
+  }
+  // The primary action.
+  let buttons = shown.filter(e => e.role == "button")
+  let prominent = buttons.filter(e => e.prominent)
+  if !buttons.is_empty() && prominent.is_empty() {
+    add(
+      Primary,
+      screen,
+      "no prominent primary action among \{names(buttons)}",
+      "draw the screen's main action prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
+    )
+  }
+  if prominent.length() > most_prominent {
+    add(
+      Primary,
+      screen,
+      "\{prominent.length()} prominent actions: \{names(prominent)}",
+      "keep one prominent action, two at most; draw the rest as secondary",
+    )
+  }
+  for b in buttons {
+    if !b.enabled && (b.prominent || prominent.is_empty()) {
+      add(
+        Primary,
+        c.at(b.id),
+        "`\{b.id}` is disabled at rest",
+        "keep the main action enabled and say on tap what is missing; disable it only while its request runs",
+      )
+    }
+  }
+  // The Mac's idiom.
+  if mac {
+    let sidebar = shown.any(e => e.role == "sidebar")
+    for e in shown {
+      if e.role == "back" && !sidebar {
+        add(
+          MacNavigation,
+          c.at(e.id),
+          "`\{e.id}` pushes a level in one full-width column, with no sidebar",
+          "use NavigationSplitView: the levels in a sidebar, the content beside it",
+        )
+      }
+    }
+    let toolbars = shown.filter(e => e.role == "toolbar")
+    if !buttons.is_empty() && !buttons.iter().any(e => held(e, toolbars)) {
+      add(
+        MacToolbar,
+        screen,
+        "the toolbar holds no action while \{names(buttons)} sit in the content",
+        "put the window's actions in its toolbar (`.toolbar`), leaving the content to the content",
+      )
+    }
+    for e in shown {
+      if interactive_role(e.role) && e.height.unwrap_or(0.0) >= ios_target {
+        add(
+          MacSizing,
+          c.at(e.id),
+          "`\{e.id}` is \{pt(e.height.unwrap_or(0.0))} pt tall, sized to the iOS touch target of \{pt(ios_target)} pt",
+          "let `.controlSize` size Mac controls; keep 44 pt targets to iOS",
+        )
+      }
+      if e.text is Some(_) && e.points is Some(p) && ios_only_points.contains(p) {
+        add(
+          MacSizing,
+          c.at(e.id),
+          "`\{e.id}` is set at \{pt(p)} pt, an iOS text size",
+          "set it in a macOS text style (body 13 pt)",
+        )
+      }
+    }
+    let limit = match win {
+      Some(wb) => @cmp.minimum(field_most, wb.w * field_share)
+      None => field_most
+    }
+    for e in shown {
+      guard e.role == "text_field" && e.width is Some(w) && w > limit else {
+        continue
+      }
+      add(
+        Readable,
+        c.at(e.id),
+        "`\{e.id}` is \{pt(w)} pt wide",
+        "size the field to what it holds (`.frame(maxWidth:)`), leaving the window's width to the content",
+      )
+    }
+  }
+  for e in shown {
+    guard e.role == "text" &&
+      e.text is Some(t) &&
+      e.width is Some(w) &&
+      e.points is Some(p) &&
+      p > 0.0 else {
+      continue
+    }
+    let per_line = w / (p * 0.5)
+    if per_line > line_most && t.length().to_double() > line_most {
+      add(
+        Readable,
+        c.at(e.id),
+        "`\{e.id}` holds about \{pt(per_line)} characters a line",
+        "bound the text column's width so a line holds about \{pt(line_most)} characters",
+      )
+    }
+  }
+  // Cards and backgrounds.
+  let filled = shown.filter(e => {
+    e.role == "container" && e.background is Some(_) && e.box() is Some(_)
+  })
+  let card = (e : Element) => {
+    guard e.box() is Some(b) && win is Some(wb) else { false }
+    let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
+    let around = parent(filled, e)
+    inset &&
+    (match around {
+      Some(a) => a.background != e.background
+      None => true
+    })
+  }
+  for e in filled {
+    guard card(e) else { continue }
+    match parent(filled, e) {
+      Some(outer) if card(outer) =>
+        add(
+          Card,
+          c.at(e.id),
+          "the card `\{e.id}` sits in the card `\{outer.id}`",
+          "keep one level of grouping: a list section or a pane, not a card in a card",
+        )
+      _ =>
+        if mac {
+          add(
+            Card,
+            c.at(e.id),
+            "the card `\{e.id}` is a shell inside the window",
+            "let the window be the container: a pane, a list or a form, no card around it",
+          )
+        }
+    }
+  }
+  if win is Some(wb) {
+    let planes : Array[(String, Element)] = []
+    for e in filled {
+      guard e.box() is Some(b) && e.background is Some(bg) else { continue }
+      if b.x <= 0.5 && b.w >= wb.w - 1.0 && !planes.iter().any(p => p.0 == bg) {
+        planes.push((bg, e))
+      }
+    }
+    if planes.length() > 1 {
+      add(
+        Backgrounds,
+        screen,
+        "full-width backgrounds \{planes.map(p => "\{p.0} (`\{p.1.id}`)").join(", ")}",
+        "keep one background system: the system's grouped background pair, or one surface, with bars on the system's material",
+      )
+    }
+  }
+  // Spacing and edges, among siblings the app places: the system's bars,
+  // what they hold and the back button are its own.
+  let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
+  let chrome = (e : Element) => {
+    bars.iter().any(t => t.id == e.id) || e.role == "back" || held(e, bars)
+  }
+  let scale = system.spacing.iter().map(m => m.value).collect()
+  let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
+  let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
+  let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
+  for i, a in placed {
+    guard a.box() is Some(ab) else { continue }
+    let mut below : (Element, Double)? = None
+    let mut after : (Element, Double)? = None
+    for j, b in placed {
+      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+        continue
+      }
+      let across = ab.x < bb.x + bb.w && bb.x < ab.x + ab.w
+      let along = ab.y < bb.y + bb.h && bb.y < ab.y + ab.h
+      let down = bb.y - (ab.y + ab.h)
+      if across && down >= -0.5 && (below is None || below.unwrap().1 > down) {
+        below = Some((b, down))
+      }
+      let right = bb.x - (ab.x + ab.w)
+      if along && right >= -0.5 && (after is None || after.unwrap().1 > right) {
+        after = Some((b, right))
+      }
+      let edge = (ab.x - bb.x).abs()
+      if j > i && edge >= edge_least && edge <= edge_most {
+        add(
+          Spacing,
+          c.at(b.id),
+          "`\{b.id}` starts \{pt(edge)} pt off `\{a.id}`'s leading edge",
+          "align the two on one leading edge",
+        )
+      }
+    }
+    guard !scale.is_empty() else { continue }
+    for next in [below, after] {
+      guard next is Some((b, gap)) else { continue }
+      if gap > 0.5 &&
+        gap <= biggest + 0.5 &&
+        !scale.iter().any(s => (gap - s).abs() <= 0.5) {
+        add(
+          Spacing,
+          c.at(b.id),
+          "`\{a.id}` to `\{b.id}` is \{pt(gap)} pt, off the spacing scale \{scale.map(pt).join(", ")}",
+          "space them by a step of the design system's `spacing`",
+        )
+      }
+    }
+  }
+  // Type.
+  let styles : Array[String] = []
+  let mut largest : (Element, Double)? = None
+  for e in shown {
+    guard e.text is Some(_) && e.points is Some(p) else { continue }
+    let style = "\{pt(p)} \{e.weight}"
+    if !styles.contains(style) {
+      styles.push(style)
+    }
+    if !e.heading && (largest is None || largest.unwrap().1 < p) {
+      largest = Some((e, p))
+    }
+  }
+  if styles.length() > styles_most {
+    add(
+      TypeScale,
+      screen,
+      "\{styles.length()} text styles: \{styles.join(", ")}",
+      "keep to \{styles_most} styles at most, the hierarchy in weight and spacing",
+    )
+  }
+  for e in shown {
+    guard e.heading &&
+      !chrome(e) &&
+      e.points is Some(p) &&
+      largest is Some((l, lp)) else {
+      continue
+    }
+    if p < lp {
+      add(
+        TypeScale,
+        c.at(e.id),
+        "the heading `\{e.id}` is \{pt(p)} pt, smaller than `\{l.id}` at \{pt(lp)} pt",
+        "make the title the largest text on the screen",
+      )
+    }
+  }
+  // Sample content.
+  for e in shown {
+    let said = match e.text {
+      Some(t) => Some(t)
+      None => if e.role == "button" { e.label } else { None }
+    }
+    guard said is Some(t) && developer(t) is Some(why) else { continue }
+    add(
+      Sample,
+      c.at(e.id),
+      "`\{e.id}` reads \"\{t}\", developer text: \{why}",
+      "write what a person using the app would write, kept in the one file of sample content",
+    )
+  }
+}

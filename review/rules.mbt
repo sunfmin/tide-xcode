@@ -20,6 +20,28 @@ pub(all) enum Rule {
   ImageLabel
   /// A rendered color that is no token of the design system.
   Token
+  /// The same visible text more than once on a screen.
+  Repeated
+  /// No prominent primary action, too many, or one disabled at rest.
+  Primary
+  /// A Mac window stacking levels in one full-width column, no sidebar.
+  MacNavigation
+  /// A Mac screen's actions in its content, none in its toolbar.
+  MacToolbar
+  /// iOS type sizes or 44 pt targets on the Mac.
+  MacSizing
+  /// A text field or a text column wider than a readable width.
+  Readable
+  /// A card nested in a card, or any card shell inside a Mac window.
+  Card
+  /// More than one background system on a screen.
+  Backgrounds
+  /// Spacing off the design system's scale, or edges nearly aligned.
+  Spacing
+  /// More than four text styles on a screen, or a title not the largest.
+  TypeScale
+  /// Sample content that reads as developer text.
+  Sample
 }
 
 ///|
@@ -35,6 +57,17 @@ pub fn Rule::all() -> Array[Rule] {
     Target,
     ImageLabel,
     Token,
+    Repeated,
+    Primary,
+    MacNavigation,
+    MacToolbar,
+    MacSizing,
+    Readable,
+    Card,
+    Backgrounds,
+    Spacing,
+    TypeScale,
+    Sample,
   ]
 }
 
@@ -43,7 +76,7 @@ pub fn Rule::all() -> Array[Rule] {
 pub fn Rule::severity(self : Rule) -> @design.Severity {
   match self {
     Contrast | Label | Localized | Coverage => Error
-    Truncated | Scaling | Target | ImageLabel | Token => Warning
+    _ => Warning
   }
 }
 
@@ -60,6 +93,17 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Target => ["AD-068", "AD-069", "AD-070"]
     ImageLabel => ["AD-083", "AD-084"]
     Token => ["AD-021", "AD-022"]
+    Repeated => ["AD-143", "AD-144"]
+    Primary => ["AD-196", "AD-145"]
+    MacNavigation => ["AD-166", "AD-176"]
+    MacToolbar => ["AD-166", "AD-173"]
+    MacSizing => ["AD-175"]
+    Readable => ["AD-168", "AD-169"]
+    Card => ["AD-170", "AD-161", "AD-150"]
+    Backgrounds => ["AD-162", "AD-171"]
+    Spacing => ["AD-151", "AD-183"]
+    TypeScale => ["AD-151", "AD-144"]
+    Sample => ["AD-188", "AD-191"]
   }
 }
 
@@ -75,6 +119,17 @@ pub impl @help.Table for Rule with fn code(self) {
     Target => "target_size"
     ImageLabel => "image_label"
     Token => "off_token"
+    Repeated => "repeated_text"
+    Primary => "primary_action"
+    MacNavigation => "mac_navigation"
+    MacToolbar => "mac_toolbar"
+    MacSizing => "mac_sizing"
+    Readable => "readable_width"
+    Card => "card"
+    Backgrounds => "backgrounds"
+    Spacing => "spacing"
+    TypeScale => "type_scale"
+    Sample => "sample_content"
   }
 }
 
@@ -84,9 +139,9 @@ pub impl @help.Table for Rule with fn help(self) {
     Contrast =>
       "Error. Visible, enabled text whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged."
     Label =>
-      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu` or `picker` with no `label` (AD-082)."
+      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082)."
     Localized =>
-      "Error. Visible text the host marks `localized: false`: the locale's strings lack it. Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales."
+      "Error. Visible text the host marks `localized: false`: the locale's strings lack it. Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes (AD-024, AD-074, AD-122)."
     Truncated => "Warning. Text the host marks `truncated` (AD-074, AD-124)."
@@ -98,6 +153,28 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
       "Warning. A `foreground` or `background` that is no color token of the design system in that appearance (AD-021, AD-022)."
+    Repeated =>
+      "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
+    Primary =>
+      "Warning, taste. A capture with buttons but none `prominent`, or more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a screen with no prominent action (AD-196, AD-145)."
+    MacNavigation =>
+      "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
+    MacToolbar =>
+      "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
+    MacSizing =>
+      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
+    Readable =>
+      "Warning, taste. A macOS `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
+    Card =>
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need (AD-170, AD-161, AD-150)."
+    Backgrounds =>
+      "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
+    Spacing =>
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart (AD-151, AD-183)."
+    TypeScale =>
+      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
+    Sample =>
+      "Warning, taste. Visible text that reads as developer text: lorem ipsum, a word of the tool's or a test's vocabulary (\{developer_words.join(", ")}), a generic noun and a number (`Item 1`), or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
 }
 
@@ -291,6 +368,9 @@ pub fn run(
         )
       }
     }
+  }
+  for c in captures {
+    taste(c, system, gather)
   }
   // Text that does not scale: the same element, the same variant but the
   // text size, the same points at `large` and an accessibility size.

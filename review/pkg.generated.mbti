@@ -63,11 +63,15 @@ pub struct Element {
   weight : String
   foreground : String?
   background : String?
+  x : Double?
+  y : Double?
   width : Double?
   height : Double?
   truncated : Bool
   hidden : Bool
   enabled : Bool
+  prominent : Bool
+  heading : Bool
 }
 pub impl @json.ToJson for Element
 
@@ -179,6 +183,17 @@ pub(all) enum Rule {
   Target
   ImageLabel
   Token
+  Repeated
+  Primary
+  MacNavigation
+  MacToolbar
+  MacSizing
+  Readable
+  Card
+  Backgrounds
+  Spacing
+  TypeScale
+  Sample
 }
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
