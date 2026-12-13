@@ -110,6 +110,14 @@
       "commits_90d": 41,
       "commits_total": 41,
       "reason": "the binary's entry: mostly the manual's text and argument parsing into core's Request, then one call into service; its churn is each new command's help, and it hides the parsing behind one request() already"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/core.mbt",
+      "prod_lines": 627,
+      "commits_90d": 26,
+      "commits_total": 26,
+      "reason": "the binary's vocabulary as data, Request and Answer and their codes, shared by cmd and service: its size is the commands' count; splitting it would spread one concept"
     }
   ],
   "kept_spans": [
