@@ -88,6 +88,11 @@ public final class SceneHost {
             reply.catalogs = catalogs.map(SceneHost.shown)
             reply.uncovered = SceneHost.uncovered(module.catalog.variants)
             reply.revision = revision
+            reply.runtime = .current
+            reply.approximations = Dictionary(
+                catalogs.flatMap { SceneHost.shown($0).variants }.map { ($0.id, Canvas.approximations(of: $0)) },
+                uniquingKeysWith: { first, _ in first }
+            )
             return reply
         case .reload:
             #if os(macOS)
@@ -146,11 +151,12 @@ public final class SceneHost {
         case .controls:
             var reply = HostReply(session: session.summary)
             reply.controls = session.controls()
+            reply.bounds = session.bounds
             return reply
         case .shot:
             let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
             var reply = HostReply(session: session.summary)
-            reply.png = try session.png(rect).png.base64EncodedString()
+            reply.png = try session.png(rect, scale: command.scale ?? 2).png.base64EncodedString()
             return reply
         case .press, .type, .clear, .wheel:
             return try input(command, session, module)
@@ -184,6 +190,7 @@ public final class SceneHost {
         let after = session.controls()
         var reply = HostReply(session: session.summary)
         reply.controls = after
+        reply.bounds = session.bounds
         // A field typed into changed, whether or not its text may be shown.
         let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
         reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()

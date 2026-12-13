@@ -196,18 +196,97 @@ pub fn a(word : String) -> String {
 }
 
 ///|
-/// Why a capture of `self`'s screens rendered by `host` is no evidence of
-/// them, or "" when it is: only the platform's own host's captures are. One
-/// another host drew, or naming none, is historical, even when its image
-/// is one an owner approved.
-pub fn Platform::provenance(self : Platform, host : String?) -> String {
-  let mine = self.host().name()
+/// The Moonlight target `self` names: its platform's code on its device's
+/// family, `ios` on an `iphone` (moonlight-protocol ADR 0006).
+pub fn Platform::target(self : Platform) -> @protocol.Target {
+  {
+    platform: @help.Table::code(self),
+    device_family: self.device().to_lower(),
+  }
+}
+
+///|
+/// The runtime a host of `host` draws on, as its process measured it at
+/// launch: the system it runs (`iPadOS 27.2`), its idiom (`phone`, `pad`,
+/// `mac`) and whether it is an iOS app on a Mac. The macOS host runs on a
+/// Mac. The iOS host's app runs on the device of its idiom, or on a Mac in
+/// compatibility mode, which serves no iPhone or iPad target (ADR 0017).
+pub fn runtime(
+  host : Platform,
+  system~ : String,
+  idiom~ : String,
+  on_mac~ : Bool,
+) -> @protocol.Runtime {
+  let os_version = match system.rev_find(" ") {
+    Some(at) => system.clamped_view(start=at + 1).to_owned()
+    None => system
+  }
   match host {
-    Some(h) if h == mine => ""
-    Some(h) =>
+    MacOS =>
+      {
+        platform: "macos",
+        device_family: "mac",
+        environment: Device,
+        os_version,
+      }
+    IOS | IPadOS => {
+      let platform = if idiom == "pad" { "ipados" } else { "ios" }
+      if on_mac {
+        {
+          platform,
+          device_family: "mac",
+          environment: Compatibility,
+          os_version,
+        }
+      } else {
+        let device_family = match idiom {
+          "pad" => "ipad"
+          "phone" => "iphone"
+          other => other
+        }
+        { platform, device_family, environment: Device, os_version, }
+      }
+    }
+  }
+}
+
+///|
+/// How `runtime` reads to an owner: `ios on a mac (compatibility, 27.2)`.
+pub fn runtime_name(runtime : @protocol.Runtime) -> String {
+  "\{runtime.platform} on \{a(runtime.device_family)} (\{runtime.environment.wire()}, \{runtime.os_version})"
+}
+
+///|
+/// Why a capture of `self`'s screens drawn by `host` on `runtime` is no
+/// evidence of them, or "" when it is. With a runtime, only one that
+/// satisfies the platform's target is: a device of its family running it.
+/// Without one, a Mac screen is judged by its host, and an iPhone or iPad
+/// screen is historical, as its runtime is unknown. One another host drew,
+/// or naming none, is historical, even when its image is one an owner
+/// approved.
+pub fn Platform::provenance(
+  self : Platform,
+  host : String?,
+  runtime? : @protocol.Runtime,
+) -> String {
+  let mine = self.host().name()
+  match (host, runtime) {
+    (Some(h), _) if h != mine =>
       "\{a(self.device())} screen the \{h} host drew, where only \{a(mine)} host renders \{self.name()}: historical, evidence of nothing now"
-    None =>
+    (None, _) =>
       "\{a(self.device())} screen that names no host: without provenance it is historical, evidence of nothing now"
+    (Some(_), Some(r)) =>
+      if r.satisfies(self.target()) {
+        ""
+      } else {
+        "\{a(self.device())} screen drawn by \{runtime_name(r)}, not on \{a(self.device())}: it satisfies no \{self.name()} target, historical, evidence of nothing now. Capture it on \{a(self.device())} (`tide-host captures --platform iOS --device <udid>`)"
+      }
+    (Some(_), None) =>
+      if self is MacOS {
+        ""
+      } else {
+        "\{a(self.device())} screen whose runtime is unrecorded: drawn before captures recorded one, it satisfies no \{self.name()} target, historical, evidence of nothing now. Capture it on \{a(self.device())} (`tide-host captures --platform iOS --device <udid>`)"
+      }
   }
 }
 

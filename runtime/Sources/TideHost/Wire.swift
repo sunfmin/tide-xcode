@@ -77,7 +77,7 @@ public struct HostCommand: Codable, Equatable {
     /// which the catalog need not declare. The whole window is its size,
     /// as a device's screen holds its bars, and its captures are opaque.
     public var store: Variant?
-    /// With `capture`: pixels a point; 2 when not given.
+    /// With `capture` and `shot`: pixels a point; 2 when not given.
     public var scale: Int?
 
     public init(
@@ -118,6 +118,10 @@ public struct HostReply: Codable, Equatable {
     public var revision: String?
     /// The session's controls after the command.
     public var controls: [Control]?
+    /// With `controls`: the scene's bounds in points, which their rects are
+    /// in and a frame's pixels cover at its scale: the macOS host's window
+    /// with its title bar.
+    public var bounds: Rect?
     /// The semantic IDs whose label, value or traits the input changed, or
     /// that it showed or hid: its observable outcome.
     public var changed: [String]?
@@ -127,9 +131,14 @@ public struct HostReply: Codable, Equatable {
     /// `catalog`'s answer: the loaded prototype's variants this host does
     /// not draw, each with why. The catalogs answered leave them out.
     public var uncovered: [Uncovered]?
-    /// `catalog`'s answer on the iOS host: the runtime its app reported at
-    /// launch, on this Mac or a device.
+    /// `catalog`'s answer: the runtime the host draws on, the macOS host's
+    /// own or the one the iOS host's app reported at launch, on this Mac or
+    /// a device.
     public var runtime: HostRuntime?
+    /// `catalog`'s answer: what a frame of each variant the host draws does
+    /// not show as its platform would, by variant id: the limitations of a
+    /// Moonlight observation.
+    public var approximations: [String: [String]]?
     /// `shot`'s PNG, base64.
     public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file
@@ -218,6 +227,11 @@ public struct Capture: Codable, Equatable {
     public var semantics: [SemanticItem]
     /// What the frame does not show as the platform would.
     public var approximations: [String]
+    /// The runtime that drew it, as the host measured it at launch: an
+    /// iPhone or iPad capture is evidence only from a device of that
+    /// family, never from an iOS app on a Mac (ADR 0017). None in a capture
+    /// recorded before captures carried it.
+    public var runtime: HostRuntime?
 }
 
 /// One control of a session's frame, as its production views draw it: read
@@ -366,6 +380,18 @@ public enum CommandLoop {
     }
 }
 
+/// A system value `sysctlbyname` reads, as a string: `hw.model`,
+/// `hw.machine`.
+enum Sysctl {
+    static func string(_ name: String) -> String {
+        var size = 0
+        sysctlbyname(name, nil, &size, nil, 0)
+        var value = [CChar](repeating: 0, count: size)
+        sysctlbyname(name, &value, &size, nil, 0)
+        return String(cString: value)
+    }
+}
+
 /// The runtime a host's sessions are drawn by, as the iOS host's app reads
 /// it on launch: the first line it writes.
 public struct HostRuntime: Codable, Equatable {
@@ -386,6 +412,11 @@ public struct HostRuntime: Codable, Equatable {
     /// Whether text is drawn larger at a larger text size (Dynamic Type),
     /// as measured at launch: false for an iOS app on the Mac.
     public var textScales: Bool
+
+    /// This process's runtime, measured once: the Mac the macOS host runs
+    /// on, or the device or Mac the iOS host's app runs on (`measure`, in
+    /// each toolkit's canvas).
+    @MainActor public static let current = HostRuntime.measure()
 
     public init(pid: Int32, system: String, model: String, iOSAppOnMac: Bool, idiom: String, screenScale: Double, screenWidth: Double, screenHeight: Double, textScales: Bool) {
         self.pid = pid

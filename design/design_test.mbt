@@ -169,7 +169,6 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   assert_eq(@design.Platform::of_device("iPhone"), Some(IOS))
   assert_eq(@design.Platform::of_device("watch"), None)
   assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
-  assert_eq(@design.Platform::provenance(IOS, Some("iOS")), "")
   assert_eq(
     @design.Platform::provenance(IOS, Some("macOS")),
     "an iPhone screen the macOS host drew, where only an iOS host renders iOS: historical, evidence of nothing now",
@@ -181,4 +180,74 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   for platform in @design.Platform::all() {
     assert_eq(@design.Platform::unavailable(platform), "")
   }
+}
+
+///|
+test "a runtime is the platform and device family its host measured, an iOS app on a Mac in compatibility mode" {
+  let mac = @design.runtime(
+    MacOS,
+    system="macOS 27.2",
+    idiom="mac",
+    on_mac=false,
+  )
+  assert_eq(mac, {
+    platform: "macos",
+    device_family: "mac",
+    environment: Device,
+    os_version: "27.2",
+  })
+  let iphone = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
+  )
+  let ipad = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=false,
+  )
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  assert_eq(on_mac.device_family, "mac")
+  assert_eq(on_mac.environment, Compatibility)
+  for platform in @design.Platform::all() {
+    let served = [mac, iphone, ipad, on_mac].filter(r => {
+      r.satisfies(platform.target())
+    })
+    assert_eq(served.length(), 1)
+    assert_eq(served[0].device_family, platform.device().to_lower())
+  }
+}
+
+///|
+test "an iPhone or iPad screen is evidence only from a device of its family, and one whose runtime is unrecorded is historical" {
+  let iphone = @design.runtime(
+    IOS,
+    system="iOS 27.2",
+    idiom="phone",
+    on_mac=false,
+  )
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  assert_eq(@design.Platform::provenance(IOS, Some("iOS"), runtime=iphone), "")
+  assert_eq(
+    @design.Platform::provenance(IOS, Some("iOS"), runtime=on_mac),
+    "an iPhone screen drawn by ipados on a mac (compatibility, 27.2), not on an iPhone: it satisfies no iOS target, historical, evidence of nothing now. Capture it on an iPhone (`tide-host captures --platform iOS --device <udid>`)",
+  )
+  assert_true(
+    @design.Platform::provenance(IPadOS, Some("iOS")).contains(
+      "runtime is unrecorded",
+    ),
+  )
+  assert_eq(@design.Platform::provenance(MacOS, Some("macOS")), "")
 }

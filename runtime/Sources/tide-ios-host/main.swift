@@ -64,13 +64,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             // suspends the app mid-run: it stays awake while it serves.
             UIApplication.shared.isIdleTimerDisabled = true
         }
-        let device = UIDevice.current
-        CommandLoop.emit(HostRuntime(
-            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model(),
-            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom(device.userInterfaceIdiom),
-            screenScale: scene.screen.scale, screenWidth: scene.screen.bounds.width, screenHeight: scene.screen.bounds.height,
-            textScales: SceneHost.textScales
-        ))
+        CommandLoop.emit(HostRuntime.current)
         var ready = HostReply(catalog: host.module.catalog)
         ready.catalogs = host.catalogs
         ready.revision = host.revision
@@ -91,24 +85,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             return reply
         }
         if let inbox { CommandLoop.start(inbox: inbox, answer) } else { CommandLoop.start(answer) }
-    }
-
-    /// The hardware's model identifier, as `hw.machine` names it.
-    private func model() -> String {
-        var size = 0
-        sysctlbyname("hw.machine", nil, &size, nil, 0)
-        var machine = [CChar](repeating: 0, count: size)
-        sysctlbyname("hw.machine", &machine, &size, nil, 0)
-        return String(cString: machine)
-    }
-
-    private func idiom(_ idiom: UIUserInterfaceIdiom) -> String {
-        switch idiom {
-        case .phone: return "phone"
-        case .pad: return "pad"
-        case .mac: return "mac"
-        default: return "\(idiom.rawValue)"
-        }
     }
 }
 

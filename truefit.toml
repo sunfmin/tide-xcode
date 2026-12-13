@@ -502,3 +502,18 @@ name = "screenshot-own-host"
 says = "A screenshot counts only when its record names its own host."
 source = "docs/adr/0016-target-host.md:17"
 check = ["test a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending"]
+
+[[promise]]
+name = "target-only-on-its-runtime"
+says = "A session asking `moonlight:target` opens only on a runtime that satisfies it."
+source = "docs/adr/0018-target-and-runtime.md:9"
+check = [
+    "test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client",
+    "test a target the provider's runtime does not serve is refused, naming its runtime and compatibility mode",
+]
+
+[[promise]]
+name = "every-state-observed"
+says = "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations."
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]

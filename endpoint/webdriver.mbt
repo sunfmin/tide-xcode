@@ -23,6 +23,15 @@ priv struct Scene {
   mut prototype : String
   mut scenario : String
   mut variant : @protocol.Variant
+  /// The id the host knows the variant by.
+  mut variant_id : String
+  /// The scene's bounds in points, as the host last read them: what a frame
+  /// covers.
+  mut bounds : @protocol.Rect
+  /// The target the session is bound to, for its whole life: only a
+  /// runtime that satisfies it serves the session. None for a session
+  /// started without one, which satisfies no target.
+  target : @protocol.Target?
   mut generation : Int32
   mut frame : Int32
   mut controls : Array[@webdriver.HostControl]
@@ -237,6 +246,7 @@ async fn Provider::answer(
           "message": "ready",
           "moonlight:provider": Json::string(self.options.provider),
           "moonlight:profiles": [Json::string(@protocol.profile_version)],
+          "moonlight:runtimes": [@json.to_json(self.host().runtime)],
         },
         0.0,
       )
@@ -267,6 +277,15 @@ async fn Provider::answer(
       host_ms = host_ms + ms
     }
     reply
+  }
+  // The session's frame, at the scale its observation names.
+  let frame = async fn() -> String {
+    shot(
+      ask({
+        "command": "shot",
+        "scale": Json::number(@webdriver.frame_scale.to_double()),
+      }),
+    )
   }
   let element = () => {
     let handle = @webdriver.resolve(
@@ -360,22 +379,27 @@ async fn Provider::answer(
       Json::null()
     }
     ReleaseActions => Json::null()
-    TakeScreenshot => shot(ask({ "command": "shot" }))
+    TakeScreenshot => Json::string(frame())
+    Extension(Capture) =>
+      @json.to_json(@webdriver.capture(self.state(scene), frame()))
     Pin => {
-      let png = shot(ask({ "command": "shot" }))
-      { "state": @json.to_json(self.state(scene)), "png": png }
+      let png = frame()
+      { "state": @json.to_json(self.state(scene)), "png": Json::string(png) }
     }
     TakeElementScreenshot => {
       let index = element()
       let control = scene.controls[index]
-      shot(
-        ask({
-          "command": "shot",
-          "target": Json::string(control.id),
-          "index": Json::number(
-            @webdriver.nth_of(scene.controls, index).to_double(),
-          ),
-        }),
+      Json::string(
+        shot(
+          ask({
+            "command": "shot",
+            "scale": Json::number(@webdriver.frame_scale.to_double()),
+            "target": Json::string(control.id),
+            "index": Json::number(
+              @webdriver.nth_of(scene.controls, index).to_double(),
+            ),
+          }),
+        ),
       )
     }
     Extension(ListScenarios) => @json.to_json(self.scenarios())
@@ -397,6 +421,13 @@ async fn Provider::answer(
           "select takes a scenario",
           UnknownScenario,
         )
+      }
+      match o.get("target") {
+        Some(Null) | None => ()
+        Some(t) =>
+          if scene.target != Some(@webdriver.target(t)) {
+            raise @webdriver.target_switch(scene.target)
+          }
       }
       let variant = match o.get("variant") {
         Some(Null) | None => None
@@ -458,7 +489,7 @@ fn locator(body : Json) -> (String, String) raise @webdriver.WireError {
 }
 
 ///|
-fn shot(reply : Json) -> Json raise @webdriver.WireError {
+fn shot(reply : Json) -> String raise @webdriver.WireError {
   guard reply is Object(o) && o.get("png") is Some(String(png)) else {
     raise @webdriver.WireError(
       UnknownError,
@@ -466,7 +497,7 @@ fn shot(reply : Json) -> Json raise @webdriver.WireError {
       None,
     )
   }
-  Json::string(png)
+  png
 }
 
 ///|
@@ -498,6 +529,14 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     }
   }
   let version = @webdriver.negotiate(caps.get(@protocol.capability_profile))
+  let runtime = self.host().runtime
+  let target = match caps.get(@protocol.capability_target) {
+    Some(Null) | None => None
+    Some(t) => Some(@webdriver.target(t))
+  }
+  if target is Some(t) && !runtime.satisfies(t) {
+    raise @webdriver.target_unavailable(t, runtime)
+  }
   let scenario = match caps.get(@protocol.capability_scenario) {
     Some(String(s)) => s
     _ => self.first_scenario()
@@ -511,6 +550,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
         matches: None,
         generation: None,
         supported: None,
+        runtimes: None,
       }),
     )
   }
@@ -532,6 +572,9 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     prototype: catalog.prototype,
     scenario,
     variant,
+    variant_id,
+    bounds: { x: 0, y: 0, width: variant.width, height: variant.height, },
+    target,
     generation: 1,
     frame: 1,
     controls: [],
@@ -558,8 +601,12 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     ),
     (@protocol.capability_provider, Json::string(self.options.provider)),
     ("moonlight:scenario", Json::string(scenario)),
+    (@protocol.capability_runtime, @json.to_json(runtime)),
     ("tide-xcode:idle", Json::number(self.options.idle.to_double())),
   ])
+  if target is Some(t) {
+    capabilities[@protocol.capability_target] = @json.to_json(t)
+  }
   if caps.get("webSocketUrl") is Some(True) {
     capabilities["webSocketUrl"] = Json::string(
       self.url.replace(old="http://", new="ws://") + "/session/\{id}",
@@ -612,13 +659,18 @@ async fn Provider::look(
 }
 
 ///|
-/// Takes a host reply's controls and focus as the session's.
+/// Takes a host reply's controls and focus as the session's: those it
+/// shows, as a person sees them. A control scrolled out of its container, or
+/// drawn nowhere, is in no Inspect, Find or hit test until it shows.
 fn take(scene : Scene, reply : Json) -> Unit raise {
   guard reply is Object(o) else { return }
   if o.get("controls") is Some(Array(controls)) {
-    scene.controls = controls.map(c => {
-      (@json.from_json(c) : @webdriver.HostControl)
-    })
+    scene.controls = controls
+      .map(c => (@json.from_json(c) : @webdriver.HostControl))
+      .filter(c => !c.has("offscreen"))
+  }
+  if o.get("bounds") is Some(bounds) {
+    scene.bounds = @json.from_json(bounds)
   }
   if o.get("session") is Some(Object(session)) {
     scene.focus = match session.get("presentation") {
@@ -650,6 +702,7 @@ async fn Provider::input(
         Type | Key => "type"
         Clear => "clear"
         Click | Press => "press"
+        Scroll => "wheel"
       },
     ),
     "target": Json::string(control.id),
@@ -748,6 +801,10 @@ async fn Provider::step(
     }
     Scroll(x~, y~, dx~, dy~, origin~) => {
       let (x, y) = at(x, y, origin)
+      // A point on no control is no such element, as for a press.
+      @webdriver.hit_test(scene.controls, x, y) |> ignore
+      let container = @webdriver.scroll_container(scene.controls, x, y)
+      let before = scene.controls.map(c => c.rect)
       let reply = ask({
         "command": "wheel",
         "x": Json::number(x.to_double()),
@@ -756,10 +813,30 @@ async fn Provider::step(
         "dy": Json::number(dy.to_double()),
       })
       if reply is Object(o) && o.get("error") is Some(String(why)) {
-        raise @webdriver.fail(NoSuchElement, why, MissingTarget)
+        raise @webdriver.fail(ElementNotInteractable, why, NotScrollable)
       }
       take(scene, reply)
       self.framed(scene)
+      let moved = scene.controls.map(c => c.rect) != before
+      self.publish(
+        scene,
+        @protocol.event_action,
+        @json.to_json(
+          (
+            {
+              state: self.state(scene),
+              action: @webdriver.scroll_action(container, dx, dy),
+              outcome: {
+                changed: if moved {
+                  container.map(c => [c]).unwrap_or([])
+                } else {
+                  []
+                },
+                focus: scene.focus,
+              },
+            } : @protocol.ActionRecord),
+        ),
+      )
     }
   }
 }
@@ -822,6 +899,7 @@ async fn Provider::select(
   }
   scene.scenario = scenario
   scene.variant = variant
+  scene.variant_id = variant_id
   scene.generation = scene.generation + 1
   self.look(scene, ask)
   self.framed(scene)
@@ -1093,8 +1171,14 @@ fn Provider::bidi(
 
 ///|
 /// The session's identity now: provider, session, scenario, variant,
-/// generation, revision and frame.
+/// generation, revision and frame, and the observation of its frame: the
+/// target it is bound to, the runtime that draws it, and the text size,
+/// bounds, scale and limitations it is drawn with.
 fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
+  let host = self.host()
+  let (text_category, limitations) = host.drawn
+    .get(scene.variant_id)
+    .unwrap_or(("large", []))
   {
     provider: self.options.provider,
     session: scene.id,
@@ -1103,6 +1187,14 @@ fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
     generation: scene.generation,
     revision: self.revision,
     frame: scene.frame,
+    observation: Some({
+      target: scene.target,
+      runtime: host.runtime,
+      text_category,
+      bounds: scene.bounds,
+      scale: @webdriver.frame_scale.to_double(),
+      limitations,
+    }),
   }
 }
 

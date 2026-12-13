@@ -7,6 +7,14 @@ import XCTest
 /// Input and observation through a session's own window: controls read from
 /// the production views' accessibility elements, presses and typing that
 /// run the views' own actions and bindings, frames answered in memory.
+extension HostCommand {
+    /// A wheel scroll of `dy` points at `x, y` in `session`.
+    init(wheel x: Double, _ y: Double, dy: Double, session: String) {
+        self.init(.wheel, session: session)
+        (self.x, self.y, self.dy) = (x, y, dy)
+    }
+}
+
 extension HostTests {
     func controls(_ session: String) -> [Control] {
         ok(HostCommand(.controls, session: session)).controls!
@@ -19,9 +27,21 @@ extension HostTests {
     func testTheConformanceSceneIsDrawnAtTheProfilesPlacesAndTranslated() {
         ok(HostCommand(.open, session: "c", scenario: "moonlight.conformance"))
         let shown = controls("c")
-        XCTAssertEqual(shown.map(\.id), ["name", "secret", "submit", "status", "archived", "row:42", "row:7", "twin", "twin"])
-        XCTAssertEqual(shown.map(\.role), ["textbox", "textbox", "button", "status", "button", "row", "row", "button", "button"])
+        let messages = (1...5).map { "message:\($0)" }
+        XCTAssertEqual(shown.map(\.id), ["name", "secret", "submit", "status", "archived", "row:42", "row:7", "twin", "twin", "feed"] + messages)
+        XCTAssertEqual(shown.map(\.role), ["textbox", "textbox", "button", "status", "button", "row", "row", "button", "button", "list"] + messages.map { _ in "row" })
         XCTAssertEqual(control("c", "row:7").rect, Rect(x: 0, y: 436, width: 390, height: 56))
+        XCTAssertEqual(control("c", "submit").rect, Rect(x: 16, y: 220, width: 358, height: 44))
+        XCTAssertTrue(control("c", "feed").traits.contains("scrollable"))
+        XCTAssertEqual(shown.filter { !$0.traits.contains("offscreen") }.map(\.id).filter { $0.hasPrefix("message:") }, ["message:1", "message:2", "message:3"],
+                       "a row outside the shown part of its scroll container is offscreen")
+        ok(HostCommand(wheel: 20, 580, dy: 112, session: "c"))
+        XCTAssertEqual(control("c", "message:5").rect, Rect(x: 0, y: 672, width: 390, height: 56), "a wheel moves the container's content")
+        XCTAssertTrue(control("c", "message:2").traits.contains("offscreen"))
+        XCTAssertNotNil(host.handle(HostCommand(wheel: 26, 230, dy: 50, session: "c")).error, "nothing scrolls outside a scroll container")
+        ok(HostCommand(wheel: 20, 580, dy: -1120, session: "c"))
+        XCTAssertEqual(control("c", "message:1").rect.y, 560, "a scroll is held to the content")
+        XCTAssertEqual(ok(HostCommand(.controls, session: "c")).bounds?.width, 390)
         XCTAssertEqual(control("c", "submit").label, "Sign in")
         XCTAssertTrue(control("c", "archived").traits.contains("disabled"))
         XCTAssertTrue(control("c", "secret").traits.contains("secure"))

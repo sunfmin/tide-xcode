@@ -22,6 +22,12 @@ priv struct Host {
   catalogs : Array[Catalog]
   /// The digest of the sources the loaded prototype was built from, then.
   mut revision : String
+  /// The runtime it draws on, as it measured it at launch.
+  runtime : @protocol.Runtime
+  /// Each variant it draws, by id: its text size and what its frames do
+  /// not show as its platform would, an observation's text category and
+  /// limitations.
+  drawn : Map[String, (String, Array[String])]
 }
 
 ///|
@@ -62,9 +68,10 @@ fn Catalog::read(json : Json) -> Catalog? {
 
 ///|
 /// Starts the host of `platform` on `prototype`'s package and product (its
-/// own defaults when not given) and waits for its first line, the catalog
-/// it built: only the variants that host draws.
-/// `unasked` gets each line it writes unasked.
+/// own defaults when not given) and waits for its first line: the catalog
+/// it built, only the variants that host draws, and the runtime it draws
+/// on. `unasked` gets each line it writes
+/// unasked.
 async fn Host::start(
   group : @async.TaskGroup,
   tide_host : String,
@@ -101,6 +108,14 @@ async fn Host::start(
   guard started is Object(o) && o.get("catalog") is Some(_) else {
     raise HostFailed("\{tide_host} serve could not start: \{first}")
   }
+  guard o.get("runtime") is Some(Object(r)) &&
+    r.get("system") is Some(String(system)) &&
+    r.get("idiom") is Some(String(idiom)) &&
+    r.get("iOSAppOnMac") is Some(on_mac) else {
+    raise HostFailed(
+      "\{tide_host} serve reported no runtime: it predates profile 1.2; build it again from this tide-xcode's runtime",
+    )
+  }
   let host = {
     process,
     replies: @aqueue.Queue(kind=Unbounded),
@@ -108,6 +123,13 @@ async fn Host::start(
     lock: @async.Mutex(),
     catalogs: [],
     revision: "",
+    runtime: @design.runtime(
+      platform.host(),
+      system~,
+      idiom~,
+      on_mac=on_mac is True,
+    ),
+    drawn: {},
   }
   // What the host says unasked is handled apart from the reader: handling a
   // reload asks the host again, and only the reader can bring its reply.
@@ -119,10 +141,35 @@ async fn Host::start(
   })
   group.spawn_bg(() => host.read(line => said.put(line)))
   let listed = host.ask({ "command": "catalog" })
+  let approximations = match listed {
+    Object(o) =>
+      match o.get("approximations") {
+        Some(Object(by_id)) => by_id
+        _ => {}
+      }
+    _ => {}
+  }
   if listed is Object(o) && o.get("catalogs") is Some(Array(all)) {
     for catalog in all {
-      if Catalog::read(catalog) is Some(catalog) {
-        host.catalogs.push(catalog)
+      if Catalog::read(catalog) is Some(read) {
+        host.catalogs.push(read)
+      }
+      if catalog is Object(c) && c.get("variants") is Some(Array(variants)) {
+        for v in variants {
+          guard v is Object(v) && v.get("id") is Some(String(id)) else {
+            continue
+          }
+          let text_size = match v.get("textSize") {
+            Some(String(size)) => size
+            _ => "large"
+          }
+          let limitations = match approximations.get(id) {
+            Some(Array(lines)) =>
+              lines.filter_map(l => if l is String(l) { Some(l) } else { None })
+            _ => []
+          }
+          host.drawn[id] = (text_size, limitations)
+        }
       }
     }
   }

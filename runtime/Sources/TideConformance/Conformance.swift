@@ -97,8 +97,16 @@ public enum Conformance: Prototype {
                            rect: CGRect(x: 0, y: 380 + 56 * position, width: 390, height: 56))
         }
 
+        /// The scroll container, and the messages it holds, placed at its
+        /// offset 0.
+        static let feed = Control(id: "feed", role: "list", label: Label(en: "Messages", zh: "消息"), rect: CGRect(x: 0, y: 560, width: 390, height: 168))
+        static let messages = (1...5).map { n in
+            Control(id: "message:\(n)", role: "row", label: Label(en: "Message \(n)", zh: "消息 \(n)"),
+                    rect: CGRect(x: 0, y: 560 + 56 * (n - 1), width: 390, height: 56))
+        }
+
         static func all(_ state: State) -> [Control] {
-            [name, secret, submit, status, archived] + state.rows.enumerated().map { row($1, at: $0) } + twins
+            [name, secret, submit, status, archived] + state.rows.enumerated().map { row($1, at: $0) } + twins + [feed] + messages
         }
     }
 }
@@ -115,8 +123,16 @@ struct ConformanceScreen: View {
             Color.clear
             field(Control.name, text: state.name) { send(.name($0)) }
             field(Control.secret, text: state.secret, secure: true) { send(.secret($0)) }
-            Button { send(.submit) } label: { Text(Control.submit.label(locale)).frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+            // Drawn by its own label, so the control is the profile's rect,
+            // not the platform button's height.
+            Button { send(.submit) } label: {
+                Text(Control.submit.label(locale))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor))
+                    .contentShape(Rectangle())
+            }
+                .buttonStyle(.plain)
                 .accessibilityAddTraits(state.signedIn != nil ? .isSelected : [])
                 .place(Control.submit)
             Text(status)
@@ -147,10 +163,42 @@ struct ConformanceScreen: View {
                 Button(Control.twins[index].label(locale), role: .destructive) { send(.delete(index)) }
                     .place(Control.twins[index])
             }
+            feed
         }
         // The profile places controls from the scene's top: the window's
         // title bar takes none of it.
         .ignoresSafeArea()
+    }
+
+    /// The messages in a scroll container of their own, placed by layout:
+    /// a scroll view's frame is where it is laid out, not where it is drawn.
+    private var feed: some View {
+        let feed = Control.feed
+        return ScrollView(.vertical) {
+            VStack(spacing: 0) {
+                ForEach(Control.messages, id: \.id) { message in
+                    let selected = state.selected.contains(message.id)
+                    Button { send(.toggle(message.id)) } label: {
+                        Text(message.label(locale))
+                            .padding(.horizontal, 16)
+                            .frame(width: message.rect.width, height: message.rect.height, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .background(selected ? Color.accentColor.opacity(0.25) : Color.clear)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .frame(width: message.rect.width, height: message.rect.height)
+                    .semantic(message.id)
+                }
+            }
+        }
+        .scrollIndicators(.never)
+        .frame(width: feed.rect.width, height: feed.rect.height)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(feed.label(locale))
+        .semantic(feed.id)
+        .padding(.leading, feed.rect.minX)
+        .padding(.top, feed.rect.minY)
     }
 
     private var status: String {

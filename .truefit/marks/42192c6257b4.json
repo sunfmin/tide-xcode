@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A session asking `moonlight:target` opens only on a runtime that satisfies it.",
+  "source": "docs/adr/0018-target-and-runtime.md:9"
+}
