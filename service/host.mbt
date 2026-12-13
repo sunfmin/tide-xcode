@@ -93,21 +93,26 @@ fn cache_root() -> String {
 /// The host built from `files`, the runtime, `tool` naming this tide-xcode:
 /// built when absent into `<root>/<digest>/`, the files written there,
 /// `swift build --product tide-host` run there in the debug configuration,
-/// under a lock, a stamp written last; every other digest's build under
-/// `root` removed after.
+/// under a lock, a stamp written last. Held in use by this process for its
+/// life (`use_build`), whatever it finds; every other digest's build under
+/// `root` that no process holds and none used for `unused_ms` removed after
+/// (`evict`), so tide-xcodes of different runtimes never remove a host
+/// another runs (ADR 0019).
 async fn ensure_files(
   files : Array[(String, String)],
   digest : String,
   tool~ : String,
   root~ : String,
+  unused_ms~ : UInt64 = day_ms,
 ) -> @hostbuild.Host {
   let build : @hostbuild.Build = { tool, digest, }
   let dir = "\{root}/\{digest}"
   let stamp = "\{dir}/stamp"
+  @fs.mkdir(root, recursive=true, allow_existing=true)
+  use_build(root, digest)
   if built(stamp) is Some(exe) {
     return { exe, build, }
   }
-  @fs.mkdir(root, recursive=true, allow_existing=true)
   let lock = @fs.open(
     "\{root}/\{digest}.lock",
     mode=WriteOnly,
@@ -156,12 +161,60 @@ async fn ensure_files(
     .to_owned()
   let exe = "\{bin}/tide-host"
   @fs.write_text(stamp, exe + "\n", create_mode=CreateOrTruncate)
-  for name in @fs.readdir(root) {
-    if name != digest && name != "\{digest}.lock" {
-      @fs.remove("\{root}/\{name}", recursive=true, allow_missing=true)
-    }
-  }
+  evict(root, digest, unused_ms)
   { exe, build, }
+}
+
+///|
+/// A day: how long a build no process holds is kept after its last use.
+let day_ms : UInt64 = 86_400_000
+
+///|
+/// Each digest's `<root>/<digest>.use` this process holds a shared lock on,
+/// open for its life: the build it names is in use while any process holds
+/// one.
+let in_use : Map[String, @fs.File] = Map([])
+
+///|
+/// Holds `digest`'s build under `root` in use for this process's life: a
+/// shared lock on `<digest>.use`, taken before the build is read or made, so
+/// an `evict` holding it exclusively ends first; the time of this use
+/// written in it after.
+async fn use_build(root : String, digest : String) -> Unit {
+  let path = "\{root}/\{digest}.use"
+  if !in_use.contains(path) {
+    let file = @fs.open(path, mode=ReadOnly, create_mode=OpenOrCreate)
+    file.lock(Shared)
+    in_use[path] = file
+  }
+  @fs.write_text(path, "\{@env.now()}\n", create_mode=CreateOrTruncate)
+}
+
+///|
+/// Every digest's build under `root` but `keep` removed when no process
+/// holds it in use and its last use, as its `.use` says, is `unused_ms` or
+/// more ago; one with no `.use`, as an older tide-xcode left, never used.
+/// The `.lock` and `.use` files stay: a process may wait on them.
+async fn evict(root : String, keep : String, unused_ms : UInt64) -> Unit {
+  let now = @env.now()
+  for name in @fs.readdir(root) {
+    if name == keep || name.has_suffix(".lock") || name.has_suffix(".use") {
+      continue
+    }
+    let path = "\{root}/\{name}.use"
+    let use_file = @fs.open(path, mode=ReadOnly, create_mode=OpenOrCreate)
+    defer use_file.close()
+    if !use_file.try_lock(Exclusive) {
+      continue
+    }
+    let last = @string.parse_uint64(@fs.read_text(path).trim()) catch {
+      _ => 0UL
+    }
+    if now < last || now - last < unused_ms {
+      continue
+    }
+    @fs.remove("\{root}/\{name}", recursive=true, allow_missing=true)
+  }
 }
 
 ///|

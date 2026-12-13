@@ -25,6 +25,8 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
+pub fn drawn(String, Array[Drawn]) -> @json.Json
+
 pub let evidence_kind : String
 
 pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
@@ -94,6 +96,17 @@ pub struct Critique {
   by : String
 }
 pub impl @json.ToJson for Critique
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Drawn {
+  screen : String
+  state : String
+  variant : Variant
+  host : String
+  sha256 : String
+  image : String
+  semantics : Array[(String, String, String)]
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Element {
@@ -303,13 +316,14 @@ pub(all) enum Taste {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct Variant {
+pub(all) struct Variant {
   platform : @design.Platform
   size : String
   appearance : String
   locale : String
   text_size : String
 }
+pub impl @json.ToJson for Variant
 
 #derive(Eq, @debug.Debug)
 pub struct Verdict {

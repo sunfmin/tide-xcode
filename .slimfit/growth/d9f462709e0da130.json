@@ -1,0 +1,10 @@
+{
+  "tree": "95171e05d3e2268a65130e52e4b6d4b6823db30c+d1fba762150c532c",
+  "lines": 330,
+  "serves": "tide-xcode#41",
+  "considered": "The host's store-screenshot path (Screenshots.take with a plan) in place of captures --variants, which needs the scenario list first; release screenshots' shot/display table, reused for the evidence's device sizes; hostwire's types for the host's captures manifest and variants; review's own Evidence reader and roles list, beside which the writer now sits; the doctor's existing Finding shape.",
+  "reviewer": "codex:01a2702c-214a-7543-9a08-4c85ca2dacd9:default",
+  "author": "claude-code:a3cddd45-826b-56d2-87b0-b8e0070a3137:opus",
+  "cut": "In project/evidence.mbt and service/evidence.mbt, generate each existing @hostwire.Variant alongside its Display and delete EvidenceVariant and its conversion methods. In review/evidence.mbt, share the variant and capture field serialization with Capture::to_json while preserving host provenance and sparse semantic elements. In cmd/main/main.mbt, keep the full review walkthrough in the design topic and replace the repeated capture and review steps in the project topic with a link.",
+  "answer": "Done: EvidenceVariant deleted, evidence_variants answers (Display, @hostwire.Variant) pairs; review's Variant has one ToJson that Capture::to_json and the evidence writer both use; the project topic's capture and review steps are one line linking the design topic's walk. Not shared: the elements, as the request's form writes nulls and every field and the evidence file the sparse form Evidence::read takes."
+}

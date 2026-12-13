@@ -10,7 +10,7 @@ fn tiny(said : String) -> Array[(String, String)] {
 }
 
 ///|
-async test "ensure builds a digest once, stamps it, and removes every other digest" {
+async test "ensure builds a digest once, stamps it, and removes a digest no process uses" {
   let root = @fs.tmpdir(prefix="tide-xcode-hostbuild")
   @fs.mkdir("\{root}/old", recursive=true)
   @fs.write_text("\{root}/old/stamp", "gone\n")
@@ -30,6 +30,57 @@ async test "ensure builds a digest once, stamps it, and removes every other dige
   let redone = ensure_files(tiny("three"), "d1", tool="tide-xcode/test", root~)
   let ran = @process.run(redone.exe, [], stdout=Collect)
   assert_eq(ran.stdout_text().trim(), "three")
+  @fs.remove(root, recursive=true)
+}
+
+///|
+/// A process, started now, that holds a shared lock on `path` until it is
+/// killed, as another tide-xcode running its host does; its pid.
+async fn holding(path : String, marker : String) -> String {
+  let script = "use Fcntl qw(:flock); open(F, '<', $ARGV[0]) or die; flock(F, LOCK_SH) or die; open(M, '>', $ARGV[1]) or die; close(M); sleep 600"
+  let started = @process.run(
+    "sh",
+    [
+      "-c", "perl -e \"$0\" \"$1\" \"$2\" >/dev/null 2>&1 & echo $!", script, path,
+      marker,
+    ],
+    stdout=Collect,
+  )
+  for _ in 0..<100 {
+    if @fs.exists(marker) {
+      break
+    }
+    @async.sleep(50)
+  }
+  assert_true(@fs.exists(marker), msg="the holder never took \{path}")
+  started.stdout_text().trim().to_owned()
+}
+
+///|
+async test "ensure leaves a digest another process holds, and removes it once unheld and unused past the bound" {
+  let root = @fs.tmpdir(prefix="tide-xcode-hostbuild")
+  let first = ensure_files(tiny("one"), "d1", tool="t", root~)
+  // This process holds d1; a test stands for another, so it lets go of it.
+  in_use.get("\{root}/d1.use").unwrap().close()
+  in_use.remove("\{root}/d1.use")
+  // Another tide-xcode runs d1's host: it holds d1, last used long ago.
+  let pid = holding("\{root}/d1.use", "\{root}/held")
+  @fs.write_text("\{root}/d1.use", "0\n")
+  let _ = ensure_files(tiny("two"), "d2", tool="t", root~, unused_ms=0)
+  let ran = @process.run(first.exe, [], stdout=Collect)
+  assert_eq(ran.stdout_text().trim(), "one")
+  // Unheld but used within the bound: kept.
+  @process.run("kill", [pid]) |> ignore
+  @async.sleep(200)
+  @fs.write_text("\{root}/d1.use", "\{@env.now()}\n")
+  let _ = ensure_files(tiny("three"), "d3", tool="t", root~)
+  assert_true(@fs.exists(first.exe))
+  // Unheld and unused past the bound: removed. d2, held by this process,
+  // stays whatever its age.
+  @fs.write_text("\{root}/d1.use", "0\n")
+  let _ = ensure_files(tiny("four"), "d4", tool="t", root~, unused_ms=0)
+  assert_false(@fs.exists("\{root}/d1"))
+  assert_true(@fs.exists("\{root}/d2/stamp"))
   @fs.remove(root, recursive=true)
 }
 

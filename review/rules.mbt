@@ -143,7 +143,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Localized =>
       "Error. Visible text the host marks `localized: false`: the locale's strings lack it. Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
-      "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes (AD-024, AD-074, AD-122)."
+      "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated => "Warning. Text the host marks `truncated` (AD-074, AD-124)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
@@ -440,8 +440,10 @@ pub fn run(
         lacking.push("locale `\{l}`")
       }
     }
+    // Text sizes only where text scales: macOS has no Dynamic Type.
+    let scaled = mine.iter().any(c => c.variant.platform.dynamic_type())
     for t in system.text_sizes() {
-      if !mine.iter().any(c => c.variant.text_size == t) {
+      if scaled && !mine.iter().any(c => c.variant.text_size == t) {
         lacking.push("text size `\{t}`")
       }
     }

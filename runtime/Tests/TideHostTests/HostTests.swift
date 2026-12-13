@@ -142,6 +142,22 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: other))
     }
 
+    /// `captures --variants`: the variants given are drawn in place of the
+    /// catalog's, those of this host's platform alone, the rest named
+    /// uncovered (tide-xcode's `evidence` gives the design system's).
+    func testCapturesDrawTheVariantsGivenInPlaceOfTheCatalogs() throws {
+        let given = [
+            Variant("mac-dark-zh-Hans", platform: "Mac", width: 1440, height: 900, dark: true, locale: "zh-Hans"),
+            Variant("iphone-light-en-accessibility3", platform: "iPhone", width: 393, height: 852, textSize: "accessibility3", locale: "en"),
+        ]
+        let manifest = try Captures.write(host, to: out, variants: given)
+        XCTAssertEqual(Set(manifest.captures.map(\.variant)), ["mac-dark-zh-Hans"])
+        XCTAssertEqual(manifest.captures.count, host.catalog.scenarios.count)
+        XCTAssertTrue(manifest.captures.allSatisfy { $0.width == 2880 })
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-light-en-accessibility3"])
+        XCTAssertEqual(host.sessionIDs, [])
+    }
+
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
     /// refused wherever it is asked for, by the session itself, and every
     /// run over the catalog leaves it out and names it, keeping the Mac
