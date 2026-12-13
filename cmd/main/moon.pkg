@@ -3,6 +3,7 @@ import {
   "tide-xcode/design",
   "tide-xcode/help",
   "tide-xcode/output",
+  "tide-xcode/project",
   "tide-xcode/review",
   "tide-xcode/service",
   "tide-xcode/tokens",

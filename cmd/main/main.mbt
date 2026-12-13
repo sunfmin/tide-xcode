@@ -10,6 +10,9 @@ let for_each_change : String = "Run for every UI change"
 /// The binary's commands, each answering its help.
 enum Command {
   Doctor
+  New
+  Inspect
+  Upgrade
   Guidance
   Tokens
   Review
@@ -85,8 +88,118 @@ let design_topic : @help.Topic = @help.Topic::new(
 )
 
 ///|
+/// The help's own topic on a generated project.
+let project_topic : @help.Topic = @help.Topic::new(
+  "project",
+  (
+    #|A SwiftUI project for iOS, iPadOS and macOS that `tide-xcode new` writes and `tide-xcode upgrade` keeps current, built and tested on this Mac without a simulator.
+    #|
+    #|## What a project holds
+    #|
+    #|- `tide-xcode.json`, the manifest: `{"kind": "tide-xcode.project", "version": 1, "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version", "build", "core_flows": [{"id", "summary", "scenarios"}]}`. It is the project's: edit it, then run `upgrade`. `platforms` are of `iOS`, `iPadOS`, `macOS`; `locales` start with `en`, the screens' development language, and the template has words for {const:locales}; the first of `editions` is the main one, each other an app of its own, bundle `<bundle_id>.<edition>`, compiled with `EDITION_<EDITION>`.
+    #|- `Package.swift`: the app's library `<Name>App` (its model, fixtures, screens and scenarios), the scene runtime `TideScene` it declares them with, the dynamic library `<Name>Scenes` the native host loads (`swift run --package-path runtime tide-host`), the app `<Name>`, and the host tests `<Name>AppTests`, which run every scenario.
+    #|- `design/design-system.json`, the design system (`tide-xcode help design`), and `Sources/<Name>App/DesignTokens.swift`, written from it: change the first, then run `upgrade`.
+    #|- `Sources/<Name>App/Localizable.xcstrings`, the string catalog, holding the manifest's locales; a test holds every string translated in each.
+    #|- `project.yml`, the Xcode project's spec for XcodeGen: an app target per edition on iOS (iPhone and iPad as the platforms say) and on macOS, each with a scheme, its version and build from the manifest.
+    #|- `.tide/ledger.json`, what tide-xcode last wrote: each file's digest and the skeleton, {const:skeleton} for this build.
+    #|
+    #|The app starts on its fixtures: a core flow (ADR 0005) is integrated with live services only once the owner's approval of its screens and behavior is verified, and this build reads no approval, so `inspect` answers each core flow's integration `closed`.
+    #|
+    #|## An upgrade keeps your edits
+    #|
+    #|`upgrade` compares each file with what tide-xcode last wrote and what this build writes, and acts on it:
+    #|
+    #|{table:action}
+    #|
+    #|Before it writes, it records how to undo it in `.tide/rollback/`: `upgrade --rollback` puts back each file it replaced or removed, removes each it created that was not edited since, and restores the ledger. A write that fails undoes the whole upgrade at once.
+    #|
+    #|## Building without a simulator
+    #|
+    #|`inspect`, `new` and `upgrade` answer `checks`, the commands that build and test the project on this Mac: `swift test` runs the scenarios on the host; `xcodegen generate` writes the Xcode project; `xcodebuild build` builds each app target for a generic device, `-destination generic/platform=iOS` or `macOS`, unsigned. None boots, leases or drives a simulator. A device's own behavior stays unchecked until it is run on the device.
+  ),
+)
+
+///|
 impl @help.Command for Command with fn help(self) {
   match self {
+    New =>
+      @help.CommandHelp::new(
+        "new",
+        group=by_the_agent,
+        text=(
+          #|Writes a new SwiftUI project into a missing or empty directory: its manifest, then every file `upgrade` writes. Read the topic [project](help:project) first.
+          #|
+          #|It answers what `upgrade` answers, every file `create`. It refuses with `not_empty` when the directory holds anything, and with `bad_project`, one fault each, when the options declare what a project cannot have.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::option(
+            "name",
+            help="The app's name: an ASCII letter, then letters and digits, at most 40. It names the targets, the package and the Swift types.",
+          ),
+          @help.Arg::option(
+            "bundle-id",
+            help="The main edition's bundle identifier, reverse-DNS, such as `com.example.todo`.",
+          ),
+          @help.Arg::option(
+            "summary",
+            help="What the app is for, in one sentence.",
+            default="",
+          ),
+          @help.Arg::option(
+            "platforms",
+            help="The platforms, joined by `,`.",
+            default="ios,ipados,macos",
+          ),
+          @help.Arg::option(
+            "locales",
+            help="The locales, joined by `,`, `en` first.",
+            default="en",
+          ),
+          @help.Arg::option(
+            "editions",
+            help="The editions, joined by `,`, the main one first.",
+            default="main",
+          ),
+        ],
+      )
+    Inspect =>
+      @help.CommandHelp::new(
+        "inspect",
+        group=by_the_agent,
+        text=(
+          #|Answers where a project stands: run it before an upgrade, and to read its core flows. It reads everything and changes nothing.
+          #|
+          #|It answers `{"project": <manifest>, "skeleton": {"project": 1, "tool": 1}, "status": "current" | "behind" | "conflict", "files": [{"path", "action"}], "conflicts": ["<path>"], "core_flows": [{"id", "summary", "scenarios", "integration": "closed", "why"}], "checks": ["<command>"]}`: each file's action is what `upgrade` would do to it, as the topic [project](help:project) lists them. `behind` means an upgrade would write something. It refuses with `not_a_project` on a directory `new` did not make, `newer_skeleton` when a newer tide-xcode wrote it, `bad_project` or `design_system` when its manifest or design system has a problem.
+        ),
+        args=[@help.Arg::positional("dir", help="The project's directory.")],
+      )
+    Upgrade =>
+      @help.CommandHelp::new(
+        "upgrade",
+        group=by_the_agent,
+        text=(
+          #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it after editing the manifest or the design system, and after updating tide-xcode. Read the topic [project](help:project) first.
+          #|
+          #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. A rerun with nothing to do writes nothing.
+          #|
+          #|`--rollback` answers `{"restored": [<path>], "removed": [<path>], "kept": [<path>]}`, `kept` the files the upgrade created and that were edited since. It refuses with `no_rollback` when there is nothing to undo, and an upgrade that could not write with `write_failed`, once it has put everything back.
+        ),
+        args=[
+          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::flag("dry-run", help="Answer the plan; write nothing."),
+          @help.Arg::option(
+            "resolved",
+            help="A conflict you merged: its file is yours from now on. Given again, each one.",
+            value_name="PATH",
+            repeatable=true,
+          ),
+          @help.Arg::flag(
+            "rollback",
+            help="Undo the last upgrade that wrote anything.",
+          ),
+        ],
+      )
     Doctor =>
       @help.CommandHelp::new(
         "doctor",
@@ -243,7 +356,7 @@ fn manual() -> @help.Help[Command] {
   @help.Help::new(
     @core.binary,
     text=(
-      #|Helps agents build SwiftUI apps from screen review through release: Apple's design guidance offline, a checked design system, and the independent review of every UI change.
+      #|Helps agents build SwiftUI apps from screen review through release: a project for iOS, iPadOS and macOS generated and upgraded without losing an edit, Apple's design guidance offline, a checked design system, and the independent review of every UI change.
       #|
       #|Every command answers one JSON object on stdout. A refusal is `{"error": "…", "faults": [{"code": "…", "message": "…", "fix": "…"}]}`, its exit code the first fault's; each code is one of:
       #|
@@ -253,9 +366,16 @@ fn manual() -> @help.Help[Command] {
       #|
       #|Run `tide-xcode doctor` first on a new host, and `tide-xcode <command> --help` before a command's first run.
     ),
-    commands=[Doctor, Guidance, Tokens, Review, Help],
+    commands=[Doctor, New, Inspect, Upgrade, Guidance, Tokens, Review, Help],
   )
+  .topic(project_topic)
   .topic(design_topic)
+  .table("action", @project.Action::all())
+  .constant(
+    "locales",
+    @project.supported_locales().map(l => "`\{l}`").join(", "),
+  )
+  .constant("skeleton", @project.skeleton)
   .table("refusal", @core.Refusal::all())
   .table("kind", @design.Kind::all())
   .table("method", @design.Method::all())
@@ -340,8 +460,64 @@ fn request(
       Some(v)
     }
   }
+  let list = (name : String) => {
+    FixedArray::from_array(
+      value(args, name)
+      .split(",")
+      .map(s => s.trim().to_owned())
+      .filter(s => s != "")
+      .to_array(),
+    )
+  }
   match command {
     Doctor | Help => Ok(Doctor)
+    New =>
+      match (some("dir"), some("name"), some("bundle-id")) {
+        (Some(dir), Some(name), Some(bundle_id)) =>
+          Ok(
+            New(dir~, options={
+              name,
+              bundle_id,
+              summary: value(args, "summary"),
+              platforms: list("platforms"),
+              locales: list("locales"),
+              editions: list("editions"),
+            }),
+          )
+        _ =>
+          Err(
+            "`new` takes the directory, `--name <Name>` and `--bundle-id <id>`",
+          )
+      }
+    Inspect =>
+      match some("dir") {
+        Some(dir) => Ok(Inspect(dir~))
+        None => Err("`inspect` takes the project's directory")
+      }
+    Upgrade => {
+      let flag = (name : String) => args.flags.get(name).unwrap_or(false)
+      match some("dir") {
+        None => Err("`upgrade` takes the project's directory")
+        Some(dir) if flag("rollback") =>
+          if flag("dry-run") || args.values.get("resolved") is Some(_) {
+            Err("`upgrade --rollback` takes no `--dry-run` or `--resolved`")
+          } else {
+            Ok(Upgrade(dir~, verb=Rollback))
+          }
+        Some(dir) =>
+          Ok(
+            Upgrade(
+              dir~,
+              verb=Apply(
+                dry_run=flag("dry-run"),
+                resolved=FixedArray::from_array(
+                  args.values.get("resolved").unwrap_or([]),
+                ),
+              ),
+            ),
+          )
+      }
+    }
     Guidance =>
       Ok(
         Guidance(

@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists.",
+  "source": "docs/adr/0009-generated-project.md:19",
+  "why": "Registered as generated-flows-closed-no-simulator."
+}

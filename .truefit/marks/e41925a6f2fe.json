@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Every other file belongs to tide-xcode until it is edited.",
+  "source": "docs/adr/0009-generated-project.md:11",
+  "why": "Defines ownership; what an upgrade does to an edited file is the registered promise upgrade-keeps-edits on the same line."
+}

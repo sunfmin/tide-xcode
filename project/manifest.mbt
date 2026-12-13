@@ -1,0 +1,313 @@
+///|
+/// The manifest's kind, as its `kind` field writes it.
+pub let manifest_kind : String = "tide-xcode.project"
+
+///|
+/// The manifest's path in a project.
+pub let manifest_path : String = "tide-xcode.json"
+
+///|
+/// The template's own name: every path and file of it has the project's
+/// name in its place.
+let template_name : String = "TideStarter"
+
+///|
+/// The fields a manifest holds, besides `kind` and `version`.
+let manifest_fields : Array[String] = [
+  "name", "bundle_id", "summary", "platforms", "locales", "editions", "app_version",
+  "build", "core_flows",
+]
+
+///|
+/// A core flow: a product-critical path, named before it is built, whose
+/// integration stays closed until the owner approves it (ADR 0005).
+#derive(Eq, Debug)
+pub(all) struct Flow {
+  id : String
+  summary : String
+  scenarios : FixedArray[String]
+}
+
+///|
+/// A project, as its manifest declares it: the one file the owner edits to
+/// change what `upgrade` writes.
+#derive(Eq, Debug)
+pub(all) struct Manifest {
+  name : String
+  bundle_id : String
+  summary : String
+  platforms : FixedArray[@design.Platform]
+  locales : FixedArray[String]
+  editions : FixedArray[String]
+  app_version : String
+  build : Int32
+  core_flows : FixedArray[Flow]
+}
+
+///|
+/// The starter's core flow: the path the template's scenarios declare.
+pub fn starter_flows() -> FixedArray[Flow] {
+  [
+    {
+      id: "complete-item",
+      summary: "Open an item from the list, mark it done, and return to the list.",
+      scenarios: ["complete-item"],
+    },
+  ]
+}
+
+///|
+/// A new project's manifest: version 1.0.0, build 1, one edition, the
+/// starter's core flow.
+pub fn Manifest::new(
+  name~ : String,
+  bundle_id~ : String,
+  summary~ : String,
+  platforms~ : Array[@design.Platform],
+  locales~ : Array[String],
+  editions~ : Array[String],
+) -> Manifest {
+  {
+    name,
+    bundle_id,
+    summary,
+    platforms: FixedArray::from_array(platforms),
+    locales: FixedArray::from_array(locales),
+    editions: FixedArray::from_array(editions),
+    app_version: "1.0.0",
+    build: 1,
+    core_flows: starter_flows(),
+  }
+}
+
+///|
+pub impl ToJson for Flow with fn to_json(self) {
+  {
+    "id": Json::string(self.id),
+    "summary": Json::string(self.summary),
+    "scenarios": ToJson::to_json(self.scenarios),
+  }
+}
+
+///|
+pub impl ToJson for Manifest with fn to_json(self) {
+  {
+    "kind": Json::string(manifest_kind),
+    "version": Json::number(1),
+    "name": Json::string(self.name),
+    "bundle_id": Json::string(self.bundle_id),
+    "summary": Json::string(self.summary),
+    "platforms": ToJson::to_json(self.platforms.map(p => p.name())),
+    "locales": ToJson::to_json(self.locales),
+    "editions": ToJson::to_json(self.editions),
+    "app_version": Json::string(self.app_version),
+    "build": Json::number(self.build.to_double()),
+    "core_flows": ToJson::to_json(self.core_flows),
+  }
+}
+
+///|
+/// The manifest's text, as `new` writes it.
+pub fn Manifest::text(self : Manifest) -> String {
+  ToJson::to_json(self).stringify(indent=2) + "\n"
+}
+
+///|
+/// The manifest `json` reads as, refused as a document is refused. What it
+/// declares is judged by `problems`.
+pub fn Manifest::read(json : Json) -> Manifest raise @input.InputError {
+  let o = @input.Obj::stamped(
+    json, "the manifest", manifest_kind, 1, manifest_fields,
+  )
+  let platforms = o
+    .strings("platforms")
+    .map(name => {
+      guard @design.Platform::parse(name) is Some(p) else {
+        raise @input.BadInput(
+          "the manifest's platform `\{name}` is none of iOS, iPadOS, macOS",
+        )
+      }
+      p
+    })
+  let build = o.number("build")
+  guard build == build.to_int().to_double() else {
+    raise @input.BadInput("the manifest's `build` is not a whole number")
+  }
+  {
+    name: o.string("name"),
+    bundle_id: o.string("bundle_id"),
+    summary: o.string_or_none("summary").unwrap_or(""),
+    platforms: FixedArray::from_array(platforms),
+    locales: FixedArray::from_array(o.strings("locales")),
+    editions: FixedArray::from_array(o.strings("editions")),
+    app_version: o.string("app_version"),
+    build: build.to_int(),
+    core_flows: FixedArray::from_array(
+      o
+      .items("core_flows")
+      .mapi((i, item) => {
+        let f = @input.Obj::new(item, "the manifest's core_flows[\{i}]", [
+          "id", "summary", "scenarios",
+        ])
+        {
+          id: f.string("id"),
+          summary: f.string("summary"),
+          scenarios: FixedArray::from_array(f.strings("scenarios")),
+        }
+      }),
+    ),
+  }
+}
+
+///|
+/// The module names a project may not take: its targets would clash with
+/// them.
+let reserved_names : Array[String] = [
+  "App", "TideScene", "SwiftUI", "Foundation", "XCTest", "Testing", "UIKit", "AppKit",
+  "Combine", "Observation", "Swift", "StoreKit",
+]
+
+///|
+/// Whether `s` is an ASCII letter, then letters and digits, at most `most`.
+fn identifier(s : String, most : Int32) -> Bool {
+  if s.length() == 0 || s.length() > most {
+    return false
+  }
+  let mut first = true
+  for c in s {
+    let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+    let digit = c >= '0' && c <= '9'
+    if !(letter || (!first && digit)) {
+      return false
+    }
+    first = false
+  }
+  true
+}
+
+///|
+/// Whether `s` is a reverse-DNS identifier: two or more parts of letters,
+/// digits and `-`, each starting with a letter, joined by `.`.
+fn reverse_dns(s : String) -> Bool {
+  let parts = s.split(".").to_array()
+  parts.length() >= 2 &&
+  parts
+  .iter()
+  .all(part => {
+    let mut ok = part.length() > 0
+    let mut first = true
+    for c in part {
+      let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+      let other = (c >= '0' && c <= '9') || c == '-'
+      if !(letter || (!first && other)) {
+        ok = false
+      }
+      first = false
+    }
+    ok
+  })
+}
+
+///|
+/// Whether `s` is a version App Store Connect takes: one to three integers
+/// joined by `.`.
+fn app_version(s : String) -> Bool {
+  let parts = s.split(".").to_array()
+  parts.length() >= 1 &&
+  parts.length() <= 3 &&
+  parts
+  .iter()
+  .all(p => {
+    p.length() > 0 && p.length() <= 9 && p.iter().all(c => c >= '0' && c <= '9')
+  })
+}
+
+///|
+/// The locales the template has words for: its development locale, then
+/// each its string catalog translates into.
+pub fn supported_locales() -> Array[String] {
+  let found = ["en"]
+  guard parsed(template("Sources/\{template_name}App/Localizable.xcstrings"))
+    is Some(Object(o)) else {
+    return found
+  }
+  for ls in localizations(o) {
+    for locale, _ in ls {
+      if !found.contains(locale) {
+        found.push(locale)
+      }
+    }
+  }
+  found
+}
+
+///|
+/// Everything wrong with what the manifest declares, each a sentence with
+/// its fix: empty when `upgrade` can write it.
+pub fn Manifest::problems(self : Manifest) -> Array[String] {
+  let found = []
+  if !identifier(self.name, 40) || reserved_names.contains(self.name) {
+    found.push(
+      "the name `\{self.name}` is no app name: an ASCII letter, then letters and digits, at most 40, and none of \{reserved_names.join(", ")}",
+    )
+  }
+  if !reverse_dns(self.bundle_id) {
+    found.push(
+      "the bundle identifier `\{self.bundle_id}` is not reverse-DNS, such as `com.example.todo`",
+    )
+  }
+  if self.platforms.is_empty() {
+    found.push("no platform: name one or more of iOS, iPadOS, macOS")
+  }
+  for i, p in self.platforms {
+    if self.platforms[:i].contains(p) {
+      found.push("the platform `\{p.name()}` is named twice")
+    }
+  }
+  let supported = supported_locales()
+  if self.locales.get(0) != Some("en") {
+    found.push(
+      "the locales do not start with `en`: the screens' source strings are English, the development locale",
+    )
+  }
+  for i, l in self.locales {
+    if !supported.contains(l) {
+      found.push(
+        "the locale `\{l}` has no words in the template: it has \{supported.join(", ")}",
+      )
+    } else if self.locales[:i].contains(l) {
+      found.push("the locale `\{l}` is named twice")
+    }
+  }
+  if self.editions.is_empty() {
+    found.push("no edition: name the main one, such as `main`")
+  }
+  for i, e in self.editions {
+    if !identifier(e, 16) || e.to_lower() != e {
+      found.push(
+        "the edition `\{e}` is no edition name: a lowercase letter, then lowercase letters and digits, at most 16",
+      )
+    } else if self.editions[:i].contains(e) {
+      found.push("the edition `\{e}` is named twice")
+    }
+  }
+  if !app_version(self.app_version) {
+    found.push(
+      "the app version `\{self.app_version}` is not one to three integers joined by `.`, such as `1.2.3`",
+    )
+  }
+  if self.build < 1 {
+    found.push("the build `\{self.build}` is not a positive whole number")
+  }
+  for i, f in self.core_flows {
+    if f.scenarios.is_empty() {
+      found.push(
+        "the core flow `\{f.id}` names no scenario: name the scenarios that demonstrate it",
+      )
+    }
+    if self.core_flows[:i].iter().any(g => g.id == f.id) {
+      found.push("the core flow `\{f.id}` is declared twice")
+    }
+  }
+  found
+}

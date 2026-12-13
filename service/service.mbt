@@ -56,6 +56,11 @@ async fn answer(request : @core.Request) -> @core.Answer {
         }
       }
     }
+    New(dir~, options~) => create(dir, options)
+    Inspect(dir~) => inspect(dir)
+    Upgrade(dir~, verb=Apply(dry_run~, resolved~)) =>
+      apply(dir, dry_run~, resolved=Array::from_fixed_array(resolved))
+    Upgrade(dir~, verb=Rollback) => rollback(dir)
     Review(Ask(change)) => Asked(review_request(change).0)
     Review(Run(request~)) => Recorded(run_reviewer(request))
     Review(Check(change, record~, explanations~)) => {

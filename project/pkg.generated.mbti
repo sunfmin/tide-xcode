@@ -1,0 +1,134 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/project"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/design",
+  "tide-xcode/help",
+  "tide-xcode/input",
+  "tide-xcode/tokens",
+}
+
+// Values
+pub let design_system_path : String
+
+pub fn digest(String) -> String
+
+pub fn files(Manifest, @tokens.DesignSystem) -> Array[File]
+
+pub let ledger_kind : String
+
+pub let ledger_path : String
+
+pub let manifest_kind : String
+
+pub let manifest_path : String
+
+pub let offered_suffix : String
+
+pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
+
+pub fn project_yaml(Manifest) -> String
+
+pub fn seed_design_system(Manifest) -> String
+
+pub let skeleton : Int32
+
+pub fn starter_flows() -> FixedArray[Flow]
+
+pub fn supported_locales() -> Array[String]
+
+pub fn targets(Manifest) -> Array[Target]
+
+pub fn template_tokens() -> (String, String)
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Action {
+  Create
+  Update
+  Unchanged
+  Kept
+  Conflict
+  Deleted
+  Retire
+}
+pub fn Action::all() -> Array[Self]
+pub impl @json.ToJson for Action
+pub impl @help.Table for Action
+
+#derive(Eq, @debug.Debug)
+pub(all) struct File {
+  path : String
+  content : String
+  ownership : Ownership
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Flow {
+  id : String
+  summary : String
+  scenarios : FixedArray[String]
+}
+pub impl @json.ToJson for Flow
+
+#derive(Eq, @debug.Debug)
+type Ledger
+pub fn Ledger::digest_of(Self, String) -> String?
+pub fn Ledger::empty() -> Self
+pub fn Ledger::paths(Self) -> Array[String]
+pub fn Ledger::read(@json.Json) -> Self raise @input.InputError
+pub fn Ledger::resolve(Self, Array[File], String) -> Self?
+pub fn Ledger::skeleton(Self) -> Int32
+pub fn Ledger::text(Self) -> String
+pub impl @json.ToJson for Ledger
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Manifest {
+  name : String
+  bundle_id : String
+  summary : String
+  platforms : FixedArray[@design.Platform]
+  locales : FixedArray[String]
+  editions : FixedArray[String]
+  app_version : String
+  build : Int32
+  core_flows : FixedArray[Flow]
+}
+pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, platforms~ : Array[@design.Platform], locales~ : Array[String], editions~ : Array[String]) -> Self
+pub fn Manifest::problems(Self) -> Array[String]
+pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
+pub fn Manifest::text(Self) -> String
+pub impl @json.ToJson for Manifest
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Ownership {
+  Owned
+  Seed
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Step {
+  path : String
+  action : Action
+  content : String?
+}
+pub impl @json.ToJson for Step
+
+pub(all) struct Target {
+  name : String
+  platform : String
+  edition : String
+  bundle_id : String
+  family : String?
+}
+
+#derive(Eq, @debug.Debug)
+type Written
+
+// Type aliases
+
+// Traits

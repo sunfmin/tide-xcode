@@ -89,3 +89,29 @@ name = "no-listener-no-simulator"
 says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
 source = "docs/adr/0007-native-host.md:15"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
+
+[[promise]]
+name = "upgrade-keeps-edits"
+says = "An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write."
+source = "docs/adr/0009-generated-project.md:11"
+check = [
+    "test an upgrade after a manifest change rewrites what it owns and keeps every local edit",
+    "test a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner",
+    "test a file in the way that tide-xcode did not write is a conflict, never overwritten",
+    "test new refuses a directory that holds something, and options a project cannot have",
+]
+
+[[promise]]
+name = "failed-upgrade-recovers"
+says = "A failed upgrade puts back everything it wrote."
+source = "docs/adr/0009-generated-project.md:15"
+check = [
+    "test an upgrade that cannot write puts back everything it wrote",
+    "test rollback puts back the last upgrade: replaced files, created ones and the ledger",
+]
+
+[[promise]]
+name = "generated-flows-closed-no-simulator"
+says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
+source = "docs/adr/0009-generated-project.md:19"
+check = ["test new writes a project that inspects current, with its core flow closed, and a rerun writes nothing"]
