@@ -184,37 +184,12 @@ async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
       let answer = @input.parse(text, "the host's answer") catch {
         e => raise Stop(@core.Answer::input(e))
       }
+      if refusal(answer, edition~, dir~, project=m.name) is Some(refused) {
+        raise Stop(refused)
+      }
       let o = match answer {
         Object(o) => o
         _ => Map([])
-      }
-      if o.get("captures") is None {
-        raise Stop(
-          @core.Answer::refuse(
-            BuildFailed,
-            "the host answered no captures for `\{edition}`: \{answer.stringify()}",
-            "read the host's log, \{log}, and report it: the host this tide-xcode built answers `captures`",
-          ),
-        )
-      }
-      let unknown = strings(o.get("unknown"))
-      if !unknown.is_empty() {
-        raise Stop(
-          @core.Answer::refuse(
-            BadProject,
-            "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{m.name}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
-            "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{m.name}App",
-          ),
-        )
-      }
-      if o.get("uncovered") is Some(Array([_, ..])) {
-        raise Stop(
-          @core.Answer::refuse(
-            BuildFailed,
-            "the host refused shots of `\{edition}` as another platform's: \{o.get("uncovered").unwrap().stringify()}",
-            "only the platform's own host draws its screenshots: nothing is taken in their place",
-          ),
-        )
       }
       if o.get("revision") is Some(String(r)) {
         revision = r
@@ -283,6 +258,51 @@ async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
 fn strings(json : Json?) -> Array[String] {
   guard json is Some(Array(a)) else { return [] }
   a.filter_map(x => if x is String(x) { Some(x) } else { None })
+}
+
+///|
+/// The refusal of the host's screenshots `answer` for `edition` of
+/// `project`, at `dir`, if it is one: no captures, a scenario the project does not
+/// declare, or a shot refused as another platform's.
+fn refusal(
+  answer : Json,
+  edition~ : String,
+  dir~ : String,
+  project~ : String,
+) -> @core.Answer? {
+  let o = match answer {
+    Object(o) => o
+    _ => Map([])
+  }
+  if o.get("captures") is None {
+    return Some(
+      @core.Answer::refuse(
+        BuildFailed,
+        "the host answered no captures for `\{edition}`: \{answer.stringify()}",
+        "read the host's log under `\{dir}/\{@project.check_dir}/logs/` and report it: the host this \{@core.binary} built answers `captures`",
+      ),
+    )
+  }
+  let unknown = strings(o.get("unknown"))
+  if !unknown.is_empty() {
+    return Some(
+      @core.Answer::refuse(
+        BadProject,
+        "the listing names \{unknown.map(n => "`\{n}`").join(", ")}, which `\{project}` declares no scenario of; it declares \{strings(o.get("declared")).join(", ")}",
+        "name only declared scenarios under `screenshots` in \{@project.listing_path}, or declare the scenario in Sources/\{project}App",
+      ),
+    )
+  }
+  if o.get("uncovered") is Some(Array([_, ..])) {
+    return Some(
+      @core.Answer::refuse(
+        BuildFailed,
+        "the host refused shots of `\{edition}` as another platform's: \{o.get("uncovered").unwrap().stringify()}",
+        "only the platform's own host draws its screenshots: nothing is taken in their place",
+      ),
+    )
+  }
+  None
 }
 
 ///|

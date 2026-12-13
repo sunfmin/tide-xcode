@@ -1219,12 +1219,14 @@ let runtime_files : Array[(String, String)] = [
       #|    /// capture is bound to, the same for the same sources wherever built.
       #|    public static func digest(_ package: URL) throws -> String {
       #|        var hash = SHA256()
-      #|        let files = (FileManager.default.enumerator(at: package.appendingPathComponent("Sources"), includingPropertiesForKeys: nil)?
-      #|            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? [])
-      #|            .map { $0.standardizedFileURL.path }.sorted()
-      #|        for path in [package.appendingPathComponent("Package.swift").path] + files {
-      #|            hash.update(data: Data(path.dropFirst(package.path.count).utf8))
-      #|            hash.update(data: try Data(contentsOf: URL(fileURLWithPath: path)))
+      #|        // Each file named relative to the package as listed, never cut from a
+      #|        // path the file system resolved: a package reached through a link
+      #|        // is the same revision.
+      #|        let sources = (FileManager.default.subpaths(atPath: package.appendingPathComponent("Sources").path) ?? [])
+      #|            .filter { $0.hasSuffix(".swift") }.map { "/Sources/" + $0 }.sorted()
+      #|        for name in ["/Package.swift"] + sources {
+      #|            hash.update(data: Data(name.utf8))
+      #|            hash.update(data: try Data(contentsOf: package.appendingPathComponent(String(name.dropFirst()))))
       #|        }
       #|        return hash.finalize().prefix(6).map { String(format: "%02x", $0) }.joined()
       #|    }
@@ -1578,14 +1580,21 @@ let runtime_files : Array[(String, String)] = [
       #|        try files.createDirectory(at: directory, withIntermediateDirectories: true)
       #|        var seconds = 0.0
       #|        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
-      #|            let built = try library.build()
-      #|            let (executable, appSeconds) = try app.executable()
-      #|            seconds = built.seconds + appSeconds
-      #|            return try bundle(built.library, executable, bundleID: bundleID, revision: revision, in: directory)
+      #|            let built = try build(library: library.build, app: app.executable)
+      #|            seconds = built.seconds
+      #|            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, in: directory)
       #|        }
       #|        let wrapper = directory.appendingPathComponent("TideHost.app")
       #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
       #|        return (wrapper, seconds)
+      #|    }
+      #|
+      #|    /// Builds the library, then the app's executable; answers both and the
+      #|    /// seconds their builds took together.
+      #|    static func build(library: () throws -> (library: URL, seconds: Double), app: () throws -> (URL, Double)) throws -> (library: URL, executable: URL, seconds: Double) {
+      #|        let built = try library()
+      #|        let (executable, seconds) = try app()
+      #|        return (built.library, executable, built.seconds + seconds)
       #|    }
       #|
       #|    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
@@ -2068,8 +2077,23 @@ let runtime_files : Array[(String, String)] = [
       #|        public var notes: [String]
       #|    }
       #|
+      #|    /// Runs `body` with a new directory of its own for the frames it
+      #|    /// writes, and removes it, files included, however `body` ends: the
+      #|    /// measurement leaves no image behind (ADR 0002).
+      #|    static func withFrames<T>(_ body: (URL) throws -> T) throws -> T {
+      #|        let frames = FileManager.default.temporaryDirectory.appendingPathComponent("tide-measure-\(UUID().uuidString)")
+      #|        try FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
+      #|        defer { try? FileManager.default.removeItem(at: frames) }
+      #|        return try body(frames)
+      #|    }
+      #|
       #|    @MainActor
       #|    public func run() throws -> Report {
+      #|        try Measure.withFrames { try run(frames: $0) }
+      #|    }
+      #|
+      #|    @MainActor
+      #|    func run(frames: URL) throws -> Report {
       #|        let (root, copy) = try mirror()
       #|        let firstBuild: Double
       #|        let host: any Hosting
@@ -2083,7 +2107,7 @@ let runtime_files : Array[(String, String)] = [
       #|            (firstBuild, runtime, host) = (ios.buildSeconds, ios.runtime, ios)
       #|        }
       #|        defer { (host as? IOSHost)?.close() }
-      #|        let cold = try coldStarts(copy)
+      #|        let cold = try coldStarts(copy, frame: frames.appendingPathComponent("cold.png").path)
       #|        let scenarios = host.catalog.scenarios
       #|        func first(_ screen: String) -> String? { scenarios.first { $0.screen == screen }?.id }
       #|        guard let list = first("list"), let other = scenarios.first(where: { $0.screen == "list" && $0.id != list })?.id,
@@ -2094,7 +2118,7 @@ let runtime_files : Array[(String, String)] = [
       #|        }
       #|        let switchScreen = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? detail : list) }
       #|        let switchState = repeatCommand(host) { HostCommand(.scenario, session: "a", scenario: $0 % 2 == 0 ? other : list) }
-      #|        let frame = root.appendingPathComponent("frame.png").path
+      #|        let frame = frames.appendingPathComponent("frame.png").path
       #|        let png = repeatCommand(host) { _ in HostCommand(.capture, session: "a", path: frame) }
       #|        let edits = try editLoop(host, copy: copy, frame: frame)
       #|        let viewEdits = edits.filter { $0.edit.hasPrefix("view") }
@@ -2148,13 +2172,12 @@ let runtime_files : Array[(String, String)] = [
       #|    }
       #|
       #|    /// New host processes, each timed from its start to its first PNG.
-      #|    func coldStarts(_ copy: URL) throws -> Stats {
+      #|    func coldStarts(_ copy: URL, frame: String) throws -> Stats {
       #|        guard let executable = Bundle.main.executableURL, executable.lastPathComponent == "tide-host" else {
       #|            return Stats([], failures: 0)
       #|        }
       #|        var times: [Double] = []
       #|        var failures = 0
-      #|        let frame = FileManager.default.temporaryDirectory.appendingPathComponent("tide-cold-\(getpid()).png").path
       #|        for _ in 0..<Swift.min(samples, 5) {
       #|            let start = Monotonic.now()
       #|            let process = Process()
@@ -5010,4 +5033,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "1df368c10300985d"
+pub let runtime_digest : String = "26815f3dad3f49d4"
