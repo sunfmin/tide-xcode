@@ -70,6 +70,7 @@ pub(all) enum Command {
   TakeScreenshot
   TakeElementScreenshot
   Extension(@protocol.Extension)
+  Pin
   Unsupported(String)
 }
 

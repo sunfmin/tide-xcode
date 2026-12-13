@@ -27,6 +27,11 @@ pub(all) enum Command {
   TakeScreenshot
   TakeElementScreenshot
   Extension(@protocol.Extension)
+  /// tide-xcode's own extension: one frame pinned, its PNG and the state it
+  /// was drawn at (session, scenario, variant, generation, revision, frame)
+  /// answered together, so no other frame comes between them. Pinning keeps
+  /// it in the answer only: it becomes durable when the client captures it.
+  Pin
   /// A Classic command outside the profile, by its name in the W3C text.
   Unsupported(String)
 }
@@ -168,6 +173,7 @@ let endpoints : Array[(String, String, Command)] = [
     TakeElementScreenshot,
   ),
   ("POST", "/session/{sessionId}/print", Unsupported("Print Page")),
+  ("GET", "/session/{sessionId}/tide-xcode/pin", Pin),
 ]
 
 ///|

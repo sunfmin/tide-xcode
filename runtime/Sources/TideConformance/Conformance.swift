@@ -135,6 +135,9 @@ struct ConformanceScreen: View {
                         .padding(.horizontal, 16)
                         .frame(width: row.rect.width, height: row.rect.height, alignment: .leading)
                         .contentShape(Rectangle())
+                        // A selected row looks selected, so a frame shows
+                        // which state it was drawn from.
+                        .background(state.selected.contains(id) ? Color.accentColor.opacity(0.25) : Color.clear)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(state.selected.contains(id) ? .isSelected : [])

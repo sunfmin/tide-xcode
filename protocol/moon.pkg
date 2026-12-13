@@ -2,7 +2,8 @@
 // github.com/sunfmin/moonlight-protocol at the commit acceptance/package.json
 // pins (its README: "Pin a commit, never a branch"). factorium's worktrees
 // check out no git submodule, so the binding is carried here and a test
-// holds it to the profile that pin installs (protocol_wbtest.mbt).
+// holds it to the profile that pin installs (acceptance/acceptance.mjs,
+// "holds the vendored MoonBit binding to the pinned profile").
 import {
   "moonbitlang/core/json",
 }

@@ -70,6 +70,7 @@ pub async fn webdriver(
     timings: [],
   }
   let mut served = 0
+  let mut refused = None
   @async.with_task_group(group => {
     let host = Host::start(
       group,
@@ -77,12 +78,38 @@ pub async fn webdriver(
       options.package_dir,
       options.product,
       line => provider.unasked(line),
-    )
+    ) catch {
+      e => {
+        refused = Some(
+          @core.Answer::refuse(
+            NoHost,
+            "\{options.tide_host} serve did not start: \{host_failure(e)}",
+            "build it with `swift build --package-path runtime` and pass its path as `--tide-host`; check `--package` and `--product`",
+          ),
+        )
+        return
+      }
+    }
     provider.host = Some(host)
+    provider.digest = host.revision
+    // Loopback alone: the endpoint is reached from another machine only
+    // through a forward the owner sets up (Rex), never by listening wider.
     let server = @http.Server(
       @socket.Addr::parse("127.0.0.1:\{options.port}"),
       reuse_addr=true,
-    )
+    ) catch {
+      e => {
+        refused = Some(
+          @core.Answer::refuse(
+            ListenFailed,
+            "could not listen on 127.0.0.1:\{options.port}: \{e}",
+            "pass another `--port`, or 0 for a free one",
+          ),
+        )
+        host.stop()
+        return
+      }
+    }
     provider.url = "http://\{server.local_addr()}"
     announce({
       "serving": Json::string(provider.url),
@@ -118,7 +145,18 @@ pub async fn webdriver(
     server.close()
     host.stop()
   })
-  Stopped(url=provider.url, requests=served)
+  match refused {
+    Some(answer) => answer
+    None => Stopped(url=provider.url, requests=served)
+  }
+}
+
+///|
+fn host_failure(e : Error) -> String {
+  match e {
+    HostFailed(why) => why
+    e => "\{e}"
+  }
 }
 
 ///|
@@ -327,6 +365,10 @@ async fn Provider::answer(
     }
     ReleaseActions => Json::null()
     TakeScreenshot => shot(ask({ "command": "shot" }))
+    Pin => {
+      let png = shot(ask({ "command": "shot" }))
+      { "state": @json.to_json(self.state(scene)), "png": png }
+    }
     TakeElementScreenshot => {
       let index = element()
       let control = scene.controls[index]
@@ -802,10 +844,9 @@ async fn Provider::reloaded(
     if r.get("error") is Some(_) {
       return
     }
+    // A build of other sources is the prototype's next revision.
     if r.get("revision") is Some(String(digest)) && digest != self.digest {
-      if self.digest != "" {
-        self.revision = self.revision + 1
-      }
+      self.revision = self.revision + 1
       self.digest = digest
     }
   }

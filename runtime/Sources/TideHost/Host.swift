@@ -103,6 +103,9 @@ public struct HostReply: Codable, Equatable {
     /// Every prototype the host shows: the one it loaded, then those linked
     /// in (the Moonlight conformance scene).
     public var catalogs: [Catalog]?
+    /// `catalog`'s answer: the digest of the sources the loaded library was
+    /// built from, as a reload reports it.
+    public var revision: String?
     /// The session's controls after the command.
     public var controls: [Control]?
     /// The semantic IDs whose label, value or traits the input changed, or
@@ -203,6 +206,7 @@ public final class SceneHost {
         case .catalog:
             var reply = HostReply(catalog: module.catalog)
             reply.catalogs = catalogs
+            reply.revision = revision
             return reply
         case .reload:
             return HostReply(reload: reload())

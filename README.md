@@ -1,6 +1,6 @@
 # tide-xcode
 
-A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. This initial TIDE scaffold exposes help and diagnostics. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
+A command-line tool for agents building SwiftUI apps from the first interactive screen through release and maintenance. It serves a prototype's sessions to WebDriver clients and answers diagnostics and help. [Design decisions](docs/adr/0001-lifecycle.md) describe the product under development.
 
 ## Use
 
@@ -17,7 +17,12 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Approval and integration](docs/adr/0005-approval.md)
 - [End-to-end acceptance](docs/adr/0006-reference-app.md)
 - [The native host](docs/adr/0007-native-host.md)
+- [The WebDriver endpoint](docs/adr/0008-webdriver-endpoint.md)
 
 ## Native host
 
 The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `captures` writes every scenario in every variant with a manifest. `serve` takes session commands on stdin.
+
+## WebDriver endpoint
+
+`tide-xcode webdriver --tide-host <path> --package <dir> --product <name>` serves the prototype's sessions over the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) on 127.0.0.1, with no desktop driver and no Appium. WebdriverIO connects to the URL it prints. Its [acceptance suite](acceptance/acceptance.mjs) runs the shared conformance suite and the Tasks views through the pinned client: `npm ci --prefix acceptance --ignore-scripts`, then `node acceptance/acceptance.mjs --help`. `moon test` runs it.

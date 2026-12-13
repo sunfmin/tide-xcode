@@ -33,8 +33,7 @@ kept_until = "2027-01-12"
 name = "pin-before-persist"
 says = "A transient frame becomes durable only on deliberate capture."
 source = "docs/adr/0004-remote.md:11"
-kept = "The initial tool has no live frames. Exercise capture against the provider when it lands."
-kept_until = "2027-01-12"
+check = ["test webdriver writes no live image anywhere, webdriver pins a frame with the state it was drawn at while another client makes frames, HostTests/testAShotIsAnsweredInMemoryWithItsSessionAndWrittenNowhere"]
 
 [[promise]]
 name = "protect-affected-path"
@@ -67,3 +66,71 @@ name = "no-listener-no-simulator"
 says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
 source = "docs/adr/0007-native-host.md:15"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
+
+[[promise]]
+name = "endpoint-on-loopback"
+says = "It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the only way in from another machine."
+source = "docs/adr/0008-webdriver-endpoint.md:11"
+check = ["test webdriver listens on loopback alone, and its host neither listens nor takes global input"]
+
+[[promise]]
+name = "session-id-is-the-capability"
+says = "A session's id is 128 random bits, and holding it is the only way to drive that session, read its frames or open its socket."
+source = "docs/adr/0008-webdriver-endpoint.md:11"
+check = ["test webdriver keeps the owner session and an agent session apart"]
+
+[[promise]]
+name = "session-lifetime"
+says = "A session unused for its lifetime ends, as Delete Session ends it."
+source = "docs/adr/0008-webdriver-endpoint.md:11"
+check = ["test webdriver ends a session left unused for its lifetime, webdriver reconnects a socket, and tears a session and then the endpoint down"]
+
+[[promise]]
+name = "owner-apart-from-agents"
+says = "The owner's session and an agent's are two sessions, and one's input, focus and events never reach the other."
+source = "docs/adr/0008-webdriver-endpoint.md:11"
+check = ["test webdriver keeps the owner session and an agent session apart, webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
+
+[[promise]]
+name = "input-through-own-views"
+says = "Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor."
+source = "docs/adr/0008-webdriver-endpoint.md:15"
+check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged"]
+
+[[promise]]
+name = "no-global-input-event"
+says = "No global event is posted."
+source = "docs/adr/0008-webdriver-endpoint.md:15"
+check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, webdriver listens on loopback alone, and its host neither listens nor takes global input"]
+
+[[promise]]
+name = "identity-survives-reorder-and-translation"
+says = "An element handle names its control by semantic ID and by which of that ID's controls it is, never by position, so a handle survives a reorder within its generation and an action record survives a translation."
+source = "docs/adr/0008-webdriver-endpoint.md:15"
+check = ["test webdriver keeps an action on its semantic identity through a row reorder and a translation, HostTests/testARowIsPressedByItsIdentityWhereverItIsAndScrolledToFirst"]
+why = "A reorder here is of rows on screen, not of events: each session's commands run alone under its lock, and a handle is resolved against the controls read under that lock by semantic ID and occurrence, so no interleaving makes it name another control."
+why_forever = true
+
+[[promise]]
+name = "secure-text-stays"
+says = "Secure text never leaves the provider: an action typed into a secure field is recorded redacted."
+source = "docs/adr/0008-webdriver-endpoint.md:15"
+check = ["test webdriver leaks no secret typed into a secure field or held in its environment"]
+
+[[promise]]
+name = "frame-durable-on-capture"
+says = "A frame becomes durable only when a client captures it."
+source = "docs/adr/0008-webdriver-endpoint.md:19"
+check = ["test webdriver writes no live image anywhere, HostTests/testAShotIsAnsweredInMemoryWithItsSessionAndWrittenNowhere"]
+
+[[promise]]
+name = "pinned-frame-is-consistent"
+says = "A pin answers one frame's PNG with the state it was drawn at, under the session's lock, so no other frame comes between them."
+source = "docs/adr/0008-webdriver-endpoint.md:19"
+check = ["test webdriver pins a frame with the state it was drawn at while another client makes frames"]
+
+[[promise]]
+name = "binding-held-to-the-pin"
+says = "A test holds that copy to the profile the pin installs."
+source = "docs/adr/0008-webdriver-endpoint.md:23"
+check = ["test the vendored Moonlight binding says what the pinned profile says, webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]

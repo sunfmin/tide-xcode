@@ -1,4 +1,10 @@
 ///|
+/// Why the host could not start or stopped answering: what it printed.
+priv suberror HostFailed {
+  HostFailed(String)
+}
+
+///|
 /// The native host, `tide-host serve`: one child process whose stdin takes
 /// one command per line and whose stdout answers each with its `id`, beside
 /// the lines it writes unasked (a reload on a saved source). It is the one
@@ -13,6 +19,8 @@ priv struct Host {
   lock : @async.Mutex
   /// What the host said it shows when it started: every prototype's catalog.
   catalogs : Array[Json]
+  /// The digest of the sources the loaded prototype was built from, then.
+  mut revision : String
 }
 
 ///|
@@ -45,13 +53,14 @@ async fn Host::start(
     accepted_exit_code=_ => true,
   )
   guard process.stdout.text.read_line() is Some(first) else {
-    fail("\{tide_host} serve ended before it answered its catalog")
+    raise HostFailed("\{tide_host} serve ended before it answered its catalog")
   }
   let started = @json.parse(first) catch {
-    _ => fail("\{tide_host} serve answered what is not JSON: \{first}")
+    _ =>
+      raise HostFailed("\{tide_host} serve answered what is not JSON: \{first}")
   }
   guard started is Object(o) && o.get("catalog") is Some(_) else {
-    fail("\{tide_host} serve could not start: \{first}")
+    raise HostFailed("\{tide_host} serve could not start: \{first}")
   }
   let host = {
     process,
@@ -59,13 +68,25 @@ async fn Host::start(
     next: 1,
     lock: @async.Mutex(),
     catalogs: [],
+    revision: "",
   }
-  group.spawn_bg(() => host.read(unasked))
+  // What the host says unasked is handled apart from the reader: handling a
+  // reload asks the host again, and only the reader can bring its reply.
+  let said : @aqueue.Queue[Json] = @aqueue.Queue(kind=Unbounded)
+  group.spawn_bg(no_wait=true, () => {
+    for ;; {
+      unasked(said.get())
+    }
+  })
+  group.spawn_bg(() => host.read(line => said.put(line)))
   let listed = host.ask({ "command": "catalog" })
   if listed is Object(o) && o.get("catalogs") is Some(Array(all)) {
     for catalog in all {
       host.catalogs.push(catalog)
     }
+  }
+  if listed is Object(o) && o.get("revision") is Some(String(digest)) {
+    host.revision = digest
   }
   host
 }
@@ -98,7 +119,7 @@ async fn Host::ask(self : Host, command : Map[String, Json]) -> Json {
   defer self.waiting.remove(id)
   command["id"] = Json::number(id.to_double())
   self.process.stdin.text.write(Json::object(command).stringify() + "\n") catch {
-    _ => fail("the host stopped taking commands")
+    _ => raise HostFailed("the host stopped taking commands")
   }
   queue.get()
 }
