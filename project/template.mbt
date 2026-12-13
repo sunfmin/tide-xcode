@@ -3285,6 +3285,17 @@ let template_files : Array[(String, String)] = [
       #|        return found
       #|    }
       #|
+      #|    /// Finishes each transaction that arrives outside a purchase (a renewal,
+      #|    /// Ask to Buy approved, a purchase on another device): start it at
+      #|    /// launch and keep it for the app's life.
+      #|    public static func listenForUpdates() -> Task<Void, Never> {
+      #|        Task.detached {
+      #|            for await update in Transaction.updates {
+      #|                if case .verified(let transaction) = update { await transaction.finish() }
+      #|            }
+      #|        }
+      #|    }
+      #|
       #|    static func entitlement(of transaction: Transaction) -> Entitlement {
       #|        .of(productID: transaction.productID, expires: transaction.expirationDate, revoked: transaction.revocationDate, now: Date())
       #|    }
@@ -4501,11 +4512,15 @@ let template_files : Array[(String, String)] = [
     "StoreKit/Host/StoreKitHost.swift",
     (
       #|import SwiftUI
+      #|import TideStarterApp
       #|
       #|/// The macOS app the StoreKit tests run in: StoreKit answers a test session
       #|/// only inside an app (`tide-xcode help modules`). It shows nothing of its own.
       #|@main
       #|struct StoreKitHost: App {
+      #|    /// Every app that sells listens for transactions from its launch.
+      #|    private let updates = LivePurchaseClient.listenForUpdates()
+      #|
       #|    var body: some Scene {
       #|        WindowGroup { Text(verbatim: "StoreKit test host") }
       #|    }
@@ -4608,7 +4623,7 @@ let template_files : Array[(String, String)] = [
       #|        session.disableDialogs = true
       #|        session.clearTransactions()
       #|        session.askToBuyEnabled = false
-      #|        session.failTransactionsEnabled = false
+      #|        try await session.setSimulatedError(nil, forAPI: .purchase)
       #|    }
       #|
       #|    func testTheProductsAreTheConfigurationsAndTheFixtures() async throws {
@@ -4641,8 +4656,7 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    func testAFailedTransactionIsDiagnosedAndEntitlesNothing() async throws {
-      #|        session.failTransactionsEnabled = true
-      #|        session.failureError = .unknown
+      #|        try await session.setSimulatedError(.purchase(.purchaseNotAllowed), forAPI: .purchase)
       #|        guard case .failed = await client.purchase("pro.lifetime", for: account) else {
       #|            return XCTFail("a failed transaction was not answered as failed")
       #|        }
@@ -4654,8 +4668,14 @@ let template_files : Array[(String, String)] = [
       #|        _ = await client.purchase("pro.lifetime", for: account)
       #|        let transaction = try XCTUnwrap(session.allTransactions().first)
       #|        try session.refundTransaction(identifier: UInt(transaction.identifier))
-      #|        let entitlement = await client.entitlement()
-      #|        XCTAssertFalse(entitlement.unlocks)
+      #|        // The refund reaches the entitlements asynchronously: judge the
+      #|        // settled state, waiting at most 3 s for it.
+      #|        var entitlement = await client.entitlement()
+      #|        for _ in 0..<30 where entitlement.unlocks {
+      #|            try await Task.sleep(for: .milliseconds(100))
+      #|            entitlement = await client.entitlement()
+      #|        }
+      #|        XCTAssertFalse(entitlement.unlocks, "\(entitlement)")
       #|    }
       #|}
       #|

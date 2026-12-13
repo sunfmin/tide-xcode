@@ -61,7 +61,7 @@ fn checks(dir : String, m : @project.Manifest) -> Array[String] {
   }
   if m.modules.contains(Purchase) {
     found.push(
-      "xcodebuild test -project \{dir}/\{m.name}.xcodeproj -scheme \{@project.storekit_scheme(m)} -destination platform=macOS",
+      "xcodebuild test -project \{dir}/\{m.name}.xcodeproj -scheme \{@project.storekit_scheme(m)} -destination platform=macOS -test-timeouts-enabled YES -maximum-test-execution-time-allowance 60",
     )
   }
   found

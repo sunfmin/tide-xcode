@@ -17,7 +17,7 @@ final class PurchaseStoreKitTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
         session.askToBuyEnabled = false
-        session.failTransactionsEnabled = false
+        try await session.setSimulatedError(nil, forAPI: .purchase)
     }
 
     func testTheProductsAreTheConfigurationsAndTheFixtures() async throws {
@@ -50,8 +50,7 @@ final class PurchaseStoreKitTests: XCTestCase {
     }
 
     func testAFailedTransactionIsDiagnosedAndEntitlesNothing() async throws {
-        session.failTransactionsEnabled = true
-        session.failureError = .unknown
+        try await session.setSimulatedError(.purchase(.purchaseNotAllowed), forAPI: .purchase)
         guard case .failed = await client.purchase("pro.lifetime", for: account) else {
             return XCTFail("a failed transaction was not answered as failed")
         }
@@ -63,7 +62,13 @@ final class PurchaseStoreKitTests: XCTestCase {
         _ = await client.purchase("pro.lifetime", for: account)
         let transaction = try XCTUnwrap(session.allTransactions().first)
         try session.refundTransaction(identifier: UInt(transaction.identifier))
-        let entitlement = await client.entitlement()
-        XCTAssertFalse(entitlement.unlocks)
+        // The refund reaches the entitlements asynchronously: judge the
+        // settled state, waiting at most 3 s for it.
+        var entitlement = await client.entitlement()
+        for _ in 0..<30 where entitlement.unlocks {
+            try await Task.sleep(for: .milliseconds(100))
+            entitlement = await client.entitlement()
+        }
+        XCTAssertFalse(entitlement.unlocks, "\(entitlement)")
     }
 }

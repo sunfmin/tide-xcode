@@ -140,6 +140,17 @@ public struct LivePurchaseClient: PurchaseClient {
         return found
     }
 
+    /// Finishes each transaction that arrives outside a purchase (a renewal,
+    /// Ask to Buy approved, a purchase on another device): start it at
+    /// launch and keep it for the app's life.
+    public static func listenForUpdates() -> Task<Void, Never> {
+        Task.detached {
+            for await update in Transaction.updates {
+                if case .verified(let transaction) = update { await transaction.finish() }
+            }
+        }
+    }
+
     static func entitlement(of transaction: Transaction) -> Entitlement {
         .of(productID: transaction.productID, expires: transaction.expirationDate, revoked: transaction.revocationDate, now: Date())
     }

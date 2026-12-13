@@ -155,7 +155,7 @@ let modules_topic : @help.Topic = @help.Topic::new(
     #|
     #|## Purchases on this Mac
     #|
-    #|StoreKit answers a test session only inside an app, not under `swift test`. The purchase module adds to `project.yml` a macOS app, `<Name>StoreKitHost`, and the tests it hosts, `<Name>StoreKitTests`, which run the live client against `StoreKit/Products.storekit` with `SKTestSession`: products, a purchase, a subscription, Ask to Buy, a failed transaction and a refund. `checks` gains `xcodebuild test -scheme <Name>StoreKitTests -destination platform=macOS`: it runs on this Mac, signed to run locally, makes no real purchase and needs no App Store account. A unit test holds the fixtures' products and prices to the same file.
+    #|StoreKit answers a test session only inside an app, not under `swift test`. The purchase module adds to `project.yml` a macOS app, `<Name>StoreKitHost`, and the tests it hosts, `<Name>StoreKitTests`, which run the live client against `StoreKit/Products.storekit` with `SKTestSession`: products, a purchase, a subscription, Ask to Buy, a purchase StoreKit refuses (`setSimulatedError`) and a refund. An app that sells starts `LivePurchaseClient.listenForUpdates()` at launch, as the host does. `checks` gains `xcodebuild test -scheme <Name>StoreKitTests -destination platform=macOS`, each test held to 60 s so a hang fails rather than waits: it runs on this Mac, signed to run locally, makes no real purchase and needs no App Store account. A unit test holds the fixtures' products and prices to the same file.
     #|
     #|## Apple's documentation
     #|
