@@ -128,6 +128,15 @@
       "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
       "hash": "128c6a6c835198a5",
       "reason": "the iOS host's handle, reload and relaunch run only with the signed iOS host app running (IOSHostTests assert them, skipped without the development signing credentials); no fast test reaches a running app"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Signing.swift",
+      "start": 47,
+      "end": 161,
+      "function": "$s8TideHost18DevelopmentSigningC_6device8profiles7scratchACSDyS2SG_SSyKXKSay10Foundation3URLVGAJtKcfcSbSSXEfU_SSyKXEfu_",
+      "hash": "dd8d58100461515b",
+      "reason": "imports the development p12 into a keychain and finds its identity with security(1): runs only with the real signing credentials (IOSHostSetupTests, which assert the refusal without them)"
     }
   ],
   "measured": {
