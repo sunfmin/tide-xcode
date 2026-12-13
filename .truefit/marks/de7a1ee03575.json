@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "So every control a starter screen draws carries its own ID, and no container's ID covers the controls inside it.",
+  "source": "docs/adr/0015-recordable-starter.md:11"
+}

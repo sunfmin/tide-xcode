@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A WebdriverIO case drives the template through `tide-xcode webdriver` and holds both rules in every scenario.",
+  "source": "docs/adr/0015-recordable-starter.md:11"
+}
