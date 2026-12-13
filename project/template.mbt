@@ -4581,8 +4581,9 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    #if os(macOS)
-      #|    /// A plain pane, no cards: the title as the pane's heading, edited in
-      #|    /// place, at a readable width, then what is done to it.
+      #|    /// A plain pane, no cards: the title as the pane's heading, on a field's
+      #|    /// faint fill at the pane's readable width, so it reads as what Save
+      #|    /// saves; then what is done to it.
       #|    private var content: some View {
       #|        ScrollView {
       #|            VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
@@ -4590,6 +4591,11 @@ let template_files : Array[(String, String)] = [
       #|                    titleField
       #|                        .textFieldStyle(.plain)
       #|                        .font(.title2.weight(.semibold))
+      #|                        .padding(.horizontal, DesignTokens.Spacing.s)
+      #|                        .padding(.vertical, DesignTokens.Spacing.xs)
+      #|                        .background(.quinary, in: RoundedRectangle(cornerRadius: 6))
+      #|                        // The text, not its fill, on the pane's leading edge.
+      #|                        .padding(.horizontal, -DesignTokens.Spacing.s)
       #|                    if missing == StarterID.titleField { lacking.foregroundStyle(.secondary) }
       #|                }
       #|                toggle.controlSize(.large)
@@ -6019,7 +6025,7 @@ let template_files : Array[(String, String)] = [
       #|## Layout
       #|
       #|- iOS and iPadOS: one navigation stack. The list is one inset grouped list on one grouped background, with no band of another color above it (AD-161, AD-162). Its last row adds an item: a leading accent plus, then the field. A large title on the list alone; the opened item's screen has an inline bar and says the title once, in its own editable field, with Save in the bar (AD-143, AD-158).
-      #|- macOS: a `NavigationSplitView`. The sidebar holds the items, which are the navigation. The detail pane is plain, with no cards and no grouped form: the opened item's title is its heading, edited in place, at a readable width of at most 560 pt. The toolbar holds the global actions: the new item's field, 240 pt wide and never the window's width, with Add, and Save, the one prominent action (AD-166, AD-168, AD-170, AD-173). Each toolbar command is in the menu bar with its shortcut: Add Item ⌘N, Save ⌘S, and Mark as Done or Not Done ⇧⌘D (AD-174).
+      #|- macOS: a `NavigationSplitView`. The sidebar holds the items, which are the navigation. The detail pane is plain, with no cards and no grouped form: the opened item's title is its heading, edited in place on a field's faint fill, at a readable width of at most 560 pt. The toolbar holds the global actions: the new item's field, 240 pt wide and never the window's width, with Add, and Save, the one prominent action (AD-166, AD-168, AD-170, AD-173). Each toolbar command is in the menu bar with its shortcut: Add Item ⌘N, Save ⌘S, and Mark as Done or Not Done ⇧⌘D (AD-174).
       #|- States: loading says what it loads, and a failure says what happened and offers Try Again. Denied asks for access, and an empty list invites the first item (AD-187, AD-193, AD-194). On the Mac each of these fills the content pane, not the sidebar. A long title wraps; many items scroll (AD-190).
       #|- Primary actions stay enabled at rest. A blank Add or Save says beside its field what it lacks (AD-196).
       #|
@@ -6039,6 +6045,7 @@ let template_files : Array[(String, String)] = [
       #|- The detail's title, shown three times, is now said once.
       #|- Add and Save, greyed out until typed into, are enabled at rest and say what they lack.
       #|- The Mac's stretched iOS column became a split view with a toolbar and menu commands; its detail became a plain pane, not a grouped form.
+      #|- The Mac detail's title, a plain heading that did not read as editable, sits on a field's faint fill, so Save has something visible to save.
       #|- Developer-speak samples ("Review it on the host") became a person's to-dos.
       #|
     ),
