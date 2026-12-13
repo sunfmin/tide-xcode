@@ -373,7 +373,7 @@ final class IOSHostTests: XCTestCase {
     }
 
     /// An input answers once iOS's window shows its effect: the two
-    /// inspections after it read the tree it answered (tide-xcode#64).
+    /// inspections after it read the tree it answered.
     func testAnInputAnswersTheSettledTreeThatTheInspectionsAfterItRead() {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "ipad-light"))
         for command in [

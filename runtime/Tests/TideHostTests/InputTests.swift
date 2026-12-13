@@ -79,7 +79,7 @@ extension HostTests {
     }
 
     /// An input answers once the window shows its effect: the two
-    /// inspections after it read the tree it answered (tide-xcode#64).
+    /// inspections after it read the tree it answered.
     func testAnInputAnswersTheSettledTreeThatTheInspectionsAfterItRead() {
         ok(HostCommand(.open, session: "c", scenario: "moonlight.conformance"))
         for command in [
