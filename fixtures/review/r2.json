@@ -1,0 +1,471 @@
+{
+ "kind": "tide-xcode.evidence",
+ "version": 1,
+ "revision": "r2",
+ "captures": [
+  {
+   "screen": "SignIn",
+   "state": "empty",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "digest": "sha256:signin-r2-light-en-large",
+   "image": "captures/SignIn-empty-light-en-large.png",
+   "elements": [
+    {
+     "id": "title",
+     "role": "text",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      41
+     ]
+    },
+    {
+     "id": "logo",
+     "role": "image",
+     "hidden": true,
+     "frame": [
+      155,
+      24,
+      80,
+      60
+     ]
+    },
+    {
+     "id": "forgot",
+     "role": "link",
+     "text": "Forgot password?",
+     "label": "Forgot password?",
+     "points": 15,
+     "foreground": "#5C5C61",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      620,
+      358,
+      44
+     ],
+     "truncated": false
+    },
+    {
+     "id": "submit",
+     "role": "button",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 17,
+     "weight": "semibold",
+     "foreground": "#FFFFFF",
+     "background": "#0A5FCC",
+     "frame": [
+      16,
+      700,
+      358,
+      50
+     ]
+    },
+    {
+     "id": "help",
+     "role": "button",
+     "label": "Help",
+     "frame": [
+      338,
+      52,
+      30,
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "SignIn",
+   "state": "empty",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "dark",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "digest": "sha256:signin-r2-dark-en-large",
+   "image": "captures/SignIn-empty-dark-en-large.png",
+   "elements": [
+    {
+     "id": "title",
+     "role": "text",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#F2F2F7",
+     "background": "#000000",
+     "frame": [
+      16,
+      96,
+      358,
+      41
+     ]
+    },
+    {
+     "id": "logo",
+     "role": "image",
+     "hidden": true,
+     "frame": [
+      155,
+      24,
+      80,
+      60
+     ]
+    },
+    {
+     "id": "forgot",
+     "role": "link",
+     "text": "Forgot password?",
+     "label": "Forgot password?",
+     "points": 15,
+     "foreground": "#AEAEB2",
+     "background": "#000000",
+     "frame": [
+      16,
+      620,
+      358,
+      44
+     ],
+     "truncated": false
+    },
+    {
+     "id": "submit",
+     "role": "button",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 17,
+     "weight": "semibold",
+     "foreground": "#FFFFFF",
+     "background": "#0A5FCC",
+     "frame": [
+      16,
+      700,
+      358,
+      50
+     ]
+    },
+    {
+     "id": "help",
+     "role": "button",
+     "label": "Help",
+     "frame": [
+      338,
+      52,
+      30,
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "SignIn",
+   "state": "empty",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "zh-Hans",
+    "text_size": "large"
+   },
+   "digest": "sha256:signin-r2-light-zh-Hans-large",
+   "image": "captures/SignIn-empty-light-zh-Hans-large.png",
+   "elements": [
+    {
+     "id": "title",
+     "role": "text",
+     "text": "登录",
+     "label": "登录",
+     "points": 34,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      41
+     ]
+    },
+    {
+     "id": "logo",
+     "role": "image",
+     "hidden": true,
+     "frame": [
+      155,
+      24,
+      80,
+      60
+     ]
+    },
+    {
+     "id": "forgot",
+     "role": "link",
+     "text": "忘记密码？",
+     "label": "忘记密码？",
+     "points": 15,
+     "foreground": "#5C5C61",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      620,
+      358,
+      44
+     ],
+     "truncated": false
+    },
+    {
+     "id": "submit",
+     "role": "button",
+     "text": "登录",
+     "label": "登录",
+     "points": 17,
+     "weight": "semibold",
+     "foreground": "#FFFFFF",
+     "background": "#0A5FCC",
+     "frame": [
+      16,
+      700,
+      358,
+      50
+     ]
+    },
+    {
+     "id": "help",
+     "role": "button",
+     "label": "帮助",
+     "frame": [
+      338,
+      52,
+      30,
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "SignIn",
+   "state": "empty",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "accessibility3"
+   },
+   "digest": "sha256:signin-r2-light-en-accessibility3",
+   "image": "captures/SignIn-empty-light-en-accessibility3.png",
+   "elements": [
+    {
+     "id": "title",
+     "role": "text",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 68,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      82
+     ]
+    },
+    {
+     "id": "logo",
+     "role": "image",
+     "hidden": true,
+     "frame": [
+      155,
+      24,
+      80,
+      60
+     ]
+    },
+    {
+     "id": "forgot",
+     "role": "link",
+     "text": "Forgot password?",
+     "label": "Forgot password?",
+     "points": 30,
+     "foreground": "#5C5C61",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      620,
+      358,
+      72
+     ],
+     "truncated": false
+    },
+    {
+     "id": "submit",
+     "role": "button",
+     "text": "Sign in",
+     "label": "Sign in",
+     "points": 34,
+     "weight": "semibold",
+     "foreground": "#FFFFFF",
+     "background": "#0A5FCC",
+     "frame": [
+      16,
+      700,
+      358,
+      96
+     ]
+    },
+    {
+     "id": "help",
+     "role": "button",
+     "label": "Help",
+     "frame": [
+      338,
+      52,
+      30,
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "Home",
+   "state": "list",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "digest": "sha256:home-light-en-large",
+   "image": "captures/Home-list-light-en-large.png",
+   "elements": [
+    {
+     "id": "heading",
+     "role": "text",
+     "text": "Today",
+     "label": "Today",
+     "points": 28,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      34
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "Home",
+   "state": "list",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "dark",
+    "locale": "en",
+    "text_size": "large"
+   },
+   "digest": "sha256:home-dark-en-large",
+   "image": "captures/Home-list-dark-en-large.png",
+   "elements": [
+    {
+     "id": "heading",
+     "role": "text",
+     "text": "Today",
+     "label": "Today",
+     "points": 28,
+     "weight": "bold",
+     "foreground": "#F2F2F7",
+     "background": "#000000",
+     "frame": [
+      16,
+      96,
+      358,
+      34
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "Home",
+   "state": "list",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "zh-Hans",
+    "text_size": "large"
+   },
+   "digest": "sha256:home-light-zh-Hans-large",
+   "image": "captures/Home-list-light-zh-Hans-large.png",
+   "elements": [
+    {
+     "id": "heading",
+     "role": "text",
+     "text": "今天",
+     "label": "今天",
+     "points": 28,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      34
+     ]
+    }
+   ]
+  },
+  {
+   "screen": "Home",
+   "state": "list",
+   "variant": {
+    "platform": "iOS",
+    "size": "390x844",
+    "appearance": "light",
+    "locale": "en",
+    "text_size": "accessibility3"
+   },
+   "digest": "sha256:home-light-en-accessibility3",
+   "image": "captures/Home-list-light-en-accessibility3.png",
+   "elements": [
+    {
+     "id": "heading",
+     "role": "text",
+     "text": "Today",
+     "label": "Today",
+     "points": 56,
+     "weight": "bold",
+     "foreground": "#1C1C1E",
+     "background": "#FFFFFF",
+     "frame": [
+      16,
+      96,
+      358,
+      68
+     ]
+    }
+   ]
+  }
+ ]
+}

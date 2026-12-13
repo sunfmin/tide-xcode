@@ -131,7 +131,7 @@ pub struct Record {
   verdict : Verdict
   digest : String
 }
-pub fn Record::new(Request, String, Verdict) -> Self
+pub fn Record::new(String, String, String, Verdict) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
 
@@ -204,6 +204,7 @@ pub struct Verdict {
   findings : FixedArray[Judged]
 }
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
+pub fn Verdict::request(Self) -> String
 pub impl @json.ToJson for Verdict
 
 // Type aliases

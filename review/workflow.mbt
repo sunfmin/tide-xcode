@@ -58,7 +58,10 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
   let changed = []
   let removed = []
   match base {
-    None => for c in current.captures { added.push(c.id()) }
+    None =>
+      for c in current.captures {
+        added.push(c.id())
+      }
     Some(base) => {
       for c in current.captures {
         match base.captures.iter().find_first(b => b.id() == c.id()) {
@@ -162,10 +165,16 @@ pub fn request(
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
-  let captures = current.captures.iter().filter(c => ids.contains(c.id())).collect()
-  let platforms = @design.Platform::all().filter(p => captures.iter().any(c => c.variant.platform == p))
-  let guidance = catalog.filter(e => e.how() != Automated &&
-    platforms.iter().any(p => e.applies(p)))
+  let captures = current.captures
+    .iter()
+    .filter(c => ids.contains(c.id()))
+    .collect()
+  let platforms = @design.Platform::all().filter(p => {
+    captures.iter().any(c => c.variant.platform == p)
+  })
+  let guidance = catalog.filter(e => {
+    e.how() != Automated && platforms.iter().any(p => e.applies(p))
+  })
   let r = {
     revision: current.revision,
     digest: "",
@@ -176,7 +185,7 @@ pub fn request(
     ),
     guidance: FixedArray::from_array(guidance),
   }
-  { ..r, digest: digest(Json::object(r.body()).stringify()) }
+  { ..r, digest: digest(Json::object(r.body()).stringify()), }
 }
 
 ///|
@@ -315,20 +324,16 @@ pub impl ToJson for Record with fn to_json(self) {
 }
 
 ///|
-/// The record of `verdict`, answered by `reviewer` to `request`.
+/// The record of `verdict`, answered by `reviewer` to the request of digest
+/// `request`, of `revision`.
 pub fn Record::new(
-  request : Request,
+  request : String,
+  revision : String,
   reviewer : String,
   verdict : Verdict,
 ) -> Record {
-  let r = {
-    request: request.digest,
-    revision: request.revision,
-    reviewer,
-    verdict,
-    digest: "",
-  }
-  { ..r, digest: digest(Json::object(r.body()).stringify()) }
+  let r = { request, revision, reviewer, verdict, digest: "", }
+  { ..r, digest: digest(Json::object(r.body()).stringify()), }
 }
 
 ///|
@@ -393,7 +398,11 @@ pub fn explanations(json : Json) -> Array[Explanation] raise @input.InputError {
     let e = @input.Obj::new(e, "the explanations[\{i}]", [
       "finding", "reason", "by",
     ])
-    { finding: e.string("finding"), reason: e.string("reason"), by: e.string("by") }
+    {
+      finding: e.string("finding"),
+      reason: e.string("reason"),
+      by: e.string("by"),
+    }
   })
 }
 
@@ -556,42 +565,51 @@ fn judge(
   }
   guard record is Some(record) else {
     return (
-      Missing, "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
+      Missing,
+      "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
     )
   }
   if digest(Json::object(record.body()).stringify()) != record.digest ||
     record.verdict.request != record.request {
     return (
-      Altered, "the record is not as `review run` wrote it: run `review run` again",
+      Altered,
+      "the record is not as `review run` wrote it: run `review run` again",
     )
   }
   if record.request != request.digest {
     return (
-      Stale, "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: run `review request` and `review run` again",
+      Stale,
+      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: run `review request` and `review run` again",
     )
   }
-  let unexamined = ids.filter(id => !record.verdict.examined.iter().any(e => e == id))
+  let unexamined = ids.filter(id => {
+    !record.verdict.examined.iter().any(e => e == id)
+  })
   if !unexamined.is_empty() {
     return (
-      Incomplete, "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
+      Incomplete,
+      "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
     )
   }
   for f in record.verdict.findings {
     if f.guidance.length() == 0 {
       return (
-        Invalid, "a finding on `\{f.capture}` cites no guidance: run `review run` again",
+        Invalid,
+        "a finding on `\{f.capture}` cites no guidance: run `review run` again",
       )
     }
     for g in f.guidance {
       if @design.find(catalog, g) is None {
         return (
-          Invalid, "a finding cites `\{g}`, no entry of the catalog: run `review run` again",
+          Invalid,
+          "a finding cites `\{g}`, no entry of the catalog: run `review run` again",
         )
       }
     }
     if !ids.contains(f.capture) {
       return (
-        Invalid, "a finding names `\{f.capture}`, no capture of scope: run `review run` again",
+        Invalid,
+        "a finding names `\{f.capture}`, no capture of scope: run `review run` again",
       )
     }
   }
@@ -612,15 +630,19 @@ pub fn check(
 ) -> Outcome {
   let (reviewer, why) = judge(request, record, catalog)
   let used = []
-  let explain = (key : String) => match
-    explanations.iter().find_first(e => e.finding == key) {
-    Some(e) => {
-      used.push(key)
-      Some(e)
+  let explain = (key : String) => {
+    match explanations.iter().find_first(e => e.finding == key) {
+      Some(e) => {
+        used.push(key)
+        Some(e)
+      }
+      None => None
     }
-    None => None
   }
-  let errors = request.findings.iter().filter(f => f.finding.severity() == Error).collect()
+  let errors = request.findings
+    .iter()
+    .filter(f => f.finding.severity() == Error)
+    .collect()
   let warnings : Array[(Found?, Judged?, Explanation?)] = []
   for f in request.findings {
     if f.finding.severity() == Warning {
@@ -653,4 +675,10 @@ pub fn check(
     review: FixedArray::from_array(review),
     unused: FixedArray::from_array(unused),
   }
+}
+
+///|
+/// The digest of the request the verdict answers.
+pub fn Verdict::request(self : Verdict) -> String {
+  self.request
 }

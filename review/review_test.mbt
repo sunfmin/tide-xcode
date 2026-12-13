@@ -115,7 +115,10 @@ fn covered(
 }
 
 ///|
-fn evidence(revision : String, captures : Array[Json]) -> @review.Evidence raise {
+fn evidence(
+  revision : String,
+  captures : Array[Json],
+) -> @review.Evidence raise {
   @review.Evidence::read(
     {
       "kind": "tide-xcode.evidence",
@@ -141,7 +144,10 @@ fn found(captures : Array[Json]) -> Array[(String, String)] raise {
 
 ///|
 test "evidence on every rule finds nothing" {
-  assert_eq(found(covered("SignIn", "empty", [text("title"), button("submit")])), [])
+  assert_eq(
+    found(covered("SignIn", "empty", [text("title"), button("submit")])),
+    [],
+  )
 }
 
 ///|
@@ -149,9 +155,10 @@ test "contrast: faint body text is an error; large, disabled or hidden text is n
   // #8E8E93 on #FFFFFF: luminance 0.2705, (1.05) / (0.3205) = 3.27:1.
   let faint = text("hint")
   faint["foreground"] = "#8E8E93"
-  assert_eq(found([capture("S", "s", [faint])]).filter(f => f.0.has_prefix("contrast")), [
-    ("contrast:S/s#hint", "error"),
-  ])
+  assert_eq(
+    found([capture("S", "s", [faint])]).filter(f => f.0.has_prefix("contrast")),
+    [("contrast:S/s#hint", "error")],
+  )
   let large = faint.copy()
   large["points"] = 20
   let bold = faint.copy()
@@ -173,7 +180,11 @@ test "accessibility: a control with no label is an error, an undescribed image a
   let unnamed = button("close")
   unnamed.remove("label")
   let image : Map[String, Json] = { "id": "hero", "role": "image" }
-  let decorative : Map[String, Json] = { "id": "flourish", "role": "image", "hidden": true }
+  let decorative : Map[String, Json] = {
+    "id": "flourish",
+    "role": "image",
+    "hidden": true,
+  }
   let hidden = button("ghost")
   hidden.remove("label")
   hidden["hidden"] = true
@@ -194,9 +205,19 @@ test "localization: text the locale lacks is an error; verbatim or same-reading 
   name["localized"] = false
   name["verbatim"] = true
   let ok = text("ok", label="OK")
-  let keys = found(covered("S", "s", [ok, name]) + [
-    capture("S", "s", [missing], locale="zh-Hans", digest="d2", appearance="dark"),
-  ])
+  let keys = found(
+    covered("S", "s", [ok, name]) +
+    [
+      capture(
+        "S",
+        "s",
+        [missing],
+        locale="zh-Hans",
+        digest="d2",
+        appearance="dark",
+      ),
+    ],
+  )
   assert_eq(keys, [("localized:S/s#title", "error")])
 }
 
@@ -225,9 +246,9 @@ test "target size: 30 pt is a warning on iOS, 24 pt passes on macOS" {
   let mac = button("close")
   mac["frame"] = [0, 0, 24, 24]
   assert_eq(
-    found([capture("S", "s", [mac], platform="macOS")]).filter(f => !f.0.has_prefix(
-        "coverage",
-      )),
+    found([capture("S", "s", [mac], platform="macOS")]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
     [],
   )
 }
@@ -246,7 +267,11 @@ test "coverage: a screen in scope without dark, Chinese or a large text size is 
   let keys = found([capture("S", "s", [text("t")])])
   assert_eq(keys, [("coverage:S/s", "error")])
   let e = evidence("r1", [capture("S", "s", [text("t")])])
-  let message = @review.run(e.captures(), e.captures().map(c => c.id()), system())[0]
+  let message = @review.run(
+      e.captures(),
+      e.captures().map(c => c.id()),
+      system(),
+    )[0]
   guard ToJson::to_json(message.finding()) is Object(o) &&
     o.get("message") is Some(String(m)) else {
     fail("no message")
@@ -260,7 +285,10 @@ test "coverage: a screen in scope without dark, Chinese or a large text size is 
 
 ///|
 test "scope: only captures added or changed since the base are reviewed" {
-  let base = evidence("r1", covered("A", "s", [text("t")]) + covered("B", "s", [text("t")]))
+  let base = evidence(
+    "r1",
+    covered("A", "s", [text("t")]) + covered("B", "s", [text("t")]),
+  )
   let current = evidence(
     "r2",
     covered("A", "s", [text("t")]) +
@@ -274,7 +302,12 @@ test "scope: only captures added or changed since the base are reviewed" {
   ])
   let gone = evidence("r3", covered("A", "s", [text("t")]))
   assert_eq(@review.scope(gone, Some(base)).ids(), [])
-  let request = @review.request(current, Some(base), system(), @design.catalog())
+  let request = @review.request(
+    current,
+    Some(base),
+    system(),
+    @design.catalog(),
+  )
   guard ToJson::to_json(request) is Object(o) &&
     o.get("scope") is Some(Array(scoped)) &&
     o.get("guidance") is Some(Array(guidance)) else {
@@ -386,15 +419,18 @@ test "an error blocks, and an explanation does not clear it" {
     system(),
     @design.catalog(),
   )
-  let record = @review.Record::new(r, "reviewer", verdict(r, []))
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, []),
+  )
   let o = outcome(r, Some(record), explanations=[explanation("label:S/s#close")])
   assert_eq(o.get("status"), Some("blocked"))
   assert_eq(o.get("unused_explanations"), Some(["label:S/s#close"]))
   assert_eq(
     o.get("blocking"),
-    Some([
-      "1 error(s): correct each; an explanation does not clear an error",
-    ]),
+    Some(["1 error(s): correct each; an explanation does not clear an error"]),
   )
 }
 
@@ -404,7 +440,12 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   cut["truncated"] = true
   let before = evidence("r1", covered("S", "s", [cut]))
   let r = @review.request(before, None, system(), @design.catalog())
-  let record = @review.Record::new(r, "reviewer", verdict(r, []))
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, []),
+  )
   assert_eq(outcome(r, Some(record)).get("status"), Some("blocked"))
   let explained = outcome(r, Some(record), explanations=[
     explanation("truncated:S/s#caption"),
@@ -417,7 +458,12 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   // Corrected: the next revision no longer shows it.
   let after = evidence("r2", covered("S", "s", [text("caption")], digest="d2"))
   let r2 = @review.request(after, Some(before), system(), @design.catalog())
-  let record2 = @review.Record::new(r2, "reviewer", verdict(r2, []))
+  let record2 = @review.Record::new(
+    r2.digest(),
+    r2.revision(),
+    "reviewer",
+    verdict(r2, []),
+  )
   let base = r.findings().map(f => f.finding())
   let o = outcome(r2, Some(record2), base~)
   assert_eq(o.get("status"), Some("pass"))
@@ -432,7 +478,12 @@ test "a reviewer's review item is carried with its evidence, judged by the revie
     system(),
     @design.catalog(),
   )
-  let record = @review.Record::new(r, "reviewer", verdict(r, [judged(r, "review")]))
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, [judged(r, "review")]),
+  )
   let o = outcome(r, Some(record))
   assert_eq(o.get("status"), Some("pass"))
   guard o.get("review") is Some(Array([Object(item)])) else {
@@ -444,7 +495,12 @@ test "a reviewer's review item is carried with its evidence, judged by the revie
     Some("The button and the link share one weight and color."),
   )
   // A reviewer's warning needs a correction or an explanation, as any.
-  let record = @review.Record::new(r, "reviewer", verdict(r, [judged(r, "warning")]))
+  let record = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, [judged(r, "warning")]),
+  )
   assert_eq(outcome(r, Some(record)).get("status"), Some("blocked"))
   let key = "reviewer:AD-006:S/s#submit"
   assert_eq(
@@ -478,7 +534,12 @@ test "no record, a stale one, an altered one, an incomplete or invalid verdict: 
   assert_eq(outcome(r, None).get("reviewer"), Some("missing"))
   assert_eq(outcome(r, None).get("status"), Some("blocked"))
   // Stale: the record answers the request before a capture changed.
-  let old = @review.Record::new(r, "reviewer", verdict(r, []))
+  let old = @review.Record::new(
+    r.digest(),
+    r.revision(),
+    "reviewer",
+    verdict(r, []),
+  )
   let after = evidence("r2", covered("S", "s", [button("submit")], digest="d2"))
   let r2 = @review.request(after, None, system(), @design.catalog())
   assert_eq(outcome(r2, Some(old)).get("reviewer"), Some("stale"))
@@ -492,17 +553,24 @@ test "no record, a stale one, an altered one, an incomplete or invalid verdict: 
   assert_eq(outcome(r, Some(forged)).get("reviewer"), Some("altered"))
   // Incomplete: a capture of scope unexamined.
   let partial = @review.Record::new(
-    r,
+    r.digest(),
+    r.revision(),
     "reviewer",
     verdict(r, [], examined=[r.scope().ids()[0]]),
   )
   assert_eq(outcome(r, Some(partial)).get("reviewer"), Some("incomplete"))
   // Invalid: an unknown entry, a capture outside scope.
-  for bad in [
-    judged(r, "review", guidance="AD-999"),
-    judged(r, "review", capture="Other/s@iOS,390x844,light,en,large"),
-  ] {
-    let record = @review.Record::new(r, "reviewer", verdict(r, [bad]))
+  for
+    bad in [
+      judged(r, "review", guidance="AD-999"),
+      judged(r, "review", capture="Other/s@iOS,390x844,light,en,large"),
+    ] {
+    let record = @review.Record::new(
+      r.digest(),
+      r.revision(),
+      "reviewer",
+      verdict(r, [bad]),
+    )
     assert_eq(outcome(r, Some(record)).get("reviewer"), Some("invalid"))
   }
 }

@@ -4,15 +4,24 @@ package "tide-xcode/core"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "tide-xcode/design",
   "tide-xcode/help",
+  "tide-xcode/input",
+  "tide-xcode/review",
 }
 
 // Values
 pub let binary : String
 
+pub fn blocked_exit() -> ExitCode
+
 pub fn[T : @json.FromJson] optional_from(@json.Json?, @json.DecodeContext) -> T? raise @json.JsonDecodeError
 
 pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
+
+pub let reviewer_limit : Int32
+
+pub let reviewer_variable : String
 
 // Errors
 
@@ -20,13 +29,31 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 #derive(Eq, @debug.Debug)
 pub(all) enum Answer {
   Doctor(findings~ : FixedArray[Finding])
+  Guidance(entries~ : FixedArray[@design.Entry], total~ : Int32)
+  Tokens(findings~ : FixedArray[@design.Finding], blocked~ : Bool)
+  Swift(swift~ : String)
+  Asked(@review.Request)
+  Recorded(@review.Record)
+  Checked(@review.Outcome, blocked~ : Bool)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
+pub fn Answer::checked(@review.Outcome) -> Self
+pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
+pub fn Answer::input(@input.InputError) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
+pub fn Answer::tokens(Array[@design.Finding]) -> Self
 pub fn Answer::usage(String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Change {
+  evidence : String
+  base : String?
+  system : String
+  revision : String
+}
 
 #derive(Eq, @debug.Debug)
 pub struct ExitCode {
@@ -55,6 +82,14 @@ pub impl @json.ToJson for Finding
 #derive(Eq, @debug.Debug)
 pub(all) enum Refusal {
   Usage
+  Unreadable
+  BadInput
+  UnknownKind
+  UnknownVersion
+  UnknownField
+  StaleEvidence
+  DesignSystem
+  ReviewerUnavailable
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -65,9 +100,25 @@ pub impl @help.Table for Refusal
 #derive(Eq, @debug.Debug)
 pub(all) enum Request {
   Doctor
+  Guidance(platform~ : @design.Platform?, kind~ : @design.Kind?, how~ : @design.Method?, group~ : String?, topic~ : String?, ids~ : FixedArray[String])
+  Tokens(verb~ : TokensVerb, system~ : String)
+  Review(ReviewVerb)
 }
 pub impl @json.FromJson for Request
 pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ReviewVerb {
+  Ask(Change)
+  Run(request~ : String)
+  Check(Change, record~ : String?, explanations~ : String?)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TokensVerb {
+  Check
+  Swift
+}
 
 // Type aliases
 

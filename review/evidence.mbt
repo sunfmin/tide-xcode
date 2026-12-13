@@ -122,7 +122,8 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let (width, height) = match frame {
     [] => (None, None)
     [_, _, Number(w, ..), Number(h, ..)] => (Some(w), Some(h))
-    _ => raise @input.BadInput("\{o.at("frame")} is not `[x, y, width, height]`")
+    _ =>
+      raise @input.BadInput("\{o.at("frame")} is not `[x, y, width, height]`")
   }
   {
     id: o.string("id"),
@@ -174,7 +175,9 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     digest: o.string("digest"),
     image: o.string_or_none("image"),
     elements: FixedArray::from_array(
-      o.items("elements").mapi((i, e) => element(e, "\{o.at("elements")}[\{i}]")),
+      o
+      .items("elements")
+      .mapi((i, e) => element(e, "\{o.at("elements")}[\{i}]")),
     ),
   }
 }
@@ -199,18 +202,25 @@ pub fn Evidence::read(
     }
     seen.push(c.id())
   }
-  { revision: o.string("revision"), captures: FixedArray::from_array(captures) }
+  {
+    revision: o.string("revision"),
+    captures: FixedArray::from_array(captures),
+  }
 }
 
 ///|
 pub impl ToJson for Element with fn to_json(self) {
-  let opt = (v : String?) => match v {
-    Some(s) => Json::string(s)
-    None => Json::null()
+  let opt = (v : String?) => {
+    match v {
+      Some(s) => Json::string(s)
+      None => Json::null()
+    }
   }
-  let num = (v : Double?) => match v {
-    Some(n) => Json::number(n)
-    None => Json::null()
+  let num = (v : Double?) => {
+    match v {
+      Some(n) => Json::number(n)
+      None => Json::null()
+    }
   }
   {
     "id": Json::string(self.id),

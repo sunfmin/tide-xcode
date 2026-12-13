@@ -25,7 +25,17 @@ pub(all) enum Rule {
 ///|
 /// Every rule, in the order the manual lists them.
 pub fn Rule::all() -> Array[Rule] {
-  [Contrast, Label, Localized, Coverage, Truncated, Scaling, Target, ImageLabel, Token]
+  [
+    Contrast,
+    Label,
+    Localized,
+    Coverage,
+    Truncated,
+    Scaling,
+    Target,
+    ImageLabel,
+    Token,
+  ]
 }
 
 ///|
@@ -79,8 +89,7 @@ pub impl @help.Table for Rule with fn help(self) {
       "Error. Visible text the host marks `localized: false`: the locale's strings lack it. Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales."
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes (AD-024, AD-074, AD-122)."
-    Truncated =>
-      "Warning. Text the host marks `truncated` (AD-074, AD-124)."
+    Truncated => "Warning. Text the host marks `truncated` (AD-074, AD-124)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
@@ -144,7 +153,11 @@ pub impl ToJson for Found with fn to_json(self) {
 priv struct Gather(Array[(@design.Finding, Array[String])])
 
 ///|
-fn Gather::add(self : Gather, finding : @design.Finding, capture : String) -> Unit {
+fn Gather::add(
+  self : Gather,
+  finding : @design.Finding,
+  capture : String,
+) -> Unit {
   for entry in self.0 {
     if entry.0.key() == finding.key() {
       if !entry.1.contains(capture) {
@@ -158,7 +171,7 @@ fn Gather::add(self : Gather, finding : @design.Finding, capture : String) -> Un
 
 ///|
 fn Gather::found(self : Gather) -> Array[Found] {
-  self.0.map(e => { finding: e.0, captures: FixedArray::from_array(e.1) })
+  self.0.map(e => { finding: e.0, captures: FixedArray::from_array(e.1), })
 }
 
 ///|
@@ -215,7 +228,8 @@ pub fn run(
               Some(rgb) if system.token_of(rgb, appearance) is None =>
                 gather.add(
                   Token.finding(
-                    at, "`\{e.id}` renders \{rgb.hex()}, no color token in \{appearance}",
+                    at,
+                    "`\{e.id}` renders \{rgb.hex()}, no color token in \{appearance}",
                     "use a color of `DesignTokens.Colors`, or add the color to the design system",
                   ),
                   id,
@@ -230,7 +244,9 @@ pub fn run(
       if interactive_role(e.role) && !named {
         gather.add(
           Label.finding(
-            at, "`\{e.id}` is a \{e.role} VoiceOver reads no name for", "give it an accessibility label saying what it does",
+            at,
+            "`\{e.id}` is a \{e.role} VoiceOver reads no name for",
+            "give it an accessibility label saying what it does",
           ),
           id,
         )
@@ -238,7 +254,8 @@ pub fn run(
       if e.role == "image" && !named {
         gather.add(
           ImageLabel.finding(
-            at, "the image `\{e.id}` is neither hidden from VoiceOver nor described",
+            at,
+            "the image `\{e.id}` is neither hidden from VoiceOver nor described",
             "describe what it conveys, or hide it from VoiceOver if it is decorative",
           ),
           id,
@@ -248,7 +265,9 @@ pub fn run(
       if e.text is Some(_) && !e.localized && !e.verbatim {
         gather.add(
           Localized.finding(
-            at, "`\{e.id}` has no string in `\{c.variant.locale}`", "add its string to the `\{c.variant.locale}` table, or mark it verbatim if it is not to be translated",
+            at,
+            "`\{e.id}` has no string in `\{c.variant.locale}`",
+            "add its string to the `\{c.variant.locale}` table, or mark it verbatim if it is not to be translated",
           ),
           id,
         )
@@ -256,7 +275,9 @@ pub fn run(
       if e.truncated {
         gather.add(
           Truncated.finding(
-            at, "`\{e.id}` is cut off", "let it wrap or grow at large text sizes, or explain why it may stay",
+            at,
+            "`\{e.id}` is cut off",
+            "let it wrap or grow at large text sizes, or explain why it may stay",
           ),
           id,
         )
@@ -268,7 +289,8 @@ pub fn run(
         ) {
         gather.add(
           Target.finding(
-            at, "`\{e.id}` is smaller than \{target(c.variant.platform)} pt on \{c.variant.platform.name()}",
+            at,
+            "`\{e.id}` is smaller than \{target(c.variant.platform)} pt on \{c.variant.platform.name()}",
             "enlarge its hit area to the platform's minimum, or explain why it may stay",
           ),
           id,
