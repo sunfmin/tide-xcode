@@ -1,0 +1,40 @@
+{
+  "tree": "bfa6dad61b308b0c6bbe9f6eb39e39f6618e65f6+d1fba762150c532c",
+  "picker": "codex:01a270ee-12eb-7f50-b785-5249f8656560:default",
+  "author": "claude-code:1394ff85-5220-59c1-8f58-0d485a82cda3:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:256:76: replace == with != in Canvas.walk",
+        "why": "The Mac tests cover a visible sidebar and a plain list, so a split group with children but no splitter could still be misreported as a sidebar.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:250:37: replace == with != in Canvas.walk",
+        "why": "The iOS assertions leave captured field values and visible text unchecked, so reversing which source supplies the text could pass.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:275:34: replace && with || in Canvas.sidebars",
+        "why": "The iPad case shows a narrow primary pane and the iPhone case exits at the collapse guard, leaving a full-width pane untested.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:54:74: replace && with || in Evidence.elements",
+        "why": "The frame assertions check positive dimensions, so an entirely offscreen element with a positive-sized frame could leak into evidence.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:137:80: replace > with < in Pixels.most",
+        "why": "Reversing the tie-break changes the reported color when frequencies tie, while the host assertions only check that a background exists.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 651
+}

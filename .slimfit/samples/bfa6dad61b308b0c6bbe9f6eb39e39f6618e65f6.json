@@ -1,0 +1,31 @@
+{
+  "tip": "bfa6dad61b308b0c6bbe9f6eb39e39f6618e65f6",
+  "from": "4af312ba2827c5c471cf79cf9c727f27362bf5a2",
+  "pool": 67,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "approval/approval.mbt:596:44: replace != with == in bound [m-59e5fb7210b835b6]",
+        "outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:249:34: replace - with + in Canvas.inScene",
+        "outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:233:29: replace || with && in Canvas.walk",
+        "outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:74:40: replace == with != in Evidence.elements",
+        "outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:77:74: replace + with - in Evidence.elements",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
