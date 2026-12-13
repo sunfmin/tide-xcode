@@ -429,9 +429,10 @@ pub fn Manifest::problems(self : Manifest) -> Array[String] {
       .map(p => target_name(p.target()))
       .collect()
     for named in f.flows {
-      if !needed.contains(named.0) {
+      let (target, _) = named
+      if !needed.contains(target) {
         found.push(
-          "the core flow `\{f.id}` names a flow for `\{named.0}`, which none of the platforms needs: name one for each of \{needed.join(", ")}",
+          "the core flow `\{f.id}` names a flow for `\{target}`, which none of the platforms needs: name one for each of \{needed.join(", ")}",
         )
       }
     }

@@ -23,11 +23,14 @@ priv struct Scene {
   mut prototype : String
   mut scenario : String
   mut variant : @protocol.Variant
-  /// The id the host knows the variant by.
-  mut variant_id : String
   /// The scene's bounds in points, as the host last read them: what a frame
   /// covers.
   mut bounds : @protocol.Rect
+  /// The variant's text size and what a frame does not show as the
+  /// platform would, as the host last read them: an observation's text
+  /// category and limitations.
+  mut text_category : String
+  mut limitations : Array[String]
   /// The target the session is bound to, for its whole life: only a
   /// runtime that satisfies it serves the session. None for a session
   /// started without one, which satisfies no target.
@@ -278,15 +281,14 @@ async fn Provider::answer(
     }
     reply
   }
-  // The session's frame, at the scale its observation names.
-  let frame = async fn() -> String {
-    shot(
-      ask({
-        "command": "shot",
-        "scale": Json::number(@webdriver.frame_scale.to_double()),
-      }),
-    )
+  // The session's frame, or one control of it, at the scale its
+  // observation names.
+  let shoot = async fn(of : Map[String, Json]) -> String {
+    of["command"] = "shot"
+    of["scale"] = Json::number(@webdriver.frame_scale.to_double())
+    shot(ask(of))
   }
+  let frame = async fn() -> String { shoot({}) }
   let element = () => {
     let handle = @webdriver.resolve(
       routed.element.unwrap_or(""),
@@ -390,16 +392,12 @@ async fn Provider::answer(
       let index = element()
       let control = scene.controls[index]
       Json::string(
-        shot(
-          ask({
-            "command": "shot",
-            "scale": Json::number(@webdriver.frame_scale.to_double()),
-            "target": Json::string(control.id),
-            "index": Json::number(
-              @webdriver.nth_of(scene.controls, index).to_double(),
-            ),
-          }),
-        ),
+        shoot({
+          "target": Json::string(control.id),
+          "index": Json::number(
+            @webdriver.nth_of(scene.controls, index).to_double(),
+          ),
+        }),
       )
     }
     Extension(ListScenarios) => @json.to_json(self.scenarios())
@@ -572,8 +570,9 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     prototype: catalog.prototype,
     scenario,
     variant,
-    variant_id,
     bounds: { x: 0, y: 0, width: variant.width, height: variant.height, },
+    text_category: "large",
+    limitations: [],
     target,
     generation: 1,
     frame: 1,
@@ -672,6 +671,12 @@ fn take(scene : Scene, reply : Json) -> Unit raise {
   if o.get("bounds") is Some(bounds) {
     scene.bounds = @json.from_json(bounds)
   }
+  if o.get("textSize") is Some(String(size)) {
+    scene.text_category = size
+  }
+  if o.get("approximations") is Some(limitations) {
+    scene.limitations = @json.from_json(limitations)
+  }
   if o.get("session") is Some(Object(session)) {
     scene.focus = match session.get("presentation") {
       Some(Object(p)) =>
@@ -721,8 +726,6 @@ async fn Provider::input(
       _ => @webdriver.WireError(UnknownError, why, None)
     }
   }
-  take(scene, reply)
-  self.framed(scene)
   let changed = match reply {
     Object(o) =>
       match o.get("changed") {
@@ -732,6 +735,20 @@ async fn Provider::input(
       }
     _ => []
   }
+  take(scene, reply)
+  self.acted(scene, @webdriver.action(kind, control, text), changed)
+}
+
+///|
+/// Publishes the session's frame after an action, and the action's record:
+/// what it did, and the controls it `changed`.
+async fn Provider::acted(
+  self : Provider,
+  scene : Scene,
+  action : @protocol.Action,
+  changed : Array[String],
+) -> Unit {
+  self.framed(scene)
   self.publish(
     scene,
     @protocol.event_action,
@@ -739,7 +756,7 @@ async fn Provider::input(
       (
         {
           state: self.state(scene),
-          action: @webdriver.action(kind, control, text),
+          action,
           outcome: { changed, focus: scene.focus, },
         } : @protocol.ActionRecord),
     ),
@@ -816,26 +833,16 @@ async fn Provider::step(
         raise @webdriver.fail(ElementNotInteractable, why, NotScrollable)
       }
       take(scene, reply)
-      self.framed(scene)
+      // The container changed when anything in it moved.
       let moved = scene.controls.map(c => c.rect) != before
-      self.publish(
+      self.acted(
         scene,
-        @protocol.event_action,
-        @json.to_json(
-          (
-            {
-              state: self.state(scene),
-              action: @webdriver.scroll_action(container, dx, dy),
-              outcome: {
-                changed: if moved {
-                  container.map(c => [c]).unwrap_or([])
-                } else {
-                  []
-                },
-                focus: scene.focus,
-              },
-            } : @protocol.ActionRecord),
-        ),
+        @webdriver.scroll_action(container, dx, dy),
+        if moved {
+          container.map(c => [c]).unwrap_or([])
+        } else {
+          []
+        },
       )
     }
   }
@@ -899,7 +906,6 @@ async fn Provider::select(
   }
   scene.scenario = scenario
   scene.variant = variant
-  scene.variant_id = variant_id
   scene.generation = scene.generation + 1
   self.look(scene, ask)
   self.framed(scene)
@@ -1175,10 +1181,6 @@ fn Provider::bidi(
 /// target it is bound to, the runtime that draws it, and the text size,
 /// bounds, scale and limitations it is drawn with.
 fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
-  let host = self.host()
-  let (text_category, limitations) = host.drawn
-    .get(scene.variant_id)
-    .unwrap_or(("large", []))
   {
     provider: self.options.provider,
     session: scene.id,
@@ -1189,11 +1191,11 @@ fn Provider::state(self : Provider, scene : Scene) -> @protocol.SceneState {
     frame: scene.frame,
     observation: Some({
       target: scene.target,
-      runtime: host.runtime,
-      text_category,
+      runtime: self.host().runtime,
+      text_category: scene.text_category,
       bounds: scene.bounds,
       scale: @webdriver.frame_scale.to_double(),
-      limitations,
+      limitations: scene.limitations,
     }),
   }
 }

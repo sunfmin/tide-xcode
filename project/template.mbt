@@ -1048,10 +1048,6 @@ let template_files : Array[(String, String)] = [
       #|            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
       #|            reply.revision = revision
       #|            reply.runtime = .current
-      #|            reply.approximations = Dictionary(
-      #|                catalogs.flatMap { SceneHost.shown($0).variants }.map { ($0.id, Canvas.approximations(of: $0)) },
-      #|                uniquingKeysWith: { first, _ in first }
-      #|            )
       #|            return reply
       #|        case .reload:
       #|            #if os(macOS)
@@ -1110,7 +1106,7 @@ let template_files : Array[(String, String)] = [
       #|        case .controls:
       #|            var reply = HostReply(session: session.summary)
       #|            reply.controls = session.controls()
-      #|            reply.bounds = session.bounds
+      #|            reply.observe(session)
       #|            return reply
       #|        case .shot:
       #|            let rect = try command.target.map { try session.element($0, index: command.index ?? 0, module: module).control.rect }
@@ -1149,7 +1145,7 @@ let template_files : Array[(String, String)] = [
       #|        let after = session.controls()
       #|        var reply = HostReply(session: session.summary)
       #|        reply.controls = after
-      #|        reply.bounds = session.bounds
+      #|        reply.observe(session)
       #|        // A field typed into changed, whether or not its text may be shown.
       #|        let typed = command.command == .type || command.command == .clear ? command.target.map { [$0] } ?? [] : []
       #|        reply.changed = Array(Set(SceneHost.changed(before, after) + typed)).sorted()
@@ -1354,6 +1350,17 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|#endif
+      #|
+      #|extension HostReply {
+      #|    /// What a frame of `session` is, beside its controls: the scene's
+      #|    /// bounds, its variant's text size, and what it does not show as the
+      #|    /// platform would.
+      #|    @MainActor mutating func observe(_ session: Session) {
+      #|        bounds = session.bounds
+      #|        textSize = session.variant.textSize
+      #|        approximations = Canvas.approximations(of: session.variant)
+      #|    }
+      #|}
       #|
     ),
   ),
@@ -3532,6 +3539,11 @@ let template_files : Array[(String, String)] = [
       #|    /// in and a frame's pixels cover at its scale: the macOS host's window
       #|    /// with its title bar.
       #|    public var bounds: Rect?
+      #|    /// With `controls`: the session's variant's text size, and what its
+      #|    /// frame does not show as the platform would: a Moonlight observation's
+      #|    /// text category and limitations.
+      #|    public var textSize: String?
+      #|    public var approximations: [String]?
       #|    /// The semantic IDs whose label, value or traits the input changed, or
       #|    /// that it showed or hid: its observable outcome.
       #|    public var changed: [String]?
@@ -3545,10 +3557,6 @@ let template_files : Array[(String, String)] = [
       #|    /// own or the one the iOS host's app reported at launch, on this Mac or
       #|    /// a device.
       #|    public var runtime: HostRuntime?
-      #|    /// `catalog`'s answer: what a frame of each variant the host draws does
-      #|    /// not show as its platform would, by variant id: the limitations of a
-      #|    /// Moonlight observation.
-      #|    public var approximations: [String: [String]]?
       #|    /// `shot`'s PNG, base64.
       #|    public var png: String?
       #|    /// Milliseconds from reading the command to the frame drawn or the file

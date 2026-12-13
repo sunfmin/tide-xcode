@@ -24,10 +24,6 @@ priv struct Host {
   mut revision : String
   /// The runtime it draws on, as it measured it at launch.
   runtime : @protocol.Runtime
-  /// Each variant it draws, by id: its text size and what its frames do
-  /// not show as its platform would, an observation's text category and
-  /// limitations.
-  drawn : Map[String, (String, Array[String])]
 }
 
 ///|
@@ -122,7 +118,6 @@ async fn Host::start(
     catalogs: [],
     revision: "",
     runtime,
-    drawn: {},
   }
   // What the host says unasked is handled apart from the reader: handling a
   // reload asks the host again, and only the reader can bring its reply.
@@ -134,35 +129,10 @@ async fn Host::start(
   })
   group.spawn_bg(() => host.read(line => said.put(line)))
   let listed = host.ask({ "command": "catalog" })
-  let approximations = match listed {
-    Object(o) =>
-      match o.get("approximations") {
-        Some(Object(by_id)) => by_id
-        _ => {}
-      }
-    _ => {}
-  }
   if listed is Object(o) && o.get("catalogs") is Some(Array(all)) {
     for catalog in all {
-      if Catalog::read(catalog) is Some(read) {
-        host.catalogs.push(read)
-      }
-      if catalog is Object(c) && c.get("variants") is Some(Array(variants)) {
-        for v in variants {
-          guard v is Object(v) && v.get("id") is Some(String(id)) else {
-            continue
-          }
-          let text_size = match v.get("textSize") {
-            Some(String(size)) => size
-            _ => "large"
-          }
-          let limitations = match approximations.get(id) {
-            Some(Array(lines)) =>
-              lines.filter_map(l => if l is String(l) { Some(l) } else { None })
-            _ => []
-          }
-          host.drawn[id] = (text_size, limitations)
-        }
+      if Catalog::read(catalog) is Some(catalog) {
+        host.catalogs.push(catalog)
       }
     }
   }

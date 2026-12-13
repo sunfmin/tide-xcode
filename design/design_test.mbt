@@ -175,7 +175,7 @@ test "only a platform's own host makes evidence of its screens, and both hosts a
   )
   assert_eq(
     @design.Platform::provenance(IPadOS, None),
-    "an iPad screen that names no host: without provenance it is historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
+    "an iPad screen that names no host, so has no provenance: historical, evidence of nothing now. Capture it again on the iOS host (`tide-host captures --platform iOS`)",
   )
   for platform in @design.Platform::all() {
     assert_eq(@design.Platform::unavailable(platform), "")

@@ -824,46 +824,34 @@ async test "inspect opens a core flow over iPhone and Mac only with a verdict an
     flow_covers(dir, name="complete-item-iphone"),
   )
   assert_eq(judged(), Some(("open", [], 0)))
-  // The iPhone flow's last replay not green, or none: closed.
-  record_flow(
-    dir,
-    name="complete-item-iphone",
-    target=Some(("ios", "iphone")),
-    verdict=Some("setup-failed"),
-  )
-  guard judged() is Some(("closed", [red], 0)) else { fail("open on red") }
-  assert_true(
-    red.contains("its last replay is setup-failed, not green"),
-    msg=red,
-  )
-  record_flow(
-    dir,
-    name="complete-item-iphone",
-    target=Some(("ios", "iphone")),
-    verdict=None,
-  )
-  guard judged() is Some(("closed", [never], 0)) else {
-    fail("open unreplayed")
+  // Its verdict stands, but its last replay is not green or none, or the
+  // flow names no target or another: closed, each naming why.
+  for
+    case in [
+      (
+        Some(("ios", "iphone")),
+        Some("setup-failed"),
+        "its last replay is setup-failed, not green",
+      ),
+      (Some(("ios", "iphone")), None, "it has never been replayed"),
+      (None, Some("green"), "it is bound to no target"),
+      (
+        Some(("ipados", "ipad")),
+        Some("green"),
+        "it is bound to ipados/ipad, not ios/iphone",
+      ),
+    ] {
+    let (target, verdict, expected) = case
+    record_flow(dir, name="complete-item-iphone", target~, verdict~)
+    guard judged() is Some(("closed", [why], 0)) else {
+      fail("open: \{expected}")
+    }
+    assert_true(
+      why.contains("flow `complete-item-iphone`, for ios/iphone") &&
+      why.contains(expected),
+      msg=why,
+    )
   }
-  assert_true(never.contains("it has never been replayed"), msg=never)
-  // Its verdict stands, but the flow names no target, or another: closed.
-  record_flow(dir, name="complete-item-iphone", target=None)
-  guard judged() is Some(("closed", [unbound], 0)) else {
-    fail("open on an unbound flow")
-  }
-  assert_true(
-    unbound.contains("flow `complete-item-iphone`, for ios/iphone") &&
-    unbound.contains("it is bound to no target"),
-    msg=unbound,
-  )
-  record_flow(dir, name="complete-item-iphone", target=Some(("ipados", "ipad")))
-  guard judged() is Some(("closed", [other], 0)) else {
-    fail("open on another target's flow")
-  }
-  assert_true(
-    other.contains("it is bound to ipados/ipad, not ios/iphone"),
-    msg=other,
-  )
   // A core flow naming no flow for the iPhone falls back to its own id,
   // the Mac's flow here: closed.
   name_flows(dir, { "macos/mac": "complete-item-mac" })

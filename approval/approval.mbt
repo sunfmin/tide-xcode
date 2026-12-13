@@ -672,15 +672,7 @@ pub fn decide(
                 "\{subject.describe()}: drawn by \{@design.runtime_name(r)}\{limits}",
               )
             }
-            check(
-              Visual(
-                screen=shot.screen,
-                scenario=shot.scenario,
-                variant=shot.variant,
-              ),
-              Image(shot.digest),
-              Some(shot.digest),
-            )
+            check(subject, Image(shot.digest), Some(shot.digest))
           }
         }
       }

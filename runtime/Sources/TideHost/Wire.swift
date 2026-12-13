@@ -122,6 +122,11 @@ public struct HostReply: Codable, Equatable {
     /// in and a frame's pixels cover at its scale: the macOS host's window
     /// with its title bar.
     public var bounds: Rect?
+    /// With `controls`: the session's variant's text size, and what its
+    /// frame does not show as the platform would: a Moonlight observation's
+    /// text category and limitations.
+    public var textSize: String?
+    public var approximations: [String]?
     /// The semantic IDs whose label, value or traits the input changed, or
     /// that it showed or hid: its observable outcome.
     public var changed: [String]?
@@ -135,10 +140,6 @@ public struct HostReply: Codable, Equatable {
     /// own or the one the iOS host's app reported at launch, on this Mac or
     /// a device.
     public var runtime: HostRuntime?
-    /// `catalog`'s answer: what a frame of each variant the host draws does
-    /// not show as its platform would, by variant id: the limitations of a
-    /// Moonlight observation.
-    public var approximations: [String: [String]]?
     /// `shot`'s PNG, base64.
     public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file

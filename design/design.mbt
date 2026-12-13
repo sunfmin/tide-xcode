@@ -302,15 +302,15 @@ pub fn Platform::provenance(
   runtime? : @protocol.Runtime,
 ) -> String {
   let mine = self.host().name()
-  match (host, runtime) {
+  let why = match (host, runtime) {
     (Some(h), _) if h != mine =>
-      "\{a(self.device())} screen the \{h} host drew, where only \{a(mine)} host renders \{self.name()}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
-    (None, _) =>
-      "\{a(self.device())} screen that names no host: without provenance it is historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
+      "the \{h} host drew, where only \{a(mine)} host renders \{self.name()}"
+    (None, _) => "that names no host, so has no provenance"
     (Some(_), Some(r)) if !self.accepts(r) =>
-      "\{a(self.device())} screen drawn by \{runtime_name(r)}, which no \{self.name()} target accepts: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
-    (Some(_), _) => ""
+      "drawn by \{runtime_name(r)}, which no \{self.name()} target accepts"
+    (Some(_), _) => return ""
   }
+  "\{a(self.device())} screen \{why}: historical, evidence of nothing now. Capture it again on the \{mine} host (`tide-host captures --platform \{mine}`)"
 }
 
 ///|
