@@ -118,6 +118,7 @@ pub(all) struct Integration {
   flow : String
   open : Bool
   why : FixedArray[String]
+  environments : FixedArray[String]
   review : FixedArray[ReviewSubject]
 }
 

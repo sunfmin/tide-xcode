@@ -502,3 +502,36 @@ name = "screenshot-own-host"
 says = "A screenshot counts only when its record names its own host."
 source = "docs/adr/0016-target-host.md:17"
 check = ["test a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending"]
+
+[[promise]]
+name = "target-only-on-its-runtime"
+says = "A session asking `moonlight:target` opens only on a runtime that satisfies it."
+source = "docs/adr/0018-target-and-runtime.md:9"
+check = [
+    "test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client",
+    "test a target the provider's runtime does not serve is refused, naming its runtime and compatibility mode",
+]
+
+[[promise]]
+name = "every-state-observed"
+says = "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations."
+source = "docs/adr/0018-target-and-runtime.md:13"
+check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
+
+[[promise]]
+name = "only-ios-host-counts-for-mobile"
+says = "A simulator, a virtual machine or the macOS host never counts."
+source = "docs/adr/0017-ios-host.md:29"
+check = [
+    "test an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform",
+    "test inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
+]
+
+[[promise]]
+name = "flow-verdict-per-target"
+says = "Its verdict counts for a target only when that flow is bound to it and was last replayed green there, on a runtime of that platform and family or, on iPhone and iPad, the iOS host's app on a Mac."
+source = "docs/adr/0014-integration-boundary.md:21"
+check = [
+    "test a recorded flow judges a target only bound to it and last replayed green on it, on a runtime its platform accepts",
+    "test inspect opens a core flow over iPhone and Mac only with a verdict and a green replay on each target's flow, and keeps it closed on a flow bound to no target or another",
+]

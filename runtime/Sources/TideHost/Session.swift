@@ -96,7 +96,7 @@ public final class Session {
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            approximations: Canvas.approximations(of: variant)
+            approximations: Canvas.approximations(of: variant), runtime: .current
         )
         return (capture, png)
     }
@@ -109,6 +109,11 @@ public final class Session {
 
     func close() { canvas.close() }
 
+    /// The scene's bounds in points: what a frame of it covers.
+    var bounds: Rect {
+        Rect(x: 0, y: 0, width: Int(canvas.size.width.rounded()), height: Int(canvas.size.height.rounded()))
+    }
+
     /// What a client sees of the session.
     public var summary: SessionSummary {
         SessionSummary(id: id, prototype: prototype, scenario: scenario, screen: screen, variant: variant.id, presentation: presentation, semantics: semantics, run: run)
@@ -118,6 +123,20 @@ public final class Session {
         if let error = reply.error { throw HostError.refused(error) }
         guard let run = reply.run, let screen = reply.screen else { throw HostError.refused("the library answered no run") }
         return (run, screen, reply.semantics ?? [])
+    }
+}
+
+/// A scroll container of a canvas, in the scene's points: the frame of all
+/// its content, and the part of it shown.
+struct ScrollArea {
+    var content: CGRect
+    var shown: CGRect
+}
+
+extension CGRect {
+    /// Whether `other` is this rect, to within half a point.
+    func same(_ other: CGRect) -> Bool {
+        abs(minX - other.minX) < 0.5 && abs(minY - other.minY) < 0.5 && abs(width - other.width) < 0.5 && abs(height - other.height) < 0.5
     }
 }
 
@@ -151,17 +170,22 @@ extension Session {
     }
 
     /// Each drawn control with the element it was read from: a control
-    /// whose frame misses the scene is `offscreen`, and a secure field's
-    /// value is never answered.
+    /// that shows nothing of itself, its frame missing the scene or, inside
+    /// a scroll container, the part of the container shown, is `offscreen`;
+    /// one drawn where a scroll container's shown part is is `scrollable`.
+    /// A secure field's value is never answered.
     func located() -> [(control: Control, element: NSObject)] {
         let declared = Dictionary(semantics.map { ($0.id, $0.role) }, uniquingKeysWith: { first, _ in first })
         let scene = CGRect(origin: .zero, size: canvas.size)
+        let areas = canvas.scrollAreas()
         return canvas.readings().compactMap { read in
             guard let role = declared[read.id] else { return nil }
-            let traits = [
+            let scrollable: Bool = read.frame.map { frame in areas.contains { $0.shown.same(frame) } } ?? false
+            let hidden: Bool = read.frame.map { !Session.shows($0, scene: scene, areas: areas) } ?? true
+            let traits: [String] = [
                 (read.button, "button"), (read.field, "textField"), (read.secure, "secure"), (read.disabled, "disabled"),
                 (read.selected, "selected"), (role == "row", "row"), (presentation.focus == read.id, "focused"),
-                (read.frame.map { !$0.intersects(scene) } ?? true, "offscreen"),
+                (scrollable, "scrollable"), (hidden, "offscreen"),
             ].filter(\.0).map(\.1)
             let rect = read.frame.map {
                 Rect(x: Int($0.minX.rounded()), y: Int($0.minY.rounded()), width: Int($0.width.rounded()), height: Int($0.height.rounded()))
@@ -172,6 +196,16 @@ extension Session {
             )
             return (control, read.element)
         }
+    }
+
+    /// Whether a control drawn at `frame` shows some of itself: within the
+    /// scene and the shown part of every scroll container whose content
+    /// holds it.
+    static func shows(_ frame: CGRect, scene: CGRect, areas: [ScrollArea]) -> Bool {
+        let centre = CGPoint(x: frame.midX, y: frame.midY)
+        let shown = areas.filter { $0.content.contains(centre) }.reduce(scene) { $0.intersection($1.shown) }
+        let seen = frame.intersection(shown)
+        return !seen.isNull && seen.width > 0 && seen.height > 0
     }
 
     /// The declared items no element of the window carries.

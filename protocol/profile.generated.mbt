@@ -2,7 +2,7 @@
 
 ///|
 /// Version of the profile these bindings implement.
-pub let profile_version : String = "1.0"
+pub let profile_version : String = "1.2"
 
 ///|
 /// Prefix of every extension capability, command, event and locator strategy.
@@ -29,9 +29,18 @@ pub let capability_scenario : String = "moonlight:scenario"
 pub let capability_provider : String = "moonlight:provider"
 
 ///|
+/// Platform and device family to bind the session to, answered as bound. Only a runtime that satisfies it serves the session; without one New Session fails (target-unavailable). It never changes during the session.
+pub let capability_target : String = "moonlight:target"
+
+///|
+/// The runtime the session renders on, answered by the provider. It never changes during the session.
+pub let capability_runtime : String = "moonlight:runtime"
+
+///|
 /// Optional features a provider may support, as moonlight:features lists them.
 pub let features : ReadOnlyArray[String] = [
-  "discovery", "inspection", "frames", "reload", "actions", "screenshots",
+  "discovery", "inspection", "frames", "reload", "actions", "screenshots", "scrolling",
+  "binding",
 ]
 
 ///|
@@ -95,6 +104,7 @@ pub(all) enum ActionKind {
   Type
   Key
   Press
+  Scroll
 }
 
 ///|
@@ -106,6 +116,7 @@ pub fn ActionKind::wire(self : ActionKind) -> String {
     Type => "type"
     Key => "key"
     Press => "press"
+    Scroll => "scroll"
   }
 }
 
@@ -118,6 +129,7 @@ pub fn ActionKind::from_wire(s : String) -> ActionKind? {
     "type" => Some(Type)
     "key" => Some(Key)
     "press" => Some(Press)
+    "scroll" => Some(Scroll)
     _ => None
   }
 }
@@ -136,7 +148,7 @@ pub impl @json.FromJson for ActionKind with fn from_json(json, path) {
 }
 
 ///|
-/// Why a command failed, in an error's data.
+/// Why a command failed, in an error's data, or why a capture does not satisfy a target.
 #derive(Eq, Debug)
 pub(all) enum Reason {
   AmbiguousTarget
@@ -146,6 +158,13 @@ pub(all) enum Reason {
   UnsupportedFeature
   VersionSkew
   UnknownScenario
+  NotScrollable
+  TargetUnavailable
+  TargetSwitch
+  UnknownProvenance
+  TargetMismatch
+  InconsistentObservation
+  StaleObservation
 }
 
 ///|
@@ -159,6 +178,13 @@ pub fn Reason::wire(self : Reason) -> String {
     UnsupportedFeature => "unsupported-feature"
     VersionSkew => "version-skew"
     UnknownScenario => "unknown-scenario"
+    NotScrollable => "not-scrollable"
+    TargetUnavailable => "target-unavailable"
+    TargetSwitch => "target-switch"
+    UnknownProvenance => "unknown-provenance"
+    TargetMismatch => "target-mismatch"
+    InconsistentObservation => "inconsistent-observation"
+    StaleObservation => "stale-observation"
   }
 }
 
@@ -173,6 +199,13 @@ pub fn Reason::from_wire(s : String) -> Reason? {
     "unsupported-feature" => Some(UnsupportedFeature)
     "version-skew" => Some(VersionSkew)
     "unknown-scenario" => Some(UnknownScenario)
+    "not-scrollable" => Some(NotScrollable)
+    "target-unavailable" => Some(TargetUnavailable)
+    "target-switch" => Some(TargetSwitch)
+    "unknown-provenance" => Some(UnknownProvenance)
+    "target-mismatch" => Some(TargetMismatch)
+    "inconsistent-observation" => Some(InconsistentObservation)
+    "stale-observation" => Some(StaleObservation)
     _ => None
   }
 }
@@ -186,6 +219,52 @@ pub impl ToJson for Reason with fn to_json(self) {
 pub impl @json.FromJson for Reason with fn from_json(json, path) {
   guard json is String(s) && Reason::from_wire(s) is Some(v) else {
     raise path.error("expected a Reason")
+  }
+  v
+}
+
+///|
+/// How a runtime runs the scene: on hardware of its device family, in another family's compatibility mode (an iOS app on an Apple silicon Mac), in a simulator, or in a virtual machine.
+#derive(Eq, Debug)
+pub(all) enum Environment {
+  Device
+  Compatibility
+  Simulator
+  VirtualMachine
+}
+
+///|
+/// The value on the wire.
+pub fn Environment::wire(self : Environment) -> String {
+  match self {
+    Device => "device"
+    Compatibility => "compatibility"
+    Simulator => "simulator"
+    VirtualMachine => "virtual-machine"
+  }
+}
+
+///|
+/// Reads a wire value; None when the profile does not define it.
+pub fn Environment::from_wire(s : String) -> Environment? {
+  match s {
+    "device" => Some(Device)
+    "compatibility" => Some(Compatibility)
+    "simulator" => Some(Simulator)
+    "virtual-machine" => Some(VirtualMachine)
+    _ => None
+  }
+}
+
+///|
+pub impl ToJson for Environment with fn to_json(self) {
+  Json::string(self.wire())
+}
+
+///|
+pub impl @json.FromJson for Environment with fn from_json(json, path) {
+  guard json is String(s) && Environment::from_wire(s) is Some(v) else {
+    raise path.error("expected a Environment")
   }
   v
 }
@@ -268,6 +347,7 @@ pub(all) enum Extension {
   Reload
   GetState
   Inspect
+  Capture
 }
 
 ///|
@@ -280,6 +360,7 @@ pub fn Extension::http_method(self : Extension) -> String {
     Reload => "POST"
     GetState => "GET"
     Inspect => "GET"
+    Capture => "GET"
   }
 }
 
@@ -293,6 +374,7 @@ pub fn Extension::path(self : Extension) -> String {
     Reload => "/session/{sessionId}/moonlight/reload"
     GetState => "/session/{sessionId}/moonlight/state"
     Inspect => "/session/{sessionId}/moonlight/inspect"
+    Capture => "/session/{sessionId}/moonlight/capture"
   }
 }
 
@@ -385,6 +467,7 @@ pub impl @json.FromJson for ScenarioList with fn from_json(json, path) {
 pub(all) struct SelectRequest {
   scenario : String
   variant : Variant?
+  target : Target?
 }
 
 ///|
@@ -393,6 +476,9 @@ pub impl ToJson for SelectRequest with fn to_json(self) {
   o["scenario"] = @json.to_json(self.scenario)
   if self.variant is Some(v) {
     o["variant"] = @json.to_json(v)
+  }
+  if self.target is Some(v) {
+    o["target"] = @json.to_json(v)
   }
   Json::object(o)
 }
@@ -405,6 +491,7 @@ pub impl @json.FromJson for SelectRequest with fn from_json(json, path) {
   SelectRequest::{
     scenario: required(o, "scenario", path),
     variant: optional(o, "variant", path),
+    target: optional(o, "target", path),
   }
 }
 
@@ -419,6 +506,7 @@ pub(all) struct SceneState {
   generation : Int32
   revision : Int32
   frame : Int32
+  observation : Observation?
 }
 
 ///|
@@ -431,6 +519,9 @@ pub impl ToJson for SceneState with fn to_json(self) {
   o["generation"] = @json.to_json(self.generation)
   o["revision"] = @json.to_json(self.revision)
   o["frame"] = @json.to_json(self.frame)
+  if self.observation is Some(v) {
+    o["observation"] = @json.to_json(v)
+  }
   Json::object(o)
 }
 
@@ -447,6 +538,138 @@ pub impl @json.FromJson for SceneState with fn from_json(json, path) {
     generation: required(o, "generation", path),
     revision: required(o, "revision", path),
     frame: required(o, "frame", path),
+    observation: optional(o, "observation", path),
+  }
+}
+
+///|
+/// A platform and device family asked for. Both are open sets, named in lower case as their vendor names them: ios, ipados, macos, android; iphone, ipad, mac, phone.
+#derive(Eq, Debug)
+pub(all) struct Target {
+  platform : String
+  device_family : String
+}
+
+///|
+pub impl ToJson for Target with fn to_json(self) {
+  let o : Map[String, Json] = Map([])
+  o["platform"] = @json.to_json(self.platform)
+  o["deviceFamily"] = @json.to_json(self.device_family)
+  Json::object(o)
+}
+
+///|
+pub impl @json.FromJson for Target with fn from_json(json, path) {
+  guard json is Object(o) else { raise path.error("expected a Target object") }
+  Target::{
+    platform: required(o, "platform", path),
+    device_family: required(o, "deviceFamily", path),
+  }
+}
+
+///|
+/// The host that actually runs the scene, as the provider observes it, never inferred from size, label or User-Agent.
+#derive(Eq, Debug)
+pub(all) struct Runtime {
+  platform : String
+  device_family : String
+  environment : Environment
+  os_version : String
+}
+
+///|
+pub impl ToJson for Runtime with fn to_json(self) {
+  let o : Map[String, Json] = Map([])
+  o["platform"] = @json.to_json(self.platform)
+  o["deviceFamily"] = @json.to_json(self.device_family)
+  o["environment"] = @json.to_json(self.environment)
+  o["osVersion"] = @json.to_json(self.os_version)
+  Json::object(o)
+}
+
+///|
+pub impl @json.FromJson for Runtime with fn from_json(json, path) {
+  guard json is Object(o) else { raise path.error("expected a Runtime object") }
+  Runtime::{
+    platform: required(o, "platform", path),
+    device_family: required(o, "deviceFamily", path),
+    environment: required(o, "environment", path),
+    os_version: required(o, "osVersion", path),
+  }
+}
+
+///|
+/// The facts of one rendering, bound to its frame.
+#derive(Eq, Debug)
+pub(all) struct Observation {
+  target : Target?
+  runtime : Runtime
+  text_category : String
+  bounds : Rect
+  scale : Double
+  limitations : Array[String]
+}
+
+///|
+pub impl ToJson for Observation with fn to_json(self) {
+  let o : Map[String, Json] = Map([])
+  if self.target is Some(v) {
+    o["target"] = @json.to_json(v)
+  }
+  o["runtime"] = @json.to_json(self.runtime)
+  o["textCategory"] = @json.to_json(self.text_category)
+  o["bounds"] = @json.to_json(self.bounds)
+  o["scale"] = @json.to_json(self.scale)
+  o["limitations"] = @json.to_json(self.limitations)
+  Json::object(o)
+}
+
+///|
+pub impl @json.FromJson for Observation with fn from_json(json, path) {
+  guard json is Object(o) else {
+    raise path.error("expected a Observation object")
+  }
+  Observation::{
+    target: optional(o, "target", path),
+    runtime: required(o, "runtime", path),
+    text_category: required(o, "textCategory", path),
+    bounds: required(o, "bounds", path),
+    scale: required(o, "scale", path),
+    limitations: required(o, "limitations", path),
+  }
+}
+
+///|
+/// Result of Capture: one frame's image bound to the state it was drawn at.
+#derive(Eq, Debug)
+pub(all) struct Capture {
+  state : SceneState
+  image : String
+  digest : String
+  pixel_width : Int32
+  pixel_height : Int32
+}
+
+///|
+pub impl ToJson for Capture with fn to_json(self) {
+  let o : Map[String, Json] = Map([])
+  o["state"] = @json.to_json(self.state)
+  o["image"] = @json.to_json(self.image)
+  o["digest"] = @json.to_json(self.digest)
+  o["pixelWidth"] = @json.to_json(self.pixel_width)
+  o["pixelHeight"] = @json.to_json(self.pixel_height)
+  Json::object(o)
+}
+
+///|
+pub impl @json.FromJson for Capture with fn from_json(json, path) {
+  guard json is Object(o) else { raise path.error("expected a Capture object") }
+  Capture::{
+    state: required(o, "state", path),
+    image: required(o, "image", path),
+    digest: required(o, "digest", path),
+    pixel_width: required(o, "pixelWidth", path),
+    pixel_height: required(o, "pixelHeight", path),
   }
 }
 
@@ -584,6 +807,8 @@ pub(all) struct Action {
   kind : ActionKind
   semantic_id : String?
   text : String?
+  delta_x : Int32?
+  delta_y : Int32?
   redacted : Bool
 }
 
@@ -597,6 +822,12 @@ pub impl ToJson for Action with fn to_json(self) {
   if self.text is Some(v) {
     o["text"] = @json.to_json(v)
   }
+  if self.delta_x is Some(v) {
+    o["deltaX"] = @json.to_json(v)
+  }
+  if self.delta_y is Some(v) {
+    o["deltaY"] = @json.to_json(v)
+  }
   o["redacted"] = @json.to_json(self.redacted)
   Json::object(o)
 }
@@ -608,6 +839,8 @@ pub impl @json.FromJson for Action with fn from_json(json, path) {
     kind: required(o, "kind", path),
     semantic_id: optional(o, "semanticId", path),
     text: optional(o, "text", path),
+    delta_x: optional(o, "deltaX", path),
+    delta_y: optional(o, "deltaY", path),
     redacted: required(o, "redacted", path),
   }
 }
@@ -677,6 +910,7 @@ pub(all) struct ErrorData {
   matches : Int32?
   generation : Int32?
   supported : Array[String]?
+  runtimes : Array[Runtime]?
 }
 
 ///|
@@ -692,6 +926,9 @@ pub impl ToJson for ErrorData with fn to_json(self) {
   if self.supported is Some(v) {
     o["supported"] = @json.to_json(v)
   }
+  if self.runtimes is Some(v) {
+    o["runtimes"] = @json.to_json(v)
+  }
   Json::object(o)
 }
 
@@ -705,6 +942,7 @@ pub impl @json.FromJson for ErrorData with fn from_json(json, path) {
     matches: optional(o, "matches", path),
     generation: optional(o, "generation", path),
     supported: optional(o, "supported", path),
+    runtimes: optional(o, "runtimes", path),
   }
 }
 
@@ -751,6 +989,7 @@ pub(all) struct ProviderStatus {
   message : String
   moonlight_provider : String
   moonlight_profiles : Array[String]
+  moonlight_runtimes : Array[Runtime]?
 }
 
 ///|
@@ -760,6 +999,9 @@ pub impl ToJson for ProviderStatus with fn to_json(self) {
   o["message"] = @json.to_json(self.message)
   o["moonlight:provider"] = @json.to_json(self.moonlight_provider)
   o["moonlight:profiles"] = @json.to_json(self.moonlight_profiles)
+  if self.moonlight_runtimes is Some(v) {
+    o["moonlight:runtimes"] = @json.to_json(v)
+  }
   Json::object(o)
 }
 
@@ -773,6 +1015,7 @@ pub impl @json.FromJson for ProviderStatus with fn from_json(json, path) {
     message: required(o, "message", path),
     moonlight_provider: required(o, "moonlight:provider", path),
     moonlight_profiles: required(o, "moonlight:profiles", path),
+    moonlight_runtimes: optional(o, "moonlight:runtimes", path),
   }
 }
 

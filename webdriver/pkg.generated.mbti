@@ -10,11 +10,15 @@ import {
 // Values
 pub fn action(@protocol.ActionKind, HostControl, String?) -> @protocol.Action
 
+pub fn capture(@protocol.SceneState, String) -> @protocol.Capture raise WireError
+
 pub let element_key : String
 
 pub fn fail(@protocol.ErrorCode, String, @protocol.Reason) -> WireError
 
 pub fn find_nth(Array[HostControl], String, Int32) -> Int32?
+
+pub let frame_scale : Int32
 
 pub fn hit_test(Array[HostControl], Int32, Int32) -> Int32 raise WireError
 
@@ -32,7 +36,17 @@ pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise W
 
 pub fn route(String, String) -> Routed raise WireError
 
+pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
+
+pub fn scroll_container(Array[HostControl], Int32, Int32) -> String?
+
 pub fn steps(@json.Json) -> Array[Step] raise WireError
+
+pub fn target(@json.Json) -> @protocol.Target raise WireError
+
+pub fn target_switch(@protocol.Target?) -> WireError
+
+pub fn target_unavailable(@protocol.Target, @protocol.Runtime) -> WireError
 
 pub fn wire_variant(@json.Json) -> (String, @protocol.Variant)?
 

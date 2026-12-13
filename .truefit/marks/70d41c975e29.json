@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Every state carries its observation: the session's target, the runtime, the variant's text size, the scene's bounds, a frame scale of 2 and the host's approximations as limitations.",
+  "source": "docs/adr/0018-target-and-runtime.md:13"
+}

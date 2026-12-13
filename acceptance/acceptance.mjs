@@ -126,8 +126,10 @@ const cases = [
     const e = await ctx.endpoint()
     const failed = []
     for (const [name, run] of conformance) {
+      // No `start`: a case that needs a second reference provider beside this
+      // one skips itself, as against the suite's own --provider.
       const c = { url: e.url, opened: [] }
-      try { await run(c) } catch (error) { failed.push(`${name}: ${String(error.message).split('\n')[0]}`) }
+      try { await run(c) } catch (error) { if (!error.skip) failed.push(`${name}: ${String(error.message).split('\n')[0]}`) }
       for (const b of c.opened) await b.deleteSession().catch(() => {})
     }
     assert.deepEqual(failed, [], 'every conformance case passes')
@@ -203,7 +205,7 @@ const cases = [
     assert.equal(await b.getElementText(draft), '')
 
     await b.moonlightSelect('list-long')
-    assert.ok((await control(b, 'task-40')).traits.includes('offscreen'))
+    assert.equal(await control(b, 'task-40'), undefined, 'a row out of view is in no inspection')
     const before = (await control(b, 'task-20')).rect.y
     await b.performActions([{ type: 'wheel', id: 'wheel', actions: [{ type: 'scroll', x: 100, y: 300, deltaX: 0, deltaY: 600 }] }])
     const after = await control(b, 'task-20')
