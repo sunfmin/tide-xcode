@@ -379,8 +379,9 @@ public struct ItemDetailScreen: View {
     }
 
     #if os(macOS)
-    /// A plain pane, no cards: the title as the pane's heading, edited in
-    /// place, at a readable width, then what is done to it.
+    /// A plain pane, no cards: the title as the pane's heading, on a field's
+    /// faint fill at the pane's readable width, so it reads as what Save
+    /// saves; then what is done to it.
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
@@ -388,6 +389,11 @@ public struct ItemDetailScreen: View {
                     titleField
                         .textFieldStyle(.plain)
                         .font(.title2.weight(.semibold))
+                        .padding(.horizontal, DesignTokens.Spacing.s)
+                        .padding(.vertical, DesignTokens.Spacing.xs)
+                        .background(.quinary, in: RoundedRectangle(cornerRadius: 6))
+                        // The text, not its fill, on the pane's leading edge.
+                        .padding(.horizontal, -DesignTokens.Spacing.s)
                     if missing == StarterID.titleField { lacking.foregroundStyle(.secondary) }
                 }
                 toggle.controlSize(.large)
