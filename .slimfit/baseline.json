@@ -61,6 +61,16 @@
     }
   ],
   "kept": [],
+  "kept_spans": [
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 146,
+      "end": 656,
+      "hash": "1ecffddbc12d193f",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (the WebdriverIO conformance suite and the webdriver cases against the real binary's endpoint)"
+    }
+  ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 1881,
