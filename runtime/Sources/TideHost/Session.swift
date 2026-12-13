@@ -27,7 +27,11 @@ public final class Session {
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
 
+    /// The platform this host renders, and it alone (ADR 0002).
+    public static let host = HostPlatform.macOS
+
     init(id: String, prototype: String, scenario: String, variant: Variant, reply: ModuleReply, whole: Bool = false) throws {
+        try Session.admit(variant)
         self.id = id
         self.prototype = prototype
         self.scenario = scenario
@@ -50,7 +54,13 @@ public final class Session {
 
     func present(_ presentation: Presentation) { self.presentation = presentation }
 
-    func show(_ variant: Variant) {
+    /// Refuses a variant this host may not draw: no session is ever in one.
+    static func admit(_ variant: Variant) throws {
+        if let why = variant.refusal(on: host) { throw HostError.refused(why) }
+    }
+
+    func show(_ variant: Variant) throws {
+        try Session.admit(variant)
         self.variant = variant
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
@@ -134,8 +144,19 @@ public final class Session {
 
     /// The window as drawn, written to `path` as a PNG at `scale`, `opaque`
     /// as `png` draws it.
+    /// Refused, writing nothing, unless the frame is the variant's width
+    /// (and, opaque, its height) times `scale` and drawn in its appearance.
     func capture(to path: URL, revision: String, scale: Int = 2, opaque: Bool = false) throws -> Capture {
+        try Session.admit(variant)
         let (png, width, height) = try png(scale: scale, opaque: opaque)
+        let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
+        guard width == wide, opaque ? height == high : height >= high else {
+            throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
+        }
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        guard dark == variant.dark else {
+            throw HostError.refused("the frame of \(scenario) was drawn \(dark ? "dark" : "light"), not as \(variant.id) asks")
+        }
         try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
         try png.write(to: path, options: .atomic)
         return Capture(
@@ -143,8 +164,9 @@ public final class Session {
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
             width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
+            platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            approximations: variant.approximations + Capture.hostApproximations
+            approximations: Capture.hostApproximations
         )
     }
 
@@ -190,6 +212,11 @@ public struct Capture: Codable, Equatable {
     public var scenario: String
     public var screen: String
     public var variant: String
+    /// The variant's device, as `Variant.platform` names it.
+    public var platform: String
+    /// The host that rendered it: provenance, judged against the platform
+    /// (ADR 0014). A mobile capture the macOS host drew is never evidence.
+    public var host: String
     public var presentation: Presentation
     /// The digest of the prototype's sources the frame was built from.
     public var revision: String
@@ -197,7 +224,7 @@ public struct Capture: Codable, Equatable {
     /// What the frame does not show as the platform would.
     public var approximations: [String]
 
-    /// What every capture of the macOS host leaves out.
+    /// What every capture of the macOS host leaves out, of the Mac it draws.
     public static let hostApproximations = [
         "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
         "the window's title is resolved by AppKit in the host's language, not the variant's locale",

@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// A rendering environment (GLOSSARY.md): size, appearance, text scale and
-/// locale. A variant on the macOS host approximates its platform; what it
-/// cannot reproduce is named in `approximations`.
+/// A host: the process that renders one platform's screens natively.
+public enum HostPlatform: String, Codable, Sendable {
+    case iOS
+    case macOS
+}
+
+/// A rendering environment (GLOSSARY.md): platform, size, appearance, text
+/// scale and locale. Its platform picks the one host that renders it.
 public struct Variant: Codable, Equatable, Hashable, Sendable {
     public var id: String
-    /// The platform the size stands for: `iPhone`, `iPad` or `Mac`.
+    /// The device it is drawn for: `iPhone`, `iPad` or `Mac` (`devices`).
     public var platform: String
     public var width: Double
     public var height: Double
@@ -27,31 +32,51 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
         self.locale = locale
     }
 
-    /// The variants every prototype is captured in unless it names its own.
+    /// The variants every prototype is captured in unless it names its own:
+    /// each target's, of which a host draws only its own platform's.
     public static let standard: [Variant] = [
         Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
         Variant("iphone-dark-xxl", platform: "iPhone", width: 393, height: 852, dark: true, textSize: "xxxLarge"),
         Variant("ipad-light", platform: "iPad", width: 820, height: 1180),
         Variant("mac-light", platform: "Mac", width: 1024, height: 720),
+        Variant("mac-dark", platform: "Mac", width: 1024, height: 720, dark: true),
     ]
 
-    /// What the macOS host draws differently from the platform this
-    /// variant stands for: a capture is evidence of layout and content, not
-    /// of these. Physical-device checks stay pending for them (ADR 0002).
-    public var approximations: [String] {
-        switch platform {
-        case "Mac":
-            return []
-        default:
-            return [
-                "rendered by AppKit's SwiftUI on macOS, not \(platform)'s UIKit",
-                "no safe areas, status bar or home indicator",
-                "macOS system fonts and control styles stand in for \(platform)'s",
-                "no software keyboard",
-                "no touch, haptics or device sensors",
-            ]
+    /// Each device a variant names, the target platform it runs and the
+    /// host that alone renders it (ADR 0002): fixtures/platforms.json, which
+    /// tide-xcode's test reads too. Nothing else, not a size, a name, a
+    /// phase or which host is at hand, moves a variant to another host.
+    public static let devices: [String: (target: String, host: HostPlatform)] = [
+        "iPhone": ("iOS", .iOS),
+        "iPad": ("iPadOS", .iOS),
+        "Mac": ("macOS", .macOS),
+    ]
+
+    /// The target platform this variant's device runs; nil for a device
+    /// none of `devices`.
+    public var target: String? { Variant.devices[platform]?.target }
+
+    /// The one host that may render this variant.
+    public var host: HostPlatform? { Variant.devices[platform]?.host }
+
+    /// Why `host` may not draw this variant, or nil when it may: another
+    /// platform's, a device no table names, or a trait the platform would
+    /// not take (macOS has no Dynamic Type).
+    public func refusal(on host: HostPlatform) -> String? {
+        guard let mine = self.host else {
+            return "variant \(id) names the platform `\(platform)`, none of \(Variant.devices.keys.sorted().joined(separator: ", ")): its platform alone picks the host that renders it"
         }
+        guard mine == host else {
+            let elsewhere = mine == .iOS ? "where an iOS host is available; none is in this tide-xcode yet" : "on the macOS host"
+            return "variant \(id) is \(Variant.a(platform)) screen, and only \(Variant.a(mine.rawValue)) host renders \(mine.rawValue): the \(host.rawValue) host renders \(host.rawValue) alone. Select \(Variant.a(host == .macOS ? "Mac" : "iPhone or iPad")) variant here, or run this one \(elsewhere)"
+        }
+        if mine == .macOS, textSize != "large" {
+            return "variant \(id) asks macOS for the text size \(textSize), which it would not take: macOS has no Dynamic Type, so a Mac variant keeps `large`"
+        }
+        return nil
     }
+
+    private static func a(_ word: String) -> String { (word.first == "i" ? "an " : "a ") + word }
 
     var dynamicTypeSize: DynamicTypeSize {
         DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large

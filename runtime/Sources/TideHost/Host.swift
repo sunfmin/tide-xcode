@@ -114,6 +114,9 @@ public struct HostReply: Codable, Equatable {
     /// The actions the views sent and the run took, encoded from the
     /// prototype's typed actions.
     public var actions: [JSONValue]?
+    /// `catalog`'s answer: the loaded prototype's variants this host does
+    /// not draw, each with why. The catalogs answered leave them out.
+    public var uncovered: [Uncovered]?
     /// `shot`'s PNG, base64.
     public var png: String?
     /// Milliseconds from reading the command to the frame drawn or the file
@@ -127,6 +130,13 @@ public struct HostReply: Codable, Equatable {
         self.reload = reload
         self.catalog = catalog
     }
+}
+
+/// A variant a host does not draw, and why: coverage another host owes.
+public struct Uncovered: Codable, Equatable {
+    public var variant: String
+    public var platform: String
+    public var reason: String
 }
 
 /// What a reload did: the build, the load, and each session kept or reset.
@@ -146,7 +156,8 @@ public struct ReloadReport: Codable, Equatable {
     }
 }
 
-/// The macOS host: one loaded prototype, any number of sessions on it.
+/// The macOS host: one loaded prototype, any number of sessions on it, each
+/// in a Mac variant (ADR 0002).
 @MainActor
 public final class SceneHost {
     public let builder: Builder
@@ -217,8 +228,9 @@ public final class SceneHost {
     private func answer(_ command: HostCommand) throws -> HostReply {
         switch command.command {
         case .catalog:
-            var reply = HostReply(catalog: module.catalog)
-            reply.catalogs = catalogs
+            var reply = HostReply(catalog: SceneHost.shown(module.catalog))
+            reply.catalogs = catalogs.map(SceneHost.shown)
+            reply.uncovered = SceneHost.uncovered(module.catalog.variants)
             reply.revision = revision
             return reply
         case .reload:
@@ -255,7 +267,7 @@ public final class SceneHost {
         case .scroll:
             session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
         case .variant:
-            session.show(try variant(command.variant, of: module))
+            try session.show(try variant(command.variant, of: module))
         case .capture:
             let capture = try session.capture(to: URL(fileURLWithPath: try need(command.path, "path")), revision: revision)
             return HostReply(session: session.summary, capture: capture)
@@ -396,13 +408,34 @@ public final class SceneHost {
         linked.first { $0.catalog.prototype == session.prototype } ?? module
     }
 
+    /// The variant `id` of `module`, refused unless this host draws it;
+    /// none: the first it draws.
     private func variant(_ id: String?, of module: LoadedModule) throws -> Variant {
         let variants = module.catalog.variants
-        guard let id else { return variants[0] }
+        guard let id else {
+            guard let first = variants.first(where: { $0.refusal(on: Session.host) == nil }) else {
+                throw HostError.refused("\(module.catalog.prototype) declares no variant the \(Session.host.rawValue) host draws: \(SceneHost.uncovered(variants).map(\.reason).joined(separator: "; "))")
+            }
+            return first
+        }
         guard let found = variants.first(where: { $0.id == id }) else {
             throw HostError.refused("no variant \(id); variants are \(variants.map(\.id).joined(separator: ", "))")
         }
+        try Session.admit(found)
         return found
+    }
+
+    /// The variants of `variants` this host does not draw, each with why:
+    /// coverage another host owes, reported and never drawn here.
+    static func uncovered(_ variants: [Variant]) -> [Uncovered] {
+        variants.compactMap { v in v.refusal(on: Session.host).map { Uncovered(variant: v.id, platform: v.platform, reason: $0) } }
+    }
+
+    /// `catalog` as this host shows it: the variants it draws alone.
+    static func shown(_ catalog: Catalog) -> Catalog {
+        var shown = catalog
+        shown.variants = catalog.variants.filter { $0.refusal(on: Session.host) == nil }
+        return shown
     }
 
     private func need<T>(_ value: T?, _ name: String) throws -> T {
