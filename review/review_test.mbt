@@ -795,19 +795,11 @@ test "a platform whose host failed is not covered: the evidence keeps the other 
     "[{\"platform\":\"iPadOS\",\"host\":\"iOS\",\"why\":\{Json::string(cause).stringify()}}]",
   )
   // The Mac's captures beside it are evidence as ever.
-  let read = @review.Evidence::read(
-    {
-      "kind": "tide-xcode.evidence",
-      "version": 1,
-      "revision": "r1",
-      "captures": Json::array([
-        capture("S", "s", [button("submit")], platform="macOS", host="macOS"),
-      ]),
-      "failed": Json::array(listed),
-    },
-    "the evidence",
-  )
-  assert_eq(read.failed(), failed)
+  o["captures"] = Json::array([
+    capture("S", "s", [button("submit")], platform="macOS", host="macOS"),
+  ])
+  let read = @review.Evidence::read(Json::object(o), "the evidence")
+  assert_eq(read.failed, FixedArray::from_array(failed))
   assert_eq(read.captures().length(), 1)
   let r = @review.request(read, None, system(), @design.catalog())
   guard ToJson::to_json(r) is Object(body) &&

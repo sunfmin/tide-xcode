@@ -155,7 +155,6 @@ pub struct Evidence {
   failed : FixedArray[Failed]
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
-pub fn Evidence::failed(Self) -> Array[Failed]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String

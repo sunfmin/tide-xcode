@@ -80,28 +80,16 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
   defer stand_down()
   let answer = ToJson::to_json(handle(Evidence(dir~)))
   guard answer is Object(a) &&
-    a.get("captures") is Some(Number(captures, ..)) &&
-    a.get("failed") is Some(Array(failed)) &&
+    a.get("captures") is Some(Number(1.0, ..)) &&
+    a.get("failed") is Some([{ "platform": "iOS", "why": String(why), .. }]) &&
     a.get("evidence") is Some(String(path)) else {
     fail("no evidence: \{answer.stringify()}")
   }
-  assert_eq(captures, 1.0)
-  assert_eq(
-    failed.map(f => {
-      guard f is Object(f) &&
-        f.get("platform") is Some(String(p)) &&
-        f.get("why") is Some(String(why)) else {
-        ""
-      }
-      assert_true(
-        why.contains("the iOS host captured nothing") &&
-        why.contains("the iOS host app got no window") &&
-        why.contains("evidence-iOS.log"),
-        msg=why,
-      )
-      p
-    }),
-    ["iOS"],
+  assert_true(
+    why.contains("the iOS host captured nothing") &&
+    why.contains("the iOS host app got no window") &&
+    why.contains("evidence-iOS.log"),
+    msg=why,
   )
   // The evidence written names it too, beside the Mac's capture.
   let written = @review.Evidence::read(
@@ -109,7 +97,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     "the evidence",
   )
   assert_eq(written.captures().map(c => c.variant.platform), [MacOS])
-  assert_eq(written.failed().map(f => (f.platform, f.host)), [(IOS, "iOS")])
+  assert_eq(written.failed.map(f => (f.platform, f.host)), [(IOS, "iOS")])
   // With no host drawing, there is no evidence: refused, as before.
   @fs.write_text(host, "#!/bin/sh\necho 'error: nothing'\nexit 1\n")
   let none = ToJson::to_json(handle(Evidence(dir~)))

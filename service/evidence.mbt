@@ -112,7 +112,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     captures=written.captures().length(),
     failing=FixedArray::from_array(failing),
     uncovered=FixedArray::from_array(written.uncovered()),
-    failed=FixedArray::from_array(written.failed()),
+    failed=written.failed,
     steps=FixedArray::from_array(ran),
   )
 }

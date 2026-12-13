@@ -129,12 +129,6 @@ pub fn Evidence::uncovered(self : Evidence) -> Array[Uncovered] {
 }
 
 ///|
-/// The platforms whose host failed, drawing none of them, and why.
-pub fn Evidence::failed(self : Evidence) -> Array[Failed] {
-  Array::from_fixed_array(self.failed)
-}
-
-///|
 /// The evidence's historical captures: each id, and why it is no evidence.
 pub fn Evidence::historical(self : Evidence) -> Array[(String, String)] {
   Array::from_fixed_array(self.historical)
