@@ -903,93 +903,110 @@ test "evidence: each display the platforms require, in each appearance and local
 }
 
 ///|
+/// One capture of the starter's list as `host` drew it in `variant`: its
+/// bar, title `Items`, a prominent `Add` and its container.
+fn host_capture(variant : String, host : String) -> @hostwire.Capture {
+  let c : @hostwire.Capture = {
+    path: "/tmp/x.png",
+    sha256: "ab12",
+    width: 786,
+    height: 1704,
+    scale: 2,
+    session: "s",
+    scenario: "list-loaded",
+    screen: "list",
+    variant,
+    platform: "iPhone",
+    host,
+    presentation: { focus: None, scroll: None, },
+    revision: "r1",
+    semantics: [{ id: "add", role: "button", label: "Add", }],
+    elements: Some([
+      {
+        id: "navigation-bar",
+        role: "toolbar",
+        label: None,
+        text: None,
+        frame: [0, 0, 393, 96],
+        enabled: true,
+        prominent: false,
+        heading: false,
+        background: None,
+      },
+      {
+        id: "navigation-title",
+        role: "text",
+        label: Some("Items"),
+        text: Some("Items"),
+        frame: [16, 52, 87, 41],
+        enabled: true,
+        prominent: false,
+        heading: true,
+        background: None,
+      },
+      {
+        id: "add",
+        role: "button",
+        label: Some("Add"),
+        text: None,
+        frame: [344, 100, 33, 44],
+        enabled: false,
+        prominent: true,
+        heading: false,
+        background: None,
+      },
+      {
+        id: "container",
+        role: "container",
+        label: None,
+        text: None,
+        frame: [0, 0, 393, 852],
+        enabled: true,
+        prominent: false,
+        heading: false,
+        background: Some("#F2F2F7"),
+      },
+    ]),
+    approximations: [],
+    runtime: None,
+  }
+  c
+}
+
+///|
+/// The captures manifest `host` wrote of `captures`.
+fn captures_manifest(
+  host : String,
+  captures : Array[@hostwire.Capture],
+) -> @hostwire.CapturesManifest {
+  let m : @hostwire.CapturesManifest = {
+    host_build: None,
+    prototype: "Todo",
+    revision: "r1",
+    host,
+    captures,
+    uncovered: [],
+    failing: {},
+    crashed: None,
+  }
+  m
+}
+
+///|
 test "evidence: the hosts' captures manifests read as the evidence `review request` reads" {
   let variants = @project.evidence_variants(manifest(), system())
-  let capture = (variant : String, host : String) => {
-    let c : @hostwire.Capture = {
-      path: "/tmp/x.png",
-      sha256: "ab12",
-      width: 786,
-      height: 1704,
-      scale: 2,
-      session: "s",
-      scenario: "list-loaded",
-      screen: "list",
-      variant,
-      platform: "iPhone",
-      host,
-      presentation: { focus: None, scroll: None, },
-      revision: "r1",
-      semantics: [{ id: "add", role: "button", label: "Add", }],
-      elements: Some([
-        {
-          id: "navigation-bar",
-          role: "toolbar",
-          label: None,
-          text: None,
-          frame: [0, 0, 393, 96],
-          enabled: true,
-          prominent: false,
-          heading: false,
-          background: None,
-        },
-        {
-          id: "navigation-title",
-          role: "text",
-          label: Some("Items"),
-          text: Some("Items"),
-          frame: [16, 52, 87, 41],
-          enabled: true,
-          prominent: false,
-          heading: true,
-          background: None,
-        },
-        {
-          id: "add",
-          role: "button",
-          label: Some("Add"),
-          text: None,
-          frame: [344, 100, 33, 44],
-          enabled: false,
-          prominent: true,
-          heading: false,
-          background: None,
-        },
-        {
-          id: "container",
-          role: "container",
-          label: None,
-          text: None,
-          frame: [0, 0, 393, 852],
-          enabled: true,
-          prominent: false,
-          heading: false,
-          background: Some("#F2F2F7"),
-        },
-      ]),
-      approximations: [],
-      runtime: None,
-    }
-    c
-  }
-  let manifest = (host : String, captures : Array[@hostwire.Capture]) => {
-    let m : @hostwire.CapturesManifest = {
-      host_build: None,
-      prototype: "Todo",
-      revision: "r1",
-      host,
-      captures,
-      uncovered: [],
-      failing: {},
-      crashed: None,
-    }
-    m
-  }
-  let ios = manifest("iOS", [
-    capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
+  let ios = captures_manifest("iOS", [
+    host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
   ])
-  let mac = manifest("macOS", [capture("mac-light-en-large", "macOS")])
-  let json = @project.evidence("r1", [ios, mac], variants)
+  let mac = captures_manifest("macOS", [
+    host_capture("mac-light-en-large", "macOS"),
+  ])
+  // `Items` has no Chinese yet: its text is lacked in zh-Hans alone.
+  let strings = @project.Strings::new(
+    catalog=Some("{\"sourceLanguage\": \"en\", \"strings\": {\"Items\": {}}}"),
+    sources=[],
+  )
+  let json = @project.evidence("r1", [ios, mac], variants, strings~)
   let e = @review.Evidence::read(json, "the evidence")
   assert_eq(e.revision(), "r1")
   assert_eq(e.historical(), [])
@@ -1003,18 +1020,31 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     "navigation-bar", "navigation-title", "add", "container",
   ])
   assert_eq(read[0].role, "toolbar")
-  assert_eq((read[1].heading, read[1].text), (true, Some("Items")))
+  assert_eq(
+    (read[1].heading, read[1].text, read[1].localized),
+    (true, Some("Items"), false),
+  )
+  assert_true(
+    e.captures()[1].elements[1].localized,
+    msg="English is the source",
+  )
   assert_eq(
     (read[2].prominent, read[2].enabled, read[2].y, read[2].height),
     (true, false, Some(100.0), Some(44.0)),
   )
   assert_eq(read[3].background, Some("#F2F2F7"))
   let bare = @hostwire.Capture::{
-    ..capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
+    ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
     elements: None,
   }
   let unread = try {
-    @project.evidence("r1", [manifest("iOS", [bare])], variants) |> ignore
+    @project.evidence(
+      "r1",
+      [captures_manifest("iOS", [bare])],
+      variants,
+      strings~,
+    )
+    |> ignore
     false
   } catch {
     _ => true
@@ -1028,7 +1058,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     crashed: Some({ "add-sheet": crash }),
   }
   let partial = @review.Evidence::read(
-    @project.evidence("r1", [crashed, mac], variants),
+    @project.evidence("r1", [crashed, mac], variants, strings~),
     "the evidence",
   )
   assert_eq(partial.captures().length(), 2)
@@ -1038,8 +1068,9 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   let refused = try {
     @project.evidence(
       "r1",
-      [manifest("iOS", [capture("iphone-light", "iOS")])],
+      [captures_manifest("iOS", [host_capture("iphone-light", "iOS")])],
       variants,
+      strings~,
     )
     |> ignore
     false
@@ -1047,6 +1078,45 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     _ => true
   }
   assert_true(refused)
+}
+
+///|
+test "evidence: a German Mac capture of a title the catalog has only in English is a `localized` error" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "de"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  let captures = ["mac-light-en-large", "mac-light-de-large"].map(variant => @hostwire.Capture::{
+    ..host_capture(variant, "macOS"),
+    platform: "Mac",
+  })
+  let manifest = captures_manifest("macOS", captures)
+  let strings = @project.Strings::new(
+    catalog=Some("{\"sourceLanguage\": \"en\", \"strings\": {\"Items\": {}}}"),
+    sources=[
+      (
+        "Sources/PantryApp/Screens.swift", "        .navigationTitle(Text(\"Items\", bundle: .module))",
+      ),
+    ],
+  )
+  let e = @review.Evidence::read(
+    @project.evidence("r1", [manifest], variants, strings~),
+    "the evidence",
+  )
+  let found = @review.run(e.captures(), e.captures().map(c => c.id()), system)
+  assert_eq(
+    found.map(f => f.finding().key()).filter(k => k.has_prefix("localized")),
+    ["localized:list/list-loaded#navigation-title"],
+  )
+  assert_eq(
+    found
+    .filter(f => f.finding().key().has_prefix("localized"))
+    .map(f => f.captures()),
+    [["list/list-loaded@macOS,1440x900,light,de,large"]],
+  )
 }
 
 ///|
