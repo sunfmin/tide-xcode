@@ -6,6 +6,15 @@
 pub impl ToJson for Request with fn to_json(self) {
   match self {
     Doctor => { "command": "doctor" }
+    Webdriver(port~, tide_host~, package_dir~, product~, idle~) =>
+      {
+        "command": "webdriver",
+        "port": ToJson::to_json(port),
+        "tide_host": ToJson::to_json(tide_host),
+        "package": optional_json(package_dir),
+        "product": optional_json(product),
+        "idle": ToJson::to_json(idle),
+      }
   }
 }
 
@@ -16,6 +25,20 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
   }
   match command {
     "doctor" => Doctor
+    "webdriver" => {
+      guard object.get("port") is Some(Number(port, ..)) &&
+        object.get("tide_host") is Some(String(tide_host)) &&
+        object.get("idle") is Some(Number(idle, ..)) else {
+        raise path.error("webdriver takes `port`, `tide_host` and `idle`")
+      }
+      Webdriver(
+        port=port.to_int(),
+        tide_host~,
+        package_dir=optional_from(object.get("package"), path),
+        product=optional_from(object.get("product"), path),
+        idle=idle.to_int(),
+      )
+    }
     _ => raise path.error("no command `\{command}`")
   }
 }
@@ -75,6 +98,8 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
+    Stopped(url~, requests~) =>
+      { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
     Refused(error~, faults~) =>
       { "error": ToJson::to_json(error), "faults": ToJson::to_json(faults) }
   }
@@ -88,6 +113,9 @@ pub impl @json.FromJson for Answer with fn from_json(json, path) {
   }
   if object.get("findings") is Some(findings) {
     Doctor(findings=@json.from_json(findings, path~))
+  } else if object.get("stopped") is Some(String(url)) &&
+    object.get("requests") is Some(Number(requests, ..)) {
+    Stopped(url~, requests=requests.to_int())
   } else if object.get("error") is Some(String(error)) &&
     object.get("faults") is Some(faults) {
     Refused(error~, faults=@json.from_json(faults, path~))

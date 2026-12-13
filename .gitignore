@@ -6,3 +6,4 @@ _build/
 # SwiftPM's build output and Xcode's package state.
 .build/
 .swiftpm/
+acceptance/node_modules/

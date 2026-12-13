@@ -10,6 +10,16 @@ pub let binary : String = "tide-xcode"
 pub(all) enum Request {
   /// `tide-xcode doctor`.
   Doctor
+  /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
+  /// (0 takes a free one) with `tide_host serve` on the prototype's package
+  /// and product; a session unused for `idle` seconds ends (0: never).
+  Webdriver(
+    port~ : Int32,
+    tide_host~ : String,
+    package_dir~ : String?,
+    product~ : String?,
+    idle~ : Int32,
+  )
 }
 
 ///|
@@ -26,18 +36,24 @@ pub(all) struct Finding {
 pub(all) enum Refusal {
   /// The arguments do not parse.
   Usage
+  /// The native host did not start.
+  NoHost
+  /// The endpoint could not listen on its port.
+  ListenFailed
 }
 
 ///|
 /// Every refusal, in the order the manual lists them.
 pub fn Refusal::all() -> Array[Refusal] {
-  [Usage]
+  [Usage, NoHost, ListenFailed]
 }
 
 ///|
 pub impl @help.Table for Refusal with fn code(self) {
   match self {
     Usage => "usage"
+    NoHost => "no_host"
+    ListenFailed => "listen_failed"
   }
 }
 
@@ -46,6 +62,10 @@ pub impl @help.Table for Refusal with fn help(self) {
   match self {
     Usage =>
       "The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes."
+    NoHost =>
+      "`tide-host serve` did not start or did not answer its catalog: the message has what it printed. Build it with `swift build --package-path runtime` and pass its path as `--tide-host`."
+    ListenFailed =>
+      "The endpoint could not listen on 127.0.0.1 at the port asked for, which another process may hold: pass another `--port`, or 0 for a free one."
   }
 }
 
@@ -66,6 +86,9 @@ pub(all) struct Fault {
 pub(all) enum Answer {
   /// `doctor`'s answer: each finding with its fix.
   Doctor(findings~ : FixedArray[Finding])
+  /// `webdriver`'s answer once its stdin closed: where it served and how many
+  /// requests it answered.
+  Stopped(url~ : String, requests~ : Int32)
   /// A refusal, naming every fault at once.
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -103,6 +126,8 @@ pub fn Refusal::exit_code(
 } {
   match self {
     Usage => ExitCode::new(2)
+    NoHost => ExitCode::new(3)
+    ListenFailed => ExitCode::new(4)
   }
 }
 
