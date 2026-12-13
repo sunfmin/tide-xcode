@@ -316,5 +316,18 @@ final class HostWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
     override var canBecomeKey: Bool { true }
+    // AppKit asks these, not the two above, whether to draw a control's
+    // tint, its label and the title as active, and they ask whether the
+    // app is: `tide-host` never is, so without them a `.borderedProminent`
+    // button draws white with a dark label.
+    @objc func _hasActiveAppearance() -> Bool { true }
+    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
+    @objc func _hasKeyAppearance() -> Bool { true }
+    @objc func _hasMainAppearance() -> Bool { true }
+    @objc func _hasActiveControls() -> Bool { true }
+    @objc func _isKeyWindow() -> Bool { true }
+    @objc func _isKeyWindowIgnoringFocus() -> Bool { true }
+    @objc func hasKeyAppearance() -> Bool { true }
+    @objc func hasMainAppearance() -> Bool { true }
 }
 #endif

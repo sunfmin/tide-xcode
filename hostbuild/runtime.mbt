@@ -613,6 +613,19 @@ let runtime_files : Array[(String, String)] = [
       #|    override var isKeyWindow: Bool { true }
       #|    override var isMainWindow: Bool { true }
       #|    override var canBecomeKey: Bool { true }
+      #|    // AppKit asks these, not the two above, whether to draw a control's
+      #|    // tint, its label and the title as active, and they ask whether the
+      #|    // app is: `tide-host` never is, so without them a `.borderedProminent`
+      #|    // button draws white with a dark label.
+      #|    @objc func _hasActiveAppearance() -> Bool { true }
+      #|    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
+      #|    @objc func _hasKeyAppearance() -> Bool { true }
+      #|    @objc func _hasMainAppearance() -> Bool { true }
+      #|    @objc func _hasActiveControls() -> Bool { true }
+      #|    @objc func _isKeyWindow() -> Bool { true }
+      #|    @objc func _isKeyWindowIgnoringFocus() -> Bool { true }
+      #|    @objc func hasKeyAppearance() -> Bool { true }
+      #|    @objc func hasMainAppearance() -> Bool { true }
       #|}
       #|#endif
       #|
@@ -5033,4 +5046,4 @@ let runtime_files : Array[(String, String)] = [
 
 ///|
 /// The digest of `runtime_files`: the name of their build in the cache.
-pub let runtime_digest : String = "26815f3dad3f49d4"
+pub let runtime_digest : String = "83a5561f8f18c672"

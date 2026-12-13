@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import TideScene
 import XCTest
 
@@ -140,6 +141,43 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(refused.declared.contains("detail"))
         XCTAssertEqual(refused.captures, [])
         XCTAssertFalse(FileManager.default.fileExists(atPath: other))
+    }
+
+    /// A Mac capture draws its window as the active one, as a user sees
+    /// it: a `.borderedProminent` button is filled with its tint and its
+    /// label is white, never the white button and dark label of a window
+    /// in the background.
+    func testAMacCaptureDrawsTheWindowActiveWithAProminentButtonTinted() throws {
+        // `tide-host` itself, as tide-xcode runs it: this test's own process
+        // draws its windows active whatever the host does.
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let png = out.appendingPathComponent("failure.png").path
+        let commands = [
+            HostCommand(.open, session: "a", scenario: "list-failure", variant: "mac-light"),
+            HostCommand(.controls, session: "a"),
+            HostCommand(.capture, session: "a", path: png),
+        ]
+        let input = commands.map { String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) }.joined(separator: "\n") + "\n"
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["serve", "--package", HostTests.package.path, "--product", "TasksScenes"]
+        let (stdin, stdout) = (Pipe(), Pipe())
+        (process.standardInput, process.standardOutput) = (stdin, stdout)
+        try process.run()
+        stdin.fileHandleForWriting.write(Data(input.utf8))
+        try stdin.fileHandleForWriting.close()
+        let said = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        let replies = said.split(separator: "\n").compactMap { try? JSONDecoder().decode(HostReply.self, from: Data($0.utf8)) }
+        XCTAssertNil(replies.first { $0.error != nil }?.error, said)
+        let button = try XCTUnwrap(replies.compactMap(\.controls).first?.first { $0.id == "tasks.retry" }?.rect, said)
+        let pixels = try Pixels(png)
+        let inside = pixels.within(x: Double(button.x) + 3, y: Double(button.y) + 3, width: Double(button.width) - 6, height: Double(button.height) - 6)
+        XCTAssertFalse(inside.isEmpty, "\(button)")
+        let tinted = inside.filter { $0.blue - $0.red > 0.4 }.count
+        XCTAssertGreaterThan(Double(tinted) / Double(max(1, inside.count)), 0.5, "the button is filled with its tint: \(button)")
+        XCTAssertTrue(inside.contains { min($0.red, $0.green, $0.blue) > 0.9 }, "its label is white")
+        XCTAssertFalse(inside.contains { max($0.red, $0.green, $0.blue) < 0.35 }, "no dark label")
     }
 
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
@@ -315,5 +353,35 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(Measure.Stats([40, 160]).meets(100))
         XCTAssertFalse(Measure.Stats([40], failures: 1).meets(100))
         XCTAssertFalse(Measure.Stats([]).meets(100))
+    }
+}
+
+/// A PNG's pixels, sRGB, read in points of a 2x capture.
+struct Pixels {
+    struct RGB { var red, green, blue: Double }
+    let width: Int, height: Int
+    private let bytes: [UInt8]
+
+    init(_ path: String) throws {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw HostError.refused("no image at \(path)") }
+        (width, height) = (image.width, image.height)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        self.bytes = bytes
+    }
+
+    /// Every pixel of the rectangle in points, from the top left.
+    func within(x: Double, y: Double, width: Double, height: Double) -> [RGB] {
+        var found: [RGB] = []
+        for row in Int(y * 2)..<Int((y + height) * 2) where row >= 0 && row < self.height {
+            for column in Int(x * 2)..<Int((x + width) * 2) where column >= 0 && column < self.width {
+                let at = (row * self.width + column) * 4
+                found.append(RGB(red: Double(bytes[at]) / 255, green: Double(bytes[at + 1]) / 255, blue: Double(bytes[at + 2]) / 255))
+            }
+        }
+        return found
     }
 }
