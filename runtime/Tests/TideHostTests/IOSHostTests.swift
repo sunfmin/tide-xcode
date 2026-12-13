@@ -98,7 +98,41 @@ final class IOSHostSetupTests: XCTestCase {
             1000 Thread_2
             + 1000 elsewhere  (in libsystem_kernel.dylib) + 8  [0x6]
         """
-        XCTAssertEqual(Launched.heaviest(sampled), "_AXSApplicationAccessibilitySetEnabled (libAccessibility.dylib) < static Canvas.enableAccessibility() (tide-ios-host) < main (tide-ios-host) < start (dyld)")
+        XCTAssertEqual(Launched.stuck(sampled), "Its main thread was in: _AXSApplicationAccessibilitySetEnabled (libAccessibility.dylib) < static Canvas.enableAccessibility() (tide-ios-host) < main (tide-ios-host) < start (dyld)")
+    }
+
+    /// An app SIGKILLed while starting up counts to AppKit as one that
+    /// crashed reopening its windows: its next launch waits on an alert
+    /// asking whether to reopen them, idle in its run loop, and no scene
+    /// connects (the trial of 2026-12-14). The app is launched asking nothing of an
+    /// earlier run's windows; one held at an alert is named, with the way
+    /// out, not by the run loop's innermost frames.
+    func testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed() {
+        let directory = URL(fileURLWithPath: "/s/app-0")
+        XCTAssertEqual(Launched.open(URL(fileURLWithPath: "/s/app-0/TideHost.app"), in: directory),
+                       ["open", "-n", "--stdin", "/s/app-0/stdin", "--stdout", "/s/app-0/stdout", "--stderr", "/s/app-0/stderr.log",
+                        "/s/app-0/TideHost.app", "--args", "-ApplePersistenceIgnoreState", "YES"])
+        let sampled = """
+        Call graph:
+            991 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+            + 991 start  (in dyld) + 6652  [0x1]
+            +   991 main  (in tide-ios-host) + 392  [0x2]  main.swift:104
+            +     991 UIApplicationMain  (in UIKitCore) + 148  [0x3]
+            +       991 -[NSApplication(NSAppleEventHandling) _handleAEOpenEvent:]  (in AppKit) + 480  [0x4]
+            +         991 -[NSPersistentUIManager promptToIgnorePersistentState]  (in AppKit) + 60  [0x5]
+            +           991 -[NSPersistentUIRestorer promptToIgnorePersistentStateWithCrashHistory:]  (in AppKit) + 240  [0x6]
+            +             991 -[NSAlert runModal]  (in AppKit) + 196  [0x7]
+            +               991 _NSTryRunModal  (in AppKit) + 100  [0x8]
+            +                 991 __CFRunLoopRun  (in CoreFoundation) + 1188  [0x9]
+            +                   991 __CFRunLoopServiceMachPort  (in CoreFoundation) + 160  [0xa]
+            +                     991 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0xb]
+        """
+        let said = Launched.stuck(sampled) ?? ""
+        XCTAssertTrue(said.contains("an alert asking whether to reopen the windows of a launch that ended unexpectedly"), said)
+        XCTAssertTrue(said.contains("Saved Application State/dev.tidexcode.host*~iosmac.savedState"), said)
+        XCTAssertFalse(said.contains("mach_msg2_trap"), said)
+        let other = sampled.replacingOccurrences(of: "promptToIgnorePersistentState", with: "showSomething")
+        XCTAssertEqual(Launched.stuck(other), "Its main thread waits on a modal alert, which no one answers, so no scene connects: -[NSPersistentUIRestorer showSomethingWithCrashHistory:] (AppKit) < -[NSPersistentUIManager showSomething] (AppKit) < -[NSApplication(NSAppleEventHandling) _handleAEOpenEvent:] (AppKit)")
     }
 
     func testADevicesCommandIsALineNumberedInTheOrderSent() {
