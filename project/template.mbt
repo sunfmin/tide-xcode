@@ -1606,14 +1606,21 @@ let template_files : Array[(String, String)] = [
       #|        try files.createDirectory(at: directory, withIntermediateDirectories: true)
       #|        var seconds = 0.0
       #|        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
-      #|            let built = try library.build()
-      #|            let (executable, appSeconds) = try app.executable()
-      #|            seconds = built.seconds + appSeconds
-      #|            return try bundle(built.library, executable, bundleID: bundleID, revision: revision, in: directory)
+      #|            let built = try build(library: library.build, app: app.executable)
+      #|            seconds = built.seconds
+      #|            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, in: directory)
       #|        }
       #|        let wrapper = directory.appendingPathComponent("TideHost.app")
       #|        try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
       #|        return (wrapper, seconds)
+      #|    }
+      #|
+      #|    /// Builds the library, then the app's executable; answers both and the
+      #|    /// seconds their builds took together.
+      #|    static func build(library: () throws -> (library: URL, seconds: Double), app: () throws -> (URL, Double)) throws -> (library: URL, executable: URL, seconds: Double) {
+      #|        let built = try library()
+      #|        let (executable, seconds) = try app()
+      #|        return (built.library, executable, built.seconds + seconds)
       #|    }
       #|
       #|    /// Puts `library` and the app's `executable` in an app bundle, unsigned,
