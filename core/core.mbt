@@ -686,8 +686,27 @@ pub fn Answer::upgraded(
 }
 
 ///|
-/// `measure`'s answer: blocked when a budget is not met.
-pub fn Answer::measured(report : Json, over : Array[String]) -> Answer {
+/// `measure`'s answer from each host's measurement, by the host's name:
+/// with one host the report is its own; with several, each host's by its
+/// name, and each budget not met names its host. Blocked when a budget is
+/// not met on one of them.
+pub fn Answer::measured(
+  reports : Array[(String, @hostwire.Measurement)],
+) -> Answer {
+  let several = reports.length() > 1
+  let over = []
+  let by_host : Map[String, Json] = Map([])
+  for r in reports {
+    let (host, measured) = r
+    for miss in measured.over {
+      over.push(if several { "\{host} host: \{miss}" } else { miss })
+    }
+    by_host[host] = ToJson::to_json(measured)
+  }
+  let report = match reports {
+    [(_, only)] => ToJson::to_json(only)
+    _ => Json::object(by_host)
+  }
   Measured(
     report=report.stringify(),
     over=FixedArray::from_array(over),

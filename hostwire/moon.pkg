@@ -1,0 +1,15 @@
+// The host's contract, MoonBit's one reader of it (docs/adr/0007-native-host.md,
+// Boundary): each command `tide-host serve` takes, its reply, and each file
+// the host writes that tide-xcode reads, typed as runtime/Sources/TideHost
+// declares them. Pure: no I/O. Not proof-enabled: its types carry the
+// host's `Json` values, maps and arrays, which `moon prove` cannot read; the
+// fixtures of fixtures/wire/ hold it to Wire.swift instead.
+import {
+  "tide-xcode/input",
+  "moonbitlang/core/json",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"

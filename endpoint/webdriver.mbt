@@ -40,7 +40,7 @@ priv struct Scene {
   runtime : @protocol.Runtime
   mut generation : Int32
   mut frame : Int32
-  mut controls : Array[@webdriver.HostControl]
+  mut controls : Array[@hostwire.Control]
   mut focus : String?
   mut pointer : (Int32, Int32)
   timeouts : Map[String, Json]
@@ -278,22 +278,19 @@ async fn Provider::answer(
   }
   scene.used = @async.now()
   let mut host_ms = 0.0
-  let ask = async fn(command : Map[String, Json]) -> Json {
-    command["session"] = Json::string(id)
-    let reply = self.host().ask(command)
-    if reply is Object(o) && o.get("ms") is Some(Number(ms, ..)) {
-      host_ms = host_ms + ms
+  let ask = async fn(command : @hostwire.Command) {
+    let answer = self.host().ask(command, session=id)
+    if answer is Ok(reply) {
+      host_ms = host_ms + reply.ms
     }
-    reply
+    answer
   }
   // The session's frame, or one control of it, at the scale its
   // observation names.
-  let shoot = async fn(of : Map[String, Json]) -> String {
-    of["command"] = "shot"
-    of["scale"] = Json::number(@webdriver.frame_scale.to_double())
-    shot(ask(of))
+  let shoot = async fn(target : String?, index : Int32?) -> String {
+    shot(ask(Shot(target~, index~, scale=Some(@webdriver.frame_scale))))
   }
-  let frame = async fn() -> String { shoot({}) }
+  let frame = async fn() -> String { shoot(None, None) }
   let element = () => {
     let handle = @webdriver.resolve(
       routed.element.unwrap_or(""),
@@ -397,12 +394,7 @@ async fn Provider::answer(
       let index = element()
       let control = scene.controls[index]
       Json::string(
-        shoot({
-          "target": Json::string(control.id),
-          "index": Json::number(
-            @webdriver.nth_of(scene.controls, index).to_double(),
-          ),
-        }),
+        shoot(Some(control.id), Some(@webdriver.nth_of(scene.controls, index))),
       )
     }
     Extension(ListScenarios) => @json.to_json(self.scenarios())
@@ -411,7 +403,7 @@ async fn Provider::answer(
       self.look(scene, ask)
       let controls = []
       for i, control in scene.controls {
-        controls.push(control.to_wire(self.handle(scene, i)))
+        controls.push(@webdriver.to_wire(control, self.handle(scene, i)))
       }
       @json.to_json(
         ({ state: self.state(scene), controls, } : @protocol.Inspection),
@@ -454,15 +446,15 @@ async fn Provider::answer(
       @json.to_json(self.state(scene))
     }
     Extension(Reload) => {
-      let reply = self.host().ask({ "command": "reload" })
-      guard reply is Object(o) && o.get("reload") is Some(report) else {
+      let reply = answered(self.host().ask(Reload))
+      guard reply.reload is Some(report) else {
         raise @webdriver.WireError(
           UnknownError,
-          "the host did not reload: \{reply.stringify()}",
+          "the host did not reload: \{ToJson::to_json(reply).stringify()}",
           None,
         )
       }
-      if report is Object(r) && r.get("error") is Some(String(why)) {
+      if report.error is Some(why) {
         raise @webdriver.WireError(
           UnknownError,
           "the reload failed: \{why}",
@@ -492,23 +484,43 @@ fn locator(body : Json) -> (String, String) raise @webdriver.WireError {
 }
 
 ///|
-fn shot(reply : Json) -> String raise @webdriver.WireError {
-  guard reply is Object(o) && o.get("png") is Some(String(png)) else {
-    raise @webdriver.WireError(
-      UnknownError,
-      "the host drew no frame: \{error_of(reply)}",
-      None,
-    )
+fn shot(
+  answer : Result[@hostwire.Reply, @hostwire.HostFault],
+) -> String raise @webdriver.WireError {
+  match answer {
+    Ok({ png: Some(png), .. }) => png
+    Ok(reply) =>
+      raise @webdriver.WireError(
+        UnknownError,
+        "the host drew no frame: \{ToJson::to_json(reply).stringify()}",
+        None,
+      )
+    Err(fault) =>
+      raise @webdriver.WireError(
+        UnknownError,
+        "the host drew no frame: \{fault.error}",
+        None,
+      )
   }
-  png
 }
 
 ///|
-fn error_of(reply : Json) -> String {
-  if reply is Object(o) && o.get("error") is Some(String(why)) {
-    why
-  } else {
-    reply.stringify()
+/// What the session's command is asked of the host with: the command, the
+/// session given by whoever holds it.
+type Ask = async (@hostwire.Command) -> Result[
+  @hostwire.Reply,
+  @hostwire.HostFault,
+]
+
+///|
+/// The host's reply; its fault refused as an unknown error, with what the
+/// host said.
+fn answered(
+  answer : Result[@hostwire.Reply, @hostwire.HostFault],
+) -> @hostwire.Reply raise @webdriver.WireError {
+  match answer {
+    Ok(reply) => reply
+    Err(fault) => raise @webdriver.WireError(UnknownError, fault.error, None)
   }
 }
 
@@ -558,14 +570,18 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
   let id = random_id()
   let opened = self
     .host()
-    .ask({
-      "command": "open",
-      "session": Json::string(id),
-      "scenario": Json::string(scenario),
-      "variant": Json::string(variant_id),
-    })
-  if opened is Object(o) && o.get("error") is Some(String(why)) {
-    raise @webdriver.WireError(SessionNotCreated, why, None)
+    .ask(
+      Open(
+        scenario~,
+        finished=None,
+        variant=Some(variant_id),
+        restore=None,
+        store=None,
+      ),
+      session=id,
+    )
+  if opened is Err(fault) {
+    raise @webdriver.WireError(SessionNotCreated, fault.error, None)
   }
   let scene : Scene = {
     id,
@@ -590,10 +606,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
     sending: @async.Mutex(),
   }
   self.scenes[id] = scene
-  self.look(scene, command => {
-    command["session"] = Json::string(id)
-    self.host().ask(command)
-  })
+  self.look(scene, command => self.host().ask(command, session=id))
   let capabilities : Map[String, Json] = Map([
     ("browserName", "moonlight"),
     (@protocol.capability_profile, Json::string(version)),
@@ -628,7 +641,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> (Json, Double) {
 async fn Provider::end(self : Provider, id : String) -> Unit {
   guard self.scenes.get(id) is Some(scene) else { return }
   self.scenes.remove(id)
-  let _ = self.host().ask({ "command": "close", "session": Json::string(id) })
+  let _ = self.host().ask(Close, session=id)
   for socket in scene.sockets {
     socket.close()
   }
@@ -651,44 +664,30 @@ async fn Provider::expire(self : Provider) -> Unit {
 
 ///|
 /// Reads the session's controls and focus as the host shows them now.
-async fn Provider::look(
-  self : Provider,
-  scene : Scene,
-  ask : async (Map[String, Json]) -> Json,
-) -> Unit {
+async fn Provider::look(self : Provider, scene : Scene, ask : Ask) -> Unit {
   ignore(self)
-  take(scene, ask({ "command": "controls" }))
+  take(scene, answered(ask(Controls)))
 }
 
 ///|
 /// Takes a host reply's controls and focus as the session's: those it
 /// shows, as a person sees them. A control scrolled out of its container, or
 /// drawn nowhere, is in no Inspect, Find or hit test until it shows.
-fn take(scene : Scene, reply : Json) -> Unit raise {
-  guard reply is Object(o) else { return }
-  if o.get("controls") is Some(Array(controls)) {
-    scene.controls = controls
-      .map(c => (@json.from_json(c) : @webdriver.HostControl))
-      .filter(c => !c.has("offscreen"))
+fn take(scene : Scene, reply : @hostwire.Reply) -> Unit {
+  if reply.controls is Some(controls) {
+    scene.controls = controls.filter(c => !c.has("offscreen"))
   }
-  if o.get("bounds") is Some(bounds) {
-    scene.bounds = @json.from_json(bounds)
+  if reply.bounds is Some(b) {
+    scene.bounds = { x: b.x, y: b.y, width: b.width, height: b.height, }
   }
-  if o.get("textSize") is Some(String(size)) {
+  if reply.text_size is Some(size) {
     scene.text_category = size
   }
-  if o.get("approximations") is Some(limitations) {
-    scene.limitations = @json.from_json(limitations)
+  if reply.approximations is Some(limitations) {
+    scene.limitations = limitations
   }
-  if o.get("session") is Some(Object(session)) {
-    scene.focus = match session.get("presentation") {
-      Some(Object(p)) =>
-        match p.get("focus") {
-          Some(String(f)) => Some(f)
-          _ => None
-        }
-      _ => None
-    }
+  if reply.session is Some(session) {
+    scene.focus = session.presentation.focus
   }
 }
 
@@ -698,46 +697,38 @@ fn take(scene : Scene, reply : Json) -> Unit raise {
 async fn Provider::input(
   self : Provider,
   scene : Scene,
-  ask : async (Map[String, Json]) -> Json,
+  ask : Ask,
   kind : @protocol.ActionKind,
   index : Int32,
   text : String?,
 ) -> Unit {
   let control = scene.controls[index]
-  let command : Map[String, Json] = {
-    "command": Json::string(
-      match kind {
-        Type | Key => "type"
-        Clear => "clear"
-        Click | Press => "press"
-        Scroll => "wheel"
-      },
-    ),
-    "target": Json::string(control.id),
-    "index": Json::number(@webdriver.nth_of(scene.controls, index).to_double()),
+  let target = control.id
+  let nth = Some(@webdriver.nth_of(scene.controls, index))
+  let command : @hostwire.Command = match kind {
+    Type | Key => Type(target~, index=nth, text=text.unwrap_or(""))
+    Clear => Clear(target~, index=nth)
+    Click | Press => Press(target~, index=nth)
+    // A wheel scrolls what is under a point: `step` asks it.
+    Scroll =>
+      raise @webdriver.WireError(
+        UnknownError,
+        "a scroll is a wheel at a point, never an input on a control",
+        None,
+      )
   }
-  if text is Some(text) {
-    command["text"] = Json::string(text)
-  }
-  let reply = ask(command)
-  if reply is Object(o) && o.get("error") is Some(String(why)) {
-    raise match o.get("refusal") {
-      Some(String("not-interactable")) =>
-        @webdriver.WireError(ElementNotInteractable, why, None)
-      Some(String("missing-target")) =>
-        @webdriver.fail(NoSuchElement, why, MissingTarget)
-      _ => @webdriver.WireError(UnknownError, why, None)
-    }
-  }
-  let changed = match reply {
-    Object(o) =>
-      match o.get("changed") {
-        Some(Array(ids)) =>
-          ids.filter_map(i => if i is String(i) { Some(i) } else { None })
-        _ => []
+  let reply = match ask(command) {
+    Ok(reply) => reply
+    Err({ error: why, refusal, }) =>
+      raise match refusal {
+        Some(NotInteractable) =>
+          @webdriver.WireError(ElementNotInteractable, why, None)
+        Some(MissingTarget) =>
+          @webdriver.fail(NoSuchElement, why, MissingTarget)
+        None => @webdriver.WireError(UnknownError, why, None)
       }
-    _ => []
   }
+  let changed = reply.changed.unwrap_or([])
   take(scene, reply)
   self.acted(scene, @webdriver.action(kind, control, text), changed)
 }
@@ -771,7 +762,7 @@ async fn Provider::acted(
 async fn Provider::step(
   self : Provider,
   scene : Scene,
-  ask : async (Map[String, Json]) -> Json,
+  ask : Ask,
   step : @webdriver.Step,
 ) -> Unit {
   let at = (x : Int32, y : Int32, origin : String?) => {
@@ -825,15 +816,22 @@ async fn Provider::step(
       @webdriver.hit_test(scene.controls, x, y) |> ignore
       let container = @webdriver.scroll_container(scene.controls, x, y)
       let before = scene.controls.map(c => c.rect)
-      let reply = ask({
-        "command": "wheel",
-        "x": Json::number(x.to_double()),
-        "y": Json::number(y.to_double()),
-        "dx": Json::number(dx.to_double()),
-        "dy": Json::number(dy.to_double()),
-      })
-      if reply is Object(o) && o.get("error") is Some(String(why)) {
-        raise @webdriver.fail(ElementNotInteractable, why, NotScrollable)
+      let reply = match
+        ask(
+          Wheel(
+            x=x.to_double(),
+            y=y.to_double(),
+            dx=dx.to_double(),
+            dy=dy.to_double(),
+          ),
+        ) {
+        Ok(reply) => reply
+        Err(fault) =>
+          raise @webdriver.fail(
+            ElementNotInteractable,
+            fault.error,
+            NotScrollable,
+          )
       }
       take(scene, reply)
       // The container changed when anything in it moved.
@@ -858,7 +856,7 @@ async fn Provider::step(
 async fn Provider::select(
   self : Provider,
   scene : Scene,
-  ask : async (Map[String, Json]) -> Json,
+  ask : Ask,
   scenario : String,
   variant : @protocol.Variant?,
 ) -> Unit {
@@ -887,24 +885,24 @@ async fn Provider::select(
     )
   }
   let (variant_id, variant) = offered[found]
-  let check = (reply : Json) => {
-    if reply is Object(o) && o.get("error") is Some(String(why)) {
-      raise @webdriver.WireError(UnknownError, why, None)
-    }
-  }
   if catalog.prototype == scene.prototype {
-    check(ask({ "command": "scenario", "scenario": Json::string(scenario) }))
-    check(ask({ "command": "variant", "variant": Json::string(variant_id) }))
-    check(ask({ "command": "focus" }))
+    answered(ask(Scenario(scenario~, finished=None))) |> ignore
+    answered(ask(Variant(variant=variant_id))) |> ignore
+    answered(ask(Focus(target=None))) |> ignore
   } else {
-    check(ask({ "command": "close" }))
-    check(
-      ask({
-        "command": "open",
-        "scenario": Json::string(scenario),
-        "variant": Json::string(variant_id),
-      }),
+    answered(ask(Close)) |> ignore
+    answered(
+      ask(
+        Open(
+          scenario~,
+          finished=None,
+          variant=Some(variant_id),
+          restore=None,
+          store=None,
+        ),
+      ),
     )
+    |> ignore
     scene.prototype = catalog.prototype
   }
   scene.scenario = scenario
@@ -920,18 +918,16 @@ async fn Provider::select(
 /// session whose command is running, whose lock is already held.
 async fn Provider::reloaded(
   self : Provider,
-  report : Json,
+  report : @hostwire.ReloadReport,
   held? : String,
 ) -> Unit {
-  if report is Object(r) {
-    if r.get("error") is Some(_) {
-      return
-    }
-    // A build of other sources is the prototype's next revision.
-    if r.get("revision") is Some(String(digest)) && digest != self.digest {
-      self.revision = self.revision + 1
-      self.digest = digest
-    }
+  if report.error is Some(_) {
+    return
+  }
+  // A build of other sources is the prototype's next revision.
+  if report.revision != self.digest {
+    self.revision = self.revision + 1
+    self.digest = report.revision
   }
   for id, scene in self.scenes {
     let mine = held is Some(h) && h == id
@@ -940,10 +936,7 @@ async fn Provider::reloaded(
     }
     let previous = scene.generation
     scene.generation = previous + 1
-    self.look(scene, command => {
-      command["session"] = Json::string(id)
-      self.host().ask(command)
-    }) catch {
+    self.look(scene, command => self.host().ask(command, session=id)) catch {
       _ => ()
     }
     self.framed(scene)
@@ -964,8 +957,8 @@ async fn Provider::reloaded(
 
 ///|
 /// A line the host wrote unasked: a reload on a saved source.
-async fn Provider::unasked(self : Provider, line : Json) -> Unit {
-  if line is Object(o) && o.get("reload") is Some(report) {
+async fn Provider::unasked(self : Provider, line : @hostwire.Reply) -> Unit {
+  if line.reload is Some(report) {
     self.reloaded(report) catch {
       _ => ()
     }

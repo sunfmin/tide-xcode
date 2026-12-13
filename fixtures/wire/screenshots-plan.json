@@ -1,0 +1,18 @@
+{
+  "shots" : [
+    {
+      "path" : "/tmp/stage/iphone/1.png",
+      "scale" : 3,
+      "scenario" : "list-two",
+      "variant" : {
+        "dark" : true,
+        "height" : 852,
+        "id" : "iphone-dark-xxl",
+        "locale" : "ja_JP",
+        "platform" : "iPhone",
+        "textSize" : "xxxLarge",
+        "width" : 393
+      }
+    }
+  ]
+}

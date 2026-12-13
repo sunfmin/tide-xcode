@@ -3,6 +3,7 @@
 // tells a client. The effect package serves it (service/webdriver.mbt).
 import {
   "tide-xcode/design",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
   "moonbitlang/core/json",
   "moonbitlang/core/encoding/percent",

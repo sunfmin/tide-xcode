@@ -8,6 +8,10 @@ The [runtime package](../../runtime/Package.swift) holds TideScene, the macOS ho
 
 The iOS host draws into a `UIViewController` instead, and relaunches its app on each rebuild. A loaded image stays in memory until the host exits.
 
+Amended 2026-12-13. Between the host and the CLI, [Wire.swift](../../runtime/Sources/TideHost/Wire.swift) declares the commands and replies, and the host's files the records it writes. MoonBit reads them only through the `hostwire` package.
+
+Fixtures bind the two sides, not a generator: a Swift test encodes a sample of each command and output into `fixtures/wire/`, and hostwire decodes each and writes it back unchanged. A field one side lacks turns the gate red. Which library a host loads is said by the module ABI, gated by its own fixtures ([ADR 0019](0019-host-in-tide-xcode.md)), not by the ledger or a version number.
+
 ## State
 
 A session holds its run as JSON: the state and its world, a clock, identifiers, fixtures and pending work. A reload keeps the run when the new state type still decodes it. Otherwise the session restarts its scenario and the reload names the reason. A version number written by hand plays no part. Focus and scroll belong to the session's presentation, not the model.

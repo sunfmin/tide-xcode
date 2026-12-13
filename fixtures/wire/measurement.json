@@ -1,0 +1,114 @@
+{
+  "budget" : {
+    "edit_to_visible" : 3000,
+    "png" : 500,
+    "switch_screen" : 100,
+    "switch_state" : 100
+  },
+  "coldStart" : {
+    "count" : 3,
+    "failures" : 1,
+    "max" : 31.25,
+    "median" : 20,
+    "min" : 12.5,
+    "p95" : 31.25,
+    "samples" : [
+      12.5,
+      20,
+      31.3
+    ]
+  },
+  "editToVisible" : {
+    "count" : 3,
+    "failures" : 1,
+    "max" : 31.25,
+    "median" : 20,
+    "min" : 12.5,
+    "p95" : 31.25,
+    "samples" : [
+      12.5,
+      20,
+      31.3
+    ]
+  },
+  "edits" : [
+    {
+      "buildSeconds" : 1.25,
+      "edit" : "view 1: the Add button's label",
+      "error" : "no reload within 120s",
+      "ms" : 1800.5,
+      "sessions" : [
+        {
+          "kept" : true,
+          "session" : "a"
+        }
+      ],
+      "visible" : true
+    }
+  ],
+  "firstBuildSeconds" : 41.5,
+  "machine" : "Mac16,10",
+  "met" : {
+    "png" : true,
+    "switch_screen" : false
+  },
+  "notes" : [
+    "no remote transport is measured here (ADR 0004)"
+  ],
+  "os" : "Version 27.2",
+  "over" : [
+    "switch_screen: p95 120.5 ms of 3 samples, 1 failed, over 100 ms"
+  ],
+  "platform" : "iOS",
+  "png" : {
+    "count" : 3,
+    "failures" : 1,
+    "max" : 31.25,
+    "median" : 20,
+    "min" : 12.5,
+    "p95" : 31.25,
+    "samples" : [
+      12.5,
+      20,
+      31.3
+    ]
+  },
+  "runtime" : {
+    "iOSAppOnMac" : true,
+    "idiom" : "pad",
+    "model" : "Mac16,10",
+    "pid" : 4242,
+    "screenHeight" : 1180,
+    "screenScale" : 2,
+    "screenWidth" : 820,
+    "system" : "iOS 27.2",
+    "textScales" : false
+  },
+  "switchScreen" : {
+    "count" : 3,
+    "failures" : 1,
+    "max" : 31.25,
+    "median" : 20,
+    "min" : 12.5,
+    "p95" : 31.25,
+    "samples" : [
+      12.5,
+      20,
+      31.3
+    ]
+  },
+  "switchState" : {
+    "count" : 3,
+    "failures" : 1,
+    "max" : 31.25,
+    "median" : 20,
+    "min" : 12.5,
+    "p95" : 31.25,
+    "samples" : [
+      12.5,
+      20,
+      31.3
+    ]
+  },
+  "workspace" : "/tmp/measure"
+}

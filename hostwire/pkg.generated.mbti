@@ -1,0 +1,337 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/hostwire"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "tide-xcode/input",
+}
+
+// Values
+pub fn canonical(@json.Json) -> @json.Json
+
+pub let command_names : Array[String]
+
+pub fn[T : @json.FromJson + @json.ToJson] read(String, String) -> T raise @input.InputError
+
+pub fn reply(String) -> Reply?
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Asked {
+  id : Int32?
+  session : String?
+  command : Command
+}
+pub impl @json.FromJson for Asked
+pub impl @json.ToJson for Asked
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Capture {
+  path : String
+  sha256 : String
+  width : Int32
+  height : Int32
+  scale : Int32
+  session : String
+  scenario : String
+  screen : String
+  variant : String
+  platform : String
+  host : String
+  presentation : Presentation
+  revision : String
+  semantics : Array[SemanticItem]
+  approximations : Array[String]
+  runtime : HostRuntime?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct CapturesManifest {
+  prototype : String
+  revision : String
+  host : String
+  captures : Array[Capture]
+  uncovered : Array[Uncovered]
+  failing : Map[String, Array[String]]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Catalog {
+  abi : Int32
+  prototype : String
+  screens : Array[String]
+  variants : Array[Variant]
+  scenarios : Array[CatalogEntry]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct CatalogEntry {
+  id : String
+  title : String
+  screen : String
+  ends : String
+  steps : Array[@json.Json]
+  expect : Array[Expectation]
+  failures : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Command {
+  Open(scenario~ : String, finished~ : Bool?, variant~ : String?, restore~ : @json.Json?, store~ : Variant?)
+  Scenario(scenario~ : String, finished~ : Bool?)
+  Send(action~ : @json.Json)
+  Advance(milliseconds~ : Int32)
+  Focus(target~ : String?)
+  Scroll(target~ : String?)
+  Variant(variant~ : String)
+  Capture(path~ : String, scale~ : Int32?)
+  Inspect
+  Reload
+  Close
+  Catalog
+  Controls
+  Press(target~ : String, index~ : Int32?)
+  Type(target~ : String, index~ : Int32?, text~ : String)
+  Clear(target~ : String, index~ : Int32?)
+  Wheel(x~ : Double, y~ : Double, dx~ : Double, dy~ : Double)
+  Shot(target~ : String?, index~ : Int32?, scale~ : Int32?)
+}
+pub fn Command::name(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Control {
+  id : String
+  role : String
+  label : String
+  value : String?
+  traits : Array[String]
+  rect : Rect
+}
+pub fn Control::has(Self, String) -> Bool
+pub fn Control::text(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Edit {
+  edit : String
+  ms : Double
+  build_seconds : Double
+  visible : Bool
+  sessions : Array[Outcome]
+  error : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expectation {
+  Screen(String)
+  Items(role~ : String, ids~ : Array[String])
+  Shows(String)
+  Hides(String)
+}
+pub impl @json.FromJson for Expectation
+pub impl @json.ToJson for Expectation
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HostFault {
+  error : String
+  refusal : InputRefusal?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct HostRuntime {
+  pid : Int32
+  system : String
+  model : String
+  ios_app_on_mac : Bool
+  idiom : String
+  screen_scale : Double
+  screen_width : Double
+  screen_height : Double
+  text_scales : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InputRefusal {
+  MissingTarget
+  NotInteractable
+}
+pub impl @json.FromJson for InputRefusal
+pub impl @json.ToJson for InputRefusal
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Measurement {
+  platform : String
+  runtime : HostRuntime?
+  machine : String
+  os : String
+  workspace : String
+  first_build_seconds : Double
+  cold_start : Stats
+  switch_screen : Stats
+  switch_state : Stats
+  png : Stats
+  edit_to_visible : Stats
+  edits : Array[Edit]
+  budget : Map[String, Double]
+  met : Map[String, Bool]
+  over : Array[String]
+  notes : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Outcome {
+  session : String
+  kept : Bool
+  reset : String?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct PlannedShot {
+  path : String
+  scenario : String
+  variant : Variant
+  scale : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Presentation {
+  focus : String?
+  scroll : String?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Rect {
+  x : Int32
+  y : Int32
+  width : Int32
+  height : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Refused {
+  path : String
+  reason : String
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ReloadReport {
+  revision : String
+  build_seconds : Double
+  load_ms : Double
+  sessions : Array[Outcome]
+  error : String?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ReplayRecord {
+  prototype : String
+  revision : String
+  host : String
+  scenarios : Array[ReplayScenario]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ReplayScenario {
+  id : String
+  title : String
+  screen : String
+  ends : String
+  expect : Array[Expectation]
+  failures : Array[String]
+  run : @json.Json
+  elements : Array[SemanticItem]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Reply {
+  id : Int32?
+  error : String?
+  refusal : InputRefusal?
+  session : SessionSummary?
+  capture : Capture?
+  reload : ReloadReport?
+  catalog : Catalog?
+  catalogs : Array[Catalog]?
+  revision : String?
+  controls : Array[Control]?
+  bounds : Rect?
+  text_size : String?
+  approximations : Array[String]?
+  changed : Array[String]?
+  actions : Array[@json.Json]?
+  uncovered : Array[Uncovered]?
+  runtime : HostRuntime?
+  png : String?
+  ms : Double
+}
+pub fn Reply::fault(Self) -> Result[Self, HostFault]
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ScreenshotsPlan {
+  shots : Array[PlannedShot]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct ScreenshotsTaken {
+  prototype : String
+  revision : String
+  unknown : Array[String]
+  declared : Array[String]
+  captures : Array[Capture]
+  uncovered : Array[Refused]
+  failing : Map[String, Array[String]]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct SemanticItem {
+  id : String
+  role : String
+  label : String
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct SessionSummary {
+  id : String
+  prototype : String
+  scenario : String
+  screen : String
+  variant : String
+  presentation : Presentation
+  semantics : Array[SemanticItem]
+  run : @json.Json
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Stats {
+  count : Int32
+  failures : Int32
+  median : Double
+  p95 : Double
+  min : Double
+  max : Double
+  samples : Array[Double]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Uncovered {
+  variant : String
+  platform : String
+  reason : String
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Variant {
+  id : String
+  platform : String
+  width : Double
+  height : Double
+  dark : Bool
+  text_size : String
+  locale : String
+}
+
+// Type aliases
+
+// Traits

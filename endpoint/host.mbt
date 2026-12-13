@@ -13,7 +13,7 @@ priv struct Host {
   process : @process.Process
   /// The replies the host writes, in order. The lock lets one command at a
   /// time be waiting, so the next reply is its own; `next` numbers them.
-  replies : @aqueue.Queue[Json]
+  replies : @aqueue.Queue[@hostwire.Reply]
   mut next : Int32
   /// One command on the wire at a time: the host answers in order, and a
   /// reply read with the frame it shows is consistent.
@@ -37,29 +37,12 @@ priv struct Catalog {
 }
 
 ///|
-fn Catalog::read(json : Json) -> Catalog? {
-  guard json is Object(o) && o.get("prototype") is Some(String(prototype)) else {
-    return None
+fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
+  {
+    prototype: catalog.prototype,
+    scenarios: catalog.scenarios.map(s => (s.id, s.title)),
+    variants: catalog.variants.filter_map(@webdriver.wire_variant),
   }
-  let scenarios = match o.get("scenarios") {
-    Some(Array(entries)) =>
-      entries.filter_map(e => {
-        match e {
-          Object(e) =>
-            match (e.get("id"), e.get("title")) {
-              (Some(String(id)), Some(String(title))) => Some((id, title))
-              _ => None
-            }
-          _ => None
-        }
-      })
-    _ => []
-  }
-  let variants = match o.get("variants") {
-    Some(Array(all)) => all.filter_map(@webdriver.wire_variant)
-    _ => []
-  }
-  Some({ prototype, scenarios, variants, })
 }
 
 ///|
@@ -74,7 +57,7 @@ async fn Host::start(
   package_dir : String?,
   product : String?,
   platform : @design.Platform,
-  unasked : async (Json) -> Unit,
+  unasked : async (@hostwire.Reply) -> Unit,
 ) -> Host {
   let args = ["serve", "--platform", platform.host().name()]
   if package_dir is Some(dir) {
@@ -97,17 +80,12 @@ async fn Host::start(
   guard process.stdout.text.read_line() is Some(first) else {
     raise HostFailed("\{tide_host} serve ended before it answered its catalog")
   }
-  let started = @json.parse(first) catch {
-    _ =>
-      raise HostFailed("\{tide_host} serve answered what is not JSON: \{first}")
-  }
-  guard started is Object(o) && o.get("catalog") is Some(_) else {
+  guard @hostwire.reply(first) is Some(started) && started.catalog is Some(_) else {
     raise HostFailed("\{tide_host} serve could not start: \{first}")
   }
-  guard o.get("runtime") is Some(measured) &&
-    @design.read_runtime(measured) is Some(runtime) else {
+  guard started.runtime is Some(measured) else {
     raise HostFailed(
-      "\{tide_host} serve reported no runtime: it predates profile 1.2; build it again from this tide-xcode's runtime",
+      "\{tide_host} serve reported no runtime: build it again from this tide-xcode's runtime",
     )
   }
   let host = {
@@ -117,63 +95,64 @@ async fn Host::start(
     lock: @async.Mutex(),
     catalogs: [],
     revision: "",
-    runtime,
+    runtime: @design.host_runtime(measured),
   }
   // What the host says unasked is handled apart from the reader: handling a
   // reload asks the host again, and only the reader can bring its reply.
-  let said : @aqueue.Queue[Json] = @aqueue.Queue(kind=Unbounded)
+  let said : @aqueue.Queue[@hostwire.Reply] = @aqueue.Queue(kind=Unbounded)
   group.spawn_bg(no_wait=true, () => {
     for ;; {
       unasked(said.get())
     }
   })
   group.spawn_bg(() => host.read(line => said.put(line)))
-  let listed = host.ask({ "command": "catalog" })
-  if listed is Object(o) && o.get("catalogs") is Some(Array(all)) {
-    for catalog in all {
-      if Catalog::read(catalog) is Some(catalog) {
-        host.catalogs.push(catalog)
-      }
+  if host.ask(Catalog) is Ok(listed) {
+    for catalog in listed.catalogs.unwrap_or([]) {
+      host.catalogs.push(Catalog::of(catalog))
     }
-  }
-  if listed is Object(o) && o.get("revision") is Some(String(digest)) {
-    host.revision = digest
+    host.revision = listed.revision.unwrap_or("")
   }
   host
 }
 
 ///|
 /// Reads every line the host writes, handing each reply to its command and
-/// the rest to `unasked`.
-async fn Host::read(self : Host, unasked : async (Json) -> Unit) -> Unit {
+/// the rest to `unasked`. A line that is no reply is passed over.
+async fn Host::read(
+  self : Host,
+  unasked : async (@hostwire.Reply) -> Unit,
+) -> Unit {
   while self.process.stdout.text.read_line() is Some(line) {
-    let reply = @json.parse(line) catch { _ => continue }
-    match reply {
-      Object(o) if o.get("id") is Some(_) => self.replies.put(reply)
-      _ => unasked(reply)
+    guard @hostwire.reply(line) is Some(reply) else { continue }
+    match reply.id {
+      Some(_) => self.replies.put(reply)
+      None => unasked(reply)
     }
   }
 }
 
 ///|
-/// The host's reply to `command`, its `id` set here.
-async fn Host::ask(self : Host, command : Map[String, Json]) -> Json {
+/// The host's reply to `command`, for `session` when given, its `id` set
+/// here; the fault it answers when it names an error.
+async fn Host::ask(
+  self : Host,
+  command : @hostwire.Command,
+  session? : String,
+) -> Result[@hostwire.Reply, @hostwire.HostFault] {
   self.lock.acquire()
   defer self.lock.release()
   let id = self.next
   self.next = id + 1
-  command["id"] = Json::number(id.to_double())
-  self.process.stdin.text.write(Json::object(command).stringify() + "\n") catch {
+  let line : @hostwire.Asked = { id: Some(id), session, command, }
+  self.process.stdin.text.write(ToJson::to_json(line).stringify() + "\n") catch {
     _ => raise HostFailed("the host stopped taking commands")
   }
   // A reply to an earlier command, abandoned when its caller was cancelled,
   // is passed over.
   for ;; {
     let reply = self.replies.get()
-    if reply is Object(o) &&
-      o.get("id") is Some(Number(n, ..)) &&
-      n.to_int() == id {
-      return reply
+    if reply.id == Some(id) {
+      return reply.fault()
     }
   }
 }

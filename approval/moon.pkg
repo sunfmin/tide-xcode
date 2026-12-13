@@ -4,6 +4,7 @@
 // caller under the pinned owner key (ADR 0005). Pure: no I/O.
 import {
   "tide-xcode/design",
+  "tide-xcode/hostwire",
   "tide-xcode/project",
   "tide-xcode/protocol",
   "moonbitlang/core/encoding/base64",

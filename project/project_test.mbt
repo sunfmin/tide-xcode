@@ -407,7 +407,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     "mac",
   ])
   assert_eq(
-    shots[0].variant().stringify(),
+    ToJson::to_json(shots[0].variant()).stringify(),
     (
       #|{"id":"iphone-6.3-en","platform":"iPhone","width":393,"height":852,"dark":false,"textSize":"large","locale":"en"}
     ),
@@ -559,13 +559,14 @@ test "a PNG's size and alpha are read from its header" {
 /// A replay record of the scenarios `scenarios`, as `tide-host replay`
 /// writes it.
 fn replay_of(scenarios : Array[Json]) -> Array[@project.Replayed] raise {
+  let record : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "host": "macOS",
+    "scenarios": Json::array(scenarios),
+  }
   @project.read_replay(
-    {
-      "prototype": "Todo",
-      "revision": "abc",
-      "host": "macOS",
-      "scenarios": Json::array(scenarios),
-    },
+    @hostwire.read(record.stringify(), "the replay"),
     on=MacOS,
   )
 }
@@ -579,7 +580,7 @@ fn scenario(id : String, rows~ : Array[String], draft~ : String = "") -> Json {
     "title": "A title",
     "screen": "list",
     "ends": "list",
-    "expect": [{ "screen": { "_0": "list" } }],
+    "expect": [{ "screen": "list" }],
     "failures": [],
     "run": { "state": { "draft": Json::string(draft) }, "world": { "now": 0 } },
     "elements": Json::array(
@@ -645,36 +646,43 @@ test "a replay record with a field the host does not write is refused" {
   let bad : Json = {
     "prototype": "Todo",
     "revision": "abc",
+    "host": "macOS",
     "scenarios": [],
     "extra": 1,
   }
-  let read = Ok(@project.read_replay(bad, on=MacOS)) catch { e => Err(e) }
+  let read = Ok(
+    (@hostwire.read(bad.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
   assert_true(read is Err(@input.UnknownField(_)))
 }
 
 ///|
-test "a replay is read only as the host it was asked of: another's, or one naming none, is refused" {
-  let record = (host : Json?) => {
-    let o : Map[String, Json] = {
-      "prototype": "Todo",
-      "revision": "abc",
-      "scenarios": [],
-    }
-    if host is Some(h) {
-      o["host"] = h
-    }
-    Json::object(o)
+test "a replay is read only as the host it was asked of: another's is refused, and one naming none does not read" {
+  let record = (host : String) => @hostwire.ReplayRecord::{
+    prototype: "Todo",
+    revision: "abc",
+    host,
+    scenarios: [],
   }
-  assert_eq(@project.read_replay(record(Some("iOS")), on=IPadOS), [])
-  for found in [Some(Json::string("macOS")), None] {
-    let read = Ok(@project.read_replay(record(found), on=IOS)) catch {
-      e => Err(e)
-    }
-    guard read is Err(@input.BadInput(why)) else {
-      fail("read without refusal")
-    }
-    assert_true(why.contains("asked of the iOS host"), msg=why)
+  assert_eq(@project.read_replay(record("iOS"), on=IPadOS), [])
+  let read = Ok(@project.read_replay(record("macOS"), on=IOS)) catch {
+    e => Err(e)
   }
+  guard read is Err(@input.BadInput(why)) else { fail("read without refusal") }
+  assert_true(why.contains("asked of the iOS host"), msg=why)
+  let unnamed : Json = {
+    "prototype": "Todo",
+    "revision": "abc",
+    "scenarios": [],
+  }
+  let read = Ok(
+    (@hostwire.read(unnamed.stringify(), "the replay") : @hostwire.ReplayRecord),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(read is Err(@input.BadInput(_)))
 }
 
 ///|

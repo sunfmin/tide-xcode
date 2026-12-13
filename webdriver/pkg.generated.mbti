@@ -4,11 +4,12 @@ package "tide-xcode/webdriver"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
 }
 
 // Values
-pub fn action(@protocol.ActionKind, HostControl, String?) -> @protocol.Action
+pub fn action(@protocol.ActionKind, @hostwire.Control, String?) -> @protocol.Action
 
 pub fn bind(@protocol.Runtime, @protocol.Target?) -> @protocol.Runtime raise WireError
 
@@ -18,19 +19,19 @@ pub let element_key : String
 
 pub fn fail(@protocol.ErrorCode, String, @protocol.Reason) -> WireError
 
-pub fn find_nth(Array[HostControl], String, Int32) -> Int32?
+pub fn find_nth(Array[@hostwire.Control], String, Int32) -> Int32?
 
 pub let frame_scale : Int32
 
-pub fn hit_test(Array[HostControl], Int32, Int32) -> Int32 raise WireError
+pub fn hit_test(Array[@hostwire.Control], Int32, Int32) -> Int32 raise WireError
 
-pub fn locate(Array[HostControl], String, String) -> Array[Int32] raise WireError
+pub fn locate(Array[@hostwire.Control], String, String) -> Array[Int32] raise WireError
 
-pub fn locate_one(Array[HostControl], String, String) -> Int32 raise WireError
+pub fn locate_one(Array[@hostwire.Control], String, String) -> Int32 raise WireError
 
 pub fn negotiate(@json.Json?) -> String raise WireError
 
-pub fn nth_of(Array[HostControl], Int32) -> Int32
+pub fn nth_of(Array[@hostwire.Control], Int32) -> Int32
 
 pub fn reference(String) -> @json.Json
 
@@ -42,7 +43,7 @@ pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
 
 pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
-pub fn scroll_container(Array[HostControl], Int32, Int32) -> String?
+pub fn scroll_container(Array[@hostwire.Control], Int32, Int32) -> String?
 
 pub fn steps(@json.Json) -> Array[Step] raise WireError
 
@@ -50,7 +51,9 @@ pub fn target(@json.Json) -> @protocol.Target raise WireError
 
 pub fn target_switch(@protocol.Target?) -> WireError
 
-pub fn wire_variant(@json.Json) -> (String, @protocol.Variant)?
+pub fn to_wire(@hostwire.Control, String) -> @protocol.Control
+
+pub fn wire_variant(@hostwire.Variant) -> (String, @protocol.Variant)?
 
 // Errors
 pub(all) suberror WireError {
@@ -99,20 +102,6 @@ pub(all) struct Handle {
 }
 pub fn Handle::parse(String) -> Self?
 pub fn Handle::to_string(Self) -> String
-
-#derive(Eq, @debug.Debug)
-pub(all) struct HostControl {
-  id : String
-  role : String
-  label : String
-  value : String?
-  traits : Array[String]
-  rect : @protocol.Rect
-}
-pub fn HostControl::has(Self, String) -> Bool
-pub fn HostControl::text(Self) -> String
-pub fn HostControl::to_wire(Self, String) -> @protocol.Control
-pub impl @json.FromJson for HostControl
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Routed {

@@ -5,6 +5,7 @@
 import {
   "tide-xcode/core",
   "tide-xcode/design",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
   "tide-xcode/webdriver",
   "moonbitlang/core/json",

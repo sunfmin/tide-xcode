@@ -95,18 +95,17 @@ pub fn Shot::undrawable(self : Shot) -> String {
 }
 
 ///|
-/// The variant the host draws `self` in, as its `Variant` reads JSON: the
-/// display's device, points, light, the default text size, the shot's
-/// locale.
-pub fn Shot::variant(self : Shot) -> Json {
+/// The variant the host draws `self` in: the display's device, points,
+/// light, the default text size, the shot's locale.
+pub fn Shot::variant(self : Shot) -> @hostwire.Variant {
   {
-    "id": Json::string("\{self.display.id}-\{self.locale}"),
-    "platform": Json::string(self.display.platform.device()),
-    "width": Json::number(self.display.width.to_double()),
-    "height": Json::number(self.display.height.to_double()),
-    "dark": false,
-    "textSize": "large",
-    "locale": Json::string(self.locale),
+    id: "\{self.display.id}-\{self.locale}",
+    platform: self.display.platform.device(),
+    width: self.display.width.to_double(),
+    height: self.display.height.to_double(),
+    dark: false,
+    text_size: "large",
+    locale: self.locale,
   }
 }
 

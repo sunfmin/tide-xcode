@@ -260,20 +260,13 @@ pub fn runtime_name(runtime : @protocol.Runtime) -> String {
 }
 
 ///|
-/// The runtime `json` writes as a host measured it at launch (`HostRuntime`:
-/// `system`, `idiom`, `iOSAppOnMac`): the macOS host's when its idiom is
-/// `mac` and it is no iOS app, else the iOS host's app's; none when `json`
-/// is no runtime.
-pub fn read_runtime(json : Json) -> @protocol.Runtime? {
-  guard json is Object(r) &&
-    r.get("system") is Some(String(system)) &&
-    r.get("idiom") is Some(String(idiom)) &&
-    r.get("iOSAppOnMac") is Some(on_mac) else {
-    return None
-  }
-  let on_mac = on_mac is True
-  let host = if idiom == "mac" && !on_mac { MacOS } else { IOS }
-  Some(runtime(host, system~, idiom~, on_mac~))
+/// The runtime a host measured at launch, as the profile names it: the
+/// macOS host's when its idiom is `mac` and it is no iOS app, else the iOS
+/// host's app's.
+pub fn host_runtime(measured : @hostwire.HostRuntime) -> @protocol.Runtime {
+  let on_mac = measured.ios_app_on_mac
+  let host = if measured.idiom == "mac" && !on_mac { MacOS } else { IOS }
+  runtime(host, system=measured.system, idiom=measured.idiom, on_mac~)
 }
 
 ///|

@@ -392,9 +392,9 @@ async fn replay_scenarios(
   let replays = []
   for host in m.hosts() {
     let out = run_host(dir, m, "replay", "replay-\{label}", on=host, failure~)
-    let json = text(out)
+    let raw = text(out)
     let replayed = @project.read_replay(
-      @input.parse(json, "the replay"),
+      @hostwire.read(raw, "the replay"),
       on=host,
     ) catch {
       e =>
@@ -414,42 +414,24 @@ async fn replay_scenarios(
 ///|
 /// `measure`: the ADR 0002 budget timed on the project's scenes by each
 /// host its platforms need, apart, `samples` of each warm measure; over
-/// budget when one is not met on one of them. With one host the report is
-/// its own; with several, each host's by its name, and each miss names its
-/// host.
+/// budget when one is not met on one of them (`@core.Answer::measured`).
 async fn measure(dir : String, samples : Int32) -> @core.Answer {
   let seen = see(dir)
-  let hosts = seen.manifest.hosts()
-  let reports : Map[String, Json] = Map([])
-  let over : Array[String] = []
-  for host in hosts {
+  let reports = []
+  for host in seen.manifest.hosts() {
     let out = run_host(dir, seen.manifest, "measure", "measure", on=host, extra=[
       "--samples",
       samples.to_string(),
     ])
-    let prefix = if hosts.length() > 1 { "\{host.name()} host: " } else { "" }
-    reports[host.name()] = read(out, "the measurement", json => {
-      guard json is Object(o) && o.get("over") is Some(Array(missed)) else {
-        raise @input.InputError::BadInput(
-          "the measurement names no `over`: is the project's tide-host older than this tide-xcode?",
-        )
-      }
-      for line in missed {
-        if line is String(s) {
-          over.push(prefix + s)
-        }
-      }
-      json
-    })
+    let raw = text(out)
+    let measured : @hostwire.Measurement = @hostwire.read(
+      raw, "the measurement",
+    ) catch {
+      e => raise Stop(@core.Answer::input(e))
+    }
+    reports.push((host.name(), measured))
   }
-  @core.Answer::measured(
-    if hosts.length() == 1 {
-      reports.values().collect()[0]
-    } else {
-      Json::object(reports)
-    },
-    over,
-  )
+  @core.Answer::measured(reports)
 }
 
 ///|

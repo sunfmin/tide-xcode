@@ -241,7 +241,7 @@ fn approved() -> Store {
 fn facts(
   store : Store,
   shots~ : Array[Shot] = shots,
-  uncovered~ : Array[Uncovered] = [],
+  uncovered~ : Array[@hostwire.Uncovered] = [],
   targets~ : Array[@design.Platform] = [IOS],
   edit~ : Recorded = edit_flow,
   unsigned~ : Array[Int32] = [],
@@ -564,7 +564,7 @@ test "approval names each variant left to an iOS host as missing coverage, a tar
   )
   |> ignore
   store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
-  let missing = {
+  let missing : @hostwire.Uncovered = {
     variant: "iphone-light",
     platform: "iPhone",
     reason: "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
@@ -632,12 +632,12 @@ test "combine takes each host's manifest: a variant one leaves uncovered is no g
     platform="Mac",
     host=Some("macOS"),
   )
-  let left_by_mac : Uncovered = {
+  let left_by_mac : @hostwire.Uncovered = {
     variant: "iphone-light",
     platform: "iPhone",
     reason: "only an iOS host renders iOS",
   }
-  let left_by_ios : Uncovered = {
+  let left_by_ios : @hostwire.Uncovered = {
     variant: "mac-light",
     platform: "Mac",
     reason: "only a macOS host renders macOS",

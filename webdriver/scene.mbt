@@ -69,51 +69,8 @@ pub fn resolve(
 }
 
 ///|
-/// One control as the host reads it from the session's views.
-#derive(Eq, Debug)
-pub(all) struct HostControl {
-  id : String
-  role : String
-  label : String
-  value : String?
-  traits : Array[String]
-  rect : @protocol.Rect
-}
-
-///|
-pub impl @json.FromJson for HostControl with fn from_json(json, path) {
-  guard json is Object(o) &&
-    o.get("id") is Some(String(id)) &&
-    o.get("role") is Some(String(role)) &&
-    o.get("label") is Some(String(label)) &&
-    o.get("traits") is Some(Array(traits)) &&
-    o.get("rect") is Some(rect) else {
-    raise path.error(
-      "a control is `{\"id\", \"role\", \"label\", \"traits\", \"rect\"}`",
-    )
-  }
-  {
-    id,
-    role,
-    label,
-    value: match o.get("value") {
-      Some(String(v)) => Some(v)
-      _ => None
-    },
-    traits: traits.filter_map(t => if t is String(t) { Some(t) } else { None }),
-    rect: @json.from_json(rect, path~),
-  }
-}
-
-///|
-/// Whether the control has `trait`.
-pub fn HostControl::has(self : HostControl, trait_ : String) -> Bool {
-  self.traits.contains(trait_)
-}
-
-///|
 /// Which of the controls carrying its semantic ID `controls[index]` is.
-pub fn nth_of(controls : Array[HostControl], index : Int32) -> Int32 {
+pub fn nth_of(controls : Array[@hostwire.Control], index : Int32) -> Int32 {
   let mut nth = 0
   for i in 0..<index {
     if controls[i].id == controls[index].id {
@@ -126,7 +83,7 @@ pub fn nth_of(controls : Array[HostControl], index : Int32) -> Int32 {
 ///|
 /// The index of the `nth` control carrying `id`, if there is one.
 pub fn find_nth(
-  controls : Array[HostControl],
+  controls : Array[@hostwire.Control],
   id : String,
   nth : Int32,
 ) -> Int32? {
@@ -146,7 +103,7 @@ pub fn find_nth(
 /// The controls a locator finds: the profile's one strategy, an exact
 /// semantic ID. Any other strategy is `invalid argument`.
 pub fn locate(
-  controls : Array[HostControl],
+  controls : Array[@hostwire.Control],
   strategy : String,
   value : String,
 ) -> Array[Int32] raise WireError {
@@ -170,7 +127,7 @@ pub fn locate(
 /// Find Element's one control: none is `no such element` (`missing-target`),
 /// several `invalid selector` (`ambiguous-target`).
 pub fn locate_one(
-  controls : Array[HostControl],
+  controls : Array[@hostwire.Control],
   strategy : String,
   value : String,
 ) -> Int32 raise WireError {
@@ -203,7 +160,7 @@ pub fn locate_one(
 /// drawn one whose rect holds the point; `no such element`
 /// (`missing-target`) over none.
 pub fn hit_test(
-  controls : Array[HostControl],
+  controls : Array[@hostwire.Control],
   x : Int32,
   y : Int32,
 ) -> Int32 raise WireError {
@@ -234,33 +191,23 @@ pub fn hit_test(
 ///|
 /// The control as Inspect answers it. A secure field's text never leaves the
 /// provider.
-pub fn HostControl::to_wire(
-  self : HostControl,
+pub fn to_wire(
+  control : @hostwire.Control,
   element : String,
 ) -> @protocol.Control {
+  let r = control.rect
   {
     element,
-    semantic_id: self.id,
-    role: self.role,
-    label: self.label,
-    traits: self.traits,
-    rect: self.rect,
-    value: if self.has("secure") {
+    semantic_id: control.id,
+    role: control.role,
+    label: control.label,
+    traits: control.traits,
+    rect: { x: r.x, y: r.y, width: r.width, height: r.height, },
+    value: if control.has("secure") {
       None
     } else {
-      self.value
+      control.value
     },
-  }
-}
-
-///|
-/// What Get Element Text answers: a field's or a labelled element's value,
-/// else its label; nothing of a secure field.
-pub fn HostControl::text(self : HostControl) -> String {
-  if self.has("secure") {
-    ""
-  } else {
-    self.value.unwrap_or(self.label)
   }
 }
 
@@ -269,7 +216,7 @@ pub fn HostControl::text(self : HostControl) -> String {
 /// which a secure field's action never carries (`redacted`).
 pub fn action(
   kind : @protocol.ActionKind,
-  control : HostControl,
+  control : @hostwire.Control,
   text : String?,
 ) -> @protocol.Action {
   let secure = control.has("secure")
@@ -308,28 +255,23 @@ pub fn scroll_action(
 ///|
 /// A variant of the host's catalog as the profile writes it, with the id
 /// the host knows it by; none for a variant no host here renders.
-pub fn wire_variant(json : Json) -> (String, @protocol.Variant)? {
-  guard json is Object(o) &&
-    o.get("id") is Some(String(id)) &&
-    o.get("locale") is Some(String(locale)) &&
-    o.get("width") is Some(Number(width, ..)) &&
-    o.get("height") is Some(Number(height, ..)) &&
-    o.get("dark") is Some(dark) &&
-    // Only a variant of a platform whose host this tide-xcode drives: the
-    // endpoint offers no session another host owes (ADR 0002).
-    o.get("platform") is Some(String(device)) &&
-    @design.Platform::of_device(device) is Some(platform) &&
+pub fn wire_variant(
+  variant : @hostwire.Variant,
+) -> (String, @protocol.Variant)? {
+  // Only a variant of a platform whose host this tide-xcode drives: the
+  // endpoint offers no session another host owes (ADR 0002).
+  guard @design.Platform::of_device(variant.platform) is Some(platform) &&
     platform.unavailable() == "" else {
     return None
   }
   Some(
     (
-      id,
+      variant.id,
       {
-        locale,
-        width: width.to_int(),
-        height: height.to_int(),
-        appearance: if dark is True {
+        locale: variant.locale,
+        width: variant.width.to_int(),
+        height: variant.height.to_int(),
+        appearance: if variant.dark {
           Dark
         } else {
           Light
@@ -443,11 +385,11 @@ pub let frame_scale : Int32 = 2
 /// The scroll container under `x, y`: the smallest control there that is
 /// `scrollable`, by its semantic ID, if one carries one.
 pub fn scroll_container(
-  controls : Array[HostControl],
+  controls : Array[@hostwire.Control],
   x : Int32,
   y : Int32,
 ) -> String? {
-  let mut best : HostControl? = None
+  let mut best : @hostwire.Control? = None
   for control in controls {
     let r = control.rect
     if !control.has("scrollable") ||

@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "tide-xcode/help",
+  "tide-xcode/hostwire",
   "tide-xcode/protocol",
 }
 
@@ -17,6 +18,8 @@ pub fn catalog() -> Array[Entry]
 
 pub fn find(Array[Entry], String) -> Entry?
 
+pub fn host_runtime(@hostwire.HostRuntime) -> @protocol.Runtime
+
 pub let hosts : Array[Platform]
 
 pub fn pages(Array[Entry]) -> Int32
@@ -24,8 +27,6 @@ pub fn pages(Array[Entry]) -> Int32
 pub fn problems() -> Array[Problem]
 
 pub fn read(String) -> (Array[Entry], Array[Problem])
-
-pub fn read_runtime(@json.Json) -> @protocol.Runtime?
 
 pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool) -> @protocol.Runtime
 
