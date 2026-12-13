@@ -26,7 +26,9 @@ public struct Catalog: Codable, Equatable {
         /// What the expectations found, empty when every one holds.
         public var failures: [String]
     }
+}
 
+extension Catalog {
     public init<P: Prototype>(_ prototype: P.Type) {
         let encoder = JSONEncoder()
         let entries = P.scenarios.map { scenario in
@@ -45,14 +47,6 @@ public struct Catalog: Codable, Equatable {
         var screens: [String] = []
         for entry in entries where !screens.contains(entry.screen) { screens.append(entry.screen) }
         self.init(abi: Catalog.abi, prototype: P.name, screens: screens, variants: P.variants, scenarios: entries)
-    }
-
-    public init(abi: Int, prototype: String, screens: [String], variants: [Variant], scenarios: [Entry]) {
-        self.abi = abi
-        self.prototype = prototype
-        self.screens = screens
-        self.variants = variants
-        self.scenarios = scenarios
     }
 }
 

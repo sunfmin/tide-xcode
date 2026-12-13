@@ -143,7 +143,7 @@ public struct Capture: Codable, Equatable {
     /// What every capture of the macOS host leaves out.
     public static let hostApproximations = [
         "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
-        "focus is applied through SwiftUI focus state; an offscreen window draws no focus ring",
+        "a focused field draws its caret but no focus ring",
     ]
 }
 

@@ -54,8 +54,7 @@ private struct FocusFollower: ViewModifier {
         content
             .focused($focused)
             .semantic(id)
-            .onAppear { focused = presentation.focus == id }
-            .onChange(of: presentation.focus) { _, focus in focused = focus == id }
+            .onChange(of: presentation.focus, initial: true) { _, focus in focused = focus == id }
     }
 }
 
@@ -65,8 +64,7 @@ private struct ScrollFollower: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onAppear { scroll(to: presentation.scroll) }
-            .onChange(of: presentation.scroll) { _, target in scroll(to: target) }
+            .onChange(of: presentation.scroll, initial: true) { _, target in scroll(to: target) }
     }
 
     private func scroll(to target: String?) {

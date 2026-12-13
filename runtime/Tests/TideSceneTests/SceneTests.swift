@@ -91,8 +91,10 @@ final class SceneTests: XCTestCase {
         let steps = try JSONDecoder().decode([Step<Counter.Action>].self, from: Data(json.utf8))
         XCTAssertEqual(steps, [.send(.add(3)), .advance(250)])
         let expectations: [Expectation] = [.screen("a"), .items(role: "row", ids: ["x"]), .shows("b"), .hides("c")]
-        let encoded = String(decoding: try JSONEncoder().encode(expectations), as: UTF8.self)
-        XCTAssertEqual(encoded, #"[{"screen":"a"},{"items":{"role":"row","ids":["x"]}},{"shows":"b"},{"hides":"c"}]"#)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let encoded = String(decoding: try encoder.encode(expectations), as: UTF8.self)
+        XCTAssertEqual(encoded, #"[{"screen":"a"},{"items":{"ids":["x"],"role":"row"}},{"shows":"b"},{"hides":"c"}]"#)
         XCTAssertEqual(try JSONDecoder().decode([Expectation].self, from: Data(encoded.utf8)), expectations)
         XCTAssertThrowsError(try JSONDecoder().decode(Step<Counter.Action>.self, from: Data(#"{"send":{},"advance":1}"#.utf8)))
     }

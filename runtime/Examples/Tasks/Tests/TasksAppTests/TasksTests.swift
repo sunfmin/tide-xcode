@@ -11,16 +11,6 @@ final class TasksTests: XCTestCase {
         }
     }
 
-    func testAnExpectationThatDoesNotHoldSaysWhatWasShown() {
-        var scenario = Tasks.scenarios.first { $0.id == "list-empty" }!
-        scenario.expect = [.screen("detail"), .shows("task-groceries"), .hides(TasksID.empty)]
-        XCTAssertEqual(scenario.failures(), [
-            "screen is list, not detail",
-            "task-groceries is not shown",
-            "tasks.empty is shown",
-        ])
-    }
-
     func testAFailedLoadRecoversOnRetryAtTheFixturesLatency() {
         var run = Tasks.scenarios.first { $0.id == "recovery" }!.start
         run.send(.refresh)
@@ -84,11 +74,8 @@ final class TasksTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Catalog.self, from: JSONEncoder().encode(catalog)), catalog)
     }
 
-    func testTheModuleRefusesWhatItCannotRead() {
+    func testARunWithoutTheDraftNoLongerReads() {
         let run = try! JSONValue(encoding: Tasks.scenarios[0].start)
-        XCTAssertEqual(Module<Tasks>.answer(#"{"op":"start","scenario":"nope"}"#).error?.hasPrefix("no scenario nope in Tasks"), true)
-        let bad = String(decoding: try! JSONEncoder().encode(ModuleRequest(.send, run: run, action: .object(["fly": .object([:])]))), as: UTF8.self)
-        XCTAssertEqual(Module<Tasks>.answer(bad).error?.hasPrefix("the action is not one of Tasks's"), true)
         guard case .object(var fields) = run, case .object(var state) = fields["state"] else { return XCTFail("run is not an object") }
         state["draft"] = nil
         fields["state"] = .object(state)

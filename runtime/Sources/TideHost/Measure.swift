@@ -138,7 +138,6 @@ public struct Measure {
         var failures = 0
         let frame = FileManager.default.temporaryDirectory.appendingPathComponent("tide-cold-\(getpid()).png").path
         for _ in 0..<Swift.min(samples, 5) {
-            let commands = [HostCommand(.open, session: "a", scenario: nil), HostCommand(.capture, session: "a", path: frame)]
             let start = Monotonic.now()
             let process = Process()
             process.executableURL = executable
@@ -148,16 +147,15 @@ public struct Measure {
             process.standardOutput = output
             try process.run()
             let reader = LineReader(output.fileHandleForReading)
-            guard let catalogLine = reader.next(),
-                  let first = try? JSONDecoder().decode(HostReply.self, from: Data(catalogLine.utf8)).catalog?.scenarios.first?.id
-            else { failures += 1; process.terminate(); continue }
-            var open = commands[0]
-            open.scenario = first
-            var ok = true
-            for command in [open, commands[1]] {
-                input.fileHandleForWriting.write(try JSONEncoder().encode(command) + Data("\n".utf8))
-                let line = reader.next() ?? "{}"
-                if (try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)))?.error != nil || line == "{}" { ok = false }
+            var ok = false
+            if let line = reader.next(),
+               let first = try? JSONDecoder().decode(HostReply.self, from: Data(line.utf8)).catalog?.scenarios.first?.id {
+                ok = true
+                for command in [HostCommand(.open, session: "a", scenario: first), HostCommand(.capture, session: "a", path: frame)] {
+                    input.fileHandleForWriting.write(try JSONEncoder().encode(command) + Data("\n".utf8))
+                    let reply = reader.next().flatMap { try? JSONDecoder().decode(HostReply.self, from: Data($0.utf8)) }
+                    if reply == nil || reply?.error != nil { ok = false }
+                }
             }
             let elapsed = Monotonic.since(start)
             try? input.fileHandleForWriting.close()
@@ -242,22 +240,19 @@ struct EditPlan {
     static let button = "Button(\"Add\")"
     static let field = "public var draft: String\n"
 
-    func view(_ n: Int) -> () throws -> Void {
-        { try screensText.replacingOccurrences(of: EditPlan.button, with: "Button(\"Add \(n + 1)\")").write(to: screens, atomically: true, encoding: .utf8) }
+    /// Saves `file` as its original text with `old` replaced by `new`.
+    private func save(_ file: URL, _ text: String, _ old: String, _ new: String) -> () throws -> Void {
+        { try text.replacingOccurrences(of: old, with: new).write(to: file, atomically: true, encoding: .utf8) }
     }
 
-    var compatible: () throws -> Void {
-        { try modelText.replacingOccurrences(of: EditPlan.field, with: EditPlan.field + "    public var note: String?\n").write(to: model, atomically: true, encoding: .utf8) }
-    }
-
-    var incompatible: () throws -> Void {
-        { try modelText.replacingOccurrences(of: EditPlan.field, with: EditPlan.field + "    public var revision: Int = 0\n").write(to: model, atomically: true, encoding: .utf8) }
-    }
+    func view(_ n: Int) -> () throws -> Void { save(screens, screensText, EditPlan.button, "Button(\"Add \(n + 1)\")") }
+    var compatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var note: String?\n") }
+    var incompatible: () throws -> Void { save(model, modelText, EditPlan.field, EditPlan.field + "    public var revision: Int = 0\n") }
 
     var original: () throws -> Void {
         {
-            try screensText.write(to: screens, atomically: true, encoding: .utf8)
-            try modelText.write(to: model, atomically: true, encoding: .utf8)
+            try save(screens, screensText, EditPlan.button, EditPlan.button)()
+            try save(model, modelText, EditPlan.field, EditPlan.field)()
         }
     }
 
