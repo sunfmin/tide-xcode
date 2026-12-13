@@ -653,7 +653,7 @@ final class Launched {
             return "Its main thread was in: " + path.suffix(5).reversed().joined(separator: " < ")
         }
         if path.contains(where: { $0.contains("promptToIgnorePersistentState") }) {
-            return "macOS holds it at an alert asking whether to reopen the windows of a launch that ended unexpectedly, which no one answers, so no scene connects; tide-host launches it with -ApplePersistenceIgnoreState YES, which asks nothing, so an older tide-host launched it: upgrade tide-xcode, or delete the app's saved state, ~/Library/Containers/*/Data/Library/Saved Application State/dev.tidexcode.host*~iosmac.savedState, and run it again"
+            return "macOS holds it at an alert asking whether to reopen the windows of a launch that ended unexpectedly, which no one answers, so no scene connects; tide-host launches it with -ApplePersistenceIgnoreState YES, which asks nothing, so an older tide-host launched it: upgrade tide-xcode and run it again (deleting the app's saved state does not end the alert)"
         }
         return "Its main thread waits on a modal alert, which no one answers, so no scene connects: " + path[..<modal].suffix(3).reversed().joined(separator: " < ")
     }

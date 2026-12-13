@@ -129,7 +129,7 @@ final class IOSHostSetupTests: XCTestCase {
         """
         let said = Launched.stuck(sampled) ?? ""
         XCTAssertTrue(said.contains("an alert asking whether to reopen the windows of a launch that ended unexpectedly"), said)
-        XCTAssertTrue(said.contains("Saved Application State/dev.tidexcode.host*~iosmac.savedState"), said)
+        XCTAssertTrue(said.contains("upgrade tide-xcode"), said)
         XCTAssertFalse(said.contains("mach_msg2_trap"), said)
         let other = sampled.replacingOccurrences(of: "promptToIgnorePersistentState", with: "showSomething")
         XCTAssertEqual(Launched.stuck(other), "Its main thread waits on a modal alert, which no one answers, so no scene connects: -[NSPersistentUIRestorer showSomethingWithCrashHistory:] (AppKit) < -[NSPersistentUIManager showSomething] (AppKit) < -[NSApplication(NSAppleEventHandling) _handleAEOpenEvent:] (AppKit)")
