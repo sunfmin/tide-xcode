@@ -57,7 +57,7 @@ public struct LiveConsentStore: ConsentStore, @unchecked Sendable {
 
 /// The store's fixtures: what it holds at the start, and how many saves
 /// fail before one succeeds.
-public struct ConsentFixtures: Codable, Equatable, Sendable {
+public struct ConsentFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var stored: ConsentState
     public var saveFailures: Int
     /// Milliseconds a save takes.
@@ -74,14 +74,6 @@ public struct ConsentFixtures: Codable, Equatable, Sendable {
     public static let denial = ConsentFixtures()
     public static let recovery = ConsentFixtures(saveFailures: 1)
 
-    public static func of(_ fixture: FixtureCase) -> ConsentFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     /// Whether the next save succeeds, counting it.
     mutating func nextSave() -> Bool {

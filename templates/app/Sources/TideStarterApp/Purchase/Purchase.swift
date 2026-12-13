@@ -147,7 +147,7 @@ public struct LivePurchaseClient: PurchaseClient {
 
 /// StoreKit's fixtures: the products, whether the device allows purchases,
 /// what each purchase answers in turn, and what a restore finds.
-public struct PurchaseFixtures: Codable, Equatable, Sendable {
+public struct PurchaseFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var products: [StoreProduct]
     public var canPay: Bool
     public var purchases: [PurchaseOutcome]
@@ -177,18 +177,10 @@ public struct PurchaseFixtures: Codable, Equatable, Sendable {
     /// Ask to Buy: the purchase waits for a parent.
     public static let pending = PurchaseFixtures(purchases: [.pending])
 
-    public static func of(_ fixture: FixtureCase) -> PurchaseFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func nextPurchase() -> PurchaseOutcome {
         guard canPay else { return .notAllowed }
-        return purchases.count > 1 ? purchases.removeFirst() : (purchases.first ?? .cancelled)
+        return purchases.nextAnswer(or: .cancelled)
     }
 }
 

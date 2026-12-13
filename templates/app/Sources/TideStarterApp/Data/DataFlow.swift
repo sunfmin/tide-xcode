@@ -4,7 +4,7 @@ import TideScene
 
 /// The storage's fixtures: the files it holds, whether it takes writes,
 /// and how many opens fail in a migration step before one succeeds.
-public struct DataFixtures: Codable, Equatable, Sendable {
+public struct DataFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var file: String?
     public var backup: String?
     public var writable: Bool
@@ -31,14 +31,6 @@ public struct DataFixtures: Codable, Equatable, Sendable {
     /// A migration step fails once; the retry succeeds.
     public static let recovery = DataFixtures(file: version1, failingOpens: 1)
 
-    public static func of(_ fixture: FixtureCase) -> DataFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     /// Opens the store on these files, then keeps what it left on them.
     mutating func open() -> DataFlow.Opened {

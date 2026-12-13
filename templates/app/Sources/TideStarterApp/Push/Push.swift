@@ -75,7 +75,7 @@ public actor LivePushClient: PushClient {
 
 /// Push's fixtures, and the consent and account the app has: what the
 /// system answers, and what each registration answers in turn.
-public struct PushFixtures: Codable, Equatable, Sendable {
+public struct PushFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var authorizes: Bool
     public var registrations: [RegistrationOutcome]
     public var latency: Int
@@ -93,17 +93,9 @@ public struct PushFixtures: Codable, Equatable, Sendable {
     public static let denial = PushFixtures(authorizes: false)
     public static let recovery = PushFixtures(registrations: [.failed("APNs could not be reached."), .token("a1b2c3d4")])
 
-    public static func of(_ fixture: FixtureCase) -> PushFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func nextRegistration() -> RegistrationOutcome {
-        registrations.count > 1 ? registrations.removeFirst() : (registrations.first ?? .failed("no answer"))
+        registrations.nextAnswer(or: .failed("no answer"))
     }
 }
 

@@ -71,6 +71,19 @@ let template_files : Array[(String, String)] = [
       #|// (`tide-xcode add`): it is written only while the manifest declares it.
       #|import PackageDescription
       #|
+      #|/// The modules the project declares: each one's flow is a library the
+      #|/// native host loads, `TideStarter<Module>Scenes`.
+      #|let modules: [String] = [
+      #|    "Data", // tide-module: data
+      #|    "API", // tide-module: api
+      #|    "Consent", // tide-module: consent
+      #|    "Account", // tide-module: account
+      #|    "Purchase", // tide-module: purchase
+      #|    "Analytics", // tide-module: analytics
+      #|    "Support", // tide-module: support
+      #|    "Push", // tide-module: push
+      #|].map { "TideStarter\($0)Scenes" }
+      #|
       #|let package = Package(
       #|    name: "TideStarter",
       #|    defaultLocalization: "en",
@@ -78,31 +91,15 @@ let template_files : Array[(String, String)] = [
       #|    products: [
       #|        .library(name: "TideStarterApp", targets: ["TideStarterApp"]),
       #|        .library(name: "TideStarterScenes", type: .dynamic, targets: ["TideStarterScenes"]),
-      #|        .library(name: "TideStarterDataScenes", type: .dynamic, targets: ["TideStarterDataScenes"]), // tide-module: data
-      #|        .library(name: "TideStarterAPIScenes", type: .dynamic, targets: ["TideStarterAPIScenes"]), // tide-module: api
-      #|        .library(name: "TideStarterConsentScenes", type: .dynamic, targets: ["TideStarterConsentScenes"]), // tide-module: consent
-      #|        .library(name: "TideStarterAccountScenes", type: .dynamic, targets: ["TideStarterAccountScenes"]), // tide-module: account
-      #|        .library(name: "TideStarterPurchaseScenes", type: .dynamic, targets: ["TideStarterPurchaseScenes"]), // tide-module: purchase
-      #|        .library(name: "TideStarterAnalyticsScenes", type: .dynamic, targets: ["TideStarterAnalyticsScenes"]), // tide-module: analytics
-      #|        .library(name: "TideStarterSupportScenes", type: .dynamic, targets: ["TideStarterSupportScenes"]), // tide-module: support
-      #|        .library(name: "TideStarterPushScenes", type: .dynamic, targets: ["TideStarterPushScenes"]), // tide-module: push
       #|        .executable(name: "TideStarter", targets: ["TideStarter"]),
-      #|    ],
+      #|    ] + modules.map { .library(name: $0, type: .dynamic, targets: [$0]) },
       #|    targets: [
       #|        .target(name: "TideScene"),
       #|        .target(name: "TideStarterApp", dependencies: ["TideScene"], resources: [.process("Localizable.xcstrings")]),
       #|        .target(name: "TideStarterScenes", dependencies: ["TideStarterApp", "TideScene"]),
-      #|        .target(name: "TideStarterDataScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: data
-      #|        .target(name: "TideStarterAPIScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: api
-      #|        .target(name: "TideStarterConsentScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: consent
-      #|        .target(name: "TideStarterAccountScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: account
-      #|        .target(name: "TideStarterPurchaseScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: purchase
-      #|        .target(name: "TideStarterAnalyticsScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: analytics
-      #|        .target(name: "TideStarterSupportScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: support
-      #|        .target(name: "TideStarterPushScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: push
       #|        .executableTarget(name: "TideStarter", dependencies: ["TideStarterApp"], path: "App"),
       #|        .testTarget(name: "TideStarterAppTests", dependencies: ["TideStarterApp", "TideScene"]),
-      #|    ],
+      #|    ] + modules.map { .target(name: $0, dependencies: ["TideStarterApp", "TideScene"]) },
       #|    swiftLanguageModes: [.v5]
       #|)
       #|
@@ -1311,7 +1308,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// The service's fixtures: what each operation answers in turn (the last
       #|/// one again once the others are used).
-      #|public struct APIFixtures: Codable, Equatable, Sendable {
+      #|public struct APIFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var answers: [String: [FixtureAnswer]]
       #|    public var latency: Int
       #|
@@ -1327,22 +1324,9 @@ let template_files : Array[(String, String)] = [
       #|    public static let denial = APIFixtures(["listItems": [.response(status: 403, body: "")]])
       #|    public static let recovery = APIFixtures(["listItems": [.response(status: 503, body: ""), .response(status: 200, body: items)]])
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> APIFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func next(_ operation: String) -> FixtureAnswer {
-      #|        guard var queue = answers[operation], !queue.isEmpty else {
-      #|            return .response(status: 501, body: "")
-      #|        }
-      #|        let answer = queue.count > 1 ? queue.removeFirst() : queue[0]
-      #|        answers[operation] = queue
-      #|        return answer
+      #|        answers[operation, default: []].nextAnswer(or: .response(status: 501, body: ""))
       #|    }
       #|}
       #|
@@ -1488,7 +1472,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// The providers' fixtures: what each sign-in answers in turn (the last one
       #|/// again once the others are used).
-      #|public struct AccountFixtures: Codable, Equatable, Sendable {
+      #|public struct AccountFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var apple: [SignInOutcome]
       #|    public var china: [SignInOutcome]
       #|    public var latency: Int
@@ -1513,14 +1497,6 @@ let template_files : Array[(String, String)] = [
       #|        china: [.failed("The network is offline."), .signedIn(chinaAccount)]
       #|    )
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> AccountFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func next(_ provider: LoginProvider) -> SignInOutcome {
       #|        switch provider {
@@ -1530,7 +1506,7 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|
       #|    private static func take(_ answers: inout [SignInOutcome]) -> SignInOutcome {
-      #|        answers.count > 1 ? answers.removeFirst() : (answers.first ?? .cancelled)
+      #|        answers.nextAnswer(or: .cancelled)
       #|    }
       #|}
       #|
@@ -1827,7 +1803,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// The sink's fixtures, and the consent the user gave: what each delivery
       #|/// answers in turn (the last one again once the others are used).
-      #|public struct AnalyticsFixtures: Codable, Equatable, Sendable {
+      #|public struct AnalyticsFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var consent: ConsentState
       #|    public var deliveries: [Bool]
       #|    public var latency: Int
@@ -1846,17 +1822,9 @@ let template_files : Array[(String, String)] = [
       #|    public static let denial = AnalyticsFixtures(consent: .decided(granted: [], at: decided))
       #|    public static let recovery = AnalyticsFixtures(consent: .decided(granted: [.analytics], at: decided), deliveries: [false, true])
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> AnalyticsFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func nextDelivery() -> Bool {
-      #|        deliveries.count > 1 ? deliveries.removeFirst() : (deliveries.first ?? true)
+      #|        deliveries.nextAnswer(or: true)
       #|    }
       #|}
       #|
@@ -2045,6 +2013,34 @@ let template_files : Array[(String, String)] = [
       #|    case recovery
       #|}
       #|
+      #|/// A module's fixtures: one value for each `FixtureCase`, which the
+      #|/// compiler holds every module to.
+      #|public protocol CapabilityFixtures {
+      #|    static var success: Self { get }
+      #|    static var cancellation: Self { get }
+      #|    static var denial: Self { get }
+      #|    static var recovery: Self { get }
+      #|}
+      #|
+      #|extension CapabilityFixtures {
+      #|    public static func of(_ fixture: FixtureCase) -> Self {
+      #|        switch fixture {
+      #|        case .success: return success
+      #|        case .cancellation: return cancellation
+      #|        case .denial: return denial
+      #|        case .recovery: return recovery
+      #|        }
+      #|    }
+      #|}
+      #|
+      #|extension Array {
+      #|    /// A fixture's next answer: the first, taken while others follow it;
+      #|    /// the last again once the others are used; `fallback` when none.
+      #|    mutating func nextAnswer(or fallback: Element) -> Element {
+      #|        count > 1 ? removeFirst() : (first ?? fallback)
+      #|    }
+      #|}
+      #|
       #|/// A capability module's screen, drawn from what its flow shows
       #|/// (`Prototype.semantics`): a `title`, `banner`s and `row`s as text, and a
       #|/// `button` that reports its semantic ID through `tap`. The views and the
@@ -2162,7 +2158,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// The store's fixtures: what it holds at the start, and how many saves
       #|/// fail before one succeeds.
-      #|public struct ConsentFixtures: Codable, Equatable, Sendable {
+      #|public struct ConsentFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var stored: ConsentState
       #|    public var saveFailures: Int
       #|    /// Milliseconds a save takes.
@@ -2179,14 +2175,6 @@ let template_files : Array[(String, String)] = [
       #|    public static let denial = ConsentFixtures()
       #|    public static let recovery = ConsentFixtures(saveFailures: 1)
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> ConsentFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    /// Whether the next save succeeds, counting it.
       #|    mutating func nextSave() -> Bool {
@@ -2382,7 +2370,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// The storage's fixtures: the files it holds, whether it takes writes,
       #|/// and how many opens fail in a migration step before one succeeds.
-      #|public struct DataFixtures: Codable, Equatable, Sendable {
+      #|public struct DataFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var file: String?
       #|    public var backup: String?
       #|    public var writable: Bool
@@ -2409,14 +2397,6 @@ let template_files : Array[(String, String)] = [
       #|    /// A migration step fails once; the retry succeeds.
       #|    public static let recovery = DataFixtures(file: version1, failingOpens: 1)
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> DataFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    /// Opens the store on these files, then keeps what it left on them.
       #|    mutating func open() -> DataFlow.Opened {
@@ -3312,7 +3292,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// StoreKit's fixtures: the products, whether the device allows purchases,
       #|/// what each purchase answers in turn, and what a restore finds.
-      #|public struct PurchaseFixtures: Codable, Equatable, Sendable {
+      #|public struct PurchaseFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var products: [StoreProduct]
       #|    public var canPay: Bool
       #|    public var purchases: [PurchaseOutcome]
@@ -3342,18 +3322,10 @@ let template_files : Array[(String, String)] = [
       #|    /// Ask to Buy: the purchase waits for a parent.
       #|    public static let pending = PurchaseFixtures(purchases: [.pending])
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> PurchaseFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func nextPurchase() -> PurchaseOutcome {
       #|        guard canPay else { return .notAllowed }
-      #|        return purchases.count > 1 ? purchases.removeFirst() : (purchases.first ?? .cancelled)
+      #|        return purchases.nextAnswer(or: .cancelled)
       #|    }
       #|}
       #|
@@ -3629,7 +3601,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// Push's fixtures, and the consent and account the app has: what the
       #|/// system answers, and what each registration answers in turn.
-      #|public struct PushFixtures: Codable, Equatable, Sendable {
+      #|public struct PushFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var authorizes: Bool
       #|    public var registrations: [RegistrationOutcome]
       #|    public var latency: Int
@@ -3647,17 +3619,9 @@ let template_files : Array[(String, String)] = [
       #|    public static let denial = PushFixtures(authorizes: false)
       #|    public static let recovery = PushFixtures(registrations: [.failed("APNs could not be reached."), .token("a1b2c3d4")])
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> PushFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func nextRegistration() -> RegistrationOutcome {
-      #|        registrations.count > 1 ? registrations.removeFirst() : (registrations.first ?? .failed("no answer"))
+      #|        registrations.nextAnswer(or: .failed("no answer"))
       #|    }
       #|}
       #|
@@ -4172,7 +4136,7 @@ let template_files : Array[(String, String)] = [
       #|
       #|/// Support's fixtures, and the consent the user gave: what each submission
       #|/// answers in turn (the last one again once the others are used).
-      #|public struct SupportFixtures: Codable, Equatable, Sendable {
+      #|public struct SupportFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
       #|    public var consent: ConsentState
       #|    public var submissions: [SupportOutcome]
       #|    public var diagnostics: Diagnostics
@@ -4197,17 +4161,9 @@ let template_files : Array[(String, String)] = [
       #|        submissions: [.failed("You are offline. Your message is kept."), .sent(ticket: "T-3")]
       #|    )
       #|
-      #|    public static func of(_ fixture: FixtureCase) -> SupportFixtures {
-      #|        switch fixture {
-      #|        case .success: return success
-      #|        case .cancellation: return cancellation
-      #|        case .denial: return denial
-      #|        case .recovery: return recovery
-      #|        }
-      #|    }
       #|
       #|    mutating func next() -> SupportOutcome {
-      #|        submissions.count > 1 ? submissions.removeFirst() : (submissions.first ?? .failed("no answer"))
+      #|        submissions.nextAnswer(or: .failed("no answer"))
       #|    }
       #|}
       #|

@@ -151,7 +151,7 @@ public enum FixtureAnswer: Codable, Equatable, Sendable {
 
 /// The service's fixtures: what each operation answers in turn (the last
 /// one again once the others are used).
-public struct APIFixtures: Codable, Equatable, Sendable {
+public struct APIFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var answers: [String: [FixtureAnswer]]
     public var latency: Int
 
@@ -167,22 +167,9 @@ public struct APIFixtures: Codable, Equatable, Sendable {
     public static let denial = APIFixtures(["listItems": [.response(status: 403, body: "")]])
     public static let recovery = APIFixtures(["listItems": [.response(status: 503, body: ""), .response(status: 200, body: items)]])
 
-    public static func of(_ fixture: FixtureCase) -> APIFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func next(_ operation: String) -> FixtureAnswer {
-        guard var queue = answers[operation], !queue.isEmpty else {
-            return .response(status: 501, body: "")
-        }
-        let answer = queue.count > 1 ? queue.removeFirst() : queue[0]
-        answers[operation] = queue
-        return answer
+        answers[operation, default: []].nextAnswer(or: .response(status: 501, body: ""))
     }
 }
 

@@ -122,7 +122,7 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate {
 
 /// The providers' fixtures: what each sign-in answers in turn (the last one
 /// again once the others are used).
-public struct AccountFixtures: Codable, Equatable, Sendable {
+public struct AccountFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var apple: [SignInOutcome]
     public var china: [SignInOutcome]
     public var latency: Int
@@ -147,14 +147,6 @@ public struct AccountFixtures: Codable, Equatable, Sendable {
         china: [.failed("The network is offline."), .signedIn(chinaAccount)]
     )
 
-    public static func of(_ fixture: FixtureCase) -> AccountFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func next(_ provider: LoginProvider) -> SignInOutcome {
         switch provider {
@@ -164,7 +156,7 @@ public struct AccountFixtures: Codable, Equatable, Sendable {
     }
 
     private static func take(_ answers: inout [SignInOutcome]) -> SignInOutcome {
-        answers.count > 1 ? answers.removeFirst() : (answers.first ?? .cancelled)
+        answers.nextAnswer(or: .cancelled)
     }
 }
 

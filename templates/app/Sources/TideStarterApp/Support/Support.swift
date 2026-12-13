@@ -74,7 +74,7 @@ public struct LiveSupportClient: SupportClient {
 
 /// Support's fixtures, and the consent the user gave: what each submission
 /// answers in turn (the last one again once the others are used).
-public struct SupportFixtures: Codable, Equatable, Sendable {
+public struct SupportFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var consent: ConsentState
     public var submissions: [SupportOutcome]
     public var diagnostics: Diagnostics
@@ -99,17 +99,9 @@ public struct SupportFixtures: Codable, Equatable, Sendable {
         submissions: [.failed("You are offline. Your message is kept."), .sent(ticket: "T-3")]
     )
 
-    public static func of(_ fixture: FixtureCase) -> SupportFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func next() -> SupportOutcome {
-        submissions.count > 1 ? submissions.removeFirst() : (submissions.first ?? .failed("no answer"))
+        submissions.nextAnswer(or: .failed("no answer"))
     }
 }
 

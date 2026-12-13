@@ -103,6 +103,13 @@ fn Field::declared(self : Field) -> String {
 }
 
 ///|
+/// The field as a Swift parameter: an optional one defaults to `nil`.
+fn Field::param(self : Field) -> String {
+  let default = if self.required { "" } else { " = nil" }
+  "\{swift_name(self.name)}: \{self.declared()}\{default}"
+}
+
+///|
 /// One operation of the document.
 priv struct Operation {
   id : String
@@ -287,20 +294,24 @@ fn templated(path : String) -> Array[String] {
 }
 
 ///|
-/// The JSON schema of `content`'s `application/json`, faulting any other
-/// media type.
-fn Reader::json_schema(
+/// The shape of the JSON body `holder` declares, `None` for none; any
+/// other media type, or a schema it cannot read, faulted.
+fn Reader::body(
   self : Reader,
   holder : Map[String, Json],
   at : Array[String],
-) -> Json? {
+) -> Shape? {
   match holder.get("content") {
     None => None
     Some(Object(content)) =>
       match content.get("application/json") {
         Some(Object(media)) =>
           match media.get("schema") {
-            Some(schema) => Some(schema)
+            Some(schema) =>
+              self.shape(
+                schema,
+                [..at, "content", "application/json", "schema"],
+              )
             None => {
               self.fault(
                 [..at, "content", "application/json"],
@@ -375,13 +386,7 @@ fn Reader::operation(
   let body = match o.get("requestBody") {
     Some(Object(b)) =>
       self
-      .json_schema(b, [..at, "requestBody"])
-      .bind(schema => {
-        self.shape(
-          schema,
-          [..at, "requestBody", "content", "application/json", "schema"],
-        )
-      })
+      .body(b, [..at, "requestBody"])
       .map(shape => {
         name: "body",
         shape,
@@ -409,15 +414,7 @@ fn Reader::operation(
   let returns = match o.get("responses") {
     Some(Object(r)) =>
       match r.get(code) {
-        Some(Object(response)) =>
-          self
-          .json_schema(response, [..at, "responses", code])
-          .bind(schema => {
-            self.shape(
-              schema,
-              [..at, "responses", code, "content", "application/json", "schema"],
-            )
-          })
+        Some(Object(response)) => self.body(response, [..at, "responses", code])
         _ => None
       }
     _ => None
@@ -554,10 +551,7 @@ fn client_swift(
       out.write_string("        public init() {}\n    }\n")
       continue
     }
-    let params = fields.map(f => {
-      let default = if f.required { "" } else { " = nil" }
-      "\{swift_name(f.name)}: \{f.declared()}\{default}"
-    })
+    let params = fields.map(f => f.param())
     out.write_string("\n        public init(\{params.join(", ")}) {\n")
     for f in fields {
       out.write_string(
@@ -595,10 +589,7 @@ fn operation_swift(op : Operation) -> String {
   if op.body is Some(b) {
     params.push(b)
   }
-  let signature = params.map(f => {
-    let default = if f.required { "" } else { " = nil" }
-    "\{swift_name(f.name)}: \{f.declared()}\{default}"
-  })
+  let signature = params.map(f => f.param())
   let path = op.path
     .split("/")
     .map(part => {

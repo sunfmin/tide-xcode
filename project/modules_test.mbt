@@ -21,7 +21,8 @@ test "a project without modules gets none of their files, nor their lines of Pac
   assert_true(files.iter().all(f => @project.module_of(f.path) is None))
   assert_false(files.iter().any(f => f.path.has_prefix("api/")))
   let pkg = files.filter(f => f.path == "Package.swift")[0].content
-  assert_false(pkg.contains("Scenes\", type: .dynamic, targets: [\"TodoData"))
+  assert_false(pkg.contains("// tide-module: "))
+  assert_false(pkg.contains("\"Data\", // tide-module"))
   assert_true(pkg.contains("\"TodoScenes\""))
 }
 
@@ -40,7 +41,7 @@ test "each declared module brings its files, its scenes library and nothing of t
       msg=tag,
     )
     let pkg = files.filter(f => f.path == "Package.swift")[0].content
-    assert_true(pkg.contains("\"Todo\{tag}Scenes\""), msg=tag)
+    assert_true(pkg.contains("\"\{tag}\", // tide-module"), msg=tag)
     for f in files {
       if @project.module_of(f.path.replace_all(old="Todo", new="TideStarter"))
         is Some(owner) {

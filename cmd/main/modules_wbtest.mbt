@@ -20,7 +20,9 @@ async test "add writes a module once: the manifest declares it, inspect lists it
   )
   assert_eq(actions(out).get("Package.swift"), Some("update"))
   assert_true(
-    @fs.read_text("\{dir}/Package.swift").contains("\"TodoConsentScenes\""),
+    @fs.read_text("\{dir}/Package.swift").contains(
+      "\"Consent\", // tide-module: consent",
+    ),
   )
   guard @json.parse(@fs.read_text("\{dir}/tide-xcode.json")) is Object(m) else {
     fail("manifest")

@@ -15,6 +15,34 @@ public enum FixtureCase: String, Codable, CaseIterable, Sendable {
     case recovery
 }
 
+/// A module's fixtures: one value for each `FixtureCase`, which the
+/// compiler holds every module to.
+public protocol CapabilityFixtures {
+    static var success: Self { get }
+    static var cancellation: Self { get }
+    static var denial: Self { get }
+    static var recovery: Self { get }
+}
+
+extension CapabilityFixtures {
+    public static func of(_ fixture: FixtureCase) -> Self {
+        switch fixture {
+        case .success: return success
+        case .cancellation: return cancellation
+        case .denial: return denial
+        case .recovery: return recovery
+        }
+    }
+}
+
+extension Array {
+    /// A fixture's next answer: the first, taken while others follow it;
+    /// the last again once the others are used; `fallback` when none.
+    mutating func nextAnswer(or fallback: Element) -> Element {
+        count > 1 ? removeFirst() : (first ?? fallback)
+    }
+}
+
 /// A capability module's screen, drawn from what its flow shows
 /// (`Prototype.semantics`): a `title`, `banner`s and `row`s as text, and a
 /// `button` that reports its semantic ID through `tap`. The views and the

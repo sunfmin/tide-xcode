@@ -6,6 +6,19 @@
 // (`tide-xcode add`): it is written only while the manifest declares it.
 import PackageDescription
 
+/// The modules the project declares: each one's flow is a library the
+/// native host loads, `TideStarter<Module>Scenes`.
+let modules: [String] = [
+    "Data", // tide-module: data
+    "API", // tide-module: api
+    "Consent", // tide-module: consent
+    "Account", // tide-module: account
+    "Purchase", // tide-module: purchase
+    "Analytics", // tide-module: analytics
+    "Support", // tide-module: support
+    "Push", // tide-module: push
+].map { "TideStarter\($0)Scenes" }
+
 let package = Package(
     name: "TideStarter",
     defaultLocalization: "en",
@@ -13,30 +26,14 @@ let package = Package(
     products: [
         .library(name: "TideStarterApp", targets: ["TideStarterApp"]),
         .library(name: "TideStarterScenes", type: .dynamic, targets: ["TideStarterScenes"]),
-        .library(name: "TideStarterDataScenes", type: .dynamic, targets: ["TideStarterDataScenes"]), // tide-module: data
-        .library(name: "TideStarterAPIScenes", type: .dynamic, targets: ["TideStarterAPIScenes"]), // tide-module: api
-        .library(name: "TideStarterConsentScenes", type: .dynamic, targets: ["TideStarterConsentScenes"]), // tide-module: consent
-        .library(name: "TideStarterAccountScenes", type: .dynamic, targets: ["TideStarterAccountScenes"]), // tide-module: account
-        .library(name: "TideStarterPurchaseScenes", type: .dynamic, targets: ["TideStarterPurchaseScenes"]), // tide-module: purchase
-        .library(name: "TideStarterAnalyticsScenes", type: .dynamic, targets: ["TideStarterAnalyticsScenes"]), // tide-module: analytics
-        .library(name: "TideStarterSupportScenes", type: .dynamic, targets: ["TideStarterSupportScenes"]), // tide-module: support
-        .library(name: "TideStarterPushScenes", type: .dynamic, targets: ["TideStarterPushScenes"]), // tide-module: push
         .executable(name: "TideStarter", targets: ["TideStarter"]),
-    ],
+    ] + modules.map { .library(name: $0, type: .dynamic, targets: [$0]) },
     targets: [
         .target(name: "TideScene"),
         .target(name: "TideStarterApp", dependencies: ["TideScene"], resources: [.process("Localizable.xcstrings")]),
         .target(name: "TideStarterScenes", dependencies: ["TideStarterApp", "TideScene"]),
-        .target(name: "TideStarterDataScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: data
-        .target(name: "TideStarterAPIScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: api
-        .target(name: "TideStarterConsentScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: consent
-        .target(name: "TideStarterAccountScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: account
-        .target(name: "TideStarterPurchaseScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: purchase
-        .target(name: "TideStarterAnalyticsScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: analytics
-        .target(name: "TideStarterSupportScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: support
-        .target(name: "TideStarterPushScenes", dependencies: ["TideStarterApp", "TideScene"]), // tide-module: push
         .executableTarget(name: "TideStarter", dependencies: ["TideStarterApp"], path: "App"),
         .testTarget(name: "TideStarterAppTests", dependencies: ["TideStarterApp", "TideScene"]),
-    ],
+    ] + modules.map { .target(name: $0, dependencies: ["TideStarterApp", "TideScene"]) },
     swiftLanguageModes: [.v5]
 )

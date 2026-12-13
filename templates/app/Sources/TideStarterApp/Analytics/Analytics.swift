@@ -118,7 +118,7 @@ public actor Analytics {
 
 /// The sink's fixtures, and the consent the user gave: what each delivery
 /// answers in turn (the last one again once the others are used).
-public struct AnalyticsFixtures: Codable, Equatable, Sendable {
+public struct AnalyticsFixtures: Codable, Equatable, Sendable, CapabilityFixtures {
     public var consent: ConsentState
     public var deliveries: [Bool]
     public var latency: Int
@@ -137,17 +137,9 @@ public struct AnalyticsFixtures: Codable, Equatable, Sendable {
     public static let denial = AnalyticsFixtures(consent: .decided(granted: [], at: decided))
     public static let recovery = AnalyticsFixtures(consent: .decided(granted: [.analytics], at: decided), deliveries: [false, true])
 
-    public static func of(_ fixture: FixtureCase) -> AnalyticsFixtures {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
 
     mutating func nextDelivery() -> Bool {
-        deliveries.count > 1 ? deliveries.removeFirst() : (deliveries.first ?? true)
+        deliveries.nextAnswer(or: true)
     }
 }
 
