@@ -458,7 +458,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Says whether this machine can run `tide-xcode`: reads everything, changes nothing.
           #|
-          #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix. It names each line of the built-in design catalog that does not read.
+          #|Answers `{"findings": [{"finding": "…", "fix": "…"}]}`, empty when there is nothing to fix. It names each line of the built-in design catalog that does not read, and a console session the iOS host's app cannot be shown in: this Mac's session locked, or none of this user on its console. The iOS host refuses at once there, as its app would get no window.
         ),
       )
     Guidance =>

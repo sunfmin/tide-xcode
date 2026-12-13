@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`NSWorkspace`'s list of running apps changes only while the main run loop runs, which a tide-host's seldom does, so the host asks LaunchServices for each app instead.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:17",
+  "why": "how the host reads running apps: a limit, no promise"
+}

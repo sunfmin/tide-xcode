@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import TideScene
@@ -511,5 +512,65 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")
         XCTAssertLessThan(sidebar?.frame[2] ?? 820, 410)
         XCTAssertNil(elements("x", "list-sidebar", "iphone-light").first { $0.role == "sidebar" }, "collapsed on a compact iPhone")
+    }
+
+    /// `tide-host captures --platform iOS` on the reference prototype, as
+    /// tide-xcode runs it, and the pid of the app it launched, once its
+    /// claim names it; nil when it ended first.
+    func capturing() throws -> (Process, app: Int32?) {
+        let process = Process()
+        process.executableURL = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        process.arguments = ["captures", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes", "--out", out.path]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        let deadline = Date().addingTimeInterval(600)
+        while process.isRunning, Date() < deadline {
+            if let app = Claims.shared.all().values.first(where: { $0.owner == process.processIdentifier })?.app { return (process, app) }
+            usleep(100_000)
+        }
+        return (process, nil)
+    }
+
+    /// The heavy queue ends a run past its hold with SIGTERM: the run ends
+    /// its app on its way out, mid-capture, and leaves no tide-ios-host.
+    func testARunEndedByTERMMidCaptureLeavesNoAppBehind() throws {
+        guard host.device == nil else { throw XCTSkip("a device's app is ended by devicectl") }
+        let (process, app) = try capturing()
+        let pid = try XCTUnwrap(app, "the run launched its app")
+        // Mid-capture: after its first capture is written, before its manifest.
+        while process.isRunning, ((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).filter({ $0.hasSuffix(".png") }).isEmpty {
+            usleep(20_000)
+        }
+        kill(process.processIdentifier, SIGTERM)
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 128 + SIGTERM, "ended by TERM, not finished")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.appendingPathComponent("manifest.json").path), "mid-capture")
+        XCTAssertNotEqual(kill(pid, 0), 0, "its app ended")
+        XCTAssertEqual(try Command.run(["pgrep", "-f", "tide-ios-host"]).output.split(separator: "\n").filter { $0 == "\(pid)" }, [])
+    }
+
+    /// A run killed outright leaves its app running under its identifier:
+    /// the next run on it takes it back, ending that app, and launches its
+    /// own.
+    func testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext() throws {
+        guard host.device == nil else { throw XCTSkip("a device runs one app, ending the last") }
+        let (process, app) = try capturing()
+        let stale = try XCTUnwrap(app, "the run launched its app")
+        kill(process.processIdentifier, SIGKILL)
+        process.waitUntilExit()
+        XCTAssertEqual(kill(stale, 0), 0, "SIGKILL leaves its app running")
+        let held = try XCTUnwrap(NSRunningApplication(processIdentifier: stale)?.bundleIdentifier)
+        let directory = IOSHostTests.scratch.appendingPathComponent("taken-back")
+        let (launched, bundleID, _) = try IOSHost.launch([held], on: nil, in: directory) {
+            try IOSHost.assemble(self.host.builder, self.host.app, self.host.signing, bundleID: $0, revision: "taken-back", in: directory)
+        }
+        defer {
+            launched.end()
+            Claims.shared.release(bundleID)
+        }
+        XCTAssertEqual(bundleID, held)
+        XCTAssertNotEqual(kill(stale, 0), 0, "the stale app ended")
+        XCTAssertNotEqual(launched.runtime.pid, stale)
+        XCTAssertEqual(launched.catalog, host.catalog, "it draws the prototype")
     }
 }
