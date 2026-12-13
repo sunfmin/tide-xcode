@@ -1,0 +1,10 @@
+{
+  "tree": "812ad1cf13693fac4d8ba3001098c5e6d6df8bcc+d1fba762150c532c",
+  "lines": 3106,
+  "serves": "tide-xcode#2",
+  "considered": "The existing core Request/Answer, help tables and refusal codes, extended rather than duplicated; the help package's Table for every code lookup; one strict JSON reader (input) shared by catalog, design system, evidence, verdict and record; fixture captures reused across tests instead of per-test copies",
+  "reviewer": "codex:01a26de2-cd0c-79d0-b4c7-b42018b0708e:default",
+  "author": "claude-code:7241eed7-a928-57c0-9a41-f068fdf549cb:opus",
+  "cut": "In cmd/main/main.mbt and core/json.mbt, share one typed lookup by help code to remove the CLI’s trait casts and index round trips. In core/core.mbt, merge the identical blocked-exit branches and read the message and fix directly from design/design.mbt’s Finding instead of serializing it to JSON and extracting them. In input/input.mbt, reuse the optional readers in Obj::string and Obj::number while keeping the missing-field and empty-string errors. In review/evidence.mbt, build the allowed roles from the interactive roles. In review/rules.mbt, reuse the RGB values parsed for contrast in the off-token check. In review/workflow.mbt, treat an absent base as an empty capture list so one loop handles additions. In cmd/main/review_wbtest.mbt, derive the unlabelled evidence from r2.json by removing the Help labels and updating the affected digests, then delete fixtures/review/r2-unlabelled.json.",
+  "answer": "Made all but one: design.by_code replaces the CLI's casts and index round trips and core/json's lookup; core reads Finding::message and fix directly; Obj::string and Obj::number reuse the optional readers; roles are built from the interactive roles; the off-token check reuses the parsed RGB; an absent base is an empty capture list in one loop; the unlabelled evidence is derived from r2.json in the test and its fixture deleted. Not made: merging the two blocked-exit branches, because moon prove refuses an or-pattern in the contracted Answer::exit_code (unsupported pattern in contracted function body)."
+}
