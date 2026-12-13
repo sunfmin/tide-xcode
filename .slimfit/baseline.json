@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 11990,
-      "test_lines": 4108,
-      "tests": 147,
+      "prod_lines": 12404,
+      "test_lines": 4697,
+      "tests": 159,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 2420,
+      "covered_lines": 2532,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 2071,
-      "test_lines": 431,
-      "tests": 26,
+      "prod_lines": 3241,
+      "test_lines": 812,
+      "tests": 45,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 1108,
+      "covered_lines": 1346,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2613,
-      "test_lines": 414,
-      "tests": 46,
+      "prod_lines": 2660,
+      "test_lines": 432,
+      "tests": 49,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 881,
+      "covered_lines": 893,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -37,24 +37,39 @@
       "uncovered_lines": 122
     }
   },
-  "loosened": [],
+  "loosened": [
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 3.0,
+      "reason": "tide-xcode#28: these picks sit inside real swift-run host steps (multi-host apply/measure, screenshots' uncovered refusal) and a signed iOS build's seconds, reachable only by slow end-to-end tests; tide-xcode#39 gives them fast seams"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "tide-xcode#28: these picks sit inside real swift-run host steps (multi-host apply/measure, screenshots' uncovered refusal) and a signed iOS build's seconds, reachable only by slow end-to-end tests; tide-xcode#39 gives them fast seams"
+    }
+  ],
   "kept": [],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2112,
-      "test_seconds": 551.483
+      "uncovered_lines": 2164,
+      "test_seconds": 583.267
     },
     "runtime": {
-      "uncovered_lines": 265,
-      "test_seconds": 46.652
+      "uncovered_lines": 653,
+      "test_seconds": 75.485
     },
     "starter": {
-      "uncovered_lines": 498,
-      "test_seconds": 2.861
+      "uncovered_lines": 518,
+      "test_seconds": 5.958
     },
     "tasks": {
       "uncovered_lines": 122,
-      "test_seconds": 0.51
+      "test_seconds": 0.732
     }
   }
 }

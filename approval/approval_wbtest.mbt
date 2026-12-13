@@ -657,4 +657,17 @@ test "combine takes each host's manifest: a variant one leaves uncovered is no g
     is Ok({ uncovered: [_], .. }) else {
     fail("an iOS capture covered a Mac variant")
   }
+  // A variant both hosts leave uncovered is one gap, named once.
+  let watch : Uncovered = {
+    variant: "watch-light",
+    platform: "Watch",
+    reason: "no host renders watchOS",
+  }
+  assert_eq(
+    combine(both, [
+      ("mac.json", Some("macOS"), { shots: [mac], uncovered: [watch], }),
+      ("ios.json", Some("iOS"), { shots: [phone], uncovered: [watch], }),
+    ]),
+    Ok({ shots: [mac, phone], uncovered: [watch], }),
+  )
 }
