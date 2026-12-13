@@ -343,8 +343,8 @@ final class HostWindow: NSWindow {
     /// Gives the window the first responder AppKit gives a window it
     /// orders in, unless the view already took focus. Never ordered in,
     /// the window otherwise keeps focus itself, and a sidebar's selected
-    /// row draws the grey of a list without focus, not the accent
-    /// (tide-xcode#51). AppKit's own choice, the one it makes before a
+    /// row draws the grey of a list without focus (#cacaca), not the
+    /// accent. AppKit's own choice, the one it makes before a
     /// window becomes visible: no public call makes it in a window that is
     /// not. A field AppKit would choose is left unfocused: which field has
     /// focus is the session's presentation alone (ADR 0002).

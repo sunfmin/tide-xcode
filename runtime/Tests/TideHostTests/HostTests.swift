@@ -162,8 +162,7 @@ final class HostTests: XCTestCase {
 
     /// A Mac capture is drawn with focus where a window shown on screen
     /// puts it, as a user sees it: a sidebar's selected row is the accent's
-    /// fill, the list holding focus, never the grey of a list without it
-    /// (tide-xcode#51).
+    /// fill, the list holding focus, never the grey of a list without it.
     func testAMacCaptureDrawsTheSidebarsSelectedRowInTheAccentAsTheShownWindowFocusesTheList() throws {
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 1024, height: 772), whole: false)
         defer { canvas.close() }
