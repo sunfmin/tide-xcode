@@ -4705,12 +4705,32 @@ let template_files : Array[(String, String)] = [
       #|        }
       #|      }
       #|    },
+      #|    "Save": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "保存"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
       #|    "This app needs access to your items.": {
       #|      "localizations": {
       #|        "zh-Hans": {
       #|          "stringUnit": {
       #|            "state": "translated",
       #|            "value": "此应用需要访问你的项目。"
+      #|          }
+      #|        }
+      #|      }
+      #|    },
+      #|    "Title": {
+      #|      "localizations": {
+      #|        "zh-Hans": {
+      #|          "stringUnit": {
+      #|            "state": "translated",
+      #|            "value": "标题"
       #|          }
       #|        }
       #|      }
@@ -4779,11 +4799,14 @@ let template_files : Array[(String, String)] = [
       #|    public var path: [Route]
       #|    public var list: ListPhase
       #|    public var draft: String
+      #|    /// What the user has typed for the opened item's title.
+      #|    public var titleDraft: String
       #|
-      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "") {
+      #|    public init(path: [Route] = [], list: ListPhase, draft: String = "", titleDraft: String = "") {
       #|        self.path = path
       #|        self.list = list
       #|        self.draft = draft
+      #|        self.titleDraft = titleDraft
       #|    }
       #|
       #|    public var items: [Item] {
@@ -4799,6 +4822,8 @@ let template_files : Array[(String, String)] = [
       #|    case edit(text: String)
       #|    case add
       #|    case toggle(id: String)
+      #|    case editTitle(text: String)
+      #|    case rename
       #|    case open(id: String)
       #|    case back
       #|    case requestAccess
@@ -4859,8 +4884,16 @@ let template_files : Array[(String, String)] = [
       #|            state.draft = ""
       #|        case .toggle(id: let id):
       #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
+      #|        case .editTitle(text: let text):
+      #|            state.titleDraft = text
+      #|        case .rename:
+      #|            let title = state.titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|            guard !title.isEmpty, case .detail(let id)? = state.path.last else { return }
+      #|            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, title, done: $0.done) : $0 })
       #|        case .open(id: let id):
-      #|            if state.items.contains(where: { $0.id == id }) { state.path.append(.detail(id)) }
+      #|            guard let item = state.items.first(where: { $0.id == id }) else { return }
+      #|            state.path.append(.detail(id))
+      #|            state.titleDraft = item.title
       #|        case .back:
       #|            _ = state.path.popLast()
       #|        case .requestAccess:
@@ -4876,6 +4909,8 @@ let template_files : Array[(String, String)] = [
       #|            guard let item = state.items.first(where: { $0.id == id }) else { return [] }
       #|            return [
       #|                SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
+      #|                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+      #|                SemanticItem(StarterID.rename, role: "button", label: "Save"),
       #|                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
       #|            ]
       #|        case nil:
@@ -4918,6 +4953,8 @@ let template_files : Array[(String, String)] = [
       #|    public static let draft = "items.draft"
       #|    public static let add = "items.add"
       #|    public static let detailTitle = "detail.title"
+      #|    public static let titleField = "detail.title-field"
+      #|    public static let rename = "detail.rename"
       #|    public static let toggle = "detail.toggle"
       #|}
       #|
@@ -5677,15 +5714,25 @@ let template_files : Array[(String, String)] = [
       #|            expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
       #|        ),
       #|        Scenario(
+      #|            "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
+      #|            fixtures: loadsSample,
+      #|            steps: [
+      #|                .send(.open(id: "item-first")), .send(.editTitle(text: "Plan the first two screens")),
+      #|                .send(.rename), .send(.back),
+      #|            ],
+      #|            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
+      #|        ),
+      #|        Scenario(
       #|            "complete-item", "Opens an item, completes it, goes back", state: AppState(list: .loaded(sample)),
       #|            fixtures: loadsSample,
       #|            steps: [.send(.open(id: "item-third")), .send(.toggle(id: "item-third")), .send(.back)],
       #|            expect: [.screen("list"), .shows("item-third")]
       #|        ),
       #|        Scenario(
-      #|            "detail", "An item opened", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
+      #|            "detail", "An item opened",
+      #|            state: AppState(path: [.detail("item-first")], list: .loaded(sample), titleDraft: sample[0].title),
       #|            fixtures: loadsSample,
-      #|            expect: [.screen("detail"), .shows(StarterID.toggle)]
+      #|            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
       #|        ),
       #|    ]
       #|
@@ -5725,7 +5772,7 @@ let template_files : Array[(String, String)] = [
       #|                    switch route {
       #|                    case .detail(let id):
       #|                        if let item = state.items.first(where: { $0.id == id }) {
-      #|                            ItemDetailScreen(item: item, send: send)
+      #|                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, send: send)
       #|                        }
       #|                    }
       #|                }
@@ -5826,19 +5873,38 @@ let template_files : Array[(String, String)] = [
       #|    }
       #|}
       #|
-      #|/// One item, opened.
+      #|/// One item, opened: its typed inputs are the item and the title being
+      #|/// typed for it.
       #|public struct ItemDetailScreen: View {
       #|    let item: Item
+      #|    let titleDraft: String
       #|    let send: (AppAction) -> Void
       #|
-      #|    public init(item: Item, send: @escaping (AppAction) -> Void) {
+      #|    public init(item: Item, titleDraft: String, send: @escaping (AppAction) -> Void) {
       #|        self.item = item
+      #|        self.titleDraft = titleDraft
       #|        self.send = send
+      #|    }
+      #|
+      #|    private var canRename: Bool {
+      #|        let title = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+      #|        return !title.isEmpty && title != item.title
       #|    }
       #|
       #|    public var body: some View {
       #|        Form {
       #|            Text(verbatim: item.title).font(DesignTokens.Fonts.title).semantic(StarterID.detailTitle)
+      #|            HStack(spacing: DesignTokens.Spacing.s) {
+      #|                TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) })) {
+      #|                    Text("Title", bundle: .module)
+      #|                }
+      #|                .focusable(StarterID.titleField)
+      #|                .onSubmit { send(.rename) }
+      #|                Button { send(.rename) } label: { Text("Save", bundle: .module) }
+      #|                    .frame(minHeight: DesignTokens.Controls.minimumTarget)
+      #|                    .disabled(!canRename)
+      #|                    .semantic(StarterID.rename)
+      #|            }
       #|            Button { send(.toggle(id: item.id)) } label: {
       #|                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
       #|            }
@@ -7076,6 +7142,36 @@ let template_files : Array[(String, String)] = [
       #|        run.send(.edit(text: "   "))
       #|        run.send(.add)
       #|        XCTAssertEqual(run.state.items, TideStarter.sample)
+      #|    }
+      #|
+      #|    func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
+      #|        let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
+      #|        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
+      #|        XCTAssertEqual(run.state.items.first?.title, "Plan the first two screens")
+      #|        XCTAssertEqual(run.state.items.first?.done, false)
+      #|    }
+      #|
+      #|    func testOpeningAnItemStartsItsTitleAsTheDraft() {
+      #|        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+      #|        run.send(.open(id: "item-second"))
+      #|        XCTAssertEqual(run.state.titleDraft, "Review it on the host")
+      #|        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
+      #|    }
+      #|
+      #|    func testABlankTitleKeepsTheOldOne() {
+      #|        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+      #|        run.send(.editTitle(text: "  "))
+      #|        run.send(.rename)
+      #|        XCTAssertEqual(run.state.items, TideStarter.sample)
+      #|    }
+      #|
+      #|    /// Each core flow the starter's manifest declares (`tide-xcode new`)
+      #|    /// names a scenario the template has.
+      #|    func testTheStarterCoreFlowsHaveTheirScenarios() {
+      #|        let ids = Set(TideStarter.scenarios.map(\.id))
+      #|        for flow in ["add-item", "edit-item", "complete-item"] {
+      #|            XCTAssertTrue(ids.contains(flow), flow)
+      #|        }
       #|    }
       #|
       #|    func testTheAppLaunchesOnTheFixtures() {

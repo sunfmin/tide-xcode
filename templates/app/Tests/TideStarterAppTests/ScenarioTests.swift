@@ -39,6 +39,36 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items, TideStarter.sample)
     }
 
+    func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
+        let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
+        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
+        XCTAssertEqual(run.state.items.first?.title, "Plan the first two screens")
+        XCTAssertEqual(run.state.items.first?.done, false)
+    }
+
+    func testOpeningAnItemStartsItsTitleAsTheDraft() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.open(id: "item-second"))
+        XCTAssertEqual(run.state.titleDraft, "Review it on the host")
+        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
+    }
+
+    func testABlankTitleKeepsTheOldOne() {
+        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+        run.send(.editTitle(text: "  "))
+        run.send(.rename)
+        XCTAssertEqual(run.state.items, TideStarter.sample)
+    }
+
+    /// Each core flow the starter's manifest declares (`tide-xcode new`)
+    /// names a scenario the template has.
+    func testTheStarterCoreFlowsHaveTheirScenarios() {
+        let ids = Set(TideStarter.scenarios.map(\.id))
+        for flow in ["add-item", "edit-item", "complete-item"] {
+            XCTAssertTrue(ids.contains(flow), flow)
+        }
+    }
+
     func testTheAppLaunchesOnTheFixtures() {
         var run = TideStarter.launch
         run.send(.refresh)

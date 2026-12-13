@@ -47,7 +47,7 @@ async fn redeclare(dir : String, key : String, value : Json) -> Unit {
 }
 
 ///|
-async test "new writes a project that inspects current, with its core flow closed, and a rerun writes nothing" {
+async test "new writes a project that inspects current, with its core flows closed, and a rerun writes nothing" {
   let exe = binary()
   let dir = todo(exe, scratch())
   let (code, out) = tide(exe, ["inspect", dir])
@@ -56,10 +56,13 @@ async test "new writes a project that inspects current, with its core flow close
   assert_true(actions(out).values().all(a => a == "unchanged"))
   assert_true(actions(out).contains("Sources/TodoApp/Scenarios.swift"))
   assert_true(actions(out).contains("project.yml"))
-  guard field(out, "core_flows") is Array([flow]) else {
-    fail("not one core flow: \{out.stringify()}")
+  guard field(out, "core_flows") is Array(flows) else {
+    fail("no core flows: \{out.stringify()}")
   }
-  assert_eq(field(flow, "integration"), "closed")
+  assert_eq(flows.map(f => field(f, "id")), [
+    "create-item", "edit-item", "complete-item",
+  ])
+  assert_true(flows.iter().all(f => field(f, "integration") == "closed"))
   guard field(out, "checks") is Array(checks) else { fail("no checks") }
   assert_true(
     checks.iter().all(c => !c.stringify().contains("simulator")),
@@ -525,7 +528,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
   let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
   assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
   assert_eq(field(field(out, "replay"), "changed"), [])
-  assert_eq(field(field(out, "replay"), "scenarios"), 9)
+  assert_eq(field(field(out, "replay"), "scenarios"), 10)
   // An older template added another item in `add-item`: this build's
   // template changes what that scenario reaches.
   let path = "Sources/MacApp/Scenarios.swift"
