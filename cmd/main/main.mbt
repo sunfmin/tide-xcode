@@ -163,8 +163,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|1. `tide-xcode doctor`: this Mac can run it, and `{const:reviewer}` names the reviewer.
     #|2. `tide-xcode new <dir> --name <Name> --bundle-id <id>`, then edit the design system, the screens and their scenarios; `tide-xcode upgrade <dir>` after editing the design system or the manifest.
     #|3. `tide-xcode tokens check <dir>/design/design-system.json`, then `tide-xcode check <dir>`.
-    #|4. `tide-xcode evidence <dir>`: each platform's own host captures every scenario in every variant the design system requires.
-    #|5. `tide-xcode review request`, `review run` and `review check` on that evidence, as the topic [design](help:design) gives them: the change passes when `check` answers `pass`.
+    #|4. `tide-xcode evidence <dir>`, then the review, as the topic [design](help:design) walks them: the change passes when `review check` answers `pass`.
   ),
 )
 

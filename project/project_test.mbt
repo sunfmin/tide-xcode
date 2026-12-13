@@ -724,7 +724,7 @@ test "a change replayed on two hosts names the host of each difference; on one, 
 
 ///|
 test "evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales" {
-  let ids = @project.evidence_variants(manifest(), system()).map(v => v.id())
+  let ids = @project.evidence_variants(manifest(), system()).map(v => v.1.id)
   // The template's system: light and dark, English and Chinese, `large`
   // and `accessibility3`.
   assert_eq(ids.length(), 8 + 8 + 4)

@@ -228,6 +228,7 @@ pub(all) struct Variant {
   locale : String
   text_size : String
 }
+pub impl @json.ToJson for Variant
 
 #derive(Eq, @debug.Debug)
 pub struct Verdict {

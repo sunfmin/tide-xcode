@@ -287,13 +287,7 @@ pub impl ToJson for Capture with fn to_json(self) {
     "capture": Json::string(self.id()),
     "screen": Json::string(self.screen),
     "state": Json::string(self.state),
-    "variant": {
-      "platform": Json::string(self.variant.platform.name()),
-      "size": Json::string(self.variant.size),
-      "appearance": Json::string(self.variant.appearance),
-      "locale": Json::string(self.variant.locale),
-      "text_size": Json::string(self.variant.text_size),
-    },
+    "variant": ToJson::to_json(self.variant),
     "host": match self.host {
       Some(h) => Json::string(h)
       None => Json::null()
@@ -361,13 +355,7 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
     let capture : Json = {
       "screen": Json::string(c.screen),
       "state": Json::string(c.state),
-      "variant": {
-        "platform": Json::string(c.variant.platform.name()),
-        "size": Json::string(c.variant.size),
-        "appearance": Json::string(c.variant.appearance),
-        "locale": Json::string(c.variant.locale),
-        "text_size": Json::string(c.variant.text_size),
-      },
+      "variant": ToJson::to_json(c.variant),
       "host": Json::string(c.host),
       "digest": Json::string("sha256:\{c.sha256}"),
       "image": Json::string(c.image),
@@ -380,5 +368,17 @@ pub fn drawn(revision : String, captures : Array[Drawn]) -> Json {
     "version": 1,
     "revision": Json::string(revision),
     "captures": Json::array(file),
+  }
+}
+
+///|
+/// The variant as the evidence and the review request write it.
+pub impl ToJson for Variant with fn to_json(self) {
+  {
+    "platform": Json::string(self.platform.name()),
+    "size": Json::string(self.size),
+    "appearance": Json::string(self.appearance),
+    "locale": Json::string(self.locale),
+    "text_size": Json::string(self.text_size),
   }
 }

@@ -17,7 +17,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let m = see(dir).manifest
   let system = design_system(at(dir, @project.design_system_path))
   let variants = @project.evidence_variants(m, system).filter(v => {
-    v.display.platform.unavailable() == ""
+    v.0.platform.unavailable() == ""
   })
   let out = at(dir, @project.evidence_dir)
   let work = at(dir, @project.check_dir)
@@ -27,13 +27,13 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
   for host in m.hosts() {
-    let mine = variants.filter(v => v.display.platform.host() == host)
+    let mine = variants.filter(v => v.0.platform.host() == host)
     if mine.is_empty() {
       continue
     }
     let name = host.name()
     let variants_path = "\{out}/\{name}.variants.json"
-    put(variants_path, ToJson::to_json(mine.map(v => v.to_host())).stringify())
+    put(variants_path, ToJson::to_json(mine.map(v => v.1)).stringify())
     // The host this tide-xcode built (ADR 0019) draws them.
     let argv = host_command(tool, dir, m, "captures", on=host, extra=[
       "--variants",
