@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import TideScene
 
@@ -95,3 +96,4 @@ public enum Screenshots {
                      captures: captures, failing: Captures.failing(catalog))
     }
 }
+#endif

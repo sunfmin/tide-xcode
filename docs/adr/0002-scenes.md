@@ -14,4 +14,4 @@ Targets for a warm local host are under 100 ms each for switching screen or stat
 
 ## Fidelity
 
-Use a native macOS host for development and automated checks. Do not boot, lease or drive simulators or VMs. Mark platform approximations, including safe areas, typography, keyboards and hardware. Compile for actual targets and verify platform-specific behavior on physical hardware before release. Keep unavailable device checks visibly pending.
+Draw each target on its own platform's host in development and automated checks: the macOS host for macOS, the iOS host for iPhone and iPad ([ADR 0015](0015-platform-host.md)). Do not boot, lease or drive simulators or VMs. Mark platform approximations, including safe areas, typography, keyboards and hardware. Compile for actual targets and verify platform-specific behavior on physical hardware before release. Keep unavailable device checks visibly pending.

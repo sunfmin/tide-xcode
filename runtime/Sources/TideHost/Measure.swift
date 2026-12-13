@@ -1,3 +1,4 @@
+#if os(macOS)
 import CryptoKit
 import Foundation
 import TideScene
@@ -14,14 +15,17 @@ public struct Measure {
     public var package: URL
     public var product: String
     public var samples: Int
+    /// The host measured: the macOS host, or the iOS host's app.
+    public var platform: Platform
 
     /// ADR 0002's targets, in milliseconds.
     public static let budget = ["switch_screen": 100.0, "switch_state": 100.0, "png": 500.0, "edit_to_visible": 3000.0]
 
-    public init(package: URL, product: String, samples: Int) {
+    public init(package: URL, product: String, samples: Int, platform: Platform = .macOS) {
         self.package = package.standardizedFileURL
         self.product = product
         self.samples = samples
+        self.platform = platform
     }
 
     public struct Stats: Codable, Equatable {
@@ -64,6 +68,10 @@ public struct Measure {
     }
 
     public struct Report: Codable {
+        /// The host measured.
+        public var platform: Platform
+        /// The runtime the iOS host's app reported; none for the macOS host.
+        public var runtime: HostRuntime?
         public var machine: String
         public var os: String
         public var workspace: String
@@ -87,10 +95,20 @@ public struct Measure {
     @MainActor
     public func run() throws -> Report {
         let (root, copy) = try mirror()
-        let firstBuild = try Builder(package: copy, product: product).build()
+        let firstBuild: Double
+        let host: any Hosting
+        var runtime: HostRuntime?
+        switch platform {
+        case .macOS:
+            firstBuild = try Builder(package: copy, product: product).build().seconds
+            host = try SceneHost(Builder(package: copy, product: product), scratch: root.appendingPathComponent("loads"))
+        case .iOS:
+            let ios = try IOSHost(package: copy, product: product, scratch: root.appendingPathComponent("ios-\(getpid())"))
+            (firstBuild, runtime, host) = (ios.buildSeconds, ios.runtime, ios)
+        }
+        defer { (host as? IOSHost)?.close() }
         let cold = try coldStarts(copy)
-        let host = try SceneHost(Builder(package: copy, product: product), scratch: root.appendingPathComponent("loads"))
-        let scenarios = host.module.catalog.scenarios
+        let scenarios = host.catalog.scenarios
         func first(_ screen: String) -> String? { scenarios.first { $0.screen == screen }?.id }
         guard let list = first("list"), let other = scenarios.first(where: { $0.screen == "list" && $0.id != list })?.id,
               let detail = scenarios.first(where: { $0.screen != "list" })?.id
@@ -115,14 +133,20 @@ public struct Measure {
             }
         }
         return Report(
+            platform: platform, runtime: runtime,
             machine: Measure.machine(), os: ProcessInfo.processInfo.operatingSystemVersionString,
-            workspace: root.path, firstBuildSeconds: firstBuild.seconds, coldStart: cold,
+            workspace: root.path, firstBuildSeconds: firstBuild, coldStart: cold,
             switchScreen: switchScreen, switchState: switchState, png: png, editToVisible: editStats, edits: edits,
             budget: Measure.budget, met: met, over: over,
-            notes: [
+            notes: platform == .macOS ? [
                 "cold start: a new `tide-host serve` process, to its first frame written as PNG; it includes SwiftPM's up-to-date check of the prototype",
                 "warm switches and PNG: in one host process, two sessions open, from the command read to the frame drawn or the file written",
                 "edit to visible: from the save of a source in the copy to the reloaded frame written, its digest changed; the reload is started by the file watcher",
+                "no remote transport is measured here (ADR 0004)",
+            ] : [
+                "cold start: a new `tide-host serve --platform iOS` process, to its first frame written as PNG: SwiftPM's up-to-date check of the library and the app for iOS, development signing, the app's launch as an iOS app",
+                "warm switches and PNG: two sessions open in the iOS host's app, from the command read on the Mac to its reply read back over the app's stdio; a PNG is drawn in the app and written on the Mac",
+                "edit to visible: from the save of a source in the copy to the frame of the relaunched app written, its digest changed: build for iOS, signing, relaunch and each session opened again on its run",
                 "no remote transport is measured here (ADR 0004)",
             ]
         )
@@ -136,8 +160,10 @@ public struct Measure {
             root = root.deletingLastPathComponent()
         }
         if root.path == "/" { root = package }
+        // The copy keeps the root's own name: SwiftPM names a package by its
+        // directory, and a dependency by path names it so.
         let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("tide-xcode/measure/\(root.lastPathComponent)-\(Measure.tag(root.path))")
+            .appendingPathComponent("tide-xcode/measure/\(Measure.tag(root.path))/\(root.lastPathComponent)")
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         let synced = try Command.run(["rsync", "-a", "--delete", "--exclude", ".build", "--exclude", ".swiftpm", root.path + "/", cache.path + "/"])
         guard synced.status == 0 else { throw HostError.build("rsync failed: \(synced.output)") }
@@ -157,7 +183,7 @@ public struct Measure {
             let start = Monotonic.now()
             let process = Process()
             process.executableURL = executable
-            process.arguments = ["serve", "--package", copy.path, "--product", product]
+            process.arguments = ["serve", "--package", copy.path, "--product", product, "--platform", platform.rawValue]
             let input = Pipe(), output = Pipe()
             process.standardInput = input
             process.standardOutput = output
@@ -182,7 +208,7 @@ public struct Measure {
     }
 
     @MainActor
-    func repeatCommand(_ host: SceneHost, _ command: (Int) -> HostCommand) -> Stats {
+    func repeatCommand(_ host: any Hosting, _ command: (Int) -> HostCommand) -> Stats {
         var times: [Double] = []
         var failures = 0
         for i in 0..<samples {
@@ -196,7 +222,7 @@ public struct Measure {
     /// edits, then one state edit the running sessions can keep and one
     /// they cannot; then puts the sources back.
     @MainActor
-    func editLoop(_ host: SceneHost, copy: URL, frame: String) throws -> [Edit] {
+    func editLoop(_ host: any Hosting, copy: URL, frame: String) throws -> [Edit] {
         let plan = try EditPlan(copy, product: product)
         defer { plan.restore() }
         var reports: [ReloadReport] = []
@@ -308,3 +334,4 @@ final class LineReader {
         }
     }
 }
+#endif

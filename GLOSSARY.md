@@ -16,7 +16,8 @@
 - A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
-- The **host** is the macOS process that loads a prototype's library and draws its runs offscreen.
+- The **host** loads a prototype's library and draws its runs. A target's platform picks it. The **macOS host** is a macOS process that draws offscreen. The **iOS host** is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild.
+- The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
 - An **edition** is one app built from the project, with a bundle identifier and compilation condition of its own.

@@ -53,7 +53,7 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
         }
     }
 
-    var dynamicTypeSize: DynamicTypeSize {
+    public var dynamicTypeSize: DynamicTypeSize {
         DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
     }
 }

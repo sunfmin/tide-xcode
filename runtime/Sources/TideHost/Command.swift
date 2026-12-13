@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// The one place the host starts another program. It refuses anything that
@@ -41,13 +42,4 @@ public enum Command {
         return Result(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self), seconds: Monotonic.since(start) / 1000)
     }
 }
-
-/// The monotonic clock every measurement reads (ADR 0002).
-public enum Monotonic {
-    public static func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
-
-    /// Milliseconds since `start`.
-    public static func since(_ start: UInt64) -> Double {
-        Double(now() - start) / 1_000_000
-    }
-}
+#endif

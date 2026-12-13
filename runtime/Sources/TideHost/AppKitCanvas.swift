@@ -1,0 +1,290 @@
+#if os(macOS)
+import AppKit
+import Foundation
+import TideScene
+
+/// The accessibility elements of a window: SwiftUI's own (the
+/// `NSAccessibility` protocol, read by selector) and AppKit's (the attribute
+/// API), in one reading. In-process only: the cross-process API, which
+/// reaches other apps, is never used.
+@MainActor
+enum Accessibility {
+    /// Asks AppKit to build the accessibility elements of every window the
+    /// host draws: SwiftUI makes them only when something reads them, and an
+    /// offscreen window is never read by the system.
+    static func enable() {
+        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+    }
+
+    static func attribute(_ element: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString("accessibility" + name)
+        if element.responds(to: selector), let value = element.value(forKey: "accessibility" + name) { return value }
+        return element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name))
+    }
+
+    static func string(_ element: NSObject, _ name: String) -> String? {
+        (attribute(element, name) as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    static func flag(_ element: NSObject, _ name: String) -> Bool? {
+        let selector = NSSelectorFromString("isAccessibility" + name)
+        if element.responds(to: selector) { return element.value(forKey: "accessibility" + name) as? Bool }
+        return (element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AX" + name)) as? NSNumber)?.boolValue
+    }
+
+    static func children(_ element: NSObject) -> [NSObject] {
+        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
+    }
+
+    /// Every element under `root` that carries an identifier, in reading
+    /// order, with the element's screen frame.
+    static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
+        var found: [(String, NSObject)] = []
+        func walk(_ element: NSObject) {
+            if let id = string(element, "Identifier") { found.append((id, element)) }
+            for child in children(element) { walk(child) }
+        }
+        walk(root)
+        return found
+    }
+
+    static func frame(_ element: NSObject) -> NSRect? {
+        if let frame = attribute(element, "Frame") as? NSRect { return frame }
+        guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
+              let size = (attribute(element, "Size") as? NSValue)?.sizeValue else { return nil }
+        return NSRect(origin: position, size: size)
+    }
+
+    /// Presses `element` as an assistive client would: the view's own
+    /// action runs.
+    static func press(_ element: NSObject) {
+        let selector = NSSelectorFromString("accessibilityPerformPress")
+        if element.responds(to: selector) {
+            _ = element.perform(selector)
+        } else {
+            element.accessibilityPerformAction(.press)
+        }
+    }
+}
+
+/// What draws a session on the macOS host: an offscreen AppKit window, its
+/// accessibility elements read in process, its fields edited through the
+/// window's own field editor.
+@MainActor
+final class Canvas {
+    let window: NSWindow
+    private var view: NSView?
+    /// Whether the whole window, its title bar and toolbar among it, is the
+    /// variant's size, as a device's screen holds its bars: a store
+    /// screenshot's. Otherwise the view is, and the bars are drawn above it.
+    private let whole: Bool
+    /// The points the bars take, which a `whole` window draws its view that
+    /// much shorter by: measured on each draw.
+    private var bars: Double = 0
+
+    init(_ variant: Variant, whole: Bool) {
+        self.whole = whole
+        window = HostWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
+            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+    }
+
+    /// What a capture of `variant` on this host does not show as the
+    /// platform would.
+    static func approximations(of variant: Variant) -> [String] {
+        variant.approximations + [
+            "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
+            "the window's title is resolved by AppKit in the host's language, not the variant's locale",
+            "a focused field draws its caret but no focus ring",
+        ]
+    }
+
+    func show(_ variant: Variant) {
+        window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+    }
+
+    /// Draws `request` until the frame is complete. A `whole` window is
+    /// drawn again with its view shorter by the bars it measured, and
+    /// refused unless it is then the variant's size.
+    func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
+        let variant = request.variant
+        let frame = try drawOnce(module, request, fresh: fresh)
+        guard whole, frame.bounds.height != variant.height else { return }
+        bars = frame.bounds.height - (variant.height - bars)
+        window.setContentSize(NSSize(width: variant.width, height: variant.height))
+        let redrawn = try drawOnce(module, request, fresh: false)
+        guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
+            throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
+        }
+    }
+
+    private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
+        var drawing = request
+        drawing.variant.height -= bars
+        let drawn = try module.render(drawing, into: fresh ? nil : view)
+        let new = drawn !== view
+        if new {
+            view = drawn
+            window.contentView = drawn
+        }
+        // A turn of the run loop lets SwiftUI apply the change and run its
+        // onAppear and onChange (focus, scroll); then the frame is laid out
+        // and drawn. A new view takes a second pass: the toolbar's inset
+        // reaches its content only after its first layout.
+        let frame = window.contentView?.superview ?? drawn
+        for _ in 0..<(new ? 2 : 1) {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0))
+            frame.layoutSubtreeIfNeeded()
+            frame.display()
+        }
+        return frame
+    }
+
+    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+        let frame = window.contentView?.superview ?? window.contentView!
+        let whole = frame.bounds
+        let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
+            .map { $0.intersection(whole) } ?? whole
+        func make(alpha: Bool) throws -> NSBitmapImageRep {
+            guard bounds.width >= 1, bounds.height >= 1, let made = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width * Double(scale)), pixelsHigh: Int(bounds.height * Double(scale)),
+                bitsPerSample: 8, samplesPerPixel: alpha ? 4 : 3, hasAlpha: alpha, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32
+            ) else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+            made.size = bounds.size
+            return made
+        }
+        let drawn = try make(alpha: true)
+        frame.cacheDisplay(in: bounds, to: drawn)
+        var bitmap = drawn
+        if opaque {
+            bitmap = try make(alpha: false)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.setFill()
+                NSRect(origin: .zero, size: bounds.size).fill()
+            }
+            drawn.draw(in: NSRect(origin: .zero, size: bounds.size))
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            throw HostError.refused("the frame does not encode as PNG")
+        }
+        return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    func close() {
+        window.contentView = nil
+        view = nil
+        window.close()
+    }
+
+    /// Each element of the window carrying an identifier `declared` names,
+    /// as a control with its declared role, in reading order.
+    func located(_ declared: [String: String], focus: String?) -> [(control: Control, element: NSObject)] {
+        guard let root = window.contentView else { return [] }
+        let scene = window.frame
+        return Accessibility.identified(under: root).compactMap { id, element in
+            guard let declaredRole = declared[id] else { return nil }
+            let role = Accessibility.string(element, "Role") ?? ""
+            let secure = Accessibility.string(element, "Subrole") == "AXSecureTextField"
+            let field = role == "AXTextField" || role == "AXTextArea"
+            let explicit = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+            // SwiftUI answers `accessibilityValue(_:)` as the value's
+            // description; a field's text is its value.
+            let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
+            var traits: [String] = []
+            if role == "AXButton" { traits.append("button") }
+            if field { traits.append("textField") }
+            if secure { traits.append("secure") }
+            if Accessibility.flag(element, "Enabled") == false { traits.append("disabled") }
+            if Accessibility.flag(element, "Selected") == true { traits.append("selected") }
+            if declaredRole == "row" { traits.append("row") }
+            if focus == id { traits.append("focused") }
+            let frame = Accessibility.frame(element)
+            let rect = frame.map { frame in
+                Rect(x: Int((frame.minX - scene.minX).rounded()), y: Int((scene.maxY - frame.maxY).rounded()),
+                     width: Int(frame.width.rounded()), height: Int(frame.height.rounded()))
+            } ?? .none
+            // Laid out, but where the scene does not show it.
+            if frame.map({ !$0.intersects(scene) }) ?? true { traits.append("offscreen") }
+            let control = Control(
+                id: id, role: declaredRole, label: explicit ?? (field ? "" : shown ?? ""),
+                value: secure ? nil : (field || explicit != nil ? shown : nil), traits: traits, rect: rect
+            )
+            return (control, element)
+        }
+    }
+
+    /// Presses `element` as an assistive client would: the view's own
+    /// action runs.
+    func press(_ element: NSObject) -> Bool {
+        Accessibility.press(element)
+        return true
+    }
+
+    /// The field drawn at `element`, made first responder, edited through
+    /// the window's field editor.
+    func editor(for element: NSObject) -> FieldEditor? {
+        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
+              let editor = window.fieldEditor(false, for: field) as? NSTextView
+        else { return nil }
+        return FieldEditor(editor)
+    }
+
+    /// Scrolls the scroll view under the scene point `x, y` by `dx, dy`;
+    /// false when none is there.
+    func scroll(x: Double, y: Double, dx: Double, dy: Double) -> Bool {
+        guard let root = window.contentView else { return false }
+        let point = NSPoint(x: x, y: root.bounds.height - y)
+        guard let scroll = root.hitTest(point)?.enclosingScrollView else { return false }
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.origin.x + dx, y: clip.bounds.origin.y + (clip.isFlipped ? dy : -dy)))
+        scroll.reflectScrolledClipView(clip)
+        return true
+    }
+
+    /// The editable AppKit field drawn where `frame` (screen points) is.
+    private func textField(at frame: NSRect?) -> NSTextField? {
+        guard let frame, let root = window.contentView else { return nil }
+        func fields(_ view: NSView) -> [NSTextField] {
+            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
+        }
+        return fields(root).filter(\.isEditable).first { field in
+            let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
+            return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
+        }
+    }
+}
+
+/// A field's text as the user edits it: AppKit's field editor.
+@MainActor
+struct FieldEditor {
+    let editor: NSTextView
+
+    init(_ editor: NSTextView) { self.editor = editor }
+
+    /// Selects the whole text, or puts the caret after it.
+    func select(all: Bool) {
+        let length = (editor.string as NSString).length
+        editor.setSelectedRange(all ? NSRange(location: 0, length: length) : NSRange(location: length, length: 0))
+    }
+
+    func insert(_ text: String) { editor.insertText(text, replacementRange: editor.selectedRange()) }
+    func newline() { editor.insertNewline(nil) }
+    func backspace() { editor.deleteBackward(nil) }
+}
+
+/// An offscreen window that draws as the active one: it is never shown,
+/// never takes the user's focus, and its controls look as in a focused app.
+final class HostWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    override var canBecomeKey: Bool { true }
+}
+#endif
