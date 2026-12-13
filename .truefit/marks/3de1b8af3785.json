@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`evidence` is refused only when no host captures anything: there is then no evidence to write.",
+  "source": "docs/adr/0023-host-failure-costs-its-platforms.md:7"
+}

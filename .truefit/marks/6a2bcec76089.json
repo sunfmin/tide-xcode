@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "It amends [ADR 0021](0021-captures.md), as a crashed scenario already costs only itself.",
+  "source": "docs/adr/0023-host-failure-costs-its-platforms.md:3",
+  "why": "context: names what the ADR amends and the precedent, no behaviour of its own"
+}

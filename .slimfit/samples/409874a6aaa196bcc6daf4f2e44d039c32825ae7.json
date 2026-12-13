@@ -1,0 +1,31 @@
+{
+  "tip": "409874a6aaa196bcc6daf4f2e44d039c32825ae7",
+  "from": "872aecaeaa0e2accf71786ee9fe4239395ff9fb1",
+  "pool": 1047,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "webdriver/session.mbt:850:12: replace !known.contains(name) && !known.iter().any(k => k.has_prefix(name + \".\")) with false in Session::bidi [m-ff781ebf307c9d41]",
+        "outcome": "killed"
+      },
+      {
+        "name": "tokens/swift.mbt:54:28: replace == with != in DesignSystem::swift [m-5866fac7e301ea93]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/service.mbt:297:69: replace && with || in run_reviewer [m-e7fc69ce329a7035]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "review/taste.mbt:214:6: replace identifier(text.trim().to_owned()) with false in developer [m-0c3421a18470e769]",
+        "outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Builder.swift:54:107: replace + with - in Builder.binPath",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}

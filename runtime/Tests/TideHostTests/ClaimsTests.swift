@@ -43,6 +43,27 @@ final class ClaimsTests: XCTestCase {
         XCTAssertEqual(ended, [])
     }
 
+    /// One process claims at a time: a claim waits while another holds the
+    /// directory's lock, and takes its identifier once it is let go.
+    func testAClaimWaitsWhileAnotherHoldsTheDirectorysLock() throws {
+        live = [100]
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let lock = open(directory.appendingPathComponent("lock").path, O_CREAT | O_RDWR, 0o600)
+        XCTAssertGreaterThanOrEqual(lock, 0)
+        XCTAssertEqual(flock(lock, LOCK_EX), 0)
+        let claims = claims(100)
+        nonisolated(unsafe) var taken: Claims.Taken?
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            taken = claims.take(["a"])
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 0.5), .timedOut, "claimed while the lock was held")
+        close(lock)
+        XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+        XCTAssertEqual(taken, .taken("a", ended: nil, owner: nil))
+    }
+
     func testAnIdentifierWhoseOwnerIsGoneIsTakenBackEndingItsApp() {
         live = [100]
         let gone = claims(100)

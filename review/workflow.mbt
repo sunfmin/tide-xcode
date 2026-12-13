@@ -103,6 +103,9 @@ pub struct Request {
   historical : FixedArray[(String, String)]
   /// The scenarios the current evidence left undrawn: none may pass review.
   uncovered : FixedArray[Uncovered]
+  /// The platforms the current evidence's hosts failed to draw: none may
+  /// pass review.
+  failed : FixedArray[Failed]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
   /// The base's capture of each changed id: what taste is compared with.
@@ -152,7 +155,7 @@ pub fn Request::findings(self : Request) -> Array[Found] {
 
 ///|
 /// The request's JSON, its digest aside: `uncovered` only when a scenario
-/// is.
+/// is, `failed` only when a platform is.
 fn Request::body(self : Request) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(request_kind),
@@ -173,6 +176,9 @@ fn Request::body(self : Request) -> Map[String, Json] {
   }
   if self.uncovered.length() > 0 {
     body["uncovered"] = ToJson::to_json(self.uncovered)
+  }
+  if self.failed.length() > 0 {
+    body["failed"] = ToJson::to_json(self.failed)
   }
   body
 }
@@ -250,6 +256,7 @@ pub fn request(
     captures: FixedArray::from_array(captures),
     historical: current.historical,
     uncovered: current.uncovered,
+    failed: current.failed,
     findings: FixedArray::from_array(
       run(Array::from_fixed_array(current.captures), ids, system),
     ),
@@ -462,8 +469,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "findings", "guidance", "rubric", "approved", "critiques", "recurring",
-    "digest",
+    "uncovered", "failed", "findings", "guidance", "rubric", "approved", "critiques",
+    "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -606,6 +613,7 @@ pub struct Outcome {
 pub fn Outcome::pass(self : Outcome) -> Bool {
   self.request.historical.length() == 0 &&
   self.request.uncovered.length() == 0 &&
+  self.request.failed.length() == 0 &&
   self.errors.length() == 0 &&
   self.warnings.iter().all(w => w.1 is Some(_)) &&
   (self.reviewer == Done || self.reviewer == NotNeeded)
@@ -621,6 +629,11 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   for u in self.request.uncovered {
     why.push(
       "the scenario `\{u.state}` was not drawn on the \{u.host} host: \{u.why}. Correct what ended the app (ADR 0021), then run `evidence` again",
+    )
+  }
+  for f in self.request.failed {
+    why.push(
+      "\{f.platform.name()} is not covered: its \{f.host} host drew nothing: \{f.why}. Correct what the host's log names, then run `evidence` again",
     )
   }
   let errors = self.errors.length()
