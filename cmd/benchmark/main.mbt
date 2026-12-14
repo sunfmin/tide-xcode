@@ -7,7 +7,7 @@ let usage : String =
   #|
   #|  run   Measures each project once at the tool's version: `--tool`, the tide-xcode it runs
   #|        (default _build/native/release/build/cmd/main/main.exe), its row appended to the record.
-  #|        A version the record holds a row of for every project is measured no more: it answers
+  #|        A version at a commit the record holds a row of for every project is measured no more: it answers
   #|        `{"skipped": "<version>"}`.
   #|  next  Prints the regressions of each project's latest row against the one before, as the
   #|        idle tasks line reads them: `{"by": "tide-xcode bench", "tasks": [...]}`.
@@ -318,8 +318,11 @@ async fn run(flags : Map[String, String]) -> Json {
     }
   }
   let rows = read_record(record).rows
+  // A version at its commit: a warm build may keep an older commit's stamp.
   let todo = projects.filter(p => {
-    !rows.iter().any(r => r.project == p && r.version == version)
+    !rows
+    .iter()
+    .any(r => r.project == p && r.version == version && r.commit == commit)
   })
   if todo.length() == 0 {
     return { "skipped": Json::string(version) }
