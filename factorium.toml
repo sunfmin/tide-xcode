@@ -30,8 +30,9 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # tip's release build, once a version (bench/README.md); its `next` files
 # that version's regressions against the one before. Timed 2026-12-14 from
 # a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
-# 300 s of it), the tasks line 353 s, 680 s in all; the limit is the hold
-# bound, 2.6 times that. Every 4 hours: the benchmark measures a version
+# 300 s of it), the tasks line 353 s, 680 s in all; an app measured twice
+# (a step slower) adds its own time, all three about 300 s more. The limit
+# is the hold bound. Every 4 hours: the benchmark measures a version
 # once, so a run with no new version costs its build and the tasks line.
 [idle]
 steps = [". scripts/moon-path && moon build --target native --release && moon run --target native --release cmd/benchmark -- run"]

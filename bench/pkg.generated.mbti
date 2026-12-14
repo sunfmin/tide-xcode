@@ -11,6 +11,8 @@ pub fn evidence_seconds(@json.Json, Double) -> Map[String, Double]
 
 pub fn regressions(Row, Row) -> Array[Task]
 
+pub fn slower(Row, Row) -> Bool
+
 pub fn strings(@json.Json, String, inner? : String) -> Array[String]
 
 // Errors
@@ -45,6 +47,7 @@ pub(all) struct Row {
   pixels : Map[String, Double]
 }
 pub fn Row::changed(Self) -> Array[String]
+pub fn Row::fastest(Self, Self) -> Self
 pub fn Row::read(project~ : String, version~ : String, commit~ : String, seconds~ : Map[String, Double], evidence~ : @json.Json, request~ : @json.Json, check~ : @json.Json, truths~ : Array[String], pixels~ : Map[String, Double]) -> Self
 
 #derive(Eq, @debug.Debug, @json.ToJson)

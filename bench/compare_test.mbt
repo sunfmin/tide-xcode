@@ -154,3 +154,37 @@ test "a record reads back as written" {
   )
   assert_eq(back, record)
 }
+
+///|
+test "a row measured again keeps each step's faster time, and the rest of the later" {
+  let first = row(
+    "v2",
+    seconds={ "check": 40.0, "evidence macOS": 50.0 },
+    captures=60,
+  )
+  let again = row(
+    "v2",
+    seconds={ "check": 22.0, "evidence macOS": 51.0, "evidence rest": 0.1 },
+    captures=59,
+  )
+  let fastest = first.fastest(again)
+  assert_eq(fastest.seconds, {
+    "check": 22.0,
+    "evidence macOS": 50.0,
+    "evidence rest": 0.1,
+  })
+  assert_eq(fastest.captures, 59)
+}
+
+///|
+test "only a slower step asks for the row measured again" {
+  let before = row("v1")
+  assert_true(
+    @bench.slower(
+      before,
+      row("v2", seconds={ "check": 40.0, "evidence macOS": 50.0 }),
+    ),
+  )
+  assert_false(@bench.slower(before, row("v2", captures=1)))
+  assert_false(@bench.slower(before, row("v2")))
+}

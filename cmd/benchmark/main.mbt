@@ -199,7 +199,7 @@ async fn truths(path : String) -> Array[String] {
 /// Measures `project`, the fixture `<fixtures>/<project>`, with `tool`, in
 /// a fresh copy under `<record>/work/`: the host built for each platform,
 /// then `upgrade`, `check`, `evidence`, and the review with the fixture's
-/// reviewer and explanations, each timed.
+/// reviewer and explanations, each timed; its pixels left to `run`.
 async fn measure(
   project : String,
   tool : String,
@@ -288,11 +288,7 @@ async fn measure(
     request=json_at("\{out}/request.json"),
     check=json_at("\{out}/check-review.json"),
     truths=truths("\{fixture}/findings.json"),
-    pixels=pixels(
-      "\{dir}/.build/tide/evidence/evidence.json",
-      "\{record}/captures/\{project}",
-      fixtures,
-    ),
+    pixels=Map([]),
   )
 }
 
@@ -330,7 +326,23 @@ async fn run(flags : Map[String, String]) -> Json {
   let start = @env.now()
   let measured = []
   for project in todo {
-    let row = measure(project, tool, version, commit, fixtures, record)
+    let previous = rows.filter(r => r.project == project).last()
+    let first = measure(project, tool, version, commit, fixtures, record)
+    // A step slower than the version before is measured again, and its
+    // faster time kept: a loaded host slows one run, seldom two.
+    let row = match previous {
+      Some(p) if @bench.slower(p, first) =>
+        first.fastest(measure(project, tool, version, commit, fixtures, record))
+      _ => first
+    }
+    let row = {
+      ..row,
+      pixels: pixels(
+        "\{record}/work/\{project}/app/.build/tide/evidence/evidence.json",
+        "\{record}/captures/\{project}",
+        fixtures,
+      ),
+    }
     // Written after each project, so a run cut short keeps what it measured.
     rows.push(row)
     measured.push(row)

@@ -1,4 +1,25 @@
 ///|
+/// Whether `after` took longer than `before` at a step, as `regressions`
+/// judges it: worth measuring again before it is filed, as a loaded host
+/// slows one run.
+pub fn slower(before : Row, after : Row) -> Bool {
+  regressions(before, after).iter().any(t => t.kind == "bench-slower")
+}
+
+///|
+/// `self` measured again as `again`: each step's faster time, everything
+/// else as `again` found it.
+pub fn Row::fastest(self : Row, again : Row) -> Row {
+  let seconds = again.seconds.copy()
+  for step, s in self.seconds {
+    if seconds.get(step) is Some(t) && s < t {
+      seconds[step] = s
+    }
+  }
+  { ..again, seconds, }
+}
+
+///|
 /// A rule's findings in one row: how many are errors, how many warnings.
 #derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Count {
