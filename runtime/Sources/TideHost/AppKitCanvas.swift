@@ -90,9 +90,13 @@ final class Canvas {
     /// The points the bars take, which a `whole` window draws its view that
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
+    /// The variant's locale, which each sheet's hosting view is given: the
+    /// window SwiftUI makes for a sheet takes the process's otherwise.
+    private var locale: String
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
+        locale = variant.locale
         window = HostWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
@@ -110,11 +114,11 @@ final class Canvas {
             "a focused field draws its caret but no focus ring",
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
-            "a sheet is drawn in the host's locale, not the variant's, unless the app passes `.environment(\\.locale)` into its content",
-        ]
+        ] + (SheetLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window"])
     }
 
     func show(_ variant: Variant) {
+        locale = variant.locale
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
     }
@@ -135,6 +139,7 @@ final class Canvas {
     }
 
     private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
+        locale = request.variant.locale
         var drawing = request
         drawing.variant.height -= bars
         let drawn = try module.render(drawing, into: fresh ? nil : view)
@@ -167,11 +172,15 @@ final class Canvas {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
+        var relocalized = false
         for sheet in sheets {
             sheet.appearance = window.appearance
             HostWindow.drawActive(sheet)
+            if let content = sheet.contentView, SheetLocale.give(content, locale) { relocalized = true }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
+        // A sheet given its locale is drawn in it at the next turn.
+        if relocalized { settle() }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued

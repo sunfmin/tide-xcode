@@ -364,6 +364,47 @@ final class HostTests: XCTestCase {
         XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
     }
 
+    /// A `.sheet` is drawn in the variant's locale, as on a Mac set to it,
+    /// though the app passes nothing into it: SwiftUI gives the window it
+    /// makes for a sheet the process's locale, not the presenting view's,
+    /// so the host gives that window's hosting view the variant's. In
+    /// turn, so a locale drawn first never stays.
+    func testAMacSheetIsDrawnInTheVariantsLocale() throws {
+        for (locale, month) in [("es_ES", "enero"), ("en_US", "January"), ("es_ES", "enero")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 1024, height: 720, locale: locale)
+            let capture = try Captures.capture(host, "compose", store: variant, to: out.appendingPathComponent("\(locale).png").path)
+            let due = try XCTUnwrap(capture.elements.first { $0.id == "compose.due" }, "\(capture.elements.map { $0.id })")
+            XCTAssertEqual(due.text?.lowercased(), month.lowercased(), locale)
+        }
+    }
+
+    /// A sheet's catalog strings are the variant's language's, and so are
+    /// the window's under it: the host leaves the process's locale, by
+    /// which the window's resolve, as it is: making it the variant's drew
+    /// a zh-Hans window's catalog strings in English (macOS 27.2).
+    func testAMacSheetsCatalogStringsAreTheVariantsLanguageAndTheWindowsStayIt() throws {
+        let strings = out.appendingPathComponent("Strings.bundle")
+        for (language, cancel) in [("en", "Cancel"), ("es", "Cancelar"), ("zh-Hans", "取消")] {
+            let lproj = strings.appendingPathComponent("\(language).lproj")
+            try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
+            try "\"Cancel\" = \"\(cancel)\";\n".write(to: lproj.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
+        }
+        let bundle = try XCTUnwrap(Bundle(url: strings))
+        for (locale, cancel) in [("es_ES", "Cancelar"), ("zh-Hans", "取消")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Text("Cancel", bundle: bundle).accessibilityIdentifier("window.cancel")
+                .sheet(isPresented: .constant(true)) {
+                    Text("Cancel", bundle: bundle).accessibilityIdentifier("sheet.cancel").frame(width: 400, height: 300)
+                }
+                .variant(variant)))
+            let found = canvas.found()
+            XCTAssertEqual(["window.cancel", "sheet.cancel"].map { id in found.first { $0.id == id }.flatMap { $0.text ?? $0.label } }, [cancel, cancel],
+                           "\(locale): \(found.map { "\($0.id ?? $0.role)" })")
+        }
+    }
+
     /// A sheet's default button, `.borderedProminent` or the default action
     /// alone, is drawn filled with the accent, as a sheet of a focused
     /// window shows it on the Mac, and read `prominent`; its Cancel beside
