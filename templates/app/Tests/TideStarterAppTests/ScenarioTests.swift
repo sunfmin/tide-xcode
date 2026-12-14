@@ -96,6 +96,15 @@ final class ScenarioTests: XCTestCase {
         XCTAssertNil(ItemDetailScreen.margin(390))
     }
 
+    /// The split view's sidebar keeps its width up to the largest standard
+    /// text size, and widens at the accessibility sizes, so a title's words
+    /// stay whole beside the check.
+    func testTheSidebarWidensOnlyAtAccessibilitySizes() {
+        XCTAssertEqual(AppRoot.sidebarWidth(.xxxLarge), AppRoot.sidebarWidth(.large))
+        XCTAssertEqual(AppRoot.sidebarWidth(.large).ideal, 280)
+        XCTAssertGreaterThan(AppRoot.sidebarWidth(.accessibility1).min, AppRoot.sidebarWidth(.large).max)
+    }
+
     /// Every string of the catalog has a translation in every locale the
     /// catalog names: `tide-xcode` writes the project's locales into it.
     func testEveryStringIsTranslatedInEveryLocaleOfTheCatalog() throws {
