@@ -460,6 +460,20 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
     }
 
+    /// A Stepper's arrows are read enabled exactly when they are: the
+    /// increment below its upper bound, the decrement above its lower one,
+    /// at the middle, the minimum and the maximum of its range.
+    func testAMacSteppersArrowsAreEnabledWithinItsRange() throws {
+        for (value, increment, decrement) in [(4, true, true), (1, true, false), (7, false, true)] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 500, height: 300), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Form { Stepper("Days: \(value)", value: .constant(value), in: 1...7) }))
+            let arrows = canvas.found().filter { $0.part && $0.label == "Days: \(value)" }.sorted { $0.frame.minY < $1.frame.minY }
+            XCTAssertEqual(arrows.count, 2, "the arrows at \(value) of 1…7: \(arrows)")
+            XCTAssertEqual(arrows.map(\.enabled), [increment, decrement], "increment, decrement at \(value) of 1…7: \(arrows)")
+        }
+    }
+
     /// A capture's undrawn presentations fail its scenario in the manifest,
     /// beside the scenario's own failed expectations.
     func testACaptureMissingWhatItsScenarioPresentsFailsTheScenario() {

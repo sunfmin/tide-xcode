@@ -477,7 +477,7 @@ final class Canvas {
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
-                    enabled: !acted || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading",
+                    enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     part: control != nil
                 ))
             }
@@ -502,6 +502,20 @@ final class Canvas {
     /// stepper's arrows, a scroller's arrows and pages): each part is read
     /// as its control's, named as it is.
     private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
+
+    /// Whether `element`, a part of `control` if it is one, is enabled. A
+    /// stepper's arrow carries no `AXEnabled` of its own (AppKit's
+    /// `NSAccessibilityStepperArrowButton`, on macOS 27.2): it is enabled
+    /// when its stepper is and the stepper's value is short of the bound
+    /// the arrow moves it toward.
+    private static func enabled(_ element: NSObject, of control: NSObject?) -> Bool {
+        let toward = ["AXIncrementArrow": "MaxValue", "AXDecrementArrow": "MinValue"]
+        guard let control, let bound = Accessibility.string(element, "Subrole").flatMap({ toward[$0] }),
+              let value = (Accessibility.attribute(control, "Value") as? NSNumber)?.doubleValue,
+              let limit = (Accessibility.attribute(control, bound) as? NSNumber)?.doubleValue
+        else { return Accessibility.flag(element, "Enabled") != false }
+        return Accessibility.flag(control, "Enabled") != false && (bound == "MaxValue" ? value < limit : value > limit)
+    }
 
     /// The toolbar item `element` is the viewer of, if it is one.
     private static func toolbarItem(_ element: NSObject) -> NSToolbarItem? {
