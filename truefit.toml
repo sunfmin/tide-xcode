@@ -244,10 +244,11 @@ check = [
 
 [[promise]]
 name = "host-cache-shared"
-says = "A build is removed only when no process holds its `.use` and its last use is a day or more ago: one tide-xcode never removes a host another runs, and the cache holds at most the digests used in the last day."
+says = "A build is removed only when no process holds its `.use`, and then when its last use is a day or more ago or three builds no process holds were used later: one tide-xcode never removes a host another runs, and the cache holds the digests in use and at most the three last used of the rest."
 source = "docs/adr/0019-host-in-tide-xcode.md:27"
 check = [
     "test ensure leaves a digest another process holds, and removes it once unheld and unused past the bound",
+    "test ensure keeps only the newest unheld builds used within the bound, and every held one",
 ]
 
 [[promise]]

@@ -95,9 +95,9 @@ fn cache_root() -> String {
 /// `swift build --product tide-host` run there in the debug configuration,
 /// under a lock, a stamp written last. Held in use by this process for its
 /// life (`use_build`), whatever it finds; every other digest's build under
-/// `root` that no process holds and none used for `unused_ms` removed after
-/// (`evict`), so tide-xcodes of different runtimes never remove a host
-/// another runs (ADR 0019).
+/// `root` that no process holds removed after when unused for `unused_ms` or
+/// past the newest `kept_unheld` (`evict`), so tide-xcodes of different
+/// runtimes never remove a host another runs (ADR 0019).
 async fn ensure_files(
   files : Array[(String, String)],
   digest : String,
@@ -170,6 +170,10 @@ async fn ensure_files(
 let day_ms : UInt64 = 86_400_000
 
 ///|
+/// How many builds no process holds are kept, the newest by their last use.
+let kept_unheld : Int32 = 3
+
+///|
 /// Each digest's `<root>/<digest>.use` this process holds a shared lock on,
 /// open for its life: the build it names is in use while any process holds
 /// one.
@@ -191,29 +195,43 @@ async fn use_build(root : String, digest : String) -> Unit {
 }
 
 ///|
-/// Every digest's build under `root` but `keep` removed when no process
-/// holds it in use and its last use, as its `.use` says, is `unused_ms` or
-/// more ago; one with no `.use`, as an older tide-xcode left, never used.
-/// The `.lock` and `.use` files stay: a process may wait on them.
+/// Every digest's build under `root` but `keep` that no process holds in use
+/// removed when its last use, as its `.use` says, is `unused_ms` or more ago,
+/// or when `kept_unheld` builds no process holds were used later; one with no
+/// `.use`, as an older tide-xcode left, never used. A held build is never
+/// removed, nor counted. The `.lock` and `.use` files stay: a process may
+/// wait on them.
 async fn evict(root : String, keep : String, unused_ms : UInt64) -> Unit {
   let now = @env.now()
+  // Each unheld build within the bound, its `.use` held exclusively until
+  // the newest are chosen, so no process takes it in use meanwhile.
+  let unheld : Array[(String, UInt64, @fs.File)] = []
+  defer (for entry in unheld {
+    entry.2.close()
+  })
   for name in @fs.readdir(root) {
     if name == keep || name.has_suffix(".lock") || name.has_suffix(".use") {
       continue
     }
     let path = "\{root}/\{name}.use"
     let use_file = @fs.open(path, mode=ReadOnly, create_mode=OpenOrCreate)
-    defer use_file.close()
     if !use_file.try_lock(Exclusive) {
+      use_file.close()
       continue
     }
     let last = @string.parse_uint64(@fs.read_text(path).trim()) catch {
       _ => 0UL
     }
-    if now < last || now - last < unused_ms {
+    if now >= last && now - last >= unused_ms {
+      @fs.remove("\{root}/\{name}", recursive=true, allow_missing=true)
+      use_file.close()
       continue
     }
-    @fs.remove("\{root}/\{name}", recursive=true, allow_missing=true)
+    unheld.push((name, last, use_file))
+  }
+  unheld.sort_by((a, b) => b.1.compare(a.1))
+  for i in kept_unheld..<unheld.length() {
+    @fs.remove("\{root}/\{unheld[i].0}", recursive=true, allow_missing=true)
   }
 }
 
