@@ -37,6 +37,7 @@ pub(all) struct Element {
   role : String
   label : String?
   text : String?
+  value : String?
   frame : Array[Double]
   enabled : Bool
   prominent : Bool

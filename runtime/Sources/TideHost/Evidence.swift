@@ -16,12 +16,16 @@ public struct Element: Codable, Equatable {
     public var label: String?
     /// What text shows, or a field holds.
     public var text: String?
+    /// Its accessibility value, as VoiceOver reads it after the label (a
+    /// row's "Done"); a field's is its `text`, a text's none.
+    public var value: String?
     /// `[x, y, width, height]` in the window's points from its top left.
     public var frame: [Double]
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
     /// `.borderedProminent` and the default action are, or, on iOS, a
-    /// bar's button in its confirmation placement.
+    /// bar's button in its confirmation placement; never a `selected` one,
+    /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
     /// Read as a heading: the accessibility header trait, or the title the
     /// system's bar draws.
@@ -45,6 +49,8 @@ struct Found {
     var role: String
     var label: String?
     var text: String?
+    /// Its accessibility value, as `Element.value`.
+    var value: String?
     /// In the window's points from its top left.
     var frame: CGRect
     var enabled = true
@@ -118,13 +124,13 @@ enum Evidence {
                 }.map(\.1)
                 background = pixels?.dominant(in: own, excluding: inside + bars)
             }
-            var prominent = item.confirmation
-            if !prominent, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
+            var prominent = item.confirmation && !item.selected
+            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
             let f = item.frame
             return Element(
-                id: id, role: item.role, label: item.label, text: item.text,
+                id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
                 enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, background: background
             )

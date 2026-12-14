@@ -118,6 +118,7 @@ pub(all) struct DrawnElement {
   role : String
   label : String?
   text : String?
+  value : String?
   localized : Bool
   frame : Array[Double]
   enabled : Bool
@@ -134,6 +135,7 @@ pub struct Element {
   role : String
   text : String?
   label : String?
+  value : String?
   localized : Bool
   verbatim : Bool
   points : Double?

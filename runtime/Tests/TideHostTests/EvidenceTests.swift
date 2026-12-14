@@ -63,6 +63,21 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.prominent), [true, false])
     }
 
+    /// A selected button drawn filled, as an iPad sidebar draws its opened
+    /// List row in the accent, is chosen, not the prominent action; one
+    /// not selected, drawn as filled, is. Its value is carried as found.
+    func testASelectedRowDrawnFilledIsNoProminentAction() throws {
+        let found = [
+            Found(id: "opened", role: "button", value: "Done", frame: CGRect(x: 0, y: 0, width: 1, height: 1), selected: true),
+            Found(id: "action", role: "button", frame: CGRect(x: 1, y: 0, width: 1, height: 1)),
+        ]
+        let elements = Evidence.elements(found, png: try EvidenceTests.png([0x007AFF, 0x007AFF]), scale: 1,
+                                         window: CGSize(width: 2, height: 1))
+        XCTAssertEqual(elements.map(\.prominent), [false, true])
+        XCTAssertEqual(elements.map(\.selected), [true, false])
+        XCTAssertEqual(elements.map(\.value), ["Done", nil])
+    }
+
     /// When two colors cover as much of an area, the background is the
     /// lower `#RRGGBB` of the two, the same whichever is drawn first.
     func testATieOfColorsAnswersTheLowerOne() throws {

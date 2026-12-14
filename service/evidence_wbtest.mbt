@@ -46,6 +46,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
           role: "button",
           label: Some("Add"),
           text: None,
+          value: None,
           frame: [10, 10, 80, 32],
           enabled: true,
           prominent: false,
