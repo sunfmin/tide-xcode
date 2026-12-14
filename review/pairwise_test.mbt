@@ -295,3 +295,15 @@ test "the rubric asks the platform's yes/no questions of the reviewer" {
   }
   assert_true(i.contains("`rubric`"))
 }
+
+///|
+test "progress says how many comparisons are answered and how long the rest take at the pace so far" {
+  assert_eq(
+    @review.progress(4, 128, 22000L),
+    "review run: compared 4 of 128 in 22 s, about 682 s left",
+  )
+  assert_eq(
+    @review.progress(128, 128, 90500L),
+    "review run: compared 128 of 128 in 90 s, about 0 s left",
+  )
+}

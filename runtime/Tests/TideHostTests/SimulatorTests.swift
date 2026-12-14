@@ -94,6 +94,109 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(Command.ran.dropFirst(before).first, ["xcrun", "simctl", "help"])
     }
 
+    /// Runs `body` with `xcrun` on PATH the shell script `script` (which
+    /// may append to `$LOG`), and answers what it logged; PATH is restored.
+    func withXcrun(_ script: String, _ body: () throws -> Void) throws -> String {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-xcrun-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let log = directory.appendingPathComponent("log")
+        let xcrun = directory.appendingPathComponent("xcrun")
+        try "#!/bin/sh\nLOG='\(log.path)'\n\(script)\n".write(to: xcrun, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: xcrun.path)
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
+        setenv("PATH", "\(directory.path):\(path)", 1)
+        defer { setenv("PATH", path, 1) }
+        try body()
+        return (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+    }
+
+    func testTheInstalledAppIsKeptWhenBuiltAsTheNewOneAndReplacedWhenNot() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-install-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func app(_ name: String, build: String) throws -> URL {
+            let app = directory.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            XCTAssertTrue(NSDictionary(dictionary: [IOSHost.buildKey: build]).write(to: app.appendingPathComponent("Info.plist"), atomically: true))
+            return app
+        }
+        let new = try app("new.app", build: "r2 d2")
+        let installed = try app("installed.app", build: "r2 d2")
+        let script = """
+            case "$2" in
+              get_app_container) echo '\(installed.path)';;
+              install) echo "install $3 $4" >> "$LOG";;
+            esac
+            """
+        let simulator = Simulator(udid: "U", family: "iPhone")
+        XCTAssertEqual(try withXcrun(script) { try simulator.install(new, bundleID: "dev.tidexcode.host") }, "", "built as it was: kept")
+        _ = try app("installed.app", build: "r1 d1")
+        XCTAssertEqual(try withXcrun(script) { try simulator.install(new, bundleID: "dev.tidexcode.host") }, "install U \(new.path)\n")
+    }
+
+    func testASimulatorBootsWhenSimctlSaysSoOrThatItRunsAlready() throws {
+        let simulator = Simulator(udid: "U", family: "iPhone")
+        let booted = try withXcrun("echo \"$2 $3\" >> \"$LOG\"") { try simulator.boot() }
+        XCTAssertEqual(booted, "boot U\nbootstatus U\n")
+        _ = try withXcrun("[ \"$2\" = boot ] && { echo 'Unable to boot device in current state: Booted'; exit 149; }; exit 0") { try simulator.boot() }
+        XCTAssertThrowsError(try withXcrun("[ \"$2\" = boot ] && { echo 'Invalid device: U'; exit 148; }; exit 0") { try simulator.boot() }) { error in
+            XCTAssertTrue("\(error)".contains("did not boot: Invalid device: U"), "\(error)")
+        }
+    }
+
+    func testInASimulatorTheIOSHostNeedsNoUnlockedSessionAndAsksXcrunForTheSimulatorsSDK() throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-init-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let before = Command.ran.count
+        _ = try withXcrun("echo /sdk") {
+            // No package there: it stops at the package's digest, after the SDK.
+            XCTAssertThrowsError(try IOSHost(package: scratch.appendingPathComponent("none"), product: "TasksScenes", scratch: scratch,
+                                             simulator: Simulator(udid: "U", family: "iPhone"), environment: [:])) { error in
+                XCTAssertFalse("\(error)".contains("would use a simulator"), "\(error)")
+            }
+        }
+        XCTAssertEqual(Array(Command.ran.dropFirst(before)), [["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"]],
+                       "no signing, and the console's session is not read")
+    }
+
+    func testASimulatorsAppReadsThePipeStdinAndWritesItsStdoutToThePipeStdout() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-stdio-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("{\"command\":\"catalog\"}\n".utf8).write(to: directory.appendingPathComponent("stdin"))
+        try Data().write(to: directory.appendingPathComponent("stdout"))
+        XCTAssertNil(CommandLoop.simulatorStdio(), "no pipes named: none")
+        fflush(stdout)
+        let saved = dup(STDOUT_FILENO)
+        setenv(CommandLoop.stdioVariable, directory.path, 1)
+        let input = CommandLoop.simulatorStdio()
+        _ = "said".withCString { write(STDOUT_FILENO, $0, 4) }
+        dup2(saved, STDOUT_FILENO)
+        close(saved)
+        unsetenv(CommandLoop.stdioVariable)
+        let read = try XCTUnwrap(input, "the pipes opened").readDataToEndOfFile()
+        XCTAssertEqual(String(decoding: read, as: UTF8.self), "{\"command\":\"catalog\"}\n")
+        XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent("stdout"), encoding: .utf8), "said")
+    }
+
+    /// `tide-host` refuses `--runtime` but with `--platform iOS` and no
+    /// `--device`, before it loads anything.
+    func testTheRuntimeIsPickedOnlyForTheIOSHostOnThisMac() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        for platform in [["--platform", "macOS"], ["--platform", "iOS", "--device", "00008110-000A"]] {
+            let process = Process()
+            process.executableURL = binary
+            process.arguments = ["export", "--package", "/nonexistent"] + platform + ["--runtime", "simulator"]
+            let stdout = Pipe()
+            process.standardOutput = stdout
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            let said = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            XCTAssertTrue(said.contains("--runtime picks where the iOS host's app runs on this Mac"), "\(platform): \(said)")
+        }
+    }
+
     /// The whole path, in the kept simulators: opt in with
     /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
     /// simulator runtime installed (the gate's tests drive none, ADR 0002),

@@ -110,7 +110,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|Once it passes, keep that evidence as the next change's `--base`, copied out of `.build/tide/evidence/`, which the next `evidence` replaces: only what changed since is reviewed again.
     #|
-    #|Taste is judged in pairs, never scored alone (ADR 0020): `review run` asks the reviewer, fresh each time, to compare each changed capture with its approved one, the base's capture of its id, once in each order. Preferred in both orders, it is `better`; the approved one preferred in both, `worse`, a warning keyed `taste:<capture id>`; orders that disagree are a `tie`, `decided_by` the owner, which does not block. The request's `rubric` holds the yes/no questions of the catalog's entries that ask one (`question`) on the platforms in scope; a no is a Review item.
+    #|Taste is judged in pairs, never scored alone (ADR 0020): `review run` asks the reviewer, fresh each time, to compare each changed capture with its approved one, the base's capture of its id, once in each order. It asks the verdict and every comparison at once, at most {const:reviewer_pool} reviewers running, and says on stderr how many comparisons are answered and about how long the rest take. Preferred in both orders, it is `better`; the approved one preferred in both, `worse`, a warning keyed `taste:<capture id>`; orders that disagree are a `tie`, `decided_by` the owner, which does not block. The request's `rubric` holds the yes/no questions of the catalog's entries that ask one (`question`) on the platforms in scope; a no is a Review item.
     #|
     #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture (lightbox, Moonlight verdicts), ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented", "reason": "<one line>", "by": "<who>"}]}`, passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in an issue.
     #|
@@ -761,6 +761,7 @@ fn manual() -> @help.Help[Command] {
   .constant("pages", @design.pages(catalog))
   .constant("reviewer", @core.reviewer_variable)
   .constant("reviewer_limit", @core.reviewer_limit)
+  .constant("reviewer_pool", @core.reviewer_pool)
   .constant("blocked", @core.blocked_exit().get())
 }
 

@@ -1,0 +1,29 @@
+{
+  "tip": "b5c5ce3aa07a97934b12016bf036724986217bb1",
+  "from": "70991f16af283c6858632d8ed67da0664a4716e2",
+  "pool": 56,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Simulator.swift:73:35: replace == with != in Simulator.newest",
+        "outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/IOSHost.swift:272:69: replace + with - in IOSHost.reload",
+        "outcome": "unviable"
+      },
+      {
+        "name": "Sources/TideHost/Simulator.swift:85:29: replace == with != in Simulator.boot",
+        "outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Simulator.swift:163:28: replace == with != in SimulatorHosts.handle",
+        "outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Wire.swift:393:43: replace + with - in CommandLoop.simulatorStdio",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
