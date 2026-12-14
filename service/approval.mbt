@@ -59,44 +59,44 @@ async fn signed_by(
   key : Bytes,
   verdicts : Array[@approval.Verdict],
 ) -> Array[Int32] {
-  let dir = @fs.tmpdir(prefix="tide-xcode-verdicts-")
-  defer (@fs.remove(dir, recursive=true) catch { _ => () })
-  let pem = "-----BEGIN PUBLIC KEY-----\n\{@base64.encode(key)}\n-----END PUBLIC KEY-----\n"
-  @fs.write_text(dir + "/key.pem", pem, create_mode=CreateOrTruncate)
-  let signed = []
-  for v in verdicts {
-    @fs.write_binary(
-      dir + "/message",
-      v.message(),
-      create_mode=CreateOrTruncate,
-    )
-    @fs.write_binary(
-      dir + "/signature",
-      v.signature(),
-      create_mode=CreateOrTruncate,
-    )
-    let result = @process.run(
-      "/usr/bin/openssl",
-      [
-        "dgst",
-        "-sha256",
-        "-verify",
-        dir + "/key.pem",
-        "-signature",
-        dir + "/signature",
+  with_scratch("verdicts-", async fn(dir) {
+    let pem = "-----BEGIN PUBLIC KEY-----\n\{@base64.encode(key)}\n-----END PUBLIC KEY-----\n"
+    @fs.write_text(dir + "/key.pem", pem, create_mode=CreateOrTruncate)
+    let signed = []
+    for v in verdicts {
+      @fs.write_binary(
         dir + "/message",
-      ],
-      inherit_env=false,
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Discard,
-      accepted_exit_code=_ => true,
-    )
-    if result.exit_code == 0 && result.stdout_text().contains("Verified OK") {
-      signed.push(v.id())
+        v.message(),
+        create_mode=CreateOrTruncate,
+      )
+      @fs.write_binary(
+        dir + "/signature",
+        v.signature(),
+        create_mode=CreateOrTruncate,
+      )
+      let result = @process.run(
+        "/usr/bin/openssl",
+        [
+          "dgst",
+          "-sha256",
+          "-verify",
+          dir + "/key.pem",
+          "-signature",
+          dir + "/signature",
+          dir + "/message",
+        ],
+        inherit_env=false,
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Discard,
+        accepted_exit_code=_ => true,
+      )
+      if result.exit_code == 0 && result.stdout_text().contains("Verified OK") {
+        signed.push(v.id())
+      }
     }
-  }
-  signed
+    signed
+  })
 }
 
 ///|

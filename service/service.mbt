@@ -345,84 +345,84 @@ async fn run_reviewer(path : String) -> @review.Record {
   let asked = @review.comparisons(request)
   // What each reviewer reads, its stdin and the verdict's detail files, for
   // as long as the run lasts.
-  let dir = @fs.tmpdir(prefix="tide-xcode-review")
-  defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
-  let verdict_request = @review.VerdictRequest::new(request, dir)
-  for detail in verdict_request.details {
-    @fs.write_text(detail.0, detail.1)
-  }
-  let start = @async.now()
-  say(
-    "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
-  )
-  say("review run: \{verdict_request.size()}")
-  let mut compared = 0
-  // An answer that does not read is asked once more, fresh; a second one
-  // leaves that comparison unanswered, for `review check` to name, and the
-  // verdict and every other comparison stand.
-  let compare = async fn(c : @review.Comparison) -> @review.Preference? {
-    let attempt = async fn() -> Result[@review.Preference, String] {
-      let name = c.digest().replace_all(old=":", new="-")
-      let (out, err) = ask(reviewer, c.text(), input="\{dir}/\{name}.json")
-      Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
-        e => Err("\{e.message()}; \{said(out, err)}")
-      }
+  with_scratch("review", async fn(dir) {
+    let verdict_request = @review.VerdictRequest::new(request, dir)
+    for detail in verdict_request.details {
+      @fs.write_text(detail.0, detail.1)
     }
-    let answer = match attempt() {
-      Err(first) => {
-        say(
-          "review run: the reviewer answered no preference on comparison \{c.digest()}, asking once more: \{first}",
-        )
-        attempt()
+    let start = @async.now()
+    say(
+      "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
+    )
+    say("review run: \{verdict_request.size()}")
+    let mut compared = 0
+    // An answer that does not read is asked once more, fresh; a second one
+    // leaves that comparison unanswered, for `review check` to name, and the
+    // verdict and every other comparison stand.
+    let compare = async fn(c : @review.Comparison) -> @review.Preference? {
+      let attempt = async fn() -> Result[@review.Preference, String] {
+        let name = c.digest().replace_all(old=":", new="-")
+        let (out, err) = ask(reviewer, c.text(), input="\{dir}/\{name}.json")
+        Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
+          e => Err("\{e.message()}; \{said(out, err)}")
+        }
       }
-      ok => ok
-    }
-    compared += 1
-    say(@review.progress(compared, asked.length(), @async.now() - start))
-    match answer {
-      Ok(preference) => Some(preference)
-      Err(why) => {
-        say(
-          "review run: left comparison \{c.digest()} unanswered, after a second answer that is no preference: \{why}",
-        )
-        None
-      }
-    }
-  }
-  let verdict : Ref[@review.Verdict?] = { val: None, }
-  let mut preferences = []
-  @async.with_task_group(group => {
-    group.spawn_bg(() => {
-      let (out, err) = ask(
-        reviewer,
-        verdict_request.text,
-        input="\{dir}/verdict.json",
-      )
-      let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-        e =>
-          raise unavailable(
-            "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
+      let answer = match attempt() {
+        Err(first) => {
+          say(
+            "review run: the reviewer answered no preference on comparison \{c.digest()}, asking once more: \{first}",
           )
+          attempt()
+        }
+        ok => ok
       }
-      if answer.request() != digest {
-        raise unavailable(
-          "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+      compared += 1
+      say(@review.progress(compared, asked.length(), @async.now() - start))
+      match answer {
+        Ok(preference) => Some(preference)
+        Err(why) => {
+          say(
+            "review run: left comparison \{c.digest()} unanswered, after a second answer that is no preference: \{why}",
+          )
+          None
+        }
+      }
+    }
+    let verdict : Ref[@review.Verdict?] = { val: None, }
+    let mut preferences = []
+    @async.with_task_group(group => {
+      group.spawn_bg(() => {
+        let (out, err) = ask(
+          reviewer,
+          verdict_request.text,
+          input="\{dir}/verdict.json",
         )
-      }
-      verdict.val = Some(answer)
+        let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+          e =>
+            raise unavailable(
+              "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
+            )
+        }
+        if answer.request() != digest {
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+          )
+        }
+        verdict.val = Some(answer)
+      })
+      preferences = @async.all(
+        asked.map(c => () => compare(c)),
+        max_concurrency=@core.reviewer_pool - 1,
+      ).filter_map(p => p)
     })
-    preferences = @async.all(
-      asked.map(c => () => compare(c)),
-      max_concurrency=@core.reviewer_pool - 1,
-    ).filter_map(p => p)
+    @review.Record::new(
+      digest,
+      revision,
+      reviewer,
+      verdict.val.unwrap(),
+      preferences~,
+    )
   })
-  @review.Record::new(
-    digest,
-    revision,
-    reviewer,
-    verdict.val.unwrap(),
-    preferences~,
-  )
 }
 
 ///|

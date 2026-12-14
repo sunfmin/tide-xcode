@@ -6,4 +6,5 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
+  "tide-xcode/service",
 } for "wbtest"

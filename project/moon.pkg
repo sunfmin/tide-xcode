@@ -19,12 +19,6 @@ import {
 }
 
 import {
-  "moonbitlang/core/async",
-  "moonbitlang/core/async/fs",
-  "moonbitlang/core/async/process",
-} for "wbtest"
-
-import {
   "tide-xcode/project",
   "tide-xcode/hostwire",
   "tide-xcode/input",
