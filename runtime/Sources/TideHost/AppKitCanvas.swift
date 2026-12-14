@@ -256,7 +256,6 @@ final class Canvas {
             view.cacheDisplay(in: rect, to: drawn)
             drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        let pixels = Vibrancy.Target(bitmap: bitmap, bounds: bounds)
         for glass in columns + shown.filter({ $0.tintColor != nil }) {
             let shape = glass.convert(glass.bounds, to: frame)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
@@ -269,7 +268,7 @@ final class Canvas {
             // then their text and symbols, over what is drawn under them.
             let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
             NSGraphicsContext.current?.cgContext.flush()
-            for layer in vibrant where layer.fill { layer.paint(into: pixels) }
+            for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
             Vibrancy.hiding(vibrant) {
                 draw(content, content.bounds)
                 // A scroll view's document is drawn by itself, where the
@@ -280,7 +279,7 @@ final class Canvas {
                 }
             }
             NSGraphicsContext.current?.cgContext.flush()
-            for layer in vibrant where !layer.fill { layer.paint(into: pixels) }
+            for layer in vibrant where !layer.fill { layer.paint(into: bitmap, covering: bounds) }
         }
         // A toolbar item over a column, its symbol alone, in the label
         // color: drawn there as a vibrant mask, white, which the window

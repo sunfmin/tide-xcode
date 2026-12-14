@@ -29,12 +29,6 @@ struct Vibrancy {
     /// corners), in the frame's points, if any.
     let corners: (rect: NSRect, radius: Double)?
 
-    /// The bitmap a capture draws, covering `bounds` of the frame.
-    struct Target {
-        let bitmap: NSBitmapImageRep
-        let bounds: NSRect
-    }
-
     /// The vibrant layers under `view` (a column's content), in drawing
     /// order, framed in `frame`'s points: each clipped to the column's
     /// `shape` and to the part its scroll view shows.
@@ -53,13 +47,9 @@ struct Vibrancy {
                 clip = clip.intersection(rect)
                 if layer.cornerRadius > 0 { corners = (rect, min(layer.cornerRadius, rect.width / 2, rect.height / 2)) }
             }
-            if let matrix = matrix(of: layer.compositingFilter) {
-                found.append(Vibrancy(layer: layer, matrix: matrix, fill: true, rect: rect, clip: clip, corners: corners))
-                return
-            }
-            if let matrix = layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
-                found.append(Vibrancy(layer: layer, matrix: matrix, fill: false, rect: rect, clip: clip, corners: corners))
-                return
+            let fill = matrix(of: layer.compositingFilter)
+            if let matrix = fill ?? layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
+                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: fill != nil, rect: rect, clip: clip, corners: corners))
             }
             for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, corners: corners) }
         }
@@ -80,56 +70,55 @@ struct Vibrancy {
 
     /// Runs `body` with `layers` hidden, then shows them again.
     static func hiding(_ layers: [Vibrancy], _ body: () -> Void) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for vibrant in layers { vibrant.layer.isHidden = true }
-        CATransaction.commit()
+        func hide(_ hidden: Bool) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for vibrant in layers { vibrant.layer.isHidden = hidden }
+            CATransaction.commit()
+        }
+        hide(true)
         body()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for vibrant in layers { vibrant.layer.isHidden = false }
-        CATransaction.commit()
+        hide(false)
     }
 
-    /// Paints the layer into `target`: through its mask, the color its
-    /// matrix makes of each pixel already drawn there.
-    func paint(into target: Target) {
-        let bitmap = target.bitmap
-        let scale = Double(bitmap.pixelsWide) / target.bounds.width
-        let shown = rect.intersection(clip).intersection(target.bounds)
+    /// Paints the layer into `bitmap`, which covers `bounds` of the frame:
+    /// through its mask, the color its matrix makes of each pixel already
+    /// drawn there.
+    func paint(into bitmap: NSBitmapImageRep, covering bounds: NSRect) {
+        let scale = Double(bitmap.pixelsWide) / bounds.width
+        let shown = rect.intersection(clip).intersection(bounds)
         guard !shown.isEmpty, bitmap.bitsPerSample == 8, bitmap.samplesPerPixel == 4, !bitmap.isPlanar,
               let data = bitmap.bitmapData, let mask = mask(scale: scale) else { return }
         let premultiplied = !bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
         let (r, a) = bitmap.bitmapFormat.contains(.alphaFirst) ? (1, 0) : (0, 3)
         let m = matrix.map(Double.init)
         // Pixels of the bitmap, rows from its top.
-        let columns = Int(((shown.minX - target.bounds.minX) * scale).rounded())..<Int(((shown.maxX - target.bounds.minX) * scale).rounded())
-        let rows = Int(((target.bounds.maxY - shown.maxY) * scale).rounded())..<Int(((target.bounds.maxY - shown.minY) * scale).rounded())
+        let columns = Int(((shown.minX - bounds.minX) * scale).rounded())..<Int(((shown.maxX - bounds.minX) * scale).rounded())
+        let rows = Int(((bounds.maxY - shown.maxY) * scale).rounded())..<Int(((bounds.maxY - shown.minY) * scale).rounded())
         for row in rows where row >= 0 && row < bitmap.pixelsHigh {
             // The mask's row, from its top: the same point of the frame.
-            let y = target.bounds.maxY - (Double(row) + 0.5) / scale
+            let y = bounds.maxY - (Double(row) + 0.5) / scale
             let maskRow = Int(((rect.maxY - y) * scale).rounded(.down))
             guard maskRow >= 0, maskRow < mask.height else { continue }
             let line = data + row * bitmap.bytesPerRow
             for column in columns where column >= 0 && column < bitmap.pixelsWide {
-                let x = target.bounds.minX + (Double(column) + 0.5) / scale
+                let x = bounds.minX + (Double(column) + 0.5) / scale
                 let maskColumn = Int(((x - rect.minX) * scale).rounded(.down))
                 guard maskColumn >= 0, maskColumn < mask.width, within(x, y) else { continue }
-                let source = mask.pixel(maskColumn, maskRow)
-                let opacity = min(max(m[15] * source.0 + m[16] * source.1 + m[17] * source.2 + m[18] * source.3 + m[19], 0), 1)
+                // A vibrancy matrix's alpha reads the mask's alpha alone.
+                let opacity = min(max(m[18] * Double(mask.alpha[maskRow * mask.width + maskColumn]) / 255 + m[19], 0), 1)
                 guard opacity > 0 else { continue }
                 let pixel = line + column * 4
                 let under = Double(pixel[a]) / 255
                 let unscale = premultiplied && under > 0 ? 1 / under : 1
                 let back = (0..<3).map { Double(pixel[r + $0]) / 255 * unscale }
+                let alpha = under * (1 - opacity) + opacity
                 for channel in 0..<3 {
                     let row = channel * 5
                     let color = min(max(m[row] * back[0] + m[row + 1] * back[1] + m[row + 2] * back[2] + m[row + 3] + m[row + 4], 0), 1)
-                    let drawn = back[channel] * (1 - opacity) + color * opacity
-                    let alpha = under * (1 - opacity) + opacity
-                    pixel[r + channel] = UInt8((drawn * (premultiplied ? alpha : 1) * 255).rounded())
+                    pixel[r + channel] = UInt8(((back[channel] * (1 - opacity) + color * opacity) * (premultiplied ? alpha : 1) * 255).rounded())
                 }
-                pixel[a] = UInt8(((under * (1 - opacity) + opacity) * 255).rounded())
+                pixel[a] = UInt8((alpha * 255).rounded())
             }
         }
     }
@@ -142,25 +131,14 @@ struct Vibrancy {
         return dx * dx + dy * dy <= radius * radius
     }
 
-    /// The layer's own pixels, unpremultiplied, rows from its top.
-    private struct Mask {
-        let width: Int, height: Int
-        let bytes: [UInt8]
-        func pixel(_ x: Int, _ y: Int) -> (Double, Double, Double, Double) {
-            let i = (y * width + x) * 4
-            let alpha = Double(bytes[i + 3]) / 255
-            guard alpha > 0 else { return (0, 0, 0, 0) }
-            return (Double(bytes[i]) / 255 / alpha, Double(bytes[i + 1]) / 255 / alpha, Double(bytes[i + 2]) / 255 / alpha, alpha)
-        }
-    }
-
-    private func mask(scale: Double) -> Mask? {
+    /// The layer's own pixels' alpha, rows from its top.
+    private func mask(scale: Double) -> (width: Int, height: Int, alpha: [UInt8])? {
         let width = Int((rect.width * scale).rounded(.up)), height = Int((rect.height * scale).rounded(.up))
-        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn: Bool = bytes.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        guard width > 0, height > 0 else { return nil }
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        let drawn: Bool = alpha.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
             // A flipped layer draws its content from its top.
             if layer.contentsAreFlipped() {
                 context.translateBy(x: 0, y: Double(height))
@@ -171,7 +149,7 @@ struct Vibrancy {
             layer.render(in: context)
             return true
         }
-        return drawn ? Mask(width: width, height: height, bytes: bytes) : nil
+        return drawn ? (width, height, alpha) : nil
     }
 }
 #endif
