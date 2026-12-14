@@ -809,6 +809,31 @@ test "a stock control's part, a stepper's arrow or a scroller's, is named by its
 }
 
 ///|
+test "a Form Toggle's switch, read as its part, adds no label finding on iOS or iPadOS" {
+  // As the iOS host reads it in a simulator: the row, named, and the
+  // UISwitch iOS draws in it, 51 by 31 pt, named as its row is.
+  let row : Map[String, Json] = {
+    "id": "share-sara",
+    "role": "toggle",
+    "label": "Sara",
+    "frame": [20, 134, 780, 44],
+  }
+  let switch_ : Map[String, Json] = {
+    "id": "toggle",
+    "role": "toggle",
+    "label": "Sara",
+    "frame": [731, 140.5, 51, 31],
+    "part": true,
+  }
+  for platform in ["iOS", "iPadOS"] {
+    let findings = found([
+      capture("S", "s", [row, switch_], platform~, host="iOS"),
+    ]).filter(f => f.0.has_prefix("label") || f.0.has_prefix("target_size"))
+    assert_eq(findings, [])
+  }
+}
+
+///|
 test "a platform whose host failed is not covered: the evidence keeps the other platforms' captures, names the failed one with its cause, and the check is blocked" {
   let cause = "the iOS host captured nothing: `tide-host captures …` exited 1 after 136.3s: error: no window; its log is /p/.build/tide/check/logs/evidence-iOS.log"
   let failed : Array[@review.Failed] = [

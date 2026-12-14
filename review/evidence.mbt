@@ -47,7 +47,7 @@ pub struct Element {
   /// Read as a heading (the accessibility header trait).
   heading : Bool
   /// A part the system draws of a stock control (a stepper's arrow, a
-  /// scroller's), named as its control is: sized by the system, never by
+  /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
   /// the app.
   part : Bool
 }
