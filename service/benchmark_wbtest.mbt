@@ -1,6 +1,6 @@
 ///|
 async test "keeping captures reads each image relative to evidence.json, not to the cwd" {
-  with_scratch("bench-keep", async fn(root) {
+  @scratch.with_dir("bench-keep", async fn(root) {
     let out = "\{root}/app/.build/tide/evidence"
     let file : Json = {
       "kind": "tide-xcode.evidence",

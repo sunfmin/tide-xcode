@@ -1,6 +1,6 @@
 ///|
 async test "evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause" {
-  with_scratch("evidence-failed", async fn(root) {
+  @scratch.with_dir("evidence-failed", async fn(root) {
     let dir = "\{root}/Todo"
     let created = handle(
       New(dir~, options={
@@ -144,7 +144,7 @@ async fn snapshot(dir : String) -> Array[(String, Bytes)] {
 
 ///|
 async test "a copied evidence directory, as a later --base, reads its own images, not those the next evidence run writes" {
-  with_scratch("evidence-copy", async fn(root) {
+  @scratch.with_dir("evidence-copy", async fn(root) {
     let out = "\{root}/.build/tide/evidence"
     let file : Json = {
       "kind": "tide-xcode.evidence",

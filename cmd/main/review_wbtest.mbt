@@ -139,7 +139,7 @@ fn code_of(json : Json) -> Json {
 
 ///|
 async test "source regeneration: the catalog built in is apple.jsonl, regenerated the same" {
-  @service.with_scratch("catalog", async fn(dir) {
+  @scratch.with_dir("catalog", async fn(dir) {
     let gen = async fn(input : String, output : String) -> String {
       let ran = @process.run(
         "sh",
@@ -177,7 +177,7 @@ async test "tokens: the fixture's design system passes; one with an error blocks
     "\{fixtures}/design-system.json",
   ])
   assert_eq((code, json), (0, { "design_system": "pass", "findings": [] }))
-  @service.with_scratch("tokens", async fn(dir) {
+  @scratch.with_dir("tokens", async fn(dir) {
     let system = @json.parse(@fs.read_text("\{fixtures}/design-system.json"))
     guard system is Object(s) && s.get("colors") is Some(Object(colors)) else {
       fail("no colors")
@@ -203,7 +203,7 @@ async test "tokens: the fixture's design system passes; one with an error blocks
 ///|
 async test "an error fails deterministically: the same evidence, the same answer, exit 20" {
   let exe = binary()
-  @service.with_scratch("unlabelled", async fn(dir) {
+  @scratch.with_dir("unlabelled", async fn(dir) {
     // r2 with the help button's label dropped, its captures changed.
     let evidence = @json.parse(@fs.read_text("\{fixtures}/r2.json"))
     guard evidence is Object(e) && e.get("captures") is Some(Array(captures)) else {
@@ -285,7 +285,7 @@ async test "changed-screen scope: only the variants that changed since the base 
 ///|
 async test "a fresh reviewer's record lets the change pass with warnings explained or corrected and review items carried" {
   let exe = binary()
-  @service.with_scratch("review", async fn(dir) {
+  @scratch.with_dir("review", async fn(dir) {
     let (_, request) = tide(
       exe,
       ["review", "request", ..change("r2", "r2", base="r1")],
@@ -376,7 +376,7 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
 ///|
 async test "the author cannot assert the review: an edited or stale or partial record blocks" {
   let exe = binary()
-  @service.with_scratch("forged", async fn(dir) {
+  @scratch.with_dir("forged", async fn(dir) {
     let (_, request) = tide(
       exe,
       ["review", "request", ..change("r2", "r2", base="r1")],
@@ -453,7 +453,7 @@ async test "the author cannot assert the review: an edited or stale or partial r
 ///|
 async test "an unavailable reviewer is refused and the change stays blocked" {
   let exe = binary()
-  @service.with_scratch("unavailable", async fn(dir) {
+  @scratch.with_dir("unavailable", async fn(dir) {
     let (_, request) = tide(
       exe,
       ["review", "request", ..change("r2", "r2", base="r1")],
@@ -642,7 +642,7 @@ async test "taste: TodoTide's captures at 83b3ed7 name each defect its catalog i
 ///|
 async test "review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is" {
   let exe = binary()
-  @service.with_scratch("pool", async fn(dir) {
+  @scratch.with_dir("pool", async fn(dir) {
     let (_, request) = tide(
       exe,
       ["review", "request", ..change("r2", "r2", base="r1")],
@@ -688,7 +688,7 @@ async test "review run asks the reviewer its verdict and comparisons at once, in
 ///|
 async test "one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again, garbage twice is left for check to name" {
   let exe = binary()
-  @service.with_scratch("slip", async fn(dir) {
+  @scratch.with_dir("slip", async fn(dir) {
     let (_, request) = tide(
       exe,
       ["review", "request", ..change("r2", "r2", base="r1")],

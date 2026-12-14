@@ -43,7 +43,7 @@ async fn redeclare(dir : String, key : String, value : Json) -> Unit {
 ///|
 async test "new writes a project that inspects current, with its core flows closed, and a rerun writes nothing" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let (code, out) = tide(exe, ["inspect", dir])
     assert_eq(code, 0)
@@ -73,7 +73,7 @@ async test "new writes a project that inspects current, with its core flows clos
 ///|
 async test "new refuses a directory that holds something, and options a project cannot have" {
   let exe = binary()
-  @service.with_scratch("project", async fn(root) {
+  @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
     let (code, out) = tide(exe, [
       "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo",
@@ -101,7 +101,7 @@ async test "new refuses a directory that holds something, and options a project 
 ///|
 async test "inspect and upgrade refuse a directory new did not make" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let (code, out) = tide(exe, ["inspect", scratch])
     assert_eq((code, code_of(out)), (13, "not_a_project"))
     let (code, out) = tide(exe, ["upgrade", scratch, "--rollback"])
@@ -112,7 +112,7 @@ async test "inspect and upgrade refuse a directory new did not make" {
 ///|
 async test "an upgrade after a manifest change rewrites what it owns and keeps every local edit" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let screens = "\{dir}/Sources/TodoApp/Screens.swift"
     let mine = @fs.read_text(screens) + "// my own change\n"
@@ -142,7 +142,7 @@ async test "an upgrade after a manifest change rewrites what it owns and keeps e
 ///|
 async test "a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let yaml = "\{dir}/project.yml"
     let mine = @fs.read_text(yaml) + "# my own setting\n"
@@ -175,7 +175,7 @@ async test "a hand-edited file the build writes otherwise is a conflict: kept, o
 ///|
 async test "rollback puts back the last upgrade: replaced files, created ones and the ledger" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let yaml = @fs.read_text("\{dir}/project.yml")
     let ledger = @fs.read_text("\{dir}/.tide/ledger.json")
@@ -198,7 +198,7 @@ async test "rollback puts back the last upgrade: replaced files, created ones an
 ///|
 async test "an upgrade that cannot write puts back everything it wrote" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let yaml = @fs.read_text("\{dir}/project.yml")
     let ledger_path = "\{dir}/.tide/ledger.json"
@@ -216,7 +216,7 @@ async test "an upgrade that cannot write puts back everything it wrote" {
 ///|
 async test "a project a newer tide-xcode wrote is refused" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let path = "\{dir}/.tide/ledger.json"
     guard @json.parse(@fs.read_text(path)) is Object(o) else { fail("ledger") }
@@ -234,7 +234,7 @@ async test "a project a newer tide-xcode wrote is refused" {
 ///|
 async test "a changed design system rewrites DesignTokens.swift and its test; one with an error is refused" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let system = "\{dir}/design/design-system.json"
     let tokens = "\{dir}/Sources/TodoApp/DesignTokens.swift"
@@ -287,7 +287,7 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
 ///|
 async test "check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
     let (code, out) = tide(exe, [
       "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
@@ -327,7 +327,7 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
 ///|
 async test "version raises the build and app version and upgrades; a conflict in an edited file blocks, and a rollback undoes it whole" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let manifest = @fs.read_text("\{dir}/tide-xcode.json")
     let (code, out) = tide(exe, ["version", dir, "--bump", "minor", "--dry-run"])
@@ -403,7 +403,7 @@ async fn fill_in(dir : String) -> Unit {
 ///|
 async test "readiness answers each target's signing and every gap: blocked until the team and listing are written, device checks pending" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let (code, out) = tide(exe, ["release", "readiness", dir])
     assert_eq(
@@ -468,7 +468,7 @@ async test "readiness answers each target's signing and every gap: blocked until
 ///|
 async test "rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
     let (code, _) = tide(exe, [
       "new", dir, "--name", "Mac", "--bundle-id", "com.example.mac", "--platforms",
@@ -577,14 +577,14 @@ async test "no request can reach App Store Connect: no package imports a network
 }
 
 ///|
-async test "one maker of scratch directories: only service/scratch.mbt calls tmpdir, so each is removed" {
+async test "one maker of scratch directories: only scratch/scratch.mbt calls tmpdir, so each is removed" {
   let call = "@fs." + "tmpdir("
   let found = []
   @fs.walk(".", exclude=not_source, (path, names) => {
     for name in names {
       let file = "\{path}/\{name}"
       if name.has_suffix(".mbt") &&
-        file != "./service/scratch.mbt" &&
+        file != "./scratch/scratch.mbt" &&
         @fs.read_text(file).contains(call) {
         found.push(file)
       }
@@ -594,11 +594,12 @@ async test "one maker of scratch directories: only service/scratch.mbt calls tmp
 }
 
 ///|
-async test "one effect package: only service and the binary import moonbitlang/core/async outside their tests" {
+async test "effect packages: only service, scratch and the binary import moonbitlang/core/async outside their tests" {
   let found = []
   @fs.walk(".", exclude=not_source, (path, names) => {
     if !names.contains("moon.pkg") ||
       path == "./service" ||
+      path == "./scratch" ||
       path == "./cmd/main" {
       return
     }
@@ -686,7 +687,7 @@ fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
 ///|
 async test "release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
     let (code, _) = tide(exe, [
       "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--locales",
@@ -811,7 +812,7 @@ async test "release screenshots draws each display on its own platform's host, t
 ///|
 async test "release screenshots names a scenario whose expectations fail once, however many editions draw it" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
     let (code, _) = tide(exe, [
       "new", dir, "--name", "Todo", "--bundle-id", "com.example.todo", "--platforms",
@@ -853,7 +854,7 @@ async test "release screenshots names a scenario whose expectations fail once, h
 ///|
 async test "a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
     let (code, out) = tide(exe, ["version", dir, "--bump", "patch", "--replay"])
     assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
@@ -906,7 +907,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
 ///|
 async test "measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
     assert_true(code == 0 || code == 20, msg=out.stringify())
@@ -945,7 +946,7 @@ async test "measure times the budget on a fresh generated app with its samples a
 ///|
 async test "rollback of an upgrade left in conflict removes the text it offered beside" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let yaml = "\{dir}/project.yml"
     let mine = @fs.read_text(yaml) + "# my own setting\n"
@@ -971,7 +972,7 @@ fn built_by(record : Json) -> Json {
 ///|
 async test "new writes no host into a project: it carries TideScene alone" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
     for host in @project.retired_hosts {
       assert_false(@fs.exists("\{dir}/\{host}"), msg=host)
@@ -986,7 +987,7 @@ async test "new writes no host into a project: it carries TideScene alone" {
 ///|
 async test "a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/MacApp"
     let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", dir])
     let host_file = "Sources/TideHost/Host.swift"
@@ -1028,7 +1029,7 @@ async test "a project the previous release generated measures and replays on thi
 ///|
 async test "a project whose scenes library speaks module ABI 1 is refused outdated_runtime naming upgrade" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
     let catalog = "\{dir}/Sources/TideScene/Catalog.swift"
     let text = @fs.read_text(catalog)
@@ -1055,7 +1056,7 @@ async test "a project whose scenes library speaks module ABI 1 is refused outdat
 ///|
 async test "new takes a locale the template has no words for, and upgrade adds one keeping every edit" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Plants"
     let (code, out) = tide(exe, [
       "new", dir, "--name", "Plants", "--bundle-id", "com.example.plants", "--locales",

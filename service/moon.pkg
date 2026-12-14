@@ -12,6 +12,7 @@ import {
   "tide-xcode/project",
   "tide-xcode/protocol",
   "tide-xcode/review",
+  "tide-xcode/scratch",
   "tide-xcode/tokens",
   "tide-xcode/webdriver",
   "tide-xcode/hostbuild",

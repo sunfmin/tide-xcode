@@ -12,7 +12,7 @@ async fn next(
   titles~ : Array[String] = [],
   refuse? : String,
 ) -> (Int32, Json, String) {
-  @service.with_scratch("qa", async fn(dir) {
+  @scratch.with_dir("qa", async fn(dir) {
     let tool = "\{dir}/tide-xcode"
     @fs.write_text(tool, "#!/bin/sh\necho 'tide-xcode \{version}'\n")
     let record = "\{dir}/trials.jsonl"

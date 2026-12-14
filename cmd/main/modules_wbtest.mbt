@@ -11,7 +11,7 @@ fn wrote(json : Json) -> Array[String] {
 ///|
 async test "add writes a module once: the manifest declares it, inspect lists it, a rerun writes nothing" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let (code, out) = tide(exe, ["add", dir, "consent"])
     assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
@@ -53,7 +53,7 @@ async test "add writes a module once: the manifest declares it, inspect lists it
 ///|
 async test "add refuses a module whose prerequisite is missing, writing nothing" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let manifest = @fs.read_text("\{dir}/tide-xcode.json")
     let (code, out) = tide(exe, ["add", dir, "purchase"])
@@ -69,7 +69,7 @@ async test "add refuses a module whose prerequisite is missing, writing nothing"
 ///|
 async test "an edited module file survives upgrade, and rollback undoes an add, manifest and all" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let manifest = @fs.read_text("\{dir}/tide-xcode.json")
     let package_swift = @fs.read_text("\{dir}/Package.swift")
@@ -121,7 +121,7 @@ async test "an edited module file survives upgrade, and rollback undoes an add, 
 ///|
 async test "an OpenAPI document that does not read is refused naming where; a valid edit regenerates the client" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     let (code, _) = tide(exe, ["add", dir, "api"])
     assert_eq(code, 0)
@@ -171,7 +171,7 @@ async test "an OpenAPI document that does not read is refused naming where; a va
 ///|
 async test "inspect answers the StoreKit test check of the purchase module, and no check boots a simulator" {
   let exe = binary()
-  @service.with_scratch("project", async fn(scratch) {
+  @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
     for m in ["account", "purchase"] {
       let (code, out) = tide(exe, ["add", dir, m])

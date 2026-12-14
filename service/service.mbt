@@ -345,7 +345,7 @@ async fn run_reviewer(path : String) -> @review.Record {
   let asked = @review.comparisons(request)
   // What each reviewer reads, its stdin and the verdict's detail files, for
   // as long as the run lasts.
-  with_scratch("review", async fn(dir) {
+  @scratch.with_dir("review", async fn(dir) {
     let verdict_request = @review.VerdictRequest::new(request, dir)
     for detail in verdict_request.details {
       @fs.write_text(detail.0, detail.1)
