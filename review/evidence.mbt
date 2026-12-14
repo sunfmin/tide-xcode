@@ -358,6 +358,12 @@ pub impl ToJson for Element with fn to_json(self) {
 }
 
 ///|
+/// The field of a capture's JSON that holds its elements, as the host
+/// writes it and `to_json` spells it: what else reads a capture's JSON
+/// names it by this.
+let elements_field : String = "elements"
+
+///|
 pub impl ToJson for Capture with fn to_json(self) {
   {
     "capture": Json::string(self.id()),

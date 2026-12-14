@@ -36,14 +36,14 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
       captures.mapi((i, c) => {
         guard c is Object(c) && c.get("capture") is Some(String(id)) else { c }
         let path = "\{dir}/capture-\{i + 1}.json"
-        let detail : Json = {
-          "capture": Json::string(id),
-          "elements": c.get("elements").unwrap_or(Json::array([])),
-          "findings": Json::array(findings.filter_map(f => on(f, id))),
-        }
-        details.push((path, detail.stringify()))
+        let detail : Map[String, Json] = { "capture": Json::string(id) }
+        detail[elements_field] = c
+          .get(elements_field)
+          .unwrap_or(Json::array([]))
+        detail["findings"] = Json::array(findings.filter_map(f => on(f, id)))
+        details.push((path, Json::object(detail).stringify()))
         let brief = c.copy()
-        brief.remove("elements")
+        brief.remove(elements_field)
         brief["detail"] = Json::string(path)
         Json::object(brief)
       })
