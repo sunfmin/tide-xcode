@@ -2,15 +2,20 @@
 /// A run of scripts/qa-trial-next.sh against a stand-in tide-xcode that
 /// answers `version` to `--version`, a record holding a trial of each of
 /// `trialed`, and a stand-in factorium whose tracker holds issues titled
-/// `titles`; with `refuse`, its first `issue add` is refused with that
-/// message as `maybe_duplicate`. Answers its exit code, its stdout parsed,
-/// and the arguments of each `issue add`, one line each, a blank line
-/// after each call.
+/// `titles` (closed) and `open` (open); with `refuse`, its first `issue add`
+/// is refused with that message as `maybe_duplicate`; with `down`, it
+/// refuses every command. With `cut`, it runs as the cut's step runs it,
+/// `--cut <cut>`. Answers its exit code, its stdout parsed, and the
+/// arguments of each `issue add`, one line each, a blank line after each
+/// call.
 async fn next(
   version : String,
   trialed : Array[String],
   titles~ : Array[String] = [],
+  open~ : Array[String] = [],
   refuse? : String,
+  cut? : String,
+  down~ : Bool = false,
 ) -> (Int32, Json, String) {
   @service.with_scratch("qa", async fn(dir) {
     let tool = "\{dir}/tide-xcode"
@@ -24,7 +29,18 @@ async fn next(
     )
     @fs.write_text(
       "\{dir}/issues.json",
-      Json::array(titles.map(t => { "number": 1, "title": Json::string(t) })).stringify(),
+      Json::array(
+        titles.map(t => {
+          "number": 1,
+          "title": Json::string(t),
+          "status": "closed",
+        }) +
+        open.map(t => {
+          "number": 2,
+          "title": Json::string(t),
+          "status": "ready",
+        }),
+      ).stringify(),
     )
     match refuse {
       Some(message) =>
@@ -47,6 +63,7 @@ async fn next(
       (
         #|#!/bin/sh
         #|dir=$(dirname "$0")
+        #|[ ! -f "$dir/down" ] || { echo 'database is locked'; exit 1; }
         #|case "$1 $2" in
         #|"issue list") cat "$dir/issues.json" ;;
         #|"issue add")
@@ -61,10 +78,17 @@ async fn next(
         #|esac
       ),
     )
+    if down {
+      @fs.write_text("\{dir}/down", "")
+    }
     let _ = @process.run("chmod", ["+x", tool, factorium])
+    let args = match cut {
+      Some(v) => ["scripts/qa-trial-next.sh", "--cut", v, record]
+      None => ["scripts/qa-trial-next.sh", record]
+    }
     let ran = @process.run(
       "sh",
-      ["scripts/qa-trial-next.sh", record],
+      args,
       extra_env={ "TIDE_XCODE": tool, "FACTORIUM": factorium },
       stdin=Empty,
       stdout=Collect,
@@ -101,6 +125,48 @@ async test "a version with an issue on the tracker, open or closed, files nothin
     "Mutants of a..b", "QA trial of v0.1.18",
   ])
   assert_eq((code, json, added), (0, none, ""))
+}
+
+///|
+async test "an open trial of any version files nothing, so trials do not pile up" {
+  for cut in [None, Some("v0.1.19")] {
+    let (code, json, added) = next(
+      "0.1.18",
+      ["0.1.13"],
+      open=["QA trial of v0.1.15"],
+      cut?,
+    )
+    assert_eq((code, json, added), (0, none, ""))
+  }
+}
+
+///|
+async test "an open issue only titled like a trial does not stop the filing" {
+  let (_, _, added) = next("0.1.18", ["0.1.13"], open=[
+    "QA trial of each version is Task 32 of 32",
+  ])
+  assert_true(added.contains("QA trial of v0.1.18"))
+}
+
+///|
+async test "the cut files its own version, newer than the one installed yet" {
+  let (code, json, added) = next("0.1.26", ["0.1.22"], cut="v0.1.27")
+  assert_eq((code, json), (0, none))
+  assert_true(added.contains("QA trial of v0.1.27"), msg=added)
+}
+
+///|
+async test "the cut is not turned red by a tracker that refuses" {
+  let (code, json, added) = next("0.1.26", ["0.1.22"], cut="v0.1.27", down=true)
+  assert_eq((code, json, added), (0, none, ""))
+}
+
+///|
+async test "the tasks line is red on a tracker that refuses" {
+  let (code, _, _) = next("0.1.26", ["0.1.22"], down=true) catch {
+    _ => (1, none, "")
+  }
+  assert_true(code != 0)
 }
 
 ///|
