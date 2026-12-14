@@ -108,6 +108,7 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
+            "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ]
     }
@@ -192,7 +193,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
+        if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
         drawSheets(in: bounds, into: drawn)
         var bitmap = drawn
         if opaque {
@@ -212,31 +213,96 @@ final class Canvas {
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
-    /// button's) with its tint, its content over it, as a focused window
-    /// does: the window server composites the tint, `cacheDisplay` not.
+    /// Fills each glass the window server composites and `cacheDisplay`
+    /// leaves out, its content over it, as a focused window shows it: a
+    /// split view column's (the sidebar's), which `cacheDisplay` leaves
+    /// black, with the window's background it shows through; then one AppKit
+    /// tints (a `.borderedProminent` toolbar button's) with its tint.
     @available(macOS 26, *)
-    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        func glasses(_ view: NSView) -> [NSGlassEffectView] {
-            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
-        }
+    private func fillGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let views = Canvas.views(in: frame).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let shown = views.compactMap { $0 as? NSGlassEffectView }
+        let columns = shown.filter { $0.superview?.superview is NSSplitView }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+        var label = (red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0)
+        window.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if let color = NSColor.labelColor.usingColorSpace(.deviceRGB) {
+                label = (color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent)
+            }
+        }
+        func draw(_ view: NSView, _ rect: NSRect, vibrant: Bool = false) {
+            guard let drawn = view.bitmapImageRepForCachingDisplay(in: rect) else { return }
+            view.cacheDisplay(in: rect, to: drawn)
+            if vibrant && dark { Canvas.tintMask(of: drawn, with: label) }
+            drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+        for glass in columns + shown.filter({ $0.tintColor != nil }) {
             let shape = glass.convert(glass.bounds, to: frame)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
-            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
-            guard let content = glass.contentView,
-                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
-            content.cacheDisplay(in: content.bounds, to: label)
-            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            guard let content = glass.contentView else { continue }
+            draw(content, content.bounds)
+            // A scroll view's document is drawn by itself, where the scroll
+            // view shows it: `cacheDisplay` of a column's content leaves
+            // out its list's rows (macOS 27.2). Their text is a vibrant
+            // mask, black, which the window server lightens on a dark
+            // window.
+            for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
+                draw(document, document.visibleRect, vibrant: true)
+            }
+        }
+        // A toolbar item over a column, its symbol alone, in the label
+        // color: drawn there as a vibrant mask, white, which the window
+        // server tints.
+        let covered = columns.map { $0.convert($0.bounds, to: frame) }
+        for viewer in views where String(describing: type(of: viewer)) == "NSToolbarItemViewer"
+            && covered.contains(where: { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }) {
+            guard let mask = viewer.bitmapImageRepForCachingDisplay(in: viewer.bounds) else { continue }
+            viewer.cacheDisplay(in: viewer.bounds, to: mask)
+            let symbol = NSImage(size: viewer.bounds.size, flipped: false) { rect in
+                mask.draw(in: rect)
+                NSColor.labelColor.set()
+                rect.fill(using: .sourceAtop)
+                return true
+            }
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                symbol.draw(in: viewer.convert(viewer.bounds, to: frame))
+            }
         }
     }
+
+    /// Draws each pixel of `bitmap`'s vibrant mask, pure black at any
+    /// opacity, in `color` at that opacity; every other pixel (a selected
+    /// row's, a tinted symbol's) is left as drawn.
+    private static func tintMask(of bitmap: NSBitmapImageRep, with color: (red: Double, green: Double, blue: Double, alpha: Double)) {
+        guard bitmap.bitsPerSample == 8, bitmap.samplesPerPixel == 4, !bitmap.isPlanar, let data = bitmap.bitmapData else { return }
+        let premultiplied = !bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
+        let alphaFirst = bitmap.bitmapFormat.contains(.alphaFirst)
+        let (r, a) = alphaFirst ? (1, 0) : (0, 3)
+        for row in 0..<bitmap.pixelsHigh {
+            let line = data + row * bitmap.bytesPerRow
+            for column in 0..<bitmap.pixelsWide {
+                let pixel = line + column * 4
+                let opacity = Double(pixel[a]) / 255
+                guard opacity > 0, pixel[r] < 3, pixel[r + 1] < 3, pixel[r + 2] < 3 else { continue }
+                let alpha = opacity * color.alpha
+                let scale = premultiplied ? alpha : 1
+                pixel[r] = UInt8((color.red * scale * 255).rounded())
+                pixel[r + 1] = UInt8((color.green * scale * 255).rounded())
+                pixel[r + 2] = UInt8((color.blue * scale * 255).rounded())
+                pixel[a] = UInt8((alpha * 255).rounded())
+            }
+        }
+    }
+
+    /// `view` and every view under it.
+    private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
     /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
     /// makes and attaches only to a window shown, which this one never is
