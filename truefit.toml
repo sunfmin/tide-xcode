@@ -249,6 +249,7 @@ source = "docs/adr/0019-host-in-tide-xcode.md:27"
 check = [
     "test ensure leaves a digest another process holds, and removes it once unheld and unused past the bound",
     "test ensure keeps only the newest unheld builds used within the bound, and every held one",
+    "test ensure prunes when its build is already there, as a second run's is",
 ]
 
 [[promise]]
