@@ -644,3 +644,75 @@ async test "review run asks the reviewer its verdict and comparisons at once, in
   )
   assert_true(err.contains("review run: compared 8 of 8"), msg=err)
 }
+
+///|
+async test "one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again, garbage twice is left for check to name" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-slip")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let request_path = save(dir, "request.json", request)
+  let run = async fn(env : Map[String, String]) -> (Int32, Json, String) {
+    let ran = @process.run(
+      exe,
+      ["review", "run", "--request", request_path],
+      extra_env=env,
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    (ran.exit_code, @json.parse(ran.stdout_text()), ran.stderr_text())
+  }
+  let count = (record : Json) => {
+    guard field(record, "preferences") is Array(p) else { -1 }
+    p.length()
+  }
+  // Every comparison echoes the review request's digest, the id a reviewer
+  // once copied in place of the comparison's: each answer is its own still.
+  let env = reviewer("review")
+  guard field(request, "digest") is String(request_digest) else {
+    fail("no digest")
+  }
+  env["REVIEWER_ECHO"] = request_digest
+  let (code, record, err) = run(env)
+  assert_eq((code, count(record)), (0, 8), msg=err)
+  // One comparison answered with no JSON the first time is asked again.
+  let bad = "\"capture\":\"SignIn/empty@iOS,390x844,light,en,large\",\"order\":\"new_first\""
+  let env = reviewer("review")
+  env["REVIEWER_BAD"] = bad
+  env["REVIEWER_ONCE"] = dir
+  let (code, record, err) = run(env)
+  assert_eq((code, count(record)), (0, 8), msg=err)
+  assert_true(err.contains("asking once more"), msg=err)
+  // Answered with no JSON twice: the verdict and the other seven stay, and
+  // check names the one left out.
+  let env = reviewer("review")
+  env["REVIEWER_BAD"] = bad
+  let (code, record, err) = run(env)
+  assert_eq((code, count(record)), (0, 7), msg=err)
+  assert_true(field(record, "verdict") is Object(_))
+  assert_true(err.contains("unanswered"), msg=err)
+  let (code, json) = tide(
+    exe,
+    [
+      "review",
+      "check",
+      ..change("r2", "r2", base="r1"),
+      "--record",
+      save(dir, "review.json", record),
+      "--explanations",
+      "\{fixtures}/explanations.json",
+    ],
+  )
+  assert_eq((code, field(json, "reviewer")), (20, "incomplete"))
+  assert_true(
+    json
+    .stringify()
+    .contains("`SignIn/empty@iOS,390x844,light,en,large` (new_first)"),
+    msg=json.stringify(),
+  )
+}
