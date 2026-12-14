@@ -154,3 +154,33 @@ test "evidence: drawn text is lacked in a locale only as its source words, untra
   assert_false(strings.lacks("de", "Ada Lovelace"))
   assert_false(strings.lacks("en", "New Item"))
 }
+
+///|
+test "check: a new project's Mac menu commands are its catalog's strings, named where a locale lacks one" {
+  let m = manifest()
+  let files = @project.files(m, system())
+  let sources = files
+    .filter(f => {
+      f.path.has_prefix(@project.strings_dir(m) + "/") &&
+      f.path.has_suffix(".swift")
+    })
+    .map(f => (f.path, f.content))
+  // The app target writes no menu command's words itself: its main bundle
+  // has no catalog, so they would stay English in every locale.
+  for f in files {
+    if f.path.has_prefix("App/") && f.path.has_suffix(".swift") {
+      assert_false(f.content.contains("Button(\""), msg=f.path)
+      assert_false(f.content.contains("CommandMenu(\""), msg=f.path)
+    }
+  }
+  let commands = ["Add Item", "Save", "Item", "Mark as Done or Not Done"]
+  // A catalog with no Chinese for any of them.
+  let catalog = Some("{\"sourceLanguage\": \"en\", \"strings\": {}}")
+  let strings = @project.Strings::new(catalog~, sources~)
+  let lacked = strings
+    .missing(Array::from_fixed_array(m.locales))
+    .map(s => s.key)
+  for key in commands {
+    assert_true(lacked.contains(key), msg=key)
+  }
+}
