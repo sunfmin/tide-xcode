@@ -286,7 +286,8 @@ async fn ask(reviewer : String, text : String) -> String {
 /// capture with its approved one, in each order: all of them at once, at
 /// most `@core.reviewer_pool` running, each comparison answered said on
 /// stderr with how many are left. Answers the record of its verdict and
-/// preferences; the first refusal stops the rest.
+/// preferences: a comparison answered no preference twice is left out of it,
+/// any other refusal stops the rest.
 async fn run_reviewer(path : String) -> @review.Record {
   let request_text = text(path)
   let (request, digest, revision) = try {
@@ -311,20 +312,36 @@ async fn run_reviewer(path : String) -> @review.Record {
     "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
   )
   let mut compared = 0
-  let compare = async fn(c : @review.Comparison) -> @review.Preference {
-    let out = ask(reviewer, c.text())
-    let preference = @review.Preference::read(
-      @input.parse(out, "the preference"),
-      c,
-    ) catch {
-      e =>
-        raise unavailable(
-          "the reviewer `\{reviewer}` answered no preference on comparison \{c.digest()}: \{e.message()}",
+  // An answer that does not read is asked once more, fresh; a second one
+  // leaves that comparison unanswered, for `review check` to name, and the
+  // verdict and every other comparison stand.
+  let compare = async fn(c : @review.Comparison) -> @review.Preference? {
+    let attempt = async fn() -> Result[@review.Preference, String] {
+      let out = ask(reviewer, c.text())
+      Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
+        e => Err(e.message())
+      }
+    }
+    let answer = match attempt() {
+      Err(first) => {
+        say(
+          "review run: the reviewer answered no preference on comparison \{c.digest()}, asking once more: \{first}",
         )
+        attempt()
+      }
+      ok => ok
     }
     compared += 1
     say(@review.progress(compared, asked.length(), @async.now() - start))
-    preference
+    match answer {
+      Ok(preference) => Some(preference)
+      Err(why) => {
+        say(
+          "review run: left comparison \{c.digest()} unanswered, after a second answer that is no preference: \{why}",
+        )
+        None
+      }
+    }
   }
   let verdict : Ref[@review.Verdict?] = { val: None, }
   let mut preferences = []
@@ -347,7 +364,7 @@ async fn run_reviewer(path : String) -> @review.Record {
     preferences = @async.all(
       asked.map(c => () => compare(c)),
       max_concurrency=@core.reviewer_pool - 1,
-    )
+    ).filter_map(p => p)
   })
   @review.Record::new(
     digest,
