@@ -369,7 +369,6 @@ struct EditPlan {
     func restore() { try? original() }
 }
 
-#endif
 
 /// The copies `measure` keeps in the user's cache, `<tag>/<name>`, one per
 /// project root, so a project measured again builds incrementally. Each
@@ -414,3 +413,4 @@ enum MeasureCache {
         }
     }
 }
+#endif
