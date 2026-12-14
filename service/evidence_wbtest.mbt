@@ -138,3 +138,44 @@ async fn snapshot(dir : String) -> Array[(String, Bytes)] {
   files.sort_by((a, b) => a.0.compare(b.0))
   files
 }
+
+///|
+async test "a copied evidence directory, as a later --base, reads its own images, not those the next evidence run writes" {
+  let root = @fs.tmpdir(prefix="tide-xcode-evidence-copy")
+  let out = "\{root}/.build/tide/evidence"
+  let file : Json = {
+    "kind": "tide-xcode.evidence",
+    "version": 1,
+    "revision": "r1",
+    "captures": [
+      {
+        "screen": "list",
+        "state": "list-loaded",
+        "variant": {
+          "platform": "macOS",
+          "size": "1440x900",
+          "appearance": "light",
+          "locale": "en",
+          "text_size": "large",
+        },
+        "host": "macOS",
+        "digest": "sha256:ab12",
+        "image": "macOS/list.png",
+        "elements": [],
+      },
+    ],
+  }
+  put("\{out}/evidence.json", file.stringify())
+  put("\{out}/macOS/list.png", "old")
+  // The agent keeps it, `cp -R`, then the next run writes new images.
+  let kept = "\{root}/kept"
+  @process.run("cp", ["-R", out, kept]) |> ignore
+  put("\{out}/macOS/list.png", "new")
+  let base = read_evidence("\{kept}/evidence.json", "the base evidence")
+  guard base.captures() is [{ image: Some(image), .. }] else {
+    fail("no image")
+  }
+  assert_eq(image, "\{kept}/macOS/list.png")
+  assert_eq(@fs.read_text(image), "old")
+  @fs.remove(root, recursive=true)
+}

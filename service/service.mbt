@@ -188,6 +188,13 @@ async fn design_system(path : String) -> @tokens.DesignSystem {
 }
 
 ///|
+/// The evidence file at `path`, its images read against its directory:
+/// a copy of the evidence names the images copied with it.
+async fn read_evidence(path : String, what : String) -> @review.Evidence {
+  read(path, what, json => @review.Evidence::read(json, what, at=parent(path)))
+}
+
+///|
 /// The review request of `change`, with the design system and the base
 /// evidence it was made from. Refused when the design system has errors or
 /// the evidence is of another revision.
@@ -199,9 +206,7 @@ async fn review_request(
   if !errors.is_empty() {
     raise Stop(@core.Answer::design_system(errors))
   }
-  let evidence = read(change.evidence, "the evidence", json => {
-    @review.Evidence::read(json, "the evidence")
-  })
+  let evidence = read_evidence(change.evidence, "the evidence")
   if evidence.revision() != change.revision {
     raise Stop(
       @core.Answer::refuse(
@@ -212,12 +217,7 @@ async fn review_request(
     )
   }
   let base = match change.base {
-    Some(path) =>
-      Some(
-        read(path, "the base evidence", json => {
-          @review.Evidence::read(json, "the base evidence")
-        }),
-      )
+    Some(path) => Some(read_evidence(path, "the base evidence"))
     None => None
   }
   let critiques = match change.critiques {

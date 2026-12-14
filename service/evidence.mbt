@@ -30,6 +30,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
       let evidence = @review.Evidence::read(
         @json.parse(text(previous)),
         previous,
+        at=out,
       ) catch {
         _ => raise e
       }
@@ -147,11 +148,12 @@ async fn draw(
     variants,
     strings~,
     failed=lost,
+    under=out,
   ) catch {
     e => raise Stop(@core.Answer::input(e))
   }
   // What it writes reads as `review request` reads it.
-  let written = @review.Evidence::read(json, "the evidence") catch {
+  let written = @review.Evidence::read(json, "the evidence", at=out) catch {
     e => raise Stop(@core.Answer::input(e))
   }
   let path = "\{out}/evidence.json"
