@@ -16,7 +16,7 @@ The library and the app are built for the simulator, unsigned, and installed aga
 
 ## Measured
 
-On the Studio, 2026-12-14, `tide-xcode evidence` on todo-tide (iOS, iPadOS, macOS: 240 captures, none uncovered), unlocked, through the heavy queue: cold 255 s (simulators shut down, everything built anew; iOS step 173.6 s), warm 161 s twice (iOS step 125 s for 192 captures, 0.65 s each). Booting a kept simulator: 17 s.
+On the Studio, 2026-12-14, `tide-xcode evidence` on todo-tide (iOS, iPadOS, macOS: 240 captures, none uncovered), unlocked, through the heavy queue: cold 255 s (simulators shut down, everything built anew; iOS step 173.6 s), warm 161 s twice (iOS step 125 s for 192 captures, 0.65 s each). Booting a kept simulator: 17 s. Locked: not yet measured; the session did not lock in the two hours waited, and Claude does not lock it.
 
 The Mac path drew nothing then, unlocked too: proving 375521c failed after 140 s with no scene, as QA found at 07:40 JST on two projects. So no Mac time compares.
 
