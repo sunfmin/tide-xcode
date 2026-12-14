@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 22180,
-      "test_lines": 8055,
-      "tests": 263,
+      "prod_lines": 16752,
+      "test_lines": 8394,
+      "tests": 273,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4200,
+      "covered_lines": 4387,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4197,
-      "test_lines": 1587,
-      "tests": 75,
+      "prod_lines": 4283,
+      "test_lines": 1789,
+      "tests": 87,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 1834,
+      "covered_lines": 1930,
       "uncovered_lines": 265
     },
     "starter": {
@@ -28,7 +28,7 @@
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 424,
+      "prod_lines": 443,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
@@ -58,25 +58,32 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "these picks sit in UIKitCanvas.swift, compiled only for iOS (#if os(iOS)): no macOS test builds them, and only the signed IOSHostTests reach them; tide-xcode#68 gives their text, sidebar and container decisions a fast seam"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS); the runtime suite runs swift test on macOS, so no test it runs can reach Canvas.walk's cell check (the survivor 'replace || with && in Canvas.walk'); Evidence.isContainer's cell flag is tested in EvidenceTests"
     }
   ],
   "kept": [],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 1881,
-      "test_seconds": 765.457
+      "uncovered_lines": 1910,
+      "test_seconds": 803.406
     },
     "runtime": {
-      "uncovered_lines": 857,
-      "test_seconds": 119.788
+      "uncovered_lines": 836,
+      "test_seconds": 103.979
     },
     "starter": {
       "uncovered_lines": 609,
-      "test_seconds": 3.915
+      "test_seconds": 2.826
     },
     "tasks": {
-      "uncovered_lines": 135,
-      "test_seconds": 0.627
+      "uncovered_lines": 143,
+      "test_seconds": 0.503
     }
   }
 }
