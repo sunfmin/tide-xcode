@@ -604,6 +604,11 @@ final class IOSHostTests: XCTestCase {
         assertTasteFields(failure: failure, list: elements("a", "list-loaded", "iphone-light"), detail: elements("a", "detail", "iphone-light"))
         let bar = failure.first { $0.role == "toolbar" }
         XCTAssertEqual(bar.map { [$0.frame[0], $0.frame[2]] }, [0, 393], "the navigation bar, across the window: \(failure)")
+        // The sheet's `.confirmationAction`, drawn as the bar's bold Done,
+        // is its prominent action; its Cancel is not.
+        let compose = elements("a", "compose", "iphone-light")
+        func button(_ label: String) -> Element? { compose.first { $0.role == "button" && $0.label == label } }
+        XCTAssertEqual([button("Done")?.prominent, button("Cancel")?.prominent], [true, false], "\(compose)")
         let split = elements("b", "list-sidebar", "ipad-light")
         let sidebar = split.first { $0.role == "sidebar" }
         XCTAssertEqual(sidebar.map { $0.frame[0] }, 0, "the leading column: \(split)")

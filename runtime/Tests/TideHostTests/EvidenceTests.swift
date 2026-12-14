@@ -43,6 +43,26 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.id), ["shown"])
     }
 
+    /// A bar's button in its confirmation placement is the prominent
+    /// action, though iOS draws it unfilled: its label bold, semibold or
+    /// heavier, as the bar draws `.confirmationAction` (measured on iOS
+    /// 27.2: Done semibold, 0.3, Cancel beside it medium, 0.23). A button
+    /// off the bar, or one with no label (an icon), is not.
+    func testABarsButtonDrawnSemiboldIsTheProminentConfirmation() throws {
+        XCTAssertTrue(Evidence.confirms(bar: true, role: "button", weights: [0.3]))
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "button", weights: [0.23]), "Cancel")
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "button", weights: []), "an icon")
+        XCTAssertFalse(Evidence.confirms(bar: false, role: "button", weights: [0.4]), "a bold button in the content")
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "text", weights: [0.4]), "the bar's title")
+        let found = [
+            Found(id: "save", role: "button", frame: CGRect(x: 0, y: 0, width: 1, height: 1), confirmation: true),
+            Found(id: "cancel", role: "button", frame: CGRect(x: 1, y: 0, width: 1, height: 1)),
+        ]
+        let elements = Evidence.elements(found, png: try EvidenceTests.png([0xFFFFFF, 0xFFFFFF]), scale: 1,
+                                         window: CGSize(width: 2, height: 1))
+        XCTAssertEqual(elements.map(\.prominent), [true, false])
+    }
+
     /// When two colors cover as much of an area, the background is the
     /// lower `#RRGGBB` of the two, the same whichever is drawn first.
     func testATieOfColorsAnswersTheLowerOne() throws {

@@ -282,7 +282,8 @@ final class Canvas {
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
                         role: role, label: label, text: text, frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
-                        selected: traits.contains(.selected)
+                        selected: traits.contains(.selected),
+                        confirmation: Evidence.confirms(bar: bar, role: role, weights: (element as? UIView).map(Canvas.labelWeights) ?? [])
                     ))
                 }
             }
@@ -292,6 +293,14 @@ final class Canvas {
         Evidence.nameParts(&found, stock: stock)
         found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
         return found
+    }
+
+    /// The weight (`UIFont.Weight`) of each label drawn in `view`.
+    private static func labelWeights(_ view: UIView) -> [Double] {
+        let own = (view as? UILabel).flatMap { label in
+            (label.font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
+        }
+        return (own.map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
     }
 
     /// The UIKit controls SwiftUI draws inside a control's own element: a
