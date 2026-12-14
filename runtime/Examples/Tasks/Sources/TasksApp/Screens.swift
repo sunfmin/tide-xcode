@@ -8,8 +8,22 @@ struct TasksRoot: View {
     let send: (TasksAction) -> Void
 
     var body: some View {
-        screens.sheet(item: Binding(get: { state.sheet }, set: { if $0 == nil { send(.dismiss) } })) { _ in
-            ComposeSheet(send: send)
+        // A new task, its due day (mid-January 2027 in every time zone) in
+        // the locale's words, as the app passes nothing into the sheet.
+        screens.sheet(isPresented: Binding(get: { state.sheet == .compose }, set: { if !$0 { send(.dismiss) } })) {
+            NavigationStack {
+                Form {
+                    LabeledContent("Due") {
+                        Text(Date(timeIntervalSince1970: 1_800_000_000), format: .dateTime.month(.wide)).semantic(TasksID.due)
+                    }
+                }
+                .formStyle(.grouped)
+                .navigationTitle("New Task")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.dismiss) } } }
+            }
+            #if os(macOS)
+            .frame(width: 400, height: 240)
+            #endif
         }
     }
 
@@ -194,31 +208,5 @@ struct TaskComposer: View {
                 .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                 .semantic(TasksID.add)
         }
-    }
-}
-
-/// A new task, in a sheet: the day it is due, written in the locale's
-/// words, as the app passes nothing into the sheet of its own.
-struct ComposeSheet: View {
-    /// Mid-January 2027, in every time zone.
-    static let due = Date(timeIntervalSince1970: 1_800_000_000)
-    let send: (TasksAction) -> Void
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                LabeledContent("Due") {
-                    Text(ComposeSheet.due, format: .dateTime.month(.wide)).semantic(TasksID.due)
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle("New Task")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.dismiss) } }
-            }
-        }
-        #if os(macOS)
-        .frame(width: 400, height: 240)
-        #endif
     }
 }

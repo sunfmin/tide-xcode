@@ -32,11 +32,9 @@ public enum Route: Codable, Equatable, Hashable, Sendable {
 }
 
 /// What a sheet presents over the screens.
-public enum Sheet: String, Codable, Equatable, Identifiable, Sendable {
+public enum Sheet: String, Codable, Equatable, Sendable {
     /// A new task: the day it is due, in the locale's words.
     case compose
-
-    public var id: String { rawValue }
 }
 
 /// What loading the tasks answers.
