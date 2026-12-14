@@ -465,3 +465,42 @@ test "target_size: a field in a list row is measured by the row's height, its hi
   })
   assert_eq(finds("target_size", [row, button]), ["target_size:S/s#more"])
 }
+
+///|
+test "spacing: a centred stack's gaps are the system's on the Mac, not judged" {
+  // ContentUnavailableView on macOS: its title (with its symbol), 6 pt to
+  // its description, 18 pt to its action, all centred on one axis.
+  let title = line("title", "Couldn’t Load Hikes", [786.5, 394, 147, 80])
+  let failure = line("failure", "The server didn’t answer.", [
+    690.5, 480, 339, 39,
+  ])
+  let retry = el("retry", "button", [820, 537, 81, 24], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, failure, retry], platform="macOS"), [])
+  // A gap the app sets off the scale between leading-aligned siblings
+  // still trips it on the Mac.
+  let label = line("label", "Notes", [300, 124, 120, 16])
+  let note = el("note", "button", [300, 158, 120, 24], fields={
+    "label": "Add Note",
+  })
+  assert_eq(finds("spacing", [label, note], platform="macOS"), [
+    "spacing:S/s#note",
+  ])
+}
+
+///|
+test "spacing: a value placed after its label on its row has no leading edge to align" {
+  // Two LabeledContent rows the Mac lays out: each value 8 pt after its
+  // label, the values' edges 4 pt apart only by the labels' widths.
+  let distance = line("distance", "Strecke", [300, 124, 47, 16])
+  let km = line("km", "21,4 km", [355, 124, 47, 16])
+  let climb = line("climb", "Aufstieg", [300, 164, 51, 16])
+  let metres = line("metres", "2.200 m", [359, 164, 50, 16])
+  assert_eq(finds("spacing", [distance, km, climb, metres], platform="macOS"), [])
+  // Two rows that start 4 pt apart are still judged.
+  let nudged = line("climb", "Aufstieg", [304, 164, 51, 16])
+  assert_eq(finds("spacing", [distance, nudged], platform="macOS"), [
+    "spacing:S/s#climb",
+  ])
+}
