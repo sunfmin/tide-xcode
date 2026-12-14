@@ -1,0 +1,61 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/bench"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn evidence_seconds(@json.Json, Double) -> Map[String, Double]
+
+pub fn regressions(Row, Row) -> Array[Task]
+
+pub fn strings(@json.Json, String, inner? : String) -> Array[String]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Count {
+  errors : Int32
+  warnings : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Record {
+  rows : Array[Row]
+}
+pub fn Record::regressions(Self) -> Array[Task]
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Row {
+  project : String
+  version : String
+  commit : String
+  seconds : Map[String, Double]
+  captures : Int32
+  uncovered : Array[String]
+  failed : Array[String]
+  crashes : Array[String]
+  findings : Map[String, Count]
+  false_positives : Array[String]
+  review : String
+  blocking : Array[String]
+  pixels : Map[String, Double]
+}
+pub fn Row::changed(Self) -> Array[String]
+pub fn Row::read(project~ : String, version~ : String, commit~ : String, seconds~ : Map[String, Double], evidence~ : @json.Json, request~ : @json.Json, check~ : @json.Json, truths~ : Array[String], pixels~ : Map[String, Double]) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Task {
+  kind : String
+  summary : String
+  files : Array[String]
+  steps : String
+  accept : String
+}
+
+// Type aliases
+
+// Traits

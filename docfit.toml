@@ -1,7 +1,10 @@
 # This repo's documents, each under its kind (`docfit check --help`).
+# The benchmark's apps are its data, frozen (bench/README.md).
+ignore = ["bench/*/app/**"]
 [documents]
 "README.md" = "readme"
 "skills/tide-xcode/*.md" = "skill"
 "GLOSSARY.md" = "glossary"
 "docs/adr/*.md" = "adr"
 "templates/app/design/plan.md" = "product"
+"bench/README.md" = "readme"
