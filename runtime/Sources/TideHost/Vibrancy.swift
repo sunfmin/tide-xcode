@@ -88,7 +88,8 @@ struct Vibrancy {
         let scale = Double(bitmap.pixelsWide) / bounds.width
         let shown = rect.intersection(clip).intersection(bounds)
         guard !shown.isEmpty, bitmap.bitsPerSample == 8, bitmap.samplesPerPixel == 4, !bitmap.isPlanar,
-              let data = bitmap.bitmapData, let mask = mask(scale: scale) else { return }
+              let data = bitmap.bitmapData, let mask = mask(scale: scale), let alpha = mask.data?.assumingMemoryBound(to: UInt8.self) else { return }
+        let rounded = corners.map { NSBezierPath(roundedRect: $0.rect, xRadius: $0.radius, yRadius: $0.radius) }
         let premultiplied = !bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
         let (r, a) = bitmap.bitmapFormat.contains(.alphaFirst) ? (1, 0) : (0, 3)
         let m = matrix.map(Double.init)
@@ -104,9 +105,9 @@ struct Vibrancy {
             for column in columns where column >= 0 && column < bitmap.pixelsWide {
                 let x = bounds.minX + (Double(column) + 0.5) / scale
                 let maskColumn = Int(((x - rect.minX) * scale).rounded(.down))
-                guard maskColumn >= 0, maskColumn < mask.width, within(x, y) else { continue }
+                guard maskColumn >= 0, maskColumn < mask.width, rounded?.contains(NSPoint(x: x, y: y)) != false else { continue }
                 // A vibrancy matrix's alpha reads the mask's alpha alone.
-                let opacity = min(max(m[18] * Double(mask.alpha[maskRow * mask.width + maskColumn]) / 255 + m[19], 0), 1)
+                let opacity = min(max(m[18] * Double(alpha[maskRow * mask.bytesPerRow + maskColumn]) / 255 + m[19], 0), 1)
                 guard opacity > 0 else { continue }
                 let pixel = line + column * 4
                 let under = Double(pixel[a]) / 255
@@ -123,33 +124,21 @@ struct Vibrancy {
         }
     }
 
-    /// Whether the frame's point `x, y` is inside `corners`.
-    private func within(_ x: Double, _ y: Double) -> Bool {
-        guard let (shape, radius) = corners else { return true }
-        let dx = max(shape.minX + radius - x, x - (shape.maxX - radius), 0)
-        let dy = max(shape.minY + radius - y, y - (shape.maxY - radius), 0)
-        return dx * dx + dy * dy <= radius * radius
-    }
-
-    /// The layer's own pixels' alpha, rows from its top.
-    private func mask(scale: Double) -> (width: Int, height: Int, alpha: [UInt8])? {
+    /// The layer's own pixels' alpha, in a context of its own, rows from
+    /// its top.
+    private func mask(scale: Double) -> CGContext? {
         let width = Int((rect.width * scale).rounded(.up)), height = Int((rect.height * scale).rounded(.up))
-        guard width > 0, height > 0 else { return nil }
-        var alpha = [UInt8](repeating: 0, count: width * height)
-        let drawn: Bool = alpha.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
-            // A flipped layer draws its content from its top.
-            if layer.contentsAreFlipped() {
-                context.translateBy(x: 0, y: Double(height))
-                context.scaleBy(x: 1, y: -1)
-            }
-            context.scaleBy(x: scale, y: scale)
-            context.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
-            layer.render(in: context)
-            return true
+        guard width > 0, height > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return nil }
+        // A flipped layer draws its content from its top.
+        if layer.contentsAreFlipped() {
+            context.translateBy(x: 0, y: Double(height))
+            context.scaleBy(x: 1, y: -1)
         }
-        return drawn ? (width, height, alpha) : nil
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
+        layer.render(in: context)
+        return context
     }
 }
 #endif
