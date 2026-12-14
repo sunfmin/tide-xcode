@@ -12,6 +12,13 @@ pub let reviewer_variable : String = "TIDE_XCODE_REVIEWER"
 pub let reviewer_limit : Int32 = 900
 
 ///|
+/// How many reviewers `review run` keeps running at once: the verdict and the
+/// comparisons share them. A base review of 64 changed captures, 128
+/// comparisons of about 11 s each after a verdict of about 150 s, was on course
+/// for 24 min one at a time; at 16 the comparisons end inside the verdict.
+pub let reviewer_pool : Int32 = 16
+
+///|
 /// A command, as data: what the binary parsed.
 #derive(Eq, Debug)
 pub(all) enum Request {

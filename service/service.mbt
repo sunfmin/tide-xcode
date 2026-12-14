@@ -282,9 +282,11 @@ async fn ask(reviewer : String, text : String) -> String {
 
 ///|
 /// Starts the reviewer on the request at `path`, given nothing but the
-/// request on stdin, then once more, fresh, on each comparison of a changed
-/// capture with its approved one, in each order; answers the record of its
-/// verdict and preferences.
+/// request on stdin, and once more, fresh, on each comparison of a changed
+/// capture with its approved one, in each order: all of them at once, at
+/// most `@core.reviewer_pool` running, each comparison answered said on
+/// stderr with how many are left. Answers the record of its verdict and
+/// preferences; the first refusal stops the rest.
 async fn run_reviewer(path : String) -> @review.Record {
   let request_text = text(path)
   let (request, digest, revision) = try {
@@ -298,30 +300,57 @@ async fn run_reviewer(path : String) -> @review.Record {
     reviewer != "" else {
     raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
   }
-  let out = ask(reviewer, request_text)
-  let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-    e =>
+  let asked = @review.comparisons(request)
+  let start = @async.now()
+  let say = (line : String) => {
+    @stdio.stderr.text.write(line + "\n") catch {
+      _ => ()
+    }
+  }
+  say(
+    "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
+  )
+  let judge = async fn() -> @review.Verdict {
+    let out = ask(reviewer, request_text)
+    let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+      e =>
+        raise unavailable(
+          "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
+        )
+    }
+    if verdict.request() != digest {
       raise unavailable(
-        "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
+        "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
       )
+    }
+    verdict
   }
-  if verdict.request() != digest {
-    raise unavailable(
-      "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
+  let mut compared = 0
+  let compare = async fn(c : @review.Comparison) -> @review.Preference {
+    let out = ask(reviewer, c.text())
+    let preference = @review.Preference::read(
+      @input.parse(out, "the preference"),
+      c,
+    ) catch {
+      e =>
+        raise unavailable(
+          "the reviewer `\{reviewer}` answered no preference on comparison \{c.digest()}: \{e.message()}",
+        )
+    }
+    compared += 1
+    say(@review.progress(compared, asked.length(), @async.now() - start))
+    preference
+  }
+  let verdict : Ref[@review.Verdict?] = { val: None, }
+  let mut preferences = []
+  @async.with_task_group(group => {
+    group.spawn_bg(() => verdict.val = Some(judge()))
+    preferences = @async.all(
+      asked.map(c => () => compare(c)),
+      max_concurrency=@core.reviewer_pool - 1,
     )
-  }
-  let preferences = []
-  for asked in @review.comparisons(request) {
-    let out = ask(reviewer, asked.text())
-    preferences.push(
-      @review.Preference::read(@input.parse(out, "the preference"), asked) catch {
-        e =>
-          raise unavailable(
-            "the reviewer `\{reviewer}` answered no preference on comparison \{asked.digest()}: \{e.message()}",
-          )
-      },
-    )
-  }
+  })
+  let verdict = verdict.val.unwrap()
   @review.Record::new(digest, revision, reviewer, verdict, preferences~)
 }
 

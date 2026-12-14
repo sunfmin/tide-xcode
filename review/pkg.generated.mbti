@@ -37,6 +37,8 @@ pub let instructions : String
 
 pub let preference_kind : String
 
+pub fn progress(Int32, Int32, Int64) -> String
+
 pub let record_kind : String
 
 pub fn recurring(Array[Critique]) -> Array[Recurring]
