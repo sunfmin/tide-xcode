@@ -224,9 +224,6 @@ final class Canvas {
     /// (a plain toolbar button's) #F9F9F9 light, #3A3A3A dark.
     @available(macOS 26, *)
     private func drawGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        func glasses(_ view: NSView) -> [NSGlassEffectView] {
-            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
-        }
         let scale = Double(bitmap.pixelsWide) / bounds.width
         /// Whether nothing is drawn yet at `point`, in frame points.
         func bare(_ point: NSPoint) -> Bool {
@@ -240,7 +237,7 @@ final class Canvas {
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        for glass in glasses(frame) where !glass.isHiddenOrHasHiddenAncestor {
+        for case let glass as NSGlassEffectView in Canvas.tree(frame) where !glass.isHiddenOrHasHiddenAncestor {
             let shape = glass.convert(glass.bounds, to: frame)
             let shown = shape.intersection(bounds)
             guard !shown.isEmpty else { continue }
@@ -255,10 +252,8 @@ final class Canvas {
             guard let content = glass.contentView else { continue }
             // A scroll view in a glass draws none of its clip view (a
             // sidebar's list, its rows): each clip view is drawn over it.
-            func clips(_ view: NSView) -> [NSClipView] {
-                [view as? NSClipView].compactMap { $0 } + view.subviews.flatMap(clips)
-            }
-            for view in [content] + clips(content) where !view.isHiddenOrHasHiddenAncestor {
+            let clips = Canvas.tree(content).filter { $0 is NSClipView }
+            for view in [content] + clips where !view.isHiddenOrHasHiddenAncestor {
                 drawVibrantly(view, in: frame)
             }
         }
@@ -273,10 +268,7 @@ final class Canvas {
     /// those layers, then each of them alone, through its own matrix.
     @available(macOS 26, *)
     private func drawVibrantly(_ view: NSView, in frame: NSView) {
-        func owned(_ view: NSView) -> [(NSView, CALayer)] {
-            (view.layer.map { [(view, $0)] } ?? []) + view.subviews.flatMap(owned)
-        }
-        let owners = owned(view)
+        let owners = Canvas.tree(view).compactMap { view in view.layer.map { (view, $0) } }
         /// Each sublayer a view owns directly (not another view's backing
         /// layer), with that view.
         let backing = Set(owners.map { ObjectIdentifier($0.1) })
@@ -294,10 +286,12 @@ final class Canvas {
         CATransaction.commit()
         drawn?.draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         let scale = window.backingScaleFactor
+        guard !vibrant.isEmpty, let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+        let mapper = CIContext(options: [.workingColorSpace: srgb])
         for (owner, layer, matrix) in vibrant {
             let size = layer.bounds.size
             let (wide, high) = (Int((size.width * scale).rounded(.up)), Int((size.height * scale).rounded(.up)))
-            guard wide > 0, high > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+            guard wide > 0, high > 0,
                   let context = CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
             // Layer points, top down as a layer draws.
@@ -326,7 +320,7 @@ final class Canvas {
                 "inputAVector": CIVector(x: matrix[15], y: matrix[16], z: matrix[17], w: matrix[18]),
                 "inputBiasVector": CIVector(x: matrix[4], y: matrix[9], z: matrix[14], w: matrix[19]),
             ]).applyingFilter("CIColorClamp")
-            guard let image = CIContext(options: [.workingColorSpace: srgb]).createCGImage(mapped, from: CGRect(x: 0, y: 0, width: wide, height: high), format: .RGBA8, colorSpace: srgb)
+            guard let image = mapper.createCGImage(mapped, from: CGRect(x: 0, y: 0, width: wide, height: high), format: .RGBA8, colorSpace: srgb)
             else { continue }
             // Where the layer lies: in its owner's layer, then the owner's
             // points, then the frame's.
@@ -335,6 +329,11 @@ final class Canvas {
             if ownerLayer.contentsAreFlipped() != owner.isFlipped { rect.origin.y = owner.bounds.height - rect.maxY }
             NSImage(cgImage: image, size: rect.size).draw(in: owner.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
+    }
+
+    /// `view` and every view under it, each before its subviews.
+    static func tree(_ view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap(tree)
     }
 
     /// The colour matrix of `layer`'s `vibrantColorMatrix` filter, its

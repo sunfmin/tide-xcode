@@ -297,30 +297,24 @@ final class HostTests: XCTestCase {
             XCTAssertTrue(near(empty, panel), "dark \(dark): the sidebar at \(column) draws \(empty), not the panel")
             let platterFill = pixel(cancel.minX + 12, cancel.midY - 8)
             XCTAssertTrue(near(platterFill, platter), "dark \(dark): Cancel at \(cancel) draws \(platterFill)")
-            // The rows' text: pixels far from the panel, in the column's top.
-            let inked = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
-                .filter { x, y in abs(pixel(x, y)[0] - panel) > 60 }
-            XCTAssertGreaterThan(inked.count, 50, "dark \(dark): no row drawn in the sidebar at \(column)")
-            // The header: the first line of any ink below the toolbar, its
-            // glyphs' cores the colour furthest from the panel, within 40 of
-            // the window server's (a glyph's partial cover blends otherwise).
-            let faint = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
-                .filter { x, y in abs(pixel(x, y)[0] - panel) > 8 }
-            let first = try XCTUnwrap(faint.map(\.1).max(), "no ink: \(column)")
-            let band = faint.filter { $0.1 > first - 8 }.map { pixel($0.0, $0.1)[0] }
+            // Ink in the column's top, each point with its red: the rows'
+            // text far from the panel, the header the first line of any.
+            let ink = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
+                .map { x, y in (y, pixel(x, y)[0]) }.filter { abs($0.1 - panel) > 8 }
+            XCTAssertGreaterThan(ink.filter { abs($0.1 - panel) > 60 }.count, 50, "dark \(dark): no row drawn in the sidebar at \(column)")
+            // The header's glyphs' cores, the colour furthest from the panel,
+            // within 40 of the window server's (a glyph's partial cover
+            // blends otherwise).
+            let first = try XCTUnwrap(ink.map(\.0).max(), "no ink: \(column)")
+            let band = ink.filter { $0.0 > first - 8 }.map(\.1)
             let core = dark ? band.max() : band.min()
             XCTAssertEqual(Double(core ?? 0), Double(header), accuracy: 40, "dark \(dark): the header's glyphs draw \(String(describing: core))")
         }
     }
 
-    /// `tide-host` names the SDK it is built with as the one it links, as an
-    /// app Xcode builds does: AppKit draws an executable linked with an SDK
-    /// before macOS 26 in the design before Liquid Glass, its toolbar items
-    /// plain bezels and no glass to tint, so no prominent toolbar button
-    /// would ever draw filled (`swift build` records the
-    /// deployment target, 14.0, as the SDK). This test's own process is
-    /// Xcode's `xctest`, which draws the current design whatever the host
-    /// links.
+    /// `tide-host` links the SDK it is built with (runtime/Package.swift
+    /// says why). This test's own process is Xcode's `xctest`, which draws
+    /// the current design whatever the host links.
     func testTideHostLinksTheSDKItIsBuiltWith() throws {
         func run(_ arguments: [String]) throws -> String {
             let process = Process()
