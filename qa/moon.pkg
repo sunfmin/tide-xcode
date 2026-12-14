@@ -1,6 +1,6 @@
 // The QA trial's tasks line (docs/qa/trial.md): scripts/qa-trial-next.sh,
 // run as factorium's [idle] tasks line runs it, against a stand-in
-// tide-xcode and a record of trials of its own.
+// tide-xcode, a stand-in factorium and a record of trials of its own.
 import {
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",

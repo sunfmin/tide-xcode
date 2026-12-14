@@ -1,13 +1,21 @@
 ///|
-/// What scripts/qa-trial-next.sh prints when the installed tide-xcode
-/// answers `version` to `--version` and the record holds a trial of each of
-/// `trialed`: its exit code and its stdout, parsed.
-async fn next(version : String, trialed : Array[String]) -> (Int32, Json) {
+/// A run of scripts/qa-trial-next.sh against a stand-in tide-xcode that
+/// answers `version` to `--version`, a record holding a trial of each of
+/// `trialed`, and a stand-in factorium whose tracker holds issues titled
+/// `titles`; with `refuse`, its first `issue add` is refused with that
+/// message as `maybe_duplicate`. Answers its exit code, its stdout parsed,
+/// and the arguments of each `issue add`, one line each, a blank line
+/// after each call.
+async fn next(
+  version : String,
+  trialed : Array[String],
+  titles~ : Array[String] = [],
+  refuse? : String,
+) -> (Int32, Json, String) {
   let dir = @fs.tmpdir(prefix="tide-xcode-qa")
   defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let tool = "\{dir}/tide-xcode"
   @fs.write_text(tool, "#!/bin/sh\necho 'tide-xcode \{version}'\n")
-  let _ = @process.run("chmod", ["+x", tool])
   let record = "\{dir}/trials.jsonl"
   @fs.write_text(
     record,
@@ -15,10 +23,50 @@ async fn next(version : String, trialed : Array[String]) -> (Int32, Json) {
     .map(v => "{\"version\": \"\{v}\", \"app\": \"a\", \"total_s\": 1}\n")
     .join(""),
   )
+  @fs.write_text(
+    "\{dir}/issues.json",
+    Json::array(titles.map(t => { "number": 1, "title": Json::string(t) })).stringify(),
+  )
+  match refuse {
+    Some(message) =>
+      @fs.write_text(
+        "\{dir}/refusal.json",
+        (
+          {
+            "error": {
+              "code": "maybe_duplicate",
+              "message": Json::string(message),
+            },
+          } : Json).stringify(),
+      )
+    None => ()
+  }
+  @fs.write_text("\{dir}/added", "")
+  let factorium = "\{dir}/factorium"
+  @fs.write_text(
+    factorium,
+    (
+      #|#!/bin/sh
+      #|dir=$(dirname "$0")
+      #|case "$1 $2" in
+      #|"issue list") cat "$dir/issues.json" ;;
+      #|"issue add")
+      #|    printf '%s\n' "$@" "" >>"$dir/added"
+      #|    if [ -f "$dir/refusal.json" ]; then
+      #|        mv "$dir/refusal.json" "$dir/refused"
+      #|        cat "$dir/refused"
+      #|        exit 1
+      #|    fi
+      #|    echo '{"number": 106}' ;;
+      #|*) exit 2 ;;
+      #|esac
+    ),
+  )
+  let _ = @process.run("chmod", ["+x", tool, factorium])
   let ran = @process.run(
     "sh",
     ["scripts/qa-trial-next.sh", record],
-    extra_env={ "TIDE_XCODE": tool },
+    extra_env={ "TIDE_XCODE": tool, "FACTORIUM": factorium },
     stdin=Empty,
     stdout=Collect,
     stderr=Collect,
@@ -28,60 +76,86 @@ async fn next(version : String, trialed : Array[String]) -> (Int32, Json) {
   let json = @json.parse(out) catch {
     _ => fail("not JSON, exit \{ran.exit_code}: \{out} \{ran.stderr_text()}")
   }
-  (ran.exit_code, json)
+  let added = @fs.read_text("\{dir}/added")
+  (ran.exit_code, json, added)
 }
 
 ///|
-/// The summaries of the tasks `json` lists.
-fn summaries(json : Json) -> Array[String] {
-  guard json is Object(o) && o.get("tasks") is Some(Array(tasks)) else {
-    return ["no tasks array"]
-  }
-  tasks.map(t => {
-    guard t is Object(t) && t.get("summary") is Some(String(s)) else { "" }
-    s
-  })
+let none : Json = { "by": "tide-xcode qa-trial", "tasks": [] }
+
+///|
+async test "a released version newer than the last trial's is filed as its own issue, QA trial of it" {
+  let (code, json, added) = next("0.1.17", ["0.1.5", "0.1.16", "0.1.9"])
+  assert_eq((code, json), (0, none))
+  let args = added.split("\n").map(s => s.to_owned()).to_array()
+  assert_eq(args[0:3].to_owned(), ["issue", "add", "tide-xcode"])
+  assert_eq(args[3], "QA trial of v0.1.17")
+  assert_eq(args[4], "--body-file")
+  assert_eq(args[6:8].to_owned(), ["--goal", "11"])
+  assert_eq(added.split("\n\n").to_array().length(), 2) // one call
 }
 
 ///|
-async test "a released version newer than the last trial's is one task, QA trial of it" {
-  let (code, json) = next("0.1.17", ["0.1.5", "0.1.16", "0.1.9"])
-  assert_eq(code, 0)
-  assert_eq(summaries(json).length(), 1)
-  assert_true(summaries(json)[0].has_prefix("QA trial of v0.1.17"))
-  guard json is Object(o) && o.get("tasks") is Some(Array([Object(task)])) else {
-    fail("no task")
-  }
-  assert_eq(task.get("kind"), Some(Json::string("qa-trial")))
-  for key in ["files", "steps", "accept"] {
-    assert_true(task.get(key) is Some(Array(_)), msg=key)
-  }
+async test "a version with an issue on the tracker, open or closed, files nothing" {
+  let (code, json, added) = next("0.1.18", ["0.1.13"], titles=[
+    "Mutants of a..b", "QA trial of v0.1.18",
+  ])
+  assert_eq((code, json, added), (0, none, ""))
 }
 
 ///|
-async test "a version trialed already, or older, is no task" {
+async test "an issue of another version does not stop the filing" {
+  let (_, _, added) = next("0.1.18", ["0.1.13"], titles=["QA trial of v0.1.17"])
+  assert_true(added.contains("QA trial of v0.1.18"))
+}
+
+///|
+async test "maybe_duplicate is answered naming each listed issue distinct" {
+  // factorium's maybe_duplicate message, as its duplicates.rs words it.
+  let message = [
+    "tide-xcode has open issues other workers filed in the last `duplicate_window`; one may be what you file. Answer each:",
+    "- tide-xcode#98 \"A review request\", filed 2026-12-14 from tide-xcode#97:",
+    "    Based on tide-xcode", "- tide-xcode#101 \"Warnings\", filed 2026-12-14 from tide-xcode#96:",
+    "    Based on tide-xcode", "Either comment on it instead (`issue comment`); or file anyway naming each listed issue distinct, with why: `--distinct-from \"N: why\"`, once for each.",
+  ].join("\n")
+  let (code, json, added) = next("0.1.18", ["0.1.13"], refuse=message)
+  assert_eq((code, json), (0, none))
+  let calls = added.split("\n\n").to_array()
+  assert_eq(calls.length(), 3) // two calls
+  assert_false(calls[0].contains("--distinct-from"))
+  assert_true(
+    calls[1].contains("--distinct-from\n98: not a QA trial of v0.1.18"),
+    msg=calls[1].to_owned(),
+  )
+  assert_true(
+    calls[1].contains("--distinct-from\n101: not a QA trial of v0.1.18"),
+  )
+}
+
+///|
+async test "a version trialed already, or older, files nothing" {
   for case in [("0.1.16", ["0.1.16"]), ("0.1.10", ["0.1.9", "0.1.16"])] {
-    let (code, json) = next(case.0, case.1)
-    assert_eq((code, summaries(json)), (0, []))
+    let (code, json, added) = next(case.0, case.1)
+    assert_eq((code, json, added), (0, none, ""))
   }
 }
 
 ///|
 async test "versions compare by number, not as text" {
-  let (_, json) = next("0.1.10", ["0.1.9"])
-  assert_eq(summaries(json).length(), 1)
+  let (_, _, added) = next("0.1.10", ["0.1.9"])
+  assert_true(added.contains("QA trial of v0.1.10"))
 }
 
 ///|
 async test "an empty record trials the installed version" {
-  let (_, json) = next("0.2.0", [])
-  assert_eq(summaries(json).length(), 1)
+  let (_, _, added) = next("0.2.0", [])
+  assert_true(added.contains("QA trial of v0.2.0"))
 }
 
 ///|
-async test "a build that is no release is no task" {
-  let (code, json) = next("0.1.17+3.gabc1234", ["0.1.16"])
-  assert_eq((code, summaries(json)), (0, []))
+async test "a build that is no release files nothing" {
+  let (code, json, added) = next("0.1.17+3.gabc1234", ["0.1.16"])
+  assert_eq((code, json, added), (0, none, ""))
 }
 
 ///|

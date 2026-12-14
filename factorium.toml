@@ -34,9 +34,10 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # (a step slower) adds its own time, all three about 300 s more. The limit
 # is the hold bound. Every 4 hours: the benchmark measures a version
 # once, so a run with no new version costs its build and the tasks line.
-# scripts/qa-trial-next.sh, last, prints "QA trial of v<X>" once a release
-# newer than every trial of docs/qa/trials.jsonl is installed; its worker
-# follows docs/qa/trial.md.
+# scripts/qa-trial-next.sh, last, files "QA trial of v<X>" as an issue of
+# its own, ready at once (not an idle task, held to the tasks window), once
+# a release newer than every trial of docs/qa/trials.jsonl is installed;
+# it answers no task. Its worker follows docs/qa/trial.md.
 [idle]
 steps = [". scripts/moon-path && moon build --target native --release && moon run --target native --release cmd/benchmark -- run"]
 tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
