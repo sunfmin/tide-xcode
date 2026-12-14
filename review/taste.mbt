@@ -16,12 +16,19 @@ let ios_target : Double = 44.0
 let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
 
 ///|
-/// The widest a Mac text field reads well, in points, and as a share of
-/// the window's width.
+/// The widest a text field reads well in a wide window, in points, and as a
+/// share of the window's width: also the farthest a control row's label and
+/// its control (an iOS Toggle's switch) sit apart.
 let field_most : Double = 600.0
 
 ///|
 let field_share : Double = 0.8
+
+///|
+/// The narrowest iPad window drawn at regular width, in points: half of a
+/// 13-inch iPad in landscape (678) is regular, half of an 11-inch one (590)
+/// compact. Narrower, an iPad draws the phone's stack, judged as a phone's.
+let regular_least : Double = 640.0
 
 ///|
 /// The most characters a line of text holds and still reads well.
@@ -330,6 +337,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         )
       }
     }
+  }
+  // A wide window's fields and control rows at a readable width: the Mac's,
+  // and an iPad's at regular width, where a phone's Form stretched across
+  // the pane makes one field a bar and parts a label from its switch.
+  let wide = mac ||
+    (c.variant.platform is IPadOS && win is Some(wb) && wb.w >= regular_least)
+  if wide {
     let limit = match win {
       Some(wb) => @cmp.minimum(field_most, wb.w * field_share)
       None => field_most
@@ -342,8 +356,28 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         Readable,
         c.at(e.id),
         "`\{e.id}` is \{pt(w)} pt wide",
-        "size the field to what it holds (`.frame(maxWidth:)`), leaving the window's width to the content",
+        "size the field to what it holds (`.frame(maxWidth:)`), or keep the form at a readable width, leaving the window's width to the content",
       )
+    }
+    // A control row: a control holding its stock part (a Toggle's switch),
+    // its label on the row's leading edge.
+    for e in shown {
+      guard interactive_role(e.role) && !e.part && e.box() is Some(row) else {
+        continue
+      }
+      for p in shown {
+        guard p.part && p.box() is Some(pb) && pb.within(row) else { continue }
+        let apart = pb.x - row.x
+        if apart > limit {
+          add(
+            Readable,
+            c.at(e.id),
+            "`\{e.id}`'s label and its control are \{pt(apart)} pt apart",
+            "keep the form at a readable width (a column of about \{pt(field_most)} pt), so each label sits by its control",
+          )
+          break
+        }
+      }
     }
   }
   for e in shown {

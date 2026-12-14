@@ -59,6 +59,7 @@ fn capture(
   platform~ : String = "iOS",
   host~ : String = "iOS",
   digest~ : String = "d1",
+  size~ : String = "390x844",
 ) -> Json {
   {
     "host": Json::string(host),
@@ -66,7 +67,7 @@ fn capture(
     "state": Json::string(state),
     "variant": {
       "platform": Json::string(platform),
-      "size": "390x844",
+      "size": Json::string(size),
       "appearance": Json::string(appearance),
       "locale": Json::string(locale),
       "text_size": Json::string(text_size),
