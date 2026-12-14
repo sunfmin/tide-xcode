@@ -13,11 +13,26 @@ import PackageDescription
 let tests: [Target] = FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests") ? [
     .testTarget(name: "TideSceneTests", dependencies: ["TideScene"]),
     .testTarget(name: "TideHostTests", dependencies: ["TideHost"]),
+    // truefit's simulation of the iOS host's app lifecycle (runtime/sim.sh).
+    .executableTarget(name: "tide-host-sim", dependencies: ["TideHost"], path: "Tests/TideHostSim"),
 ] : []
+
+/// The oldest macOS the runtime runs on.
+let macOS = "14.0"
+
+/// The macOS host is linked recording the SDK `SDKROOT` names, as an app
+/// Xcode builds is (docs/adr/0024-mac-host-linked-with-its-sdk.md).
+let builtWith: [LinkerSetting] = Context.environment["SDKROOT"]
+    .flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0).appendingPathComponent("SDKSettings.json")) }
+    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    .flatMap { $0["Version"] as? String }
+    .map { sdk in
+        [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", macOS, "-Xlinker", sdk], .when(platforms: [.macOS]))]
+    } ?? []
 
 let package = Package(
     name: "TideRuntime",
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    platforms: [.macOS(macOS), .iOS(.v17)],
     products: [
         .library(name: "TideScene", targets: ["TideScene"]),
         .executable(name: "tide-host", targets: ["tide-host"]),
@@ -26,7 +41,7 @@ let package = Package(
         .target(name: "TideScene"),
         .target(name: "TideConformance", dependencies: ["TideScene"]),
         .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"]),
-        .executableTarget(name: "tide-host", dependencies: ["TideHost"]),
+        .executableTarget(name: "tide-host", dependencies: ["TideHost"], linkerSettings: builtWith),
         // The iOS host's app: built for iOS by `IOSHost`, never run on macOS.
         .executableTarget(name: "tide-ios-host", dependencies: ["TideHost"]),
     ] + tests,

@@ -14,6 +14,13 @@ sources = ["docs/adr/*.md"]
 # fails `truefit check`.
 tests = "runtime/test-names.sh"
 
+# The simulation of the iOS host's app lifecycle: two runs on the real
+# `Claims`, a signal and SIGKILL among their steps, each step an action of
+# models/IOSAppLifecycle.tla (runtime/sim.sh).
+[sim]
+run = ["runtime/sim.sh"]
+code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHost.swift", "runtime/Tests/TideHostSim/main.swift"]
+
 # Each stand-in of a program the tool drives, declared as a [[standin]] with
 # the cases the real program answers (`truefit --help`, "truefit contract").
 # A stand-in goes in tests/standins/, where truefit looks unasked; one kept
@@ -21,6 +28,12 @@ tests = "runtime/test-names.sh"
 #
 # [contract]
 # standins = ["<directory>"]
+
+[[promise]]
+name = "mac-host-draws-as-its-tests"
+says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
 name = "ios-host-draws-mobile-alone"
@@ -628,8 +641,10 @@ check = [
 name = "ios-app-ends-with-its-run"
 says = "tide-host ends it on every way out: a reply, an error, a timeout, and SIGTERM, SIGINT or SIGHUP, which the heavy queue sends a run past its hold."
 source = "docs/adr/0022-ios-host-lifecycle.md:7"
-why = "a signal reaches one process at a known point of its run; the host test sends it mid-capture to the real binary, and nothing else runs at once"
 check = [
+    "sim",
+    "model ios-app-lifecycle",
+    "test ClaimsTests/testALaunchRecordedAfterItsIdentifierWasGivenUpLeavesItToItsNewOwner",
     "test ClaimsTests/testEndingAllEndsOnlyThisProcesssAppsAndGivesUpTheirIdentifiers",
     "test IOSHostTests/testARunEndedByTERMMidCaptureLeavesNoAppBehind",
     "test IOSHostTests/testClosingEndsTheAppAndLeavesNothingBehind",
@@ -660,10 +675,19 @@ check = [
 name = "unseen-session-refused-at-once"
 says = "tide-host refuses at once there, naming the lock and the fix, and `doctor` names it."
 source = "docs/adr/0022-ios-host-lifecycle.md:13"
-why = "a check made before the launch, of what ioreg says then; nothing runs at once or out of order"
+why = "a check made before the launch, of what ioreg says then, on the main thread before any claim or launch: no step of another run or of a signal reads or writes what it reads, so no order can break it"
+why_forever = true
 check = [
     "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
     "test doctor names a locked session or none of this user on the console, with the fix",
+]
+
+[[promise]]
+name = "ios-launch-ignores-earlier-windows"
+says = "tide-host launches the app with `-ApplePersistenceIgnoreState YES`, which asks nothing; a silent launch held at an alert names it, with the way out."
+source = "docs/adr/0022-ios-host-lifecycle.md:19"
+check = [
+    "test IOSHostSetupTests/testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed",
 ]
 
 [[promise]]
@@ -685,13 +709,63 @@ why = "captures draws one scenario at a time on the main actor: the crash ends t
 why_forever = true
 
 [[promise]]
+name = "failing-host-costs-only-its-platforms"
+says = "`evidence` runs every host its platforms need, whatever an earlier one did."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
+check = [
+    "test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause",
+    "test a platform whose host failed is not covered: the evidence keeps the other platforms' captures, names the failed one with its cause, and the check is blocked",
+]
+
+[[promise]]
+name = "evidence-refused-only-when-no-host-drew"
+says = "`evidence` is refused only when no host captures anything: there is then no evidence to write."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
+# A run of the iOS host and the app it launches, every order of its steps,
+# a signal and SIGKILL among them (docs/adr/0022-ios-host-lifecycle.md).
+[[model]]
+name = "ios-app-lifecycle"
+spec = "models/IOSAppLifecycle.tla"
+config = "models/IOSAppLifecycle.cfg"
+limit = 120
+commit = "7d759f2a8c532607b91343acb2b0bf5c99e93e55"
+covers = [
+    { action = "Take", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::take" },
+    { action = "OpenStart", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
+    { action = "AppUp", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
+    { action = "Opened", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
+    { action = "OpenRefused", file = "runtime/Sources/TideHost/IOSHost.swift", function = "IOSHost::launch" },
+    { action = "LaunchFails", file = "runtime/Sources/TideHost/IOSHost.swift", function = "IOSHost::launch" },
+    { action = "Record", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::launched" },
+    { action = "Close", file = "runtime/Sources/TideHost/IOSHost.swift", function = "IOSHost::close" },
+    { action = "Exit", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endOnExit" },
+    { action = "Signal", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endOnExit" },
+    { action = "EndAll", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endAll" },
+]
+
+# A step line of the simulation (and of a run written in its shape), the
+# model's variables by their names.
+[model.trace]
+phase = "r.state.phase"
+alive = "r.state.alive"
+exiting = "r.state.exiting"
+swept = "r.state.swept"
+id = "r.state.id"
+left = "r.state.left"
+open = "r.state.open"
+app = "r.state.app"
+claim = "r.state.claim"
+
+[[promise]]
 name = "captures-in-kept-simulators"
 says = "`captures`, which `evidence` runs, draws iPhone and iPad variants in the kept simulators, `tide-xcode iPhone` and `tide-xcode iPad`: made once on the newest iOS runtime installed, booted on first use, never shut down."
-source = "docs/adr/0023-simulator-captures.md:7"
+source = "docs/adr/0025-simulator-captures.md:7"
 check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened"]
 
 [[promise]]
 name = "simulator-app-unsigned"
 says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
-source = "docs/adr/0023-simulator-captures.md:13"
+source = "docs/adr/0025-simulator-captures.md:13"
 check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom"]

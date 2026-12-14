@@ -195,6 +195,12 @@ final class Canvas {
         window.rootViewController = nil
     }
 
+    /// What is presented that `png` does not draw: none is named, as UIKit
+    /// presents a sheet, a popover and an alert in the session's own
+    /// window, which `png` draws whole. Not yet measured: the reference
+    /// prototype the iOS host's tests run presents nothing.
+    var undrawn: [String] { [] }
+
     /// The scene's size in points.
     var size: CGSize { window.bounds.size }
 
@@ -242,8 +248,10 @@ final class Canvas {
                 if view is UINavigationBar || view is UIToolbar {
                     found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
                     bar = true
-                } else if view === controller?.view || (view is UIScrollView && !(view is UITextView))
-                            || view is UICollectionViewCell || view is UITableViewCell {
+                } else if Evidence.isContainer(
+                    controllersView: view === controller?.view, scrollView: view is UIScrollView,
+                    textView: view is UITextView, cell: view is UICollectionViewCell || view is UITableViewCell
+                ) {
                     found.append(Found(id: id, role: "container", frame: box(view)))
                 }
             }
@@ -260,7 +268,9 @@ final class Canvas {
                 else if traits.contains(.image) { role = "image" }
                 else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
                 if let role {
-                    let text = role == "text_field" ? ((input as? UITextField)?.text ?? (input as? UITextView)?.text) : (role == "text" ? label : nil)
+                    let text = Evidence.text(
+                        role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
+                    )
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
                         role: role, label: label, text: text, frame: frame,
@@ -284,8 +294,7 @@ final class Canvas {
         return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden else { return nil }
-            let frame = primary.convert(primary.bounds, to: window).intersection(window.bounds)
-            return !frame.isNull && frame.width < window.bounds.width ? frame : nil
+            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
         }
     }
 

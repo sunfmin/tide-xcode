@@ -51,6 +51,61 @@ final class EvidenceTests: XCTestCase {
             XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 2, height: 1), excluding: []), "#2040A0", "\(colors)")
         }
     }
+
+    /// A white PNG `width` by `height`, opaque, with `red` filled red.
+    static func png(width: Int, height: Int, red: CGRect) throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(red)
+        let data = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    /// A red run in the middle row of a white frame: the rect over it shows
+    /// red, each of its points read where it lies, not elsewhere in the frame.
+    func testARectShowsTheColorOfItsOwnPoints() throws {
+        let run = CGRect(x: 1, y: 1, width: 2, height: 1)
+        let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(width: 4, height: 3, red: run), scale: 1))
+        XCTAssertEqual(pixels.dominant(in: run, excluding: []), "#FF0000")
+        XCTAssertEqual(pixels.saturatedShare(in: run), 1)
+        XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 4, height: 3), excluding: []), "#FFFFFF")
+    }
+
+    func testATextFieldCarriesItsInputsTextAndATextItsLabel() {
+        XCTAssertEqual(Evidence.text(role: "text_field", input: "typed", label: "Name"), "typed")
+        XCTAssertNil(Evidence.text(role: "text_field", input: nil, label: "Name"))
+        XCTAssertEqual(Evidence.text(role: "text", input: "typed", label: "Hello"), "Hello")
+        XCTAssertNil(Evidence.text(role: "button", input: "typed", label: "OK"))
+    }
+
+    func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
+        XCTAssertEqual(
+            Evidence.sidebar(CGRect(x: 0, y: -20, width: 320, height: 800), in: window),
+            CGRect(x: 0, y: 0, width: 320, height: 700)
+        )
+        XCTAssertNil(Evidence.sidebar(CGRect(x: 0, y: 0, width: 1000, height: 700), in: window))
+        XCTAssertNil(Evidence.sidebar(CGRect(x: -330, y: 0, width: 320, height: 700), in: window))
+    }
+
+    func testContainersAreTheControllersViewScrollViewsThatAreNoTextViewAndCells() {
+        func container(_ controllersView: Bool = false, scroll: Bool = false, text: Bool = false, cell: Bool = false) -> Bool {
+            Evidence.isContainer(controllersView: controllersView, scrollView: scroll, textView: text, cell: cell)
+        }
+        XCTAssertTrue(container(true))
+        XCTAssertTrue(container(scroll: true))
+        XCTAssertTrue(container(cell: true))
+        XCTAssertFalse(container(scroll: true, text: true))
+        XCTAssertFalse(container())
+    }
 }
 
 /// A split group whose accessibility elements are made here, as the Mac

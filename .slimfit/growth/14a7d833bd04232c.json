@@ -1,0 +1,10 @@
+{
+  "tree": "e6983340687e41c6282998098893f0c575af8032+d1fba762150c532c",
+  "lines": 79,
+  "serves": "tide-xcode#75",
+  "considered": "Failing every presentation and drawing none (fewer lines, but the sheet the trial needed stays undrawn); reusing tintGlass's compositing for the sheet (it fills glass shapes, not a window's content); the existing inScene closures in readings and found (now one, in drawnWindows)",
+  "reviewer": "codex:01a271a2-e01f-74f1-a04a-1c654417391e:default",
+  "author": "claude-code:1d9090c9-bcfc-522a-b546-d7eeccdac701:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, share the presentation classification between `sheets` and `undrawn` to remove the nested window scan, and have `drawnWindows` provide the final capture-frame transform so `readings` and `found` share the coordinate conversion. In runtime/Sources/TideHost/Session.swift, read `canvas.undrawn` once and reuse it for the emptiness check and capture field.",
+  "answer": "Made all three: Canvas.isSheet classifies once for sheets and undrawn; drawnWindows hands readings and found one inScene transform (their two copies removed); Session reads canvas.undrawn once. 40 host tests pass after."
+}

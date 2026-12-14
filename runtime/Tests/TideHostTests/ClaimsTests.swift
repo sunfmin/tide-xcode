@@ -43,6 +43,27 @@ final class ClaimsTests: XCTestCase {
         XCTAssertEqual(ended, [])
     }
 
+    /// One process claims at a time: a claim waits while another holds the
+    /// directory's lock, and takes its identifier once it is let go.
+    func testAClaimWaitsWhileAnotherHoldsTheDirectorysLock() throws {
+        live = [100]
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let lock = open(directory.appendingPathComponent("lock").path, O_CREAT | O_RDWR, 0o600)
+        XCTAssertGreaterThanOrEqual(lock, 0)
+        XCTAssertEqual(flock(lock, LOCK_EX), 0)
+        let claims = claims(100)
+        nonisolated(unsafe) var taken: Claims.Taken?
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            taken = claims.take(["a"])
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 0.5), .timedOut, "claimed while the lock was held")
+        close(lock)
+        XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+        XCTAssertEqual(taken, .taken("a", ended: nil, owner: nil))
+    }
+
     func testAnIdentifierWhoseOwnerIsGoneIsTakenBackEndingItsApp() {
         live = [100]
         let gone = claims(100)
@@ -88,6 +109,20 @@ final class ClaimsTests: XCTestCase {
         XCTAssertEqual(claims(200).take(["a"]), .held(["a": 100]), "only its owner gives it up")
         mine.release("a")
         XCTAssertEqual(claims(200).take(["a"]), .taken("a", ended: nil, owner: nil))
+    }
+
+    /// A signal ends a host between its launch and the launch's record: its
+    /// exit gives the identifier up while its main thread goes on, and the
+    /// record it then makes never takes the identifier from the host that
+    /// took it since.
+    func testALaunchRecordedAfterItsIdentifierWasGivenUpLeavesItToItsNewOwner() {
+        live = [100, 200]
+        XCTAssertEqual(claims(100).take(["a"]), .taken("a", ended: nil, owner: nil))
+        claims(100).endAll()
+        XCTAssertEqual(claims(200).take(["a"]), .taken("a", ended: nil, owner: nil))
+        claims(100).launched("a", app: 7)
+        XCTAssertEqual(claims(300).take(["a"]), .held(["a": 200]))
+        XCTAssertEqual(claims(100).all()["a"], Claims.Claim(owner: 200))
     }
 
     func testEndingAllEndsOnlyThisProcesssAppsAndGivesUpTheirIdentifiers() {

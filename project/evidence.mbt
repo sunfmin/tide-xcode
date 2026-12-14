@@ -47,14 +47,18 @@ pub fn evidence_variants(
 /// `review request` reads it, from the manifests the hosts' `captures`
 /// wrote in `variants`: each capture's screen, its scenario as the state,
 /// its variant's platform, size, appearance, locale and text size, the host
-/// that drew it, its image and digest, and each element the host read; and
-/// each scenario a host's drawing crashed in, uncovered with the crash. A
+/// that drew it, its image and digest, and each element the host read,
+/// its text `localized: false` where `strings` says the variant's locale
+/// lacks it; and each scenario a host's drawing crashed in, uncovered with
+/// the crash; and each platform whose host `failed`, drawing none of it. A
 /// capture of a variant `variants` does not name, or with no elements, is
 /// refused.
 pub fn evidence(
   revision : String,
   manifests : Array[@hostwire.CapturesManifest],
   variants : Array[(Display, @hostwire.Variant)],
+  strings~ : Strings,
+  failed~ : Array[@review.Failed] = [],
 ) -> Json raise @input.InputError {
   let drawn : Array[@review.Drawn] = []
   let uncovered : Array[@review.Uncovered] = []
@@ -96,14 +100,16 @@ pub fn evidence(
           role: e.role,
           label: e.label,
           text: e.text,
+          localized: !(e.text is Some(t) && strings.lacks(v.locale, t)),
           frame: e.frame,
           enabled: e.enabled,
           prominent: e.prominent,
           heading: e.heading,
+          part: e.part,
           background: e.background,
         }),
       })
     }
   }
-  @review.drawn(revision, drawn, uncovered~)
+  @review.drawn(revision, drawn, uncovered~, failed~)
 }

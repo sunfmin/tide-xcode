@@ -1,5 +1,5 @@
 {
   "mark": "promise",
   "sentence": "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed.",
-  "source": "docs/adr/0023-simulator-captures.md:13"
+  "source": "docs/adr/0025-simulator-captures.md:13"
 }

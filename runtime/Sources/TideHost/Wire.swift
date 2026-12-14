@@ -259,6 +259,11 @@ public struct Capture: Codable, Equatable {
     /// from the iOS host's app on a Mac, its limitations listed (ADR 0017).
     /// None in a capture recorded before captures carried it.
     public var runtime: HostRuntime?
+    /// What the scenario's screen presents over its window that the frame
+    /// does not show, each named (`an alert`): the host draws a `.sheet`,
+    /// and no other presentation. A capture naming any fails its scenario
+    /// (`Captures.failing`). None when it shows all.
+    public var undrawn: [String]?
 }
 
 /// One control of a session's frame, as its production views draw it: read

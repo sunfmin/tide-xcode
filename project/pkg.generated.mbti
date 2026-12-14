@@ -9,6 +9,7 @@ import {
   "tide-xcode/hostwire",
   "tide-xcode/input",
   "tide-xcode/protocol",
+  "tide-xcode/review",
   "tide-xcode/tokens",
 }
 
@@ -35,7 +36,7 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
-pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)]) -> @json.Json raise @input.InputError
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed]) -> @json.Json raise @input.InputError
 
 pub let evidence_dir : String
 
@@ -116,6 +117,10 @@ pub fn starter_flows() -> FixedArray[Flow]
 pub fn store_locale(String) -> String
 
 pub fn storekit_scheme(Manifest) -> String
+
+pub fn strings_catalog(Manifest) -> String
+
+pub fn strings_dir(Manifest) -> String
 
 pub fn supported_locales() -> Array[String]
 
@@ -261,6 +266,14 @@ pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
 pub fn Manifest::text(Self) -> String
 pub impl @json.ToJson for Manifest
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct MissingString {
+  locale : String
+  key : String
+  state : String
+  at : Array[String]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Module {
   Data
@@ -344,6 +357,13 @@ pub struct Step {
   content : String?
 }
 pub impl @json.ToJson for Step
+
+pub struct Strings {
+  // private fields
+}
+pub fn Strings::lacks(Self, String, String) -> Bool
+pub fn Strings::missing(Self, Array[String]) -> Array[MissingString]
+pub fn Strings::new(catalog~ : String?, sources~ : Array[(String, String)]) -> Self
 
 pub(all) struct Target {
   name : String

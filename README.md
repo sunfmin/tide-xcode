@@ -32,11 +32,11 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 
 The [Swift runtime](runtime/Package.swift) runs a prototype's production screens on macOS without a simulator, in its Mac variants alone. Its reference prototype is [Tasks](runtime/Examples/Tasks/Package.swift). Run `swift run --package-path runtime tide-host` for its commands. `measure` times the budget of ADR 0002 on this host. `replay` prints each scenario's semantics.
 
-A generated project carries TideScene alone: `tide-xcode` embeds the runtime ([`hostbuild/runtime.mbt`](hostbuild/runtime.mbt)) and builds the host from it in the user's cache, and `tide-xcode host <dir> <verb>`, `measure` and `upgrade --replay` run it. After editing `runtime/Package.swift` or `runtime/Sources`, run `sh scripts/templates.sh runtime hostbuild/runtime.mbt runtime_files Package.swift Sources`. `captures` writes every scenario in every Mac variant with a manifest. `serve` takes session commands on stdin.
+A generated project carries TideScene alone: `tide-xcode` embeds the runtime ([`hostbuild/runtime.mbt`](hostbuild/runtime.mbt)) and builds the host from it in the user's cache, and `tide-xcode host <dir> <verb>`, `measure` and `upgrade --replay` run it. Every build writes it from `runtime/Package.swift` and `runtime/Sources`; it is not committed. `captures` writes every scenario in every Mac variant with a manifest. `serve` takes session commands on stdin.
 
 ## App template
 
-[`templates/app`](templates/app/Package.swift) is the package `new` writes. After editing it, run `sh scripts/templates.sh templates/app project/template.mbt`.
+[`templates/app`](templates/app/Package.swift) is the package `new` writes. Every build writes it into `project/template.mbt`, which is not committed.
 
 ## WebDriver endpoint
 

@@ -41,6 +41,7 @@ pub(all) struct Element {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  part : Bool
   background : String?
 }
 
@@ -192,6 +193,10 @@ pub(all) struct Capture {
   /// The runtime that drew it; none in a capture recorded before captures
   /// carried it.
   runtime : HostRuntime?
+  /// What the scenario's screen presents over its window that the frame
+  /// does not show (`an alert`); none when it shows all. The host fails the
+  /// scenario in the manifest's `failing` for each.
+  undrawn : Array[String]?
 }
 
 ///|

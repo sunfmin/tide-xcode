@@ -30,6 +30,7 @@
         ],
         "heading" : false,
         "id" : "navigation-bar",
+        "part" : false,
         "prominent" : false,
         "role" : "toolbar"
       },
@@ -44,6 +45,7 @@
         "heading" : false,
         "id" : "add",
         "label" : "Add",
+        "part" : false,
         "prominent" : true,
         "role" : "button"
       },
@@ -58,6 +60,7 @@
         ],
         "heading" : false,
         "id" : "container",
+        "part" : false,
         "prominent" : false,
         "role" : "container"
       }
@@ -100,6 +103,9 @@
     ],
     "session" : "capture-list-two-iphone-dark-xxl",
     "sha256" : "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "undrawn" : [
+      "an alert"
+    ],
     "variant" : "iphone-dark-xxl",
     "width" : 786
   },

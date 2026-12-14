@@ -464,18 +464,25 @@ pub(all) enum Answer {
     removed~ : FixedArray[String],
     kept~ : FixedArray[String],
   )
-  /// `check`'s answer: each check run, in order, all passed, and what in
-  /// the sources its platforms' hosts are known not to draw.
-  Built(steps~ : FixedArray[Ran], warnings~ : FixedArray[@project.Hazard])
+  /// `check`'s answer: each check run, in order, all passed; what in the
+  /// sources its platforms' hosts are known not to draw; and each string
+  /// the sources use that a locale lacks.
+  Built(
+    steps~ : FixedArray[Ran],
+    warnings~ : FixedArray[@project.Hazard],
+    strings~ : FixedArray[@project.MissingString],
+  )
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
-  /// not hold, those a host did not draw with why, and each host run.
+  /// not hold, those a host did not draw with why, the platforms whose host
+  /// drew nothing with why, and each host run.
   Captured(
     evidence~ : String,
     revision~ : String,
     captures~ : Int32,
     failing~ : FixedArray[String],
     uncovered~ : FixedArray[@review.Uncovered],
+    failed~ : FixedArray[@review.Failed],
     steps~ : FixedArray[Ran],
   )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`

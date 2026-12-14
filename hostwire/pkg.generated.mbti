@@ -48,6 +48,7 @@ pub(all) struct Capture {
   elements : Array[Element]?
   approximations : Array[String]
   runtime : HostRuntime?
+  undrawn : Array[String]?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
@@ -137,6 +138,7 @@ pub(all) struct Element {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  part : Bool
   background : String?
 }
 

@@ -1,0 +1,10 @@
+{
+  "tree": "3447e3d3112037c3a9461d7659ebb24a26e1072b+d1fba762150c532c",
+  "lines": 366,
+  "serves": "tide-xcode#67",
+  "considered": "project/files.mbt's untranslated() and translatable() (now share Entry::read for a locale's state), the existing localizations() helper, review/evidence.mbt's DrawnElement (extended, not duplicated), the evidence test's capture fixtures (lifted and reused)",
+  "reviewer": "codex:01a27155-abeb-7290-803c-d531e4b41c03:default",
+  "author": "claude-code:0362af9a-6940-5c79-89ce-acee69ede07a:opus",
+  "cut": "In project/strings.mbt, compute the interpolation shape alongside the literal key in the existing Swift scan and delete written_shape, share the skip loop for block comments and raw or multiline literals, and list the two String(localized:) spellings directly in keyed_calls instead of generating forms on every match. In project/files.mbt and project/strings.mbt, share a lookup for a catalog entry’s locale object and string unit so untranslated can count states without rebuilding Entry values for every locale. In project/project_test.mbt, reuse the existing host-capture fixtures for the German macOS regression while keeping the assertion that only the German capture produces the localized finding.",
+  "answer": "Did all: written_shape deleted, the shape built in the scan; one skip closure for /* */, triple-quoted and raw literals; both String(localized:) spellings listed in keyed_calls; untranslated reads each Entry once, outside the locale loop (one lookup of a locale's string unit, Entry::read); the German Mac test reuses host_capture/captures_manifest lifted from the evidence test, still asserting only the de capture is a localized finding. Commit 3447e3d."
+}

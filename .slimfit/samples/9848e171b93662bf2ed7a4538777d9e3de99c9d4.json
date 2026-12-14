@@ -1,0 +1,29 @@
+{
+  "tip": "9848e171b93662bf2ed7a4538777d9e3de99c9d4",
+  "from": "375521ca9f866106207219df5456686508736842",
+  "pool": 207,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:353:35: replace < with > in used [m-bf307d1ed62e7cfe]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:248:11: replace < with > in catalog_shape [m-c0f4987dc8a441c6]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:318:25: replace && with || in used [m-82ee1b6c1afb1fa4]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:189:15: replace == with != in Strings::missing [m-255df0a95e15424f]",
+        "outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:189:8: replace locale == self.source with false in Strings::missing [m-3557f5884ccaca55]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
