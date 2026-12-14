@@ -448,18 +448,19 @@ public struct ItemDetailScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    /// The margin that centres the readable column in a pane `width` wide;
-    /// none, the system's inset kept, where the column would fill it.
-    static func margin(_ width: CGFloat) -> CGFloat? {
-        let margin = (width - readable) / 2
-        return margin > 20 ? margin : nil
-    }
     #endif
 
     /// The widest the item's column reads well, in points: the Mac pane's,
     /// and a regular-width iPad's.
     static let readable: CGFloat = 560
+
+    /// The margin that centres the readable column in an iPad pane `width`
+    /// wide; none, the system's inset kept, where the column would fill it.
+    /// Outside the iOS branch, so the host's tests reach it.
+    static func margin(_ width: CGFloat) -> CGFloat? {
+        let margin = (width - readable) / 2
+        return margin > 20 ? margin : nil
+    }
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

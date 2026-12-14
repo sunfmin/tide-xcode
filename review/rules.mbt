@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis. Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), not judged (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>

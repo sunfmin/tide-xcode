@@ -1,10 +1,10 @@
 # QA trial of a tide-xcode release
 
-You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh`, run in the `[idle]` tasks line, files on its own once a release newer than every row of `docs/qa/trials.jsonl` is installed and no issue of that title is on the tracker. You trial the tool, not the app: build a small new app from scratch with the installed `tide-xcode`, as a careful first-time user, and find its friction, slowness and ugliness, with exact times.
+You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh`, the last step of factorium's `[cut]` (and of the `[idle]` tasks line, its fallback), files on its own for a release newer than every row of `docs/qa/trials.jsonl`, when no issue of that title is on the tracker and no other trial is open. You trial the tool, not the app: build a small new app from scratch with the installed `tide-xcode`, as a careful first-time user, and find its friction, slowness and ugliness, with exact times.
 
 ## Before you start
 
-- `tide-xcode --version` must print the issue's version. A newer one installed since: trial the newer, and name both in the log.
+- `tide-xcode --version` must print the issue's version. A newer one installed since: trial the newer, and name both in the log. An older one: the cut that filed it has not installed its formula yet; `factorium worker exclusive -- brew upgrade sunfmin/tap/tide-xcode`.
 - Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick a subject, a platform mix (iPhone, iPad, Mac; two of them) and two locales that no row holds yet. One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see. Each is verified in this trial.
 - Start the clock: `date +%s` is the log's start epoch.

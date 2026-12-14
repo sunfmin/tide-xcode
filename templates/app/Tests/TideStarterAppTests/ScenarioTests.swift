@@ -87,6 +87,15 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
+    /// A regular-width iPad pane centres the detail's readable column; a pane
+    /// it would nearly fill keeps the system's inset.
+    func testTheDetailCentresItsReadableColumnOnlyInAWidePane() {
+        XCTAssertEqual(ItemDetailScreen.margin(1032), 236)
+        XCTAssertEqual(ItemDetailScreen.margin(640), 40)
+        XCTAssertNil(ItemDetailScreen.margin(600))
+        XCTAssertNil(ItemDetailScreen.margin(390))
+    }
+
     /// Every string of the catalog has a translation in every locale the
     /// catalog names: `tide-xcode` writes the project's locales into it.
     func testEveryStringIsTranslatedInEveryLocaleOfTheCatalog() throws {

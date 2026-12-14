@@ -1,0 +1,36 @@
+{
+  "tree": "e3db505dd5d57c5b233fc8238515a69c0a9dc8a1+830559676e7232e1",
+  "picker": "codex:01a27496-9a6e-7920-b630-9ae2f14a4a4f:default",
+  "author": "claude-code:8a8129a5-d6e2-5371-9a3b-ede2596ac1ee:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:365:38: replace && with || in taste [m-7aadd84de655c9ec]",
+        "why": "A noninteractive container could be reported as a control row if it encloses a distant switch, a layout the new fixtures do not exercise.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "service/host.mbt:234:72: replace true with false in evict [m-e89876dc66f894ab]",
+        "why": "The retention test creates every eviction target up front, so it does not check that pruning tolerates a target that has already disappeared.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:462:23: replace > with < in ItemDetailScreen.margin",
+        "why": "The review fixtures bypass SwiftUI layout, so they cannot detect reversed margin selection on compact and wide panes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:443:32: replace == with != in ItemDetailScreen.content",
+        "why": "The width assertions do not exercise whether the iPad form shows its validation footer only when the title is missing.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 55
+}
