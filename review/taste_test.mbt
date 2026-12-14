@@ -197,7 +197,7 @@ test "readable_width: a Mac field over the readable width, or a line over 80 cha
 
 ///|
 test "readable_width: a phone Form stretched across a regular-width iPad pane trips it; one at a readable width does not" {
-  // KanjiDeck's detail on the 13-inch iPad (tide-xcode#118): the field 672
+  // KanjiDeck's detail on the 13-inch iPad (QA v0.1.22, docs/qa): the field 672
   // pt wide, the Toggle's switch 643 pt from its row's leading edge.
   let stretched = [
     el("detail.title-field", "text_field", [320, 397.5, 672, 22], fields={
