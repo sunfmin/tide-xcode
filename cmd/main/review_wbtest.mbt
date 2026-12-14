@@ -461,24 +461,21 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
       env~,
     )
     assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
+    // An answer that is no verdict is quoted, so what the reviewer said is
+    // seen: a refusal as too long reads as such, not as JSON that ended.
+    if env.get("REVIEWER_MODE") == Some("garbage") {
+      guard field(json, "faults") is Array([fault, ..]) &&
+        field(fault, "message") is String(message) else {
+        fail("no fault: \{json.stringify()}")
+      }
+      assert_true(
+        message.contains(
+          "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
+        ),
+        msg=message,
+      )
+    }
   }
-  // An answer that is no verdict is quoted, so what the reviewer said is
-  // seen: a refusal as too long reads as such, not as JSON that ended.
-  let (_, json) = tide(
-    exe,
-    ["review", "run", "--request", request_path],
-    env=reviewer("garbage"),
-  )
-  guard field(json, "faults") is Array([fault, ..]) &&
-    field(fault, "message") is String(message) else {
-    fail("no fault: \{json.stringify()}")
-  }
-  assert_true(
-    message.contains(
-      "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
-    ),
-    msg=message,
-  )
   let (code, json) = tide(
     exe,
     [

@@ -115,9 +115,7 @@ async fn answer(
         ToJson::to_json(request),
         "/tmp/tide-xcode-verdict",
       )
-      @stdio.stderr.text.write("review request: \{sized.size()}\n") catch {
-        _ => ()
-      }
+      say("review request: \{sized.size()}")
       Asked(request)
     }
     Review(Run(request~)) => Recorded(run_reviewer(request))
@@ -256,13 +254,22 @@ fn unavailable(why : String) -> Stop {
 }
 
 ///|
-/// Starts `reviewer`, fresh, with `text` alone on stdin, and answers what it
-/// printed on stdout and on stderr: refused as unavailable when it fails,
-/// overruns or prints no UTF-8.
-async fn ask(reviewer : String, text : String) -> (String, String) {
-  let dir = @fs.tmpdir(prefix="tide-xcode-review")
-  let input = "\{dir}/request.json"
-  defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
+/// `line` on stderr, a progress line: one that cannot be written is lost.
+async fn say(line : String) -> Unit {
+  @stdio.stderr.text.write(line + "\n") catch {
+    _ => ()
+  }
+}
+
+///|
+/// Starts `reviewer`, fresh, with `text` alone on stdin, written first to
+/// `input`, and answers what it printed on stdout and on stderr: refused as
+/// unavailable when it fails, overruns or prints no UTF-8.
+async fn ask(
+  reviewer : String,
+  text : String,
+  input~ : String,
+) -> (String, String) {
   @fs.write_text(input, text)
   let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
     @process.run(
@@ -336,20 +343,15 @@ async fn run_reviewer(path : String) -> @review.Record {
     raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
   }
   let asked = @review.comparisons(request)
-  let details = @fs.tmpdir(prefix="tide-xcode-verdict")
-  defer (@fs.remove(details, recursive=true, allow_missing=true) catch {
-    _ => ()
-  })
-  let verdict_request = @review.VerdictRequest::new(request, details)
+  // What each reviewer reads, its stdin and the verdict's detail files, for
+  // as long as the run lasts.
+  let dir = @fs.tmpdir(prefix="tide-xcode-review")
+  defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
+  let verdict_request = @review.VerdictRequest::new(request, dir)
   for detail in verdict_request.details {
     @fs.write_text(detail.0, detail.1)
   }
   let start = @async.now()
-  let say = (line : String) => {
-    @stdio.stderr.text.write(line + "\n") catch {
-      _ => ()
-    }
-  }
   say(
     "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
   )
@@ -360,7 +362,8 @@ async fn run_reviewer(path : String) -> @review.Record {
   // verdict and every other comparison stand.
   let compare = async fn(c : @review.Comparison) -> @review.Preference? {
     let attempt = async fn() -> Result[@review.Preference, String] {
-      let (out, err) = ask(reviewer, c.text())
+      let name = c.digest().replace_all(old=":", new="-")
+      let (out, err) = ask(reviewer, c.text(), input="\{dir}/\{name}.json")
       Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
         e => Err("\{e.message()}; \{said(out, err)}")
       }
@@ -390,7 +393,11 @@ async fn run_reviewer(path : String) -> @review.Record {
   let mut preferences = []
   @async.with_task_group(group => {
     group.spawn_bg(() => {
-      let (out, err) = ask(reviewer, verdict_request.text)
+      let (out, err) = ask(
+        reviewer,
+        verdict_request.text,
+        input="\{dir}/verdict.json",
+      )
       let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
         e =>
           raise unavailable(

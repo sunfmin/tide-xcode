@@ -110,9 +110,9 @@ fn by_rule(findings : Array[Json]) -> Json {
 /// size: its bytes and its detail files', and a warning past
 /// `reviewer_budget`.
 pub fn VerdictRequest::size(self : VerdictRequest) -> String {
-  let bytes = utf8_bytes(self.text)
+  let bytes = @utf8.encode(self.text).length()
   let largest = self.details.fold(init=0, (m, d) => {
-    @cmp.maximum(m, utf8_bytes(d.1))
+    @cmp.maximum(m, @utf8.encode(d.1).length())
   })
   let said = "the reviewer reads a verdict request of \{kb(bytes)} (about \{bytes * 10 / 23 / 1000}k tokens) and \{self.details.length()} detail files of at most \{kb(largest)}"
   if bytes > reviewer_budget {
@@ -126,24 +126,4 @@ pub fn VerdictRequest::size(self : VerdictRequest) -> String {
 /// `bytes` in KB, rounded up.
 fn kb(bytes : Int32) -> String {
   "\{(bytes + 999) / 1000} KB"
-}
-
-///|
-/// The bytes of `text` in UTF-8.
-fn utf8_bytes(text : String) -> Int32 {
-  text
-  .iter()
-  .fold(init=0, (n, c) => {
-    let code = c.to_int()
-    n +
-    (if code < 0x80 {
-      1
-    } else if code < 0x800 {
-      2
-    } else if code < 0x10000 {
-      3
-    } else {
-      4
-    })
-  })
 }
