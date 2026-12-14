@@ -931,6 +931,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "toolbar",
         label: None,
         text: None,
+        value: None,
         frame: [0, 0, 393, 96],
         enabled: true,
         prominent: false,
@@ -944,6 +945,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "text",
         label: Some("Items"),
         text: Some("Items"),
+        value: None,
         frame: [16, 52, 87, 41],
         enabled: true,
         prominent: false,
@@ -957,6 +959,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "button",
         label: Some("Add"),
         text: None,
+        value: Some("Empty"),
         frame: [344, 100, 33, 44],
         enabled: false,
         prominent: true,
@@ -970,6 +973,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "container",
         label: None,
         text: None,
+        value: None,
         frame: [0, 0, 393, 852],
         enabled: true,
         prominent: false,
@@ -1046,6 +1050,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     (true, false, Some(100.0), Some(44.0)),
   )
   assert_eq(read[3].background, Some("#F2F2F7"))
+  assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
   let bare = @hostwire.Capture::{
     ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
     elements: None,

@@ -280,7 +280,9 @@ final class Canvas {
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
-                        role: role, label: label, text: text, frame: frame,
+                        role: role, label: label, text: text,
+                        value: role == "text_field" || role == "text" ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
+                        frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
                         confirmation: Evidence.confirms(bar: bar, role: role, weights: (element as? UIView).map(Canvas.labelWeights) ?? [])

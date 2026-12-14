@@ -486,7 +486,8 @@ final class Canvas {
                 let acted = !["text", "image", "container", "toolbar"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
-                    label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
+                    label: label ?? (mapped == "text" ? text : nil), text: text,
+                    value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.flag(element, "Selected") == true, part: control != nil
                 ))

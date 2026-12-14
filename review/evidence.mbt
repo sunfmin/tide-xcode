@@ -28,6 +28,9 @@ pub struct Element {
   role : String
   text : String?
   label : String?
+  /// Its accessibility value, as VoiceOver reads it after the label (a
+  /// row's "Done"): its state in words.
+  value : String?
   localized : Bool
   verbatim : Bool
   points : Double?
@@ -179,9 +182,9 @@ let roles : Array[String] = [
 ///|
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "id", "role", "text", "label", "localized", "verbatim", "points", "weight", "foreground",
-    "background", "frame", "truncated", "hidden", "enabled", "prominent", "heading",
-    "selected", "part",
+    "id", "role", "text", "label", "value", "localized", "verbatim", "points", "weight",
+    "foreground", "background", "frame", "truncated", "hidden", "enabled", "prominent",
+    "heading", "selected", "part",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -202,6 +205,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     role,
     text: o.string_or_none("text"),
     label: o.string_or_none("label"),
+    value: o.string_or_none("value"),
     localized: o.flag("localized", true),
     verbatim: o.flag("verbatim", false),
     points: o.number_or_none("points"),
@@ -352,6 +356,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "role": Json::string(self.role),
     "text": opt(self.text),
     "label": opt(self.label),
+    "value": opt(self.value),
     "localized": Json::boolean(self.localized),
     "verbatim": Json::boolean(self.verbatim),
     "points": num(self.points),
@@ -409,6 +414,8 @@ pub(all) struct DrawnElement {
   role : String
   label : String?
   text : String?
+  /// Its accessibility value, as `Element.value`.
+  value : String?
   localized : Bool
   frame : Array[Double]
   enabled : Bool
@@ -437,6 +444,7 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let optional : Array[(String, String?)] = [
     ("label", self.label),
     ("text", self.text),
+    ("value", self.value),
     ("background", self.background),
   ]
   for pair in optional {

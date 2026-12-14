@@ -107,6 +107,7 @@ pub fn evidence(
           role: e.role,
           label: e.label,
           text: e.text,
+          value: e.value,
           localized: !(e.text is Some(t) && strings.lacks(v.locale, t)),
           frame: e.frame,
           enabled: e.enabled,
