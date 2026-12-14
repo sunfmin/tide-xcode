@@ -266,13 +266,20 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let prominent = buttons.filter(e => e.prominent && !e.selected)
   // Only a form asks for a prominent action, its confirmation: a list's or
   // a browse screen's create button is a plain bar or toolbar `+`
-  // (AD-173), as the platform draws it.
-  let asks = shown.any(e => e.role == "text_field")
-  if asks && !buttons.is_empty() && prominent.is_empty() {
+  // (AD-173), as the platform draws it. A field in a bar or the sidebar
+  // (the toolbar's draft, the sidebar's add row) adds to the list, no form;
+  // the sidebar's buttons (its rows, its toggle) navigate, and are no
+  // candidate for a form's confirmation.
+  let sidebars = shown.filter(e => e.role == "sidebar")
+  let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
+  let asks = shown.any(e => e.role == "text_field" && !held(e, bars))
+  let candidates = buttons.filter(e => !held(e, sidebars))
+  let confirmed = candidates.any(e => e.prominent && !e.selected)
+  if asks && !candidates.is_empty() && !confirmed {
     add(
       Primary,
       screen,
-      "no prominent primary action among \{names(buttons)}",
+      "no prominent primary action among \{names(candidates)}",
       "draw the form's confirmation prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
     )
   }
@@ -286,7 +293,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   for b in buttons {
     if !b.enabled &&
-      ((b.prominent && !b.selected) || (asks && prominent.is_empty())) {
+      (
+        (b.prominent && !b.selected) ||
+        (asks && !confirmed && !held(b, sidebars))
+      ) {
       add(
         Primary,
         c.at(b.id),
