@@ -249,6 +249,10 @@ struct ListStatus: View {
         } actions: {
             Button { send(button.2) } label: { button.0 }
                 .buttonStyle(.borderedProminent)
+                #if !os(macOS)
+                // 44 pt and more to tap: a regular one is 28.
+                .controlSize(.large)
+                #endif
                 .semantic(button.1)
         }
     }
@@ -291,7 +295,6 @@ struct ItemComposer: View {
             add.help(Text("Add the item", bundle: .module))
             #else
             add.buttonStyle(.borderless)
-                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
             field
             #endif
         }
@@ -308,6 +311,10 @@ struct ItemComposer: View {
                 .labelStyle(.iconOnly)
                 .font(.title2)
                 .foregroundStyle(DesignTokens.Colors.accent)
+                // The hit area is the label's: framed here, not around the
+                // button, it is the target, not the symbol.
+                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+                .contentShape(Rectangle())
             #endif
         }
         .semantic(StarterID.add)

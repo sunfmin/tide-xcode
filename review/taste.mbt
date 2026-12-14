@@ -425,6 +425,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   let scale = system.spacing.iter().map(m => m.value).collect()
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
+  let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
   let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
   let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
   for i, a in placed {
@@ -446,7 +447,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         after = Some((b, right))
       }
       let edge = (ab.x - bb.x).abs()
-      if j > i && edge >= edge_least && edge <= edge_most {
+      // Two centred on one axis are aligned by their centres, as
+      // ContentUnavailableView stacks its title and its action.
+      let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      if j > i && !centred && edge >= edge_least && edge <= edge_most {
         add(
           Spacing,
           c.at(b.id),
@@ -456,9 +460,17 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       }
     }
     guard !scale.is_empty() else { continue }
-    for next in [below, after] {
+    for k, next in [below, after] {
       guard next is Some((b, gap)) else { continue }
-      if gap > 0.5 &&
+      // Text stacked closer than the least step is the text's own leading,
+      // as the system lays it out (ContentUnavailableView's title over its
+      // description, a label over its secondary line): no step sets it.
+      let leading = k == 0 &&
+        a.role == "text" &&
+        b.role == "text" &&
+        gap < least - 0.5
+      if !leading &&
+        gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {
         add(

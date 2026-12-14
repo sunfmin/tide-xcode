@@ -148,7 +148,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis. Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), not judged (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -261,6 +261,29 @@ fn Capture::stock(self : Capture, e : Element) -> Bool {
   grouping(e.role) &&
   e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
   @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
+}
+
+///|
+/// How tall `e` is hit, as UIKit hits it on iOS and iPadOS: across a bar's
+/// height in a `toolbar`; a `text_field` across its list row, the innermost
+/// container holding it when that is under twice `target` tall, one row of
+/// controls. Elsewhere, and on macOS, where AppKit hits a control at its own
+/// frame, its drawn height.
+fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
+  let drawn = e.height.unwrap_or(1000.0)
+  guard !(self.variant.platform is MacOS) else { drawn }
+  let among = Array::from_fixed_array(self.elements)
+  let mut tall = among
+    .iter()
+    .filter(t => t.role == "toolbar" && t.id != e.id && held(e, [t]))
+    .fold(init=drawn, (h, t) => @cmp.maximum(h, t.height.unwrap_or(0.0)))
+  if e.role == "text_field" &&
+    parent(among, e) is Some(row) &&
+    row.height is Some(h) &&
+    h < 2.0 * target {
+    tall = @cmp.maximum(tall, h)
+  }
+  tall
 }
 
 ///|
@@ -378,11 +401,12 @@ pub fn run(
           id,
         )
       }
+      let tall = c.hit_height(e, system.minimum_target(c.variant.platform))
       if interactive_role(e.role) &&
         !e.part &&
         (
           e.width.unwrap_or(1000.0) < system.minimum_target(c.variant.platform) ||
-          e.height.unwrap_or(1000.0) < system.minimum_target(c.variant.platform)
+          tall < system.minimum_target(c.variant.platform)
         ) {
         gather.add(
           Target.finding(
