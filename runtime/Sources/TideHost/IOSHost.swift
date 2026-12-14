@@ -494,6 +494,18 @@ final class Launched {
     /// What `open` says when an instance of the app runs already.
     static let alreadyRunning = "-10670"
 
+    /// The command that launches `app` on this Mac as a new instance, its
+    /// stdio the files in `directory`. AppKit is told to ignore the windows
+    /// of an earlier run: a run ended while starting up counts to it as a
+    /// crash while reopening them, and the next launch then waits on an
+    /// alert asking whether to reopen them, which no one answers, so no
+    /// scene connects and every later launch waits too.
+    static func open(_ app: URL, in directory: URL) -> [String] {
+        let file = { directory.appendingPathComponent($0).path }
+        return ["open", "-n", "--stdin", file("stdin"), "--stdout", file("stdout"), "--stderr", file("stderr.log"),
+                app.path, "--args", "-ApplePersistenceIgnoreState", "YES"]
+    }
+
     /// Launches `app` as a new instance, on `device` or this Mac, its
     /// stdio's files in `directory`, and reads its runtime and catalog.
     init(_ app: URL, bundleID: String, on device: Device?, in directory: URL) throws {
@@ -537,7 +549,7 @@ final class Launched {
             send = { input.write($0 + Data("\n".utf8)) }
             close = { try? input.close() }
             lines = Lines(FileHandle(fileDescriptor: read, closeOnDealloc: true))
-            let opened = try Command.run(["open", "-n", "--stdin", stdin.path, "--stdout", stdout.path, "--stderr", errors.path, app.path])
+            let opened = try Command.run(Launched.open(app, in: directory))
             guard opened.status == 0 else {
                 throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
             }
@@ -564,7 +576,7 @@ final class Launched {
             if ended, device == nil, let crash = CrashReport.newest(of: "tide-ios-host", pid: nil, bundleID: bundleID, since: launched) {
                 throw HostError.load("the iOS host's app has ended while starting up: \(crash.summary); its console last printed: \(printed)")
             }
-            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "Its main thread was in: \($0). " } ?? "")Its console last printed: \(printed)")
+            throw HostError.load("the iOS host's app \(Launched.silent) \(Int(Launched.patience)) s of its launch, while starting up, before it named its runtime; ended now. \(device == nil ? Console.refusal().map { "\($0). " } ?? "" : "")\(stuck.map { "\($0). " } ?? "")Its console last printed: \(printed)")
         }
         guard let runtime = try? JSONDecoder().decode(HostRuntime.self, from: Data(first.utf8)) else {
             stop()
@@ -624,17 +636,31 @@ final class Launched {
         return nil
     }
 
-    /// The innermost frames of `pid`'s main thread, as `sample` reads them
-    /// in a second: `symbol (image) < caller (image)`. Nil when it reads
-    /// none.
+    /// Where `pid`'s main thread waits, as `sample` reads it in a second
+    /// (`stuck`). Nil when it reads none.
     static func mainThread(of pid: Int32) -> String? {
         guard let sampled = try? Command.run(["/usr/bin/sample", "\(pid)", "1", "-mayDie"]), sampled.status == 0 else { return nil }
-        return heaviest(sampled.output)
+        return stuck(sampled.output)
     }
 
-    /// The main thread's heaviest path in `sample`'s call graph, innermost
-    /// first, its last 5 frames.
-    static func heaviest(_ sampled: String) -> String? {
+    /// Where the main thread of `sample`'s call graph waits, as a silent
+    /// launch's error says it: at a modal alert, named by its callers, or
+    /// at its innermost frames.
+    static func stuck(_ sampled: String) -> String? {
+        let path = mainPath(sampled)
+        guard !path.isEmpty else { return nil }
+        guard let modal = path.firstIndex(where: { $0.contains(" runModal") }) else {
+            return "Its main thread was in: " + path.suffix(5).reversed().joined(separator: " < ")
+        }
+        if path.contains(where: { $0.contains("promptToIgnorePersistentState") }) {
+            return "macOS holds it at an alert asking whether to reopen the windows of a launch that ended unexpectedly, which no one answers, so no scene connects; tide-host launches it with -ApplePersistenceIgnoreState YES, which asks nothing, so an older tide-host launched it: upgrade tide-xcode and run it again (deleting the app's saved state does not end the alert)"
+        }
+        return "Its main thread waits on a modal alert, which no one answers, so no scene connects: " + path[..<modal].suffix(3).reversed().joined(separator: " < ")
+    }
+
+    /// The main thread's heaviest path in `sample`'s call graph, outermost
+    /// first: `symbol (image)`.
+    private static func mainPath(_ sampled: String) -> [String] {
         var frames: [String] = []
         var depth = -1
         var inMain = false
@@ -656,7 +682,7 @@ final class Launched {
             let image = line[open.upperBound...].prefix { $0 != ")" }
             frames.append("\(symbol) (\(image))")
         }
-        return frames.isEmpty ? nil : frames.suffix(5).reversed().joined(separator: " < ")
+        return frames
     }
 
     /// The app launched as `bundleID` since `since` that runs now.

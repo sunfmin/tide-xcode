@@ -1,0 +1,44 @@
+{
+  "tree": "409874a6aaa196bcc6daf4f2e44d039c32825ae7+d1fba762150c532c",
+  "picker": "codex:01a2711c-de35-7bd3-99a2-6e8211f152e4:default",
+  "author": "claude-code:f603dfe5-122e-57f4-a9a0-29e298fa9437:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "core/core.mbt:649:19: replace && with || in Answer::exit_code [m-2f2dc969283ca7a2]",
+        "why": "Success and ordinary failure codes behave as before, so only a negative code or one above 125 exposes the broken exit-code clamp.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/files.mbt:151:6: replace own is None with true in string_catalog [m-f47bf4340a7c56aa]",
+        "why": "The loss appears when adding a missing translation also rewrites an owner-edited catalog containing a locale absent from the manifest.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/pairwise.mbt:273:10: replace self.taste == Tie with true in to_json [m-c9c852f77855adf6]",
+        "why": "Tie handling and warning behavior can both pass while decisive comparisons falsely credit the owner in the serialized outcome.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Claims.swift:116:17: replace >= with <= in Claims.locked",
+        "why": "Serial claim tests can pass with the lock bypassed, leaving simultaneous host launches free to claim the same identifier.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Sample.swift:26:84: replace % with *",
+        "why": "The many-items scenario derives its expected row IDs from the same sample, so its assertion misses the changed pattern of completed rows.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 12140
+}

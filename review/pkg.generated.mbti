@@ -25,7 +25,7 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
-pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered]) -> @json.Json
+pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failed? : Array[Failed]) -> @json.Json
 
 pub let evidence_kind : String
 
@@ -119,6 +119,7 @@ pub(all) struct DrawnElement {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  part : Bool
   background : String?
 }
 
@@ -143,6 +144,7 @@ pub struct Element {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  part : Bool
 }
 pub impl @json.ToJson for Element
 
@@ -152,6 +154,7 @@ pub struct Evidence {
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
   uncovered : FixedArray[Uncovered]
+  failed : FixedArray[Failed]
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
@@ -165,6 +168,14 @@ pub struct Explanation {
   reason : String
   by : String
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Failed {
+  platform : @design.Platform
+  host : String
+  why : String
+}
+pub impl @json.ToJson for Failed
 
 #derive(Eq, @debug.Debug)
 pub struct Found {
@@ -256,6 +267,7 @@ pub struct Request {
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
   uncovered : FixedArray[Uncovered]
+  failed : FixedArray[Failed]
   findings : FixedArray[Found]
   guidance : FixedArray[@design.Entry]
   approved : FixedArray[Capture]

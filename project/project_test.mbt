@@ -196,13 +196,13 @@ test "a locale added to the manifest is added to the catalog and design system, 
   let files = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(files, None, Map([]))
   let path = "Sources/TodoApp/Localizable.xcstrings"
-  // The owner's edits: a translation changed, a string of their own, a
-  // name not to translate, a token.
+  // The owner's edits: a translation changed, a string of their own (in a
+  // locale the manifest does not name too), a name not to translate, a token.
   let catalog = content(files, path)
     .replace(old="\"添加\"", new="\"新增\"")
     .replace(
       old="\"strings\": {",
-      new="\"strings\" : {\"Water\": {\"localizations\": {\"zh-Hans\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"浇水\"}}}}, \"Fern\": {\"shouldTranslate\": false},",
+      new="\"strings\" : {\"Water\": {\"localizations\": {\"zh-Hans\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"浇水\"}}, \"de\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"Gießen\"}}}}, \"Fern\": {\"shouldTranslate\": false},",
     )
   let design = content(files, @project.design_system_path).replace_all(
     old="#0A5FCC",
@@ -240,6 +240,10 @@ test "a locale added to the manifest is added to the catalog and design system, 
     Some({ "stringUnit": { "state": "needs_review", "value": "Water" } }),
   )
   assert_eq(value(fr, "Fern"), None)
+  assert_eq(
+    value(localized(merged, "de"), "Water"),
+    Some({ "stringUnit": { "state": "translated", "value": "Gießen" } }),
+  )
   assert_eq(@project.untranslated(m, next), [
     { locale: "fr", strings: fr.length() - 1, },
   ])
@@ -931,6 +935,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: false,
+        part: false,
         background: None,
       },
       {
@@ -942,6 +947,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: true,
+        part: false,
         background: None,
       },
       {
@@ -953,6 +959,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: false,
         prominent: true,
         heading: false,
+        part: false,
         background: None,
       },
       {
@@ -964,11 +971,13 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         enabled: true,
         prominent: false,
         heading: false,
+        part: false,
         background: Some("#F2F2F7"),
       },
     ]),
     approximations: [],
     runtime: None,
+    undrawn: None,
   }
   c
 }

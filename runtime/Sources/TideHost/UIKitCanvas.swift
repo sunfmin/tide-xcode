@@ -190,6 +190,12 @@ final class Canvas {
         window.rootViewController = nil
     }
 
+    /// What is presented that `png` does not draw: none is named, as UIKit
+    /// presents a sheet, a popover and an alert in the session's own
+    /// window, which `png` draws whole. Not yet measured: the reference
+    /// prototype the iOS host's tests run presents nothing.
+    var undrawn: [String] { [] }
+
     /// The scene's size in points.
     var size: CGSize { window.bounds.size }
 

@@ -11,6 +11,14 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
+    /// The many items mix done and open ones past the sample's, as a long
+    /// list a person keeps does, so a screenshot of it shows both.
+    func testTheManyItemsMixDoneAndOpenPastTheSample() {
+        let past = TideStarter.many.dropFirst(TideStarter.sample.count)
+        XCTAssertTrue(past.contains(where: \.done))
+        XCTAssertTrue(past.contains { !$0.done })
+    }
+
     func testScenarioIDsAreUnique() {
         let ids = TideStarter.scenarios.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)

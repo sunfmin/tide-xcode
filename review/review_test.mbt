@@ -779,3 +779,77 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
   guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
   assert_eq(plain.get("uncovered"), None)
 }
+
+///|
+test "a stock control's part, a stepper's arrow or a scroller's, is named by its control and sized by the system" {
+  // A Mac stepper's arrow, 13 by 10 pt, named as its stepper is.
+  let arrow : Map[String, Json] = {
+    "id": "button",
+    "role": "button",
+    "label": "Servings: 4",
+    "frame": [221, 200, 13, 10],
+    "part": true,
+  }
+  let toolbar : Map[String, Json] = {
+    "id": "toolbar",
+    "role": "toolbar",
+    "frame": [0, 0, 390, 52],
+  }
+  let rules = (platform : String) => {
+    found([capture("S", "s", [toolbar, arrow], platform~, host=platform)]).filter(f => {
+        !f.0.has_prefix("coverage")
+      },
+    )
+  }
+  assert_eq(rules("macOS"), [])
+  assert_eq(rules("iOS"), [])
+  // Its control unnamed, the part is too: the app's to name.
+  arrow.remove("label")
+  assert_eq(rules("macOS"), [("label:S/s#button", "error")])
+}
+
+///|
+test "a platform whose host failed is not covered: the evidence keeps the other platforms' captures, names the failed one with its cause, and the check is blocked" {
+  let cause = "the iOS host captured nothing: `tide-host captures …` exited 1 after 136.3s: error: no window; its log is /p/.build/tide/check/logs/evidence-iOS.log"
+  let failed : Array[@review.Failed] = [
+    { platform: IPadOS, host: "iOS", why: cause, },
+  ]
+  let file = @review.drawn("r1", [], failed~)
+  guard file is Object(o) && o.get("failed") is Some(Array(listed)) else {
+    fail("no failed in \{file.stringify()}")
+  }
+  assert_eq(
+    Json::array(listed).stringify(),
+    "[{\"platform\":\"iPadOS\",\"host\":\"iOS\",\"why\":\{Json::string(cause).stringify()}}]",
+  )
+  // The Mac's captures beside it are evidence as ever.
+  o["captures"] = Json::array([
+    capture("S", "s", [button("submit")], platform="macOS", host="macOS"),
+  ])
+  let read = @review.Evidence::read(Json::object(o), "the evidence")
+  assert_eq(read.failed, FixedArray::from_array(failed))
+  assert_eq(read.captures().length(), 1)
+  let r = @review.request(read, None, system(), @design.catalog())
+  guard ToJson::to_json(r) is Object(body) &&
+    body.get("failed") is Some(Array(said)) &&
+    body.get("scope") is Some(Array(scope)) else {
+    fail("the request names no failed platform")
+  }
+  assert_eq((said.length(), scope.length()), (1, 1))
+  // The request reads back: its digest holds over what it names.
+  assert_eq(@review.Request::read(ToJson::to_json(r)).1, "r1")
+  let o = outcome(r, None)
+  assert_eq(o.get("status"), Some("blocked"))
+  guard o.get("blocking") is Some(Array(why)) else { fail("no blocking") }
+  assert_true(
+    why.contains(
+      Json::string(
+        "iPadOS is not covered: its iOS host drew nothing: \{cause}. Correct what the host's log names, then run `evidence` again",
+      ),
+    ),
+    msg=Json::array(why).stringify(),
+  )
+  // Evidence without one is written and read as before.
+  guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
+  assert_eq(plain.get("failed"), None)
+}

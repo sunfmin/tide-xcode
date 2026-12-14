@@ -48,6 +48,15 @@ enum Accessibility {
         return found
     }
 
+    /// The name VoiceOver reads of `element`: its label, its title, or
+    /// the text of the element titling it, as a `Picker`'s or a
+    /// `TextField`'s label titles it.
+    static func name(_ element: NSObject) -> String? {
+        string(element, "Label") ?? string(element, "Title") ?? (attribute(element, "TitleUIElement") as? NSObject).flatMap {
+            string($0, "Value") ?? string($0, "Label") ?? string($0, "Title")
+        }
+    }
+
     static func frame(_ element: NSObject) -> NSRect? {
         if let frame = attribute(element, "Frame") as? NSRect { return frame }
         guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
@@ -99,6 +108,8 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
+            "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
+            "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ]
     }
 
@@ -155,6 +166,10 @@ final class Canvas {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
+        for sheet in sheets {
+            sheet.appearance = window.appearance
+            sheet.contentView?.layoutSubtreeIfNeeded()
+        }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued
@@ -178,7 +193,8 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
+        if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
+        drawSheets(in: bounds, into: drawn)
         var bitmap = drawn
         if opaque {
             bitmap = try make(alpha: false)
@@ -197,33 +213,196 @@ final class Canvas {
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
-    /// button's) with its tint, its content over it, as a focused window
-    /// does: the window server composites the tint, `cacheDisplay` not.
+    /// Fills each glass the window server composites and `cacheDisplay`
+    /// leaves out, its content over it, as a focused window shows it: a
+    /// split view column's (the sidebar's), which `cacheDisplay` leaves
+    /// black, with the window's background it shows through; then one AppKit
+    /// tints (a `.borderedProminent` toolbar button's) with its tint.
     @available(macOS 26, *)
-    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        func glasses(_ view: NSView) -> [NSGlassEffectView] {
-            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
-        }
+    private func fillGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let views = Canvas.views(in: frame).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let shown = views.compactMap { $0 as? NSGlassEffectView }
+        let columns = shown.filter { $0.superview?.superview is NSSplitView }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+        var label = (red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0)
+        window.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if let color = NSColor.labelColor.usingColorSpace(.deviceRGB) {
+                label = (color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent)
+            }
+        }
+        func draw(_ view: NSView, _ rect: NSRect, vibrant: Bool = false) {
+            guard let drawn = view.bitmapImageRepForCachingDisplay(in: rect) else { return }
+            view.cacheDisplay(in: rect, to: drawn)
+            if vibrant && dark { Canvas.tintMask(of: drawn, with: label) }
+            drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+        for glass in columns + shown.filter({ $0.tintColor != nil }) {
             let shape = glass.convert(glass.bounds, to: frame)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
-            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
-            guard let content = glass.contentView,
-                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
-            content.cacheDisplay(in: content.bounds, to: label)
-            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            guard let content = glass.contentView else { continue }
+            draw(content, content.bounds)
+            // A scroll view's document is drawn by itself, where the scroll
+            // view shows it: `cacheDisplay` of a column's content leaves
+            // out its list's rows (macOS 27.2). Their text is a vibrant
+            // mask, black, which the window server lightens on a dark
+            // window.
+            for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
+                draw(document, document.visibleRect, vibrant: true)
+            }
+        }
+        // A toolbar item over a column, its symbol alone, in the label
+        // color: drawn there as a vibrant mask, white, which the window
+        // server tints.
+        let covered = columns.map { $0.convert($0.bounds, to: frame) }
+        for viewer in views where String(describing: type(of: viewer)) == "NSToolbarItemViewer"
+            && covered.contains(where: { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }) {
+            guard let mask = viewer.bitmapImageRepForCachingDisplay(in: viewer.bounds) else { continue }
+            viewer.cacheDisplay(in: viewer.bounds, to: mask)
+            let symbol = NSImage(size: viewer.bounds.size, flipped: false) { rect in
+                mask.draw(in: rect)
+                NSColor.labelColor.set()
+                rect.fill(using: .sourceAtop)
+                return true
+            }
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                symbol.draw(in: viewer.convert(viewer.bounds, to: frame))
+            }
         }
     }
 
+    /// Draws each pixel of `bitmap`'s vibrant mask, pure black at any
+    /// opacity, in `color` at that opacity; every other pixel (a selected
+    /// row's, a tinted symbol's) is left as drawn.
+    private static func tintMask(of bitmap: NSBitmapImageRep, with color: (red: Double, green: Double, blue: Double, alpha: Double)) {
+        guard bitmap.bitsPerSample == 8, bitmap.samplesPerPixel == 4, !bitmap.isPlanar, let data = bitmap.bitmapData else { return }
+        let premultiplied = !bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
+        let alphaFirst = bitmap.bitmapFormat.contains(.alphaFirst)
+        let (r, a) = alphaFirst ? (1, 0) : (0, 3)
+        for row in 0..<bitmap.pixelsHigh {
+            let line = data + row * bitmap.bytesPerRow
+            for column in 0..<bitmap.pixelsWide {
+                let pixel = line + column * 4
+                let opacity = Double(pixel[a]) / 255
+                guard opacity > 0, pixel[r] < 3, pixel[r + 1] < 3, pixel[r + 2] < 3 else { continue }
+                let alpha = opacity * color.alpha
+                let scale = premultiplied ? alpha : 1
+                pixel[r] = UInt8((color.red * scale * 255).rounded())
+                pixel[r + 1] = UInt8((color.green * scale * 255).rounded())
+                pixel[r + 2] = UInt8((color.blue * scale * 255).rounded())
+                pixel[a] = UInt8((alpha * 255).rounded())
+            }
+        }
+    }
+
+    /// `view` and every view under it.
+    private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+
+    /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
+    /// makes and attaches only to a window shown, which this one never is
+    /// (ADR 0007); an alert's, which AppKit attaches as a sheet.
+    private var presented: [NSWindow] {
+        NSApplication.shared.windows.filter { $0 !== window && Canvas.parent(of: $0) === window }
+    }
+
+    /// The window `presented` is presented over: AppKit's sheet parent,
+    /// its parent window, or the window of the view a SwiftUI sheet's
+    /// window was presented from. That one SwiftUI keeps in no public
+    /// property: read from the sheet window's stored `sheetDelegate`, whose
+    /// `host` is the presenting hosting view (macOS 27.2).
+    private static func parent(of presented: NSWindow) -> NSWindow? {
+        func stored(_ name: String, of value: Any) -> Any? {
+            Mirror(reflecting: value).children.first { $0.label == name }?.value
+        }
+        let presenter = stored("sheetDelegate", of: presented).flatMap { $0 as? NSObject }.flatMap { stored("host", of: $0) as? NSView }
+        return presented.sheetParent ?? presented.parent ?? presenter?.window
+    }
+
+    /// The `.sheet`s SwiftUI presents over the window: drawn over it by
+    /// `png`, at `placement`, and read with it.
+    private var sheets: [NSWindow] { presented.filter(Canvas.isSheet) }
+
+    /// Whether `presented` is a SwiftUI sheet's window, which AppKit never
+    /// attached: an alert is attached as AppKit's sheet.
+    private static func isSheet(_ presented: NSWindow) -> Bool { presented.sheetParent == nil && presented.parent == nil }
+
+    /// What is presented over the window that `png` does not draw, each
+    /// named (`an alert`): its capture shows the window without it.
+    var undrawn: [String] {
+        presented.filter { !Canvas.isSheet($0) }.map { $0 is NSPanel && String(describing: type(of: $0)).contains("Alert") ? "an alert" : "a window (\(type(of: $0)))" }
+    }
+
+    /// Where `sheet`'s content is drawn, in the window's points from its
+    /// bottom left: as the Mac attaches a sheet, centered, its top at the
+    /// bottom of the toolbar.
+    private func placement(of sheet: NSWindow) -> NSRect {
+        let size = sheet.contentView?.frame.size ?? .zero
+        let top = window.contentLayoutRect.maxY
+        return NSRect(x: ((window.frame.width - size.width) / 2).rounded(), y: top - size.height, width: size.width, height: size.height)
+    }
+
+    /// Every window drawn into the frame, with the accessibility elements
+    /// it draws (the window's, its toolbar among them; a sheet's content
+    /// alone, never its window's title bar, which no sheet shows) and what
+    /// makes a screen frame of its own one of the scene's, in the window's
+    /// points from its top left: the window, then each sheet as `placement`
+    /// draws it.
+    private var drawnWindows: [(window: NSWindow, elements: [NSObject], inScene: (NSRect) -> CGRect)] {
+        let scene = window.frame
+        func inScene(_ frame: NSRect) -> CGRect {
+            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
+        }
+        return [(window, Accessibility.children(window), inScene)] + sheets.compactMap { sheet in
+            guard let content = sheet.contentView else { return nil }
+            let shown = sheet.convertToScreen(content.convert(content.bounds, to: nil))
+            let drawn = window.convertToScreen(placement(of: sheet))
+            return (sheet, [content], { inScene($0.offsetBy(dx: drawn.minX - shown.minX, dy: drawn.minY - shown.minY)) })
+        }
+    }
+
+    /// Draws each sheet's content over the frame, at its `placement`, on
+    /// the window's background, rounded and shadowed as the Mac draws a
+    /// sheet: the window server composites a sheet, `cacheDisplay` not.
+    private func drawSheets(in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let sheets = self.sheets
+        guard !sheets.isEmpty else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSRect(origin: .zero, size: bounds.size).clip()
+        NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
+        for sheet in sheets {
+            guard let content = sheet.contentView, let image = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
+            content.cacheDisplay(in: content.bounds, to: image)
+            let place = placement(of: sheet)
+            let shape = NSBezierPath(roundedRect: place, xRadius: Canvas.sheetRadius, yRadius: Canvas.sheetRadius)
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow()
+            shadow.shadowBlurRadius = 24
+            shadow.shadowOffset = NSSize(width: 0, height: -8)
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
+            shadow.set()
+            sheet.effectiveAppearance.performAsCurrentDrawingAppearance { NSColor.windowBackgroundColor.setFill() }
+            shape.fill()
+            NSGraphicsContext.restoreGraphicsState()
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            image.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// The corner radius a sheet is drawn with.
+    static let sheetRadius = 16.0
+
     func close() {
+        for sheet in presented { sheet.close() }
         window.contentView = nil
         view = nil
         window.close()
@@ -236,23 +415,20 @@ final class Canvas {
     var dark: Bool { window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     /// What the window's accessibility elements carrying an identifier
-    /// read, in reading order.
+    /// read, in reading order, then each sheet's drawn over it, framed
+    /// where it is drawn.
     func readings() -> [Reading] {
         // The whole window, its toolbar among it: a Mac app's global
         // actions live there.
         guard window.contentView != nil else { return [] }
-        let root: NSObject = window
-        let scene = window.frame
-        return Accessibility.identified(under: root).map { id, element in
+        return drawnWindows.flatMap { _, elements, inScene in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, inScene) } }.map { id, element, inScene in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
             // SwiftUI answers `accessibilityValue(_:)` as the value's
             // description; a field's text is its value.
             let shown = Accessibility.attribute(element, "Value").flatMap { $0 as? String } ?? Accessibility.string(element, "ValueDescription")
             // Screen points, from the bottom left, made the scene's.
-            let frame = Accessibility.frame(element).map { frame in
-                CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
-            }
+            let frame = Accessibility.frame(element).map(inScene)
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
@@ -271,39 +447,45 @@ final class Canvas {
         "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
     ]
 
-    /// Every element of the window, its toolbar among them, as the evidence
-    /// reads it: text the toolbar holds its title, a heading; the toolbar
+    /// Every element of the window, its toolbar among them, and of each
+    /// sheet drawn over it, framed where it is drawn, as the evidence reads
+    /// it: text the toolbar holds its title, a heading; the toolbar
     /// item SwiftUI's navigation stack adds `back`; the first pane of a
     /// split view beside another the `sidebar`.
     func found() -> [Found] {
         let scene = window.frame
-        func inScene(_ frame: NSRect) -> CGRect {
-            CGRect(x: frame.minX - scene.minX, y: scene.maxY - frame.maxY, width: frame.width, height: frame.height)
-        }
         var found: [Found] = []
-        func walk(_ element: NSObject) {
+        // `control`: the stock control `element` is a part of, if any.
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
                children.contains(where: { Accessibility.string($0, "Role") == "AXSplitter" }),
-               let pane = Accessibility.frame(first), pane.width < scene.width {
-                found.append(Found(id: nil, role: "sidebar", frame: inScene(pane)))
+               let pane = Accessibility.frame(first).map(inScene), pane.width < scene.width {
+                found.append(Found(id: nil, role: "sidebar", frame: pane))
             }
-            if var mapped = Canvas.roles[role], let frame = Accessibility.frame(element).map(inScene) {
+            if var mapped = Canvas.roles[role], let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 let value = Accessibility.attribute(element, "Value") as? String
-                let label = Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title")
+                // A part is named as its control: a scroller, which no app
+                // names, by its role (`scroll bar`), as VoiceOver reads it.
+                let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
+                    ?? Accessibility.name(element)
                 let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
-                let control = !["text", "image", "container", "toolbar"].contains(mapped)
+                let acted = !["text", "image", "container", "toolbar"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
-                    enabled: !control || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading"
+                    enabled: !acted || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading",
+                    part: control != nil
                 ))
             }
-            for child in children { walk(child) }
+            let stock = Canvas.stockControls.contains(role) ? element : control
+            for child in children { walk(child, inScene, of: stock) }
         }
-        for child in Accessibility.children(window) { walk(child) }
+        for (_, elements, inScene) in drawnWindows {
+            for element in elements { walk(element, inScene) }
+        }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
         return found.map { item in
@@ -315,12 +497,33 @@ final class Canvas {
         }
     }
 
+    /// AppKit's stock controls whose parts are elements of their own (a
+    /// stepper's arrows, a scroller's arrows and pages): each part is read
+    /// as its control's, named as it is.
+    private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
+
+    /// The toolbar item `element` is the viewer of, if it is one.
+    private static func toolbarItem(_ element: NSObject) -> NSToolbarItem? {
+        guard element.responds(to: NSSelectorFromString("item")) else { return nil }
+        return element.value(forKey: "item") as? NSToolbarItem
+    }
+
     /// Whether `element` is the back button of a navigation stack: the
     /// toolbar item SwiftUI adds for it, read from the item's viewer.
     private static func isBack(_ element: NSObject) -> Bool {
-        guard element.responds(to: NSSelectorFromString("item")),
-              let item = element.value(forKey: "item") as? NSToolbarItem else { return false }
-        return item.itemIdentifier.rawValue.hasSuffix("navigationStack.back")
+        toolbarItem(element)?.itemIdentifier.rawValue.hasSuffix("navigationStack.back") == true
+    }
+
+    /// `element`'s screen frame as it is drawn: a toolbar item's, the
+    /// control its viewer holds, never the slot the viewer takes of the
+    /// toolbar's height.
+    private static func drawnFrame(_ element: NSObject) -> NSRect? {
+        guard toolbarItem(element) != nil, let viewer = element as? NSView, let window = viewer.window else {
+            return Accessibility.frame(element)
+        }
+        let held = viewer.subviews.filter { !$0.isHidden }.map { $0.convert($0.bounds, to: nil) }
+        guard let first = held.first else { return Accessibility.frame(element) }
+        return window.convertToScreen(held.dropFirst().reduce(first) { $0.union($1) })
     }
 
     /// Presses `element` as an assistive client would: the view's own
@@ -333,8 +536,8 @@ final class Canvas {
     /// The field drawn at `element`, made first responder, edited through
     /// the window's field editor.
     func editor(for element: NSObject) -> FieldEditor? {
-        guard let field = textField(at: Accessibility.frame(element)), window.makeFirstResponder(field),
-              let editor = window.fieldEditor(false, for: field) as? NSTextView
+        guard let field = textField(at: Accessibility.frame(element)), let shown = field.window, shown.makeFirstResponder(field),
+              let editor = shown.fieldEditor(false, for: field) as? NSTextView
         else { return nil }
         return FieldEditor(editor)
     }
@@ -374,15 +577,18 @@ final class Canvas {
         }
     }
 
-    /// The editable AppKit field drawn where `frame` (screen points) is.
+    /// The editable AppKit field drawn where `frame` (screen points, of the
+    /// field's own window: the host window's or a sheet's) is.
     private func textField(at frame: NSRect?) -> NSTextField? {
-        // The window's frame view: the toolbar's fields are outside its
-        // content view.
-        guard let frame, let root = window.contentView?.superview ?? window.contentView else { return nil }
+        guard let frame else { return nil }
         func fields(_ view: NSView) -> [NSTextField] {
             ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
         }
-        return fields(root).filter(\.isEditable).first { field in
+        // Each window's frame view: the toolbar's fields are outside its
+        // content view.
+        let roots = drawnWindows.compactMap { $0.window.contentView?.superview ?? $0.window.contentView }
+        return roots.flatMap(fields).filter(\.isEditable).first { field in
+            guard let window = field.window else { return false }
             let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
             return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
         }

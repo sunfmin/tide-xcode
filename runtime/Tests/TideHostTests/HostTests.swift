@@ -289,6 +289,144 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(tinted(shape.minX + 0.5, shape.minY + 0.5), "the glass at \(shape) has a square corner")
     }
 
+    /// `tide-host` records the SDK it was built with, as an app Xcode builds
+    /// does (ADR 0024): its toolbar lays out as the same app's run normally.
+    func testTheMacHostRecordsTheSDKItWasBuiltWith() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let shown = try Command.run(["xcrun", "vtool", "-show-build", binary.path]).output
+        let sdk = try Command.run(["xcrun", "--sdk", "macosx", "--show-sdk-version"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let recorded = shown.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix("sdk ") }
+        XCTAssertEqual(recorded, "sdk \(sdk)", "tide-host's build version: \(shown)")
+    }
+
+    /// A split view's sidebar is drawn as a focused window shows it, light
+    /// or dark: its glass over the window's background, its rows and its
+    /// toggle over that in the window's appearance, never the black
+    /// `cacheDisplay` leaves where the window server composites the glass
+    /// (macOS 26 and later, the host built with that SDK).
+    func testAMacCaptureDrawsTheSidebarsGlassAndItsRows() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List { Text("Soup") }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sidebar-\(dark).png")
+            try Session.write(png, to: path)
+            let pixels = try Pixels(path.path)
+            func background(_ pixel: Pixels.RGB) -> Bool { dark ? max(pixel.red, pixel.green, pixel.blue) < 0.3 : min(pixel.red, pixel.green, pixel.blue) > 0.8 }
+            func ink(_ pixel: Pixels.RGB) -> Bool { dark ? min(pixel.red, pixel.green, pixel.blue) > 0.6 : max(pixel.red, pixel.green, pixel.blue) < 0.4 }
+            func within(_ frame: CGRect) -> [Pixels.RGB] { pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height) }
+            let sidebar = try XCTUnwrap(found.first { $0.role == "sidebar" }, "\(found.map(\.role))")
+            let pane = within(CGRect(x: 4, y: sidebar.frame.height - 60, width: sidebar.frame.width - 8, height: 40))
+            XCTAssertTrue(pane.allSatisfy(background), "dark \(dark): the sidebar's glass below its rows: \(Array(Set(pane.map { "\($0.red) \($0.green) \($0.blue)" })).prefix(4))")
+            for (name, element) in [("row", found.first { $0.text == "Soup" }), ("toggle", found.first { $0.label == "Hide Sidebar" })] {
+                let drawn = within(try XCTUnwrap(element, "no \(name): \(found.map { $0.label ?? $0.text ?? $0.role })").frame)
+                XCTAssertTrue(drawn.contains(where: ink) && drawn.contains(where: background), "dark \(dark): the \(name) drawn over the glass at \(element!.frame)")
+            }
+        }
+    }
+
+    /// A `.sheet` is drawn over the window it is presented from, as the
+    /// Mac shows it, centered below the toolbar, and its elements are read
+    /// with the window's, where it is drawn: never a capture of the
+    /// presenting screen alone. SwiftUI makes the sheet a window of its own
+    /// and never attaches it to a window not shown, which a host window
+    /// never is (ADR 0007).
+    func testAMacCaptureDrawsAPresentedSheetOverItsWindowAndReadsItsElements() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: Color.white.frame(width: 800, height: 600).sheet(isPresented: .constant(true)) {
+            VStack(spacing: 0) {
+                Color.red.frame(width: 400, height: 200)
+                TextField("Name", text: .constant("Soup")).accessibilityIdentifier("sheet.name")
+            }
+            .frame(width: 400, height: 300)
+        }))
+        XCTAssertEqual(canvas.undrawn, [])
+        let (png, _, _) = try canvas.png()
+        let path = out.appendingPathComponent("sheet.png")
+        try Session.write(png, to: path)
+        let pixels = try Pixels(path.path)
+        let red = pixels.within(x: 300, y: 50, width: 200, height: 50).filter { $0.red > 0.9 && $0.green < 0.3 && $0.blue < 0.3 }
+        XCTAssertGreaterThan(red.count, 0, "the sheet is drawn at the top of the window, centered")
+        XCTAssertTrue(pixels.within(x: 20, y: 300, width: 40, height: 40).allSatisfy { min($0.red, $0.green, $0.blue) > 0.9 },
+                      "the window shows beside the sheet")
+        let field = try XCTUnwrap(canvas.found().first { $0.id == "sheet.name" }, "\(canvas.found().map { "\($0.id ?? $0.role)" })")
+        XCTAssertTrue(CGRect(x: 200, y: 0, width: 400, height: 300).contains(field.frame), "the field where the sheet is drawn: \(field.frame)")
+        XCTAssertEqual(field.text, "Soup")
+        let reading = try XCTUnwrap(canvas.readings().first { $0.id == "sheet.name" })
+        XCTAssertEqual(reading.frame, field.frame)
+        XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
+    }
+
+    /// What is presented over the window that the host does not draw (an
+    /// alert) is named, so the capture that leaves it out fails its
+    /// scenario rather than standing for it.
+    func testAMacCaptureNamesAnAlertItDoesNotDraw() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: Color.white.frame(width: 800, height: 600).alert("Delete?", isPresented: .constant(true)) {
+            Button("Delete", role: .destructive) {}
+        }))
+        XCTAssertEqual(canvas.undrawn, ["an alert"])
+    }
+
+    /// A stock Mac control's parts are read as its own, named as VoiceOver
+    /// names them: a Stepper's arrows and a scroller's parts marked `part`
+    /// with their control's name, a Picker or a TextField by the label
+    /// titling it, and a toolbar item framed by its control, never by the
+    /// slot its viewer lays out (52 pt tall in a 52 pt toolbar, on macOS
+    /// 27.2). Scroll bars are shown always, as with a mouse attached, so the
+    /// sidebar's list draws its scroller.
+    func testAMacStockControlsPartsAreItsOwnAndAToolbarItemIsItsControlsSize() throws {
+        UserDefaults.standard.set("Always", forKey: "AppleShowScrollBars")
+        defer { UserDefaults.standard.removeObject(forKey: "AppleShowScrollBars") }
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 900, height: 500), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("r0")) {
+                ForEach(0..<60) { Text("Recipe \($0)").tag("r\($0)") }
+            }
+        } detail: {
+            Form {
+                Stepper("Servings: 4", value: .constant(4), in: 1...12)
+                Picker("Category", selection: .constant("a")) { Text("Soup").tag("a"); Text("Bread").tag("b") }
+                Picker(selection: .constant("a")) { Text("Soup").tag("a") } label: { Text("Kind") }
+                TextField(text: .constant("Leek soup")) { Text("Title") }
+                TextField("Notes", text: .constant(""))
+            }
+            .toolbar { ToolbarItem { Button {} label: { Label("Add", systemImage: "plus") } } }
+        }))
+        let found = canvas.found()
+        let controls = found.filter { ["button", "picker", "text_field"].contains($0.role) && $0.frame.width > 0 && $0.frame.height > 0 }
+        XCTAssertEqual(controls.filter { ($0.label ?? "").isEmpty }.map { "\($0.role) \($0.frame)" }, [], "every control named")
+        let parts = controls.filter(\.part)
+        XCTAssertEqual(parts.filter { $0.label == "Servings: 4" }.count, 2, "the stepper's arrows: \(parts)")
+        XCTAssertTrue(parts.contains { $0.label != "Servings: 4" }, "the scroller's parts: \(parts)")
+        XCTAssertEqual(controls.filter { $0.role == "picker" }.map(\.label), ["Category", "Kind"])
+        XCTAssertEqual(controls.filter { $0.role == "text_field" }.map(\.label), ["Title", "Notes"])
+        XCTAssertEqual(controls.filter { !$0.part && $0.role == "button" }.map(\.label), ["Hide Sidebar", "Add"])
+        let add = try XCTUnwrap(controls.first { $0.label == "Add" })
+        let bar = try XCTUnwrap(found.first { $0.role == "toolbar" })
+        XCTAssertLessThan(add.frame.height, 44, "the toolbar's control, not its slot: \(add.frame) in \(bar.frame)")
+        XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
+    }
+
+    /// A capture's undrawn presentations fail its scenario in the manifest,
+    /// beside the scenario's own failed expectations.
+    func testACaptureMissingWhatItsScenarioPresentsFailsTheScenario() {
+        var drawn = Samples.capture
+        drawn.undrawn = nil
+        XCTAssertNil(Captures.failing(host.catalog, [drawn])["list-two"])
+        let failing = Captures.failing(host.catalog, [drawn, Samples.capture])
+        XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"])
+    }
+
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is
     /// refused wherever it is asked for, by the session itself, and every
     /// run over the catalog leaves it out and names it, keeping the Mac
