@@ -30,6 +30,12 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 # standins = ["<directory>"]
 
 [[promise]]
+name = "mac-host-draws-as-its-tests"
+says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"

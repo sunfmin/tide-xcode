@@ -261,6 +261,52 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// `tide-host` records the SDK it was built with, as an app Xcode builds
+    /// does: SwiftUI lays a window out as that SDK's apps get it. SwiftPM's
+    /// link otherwise records the deployment target (macOS 14), and SwiftUI
+    /// then builds a toolbar without its flexible spaces: a `.primaryAction`
+    /// beside a `.secondaryAction` is drawn mid-bar, never at the trailing
+    /// edge where the same app run normally has it.
+    func testTheMacHostRecordsTheSDKItWasBuiltWith() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let shown = try Command.run(["xcrun", "vtool", "-show-build", binary.path]).output
+        let sdk = try Command.run(["xcrun", "--sdk", "macosx", "--show-sdk-version"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let recorded = shown.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix("sdk ") }
+        XCTAssertEqual(recorded, "sdk \(sdk)", "tide-host's build version: \(shown)")
+    }
+
+    /// A split view's sidebar is drawn as a focused window shows it, light
+    /// or dark: its glass over the window's background, its rows and its
+    /// toggle over that in the window's appearance, never the black
+    /// `cacheDisplay` leaves where the window server composites the glass
+    /// (macOS 26 and later, the host built with that SDK).
+    func testAMacCaptureDrawsTheSidebarsGlassAndItsRows() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List { Text("Soup") }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sidebar-\(dark).png")
+            try Session.write(png, to: path)
+            let pixels = try Pixels(path.path)
+            func background(_ pixel: Pixels.RGB) -> Bool { dark ? max(pixel.red, pixel.green, pixel.blue) < 0.3 : min(pixel.red, pixel.green, pixel.blue) > 0.8 }
+            func ink(_ pixel: Pixels.RGB) -> Bool { dark ? min(pixel.red, pixel.green, pixel.blue) > 0.6 : max(pixel.red, pixel.green, pixel.blue) < 0.4 }
+            func within(_ frame: CGRect) -> [Pixels.RGB] { pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height) }
+            let sidebar = try XCTUnwrap(found.first { $0.role == "sidebar" }, "\(found.map(\.role))")
+            let pane = within(CGRect(x: 4, y: sidebar.frame.height - 60, width: sidebar.frame.width - 8, height: 40))
+            XCTAssertTrue(pane.allSatisfy(background), "dark \(dark): the sidebar's glass below its rows: \(Array(Set(pane.map { "\($0.red) \($0.green) \($0.blue)" })).prefix(4))")
+            for (name, element) in [("row", found.first { $0.text == "Soup" }), ("toggle", found.first { $0.label == "Hide Sidebar" })] {
+                let drawn = within(try XCTUnwrap(element, "no \(name): \(found.map { $0.label ?? $0.text ?? $0.role })").frame)
+                XCTAssertTrue(drawn.contains(where: ink) && drawn.contains(where: background), "dark \(dark): the \(name) drawn over the glass at \(element!.frame)")
+            }
+        }
+    }
+
     /// A `.sheet` is drawn over the window it is presented from, as the
     /// Mac shows it, centered below the toolbar, and its elements are read
     /// with the window's, where it is drawn: never a capture of the
