@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 17413,
-      "test_lines": 8750,
-      "tests": 279,
+      "prod_lines": 17364,
+      "test_lines": 8758,
+      "tests": 280,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4487,
+      "covered_lines": 4460,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4712,
-      "test_lines": 2405,
-      "tests": 111,
+      "prod_lines": 4782,
+      "test_lines": 2492,
+      "tests": 116,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2269,
+      "covered_lines": 2325,
       "uncovered_lines": 265
     },
     "starter": {
@@ -28,12 +28,12 @@
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 443,
+      "prod_lines": 476,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
       "test_seconds": 0.462,
-      "covered_lines": 101,
+      "covered_lines": 104,
       "uncovered_lines": 122
     }
   },
@@ -211,33 +211,6 @@
       "reason": "imports the development p12 into a keychain and finds its identity with security(1): runs only with the real signing credentials (IOSHostSetupTests, which assert the refusal without them)"
     },
     {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
-      "start": 9,
-      "end": 189,
-      "function": "$s8TasksApp0A4RootV4bodyQrvg",
-      "hash": "bfb6139f502f4d92",
-      "reason": "a SwiftUI view body: drawn by the hosts the runtime tests run (HostTests' captures and inspections assert what it shows); a fast test could only call body, not assert what it draws"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
-      "start": 100,
-      "end": 103,
-      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
-      "hash": "7e0eeb4443c02d13",
-      "reason": "what Xcode's #Preview draws: an opaque view, run by Xcode's canvas; a fast test could only call it"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
-      "start": 179,
-      "end": 181,
-      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
-      "hash": "b12dd45fd9990272",
-      "reason": "the prototype's root view, an opaque SwiftUI view that the host draws (HostTests assert its captures); a fast test could only call it"
-    },
-    {
       "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/Screens.swift",
       "start": 22,
@@ -314,20 +287,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2071,
-      "test_seconds": 873.861
+      "uncovered_lines": 2077,
+      "test_seconds": 846.239
     },
     "runtime": {
       "uncovered_lines": 863,
-      "test_seconds": 147.122
+      "test_seconds": 139.692
     },
     "starter": {
       "uncovered_lines": 586,
-      "test_seconds": 3.75
+      "test_seconds": 3.3
     },
     "tasks": {
-      "uncovered_lines": 143,
-      "test_seconds": 0.744
+      "uncovered_lines": 159,
+      "test_seconds": 0.609
     }
   }
 }
