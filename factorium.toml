@@ -28,12 +28,16 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # no moon: slimfit's moonbit suite builds and tests with the one
 # scripts/moon-path names. The step measures the benchmark's apps with the
 # tip's release build, once a version (bench/README.md); its `next` files
-# that version's regressions against the one before.
+# that version's regressions against the one before. Timed 2026-12-14 from
+# a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
+# 300 s of it), the tasks line 353 s, 680 s in all; the limit is the hold
+# bound, 2.6 times that. Every 4 hours: the benchmark measures a version
+# once, so a run with no new version costs its build and the tasks line.
 [idle]
 steps = [". scripts/moon-path && moon build --target native --release && moon run --target native --release cmd/benchmark -- run"]
 tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next"
-every = 86400
-limit = 600
+every = 14400
+limit = 1800
 
 # A release: packaging/release.sh builds tide-xcode for macOS arm64 and runs the
 # tap's release workflow, which signs, notarizes and publishes the formula
