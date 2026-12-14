@@ -1,0 +1,13 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Due" : {
+      "comment" : "The compose sheet's due row: the app's own catalog string, which a Mac sheet draws in the variant's language.",
+      "localizations" : {
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vence" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "截止" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
