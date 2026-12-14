@@ -61,11 +61,14 @@ test "repeated_text: a title and a field saying one thing trip it; different tex
 }
 
 ///|
-test "primary_action: none prominent, too many, or one disabled at rest trips it" {
+test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
+  let name = el("name", "text_field", [16, 120, 358, 44], fields={
+    "label": "Name",
+  })
   let save = button("save")
   save.remove("prominent")
-  assert_eq(finds("primary_action", [save]), ["primary_action:S/s"])
-  assert_eq(finds("primary_action", [button("save")]), [])
+  assert_eq(finds("primary_action", [name, save]), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [name, button("save")]), [])
   let three = [button("a"), button("b"), button("c")]
   assert_eq(finds("primary_action", three), ["primary_action:S/s"])
   assert_eq(finds("primary_action", [button("a"), button("b")]), [])
@@ -77,6 +80,50 @@ test "primary_action: none prominent, too many, or one disabled at rest trips it
   secondary.remove("prominent")
   secondary["enabled"] = false
   assert_eq(finds("primary_action", [button("save"), secondary]), [])
+}
+
+///|
+test "primary_action: a list's plain create button and its rows ask for no prominent action" {
+  // A list: its create button a plain `+` in the bar, its
+  // rows buttons; the native pattern, as Reminders and Notes draw it.
+  let bar = el("navigation-bar", "toolbar", [0, 54, 393, 96])
+  let add = button("compose")
+  add.remove("prominent")
+  add["frame"] = [343, 54, 42, 44]
+  let row = button("row.check")
+  row.remove("prominent")
+  row["frame"] = [16, 189, 361, 66]
+  assert_eq(finds("primary_action", [bar, row, add]), [])
+  assert_eq(finds("primary_action", [bar, row, add], platform="macOS"), [])
+  // Nor does a disabled plain button there stand for a missing primary.
+  row["enabled"] = false
+  assert_eq(finds("primary_action", [bar, row, add]), [])
+}
+
+///|
+test "primary_action: a picker's selected choices are no prominent actions" {
+  // A new-habit form: the chosen symbol and colour
+  // chips draw filled, selected; only Add is an action.
+  let name = el("name", "text_field", [16, 120, 358, 44], fields={
+    "label": "Name",
+  })
+  let chip = (id : String) => {
+    let c = button(id)
+    c["selected"] = true
+    c
+  }
+  let chips = [chip("form.symbol.book.fill"), chip("form.color.coral")]
+  assert_eq(
+    finds("primary_action", [name, ..chips, button("form.save"), button("x")]),
+    [],
+  )
+  // A selected choice is no primary either: a form with nothing else
+  // prominent still asks for its confirmation.
+  let save = button("form.save")
+  save.remove("prominent")
+  assert_eq(finds("primary_action", [name, ..chips, save]), [
+    "primary_action:S/s",
+  ])
 }
 
 ///|

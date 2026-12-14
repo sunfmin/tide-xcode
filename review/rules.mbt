@@ -22,7 +22,7 @@ pub(all) enum Rule {
   Token
   /// The same visible text more than once on a screen.
   Repeated
-  /// No prominent primary action, too many, or one disabled at rest.
+  /// A form with no prominent action, too many, or one disabled at rest.
   Primary
   /// A Mac window stacking levels in one full-width column, no sidebar.
   MacNavigation
@@ -94,7 +94,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     ImageLabel => ["AD-083", "AD-084"]
     Token => ["AD-021", "AD-022", "AD-159", "AD-182"]
     Repeated => ["AD-143", "AD-144"]
-    Primary => ["AD-196", "AD-145"]
+    Primary => ["AD-196", "AD-145", "AD-173"]
     MacNavigation => ["AD-166", "AD-176"]
     MacToolbar => ["AD-166", "AD-173"]
     MacSizing => ["AD-175"]
@@ -156,7 +156,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
-      "Warning, taste. A capture with buttons but none `prominent`, or more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a screen with no prominent action (AD-196, AD-145)."
+      "Warning, taste. A form (a capture holding a `text_field`) with buttons but none `prominent`, its confirmation; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on such a form with no prominent action. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence, and a choice drawn `selected` (a picker's chip) counts as no action (AD-196, AD-145, AD-173)."
     MacNavigation =>
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>

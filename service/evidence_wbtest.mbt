@@ -50,6 +50,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
         enabled: true,
         prominent: false,
         heading: false,
+        selected: false,
         part: false,
         background: None,
       },
