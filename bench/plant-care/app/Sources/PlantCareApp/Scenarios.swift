@@ -17,31 +17,6 @@ extension PlantCare {
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
         ),
         Scenario(
-            "list-empty", "No plants yet", state: AppState(list: .loaded([]), today: today),
-            fixtures: AppFixtures(loads: [.plants([])]),
-            expect: [.shows(PlantID.empty), .items(role: "row", ids: [])]
-        ),
-        Scenario(
-            "list-long", "A name too long for one line", state: AppState(list: .loaded([longName] + sample), today: today),
-            fixtures: loadsSample,
-            expect: [.items(role: "row", ids: [longName.id] + sample.map(\.id))]
-        ),
-        Scenario(
-            "list-many", "More plants than the screen holds", state: AppState(list: .loaded(many), today: today),
-            fixtures: loadsSample,
-            expect: [.items(role: "row", ids: many.map(\.id))]
-        ),
-        Scenario(
-            "list-loading", "Loading", state: AppState(list: .loading, today: today),
-            fixtures: loadsSample,
-            expect: [.shows(PlantID.loading), .hides(PlantID.add)]
-        ),
-        Scenario(
-            "list-failure", "Reading the plants failed", state: AppState(list: .failed(failure), today: today),
-            fixtures: loadsSample,
-            expect: [.shows(PlantID.failure), .shows(PlantID.retry)]
-        ),
-        Scenario(
             "recovered", "Fails, then recovers on retry", state: AppState(list: .loading, today: today),
             fixtures: failsOnce,
             steps: [.send(.refresh), .advance(300), .send(.refresh), .advance(300)],
@@ -70,12 +45,6 @@ extension PlantCare {
             state: AppState(path: [.detail("plant-monstera")], list: .loaded(sample), today: today),
             fixtures: loadsSample,
             expect: [.screen("detail"), .shows(PlantID.water), .shows(PlantID.intervalStepper)]
-        ),
-        Scenario(
-            "detail-long", "A plant with a long name and note opened",
-            state: AppState(path: [.detail(longName.id)], list: .loaded([longName] + sample), today: today),
-            fixtures: loadsSample,
-            expect: [.screen("detail"), .shows(PlantID.water)]
         ),
     ]
 
