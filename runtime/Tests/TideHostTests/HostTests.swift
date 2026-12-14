@@ -367,7 +367,7 @@ final class HostTests: XCTestCase {
     /// A `.sheet` is drawn in the variant's locale, as on a Mac set to it,
     /// though the app passes nothing into it: SwiftUI gives the window it
     /// makes for a sheet the process's locale, not the presenting view's,
-    /// so each draw makes the process's the variant's (tide-xcode#88). In
+    /// so each draw makes the process's the variant's. In
     /// turn, so a locale drawn first never stays.
     func testAMacSheetIsDrawnInTheVariantsLocale() throws {
         for (locale, month) in [("es_ES", "Enero"), ("en_US", "January"), ("es_ES", "Enero")] {

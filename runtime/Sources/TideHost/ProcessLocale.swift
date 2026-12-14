@@ -2,7 +2,7 @@ import Foundation
 
 /// The locale the host's process reads as its current one. SwiftUI gives a
 /// window it makes itself, a Mac `.sheet`'s, the process's locale, not the
-/// presenting view's (tide-xcode#88): on a device set to a locale the two
+/// presenting view's (measured on macOS 27.2, `HostTests`): on a device set to a locale the two
 /// are the same, so a canvas makes the process's its variant's before it
 /// draws or reads a frame. Held in the in-memory argument domain, never
 /// written to the host's preferences.

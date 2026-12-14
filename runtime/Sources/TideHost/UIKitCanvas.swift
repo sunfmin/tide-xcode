@@ -5,7 +5,8 @@ import UIKit
 
 /// What draws a session in the iOS host's app: a UIKit window of its own in
 /// the app's window scene, the production view in a `UIHostingController`
-/// under a container that sets the variant's traits. Its accessibility
+/// under a container, in a window that sets the variant's traits: a sheet
+/// UIKit presents in it takes them too. Its accessibility
 /// elements are read in process; its fields are edited through UIKit's own
 /// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
 /// (docs/adr/0017-ios-host.md).
@@ -103,15 +104,17 @@ final class Canvas {
     }()
 
     /// Sizes the window as `variant` and sets the traits it stands for:
-    /// size classes, idiom, appearance and text size.
+    /// size classes, idiom, appearance and text size. On the window, not
+    /// the container: a controller UIKit presents, a `.sheet`'s, inherits
+    /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
-        container.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
-        container.traitOverrides.verticalSizeClass = .regular
-        container.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
-        container.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
-        container.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
+        window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
+        window.traitOverrides.verticalSizeClass = .regular
+        window.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
+        window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
+        window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
         window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
     }
 
@@ -197,8 +200,9 @@ final class Canvas {
 
     /// What is presented that `png` does not draw: none is named, as UIKit
     /// presents a sheet, a popover and an alert in the session's own
-    /// window, which `png` draws whole. Not yet measured: the reference
-    /// prototype the iOS host's tests run presents nothing.
+    /// window, which `png` draws whole: the reference prototype's compose
+    /// sheet is drawn and read in the kept simulator (`SimulatorTests`); a
+    /// popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
     /// The scene's size in points.
