@@ -272,6 +272,37 @@ test "light/dark: a color that is no token in its appearance is a warning" {
 }
 
 ///|
+test "light/dark: the fills a stock grouped list draws are tokens; an app's own fill is not" {
+  let fill = (id : String, bg : String) => {
+    "id": Json::string(id),
+    "role": "container",
+    "frame": [16, 100, 358, 44],
+    "background": Json::string(bg),
+  }
+  let off = (elements : Array[Map[String, Json]], appearance : String) => {
+    found([capture("S", "s", elements, appearance~)]).filter(f => {
+      f.0.has_prefix("off_token")
+    })
+  }
+  // The grouped background and its sections, in light; in dark, and
+  // elevated in a sheet or a split view's column.
+  assert_eq(off([fill("list", "#F2F2F7")], "light"), [])
+  assert_eq(off([fill("row", "#1C1C1E"), fill("column", "#2C2C2E")], "dark"), [])
+  let sidebar = fill("sidebar", "#F2F2F7")
+  sidebar["role"] = "sidebar"
+  assert_eq(off([sidebar], "light"), [])
+  // A fill the app chose is no token.
+  assert_eq(off([fill("banner", "#3D3D42")], "dark"), [
+    ("off_token:S/s#banner", "warning"),
+  ])
+  // Text is no stock container: its background is judged as ever.
+  let caption = text("caption")
+  caption["background"] = "#2C2C2E"
+  caption["foreground"] = "#F2F2F7"
+  assert_eq(off([caption], "dark"), [("off_token:S/s#caption", "warning")])
+}
+
+///|
 test "coverage: a screen in scope without dark, Chinese or a large text size is an error" {
   let keys = found([capture("S", "s", [text("t")])])
   assert_eq(keys, [("coverage:S/s", "error")])

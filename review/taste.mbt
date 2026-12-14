@@ -367,6 +367,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
     let around = parent(filled, e)
     inset &&
+    !c.stock(e) &&
     (match around {
       Some(a) => a.background != e.background
       None => true

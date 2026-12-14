@@ -152,7 +152,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -166,7 +166,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Readable =>
       "Warning, taste. A macOS `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
-      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need (AD-170, AD-161, AD-150)."
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns) makes no card (AD-170, AD-161, AD-150)."
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
@@ -254,6 +254,16 @@ fn Gather::found(self : Gather) -> Array[Found] {
 ///|
 
 ///|
+/// Whether `e` is a stock container filled with the system's own color (a
+/// List's or a Form's grouped background or section, a sidebar, a split
+/// view's column): a fill the app did not choose.
+fn Capture::stock(self : Capture, e : Element) -> Bool {
+  grouping(e.role) &&
+  e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
+  @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
+}
+
+///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 pub fn run(
@@ -292,8 +302,9 @@ pub fn run(
         }
       }
       // A foreground is drawn over its background; a background over the
-      // window.
-      for drawn in [(fg, bg), (bg, None)] {
+      // window, unless a stock container draws it.
+      let fill = if c.stock(e) { None } else { bg }
+      for drawn in [(fg, bg), (fill, None)] {
         if drawn.0 is Some(rgb) &&
           system.token_of(
             rgb,

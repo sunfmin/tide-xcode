@@ -34,14 +34,16 @@ fn line(
 }
 
 ///|
-/// The keys `rule` finds in one capture of `elements` on `platform`.
+/// The keys `rule` finds in one capture of `elements` on `platform`, in
+/// `appearance`.
 fn finds(
   rule : String,
   elements : Array[Map[String, Json]],
   platform~ : String = "iOS",
+  appearance~ : String = "light",
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
-  found([capture("S", "s", elements, platform~, host~)])
+  found([capture("S", "s", elements, platform~, host~, appearance~)])
   .filter(f => f.0.has_prefix("\{rule}:"))
   .map(f => f.0)
 }
@@ -151,14 +153,72 @@ test "card: a card in a card trips it, one card on iOS does not, any card on the
     "background": "#F2F2F7",
   })
   let outer = el("outer", "container", [16, 100, 358, 300], fields={
-    "background": "#FFFFFF",
+    "background": "#FFF4E0",
   })
   let inner = el("inner", "container", [32, 120, 326, 100], fields={
-    "background": "#F2F2F7",
+    "background": "#EADBC0",
   })
   assert_eq(finds("card", [page, outer, inner]), ["card:S/s#inner"])
   assert_eq(finds("card", [page, outer]), [])
   assert_eq(finds("card", [page, outer], platform="macOS"), ["card:S/s#outer"])
+}
+
+///|
+test "card: the system's grouped sections, in a split view's columns, a sheet or a Mac form, are no cards" {
+  // An iPad detail's middle column, inset-grouped: the column the grouped
+  // background, its rows the grouped sections, in light and in dark, where
+  // the rows of a column beside the sidebar are elevated.
+  let window = (bg : String) => {
+    el("window", "container", [0, 0, 390, 844], fields={
+      "background": Json::string(bg),
+    })
+  }
+  let column = (bg : String) => {
+    el("column", "container", [100, 0, 190, 844], fields={
+      "background": Json::string(bg),
+    })
+  }
+  let row = (bg : String) => {
+    el("row", "container", [108, 100, 174, 44], fields={
+      "background": Json::string(bg),
+    })
+  }
+  assert_eq(
+    finds("card", [window("#BDBDC3"), column("#F2F2F7"), row("#FFFFFF")]),
+    [],
+  )
+  assert_eq(
+    finds(
+      "card",
+      [window("#000000"), column("#000000"), row("#1C1C1E")],
+      appearance="dark",
+    ),
+    [],
+  )
+  assert_eq(
+    finds(
+      "card",
+      [window("#000000"), column("#1C1C1E"), row("#2C2C2E")],
+      appearance="dark",
+    ),
+    [],
+  )
+  // A Mac sheet's grouped Form: its sections are the system's.
+  let sheet = el("sheet", "container", [100, 52, 190, 400], fields={
+    "background": "#FFFFFF",
+  })
+  let section = el("section", "container", [120, 100, 150, 36], fields={
+    "background": "#F7F7F7",
+  })
+  assert_eq(
+    finds("card", [window("#FFFFFF"), sheet, section], platform="macOS"),
+    [],
+  )
+  // An app's own card in a column is still one.
+  assert_eq(
+    finds("card", [window("#BDBDC3"), column("#FFF4E0"), row("#EADBC0")]),
+    ["card:S/s#row"],
+  )
 }
 
 ///|
