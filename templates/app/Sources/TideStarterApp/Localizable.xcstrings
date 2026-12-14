@@ -61,6 +61,16 @@
         }
       }
     },
+    "Allow access to your items so the app can show your to-dos and save the ones you add.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问你的项目，以便此应用显示你的待办事项并保存你新增的事项。"
+          }
+        }
+      }
+    },
     "Couldn’t Load Items": {
       "localizations": {
         "zh-Hans": {
@@ -177,16 +187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择一个项目来重命名或标记为完成。"
-          }
-        }
-      }
-    },
-    "This app needs access to your items.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此应用需要访问你的项目。"
           }
         }
       }
