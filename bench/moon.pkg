@@ -1,0 +1,8 @@
+// The benchmark's judgement, pure: a project's row at one version as
+// `cmd/benchmark` measured it, and the regressions between two rows as the
+// tasks the idle line files. No I/O. Not proof-enabled: its rows hold
+// maps, which `moon prove` cannot read.
+
+import {
+  "moonbitlang/core/json",
+} for "test"

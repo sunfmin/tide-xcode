@@ -1,0 +1,91 @@
+{
+  "kind": "tide-xcode.design-system",
+  "version": 1,
+  "platforms": [
+    "iOS",
+    "macOS"
+  ],
+  "variants": {
+    "locales": [
+      "en",
+      "es"
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "text_sizes": [
+      "large",
+      "accessibility3"
+    ]
+  },
+  "colors": {
+    "text.primary": {
+      "light": "label",
+      "dark": "label"
+    },
+    "text.secondary": {
+      "light": "secondaryLabel",
+      "dark": "secondaryLabel"
+    },
+    "text.onAccent": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "surface.base": {
+      "light": "systemBackground",
+      "dark": "systemBackground"
+    },
+    "accent": {
+      "light": "#C2410C",
+      "dark": "#C2410C"
+    }
+  },
+  "contrast": [
+    {
+      "foreground": "text.primary",
+      "background": "surface.base",
+      "text": "body"
+    },
+    {
+      "foreground": "text.secondary",
+      "background": "surface.base",
+      "text": "button"
+    },
+    {
+      "foreground": "text.onAccent",
+      "background": "accent",
+      "text": "button"
+    }
+  ],
+  "typography": {
+    "title": {
+      "style": "largeTitle",
+      "weight": "bold"
+    },
+    "body": {
+      "style": "body"
+    },
+    "caption": {
+      "style": "caption"
+    },
+    "button": {
+      "style": "headline"
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "s": 8,
+    "m": 16,
+    "l": 24
+  },
+  "controls": {
+    "minimum_target": 44,
+    "mac_control_size": "regular"
+  },
+  "motion": {
+    "standard": {
+      "duration_ms": 250
+    }
+  }
+}

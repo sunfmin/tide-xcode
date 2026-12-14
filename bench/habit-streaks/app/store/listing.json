@@ -1,0 +1,37 @@
+{
+  "kind": "tide-xcode.listing",
+  "version": 1,
+  "privacy_url": "",
+  "support_url": "",
+  "marketing_url": "",
+  "editions": {
+    "main": {
+      "en": {
+        "name": "HabitStreaks",
+        "subtitle": "",
+        "description": "Track a handful of daily habits and their streaks.",
+        "keywords": "",
+        "promotional_text": "",
+        "whats_new": "",
+        "screenshots": [
+          "list",
+          "detail",
+          "new-habit-filled"
+        ]
+      },
+      "es": {
+        "name": "HabitStreaks",
+        "subtitle": "",
+        "description": "Track a handful of daily habits and their streaks.",
+        "keywords": "",
+        "promotional_text": "",
+        "whats_new": "",
+        "screenshots": [
+          "list",
+          "detail",
+          "new-habit-filled"
+        ]
+      }
+    }
+  }
+}

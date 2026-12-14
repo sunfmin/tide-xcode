@@ -1,0 +1,9 @@
+// The benchmark (bench/README.md): its verbs parsed here; what it does is
+// the effect package's (service/benchmark.mbt), its judgement the pure
+// bench package's.
+import {
+  "tide-xcode/service",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

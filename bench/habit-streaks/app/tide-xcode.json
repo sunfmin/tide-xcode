@@ -1,0 +1,37 @@
+{
+  "kind": "tide-xcode.project",
+  "version": 1,
+  "name": "HabitStreaks",
+  "bundle_id": "com.example.habitstreaks",
+  "summary": "Track a handful of daily habits and their streaks.",
+  "platforms": [
+    "iOS",
+    "macOS"
+  ],
+  "locales": [
+    "en",
+    "es"
+  ],
+  "editions": [
+    "main"
+  ],
+  "app_version": "1.0.0",
+  "build": 1,
+  "core_flows": [
+    {
+      "id": "create-habit",
+      "summary": "Open the new-habit form from the list, name the habit and add it.",
+      "scenarios": [
+        "add-habit"
+      ]
+    },
+    {
+      "id": "check-today",
+      "summary": "Check a habit off for today from the list.",
+      "scenarios": [
+        "check-today"
+      ]
+    }
+  ],
+  "modules": []
+}

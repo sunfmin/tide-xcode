@@ -1,0 +1,43 @@
+{
+  "kind": "tide-xcode.project",
+  "version": 1,
+  "name": "Pantry",
+  "bundle_id": "com.example.pantry",
+  "summary": "Track the food in your fridge, freezer and cupboard and when it expires.",
+  "platforms": [
+    "macOS"
+  ],
+  "locales": [
+    "en",
+    "de"
+  ],
+  "editions": [
+    "main"
+  ],
+  "app_version": "1.0.0",
+  "build": 1,
+  "core_flows": [
+    {
+      "id": "create-item",
+      "summary": "Type a title on the list and add it as a new item.",
+      "scenarios": [
+        "add-item"
+      ]
+    },
+    {
+      "id": "edit-item",
+      "summary": "Open an item from the list, rename it, and return to the list.",
+      "scenarios": [
+        "edit-item"
+      ]
+    },
+    {
+      "id": "complete-item",
+      "summary": "Open an item from the list, mark it done, and return to the list.",
+      "scenarios": [
+        "complete-item"
+      ]
+    }
+  ],
+  "modules": []
+}

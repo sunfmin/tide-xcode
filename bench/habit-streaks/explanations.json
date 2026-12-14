@@ -1,0 +1,541 @@
+{
+  "kind": "tide-xcode.explanations",
+  "version": 1,
+  "explanations": [
+    {
+      "finding": "card:new-habit/new-habit-filled#container",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-10",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-11",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-12",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-13",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-14",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-15",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-3",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-4",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-5",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-7",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-8",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "card:new-habit/new-habit-filled#container-9",
+      "reason": "a Form's sections and rows, drawn by SwiftUI, read as nested cards",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container-2",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container-3",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container-4",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container-5",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:detail/detail#container-6",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-10",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-2",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-3",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-4",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-5",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-6",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-7",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-8",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/add-habit#container-9",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-2",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-3",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-4",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-5",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-6",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-7",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-8",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/check-today#container-9",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-2",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-3",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-4",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-5",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-6",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-7",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-8",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:list/list#container-9",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-10",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-11",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-12",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-13",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-14",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-15",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-16",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-17",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-2",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-3",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-4",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-5",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-6",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-7",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-8",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "off_token:new-habit/new-habit-filled#container-9",
+      "reason": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:detail/detail",
+      "reason": "a selected swatch or a check ring tinted by the app reads as a prominent button",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/add-habit",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/check-today",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/list",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:new-habit/new-habit-filled",
+      "reason": "a selected swatch or a check ring tinted by the app reads as a prominent button",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:detail/detail#detail.title",
+      "reason": "the same words shown twice on the screen",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:detail/detail#habit-read",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:detail/detail#habit-walk",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/add-habit#habit-read",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/add-habit#habit-walk",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/check-today#habit-stretch",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/check-today#habit-walk",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/list#habit-read",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:list/list#habit-walk",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:new-habit/new-habit-filled#habit-read",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:new-habit/new-habit-filled#habit-walk",
+      "reason": "each row's own state, read once per row",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:new-habit/new-habit-filled#text_field",
+      "reason": "one text field read twice, as a field and by its identifier",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:detail/detail#container-5",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:detail/detail#container-6",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:detail/detail#text-7",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/add-habit#text-9",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/check-today#text-8",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/list#text-8",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-10",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-13",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-14",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-15",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-16",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-17",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#container-9",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#form.cancel",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#form.symbol.dumbbell.fill",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#form.symbol.pencil",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#text-7",
+      "reason": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:new-habit/new-habit-filled#text-8",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:list/add-habit#habits.compose",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:list/check-today#habits.compose",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:list/list#habits.compose",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:new-habit/new-habit-filled#form.cancel",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:new-habit/new-habit-filled#form.name",
+      "reason": "a text field in a Form row, whose row is its 44 pt hit area",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:new-habit/new-habit-filled#form.save",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:new-habit/new-habit-filled#habits.compose",
+      "reason": "a button of the navigation bar, whose system hit area extends past its glyph",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:new-habit/new-habit-filled#text_field",
+      "reason": "a text field in a Form row, whose row is its 44 pt hit area",
+      "by": "bench"
+    }
+  ]
+}

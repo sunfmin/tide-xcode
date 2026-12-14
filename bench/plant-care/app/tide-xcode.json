@@ -1,0 +1,36 @@
+{
+  "kind": "tide-xcode.project",
+  "version": 1,
+  "name": "PlantCare",
+  "bundle_id": "com.example.plantcare",
+  "summary": "A log of houseplants and when each was last watered.",
+  "platforms": [
+    "iOS",
+    "iPadOS"
+  ],
+  "locales": [
+    "en"
+  ],
+  "editions": [
+    "main"
+  ],
+  "app_version": "1.0.0",
+  "build": 1,
+  "core_flows": [
+    {
+      "id": "add-plant",
+      "summary": "Open Add Plant from the list, name the plant, set how often to water it, and add it.",
+      "scenarios": [
+        "add-plant"
+      ]
+    },
+    {
+      "id": "water-plant",
+      "summary": "Open a plant that needs water from the list, mark it Watered Today, and return to the list.",
+      "scenarios": [
+        "water-plant"
+      ]
+    }
+  ],
+  "modules": []
+}

@@ -1,0 +1,382 @@
+{
+  "kind": "tide-xcode.bench-findings",
+  "version": 1,
+  "judged_at": "0.1.0+438.gfba9fc1",
+  "findings": [
+    {
+      "key": "card:add/add-sheet#container",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-10",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-11",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-12",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-13",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-14",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-3",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-4",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-6",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:add/add-sheet#container-9",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "label:add/add-sheet#add.name",
+      "true": true,
+      "why": "the text field's label closure gives VoiceOver no name on the iOS host, as the habit-streaks trial found and corrected in its app"
+    },
+    {
+      "key": "label:add/add-sheet#add.room",
+      "true": true,
+      "why": "the text field's label closure gives VoiceOver no name on the iOS host, as the habit-streaks trial found and corrected in its app"
+    },
+    {
+      "key": "label:add/add-sheet#plant.note",
+      "true": true,
+      "why": "the text field's label closure gives VoiceOver no name on the iOS host, as the habit-streaks trial found and corrected in its app"
+    },
+    {
+      "key": "label:detail/detail#plant.note",
+      "true": true,
+      "why": "the text field's label closure gives VoiceOver no name on the iOS host, as the habit-streaks trial found and corrected in its app"
+    },
+    {
+      "key": "off_token:add/add-sheet#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-10",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-11",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-12",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-13",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-14",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-7",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-8",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:add/add-sheet#container-9",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "primary_action:add/add-sheet",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/add-plant",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/list-loaded",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/recovered",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/water-plant",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "repeated_text:add/add-sheet#text_field",
+      "true": false,
+      "why": "one text field read twice, as a field and by its identifier"
+    },
+    {
+      "key": "repeated_text:add/add-sheet#text_field-2",
+      "true": false,
+      "why": "one text field read twice, as a field and by its identifier"
+    },
+    {
+      "key": "repeated_text:add/add-sheet#text_field-3",
+      "true": false,
+      "why": "one text field read twice, as a field and by its identifier"
+    },
+    {
+      "key": "spacing:add/add-sheet#container-13",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#container-14",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#container-15",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#container-16",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#plant.interval-Increment",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#text",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:add/add-sheet#text-2",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:detail/detail#container-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:detail/detail#container-8",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:detail/detail#plant.interval-Increment",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/add-plant#container-10",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/add-plant#container-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/add-plant#text-2",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/list-loaded#container-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/list-loaded#container-9",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/list-loaded#text-2",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/recovered#container-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/recovered#container-9",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/recovered#text-2",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/water-plant#container-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/water-plant#container-9",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:list/water-plant#text-2",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "target_size:add/add-sheet#add.cancel",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:add/add-sheet#add.confirm",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:add/add-sheet#add.name",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:add/add-sheet#add.room",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:add/add-sheet#plant.interval-Decrement",
+      "true": false,
+      "why": "a stock Stepper's arrow, sized by the system"
+    },
+    {
+      "key": "target_size:add/add-sheet#plant.interval-Increment",
+      "true": false,
+      "why": "a stock Stepper's arrow, sized by the system"
+    },
+    {
+      "key": "target_size:add/add-sheet#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:add/add-sheet#text_field",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:add/add-sheet#text_field-2",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:add/add-sheet#text_field-3",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:detail/detail#plant.interval-Decrement",
+      "true": false,
+      "why": "a stock Stepper's arrow, sized by the system"
+    },
+    {
+      "key": "target_size:detail/detail#plant.interval-Increment",
+      "true": false,
+      "why": "a stock Stepper's arrow, sized by the system"
+    },
+    {
+      "key": "target_size:detail/detail#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/add-plant#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/list-loaded#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/recovered#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/water-plant#plants.add",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    }
+  ]
+}

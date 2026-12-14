@@ -1,0 +1,542 @@
+{
+  "kind": "tide-xcode.bench-findings",
+  "version": 1,
+  "judged_at": "0.1.0+438.gfba9fc1",
+  "findings": [
+    {
+      "key": "card:new-habit/new-habit-filled#container",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-10",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-11",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-12",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-13",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-14",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-15",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-3",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-4",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-5",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-7",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-8",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "card:new-habit/new-habit-filled#container-9",
+      "true": false,
+      "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
+    },
+    {
+      "key": "off_token:detail/detail#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:detail/detail#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:detail/detail#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:detail/detail#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:detail/detail#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:detail/detail#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-10",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-7",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-8",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/add-habit#container-9",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-7",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-8",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/check-today#container-9",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-7",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-8",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:list/list#container-9",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-10",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-11",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-12",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-13",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-14",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-15",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-16",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-17",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-2",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-3",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-4",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-5",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-6",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-7",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-8",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "off_token:new-habit/new-habit-filled#container-9",
+      "true": false,
+      "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"
+    },
+    {
+      "key": "primary_action:detail/detail",
+      "true": false,
+      "why": "a selected swatch or a check ring tinted by the app reads as a prominent button"
+    },
+    {
+      "key": "primary_action:list/add-habit",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/check-today",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:list/list",
+      "true": true,
+      "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
+    },
+    {
+      "key": "primary_action:new-habit/new-habit-filled",
+      "true": false,
+      "why": "a selected swatch or a check ring tinted by the app reads as a prominent button"
+    },
+    {
+      "key": "repeated_text:detail/detail#detail.title",
+      "true": true,
+      "why": "the same words shown twice on the screen"
+    },
+    {
+      "key": "repeated_text:detail/detail#habit-read",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:detail/detail#habit-walk",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/add-habit#habit-read",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/add-habit#habit-walk",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/check-today#habit-stretch",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/check-today#habit-walk",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/list#habit-read",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:list/list#habit-walk",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:new-habit/new-habit-filled#habit-read",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:new-habit/new-habit-filled#habit-walk",
+      "true": false,
+      "why": "each row's own state, read once per row"
+    },
+    {
+      "key": "repeated_text:new-habit/new-habit-filled#text_field",
+      "true": false,
+      "why": "one text field read twice, as a field and by its identifier"
+    },
+    {
+      "key": "spacing:detail/detail#container-5",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:detail/detail#container-6",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:detail/detail#text-7",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/add-habit#text-9",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/check-today#text-8",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:list/list#text-8",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-10",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-13",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-14",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-15",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-16",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-17",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#container-9",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#form.cancel",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#form.symbol.dumbbell.fill",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#form.symbol.pencil",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#text-7",
+      "true": false,
+      "why": "a gap SwiftUI's Form, List or navigation bar lays out, not the app's"
+    },
+    {
+      "key": "spacing:new-habit/new-habit-filled#text-8",
+      "true": true,
+      "why": "a gap the app's own stack sets off the scale"
+    },
+    {
+      "key": "target_size:list/add-habit#habits.compose",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/check-today#habits.compose",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:list/list#habits.compose",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:new-habit/new-habit-filled#form.cancel",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:new-habit/new-habit-filled#form.name",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    },
+    {
+      "key": "target_size:new-habit/new-habit-filled#form.save",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:new-habit/new-habit-filled#habits.compose",
+      "true": false,
+      "why": "a button of the navigation bar, whose system hit area extends past its glyph"
+    },
+    {
+      "key": "target_size:new-habit/new-habit-filled#text_field",
+      "true": false,
+      "why": "a text field in a Form row, whose row is its 44 pt hit area"
+    }
+  ]
+}
