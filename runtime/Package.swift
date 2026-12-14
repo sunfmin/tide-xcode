@@ -20,12 +20,8 @@ let tests: [Target] = FileManager.default.fileExists(atPath: Context.packageDire
 /// The oldest macOS the runtime runs on.
 let macOS = "14.0"
 
-/// The macOS host is linked recording the SDK this build compiles against,
-/// the one `SDKROOT` names, as an app Xcode builds is: SwiftUI lays out a
-/// window as that SDK's apps get it. SwiftPM's link records the deployment
-/// target as the SDK, and SwiftUI then draws the host's windows as a macOS
-/// 14 app's: a toolbar without its flexible spaces, a `.primaryAction`
-/// mid-bar.
+/// The macOS host is linked recording the SDK `SDKROOT` names, as an app
+/// Xcode builds is (docs/adr/0024-mac-host-linked-with-its-sdk.md).
 let builtWith: [LinkerSetting] = Context.environment["SDKROOT"]
     .flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0).appendingPathComponent("SDKSettings.json")) }
     .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

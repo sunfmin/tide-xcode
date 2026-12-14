@@ -262,11 +262,7 @@ final class HostTests: XCTestCase {
     }
 
     /// `tide-host` records the SDK it was built with, as an app Xcode builds
-    /// does: SwiftUI lays a window out as that SDK's apps get it. SwiftPM's
-    /// link otherwise records the deployment target (macOS 14), and SwiftUI
-    /// then builds a toolbar without its flexible spaces: a `.primaryAction`
-    /// beside a `.secondaryAction` is drawn mid-bar, never at the trailing
-    /// edge where the same app run normally has it.
+    /// does (ADR 0024): its toolbar lays out as the same app's run normally.
     func testTheMacHostRecordsTheSDKItWasBuiltWith() throws {
         let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let shown = try Command.run(["xcrun", "vtool", "-show-build", binary.path]).output

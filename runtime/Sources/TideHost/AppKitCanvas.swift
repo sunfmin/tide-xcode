@@ -211,15 +211,15 @@ final class Canvas {
     /// tints (a `.borderedProminent` toolbar button's) with its tint.
     @available(macOS 26, *)
     private func fillGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        let shown = Canvas.views(in: frame).compactMap { $0 as? NSGlassEffectView }.filter { !$0.isHiddenOrHasHiddenAncestor }
-        let columns = Canvas.columns(of: frame)
+        let views = Canvas.views(in: frame).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let shown = views.compactMap { $0 as? NSGlassEffectView }
+        let columns = shown.filter { $0.superview?.superview is NSSplitView }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         var label = (red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0)
         window.effectiveAppearance.performAsCurrentDrawingAppearance {
             if let color = NSColor.labelColor.usingColorSpace(.deviceRGB) {
@@ -252,7 +252,7 @@ final class Canvas {
         // color: drawn there as a vibrant mask, white, which the window
         // server tints.
         let covered = columns.map { $0.convert($0.bounds, to: frame) }
-        for viewer in Canvas.views(in: frame) where String(describing: type(of: viewer)) == "NSToolbarItemViewer" && !viewer.isHiddenOrHasHiddenAncestor
+        for viewer in views where String(describing: type(of: viewer)) == "NSToolbarItemViewer"
             && covered.contains(where: { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }) {
             guard let mask = viewer.bitmapImageRepForCachingDisplay(in: viewer.bounds) else { continue }
             viewer.cacheDisplay(in: viewer.bounds, to: mask)
@@ -294,13 +294,6 @@ final class Canvas {
 
     /// `view` and every view under it.
     private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
-
-    /// The glass of each split view column shown in `frame`: a sidebar's,
-    /// floating over the window.
-    @available(macOS 26, *)
-    private static func columns(of frame: NSView) -> [NSGlassEffectView] {
-        views(in: frame).compactMap { $0 as? NSGlassEffectView }.filter { $0.superview?.superview is NSSplitView && !$0.isHiddenOrHasHiddenAncestor }
-    }
 
     /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
     /// makes and attaches only to a window shown, which this one never is

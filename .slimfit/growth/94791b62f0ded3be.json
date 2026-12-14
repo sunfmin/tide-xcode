@@ -1,0 +1,10 @@
+{
+  "tree": "c71788e6a5205d5b4cb671785e1d486133e10397+9d95f2d007d02a94",
+  "lines": 50,
+  "serves": "tide-xcode#77",
+  "considered": "Inserting NSToolbarFlexibleSpaceItems into SwiftUI's toolbar from the host at sdk 14 (option C, a second diverging layout); an Info.plist with UIDesignRequiresCompatibility to keep pre-glass drawing (measured: not honored by a bare executable); rendering the column's layer tree (draws backdrop layers black); reusing tintGlass's loop, which this extends rather than duplicates",
+  "reviewer": "codex:01a271d9-ce26-7cf0-ba7c-3235f3a1ad41:default",
+  "author": "claude-code:53de5c0f-81e0-51ea-aaab-d62cd8828f56:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, reuse one frame view traversal for glass and toolbar discovery, derive columns from the visible glass list, and delete columns(of:). In runtime/Package.swift and runtime/Tests/TideHostTests/HostTests.swift, replace the repeated SDK-linking rationale with a reference to ADR 0024.",
+  "answer": "Done: one traversal (views) feeds glass, columns and toolbar viewers; columns(of:) deleted; the canvas's existing dark property reused; Package.swift and the test cite ADR 0024 in place of the rationale. -15 lines."
+}
