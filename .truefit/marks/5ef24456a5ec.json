@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Both need a locked session, and Claude does not lock it: only a person can unlock it (watch decision D3492). They wait for the next lock, beside the simulators' locked run.",
+  "source": "docs/adr/0026-drawing-without-a-scene.md:24"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "`layer.render` with no scene is the only way that drew every view.",
+  "source": "docs/adr/0026-drawing-without-a-scene.md:28"
+}
