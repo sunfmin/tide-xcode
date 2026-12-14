@@ -364,6 +364,49 @@ final class HostTests: XCTestCase {
         XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
     }
 
+    /// A sheet's default button, `.borderedProminent` or the default action
+    /// alone, is drawn filled with the accent, as a sheet of a focused
+    /// window shows it on the Mac, and read `prominent`; its Cancel beside
+    /// it is not (tide-xcode#89). SwiftUI makes the sheet's window, which
+    /// draws inactive unless the host makes it answer as the key window.
+    func testAMacCaptureFillsASheetsDefaultButtonWithTheAccent() throws {
+        for (dark, styled) in [(false, true), (true, true), (false, false)] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Color.gray.frame(width: 800, height: 600).sheet(isPresented: .constant(true)) {
+                Form { TextField("Name", text: .constant("Read")) }
+                    .formStyle(.grouped)
+                    .frame(width: 440)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} }
+                        ToolbarItem(placement: .confirmationAction) {
+                            if styled {
+                                Button("Add") {}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                            } else {
+                                Button("Add") {}.keyboardShortcut(.defaultAction)
+                            }
+                        }
+                    }
+            }))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sheet-default-\(dark)-\(styled).png")
+            try Session.write(png, to: path)
+            let elements = Evidence.elements(found, png: png, scale: 2, window: canvas.size)
+            func button(_ label: String) throws -> Element {
+                try XCTUnwrap(elements.first { $0.role == "button" && $0.label == label }, "\(elements.map { $0.label ?? $0.role })")
+            }
+            let (add, cancel) = try (button("Add"), button("Cancel"))
+            let at = "dark \(dark), .borderedProminent \(styled)"
+            XCTAssertTrue(add.prominent, "\(at): Add at \(add.frame) is drawn plain, as Cancel")
+            XCTAssertFalse(cancel.prominent, "\(at): Cancel at \(cancel.frame) is drawn prominent")
+            let f = add.frame
+            let inside = try Pixels(path.path).within(x: f[0] + 3, y: f[1] + 3, width: f[2] - 6, height: f[3] - 6)
+            let accent = inside.filter { $0.blue - $0.red > 0.4 }.count
+            XCTAssertGreaterThan(Double(accent) / Double(max(1, inside.count)), 0.5, "\(at): Add at \(f) is filled with the accent")
+        }
+    }
+
     /// What is presented over the window that the host does not draw (an
     /// alert) is named, so the capture that leaves it out fails its
     /// scenario rather than standing for it.
