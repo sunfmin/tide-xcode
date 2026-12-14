@@ -35,44 +35,45 @@ async test "one host's measurement is its own; several are keyed by host, each m
 
 ///|
 async test "check's strings: a key the sources use that German lacks, named where it is used" {
-  let root = @fs.tmpdir(prefix="tide-xcode-strings")
-  let project = "\{root}/Pantry"
-  let created = handle(
-    New(dir=project, options={
-      name: "Pantry",
-      bundle_id: "com.example.pantry",
-      summary: "",
-      platforms: ["macOS"],
-      locales: ["en", "de"],
-      editions: ["main"],
-    }),
-  )
-  assert_true(
-    created.exit_code().get() == 0,
-    msg=ToJson::to_json(created).stringify(),
-  )
-  let m = see(project).manifest
-  let locales = Array::from_fixed_array(m.locales)
-  // The starter's strings are all in the catalog, in German to review.
-  let starter = strings(project, m).missing(locales)
-  assert_true(starter.iter().all(s => s.state == "needs_review"))
-  put(
-    "\{project}/Sources/PantryApp/Add/AddView.swift",
-    "import SwiftUI\n\nstruct AddView: View {\n    var body: some View {\n        Form {}.navigationTitle(Text(\"New Item\", bundle: .module))\n    }\n}\n",
-  )
-  let found = strings(project, m)
-    .missing(locales)
-    .filter(s => s.state != "needs_review")
-  assert_eq(found, [
-    {
-      locale: "de",
-      key: "New Item",
-      state: "missing",
-      at: ["Sources/PantryApp/Add/AddView.swift:5"],
-    },
-  ])
-  // Without the app's sources, no source uses a string.
-  @fs.remove("\{project}/\{@project.strings_dir(m)}", recursive=true)
-  assert_eq(strings(project, m).missing(locales), [])
-  @fs.remove(root, recursive=true)
+  with_scratch("strings", async fn(root) {
+    let project = "\{root}/Pantry"
+    let created = handle(
+      New(dir=project, options={
+        name: "Pantry",
+        bundle_id: "com.example.pantry",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en", "de"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    let m = see(project).manifest
+    let locales = Array::from_fixed_array(m.locales)
+    // The starter's strings are all in the catalog, in German to review.
+    let starter = strings(project, m).missing(locales)
+    assert_true(starter.iter().all(s => s.state == "needs_review"))
+    put(
+      "\{project}/Sources/PantryApp/Add/AddView.swift",
+      "import SwiftUI\n\nstruct AddView: View {\n    var body: some View {\n        Form {}.navigationTitle(Text(\"New Item\", bundle: .module))\n    }\n}\n",
+    )
+    let found = strings(project, m)
+      .missing(locales)
+      .filter(s => s.state != "needs_review")
+    assert_eq(found, [
+      {
+        locale: "de",
+        key: "New Item",
+        state: "missing",
+        at: ["Sources/PantryApp/Add/AddView.swift:5"],
+      },
+    ])
+    // Without the app's sources, no source uses a string.
+    @fs.remove("\{project}/\{@project.strings_dir(m)}", recursive=true)
+    assert_eq(strings(project, m).missing(locales), [])
+    @fs.remove(root, recursive=true)
+  })
 }
