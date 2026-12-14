@@ -12,6 +12,7 @@ import TideScene
 struct AppRoot: View {
     let state: AppState
     let send: (AppAction) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
     #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// An iPad shows the sidebar beside the item in either orientation,
@@ -70,11 +71,26 @@ struct AppRoot: View {
     }
 
     private var sidebar: some View {
-        ItemListScreen(
+        let width = Self.sidebarWidth(typeSize)
+        return ItemListScreen(
             list: state.list, draft: state.draft, missing: state.missing, sidebar: true, selected: opened?.id,
             send: send
         )
-        .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 360)
+        .navigationSplitViewColumnWidth(min: width.min, ideal: width.ideal, max: width.max)
+    }
+
+    /// A split view column's width, in points.
+    struct ColumnWidth: Equatable {
+        let min, ideal, max: CGFloat
+    }
+
+    /// The sidebar's width at text size `size`: at an accessibility size
+    /// wider, so a title's words stay whole beside its check, not broken
+    /// mid-word beside a pane left empty. The Mac keeps `large`.
+    static func sidebarWidth(_ size: DynamicTypeSize) -> ColumnWidth {
+        size.isAccessibilitySize
+            ? ColumnWidth(min: 380, ideal: 420, max: 480)
+            : ColumnWidth(min: 220, ideal: 280, max: 360)
     }
 
     /// Whether the pane's empty state offers its own Add Item: on an iPad,
