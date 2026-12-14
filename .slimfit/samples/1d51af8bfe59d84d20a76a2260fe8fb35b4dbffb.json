@@ -1,0 +1,21 @@
+{
+  "tip": "1d51af8bfe59d84d20a76a2260fe8fb35b4dbffb",
+  "from": "9c4ca0a10f86d5296cd831af7e5b7789dc19c099",
+  "pool": 3,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/SheetLocale.swift:39:103: replace != with == in SheetLocale.isHostingView",
+        "outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:117:11: replace + with - in Canvas.approximations",
+        "outcome": "unviable"
+      },
+      {
+        "name": "Sources/TideHost/SheetLocale.swift:23:53: replace != with == in SheetLocale.give",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
