@@ -178,9 +178,13 @@ public struct Measure {
         if root.path == "/" { root = package }
         // The copy keeps the root's own name: SwiftPM names a package by its
         // directory, and a dependency by path names it so.
-        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("tide-xcode/measure/\(Measure.tag(root.path))/\(root.lastPathComponent)")
+        let copies = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("tide-xcode/measure")
+        let tag = Measure.tag(root.path)
+        let cache = copies.appendingPathComponent("\(tag)/\(root.lastPathComponent)")
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        try MeasureCache.record(copies.appendingPathComponent(tag), source: root.path)
+        MeasureCache.evict(copies, keeping: tag)
         let synced = try Command.run(["rsync", "-a", "--delete", "--exclude", ".build", "--exclude", ".swiftpm", root.path + "/", cache.path + "/"])
         guard synced.status == 0 else { throw HostError.build("rsync failed: \(synced.output)") }
         let relative = String(package.path.dropFirst(root.path.count))
@@ -366,3 +370,47 @@ struct EditPlan {
 }
 
 #endif
+
+/// The copies `measure` keeps in the user's cache, `<tag>/<name>`, one per
+/// project root, so a project measured again builds incrementally. Each
+/// `<tag>/.tide-measure-source` names the root it copies, and its time is the copy's last
+/// use. Bounded: each run removes every other copy whose project is gone,
+/// unused for `unused`, or past the newest `limit`; a copy that names no
+/// project (made before copies named theirs) goes once unused for `legacy`.
+enum MeasureCache {
+    static let limit = 16
+    static let unused: TimeInterval = 7 * 24 * 3600
+    static let legacy: TimeInterval = 3600
+
+    /// `entry` named as the copy of `source`, used at `now`.
+    static func record(_ entry: URL, source: String, now: Date = Date()) throws {
+        let file = entry.appendingPathComponent(".tide-measure-source")
+        try Data(source.utf8).write(to: file)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+    }
+
+    /// Removes the copies in `directory` past the bound, never `keep`'s.
+    static func evict(_ directory: URL, keeping keep: String, now: Date = Date()) {
+        let files = FileManager.default
+        guard let tags = try? files.contentsOfDirectory(atPath: directory.path) else { return }
+        func modified(_ path: String) -> Date? { (try? files.attributesOfItem(atPath: path))?[.modificationDate] as? Date }
+        var kept: [(tag: String, used: Date)] = []
+        for tag in tags where tag != keep {
+            let entry = directory.appendingPathComponent(tag)
+            let file = entry.appendingPathComponent(".tide-measure-source")
+            let gone: Bool
+            let used: Date
+            if let source = try? String(contentsOf: file, encoding: .utf8), let at = modified(file.path) {
+                used = at
+                gone = !files.fileExists(atPath: source) || now.timeIntervalSince(at) > unused
+            } else {
+                used = modified(entry.path) ?? .distantPast
+                gone = now.timeIntervalSince(used) > legacy
+            }
+            if gone { try? files.removeItem(at: entry) } else { kept.append((tag, used)) }
+        }
+        for old in kept.sorted(by: { $0.used > $1.used }).dropFirst(limit - 1) {
+            try? files.removeItem(at: directory.appendingPathComponent(old.tag))
+        }
+    }
+}
