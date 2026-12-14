@@ -37,7 +37,7 @@ check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/te
 
 [[promise]]
 name = "mac-host-paints-sidebar-vibrancy"
-says = "A sidebar row's vibrant text, symbols and selection are painted with the color their filter's matrix makes of what lies under them, never as the masks themselves."
+says = "A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same."
 source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
 check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
 
