@@ -4,21 +4,70 @@
 /// and writes the evidence `review request` reads, at the revision of the
 /// project's sources the hosts drew. A host that captures nothing costs
 /// only its own platforms, named failed in the evidence; refused only when
-/// no host drew.
+/// no host drew. The evidence before it is set aside while it draws and is
+/// kept whole when it is refused, and each failed host's captures of it
+/// when it is not: a run that draws nothing destroys nothing.
 async fn evidence(dir : String, tool~ : String) -> @core.Answer {
+  let out = at(dir, @project.evidence_dir)
+  let kept = "\{out}.kept"
+  // A run that stopped part-way left the last good evidence aside.
+  if @fs.exists(kept) {
+    @fs.remove(out, recursive=true, allow_missing=true)
+    @fs.rename(kept, out)
+  }
+  if @fs.exists(out) {
+    @fs.rename(out, kept)
+  }
+  let (answer, failed_hosts) = draw(dir, tool~, out) catch {
+    e => {
+      @fs.remove(out, recursive=true, allow_missing=true)
+      if !@fs.exists(kept) {
+        raise e
+      }
+      @fs.rename(kept, out)
+      let previous = "\{out}/evidence.json"
+      guard e is Stop(refused) else { raise e }
+      let evidence = @review.Evidence::read(
+        @json.parse(text(previous)),
+        previous,
+      ) catch {
+        _ => raise e
+      }
+      raise Stop(
+        refused.keeping(out, evidence.revision(), @fs.mtime(previous).sec()),
+      )
+    }
+  }
+  for name in failed_hosts {
+    if @fs.exists("\{kept}/\{name}") {
+      @fs.remove("\{out}/\{name}", recursive=true, allow_missing=true)
+      @fs.rename("\{kept}/\{name}", "\{out}/\{name}")
+    }
+  }
+  @fs.remove(kept, recursive=true, allow_missing=true)
+  answer
+}
+
+///|
+/// `evidence`'s drawing into `out`, empty: its answer and the hosts that
+/// captured nothing.
+async fn draw(
+  dir : String,
+  tool~ : String,
+  out : String,
+) -> (@core.Answer, Array[String]) {
   let m = see(dir).manifest
   let system = design_system(at(dir, @project.design_system_path))
   let variants = @project.evidence_variants(m, system).filter(v => {
     v.0.platform.unavailable() == ""
   })
-  let out = at(dir, @project.evidence_dir)
   let work = at(dir, @project.check_dir)
-  @fs.remove(out, recursive=true, allow_missing=true)
   let revision = source_revision(dir)
   let ran : Array[@core.Ran] = []
   let manifests : Array[@hostwire.CapturesManifest] = []
   let failing : Array[String] = []
   let lost : Array[@review.Failed] = []
+  let failed_hosts : Array[String] = []
   let mut first : @core.Answer? = None
   for host in m.hosts() {
     let mine = variants.filter(v => v.0.platform.host() == host)
@@ -60,6 +109,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
           lost.push({ platform: p, host: name, why, })
         }
       }
+      failed_hosts.push(name)
       first = Some(first.unwrap_or(refused))
       continue
     }
@@ -106,7 +156,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   }
   let path = "\{out}/evidence.json"
   put(path, json.stringify(indent=2))
-  Captured(
+  let answer = @core.Answer::Captured(
     evidence=path,
     revision~,
     captures=written.captures().length(),
@@ -115,6 +165,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
     failed=written.failed,
     steps=FixedArray::from_array(ran),
   )
+  (answer, failed_hosts)
 }
 
 ///|

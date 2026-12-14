@@ -106,3 +106,115 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
   assert_true(none.stringify().contains("build_failed"), msg=none.stringify())
   @fs.remove(root, recursive=true)
 }
+
+///|
+async test "a run that draws nothing leaves the last good evidence and every capture byte for byte, and says it is kept" {
+  let root = @fs.tmpdir(prefix="tide-xcode-evidence-kept")
+  let dir = "\{root}/Todo"
+  let created = handle(
+    New(dir~, options={
+      name: "Todo",
+      bundle_id: "com.example.todo",
+      summary: "",
+      platforms: ["iOS", "macOS"],
+      locales: ["en"],
+      editions: ["main"],
+    }),
+  )
+  assert_true(
+    created.exit_code().get() == 0,
+    msg=ToJson::to_json(created).stringify(),
+  )
+  let m = see(dir).manifest
+  let system = design_system(at(dir, @project.design_system_path))
+  guard @project.evidence_variants(m, system)
+    .iter()
+    .find_first(v => v.0.platform == MacOS)
+    is Some((_, mac)) else {
+    fail("no Mac variant")
+  }
+  let out = at(dir, @project.evidence_dir)
+  let image = "\{out}/macOS/list-loaded/\{mac.id}.png"
+  let drawn : @hostwire.CapturesManifest = {
+    host_build: None,
+    prototype: "Todo",
+    revision: source_revision(dir),
+    host: "macOS",
+    captures: [
+      {
+        path: image,
+        sha256: "ab12",
+        width: 800,
+        height: 600,
+        scale: 2,
+        session: "s",
+        scenario: "list-loaded",
+        screen: "list",
+        variant: mac.id,
+        platform: "Mac",
+        host: "macOS",
+        presentation: { focus: None, scroll: None, },
+        revision: source_revision(dir),
+        semantics: [],
+        elements: Some([]),
+        approximations: [],
+        runtime: None,
+        undrawn: None,
+      },
+    ],
+    uncovered: [],
+    failing: {},
+    crashed: None,
+  }
+  @fs.write_text("\{root}/mac.json", ToJson::to_json(drawn).stringify())
+  // The macOS host draws its capture; the iOS one fails, as in the trial.
+  let host = "\{root}/host"
+  let draws = "#!/bin/sh\ncase \"$*\" in *'--platform iOS'*) echo 'error: the iOS host app got no window'; exit 1;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out/list-loaded\" && cp '\{root}/mac.json' \"$out/manifest.json\" && printf 'mac' > '\{image}'\n"
+  @fs.write_text(host, draws)
+  @process.run("chmod", ["+x", host]) |> ignore
+  stand_in(host)
+  defer stand_down()
+  let good = ToJson::to_json(handle(Evidence(dir~))).stringify()
+  assert_true(good.contains("\"captures\":1"), msg=good)
+  // The iOS captures of an earlier good run, as PlantCare's 56 were.
+  put("\{out}/iOS/list-loaded/phone.png", "ios")
+  let before = snapshot(out)
+  // No host draws: refused, and the evidence before it stays as it was.
+  @fs.write_text(
+    host, "#!/bin/sh\necho 'error: the iOS host app got no window'\nexit 1\n",
+  )
+  let none = ToJson::to_json(handle(Evidence(dir~))).stringify()
+  assert_true(none.contains("build_failed"), msg=none)
+  assert_true(
+    none.contains(
+      "the previous evidence, of revision `\{source_revision(dir)}` written ",
+    ) &&
+    none.contains("UTC, is kept at \{out}"),
+    msg=none,
+  )
+  assert_eq(snapshot(out), before)
+  // The iOS host alone fails: the Mac's evidence is new, the iOS captures
+  // before it are kept.
+  @fs.write_text(host, draws)
+  let mac_only = ToJson::to_json(handle(Evidence(dir~))).stringify()
+  assert_true(mac_only.contains("\"captures\":1"), msg=mac_only)
+  assert_eq(@fs.read_text("\{out}/iOS/list-loaded/phone.png"), "ios")
+  assert_false(@fs.exists("\{out}.kept"))
+  @fs.remove(root, recursive=true)
+}
+
+///|
+/// Every file under `dir`, each with its bytes, in order.
+async fn snapshot(dir : String) -> Array[(String, Bytes)] {
+  let files = []
+  @fs.walk(dir, (path, names) => {
+    for name in names {
+      let file = "\{path}/\{name}"
+      if @fs.kind(file) == Regular {
+        files.push((file, @fs.read_binary(file)))
+      }
+    }
+  })
+  files.sort_by((a, b) => a.0.compare(b.0))
+  files
+}
