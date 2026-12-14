@@ -296,6 +296,36 @@ test "spacing: a gap off the scale, or edges 1 to 4 pt apart, trips it" {
 }
 
 ///|
+test "spacing: text stacked closer than the scale's least step is the system's, not judged" {
+  // ContentUnavailableView's title over its description, a label over its
+  // secondary line: 3 pt, the text's own leading, which no step sets.
+  let title = line("title", "No Items Yet", [16, 100, 200, 20])
+  let description = line("description", "Add the first one.", [16, 123, 200, 20])
+  assert_eq(finds("spacing", [title, description]), [])
+  // A control that close to text is the app's, and judged.
+  let field = el("field", "text_field", [16, 123, 200, 44], fields={
+    "label": "Title",
+  })
+  assert_eq(finds("spacing", [title, field]), ["spacing:S/s#field"])
+}
+
+///|
+test "target_size: a control in a bar is measured by the bar's height, its hit area" {
+  let bar = el("navigation-bar", "toolbar", [0, 54.5, 393, 44])
+  let save = el("save", "button", [330.5, 62.5, 46.5, 28.5], fields={
+    "label": "Save",
+  })
+  assert_eq(finds("target_size", [bar, save]), [])
+  // Outside a bar, its drawn frame is its hit area.
+  assert_eq(finds("target_size", [save]), ["target_size:S/s#save"])
+  // A bar does not widen it.
+  let narrow = el("narrow", "button", [330.5, 62.5, 30, 28.5], fields={
+    "label": "Edit",
+  })
+  assert_eq(finds("target_size", [bar, narrow]), ["target_size:S/s#narrow"])
+}
+
+///|
 test "type_scale: five text styles, or a heading not the largest, trips it" {
   let styles = [
     line("a", "One", [16, 100, 200, 20], points=34.0, weight="bold"),
@@ -352,4 +382,37 @@ test "a stock control's part, sized by the system and no action of the app's, tr
   // Nor is it an action of the app's, in the content or out of it.
   assert_eq(finds("mac_toolbar", [page], platform="macOS"), [])
   assert_eq(finds("primary_action", [page], platform="macOS"), [])
+}
+
+///|
+test "spacing: centred siblings' leading edges are not judged as near-aligned" {
+  // ContentUnavailableView's title over its button, both centred, at an
+  // accessibility text size: their leading edges 3.5 pt apart.
+  let title = line("title", "Couldn’t Load Items", [87.5, 244.5, 218.5, 197.5])
+  let retry = el("retry", "button", [91, 679.5, 211.5, 78], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, retry]), [])
+  // Leading edges 3 pt apart, centres apart: meant as one edge.
+  let nudged = el("retry", "button", [91, 679.5, 160, 78], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, nudged]), ["spacing:S/s#retry"])
+}
+
+///|
+test "target_size: a field in a list row is measured by the row's height, its hit area" {
+  let row = el("row", "container", [16, 349.5, 361, 66])
+  let field = el("draft", "text_field", [88, 371.5, 269, 22], fields={
+    "label": "New item",
+  })
+  assert_eq(finds("target_size", [row, field]), [])
+  // Outside a row, on the screen itself, the field is its own hit area.
+  let screen = el("screen", "container", [0, 0, 393, 852])
+  assert_eq(finds("target_size", [screen, field]), ["target_size:S/s#draft"])
+  // A row lends its height to a field, not to a button drawn small in it.
+  let button = el("more", "button", [330, 371.5, 22, 22], fields={
+    "label": "More",
+  })
+  assert_eq(finds("target_size", [row, button]), ["target_size:S/s#more"])
 }
