@@ -35,7 +35,7 @@ async test "one host's measurement is its own; several are keyed by host, each m
 
 ///|
 async test "check's strings: a key the sources use that German lacks, named where it is used" {
-  with_scratch("strings", async fn(root) {
+  @scratch.with_dir("strings", async fn(root) {
     let project = "\{root}/Pantry"
     let created = handle(
       New(dir=project, options={

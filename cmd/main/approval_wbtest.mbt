@@ -388,7 +388,7 @@ async fn integration(
 ///|
 async test "inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones" {
   let exe = binary()
-  @service.with_scratch("project", async fn(root) {
+  @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
     let owner = passkey(root, "owner")
     let agent = passkey(root, "agent")
@@ -538,7 +538,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
 ///|
 async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps it closed naming the host whose manifest is missing" {
   let exe = binary()
-  @service.with_scratch("project", async fn(root) {
+  @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "macOS"])
@@ -676,7 +676,7 @@ fn measured(
 ///|
 async test "inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
   let exe = binary()
-  @service.with_scratch("project", async fn(root) {
+  @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "iPadOS"])
@@ -851,7 +851,7 @@ async fn name_flows(dir : String, flows : Map[String, Json]) -> Unit {
 ///|
 async test "inspect opens a core flow over iPhone and Mac only with a verdict and a green replay on each target's flow, and keeps it closed on a flow bound to no target or another" {
   let exe = binary()
-  @service.with_scratch("project", async fn(root) {
+  @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "macOS"])

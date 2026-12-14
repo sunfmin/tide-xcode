@@ -59,7 +59,7 @@ async fn signed_by(
   key : Bytes,
   verdicts : Array[@approval.Verdict],
 ) -> Array[Int32] {
-  with_scratch("verdicts-", async fn(dir) {
+  @scratch.with_dir("verdicts-", async fn(dir) {
     let pem = "-----BEGIN PUBLIC KEY-----\n\{@base64.encode(key)}\n-----END PUBLIC KEY-----\n"
     @fs.write_text(dir + "/key.pem", pem, create_mode=CreateOrTruncate)
     let signed = []

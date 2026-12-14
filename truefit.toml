@@ -276,9 +276,9 @@ check = ["test no request can reach App Store Connect: no package imports a netw
 
 [[promise]]
 name = "one-effect-package"
-says = "Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async`, holds the server and the host child."
+says = "Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async` (and `scratch`), holds the server and the host child."
 source = "docs/adr/0011-webdriver-endpoint.md:11"
-check = ["test one effect package: only service and the binary import moonbitlang/core/async outside their tests"]
+check = ["test effect packages: only service, scratch and the binary import moonbitlang/core/async outside their tests"]
 
 [[promise]]
 name = "endpoint-on-loopback"

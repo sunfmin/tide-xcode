@@ -11,7 +11,7 @@ fn tiny(said : String) -> Array[(String, String)] {
 
 ///|
 async test "ensure builds a digest once, stamps it, and removes a digest no process uses" {
-  with_scratch("hostbuild", async fn(root) {
+  @scratch.with_dir("hostbuild", async fn(root) {
     @fs.mkdir("\{root}/old", recursive=true)
     @fs.write_text("\{root}/old/stamp", "gone\n")
     let first = ensure_files(tiny("one"), "d1", tool="tide-xcode/test", root~)
@@ -64,7 +64,7 @@ async fn holding(path : String, marker : String) -> String {
 
 ///|
 async test "ensure leaves a digest another process holds, and removes it once unheld and unused past the bound" {
-  with_scratch("hostbuild", async fn(root) {
+  @scratch.with_dir("hostbuild", async fn(root) {
     let first = ensure_files(tiny("one"), "d1", tool="t", root~)
     // This process holds d1; a test stands for another, so it lets go of it.
     in_use.get("\{root}/d1.use").unwrap().close()
@@ -93,7 +93,7 @@ async test "ensure leaves a digest another process holds, and removes it once un
 
 ///|
 async test "ensure keeps only the newest unheld builds used within the bound, and every held one" {
-  with_scratch("hostbuild", async fn(root) {
+  @scratch.with_dir("hostbuild", async fn(root) {
     // Six builds of other runtimes, as other worktrees leave: all used
     // within the day, each later than the one before, none built.
     let now = @env.now()
@@ -122,7 +122,7 @@ async test "ensure keeps only the newest unheld builds used within the bound, an
 
 ///|
 async test "ensure refuses a runtime that does not build, naming its log" {
-  with_scratch("hostbuild", async fn(root) {
+  @scratch.with_dir("hostbuild", async fn(root) {
     let broken = tiny("x")
     broken[1] = ("Sources/tide-host/main.swift", "this is not swift\n")
     let said = try {
@@ -168,7 +168,7 @@ fn relative_to(here : String, to : String) -> String {
 
 ///|
 async test "every host command line for a relative project names only absolute paths" {
-  with_scratch("relative", async fn(root) {
+  @scratch.with_dir("relative", async fn(root) {
     let project = "\{root}/Todo"
     let created = handle(
       New(dir=project, options={

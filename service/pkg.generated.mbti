@@ -13,12 +13,6 @@ pub async fn benchmark_tasks(Map[String, String]) -> @json.Json
 
 pub async fn handle(@core.Request, emit? : async (@json.Json) -> Unit, provider? : String) -> @core.Answer
 
-pub let scratch_prefix : String
-
-pub let scratch_run_variable : String
-
-pub async fn[T] with_scratch(StringView, async (String) -> T) -> T
-
 // Errors
 
 // Types and methods
