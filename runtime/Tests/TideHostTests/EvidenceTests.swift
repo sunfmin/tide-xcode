@@ -142,3 +142,15 @@ final class MacCanvasSidebarTests: XCTestCase {
         XCTAssertEqual(sidebars([.group, .group]), [])
     }
 }
+
+/// What a Mac capture says it leaves out of a sheet's locale.
+@MainActor
+final class MacCanvasApproximationTests: XCTestCase {
+    /// This macOS's SwiftUI has the hosting view's environment override (a
+    /// sheet is drawn in the variant's locale, HostTests), so a Mac
+    /// capture does not say its sheets are drawn in the host's.
+    func testAMacCaptureDoesNotSayItsSheetsAreInTheHostsLocaleWhereTheyAreNot() {
+        let variant = Variant("mac-es", platform: "Mac", width: 800, height: 600, locale: "es_ES")
+        XCTAssertFalse(Canvas.approximations(of: variant).contains { $0.hasPrefix("a sheet is drawn in the host's locale") }, "\(Canvas.approximations(of: variant))")
+    }
+}

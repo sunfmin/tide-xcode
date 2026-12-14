@@ -14,14 +14,14 @@ import SwiftUI
 enum SheetLocale {
     /// Whether this macOS's SwiftUI has the override: without it a sheet is
     /// drawn in the host's locale.
-    static var available: Bool { setter != nil && getter != nil }
+    static var available: Bool { accessors != nil }
 
     /// Gives `view`, a sheet's hosting view, `identifier` as its locale,
     /// answering whether that changed anything: SwiftUI draws it at the next
     /// turn of the run loop. Anything not a hosting view is left alone.
     static func give(_ view: NSView, _ identifier: String) -> Bool {
         guard given.object(forKey: view) as String? != identifier, isHostingView(view),
-              let setter, let getter else { return false }
+              let (getter, setter) = accessors else { return false }
         let target = Unmanaged.passUnretained(view).toOpaque()
         var environment = unsafeBitCast((getter, target), to: Getter.self)() ?? EnvironmentValues()
         environment.locale = Locale(identifier: identifier)
@@ -45,7 +45,12 @@ enum SheetLocale {
     // closure whose context is the view; the setter takes its value owned.
     private typealias Getter = () -> EnvironmentValues?
     private typealias Setter = (consuming EnvironmentValues?) -> Void
-    private static let getter = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s7SwiftUI13NSHostingViewC19environmentOverrideAA17EnvironmentValuesVSgvgTj")
-    private static let setter = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s7SwiftUI13NSHostingViewC19environmentOverrideAA17EnvironmentValuesVSgvsTj")
+    // Both or neither: one without the other is no override.
+    private static let accessors: (getter: UnsafeMutableRawPointer, setter: UnsafeMutableRawPointer)? = {
+        let swiftUI = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let getter = dlsym(swiftUI, "$s7SwiftUI13NSHostingViewC19environmentOverrideAA17EnvironmentValuesVSgvgTj"),
+              let setter = dlsym(swiftUI, "$s7SwiftUI13NSHostingViewC19environmentOverrideAA17EnvironmentValuesVSgvsTj") else { return nil }
+        return (getter, setter)
+    }()
 }
 #endif
