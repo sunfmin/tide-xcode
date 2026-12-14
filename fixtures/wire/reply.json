@@ -32,7 +32,8 @@
         "id" : "navigation-bar",
         "part" : false,
         "prominent" : false,
-        "role" : "toolbar"
+        "role" : "toolbar",
+        "selected" : false
       },
       {
         "enabled" : true,
@@ -47,7 +48,8 @@
         "label" : "Add",
         "part" : false,
         "prominent" : true,
-        "role" : "button"
+        "role" : "button",
+        "selected" : false
       },
       {
         "background" : "#F2F2F7",
@@ -62,7 +64,8 @@
         "id" : "container",
         "part" : false,
         "prominent" : false,
-        "role" : "container"
+        "role" : "container",
+        "selected" : false
       }
     ],
     "height" : 1704,

@@ -25,6 +25,9 @@ public struct Element: Codable, Equatable {
     /// Read as a heading: the accessibility header trait, or the title the
     /// system's bar draws.
     public var heading: Bool
+    /// A choice drawn as chosen, the accessibility selected trait (a
+    /// picker's chip, a segment): its state, not an action.
+    public var selected: Bool
     /// A part the system draws of a stock control (a stepper's arrow, a
     /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
     /// the app.
@@ -45,6 +48,8 @@ struct Found {
     var frame: CGRect
     var enabled = true
     var heading = false
+    /// Drawn as chosen, as `Element.selected`.
+    var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
 }
@@ -90,7 +95,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text,
                 frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
-                enabled: item.enabled, prominent: prominent, heading: item.heading, part: item.part, background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, background: background
             )
         }
     }

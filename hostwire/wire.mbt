@@ -41,6 +41,7 @@ pub(all) struct Element {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  selected : Bool
   part : Bool
   background : String?
 }

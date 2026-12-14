@@ -112,6 +112,7 @@ pub fn evidence(
           enabled: e.enabled,
           prominent: e.prominent,
           heading: e.heading,
+          selected: e.selected,
           part: e.part,
           background: e.background,
         }),

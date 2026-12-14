@@ -280,7 +280,8 @@ final class Canvas {
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
                         role: role, label: label, text: text, frame: frame,
-                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header)
+                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
+                        selected: traits.contains(.selected)
                     ))
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count - 1) }
                 }

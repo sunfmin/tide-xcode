@@ -149,11 +149,11 @@ enum Samples {
         semantics: items,
         elements: [
             Element(id: "navigation-bar", role: "toolbar", label: nil, text: nil, frame: [0, 0, 393, 96], enabled: true,
-                    prominent: false, heading: false, part: false, background: nil),
+                    prominent: false, heading: false, selected: false, part: false, background: nil),
             Element(id: "add", role: "button", label: "Add", text: nil, frame: [16, 40, 88, 44], enabled: true,
-                    prominent: true, heading: false, part: false, background: nil),
+                    prominent: true, heading: false, selected: false, part: false, background: nil),
             Element(id: "container", role: "container", label: nil, text: nil, frame: [0, 0, 393, 852], enabled: true,
-                    prominent: false, heading: false, part: false, background: "#F2F2F7"),
+                    prominent: false, heading: false, selected: false, part: false, background: "#F2F2F7"),
         ],
         approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"]
     )

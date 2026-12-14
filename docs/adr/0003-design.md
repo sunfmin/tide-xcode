@@ -27,3 +27,5 @@ Anthropic's frontend-design (Apache-2.0) gives only its process, restraint, copy
 ## Taste rules
 
 2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt; field >600 pt or 80%; >80 chars/line; 2 full-width fills; card inset ≥1 pt; gaps ±0.5 pt off scale; edges 1–4 pt; >4 styles. Approvals retune.
+
+Amended 2026-12-14 (tide-xcode#106): `primary_action` asks for a prominent action only on a form, a capture holding a text field, where it is the confirmation. A list's create button stays a plain bar `+` (AD-173). A choice drawn `selected` (a picker's chip) counts as no action.

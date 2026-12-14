@@ -255,13 +255,18 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // The app's buttons: a stock control's part (a stepper's arrow) is no
   // action of the app's.
   let buttons = shown.filter(e => e.role == "button" && !e.part)
-  let prominent = buttons.filter(e => e.prominent)
-  if !buttons.is_empty() && prominent.is_empty() {
+  // A choice drawn as chosen (a picker's chip) is its state, not an action.
+  let prominent = buttons.filter(e => e.prominent && !e.selected)
+  // Only a form asks for a prominent action, its confirmation: a list's or
+  // a browse screen's create button is a plain bar or toolbar `+`
+  // (AD-173), as the platform draws it.
+  let asks = shown.any(e => e.role == "text_field")
+  if asks && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
       screen,
       "no prominent primary action among \{names(buttons)}",
-      "draw the screen's main action prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
+      "draw the form's confirmation prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
     )
   }
   if prominent.length() > most_prominent {
@@ -273,7 +278,8 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     )
   }
   for b in buttons {
-    if !b.enabled && (b.prominent || prominent.is_empty()) {
+    if !b.enabled &&
+      ((b.prominent && !b.selected) || (asks && prominent.is_empty())) {
       add(
         Primary,
         c.at(b.id),

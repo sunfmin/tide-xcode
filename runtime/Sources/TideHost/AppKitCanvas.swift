@@ -488,7 +488,7 @@ final class Canvas {
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
-                    part: control != nil
+                    selected: acted && Accessibility.flag(element, "Selected") == true, part: control != nil
                 ))
             }
             let stock = Canvas.stockControls.contains(role) ? element : control
