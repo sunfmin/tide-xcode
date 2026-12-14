@@ -223,5 +223,14 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(base.runtime?.simulator, true)
         XCTAssertEqual(base.runtime?.idiom, "phone")
         XCTAssertEqual(drawn["list-loaded/ipad-light"]?.runtime?.idiom, "pad", "an iPad variant draws in the iPad's simulator")
+        // A sheet takes the variant's locale and text size with nothing
+        // passed into it, as on a device: a 2026-12-14 trial saw it at Large.
+        func due(_ capture: Capture?) -> Element? { capture?.elements.first { $0.id == "compose.due" } }
+        let es = Variant("iphone-es-ax3", platform: "iPhone", width: 393, height: 852, textSize: "accessibility3", locale: "es_ES")
+        let sheet = try XCTUnwrap(due(drawn["compose/iphone-light"]))
+        let sheetES = try XCTUnwrap(due(try Captures.capture(hosts, "compose", store: es, to: scratch.appendingPathComponent("es.png").path)))
+        // iOS reads the row whole: its label, then its value.
+        XCTAssertEqual([sheet.label, sheetES.label], ["Due, January", "Due, enero"])
+        XCTAssertGreaterThan(sheetES.frame[3], sheet.frame[3] * 1.5, "the sheet's row at accessibility3: \(sheetES.frame) against \(sheet.frame)")
     }
 }

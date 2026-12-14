@@ -93,6 +93,11 @@ extension Tasks {
             fixtures: loadsSample,
             expect: [.screen("settings")]
         ),
+        Scenario(
+            "compose", "A new task, in a sheet over the list", state: TasksState(list: .loaded(sample), sheet: .compose),
+            fixtures: loadsSample,
+            expect: [.screen("list"), .shows(TasksID.due)]
+        ),
     ]
 
     /// The view a scenario shows after its steps: what a preview draws.

@@ -110,6 +110,7 @@ final class Canvas {
             "a focused field draws its caret but no focus ring",
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
+            "a sheet is drawn in the host's locale, not the variant's, unless the app passes `.environment(\\.locale)` into its content",
         ]
     }
 
