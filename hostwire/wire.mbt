@@ -156,6 +156,8 @@ pub(all) struct HostRuntime {
   system : String
   model : String
   ios_app_on_mac : Bool
+  /// True in an iOS simulator (ADR 0017); none from a host before it said.
+  simulator : Bool?
   idiom : String
   screen_scale : Double
   screen_width : Double

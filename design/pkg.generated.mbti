@@ -28,7 +28,7 @@ pub fn problems() -> Array[Problem]
 
 pub fn read(String) -> (Array[Entry], Array[Problem])
 
-pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool) -> @protocol.Runtime
+pub fn runtime(Platform, system~ : String, idiom~ : String, on_mac~ : Bool, simulator? : Bool) -> @protocol.Runtime
 
 pub fn runtime_name(@protocol.Runtime) -> String
 

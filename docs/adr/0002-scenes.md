@@ -15,3 +15,5 @@ Targets for a warm local host are under 100 ms each for switching screen or stat
 ## Fidelity
 
 Each platform renders on its own native host, never a simulator or VM: amended 2026-12-13 by [ADR 0016](0016-target-host.md), which ended drawing iOS on the macOS host with approximations. The iOS host ([ADR 0017](0017-ios-host.md)) draws iPhone and iPad. Compile for actual targets and verify platform-specific behavior on physical hardware before release. Keep unavailable device checks visibly pending.
+
+Amended 2026-12-14 by [ADR 0017](0017-ios-host.md): captures of iPhone and iPad screens draw in kept iOS simulators, which Felix allowed for running and screenshotting alone.

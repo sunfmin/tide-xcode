@@ -82,6 +82,7 @@
       "screenHeight" : 1180,
       "screenScale" : 2,
       "screenWidth" : 820,
+      "simulator" : false,
       "system" : "iOS 27.2",
       "textScales" : false
     },
@@ -292,6 +293,7 @@
     "screenHeight" : 1180,
     "screenScale" : 2,
     "screenWidth" : 820,
+    "simulator" : false,
     "system" : "iOS 27.2",
     "textScales" : false
   },

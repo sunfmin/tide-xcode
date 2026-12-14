@@ -192,6 +192,7 @@ async fn capture(
     ("mac-dark", b"PNG dark", "Mac"),
   ],
   uncovered~ : Array[Json] = [],
+  runtimes~ : Map[String, Json] = {},
 ) -> String {
   let captures = []
   for variant in variants {
@@ -215,7 +216,11 @@ async fn capture(
       "semantics": [],
       "approximations": ToJson::to_json(approximations),
     }
-    if runtime is Some(r) {
+    let drew = match runtimes.get(variant.0) {
+      Some(r) => Some(r)
+      None => runtime
+    }
+    if drew is Some(r) {
       c["runtime"] = r
     }
     captures.push(Json::object(c))
@@ -636,9 +641,15 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
 }
 
 ///|
-/// A runtime as a host measures it at launch (`HostRuntime`).
-fn measured(system : String, idiom : String, on_mac : Bool) -> Json {
-  {
+/// A runtime as a host measures it at launch (`HostRuntime`), in a
+/// simulator with `simulator`.
+fn measured(
+  system : String,
+  idiom : String,
+  on_mac : Bool,
+  simulator~ : Bool = false,
+) -> Json {
+  let m : Map[String, Json] = {
     "pid": 1,
     "system": Json::string(system),
     "model": "Mac17,14",
@@ -649,10 +660,15 @@ fn measured(system : String, idiom : String, on_mac : Bool) -> Json {
     "screenHeight": 982,
     "textScales": false,
   }
+  if simulator {
+    m["simulator"] = true
+    m["textScales"] = true
+  }
+  Json::object(m)
 }
 
 ///|
-async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
+async test "inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
   let exe = binary()
   let root = scratch()
   let dir = todo(exe, root)
@@ -731,6 +747,51 @@ async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, nami
       msg=e,
     )
   }
+  // Each drawn in a simulator of its family (ADR 0017, 2026-12-14): it
+  // counts, `inspect` naming the simulator that drew it.
+  let simulated = capture(
+    dir,
+    "\{root}/simulators",
+    host="iOS",
+    approximations=["no touch, haptics or device sensors"],
+    runtimes={
+      "iphone-light": measured("iOS 27.2", "phone", false, simulator=true),
+      "ipad-light": measured("iPadOS 27.2", "pad", false, simulator=true),
+    },
+    variants=[
+      ("iphone-light", b"PNG iphone", "iPhone"),
+      ("ipad-light", b"PNG ipad", "iPad"),
+    ],
+  )
+  let in_simulators = flow(simulated)
+  assert_eq(field(in_simulators, "integration"), Json::string("open"))
+  guard field(in_simulators, "environments") is Array(named) &&
+    named.map(e => e.stringify()).join("\n") is listed &&
+    named.length() == 2 else {
+    fail("no environments: \{in_simulators.stringify()}")
+  }
+  assert_true(
+    listed.contains("drawn by ios on an iphone (simulator, 27.2)") &&
+    listed.contains("drawn by ipados on an ipad (simulator, 27.2)"),
+    msg=listed,
+  )
+  // An iPad screen drawn in the iPhone's simulator is no iPad's evidence.
+  let crossed = capture(
+    dir,
+    "\{root}/crossed",
+    host="iOS",
+    runtime=Some(measured("iOS 27.2", "phone", false, simulator=true)),
+    variants=[
+      ("iphone-light", b"PNG iphone", "iPhone"),
+      ("ipad-light", b"PNG ipad", "iPad"),
+    ],
+  )
+  let wrong = flow(crossed)
+  assert_eq(field(wrong, "integration"), Json::string("closed"))
+  assert_true(
+    field(wrong, "why").stringify().contains("which no iPadOS target accepts"),
+    msg=wrong.stringify(),
+  )
   // An iPhone capture the macOS host drew, approved digest and all: closed,
   // naming the iOS host as the remedy.
   let appkit = capture(
