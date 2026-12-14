@@ -70,9 +70,10 @@ async fn output(program : String, args : Array[String]) -> String {
 
 ///|
 /// Each capture of the evidence at `path`, as `review` reads it: its id,
-/// digest and image. None when it does not read.
+/// digest and image, a relative one read against `path`'s directory. None
+/// when it does not read.
 async fn captures(path : String) -> Array[(String, String, String)] {
-  let evidence = @review.Evidence::read(json_at(path), path) catch {
+  let evidence = @review.Evidence::read(json_at(path), path, at=parent(path)) catch {
     _ => return []
   }
   evidence
