@@ -1,0 +1,10 @@
+{
+  "tree": "4459cd01d3cbe14230b1f805a82eb2368e8bab43+d1fba762150c532c",
+  "lines": 79,
+  "serves": "tide-xcode#81",
+  "considered": "Extended #66's tintGlass into drawGlass rather than a second pass, and reused Canvas.png's bitmap; weighed and dropped: the linker flag in service/host.mbt (restates the deployment target Package.swift holds), rewriting the built binary with vtool and re-signing, --build-system native (deprecated), rendering the layer tree with CARenderer (draws nothing of AppKit's remote layers), and overriding the glass content's appearance (SwiftUI's sidebar list sets its vibrant one again)",
+  "reviewer": "codex:01a271e8-f731-7e90-9646-1fc0a0286cb9:default",
+  "author": "claude-code:65e39d37-6484-5bdb-a3fa-ec077b1424c4:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, share one view-tree walk for glass views, clip views and layer owners, and reuse the sRGB color space and CIContext across layers. In runtime/Tests/TideHostTests/HostTests.swift, sample the sidebar once for both ink thresholds and delete the SDK-linking explanation already in runtime/Package.swift.",
+  "answer": "Done, all four: one Canvas.tree walk serves the glasses, the clip views and the layer owners; one sRGB space and one CIContext per drawVibrantly; the sidebar test samples once and filters both thresholds; the SDK test's comment now points at runtime/Package.swift."
+}
