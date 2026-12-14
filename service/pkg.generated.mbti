@@ -7,6 +7,10 @@ import {
 }
 
 // Values
+pub async fn benchmark(Map[String, String]) -> @json.Json
+
+pub async fn benchmark_tasks(Map[String, String]) -> @json.Json
+
 pub async fn handle(@core.Request, emit? : async (@json.Json) -> Unit, provider? : String) -> @core.Answer
 
 // Errors

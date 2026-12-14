@@ -1,14 +1,9 @@
-// The benchmark (bench/README.md): measures the frozen projects of bench/
-// with a tide-xcode build and keeps a row per project and version; its
-// judgement is the pure bench package's.
+// The benchmark (bench/README.md): its verbs parsed here; what it does is
+// the effect package's (service/benchmark.mbt), its judgement the pure
+// bench package's.
 import {
-  "tide-xcode/bench",
-  "tide-xcode/review",
+  "tide-xcode/service",
   "moonbitlang/core/env",
-  "moonbitlang/core/json",
-  "moonbitlang/core/string",
-  "moonbitlang/core/async/fs",
-  "moonbitlang/core/async/process",
 }
 
 pkgtype(kind: "executable")
