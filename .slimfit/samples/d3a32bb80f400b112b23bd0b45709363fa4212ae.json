@@ -1,0 +1,29 @@
+{
+  "tip": "d3a32bb80f400b112b23bd0b45709363fa4212ae",
+  "from": "9cf0624ff66d645a28868da9a682e9e30622b17c",
+  "pool": 47,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:452:27: replace + with - in taste [m-6818e72e94e2b3c9]",
+        "outcome": "killed"
+      },
+      {
+        "name": "review/rules.mbt:280:6: replace e.role == \"text_field\" && parent(among, e) is Some(row) && row.height is Some(h) && h < 2.0 * target with false in Capture::hit_height [m-a88f943ddf32d837]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "review/rules.mbt:278:46: replace != with == in Capture::hit_height [m-921726b312110901]",
+        "outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:452:55: replace / with * in taste [m-d1cf3f328feaf77a]",
+        "outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:453:36: replace >= with < in taste [m-79a0ecfa7bf5e736]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
