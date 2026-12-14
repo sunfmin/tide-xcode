@@ -1,0 +1,4 @@
+{"version": "0.1.5", "app": "reading-log", "platforms": ["iPhone", "Mac"], "locales": ["en"], "start": 1797171300, "total_s": 2300, "queue_s": null, "runs_s": null, "reviewer_s": null, "captures": null, "review": "not reached", "moonlight": null}
+{"version": "0.1.6", "app": "pantry", "platforms": ["Mac"], "locales": ["en", "de"], "start": 1797190873, "total_s": 1781, "queue_s": 840, "runs_s": 250, "reviewer_s": 189, "captures": 60, "review": "pass", "moonlight": null}
+{"version": "0.1.8", "app": "recipe-box", "platforms": ["iPad", "Mac"], "locales": ["en", "fr"], "start": 1797198083, "total_s": 2167, "queue_s": 670, "runs_s": 1000, "reviewer_s": 161, "captures": 44, "review": "pass", "moonlight": null}
+{"version": "0.1.13", "app": "habit-streaks", "platforms": ["iPhone", "Mac"], "locales": ["en", "es"], "start": 1797212911, "total_s": 1957, "queue_s": 53, "runs_s": 836, "reviewer_s": 718, "captures": 132, "review": "blocked", "moonlight": "HabitStreaks-iPhone"}

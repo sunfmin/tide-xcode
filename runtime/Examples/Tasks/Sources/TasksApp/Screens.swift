@@ -9,12 +9,15 @@ struct TasksRoot: View {
 
     var body: some View {
         // A new task, its due day (mid-January 2027 in every time zone) in
-        // the locale's words, as the app passes nothing into the sheet.
+        // the locale's words and its row's label from the app's own catalog,
+        // as the app passes nothing into the sheet.
         screens.sheet(isPresented: Binding(get: { state.sheet == .compose }, set: { if !$0 { send(.dismiss) } })) {
             NavigationStack {
                 Form {
-                    LabeledContent("Due") {
+                    LabeledContent {
                         Text(Date(timeIntervalSince1970: 1_800_000_000), format: .dateTime.month(.wide)).semantic(TasksID.due)
+                    } label: {
+                        Text("Due", bundle: .module)
                     }
                 }
                 .formStyle(.grouped)

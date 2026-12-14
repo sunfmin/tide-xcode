@@ -47,7 +47,7 @@ pub struct Element {
   /// Read as a heading (the accessibility header trait).
   heading : Bool
   /// A part the system draws of a stock control (a stepper's arrow, a
-  /// scroller's), named as its control is: sized by the system, never by
+  /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
   /// the app.
   part : Bool
 }
@@ -265,18 +265,28 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
 }
 
 ///|
-/// An evidence file's JSON read; `what` names it in a refusal. Two captures
-/// of one id are refused: a variant is captured once per revision.
+/// An evidence file's JSON read; `what` names it in a refusal. A relative
+/// image is read against `at`, the directory of the file, as `evidence`
+/// writes each image relative to it. Two captures of one id are refused: a
+/// variant is captured once per revision.
 pub fn Evidence::read(
   json : Json,
   what : String,
+  at~ : String = "",
 ) -> Evidence raise @input.InputError {
   let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
     "revision", "captures", "uncovered", "failed",
   ])
   let captures = o
     .items("captures")
-    .mapi((i, c) => capture(c, "\{what}'s captures[\{i}]"))
+    .mapi((i, c) => {
+      let c = capture(c, "\{what}'s captures[\{i}]")
+      match c.image {
+        Some(image) if at != "" && !image.has_prefix("/") =>
+          { ..c, image: Some("\{at}/\{image}"), }
+        _ => c
+      }
+    })
   let seen = []
   let trusted = []
   let historical = []
@@ -356,6 +366,12 @@ pub impl ToJson for Element with fn to_json(self) {
     "part": Json::boolean(self.part),
   }
 }
+
+///|
+/// The field of a capture's JSON that holds its elements, as the host
+/// writes it and `to_json` spells it: what else reads a capture's JSON
+/// names it by this.
+let elements_field : String = "elements"
 
 ///|
 pub impl ToJson for Capture with fn to_json(self) {

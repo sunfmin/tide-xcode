@@ -50,8 +50,10 @@ pub fn evidence_variants(
 /// that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
 /// lacks it; and each scenario a host's drawing crashed in, uncovered with
-/// the crash; and each platform whose host `failed`, drawing none of it. A
-/// capture of a variant `variants` does not name, or with no elements, is
+/// the crash; and each platform whose host `failed`, drawing none of it.
+/// An image under `under`, the directory the evidence is written into, is
+/// named relative to it, so a copy of that directory names its own images.
+/// A capture of a variant `variants` does not name, or with no elements, is
 /// refused.
 pub fn evidence(
   revision : String,
@@ -59,6 +61,7 @@ pub fn evidence(
   variants : Array[(Display, @hostwire.Variant)],
   strings~ : Strings,
   failed~ : Array[@review.Failed] = [],
+  under~ : String = "",
 ) -> Json raise @input.InputError {
   let drawn : Array[@review.Drawn] = []
   let uncovered : Array[@review.Uncovered] = []
@@ -94,7 +97,11 @@ pub fn evidence(
         },
         host: c.host,
         sha256: c.sha256,
-        image: c.path,
+        image: if under != "" && c.path.has_prefix("\{under}/") {
+          c.path[under.length() + 1:].to_owned()
+        } else {
+          c.path
+        },
         elements: elements.map(e => {
           id: e.id,
           role: e.role,

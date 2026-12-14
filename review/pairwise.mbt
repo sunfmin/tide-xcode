@@ -15,7 +15,7 @@ pub let preference_kind : String = "tide-xcode.preference"
 pub let comparison_instructions : String =
   #|You compare two captures of one screen, in one state and variant: `first` and `second`, each its `image` and its `elements`. Judge which is the better design as a skilled designer of the platform would: hierarchy, restraint, spacing, type, and whether it feels native. Weigh the owner's `critiques` of similar screens. Say which you prefer even when they are close; order tells you nothing.
   #|
-  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.preference", "version": 1, "comparison": "<this comparison's digest>", "preferred": "first" | "second", "reason": "<one line: what in the captures decided it>"}.
+  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.preference", "version": 1, "preferred": "first" | "second", "reason": "<one line: what in the captures decided it>"}.
 
 ///|
 /// Which capture a comparison shows first.
@@ -113,7 +113,6 @@ pub fn Comparison::text(self : Comparison) -> String {
 /// its approved one, in both orders, with the critiques recalled for it.
 pub fn comparisons(request : Json) -> Array[Comparison] {
   guard request is Object(r) &&
-    r.get("digest") is Some(String(request_digest)) &&
     r.get("scope") is Some(Array(scope)) &&
     r.get("approved") is Some(Array(approved)) else {
     return []
@@ -144,7 +143,6 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
       let body : Map[String, Json] = {
         "kind": Json::string(comparison_kind),
         "version": Json::number(1.0),
-        "request": Json::string(request_digest),
         "capture": Json::string(capture),
         "order": Json::string(order.code()),
         "instructions": Json::string(comparison_instructions),
@@ -188,8 +186,9 @@ pub impl ToJson for Preference with fn to_json(self) {
 }
 
 ///|
-/// The reviewer's answer to `asked` read, refused unless it answers that
-/// comparison with a side.
+/// The reviewer's answer to `asked` read, refused unless it names a side.
+/// Each comparison is one reviewer started on it alone, so its answer is
+/// that comparison's: a `comparison` it echoes, right or wrong, is ignored.
 pub fn Preference::read(
   json : Json,
   asked : Comparison,
@@ -197,15 +196,9 @@ pub fn Preference::read(
   let o = @input.Obj::stamped(json, "the preference", preference_kind, 1, [
     "comparison", "preferred", "reason",
   ])
-  let comparison = o.string("comparison")
-  guard comparison == asked.digest else {
-    raise @input.BadInput(
-      "the preference answers comparison \{comparison}, not \{asked.digest}",
-    )
-  }
   let preferred = side(o)
   {
-    comparison,
+    comparison: asked.digest,
     capture: asked.capture,
     order: asked.order,
     preferred,

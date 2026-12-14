@@ -47,6 +47,8 @@ pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], 
 
 pub let request_kind : String
 
+pub let reviewer_budget : Int32
+
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
@@ -160,7 +162,7 @@ pub struct Evidence {
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
-pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
+pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]
 
@@ -372,6 +374,13 @@ pub struct Verdict {
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
 pub fn Verdict::request(Self) -> String
 pub impl @json.ToJson for Verdict
+
+pub struct VerdictRequest {
+  text : String
+  details : Array[(String, String)]
+}
+pub fn VerdictRequest::new(@json.Json, String) -> Self
+pub fn VerdictRequest::size(Self) -> String
 
 #derive(Eq, @debug.Debug)
 type Warned

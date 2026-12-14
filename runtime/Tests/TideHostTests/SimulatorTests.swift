@@ -233,4 +233,41 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual([sheet.label, sheetES.label], ["Due, January", "Due, enero"])
         XCTAssertGreaterThan(sheetES.frame[3], sheet.frame[3] * 1.5, "the sheet's row at accessibility3: \(sheetES.frame) against \(sheet.frame)")
     }
+
+    /// A `Toggle` in a `Form` is one labelled `toggle`: the `UISwitch` iOS
+    /// draws in its row is read as its `part`, named as it is, never a
+    /// second, unnamed toggle, on iPhone and iPad. Opt in
+    /// as the test above.
+    func testAFormTogglesSwitchIsAPartOfItsToggleNamedAsItIs() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: "            Toggle(\"Sara\", isOn: .constant(true)).accessibilityIdentifier(\"share-sara\")\n")
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let toggles = elements.filter { $0.role == "toggle" }
+            XCTAssertEqual(toggles.filter { !$0.part }.map(\.label), ["Sara"], "\(variant): one toggle, labelled: \(toggles)")
+            XCTAssertEqual(toggles.first { !$0.part }?.id, "share-sara", variant)
+            XCTAssertTrue(toggles.allSatisfy { $0.label == "Sara" }, "\(variant): its switch named as it is: \(toggles)")
+        }
+    }
 }

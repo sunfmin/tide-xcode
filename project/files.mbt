@@ -414,7 +414,12 @@ fn storekit_yaml(m : Manifest) -> String {
 /// the last upgrade's copies.
 let gitignore : String =
   #|.build/
-  #|.swiftpm/
+  #|.swiftpm/*
+  #|!.swiftpm/xcode/
+  #|.swiftpm/xcode/*
+  #|!.swiftpm/xcode/package.xcworkspace/
+  #|.swiftpm/xcode/package.xcworkspace/*
+  #|!.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
   #|*.xcodeproj/
   #|.tide/rollback/
   #|
@@ -533,6 +538,11 @@ pub fn files(
     ownership: Owned,
   })
   found.push({ path: ".gitignore", content: gitignore, ownership: Owned, })
+  found.push({
+    path: package_workspace_data,
+    content: package_workspace,
+    ownership: Owned,
+  })
   found.append(assets(m, system))
   found.append(delivery_seeds(m))
   found.sort_by((a, b) => a.path.compare(b.path))
@@ -554,17 +564,61 @@ fn parsed(text : String) -> Json? {
 pub let check_dir : String = ".build/tide"
 
 ///|
+/// The package's own workspace, the one Xcode writes when it opens
+/// `Package.swift`: the one place `xcodebuild` finds the package's scheme,
+/// `<Name>-Package`, beside the Xcode project. Kept in git, so a clone
+/// checks as it is.
+let package_workspace_path : String = ".swiftpm/xcode/package.xcworkspace"
+
+///|
+let package_workspace_data : String = "\{package_workspace_path}/contents.xcworkspacedata"
+
+///|
+let package_workspace : String =
+  #|<?xml version="1.0" encoding="UTF-8"?>
+  #|<Workspace
+  #|   version = "1.0">
+  #|   <FileRef
+  #|      location = "self:">
+  #|   </FileRef>
+  #|</Workspace>
+  #|
+
+///|
 /// The commands that build and test the project at `dir` on this Mac, each
-/// as its program and arguments: the host's tests, the Xcode project, then
-/// each app target built for a generic device, unsigned, and with the
+/// as its program and arguments: the package's tests, the Xcode project,
+/// then each app target built for a generic device, unsigned, and with the
 /// purchase module its StoreKit tests on this Mac. None names a simulator.
 pub fn checks(dir : String, m : Manifest) -> Array[Array[String]] {
-  let found = [["swift", "test", "--package-path", dir], xcodegen(dir)] +
+  let found = [package_test(dir, m), xcodegen(dir)] +
     targets(m).map(t => xcodebuild(dir, m, t, "build"))
   if m.modules.contains(Purchase) {
     found.push(storekit_test(dir, m))
   }
   found
+}
+
+///|
+/// The package's tests: `swift test`, which builds them for macOS, when the
+/// project has a Mac target. Without one its views may use what only iOS
+/// has, so they run under Mac Catalyst, built with iOS's SDK, on this Mac:
+/// no simulator, and nothing needs an `#if os(iOS)` for the tests' sake.
+fn package_test(dir : String, m : Manifest) -> Array[String] {
+  if m.platforms.contains(MacOS) {
+    return ["swift", "test", "--package-path", dir]
+  }
+  [
+    "xcodebuild",
+    "test",
+    "-workspace",
+    "\{dir}/\{package_workspace_path}",
+    "-scheme",
+    "\{m.name}-Package",
+    "-destination",
+    "platform=macOS,variant=Mac Catalyst",
+    "-derivedDataPath",
+    "\{dir}/\{check_dir}/DerivedData",
+  ]
 }
 
 ///|

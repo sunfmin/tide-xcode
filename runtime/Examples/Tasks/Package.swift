@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "Tasks",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "TasksApp", targets: ["TasksApp"]),
@@ -12,7 +13,7 @@ let package = Package(
     ],
     dependencies: [.package(path: "../..")],
     targets: [
-        .target(name: "TasksApp", dependencies: [.product(name: "TideScene", package: "runtime")]),
+        .target(name: "TasksApp", dependencies: [.product(name: "TideScene", package: "runtime")], resources: [.process("Localizable.xcstrings")]),
         .target(name: "TasksScenes", dependencies: ["TasksApp"]),
         .testTarget(name: "TasksAppTests", dependencies: ["TasksApp"]),
     ],
