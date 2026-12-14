@@ -121,6 +121,33 @@ async test "ensure keeps only the newest unheld builds used within the bound, an
 }
 
 ///|
+async test "ensure prunes when its build is already there, as a second run's is" {
+  @scratch.with_dir("hostbuild", async fn(root) {
+    // d1 built by an earlier run: stamped, its executable there.
+    @fs.mkdir("\{root}/d1", recursive=true)
+    @fs.write_text("\{root}/d1/tide-host", "")
+    @fs.write_text("\{root}/d1/stamp", "\{root}/d1/tide-host\n")
+    // Six builds of other runtimes, used within the day, none running.
+    let now = @env.now()
+    for i in 0..<6 {
+      @fs.mkdir("\{root}/old\{i}", recursive=true)
+      @fs.write_text(
+        "\{root}/old\{i}.use",
+        "\{now - 60_000UL + i.to_uint64()}\n",
+      )
+    }
+    let host = ensure_files(tiny("one"), "d1", tool="t", root~)
+    assert_eq(host.exe, "\{root}/d1/tide-host")
+    let left = @fs.readdir(root).filter(n => {
+      !n.has_suffix(".lock") && !n.has_suffix(".use")
+    })
+    left.sort()
+    assert_eq(left, ["d1", "old3", "old4", "old5"])
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 async test "ensure refuses a runtime that does not build, naming its log" {
   @scratch.with_dir("hostbuild", async fn(root) {
     let broken = tiny("x")

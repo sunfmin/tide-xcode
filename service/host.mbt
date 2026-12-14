@@ -95,9 +95,10 @@ fn cache_root() -> String {
 /// `swift build --product tide-host` run there in the debug configuration,
 /// under a lock, a stamp written last. Held in use by this process for its
 /// life (`use_build`), whatever it finds; every other digest's build under
-/// `root` that no process holds removed after when unused for `unused_ms` or
-/// past the newest `kept_unheld` (`evict`), so tide-xcodes of different
-/// runtimes never remove a host another runs (ADR 0019).
+/// `root` that no process holds removed then, whether this one is built now or
+/// was already, when unused for `unused_ms` or past the newest `kept_unheld`
+/// (`evict`), so tide-xcodes of different runtimes never remove a host another
+/// runs (ADR 0019).
 async fn ensure_files(
   files : Array[(String, String)],
   digest : String,
@@ -110,6 +111,7 @@ async fn ensure_files(
   let stamp = "\{dir}/stamp"
   @fs.mkdir(root, recursive=true, allow_existing=true)
   use_build(root, digest)
+  evict(root, digest, unused_ms)
   if built(stamp) is Some(exe) {
     return { exe, build, }
   }
@@ -161,7 +163,6 @@ async fn ensure_files(
     .to_owned()
   let exe = "\{bin}/tide-host"
   @fs.write_text(stamp, exe + "\n", create_mode=CreateOrTruncate)
-  evict(root, digest, unused_ms)
   { exe, build, }
 }
 
