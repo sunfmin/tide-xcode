@@ -1211,3 +1211,38 @@ test "evidence: an image under the evidence's directory is named relative to it,
   let read = @review.Evidence::read(outside, "the evidence", at="/kept")
   assert_eq(read.captures().map(c => c.image), [Some("/tmp/x.png")])
 }
+
+///|
+test "a project with no Mac target runs its tests under Mac Catalyst, with iOS's SDK; one with a Mac target, swift test" {
+  let checks = platforms => {
+    let m = @project.Manifest::new(
+      name="Todo",
+      bundle_id="com.example.todo",
+      summary="",
+      platforms~,
+      locales=["en"],
+      editions=["main"],
+    )
+    @project.checks("dir", m)[0].join(" ")
+  }
+  let catalyst = "xcodebuild test -workspace dir/.swiftpm/xcode/package.xcworkspace -scheme Todo-Package -destination platform=macOS,variant=Mac Catalyst -derivedDataPath dir/.build/tide/DerivedData"
+  assert_eq(checks([@design.Platform::IOS]), catalyst)
+  assert_eq(checks([IPadOS]), catalyst)
+  assert_eq(checks([IOS, IPadOS]), catalyst)
+  assert_eq(checks([MacOS]), "swift test --package-path dir")
+  assert_eq(checks([IOS, IPadOS, MacOS]), "swift test --package-path dir")
+}
+
+///|
+test "the package's own workspace, the one Xcode writes, is the project's and kept in git" {
+  let files = @project.files(manifest(), system())
+  let path = ".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata"
+  guard files.iter().find_first(f => f.path == path) is Some(workspace) else {
+    fail("no \{path}")
+  }
+  assert_true(workspace.content.contains("location = \"self:\""))
+  guard files.iter().find_first(f => f.path == ".gitignore") is Some(ignore) else {
+    fail("no .gitignore")
+  }
+  assert_true(ignore.content.contains("!\{path}"), msg=ignore.content)
+}
