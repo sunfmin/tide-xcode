@@ -28,6 +28,8 @@ pub fn ratio(Double) -> String
 
 pub fn read(@json.Json) -> DesignSystem raise @input.InputError
 
+pub fn stock_fill(Rgb, @design.Platform, String) -> Bool
+
 pub fn swift_name(String) -> String
 
 pub fn system_color_names() -> Array[String]
