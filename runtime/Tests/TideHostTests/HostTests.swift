@@ -367,7 +367,7 @@ final class HostTests: XCTestCase {
     /// A sheet's default button, `.borderedProminent` or the default action
     /// alone, is drawn filled with the accent, as a sheet of a focused
     /// window shows it on the Mac, and read `prominent`; its Cancel beside
-    /// it is not (tide-xcode#89). SwiftUI makes the sheet's window, which
+    /// it is not (ADR 0021). SwiftUI makes the sheet's window, which
     /// draws inactive unless the host makes it answer as the key window.
     func testAMacCaptureFillsASheetsDefaultButtonWithTheAccent() throws {
         for (dark, styled) in [(false, true), (true, true), (false, false)] {

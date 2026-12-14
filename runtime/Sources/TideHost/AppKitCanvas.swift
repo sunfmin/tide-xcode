@@ -650,7 +650,7 @@ final class HostWindow: NSWindow {
     /// Makes a window SwiftUI made (a sheet's) draw as the active one, as a
     /// host window does: a sheet of a focused window is key on the Mac, and
     /// SwiftUI draws its default and `.borderedProminent` buttons filled with
-    /// the accent only then, grey like Cancel otherwise (tide-xcode#89). Its
+    /// the accent only then, grey like Cancel otherwise (ADR 0021). Its
     /// class is SwiftUI's, which no runtime subclass may stand in for (Swift's
     /// casts refuse one), so the class itself is taught `active`, once: true
     /// for a window marked here, its own answer for any other. The window is
