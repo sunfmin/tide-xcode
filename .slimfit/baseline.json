@@ -1,25 +1,25 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 18155,
-      "test_lines": 9597,
-      "tests": 318,
+      "prod_lines": 18179,
+      "test_lines": 9642,
+      "tests": 322,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4617,
+      "covered_lines": 4628,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4800,
-      "test_lines": 2549,
-      "tests": 118,
+      "prod_lines": 4812,
+      "test_lines": 2566,
+      "tests": 119,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2337,
+      "covered_lines": 2341,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2913,
+      "prod_lines": 2920,
       "test_lines": 530,
       "tests": 52,
       "failures": 0,
@@ -28,7 +28,7 @@
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 478,
+      "prod_lines": 483,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
@@ -212,15 +212,6 @@
     },
     {
       "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 22,
-      "end": 425,
-      "function": "$s14TideStarterApp0C4RootV4bodyQrvg",
-      "hash": "a06b4a09387ed792",
-      "reason": "the app template's SwiftUI view bodies: drawn by the hosts (the webdriver and captures tests drive and capture them); a fast test could only call body, not assert what it draws"
-    },
-    {
-      "suite": "starter",
       "file": "templates/app/Sources/TideStarterApp/Purchase/Purchase.swift",
       "start": 88,
       "end": 156,
@@ -288,19 +279,19 @@
   "measured": {
     "moonbit": {
       "uncovered_lines": 2228,
-      "test_seconds": 870.731
+      "test_seconds": 875.256
     },
     "runtime": {
       "uncovered_lines": 863,
-      "test_seconds": 179.605
+      "test_seconds": 160.869
     },
     "starter": {
-      "uncovered_lines": 586,
-      "test_seconds": 2.972
+      "uncovered_lines": 589,
+      "test_seconds": 3.778
     },
     "tasks": {
-      "uncovered_lines": 161,
-      "test_seconds": 0.516
+      "uncovered_lines": 166,
+      "test_seconds": 0.608
     }
   }
 }
