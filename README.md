@@ -27,6 +27,7 @@ Run `./gate.sh` on macOS. See `tide-cli help all` for the toolchain.
 - [Recordable starter flows](docs/adr/0015-recordable-starter.md)
 - [The target platform picks the host](docs/adr/0016-target-host.md)
 - [Taste judged in pairs](docs/adr/0020-pairwise-taste.md)
+- [QA trial of each release](docs/qa/trial.md), its record in `docs/qa/`
 
 ## Native host
 

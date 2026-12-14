@@ -1,7 +1,11 @@
 # This repo's documents, each under its kind (`docfit check --help`).
+# A QA trial's log is its record: data, as docs/qa/trials.jsonl is
+# (docs/qa/trial.md).
+ignore = ["docs/qa/v*.md"]
 [documents]
 "README.md" = "readme"
 "skills/tide-xcode/*.md" = "skill"
 "GLOSSARY.md" = "glossary"
 "docs/adr/*.md" = "adr"
 "templates/app/design/plan.md" = "product"
+"docs/qa/trial.md" = "skill"
