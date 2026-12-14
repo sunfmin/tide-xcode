@@ -41,9 +41,10 @@ fn finds(
   elements : Array[Map[String, Json]],
   platform~ : String = "iOS",
   appearance~ : String = "light",
+  size~ : String = "390x844",
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
-  found([capture("S", "s", elements, platform~, host~, appearance~)])
+  found([capture("S", "s", elements, platform~, host~, appearance~, size~)])
   .filter(f => f.0.has_prefix("\{rule}:"))
   .map(f => f.0)
 }
@@ -192,6 +193,54 @@ test "readable_width: a Mac field over the readable width, or a line over 80 cha
   // 358 pt at 17 pt: 42 characters a line.
   let narrow = line("body", long, [16, 100, 358, 60])
   assert_eq(finds("readable_width", [narrow]), [])
+}
+
+///|
+test "readable_width: a phone Form stretched across a regular-width iPad pane trips it; one at a readable width does not" {
+  // KanjiDeck's detail on the 13-inch iPad (tide-xcode#118): the field 672
+  // pt wide, the Toggle's switch 643 pt from its row's leading edge.
+  let stretched = [
+    el("detail.title-field", "text_field", [320, 397.5, 672, 22], fields={
+      "label": "意味",
+      "text": "mountain",
+    }),
+    el("detail.toggle", "toggle", [300, 465.5, 712, 44], fields={
+      "label": "覚えた",
+    }),
+    el("toggle", "toggle", [943, 472, 51, 31], fields={
+      "label": "覚えた",
+      "part": true,
+    }),
+  ]
+  assert_eq(
+    finds("readable_width", stretched, platform="iPadOS", size="1032x1376"),
+    [
+      "readable_width:S/s#detail.title-field", "readable_width:S/s#detail.toggle",
+    ],
+  )
+  // The same in a 560 pt column centred in the pane.
+  let column = [
+    el("detail.title-field", "text_field", [416, 397.5, 520, 22], fields={
+      "label": "意味",
+      "text": "mountain",
+    }),
+    el("detail.toggle", "toggle", [396, 465.5, 560, 44], fields={
+      "label": "覚えた",
+    }),
+    el("toggle", "toggle", [889, 472, 51, 31], fields={
+      "label": "覚えた",
+      "part": true,
+    }),
+  ]
+  assert_eq(
+    finds("readable_width", column, platform="iPadOS", size="1032x1376"),
+    [],
+  )
+  // A compact-width iPad window draws the phone's stack, not judged so.
+  assert_eq(
+    finds("readable_width", stretched, platform="iPadOS", size="600x1376"),
+    [],
+  )
 }
 
 ///|

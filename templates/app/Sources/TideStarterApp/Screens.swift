@@ -425,23 +425,41 @@ public struct ItemDetailScreen: View {
                 toggle.controlSize(.large)
             }
             .padding(20)
-            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: Self.readable, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     #else
+    /// A grouped Form; on a regular-width iPad pane, its sections in a
+    /// centred column of the readable width, the pane's background around
+    /// them, so a field is no pane-wide bar and a row's label sits by its
+    /// control.
     private var content: some View {
-        Form {
-            Section {
-                titleField.font(.title3.weight(.semibold))
-            } footer: {
-                if missing == StarterID.titleField { lacking }
+        GeometryReader { pane in
+            Form {
+                Section {
+                    titleField.font(.title3.weight(.semibold))
+                } footer: {
+                    if missing == StarterID.titleField { lacking }
+                }
+                Section { toggle }
             }
-            Section { toggle }
+            .contentMargins(.horizontal, Self.margin(pane.size.width), for: .scrollContent)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    /// The margin that centres the readable column in a pane `width` wide;
+    /// none, the system's inset kept, where the column would fill it.
+    static func margin(_ width: CGFloat) -> CGFloat? {
+        let margin = (width - readable) / 2
+        return margin > 20 ? margin : nil
+    }
     #endif
+
+    /// The widest the item's column reads well, in points: the Mac pane's,
+    /// and a regular-width iPad's.
+    static let readable: CGFloat = 560
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and
