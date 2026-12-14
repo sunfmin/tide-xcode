@@ -134,6 +134,16 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try withXcrun(script) { try simulator.install(new, bundleID: "dev.tidexcode.host") }, "install U \(new.path)\n")
     }
 
+    func testASimulatorBootsWhenSimctlSaysSoOrThatItRunsAlready() throws {
+        let simulator = Simulator(udid: "U", family: "iPhone")
+        let booted = try withXcrun("echo \"$2 $3\" >> \"$LOG\"") { try simulator.boot() }
+        XCTAssertEqual(booted, "boot U\nbootstatus U\n")
+        _ = try withXcrun("[ \"$2\" = boot ] && { echo 'Unable to boot device in current state: Booted'; exit 149; }; exit 0") { try simulator.boot() }
+        XCTAssertThrowsError(try withXcrun("[ \"$2\" = boot ] && { echo 'Invalid device: U'; exit 148; }; exit 0") { try simulator.boot() }) { error in
+            XCTAssertTrue("\(error)".contains("did not boot: Invalid device: U"), "\(error)")
+        }
+    }
+
     func testInASimulatorTheIOSHostNeedsNoUnlockedSessionAndAsksXcrunForTheSimulatorsSDK() throws {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-init-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
