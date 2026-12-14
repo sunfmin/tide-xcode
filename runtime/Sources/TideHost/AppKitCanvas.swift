@@ -168,6 +168,7 @@ final class Canvas {
         frame.display()
         for sheet in sheets {
             sheet.appearance = window.appearance
+            HostWindow.drawActive(sheet)
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
     }
@@ -638,6 +639,42 @@ final class HostWindow: NSWindow {
     // toolbar and every tinted control inactive unless they answer true.
     @objc var hasKeyAppearance: Bool { true }
     @objc var hasMainAppearance: Bool { true }
+
+    /// The selectors a window answers `true` to, to draw as the active one.
+    private static let active = ["isKeyWindow", "isMainWindow", "canBecomeKeyWindow", "hasKeyAppearance", "hasMainAppearance"]
+    /// The windows `drawActive` made draw as the active one, and the classes
+    /// it taught to.
+    private static let drawnActive = NSHashTable<NSWindow>.weakObjects()
+    private static var taught: Set<ObjectIdentifier> = []
+
+    /// Makes a window SwiftUI made (a sheet's) draw as the active one, as a
+    /// host window does: a sheet of a focused window is key on the Mac, and
+    /// SwiftUI draws its default and `.borderedProminent` buttons filled with
+    /// the accent only then, grey like Cancel otherwise (ADR 0021). Its
+    /// class is SwiftUI's, which no runtime subclass may stand in for (Swift's
+    /// casts refuse one), so the class itself is taught `active`, once: true
+    /// for a window marked here, its own answer for any other. The window is
+    /// then told it became key, which SwiftUI redraws on.
+    static func drawActive(_ window: NSWindow) {
+        guard !drawnActive.contains(window), let base = object_getClass(window) else { return }
+        if !taught.contains(ObjectIdentifier(base)) {
+            taught.insert(ObjectIdentifier(base))
+            typealias Answer = @convention(c) (AnyObject, Selector) -> Bool
+            for name in active {
+                let selector = NSSelectorFromString(name)
+                let own: Answer? = class_respondsToSelector(base, selector)
+                    ? unsafeBitCast(class_getMethodImplementation(base, selector), to: Answer.self) : nil
+                let answer: @convention(block) (AnyObject) -> Bool = { window in
+                    (window as? NSWindow).map(drawnActive.contains) == true || own?(window, selector) == true
+                }
+                class_replaceMethod(base, selector, imp_implementationWithBlock(answer), "B@:")
+            }
+        }
+        drawnActive.add(window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        window.contentView?.needsDisplay = true
+    }
 
     /// Gives the window the first responder AppKit gives a window it
     /// orders in, unless the view already took focus. Never ordered in,
