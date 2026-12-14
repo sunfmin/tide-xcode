@@ -604,3 +604,43 @@ async test "taste: TodoTide's captures at 83b3ed7 name each defect its catalog i
     )
   }
 }
+
+///|
+async test "review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is" {
+  let exe = binary()
+  let dir = @fs.tmpdir(prefix="tide-xcode-pool")
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  let (_, request) = tide(
+    exe,
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  let request_path = save(dir, "request.json", request)
+  // Nine answers of a second each: the verdict and eight comparisons, nine
+  // seconds one after another, one second or so in a pool.
+  let env = reviewer("review")
+  env["REVIEWER_DELAY"] = "1"
+  let start = @async.now()
+  let ran = @process.run(
+    exe,
+    ["review", "run", "--request", request_path],
+    extra_env=env,
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  let took = @async.now() - start
+  assert_eq(ran.exit_code, 0)
+  guard field(@json.parse(ran.stdout_text()), "preferences")
+    is Array(preferences) else {
+    fail("no preferences")
+  }
+  assert_eq(preferences.length(), 8)
+  assert_true(took < 5000L, msg="took \{took} ms")
+  let err = ran.stderr_text()
+  assert_true(
+    err.contains("review run: asking 1 verdict and 8 comparisons,"),
+    msg=err,
+  )
+  assert_true(err.contains("review run: compared 8 of 8"), msg=err)
+}

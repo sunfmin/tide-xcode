@@ -1,0 +1,10 @@
+{
+  "tree": "4aefe6109544578363bc661e1256551c4a56e14c+d1fba762150c532c",
+  "lines": 37,
+  "serves": "tide-xcode#90: base review of 64 changed captures (128 comparisons, stand-in at the trial timings: verdict 150 s, comparison 11 s) went from ~1558 s serial (150 + 128x11, the trial projected ~24 min and was killed) to 151 s measured, twice, with a progress line",
+  "considered": "the serial loop in run_reviewer, replaced; @async.all with max_concurrency for the pool instead of a hand-rolled semaphore; batching or sampling comparisons, left out since pairs in both orders are what ADR 0020 asks",
+  "reviewer": "codex:01a2726d-a97f-76c3-9577-a8f7cc45a123:default",
+  "author": "claude-code:adeb62fd-7638-542c-9667-0284d9710e8f:opus",
+  "cut": "In service/service.mbt, inline verdict parsing and validation into the spawned task, bind preferences to the task group’s return value, and unwrap the verdict at record construction. In review/pairwise.mbt, remove the zero-count branch because the caller increments the count before formatting progress.",
+  "answer": "Inlined the verdict into the spawned task, unwrap it at Record::new, removed the zero-count branch; with_task_group returns Unit in moonbitlang/core/async, so preferences stay bound by a mut assigned inside the group"
+}

@@ -6,9 +6,11 @@
 # raises a warning instead; `partial` examines the first capture alone;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
 # A comparison it answers with the capture shown first, whatever the order:
-# a tie, as a judge led by position makes.
+# a tie, as a judge led by position makes. REVIEWER_DELAY, when set, is the
+# seconds it takes over each answer, as a model would.
 set -eu
 request=$(cat)
+sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
     *'"kind":"tide-xcode.comparison"'*)
