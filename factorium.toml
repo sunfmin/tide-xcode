@@ -27,8 +27,11 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # drift from its rules, files its tasks as issues here. The daemon's PATH has
 # no moon: slimfit's moonbit suite builds and tests with the one
 # scripts/moon-path names.
+# scripts/qa-trial-next.sh, last, prints "QA trial of v<X>" once a release
+# newer than every trial of docs/qa/trials.jsonl is installed; its worker
+# follows docs/qa/trial.md.
 [idle]
-tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
+tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && scripts/qa-trial-next.sh"
 every = 86400
 limit = 600
 
