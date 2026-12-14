@@ -92,6 +92,35 @@ async test "ensure leaves a digest another process holds, and removes it once un
 }
 
 ///|
+async test "ensure keeps only the newest unheld builds used within the bound, and every held one" {
+  with_scratch("hostbuild", async fn(root) {
+    // Six builds of other runtimes, as other worktrees leave: all used
+    // within the day, each later than the one before, none built.
+    let now = @env.now()
+    for i in 0..<6 {
+      @fs.mkdir("\{root}/old\{i}", recursive=true)
+      @fs.write_text("\{root}/old\{i}/stamp", "gone\n")
+      @fs.write_text(
+        "\{root}/old\{i}.use",
+        "\{now - 60_000UL + i.to_uint64()}\n",
+      )
+    }
+    // The oldest is another tide-xcode's, running its host.
+    let pid = holding("\{root}/old0.use", "\{root}/held")
+    let _ = ensure_files(tiny("one"), "d1", tool="t", root~)
+    @process.run("kill", [pid]) |> ignore
+    let left = @fs.readdir(root)
+      .filter(n => !n.has_suffix(".lock") && !n.has_suffix(".use"))
+      .filter(n => n != "held")
+    left.sort()
+    // Held: old0 and d1. Unheld: the newest kept_unheld, old3..old5.
+    assert_eq(left, ["d1", "old0", "old3", "old4", "old5"])
+    assert_eq(kept_unheld, 3)
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 async test "ensure refuses a runtime that does not build, naming its log" {
   with_scratch("hostbuild", async fn(root) {
     let broken = tiny("x")
