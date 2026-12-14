@@ -315,10 +315,13 @@ struct ItemComposer: View {
 
     /// The draft's field. On the Mac, where the toolbar has no room below
     /// it, a blank Add is answered in the field's own prompt.
+    /// The prompt is no name: iOS shows it only while the field is empty
+    /// and VoiceOver reads it as the value, so the field is labelled.
     private var field: some View {
         TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
             missing == StarterID.draft ? Text("Type a title first.", bundle: .module) : Text("New item", bundle: .module)
         }
+        .accessibilityLabel(Text("New item", bundle: .module))
         .focusable(StarterID.draft)
         .onSubmit { send(.add) }
     }
@@ -358,6 +361,7 @@ public struct ItemDetailScreen: View {
         TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
             Text("Title", bundle: .module)
         }
+        .accessibilityLabel(Text("Title", bundle: .module))
         .focusable(StarterID.titleField)
         .onSubmit { send(.rename) }
     }
