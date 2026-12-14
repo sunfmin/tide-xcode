@@ -241,6 +241,19 @@ async test "stale evidence: evidence of another revision is refused" {
 }
 
 ///|
+async test "review request says how much of it the reviewer reads, beside the request" {
+  let (code, out, err) = run(
+    ["review", "request", ..change("r2", "r2", base="r1")],
+  )
+  assert_eq(code, 0)
+  assert_true(@json.parse(out) is Object(_))
+  assert_true(
+    err.contains("review request: the reviewer reads a verdict request of "),
+    msg=err,
+  )
+}
+
+///|
 async test "changed-screen scope: only the variants that changed since the base are reviewed" {
   let exe = binary()
   let (code, json) = tide(
@@ -449,6 +462,23 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
     )
     assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
   }
+  // An answer that is no verdict is quoted, so what the reviewer said is
+  // seen: a refusal as too long reads as such, not as JSON that ended.
+  let (_, json) = tide(
+    exe,
+    ["review", "run", "--request", request_path],
+    env=reviewer("garbage"),
+  )
+  guard field(json, "faults") is Array([fault, ..]) &&
+    field(fault, "message") is String(message) else {
+    fail("no fault: \{json.stringify()}")
+  }
+  assert_true(
+    message.contains(
+      "it printed «I looked at it and it is fine.» on stdout and nothing on stderr",
+    ),
+    msg=message,
+  )
   let (code, json) = tide(
     exe,
     [
@@ -643,6 +673,12 @@ async test "review run asks the reviewer its verdict and comparisons at once, in
     msg=err,
   )
   assert_true(err.contains("review run: compared 8 of 8"), msg=err)
+  // The verdict request's size is said, each capture's detail file in it
+  // there for the stand-in to find, or it would have exited 4.
+  assert_true(
+    err.contains("review run: the reviewer reads a verdict request of "),
+    msg=err,
+  )
 }
 
 ///|

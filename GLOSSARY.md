@@ -13,7 +13,7 @@
 - A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state in one variant, its image digest and its elements.
 - The **scope** of a change is the captures added or whose digest changed since the base evidence, the evidence last reviewed.
-- A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
+- A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. The reviewer reads it as a **verdict request**: each capture's elements and the findings on it in a **detail** file, the findings counted by rule, sized for an agent's context.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **comparison** asks the reviewer which of a changed capture and its **approved** one, the base's of its id, is better, in one order. Both orders agreeing settle it better or worse; disagreeing, a **tie** the owner decides. A **critique** is the owner's one-line reason for rejecting or commenting on a capture, kept with it and recalled for captures alike.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
