@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "SwiftPM's link records the deployment target, macOS 14, as the SDK of every executable, and SwiftUI drew the host's windows as a macOS 14 app's: a toolbar without its flexible spaces.",
+  "source": "docs/adr/0024-mac-host-linked-with-its-sdk.md:7"
+}

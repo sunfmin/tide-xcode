@@ -20,30 +20,15 @@ let tests: [Target] = FileManager.default.fileExists(atPath: Context.packageDire
 /// The oldest macOS the runtime runs on.
 let macOS = "14.0"
 
-/// The version of the macOS SDK this build compiles against, as `xcrun`
-/// names it; nil where it cannot tell.
-func sdkVersion() -> String? {
-    let xcrun = Process()
-    xcrun.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-    xcrun.arguments = ["--sdk", "macosx", "--show-sdk-version"]
-    let out = Pipe()
-    xcrun.standardOutput = out
-    xcrun.standardError = FileHandle.nullDevice
-    guard (try? xcrun.run()) != nil else { return nil }
-    let said = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-    xcrun.waitUntilExit()
-    let version = said.trimmingCharacters(in: .whitespacesAndNewlines)
-    return xcrun.terminationStatus == 0 && !version.isEmpty ? version : nil
-}
-
-/// The macOS host links the SDK it is built with, as an app Xcode builds
-/// does: `swift build` records the deployment target as the SDK, and AppKit
-/// draws an executable linked before macOS 26 in the design before Liquid
-/// Glass, a prominent toolbar button plain (`vtool -show-build` of the
-/// host `swift build` 6.4.2 made printed `sdk 14.0` on the 27.2 SDK).
-let linksItsSDK: [LinkerSetting] = sdkVersion().map { sdk in
-    [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", macOS, "-Xlinker", sdk], .when(platforms: [.macOS]))]
-} ?? []
+/// The macOS host is linked recording the SDK `SDKROOT` names, as an app
+/// Xcode builds is (docs/adr/0024-mac-host-linked-with-its-sdk.md).
+let builtWith: [LinkerSetting] = Context.environment["SDKROOT"]
+    .flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0).appendingPathComponent("SDKSettings.json")) }
+    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    .flatMap { $0["Version"] as? String }
+    .map { sdk in
+        [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", macOS, "-Xlinker", sdk], .when(platforms: [.macOS]))]
+    } ?? []
 
 let package = Package(
     name: "TideRuntime",
@@ -56,7 +41,7 @@ let package = Package(
         .target(name: "TideScene"),
         .target(name: "TideConformance", dependencies: ["TideScene"]),
         .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"]),
-        .executableTarget(name: "tide-host", dependencies: ["TideHost"], linkerSettings: linksItsSDK),
+        .executableTarget(name: "tide-host", dependencies: ["TideHost"], linkerSettings: builtWith),
         // The iOS host's app: built for iOS by `IOSHost`, never run on macOS.
         .executableTarget(name: "tide-ios-host", dependencies: ["TideHost"]),
     ] + tests,

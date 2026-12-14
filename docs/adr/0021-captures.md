@@ -10,7 +10,7 @@ The trial's silent app waited on cfprefsd: turning on accessibility writes a pre
 
 ## What is drawn
 
-A Mac capture draws its window active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. The host links the SDK it is built with: it draws Liquid Glass. A field takes focus only when the session's presentation names it.
+A Mac capture draws its window active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A prominent toolbar button's glass draws its tint. A field takes focus only when the session's presentation names it.
 
 A session of the WebDriver endpoint draws a scenario after its steps in a window opened anew, whether it opens on it, selects it or resets it, as `captures` does: the version the owner approves in Moonlight is the frame `inspect` judges by digest. Amended 2026-12-14, Claude for Felix: a select had drawn the scenario before its steps, so no approvable version was that frame. A flow that acts steps out starts from a scenario without them.
 

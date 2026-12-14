@@ -261,78 +261,74 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
-    /// A Mac capture draws a split view's sidebar as a focused window does
-    /// (measured with `screencapture -l` of a key window on macOS 27.2): an
-    /// opaque panel, #EEEEEE light and #252525 dark, its rows over it, a
-    /// section header #A1A1A1 light and #585858 dark as vibrancy maps it, and
-    /// a plain toolbar button's platter near white, never the glass the
-    /// window server composites and `cacheDisplay` leaves transparent.
-    func testAMacCaptureDrawsTheSidebarsGlassAndItsRowsAsAFocusedWindowDraws() throws {
-        for (dark, panel, platter, header) in [(false, 0xEE, 0xF9, 0xA1), (true, 0x25, 0x3A, 0x58)] {
-            let canvas = Canvas(Variant("mac", platform: "Mac", width: 900, height: 500, dark: dark), whole: false)
-            defer { canvas.close() }
-            canvas.place(NSHostingView(rootView: NavigationSplitView {
-                List { Section("Head") { ForEach(0..<6) { Text("Row \($0)") } } }
-            } detail: {
-                Text("Body").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} } }
-            }))
-            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
-            func views(_ view: NSView, _ name: String) -> [NSView] {
-                (String(describing: type(of: view)) == name ? [view] : []) + view.subviews.flatMap { views($0, name) }
-            }
-            let column = try XCTUnwrap(views(frame, "_NSSplitViewItemViewWrapper").map { $0.convert($0.bounds, to: frame) }.min { $0.width < $1.width })
-            let cancel = try XCTUnwrap(views(frame, "NSToolbarPlatterView").map { $0.convert($0.bounds, to: frame) }.max { $0.minX < $1.minX })
-            let (png, _, _) = try canvas.png()
-            let image = try XCTUnwrap(NSBitmapImageRep(data: png))
-            // The PNG's own sRGB bytes, red, green, blue and alpha.
-            func pixel(_ x: Double, _ y: Double) -> [Int] {
-                var bytes = [Int](repeating: 0, count: 4)
-                image.getPixel(&bytes, atX: Int(x * 2), y: image.pixelsHigh - 1 - Int(y * 2))
-                return bytes
-            }
-            func near(_ bytes: [Int], _ grey: Int) -> Bool {
-                bytes[3] == 255 && bytes[..<3].allSatisfy { abs($0 - grey) <= 4 }
-            }
-            let empty = pixel(column.midX, column.minY + 20)
-            XCTAssertTrue(near(empty, panel), "dark \(dark): the sidebar at \(column) draws \(empty), not the panel")
-            let platterFill = pixel(cancel.minX + 12, cancel.midY - 8)
-            XCTAssertTrue(near(platterFill, platter), "dark \(dark): Cancel at \(cancel) draws \(platterFill)")
-            // Ink in the column's top, each point with its red: the rows'
-            // text far from the panel, the header the first line of any.
-            let ink = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
-                .map { x, y in (y, pixel(x, y)[0]) }.filter { abs($0.1 - panel) > 8 }
-            XCTAssertGreaterThan(ink.filter { abs($0.1 - panel) > 60 }.count, 50, "dark \(dark): no row drawn in the sidebar at \(column)")
-            // The header's glyphs' cores, the colour furthest from the panel,
-            // within 40 of the window server's (a glyph's partial cover
-            // blends otherwise).
-            let first = try XCTUnwrap(ink.map(\.0).max(), "no ink: \(column)")
-            let band = ink.filter { $0.0 > first - 8 }.map(\.1)
-            let core = dark ? band.max() : band.min()
-            XCTAssertEqual(Double(core ?? 0), Double(header), accuracy: 40, "dark \(dark): the header's glyphs draw \(String(describing: core))")
+    /// A tinted glass narrower than it is tall is filled with corners no
+    /// rounder than half its width, however large its corner radius: a
+    /// 20×60 pt glass of radius 100 is a capsule standing up, its straight
+    /// sides filled from 10 pt above its bottom.
+    func testAMacCaptureRoundsANarrowTintedGlassByHalfItsWidth() throws {
+        guard #available(macOS 26, *) else { throw XCTSkip("glass is macOS 26's") }
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let glass = NSGlassEffectView(frame: NSRect(x: 100, y: 100, width: 20, height: 60))
+        glass.cornerRadius = 100
+        glass.tintColor = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+        root.addSubview(glass)
+        canvas.place(root)
+        let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+        let shape = glass.convert(glass.bounds, to: frame)
+        let (png, _, _) = try canvas.png()
+        let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+        // A point of the frame, from its bottom left: the tint there or not.
+        func tinted(_ x: Double, _ y: Double) -> Bool {
+            guard let c = image.colorAt(x: Int(x * 2), y: image.pixelsHigh - Int(y * 2))?.usingColorSpace(.sRGB) else { return false }
+            return c.alphaComponent > 0.9 && c.redComponent - c.blueComponent > 0.5
         }
+        XCTAssertTrue(tinted(shape.midX, shape.midY), "the glass at \(shape) is not tinted")
+        XCTAssertTrue(tinted(shape.minX + 1, shape.minY + 8), "the glass at \(shape) is rounder than half its width")
+        XCTAssertFalse(tinted(shape.minX + 0.5, shape.minY + 0.5), "the glass at \(shape) has a square corner")
     }
 
-    /// `tide-host` links the SDK it is built with (runtime/Package.swift
-    /// says why). This test's own process is Xcode's `xctest`, which draws
-    /// the current design whatever the host links.
-    func testTideHostLinksTheSDKItIsBuiltWith() throws {
-        func run(_ arguments: [String]) throws -> String {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-            process.arguments = arguments
-            let out = Pipe()
-            process.standardOutput = out
-            try process.run()
-            let said = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
-            return said
-        }
+    /// `tide-host` records the SDK it was built with, as an app Xcode builds
+    /// does (ADR 0024): its toolbar lays out as the same app's run normally.
+    func testTheMacHostRecordsTheSDKItWasBuiltWith() throws {
         let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
-        let sdk = try run(["--sdk", "macosx", "--show-sdk-version"]).trimmingCharacters(in: .whitespacesAndNewlines)
-        let build = try run(["vtool", "-show-build", binary.path])
-        let fields: [[Substring]] = build.split(separator: "\n").map { $0.split(separator: " ") }
-        let linked: String? = fields.first { $0.first == "sdk" }?.last.map(String.init)
-        XCTAssertEqual(linked, sdk, "tide-host's build version: \(build)")
+        let shown = try Command.run(["xcrun", "vtool", "-show-build", binary.path]).output
+        let sdk = try Command.run(["xcrun", "--sdk", "macosx", "--show-sdk-version"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let recorded = shown.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix("sdk ") }
+        XCTAssertEqual(recorded, "sdk \(sdk)", "tide-host's build version: \(shown)")
+    }
+
+    /// A split view's sidebar is drawn as a focused window shows it, light
+    /// or dark: its glass over the window's background, its rows and its
+    /// toggle over that in the window's appearance, never the black
+    /// `cacheDisplay` leaves where the window server composites the glass
+    /// (macOS 26 and later, the host built with that SDK).
+    func testAMacCaptureDrawsTheSidebarsGlassAndItsRows() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List { Text("Soup") }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sidebar-\(dark).png")
+            try Session.write(png, to: path)
+            let pixels = try Pixels(path.path)
+            func background(_ pixel: Pixels.RGB) -> Bool { dark ? max(pixel.red, pixel.green, pixel.blue) < 0.3 : min(pixel.red, pixel.green, pixel.blue) > 0.8 }
+            func ink(_ pixel: Pixels.RGB) -> Bool { dark ? min(pixel.red, pixel.green, pixel.blue) > 0.6 : max(pixel.red, pixel.green, pixel.blue) < 0.4 }
+            func within(_ frame: CGRect) -> [Pixels.RGB] { pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height) }
+            let sidebar = try XCTUnwrap(found.first { $0.role == "sidebar" }, "\(found.map(\.role))")
+            let pane = within(CGRect(x: 4, y: sidebar.frame.height - 60, width: sidebar.frame.width - 8, height: 40))
+            XCTAssertTrue(pane.allSatisfy(background), "dark \(dark): the sidebar's glass below its rows: \(Array(Set(pane.map { "\($0.red) \($0.green) \($0.blue)" })).prefix(4))")
+            for (name, element) in [("row", found.first { $0.text == "Soup" }), ("toggle", found.first { $0.label == "Hide Sidebar" })] {
+                let drawn = within(try XCTUnwrap(element, "no \(name): \(found.map { $0.label ?? $0.text ?? $0.role })").frame)
+                XCTAssertTrue(drawn.contains(where: ink) && drawn.contains(where: background), "dark \(dark): the \(name) drawn over the glass at \(element!.frame)")
+            }
+        }
     }
 
     /// A `.sheet` is drawn over the window it is presented from, as the
