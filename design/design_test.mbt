@@ -434,6 +434,15 @@ test "an iPhone or iPad screen counts from a device or a simulator of its family
     }),
     ipad_simulator,
   )
+  // A device's record from before hosts said `simulator`: a device.
+  assert_eq(
+    @design.host_runtime({
+      ..measured,
+      model: "iPad19,2",
+      ios_app_on_mac: false,
+    }),
+    @design.runtime(IOS, system="iPadOS 27.2", idiom="pad", on_mac=false),
+  )
 }
 
 ///|

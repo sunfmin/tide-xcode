@@ -111,15 +111,16 @@ public final class IOSHost: Hosting {
         // Before the build, not after it: launched on a locked session, the
         // app writes nothing until a watchdog ends it.
         if device == nil, simulator == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
+        let forSimulator = simulator != nil
         let platform = simulator == nil ? "iphoneos" : "iphonesimulator"
-        let sdk = try Command.run(["xcrun", "--sdk", platform, "--show-sdk-path"], forSimulator: simulator != nil).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sdk = try Command.run(["xcrun", "--sdk", platform, "--show-sdk-path"], forSimulator: forSimulator).output.trimmingCharacters(in: .whitespacesAndNewlines)
         let ios = ["--triple", simulator == nil ? "arm64-apple-ios17.0" : "arm64-apple-ios17.0-simulator", "--sdk", sdk]
         let package = package.standardizedFileURL
         let kind = simulator == nil ? "ios" : "ios-simulator"
-        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package, kind: kind) + ios, forSimulator: simulator != nil)
+        builder = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package, kind: kind) + ios, forSimulator: forSimulator)
         app = AppBuild(Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
                                arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios,
-                               forSimulator: simulator != nil))
+                               forSimulator: forSimulator))
         revision = try SceneHost.digest(package)
         let directory = scratch.appendingPathComponent("app-0")
         let (builder, app, signing, revision) = (builder, app, signing, revision)
