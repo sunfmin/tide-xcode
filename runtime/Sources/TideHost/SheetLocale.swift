@@ -36,12 +36,8 @@ enum SheetLocale {
     /// Whether `view` is an `NSHostingView` of any content: the override's
     /// accessors are its class's.
     private static func isHostingView(_ view: NSView) -> Bool {
-        var type: AnyClass? = object_getClass(view)
-        while let found = type {
-            if NSStringFromClass(found).hasPrefix("_TtGC7SwiftUI13NSHostingView") { return true }
-            type = class_getSuperclass(found)
-        }
-        return false
+        sequence(first: object_getClass(view), next: { $0.flatMap(class_getSuperclass) }).prefix { $0 != nil }
+            .contains { NSStringFromClass($0!).hasPrefix("_TtGC7SwiftUI13NSHostingView") }
     }
 
     // `NSHostingView.environmentOverride`'s dispatch thunks. A method's

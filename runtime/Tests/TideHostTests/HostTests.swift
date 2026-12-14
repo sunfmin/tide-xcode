@@ -400,10 +400,8 @@ final class HostTests: XCTestCase {
                 }
                 .variant(variant)))
             let found = canvas.found()
-            func text(_ id: String) -> String? {
-                found.first { $0.id == id }.flatMap { $0.text ?? $0.label }
-            }
-            XCTAssertEqual([text("window.cancel"), text("sheet.cancel")], [cancel, cancel], "\(locale): \(found.map { "\($0.id ?? $0.role)" })")
+            XCTAssertEqual(["window.cancel", "sheet.cancel"].map { id in found.first { $0.id == id }.flatMap { $0.text ?? $0.label } }, [cancel, cancel],
+                           "\(locale): \(found.map { "\($0.id ?? $0.role)" })")
         }
     }
 

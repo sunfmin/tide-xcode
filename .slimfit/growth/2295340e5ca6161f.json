@@ -1,0 +1,10 @@
+{
+  "tree": "ae929f652966fe70e2c12dcb1b6c7e65fc2a20a9+cc62808d28c5e503",
+  "lines": 33,
+  "serves": "tide-xcode#92",
+  "considered": "ProcessLocale (tide-xcode#88, deleted): setting the process's AppleLocale broke the window's catalog strings; one host process per locale would rework session and host startup; an app-side .environment(\\.locale) is what the issue removes",
+  "reviewer": "codex:01a27297-a7f1-7142-9d7d-6d016917dbc3:default",
+  "author": "claude-code:c5a8899d-116b-586b-bc7e-11bd2b4bb702:opus",
+  "cut": "In runtime/Sources/TideHost/SheetLocale.swift, use Swift’s sequence(first:next:) and contains to check the class and its superclasses for the NSHostingView prefix. In runtime/Tests/TideHostTests/HostTests.swift, map the two accessibility IDs through the existing lookup and text-or-label fallback in the assertion, removing the local text helper.",
+  "answer": "Made both cuts: isHostingView is sequence(first:next:).contains, and the test maps the two IDs inline without the helper; the two tests still pass"
+}
