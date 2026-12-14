@@ -88,7 +88,7 @@ struct AppRoot: View {
                     Text("Select an item to rename it or mark it done.", bundle: .module)
                 }
             } else {
-                ListStatus(list: state.list, send: send)
+                ListStatus(list: state.list, send: send).alone()
             }
         }
         #if os(macOS)
@@ -137,7 +137,7 @@ public struct ItemListScreen: View {
             // The pane beside says why there are none.
             Color.clear
         } else {
-            ListStatus(list: list, send: send)
+            ListStatus(list: list, send: send).alone()
         }
     }
 
@@ -225,7 +225,10 @@ struct ListStatus: View {
             notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(verbatim: reason),
                    id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
         case .denied:
-            notice("lock", Text("Access Needed", bundle: .module), Text("This app needs access to your items.", bundle: .module),
+            // What is accessed and why, so Allow Access says what it will
+            // ask: the app names its own (Reminders, Photos, its account).
+            notice("lock", Text("Access Needed", bundle: .module),
+                   Text("Allow access to your items so the app can show your to-dos and save the ones you add.", bundle: .module),
                    id: StarterID.denied, button: (Text("Allow Access", bundle: .module), StarterID.requestAccess, .requestAccess))
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView {
@@ -236,6 +239,18 @@ struct ListStatus: View {
         case .loaded:
             EmptyView()
         }
+    }
+
+    /// Shown alone, not in the list's Section: on iOS on the grouped
+    /// background the list and the opened item sit on, so the screen keeps
+    /// its base from state to state. The Mac's pane is plain.
+    func alone() -> some View {
+        #if os(macOS)
+        self
+        #else
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemGroupedBackground))
+        #endif
     }
 
     private func notice(
