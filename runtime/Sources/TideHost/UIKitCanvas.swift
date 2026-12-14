@@ -277,19 +277,19 @@ final class Canvas {
                     let text = Evidence.text(
                         role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
                     )
+                    if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
                         role: role, label: label, text: text, frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected)
                     ))
-                    if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count - 1) }
                 }
             }
             for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement) }
         }
         walk(window, bar: false, within: false)
-        Canvas.nameParts(&found, stock: stock)
+        Evidence.nameParts(&found, stock: stock)
         found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
         return found
     }
@@ -297,21 +297,6 @@ final class Canvas {
     /// The UIKit controls SwiftUI draws inside a control's own element: a
     /// `Toggle`'s switch beside the label of its `Form` row.
     private static let stockControls: [AnyClass] = [UISwitch.self]
-
-    /// Reads each unnamed stock control at `stock` lying within a named
-    /// element of its role as that element's `part`, named as it is: as
-    /// VoiceOver reads the row, once, by its label: a 2026-12-14 QA trial saw the switch read as a second, unnamed toggle.
-    private static func nameParts(_ found: inout [Found], stock: [Int]) {
-        for index in stock where found[index].label == nil {
-            let part = found[index]
-            let control = found.filter {
-                !$0.part && $0.label != nil && $0.role == part.role && $0.frame.contains(part.frame)
-            }.min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
-            guard let control else { continue }
-            found[index].part = true
-            found[index].label = control.label
-        }
-    }
 
     /// The primary column of each split view drawn beside its other
     /// columns, in the window's points.
