@@ -19,17 +19,27 @@ public protocol Hosting: AnyObject {
     /// Reloads whenever a source of the prototype is saved, telling
     /// `changed` what each reload did.
     func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void)
-    /// After a command whose drawing ended the app this host runs, the app
-    /// launched again with no session open: whether it was. False when
-    /// nothing ended; a launch that fails throws.
-    func relaunched() throws -> Bool
+    /// After a command whose drawing ended the app this host runs, or that
+    /// it did not answer within its patience, the app launched again with
+    /// no session open, a hung one ended first: why it was. Nil when the
+    /// app ran and answered; a launch that fails throws.
+    func relaunched() throws -> Relaunch?
+}
+
+/// Why `Hosting.relaunched` launched the app again.
+public enum Relaunch: Equatable, Sendable {
+    /// The app had ended: drawing the same again ends it again.
+    case ended
+    /// The app ran but did not answer: on a loaded Mac the same session,
+    /// drawn again, answers (`Captures.write` retries it once).
+    case hung
 }
 
 extension SceneHost: Hosting {
     public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
     /// The macOS host draws in its own process: nothing of it ends alone.
-    public func relaunched() throws -> Bool { false }
+    public func relaunched() throws -> Relaunch? { nil }
 }
 
 /// The iOS host, run from the Mac: the prototype's library and the iOS
@@ -290,14 +300,17 @@ public final class IOSHost: Hosting {
     }
 
     /// The app launched again, built from the sources as they are, when the
-    /// last command ended it (a crash): the sessions it held are gone with
-    /// it, none opened again, so the next command draws anew.
-    public func relaunched() throws -> Bool {
-        guard let running, !running.alive() else { return false }
+    /// last command ended it (a crash) or went unanswered (a hang, the app
+    /// ended first): the sessions it held are gone with it, none opened
+    /// again, so the next command draws anew.
+    public func relaunched() throws -> Relaunch? {
+        guard let running else { return nil }
+        let why: Relaunch
+        if running.hung { why = .hung } else if !running.alive() { why = .ended } else { return nil }
         sessions = [:]
         let report = reload()
-        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it ended: \(error)") }
-        return true
+        if let error = report.error { throw HostError.load("the iOS host's app did not launch again after it \(why): \(error)") }
+        return why
     }
 
     /// Opens `session` again in the relaunched app, in its variant, on the
@@ -543,6 +556,9 @@ final class Launched {
     private let bundleID: String
     /// When it was launched: a crash report of it is written after.
     private let launched: Date
+    /// Whether a command went unanswered within `patience` while the app
+    /// ran: its late answer would be taken for the next command's.
+    private(set) var hung = false
     /// How long a command may take before the app is taken for hung.
     static let patience: TimeInterval = 60
     /// What an app that wrote nothing at launch is refused with.
@@ -685,6 +701,7 @@ final class Launched {
         guard let answer = Launched.next(lines, skipped: &skipped) else {
             let printed = Launched.console(skipped, errors)
             if alive() {
+                hung = true
                 return HostReply(error: "the iOS host's app did not answer within \(Int(Launched.patience)) s, in \(doing). Its console last printed: \(printed)")
             }
             let crash = CrashReport.newest(of: "tide-ios-host", pid: runtime.pid, bundleID: bundleID, since: launched)

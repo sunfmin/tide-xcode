@@ -196,14 +196,15 @@ public final class SimulatorHosts: Hosting {
         for host in hosts.values { host.watch(changed) }
     }
 
-    /// Whether the last command's simulator app ended and was launched
-    /// again: its sessions are gone with it.
-    public func relaunched() throws -> Bool {
-        for (device, host) in hosts where try host.relaunched() {
+    /// Whether the last command's simulator app ended or hung and was
+    /// launched again, and which: its sessions are gone with it.
+    public func relaunched() throws -> Relaunch? {
+        for (device, host) in hosts {
+            guard let why = try host.relaunched() else { continue }
             classes = classes.filter { $0.value != device }
-            return true
+            return why
         }
-        return false
+        return nil
     }
 
     /// Ends each app; the simulators stay booted.
