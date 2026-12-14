@@ -100,41 +100,15 @@ async fn output(program : String, args : Array[String]) -> String {
 }
 
 ///|
-/// A capture's id as `review` names it:
-/// `<screen>/<state>@<platform>,<size>,<appearance>,<locale>,<text size>`.
-fn capture_id(capture : Json) -> String? {
-  guard capture is Object(c) &&
-    c.get("screen") is Some(String(screen)) &&
-    c.get("state") is Some(String(state)) &&
-    c.get("variant") is Some(Object(v)) else {
-    return None
-  }
-  let part = (name : String) => {
-    match v.get(name) {
-      Some(String(s)) => s
-      _ => "?"
-    }
-  }
-  Some(
-    "\{screen}/\{state}@\{part("platform")},\{part("size")},\{part("appearance")},\{part("locale")},\{part("text_size")}",
-  )
-}
-
-///|
-/// Each capture of the evidence at `path`: its id, digest and image.
+/// Each capture of the evidence at `path`, as `review` reads it: its id,
+/// digest and image. None when it does not read.
 async fn captures(path : String) -> Array[(String, String, String)] {
-  guard json_at(path) is Object(e) && e.get("captures") is Some(Array(all)) else {
-    return []
+  let evidence = @review.Evidence::read(json_at(path), path) catch {
+    _ => return []
   }
-  all.filter_map(c => {
-    guard capture_id(c) is Some(id) &&
-      c is Object(o) &&
-      o.get("digest") is Some(String(digest)) &&
-      o.get("image") is Some(String(image)) else {
-      return None
-    }
-    Some((id, digest, image))
-  })
+  evidence
+  .captures()
+  .filter_map(c => c.image.map(image => (c.id(), c.digest, image)))
 }
 
 ///|

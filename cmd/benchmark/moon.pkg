@@ -3,6 +3,7 @@
 // judgement is the pure bench package's.
 import {
   "tide-xcode/bench",
+  "tide-xcode/review",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",

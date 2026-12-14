@@ -167,11 +167,7 @@ pub fn strings(json : Json, field : String, inner? : String) -> Array[String] {
   items.filter_map(item => {
     match (item, inner) {
       (String(s), None) => Some(s)
-      (Object(i), Some(name)) =>
-        match i.get(name) {
-          Some(String(s)) => Some(s)
-          _ => None
-        }
+      (Object(i), Some(name)) if i.get(name) is Some(String(s)) => Some(s)
       _ => None
     }
   })
@@ -184,18 +180,9 @@ pub fn strings(json : Json, field : String, inner? : String) -> Array[String] {
 /// work, under `evidence rest`.
 pub fn evidence_seconds(evidence : Json, total : Double) -> Map[String, Double] {
   let seconds : Map[String, Double] = Map([])
-  let steps = match evidence {
-    Object(o) =>
-      match o.get("steps") {
-        Some(Array(steps)) => steps
-        _ => []
-      }
-    _ => []
-  }
+  let steps = if evidence is { "steps": Array(steps), .. } { steps } else { [] }
   for step in steps {
-    guard step is Object(s) &&
-      s.get("command") is Some(String(command)) &&
-      s.get("seconds") is Some(Number(n, ..)) else {
+    guard step is { "command": String(command), "seconds": Number(n, ..), .. } else {
       continue
     }
     let words = command.split(" ").map(w => w.to_owned()).collect()
@@ -229,37 +216,35 @@ pub fn Row::read(
   let findings : Map[String, Count] = Map([])
   let keys = []
   let uncovered = []
-  if request is Object(r) && r.get("findings") is Some(Array(all)) {
-    for f in all {
-      guard f is Object(f) &&
-        f.get("key") is Some(String(key)) &&
-        f.get("rule") is Some(String(rule)) &&
-        f.get("severity") is Some(String(severity)) else {
-        continue
-      }
-      let c = findings.get(rule).unwrap_or({ errors: 0, warnings: 0, })
-      findings[rule] = if severity == "error" {
-        { ..c, errors: c.errors + 1, }
+  let all = if request is { "findings": Array(all), .. } { all } else { [] }
+  for f in all {
+    guard f
+      is {
+        "key": String(key),
+        "rule": String(rule),
+        "severity": String(severity),
+        ..
       } else {
-        { ..c, warnings: c.warnings + 1, }
-      }
-      keys.push(key)
-      if rule == "coverage" {
-        uncovered.push(key)
-      }
+      continue
+    }
+    let c = findings.get(rule).unwrap_or({ errors: 0, warnings: 0, })
+    findings[rule] = if severity == "error" {
+      { ..c, errors: c.errors + 1, }
+    } else {
+      { ..c, warnings: c.warnings + 1, }
+    }
+    keys.push(key)
+    if rule == "coverage" {
+      uncovered.push(key)
     }
   }
   let (review, blocking) = match check {
-    Object(c) =>
-      match (c.get("status"), c.get("error")) {
-        (Some(String(status)), _) => (status, strings(check, "blocking"))
-        (_, Some(String(error))) =>
-          (
-            strings(check, "faults", inner="code").get(0).unwrap_or("refused"),
-            [error],
-          )
-        _ => ("refused", [])
-      }
+    { "status": String(status), .. } => (status, strings(check, "blocking"))
+    { "error": String(error), .. } =>
+      (
+        strings(check, "faults", inner="code").get(0).unwrap_or("refused"),
+        [error],
+      )
     _ => ("refused", [])
   }
   {
@@ -267,13 +252,10 @@ pub fn Row::read(
     version,
     commit,
     seconds,
-    captures: match evidence {
-      Object(e) =>
-        match e.get("captures") {
-          Some(Number(n, ..)) => n.to_int()
-          _ => 0
-        }
-      _ => 0
+    captures: if evidence is { "captures": Number(n, ..), .. } {
+      n.to_int()
+    } else {
+      0
     },
     uncovered,
     failed: strings(evidence, "failed", inner="platform"),
