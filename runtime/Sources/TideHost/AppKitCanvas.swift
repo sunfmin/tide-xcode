@@ -90,13 +90,9 @@ final class Canvas {
     /// The points the bars take, which a `whole` window draws its view that
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
-    /// The variant's locale, which the process's is made before each draw
-    /// and each frame read: a sheet's window takes the process's.
-    private var locale: String
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
-        locale = variant.locale
         window = HostWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
@@ -114,11 +110,11 @@ final class Canvas {
             "a focused field draws its caret but no focus ring",
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
+            "a sheet is drawn in the host's locale, not the variant's, unless the app passes `.environment(\\.locale)` into its content",
         ]
     }
 
     func show(_ variant: Variant) {
-        locale = variant.locale
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
     }
@@ -139,8 +135,6 @@ final class Canvas {
     }
 
     private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
-        locale = request.variant.locale
-        try ProcessLocale.use(locale)
         var drawing = request
         drawing.variant.height -= bars
         let drawn = try module.render(drawing, into: fresh ? nil : view)
@@ -186,8 +180,6 @@ final class Canvas {
     func turn() { settle(waiting: 0.005) }
 
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
-        // Another session drew since in a locale of its own.
-        if try ProcessLocale.use(locale) { settle() }
         let frame = window.contentView?.superview ?? window.contentView!
         let whole = frame.bounds
         let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
