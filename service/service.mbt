@@ -310,21 +310,6 @@ async fn run_reviewer(path : String) -> @review.Record {
   say(
     "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
   )
-  let judge = async fn() -> @review.Verdict {
-    let out = ask(reviewer, request_text)
-    let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-      e =>
-        raise unavailable(
-          "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
-        )
-    }
-    if verdict.request() != digest {
-      raise unavailable(
-        "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
-      )
-    }
-    verdict
-  }
   let mut compared = 0
   let compare = async fn(c : @review.Comparison) -> @review.Preference {
     let out = ask(reviewer, c.text())
@@ -344,14 +329,33 @@ async fn run_reviewer(path : String) -> @review.Record {
   let verdict : Ref[@review.Verdict?] = { val: None, }
   let mut preferences = []
   @async.with_task_group(group => {
-    group.spawn_bg(() => verdict.val = Some(judge()))
+    group.spawn_bg(() => {
+      let out = ask(reviewer, request_text)
+      let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+        e =>
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
+          )
+      }
+      if answer.request() != digest {
+        raise unavailable(
+          "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+        )
+      }
+      verdict.val = Some(answer)
+    })
     preferences = @async.all(
       asked.map(c => () => compare(c)),
       max_concurrency=@core.reviewer_pool - 1,
     )
   })
-  let verdict = verdict.val.unwrap()
-  @review.Record::new(digest, revision, reviewer, verdict, preferences~)
+  @review.Record::new(
+    digest,
+    revision,
+    reviewer,
+    verdict.val.unwrap(),
+    preferences~,
+  )
 }
 
 ///|

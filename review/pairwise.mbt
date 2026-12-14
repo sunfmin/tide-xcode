@@ -292,14 +292,9 @@ fn answered(asked : Array[Comparison], record : Record?) -> Array[Preference?] {
 
 ///|
 /// The line `review run` says when `done` of `total` comparisons are
-/// answered, `ms` after it began: how far, and about how long the rest
-/// take at the pace so far.
+/// answered, `ms` after it began, `done` at least 1: how far, and about
+/// how long the rest take at the pace so far.
 pub fn progress(done : Int32, total : Int32, ms : Int64) -> String {
-  let seconds = ms / 1000L
-  let left = if done == 0 {
-    ""
-  } else {
-    ", about \{ms * (total - done).to_int64() / done.to_int64() / 1000L} s left"
-  }
-  "review run: compared \{done} of \{total} in \{seconds} s\{left}"
+  let left = ms * (total - done).to_int64() / done.to_int64() / 1000L
+  "review run: compared \{done} of \{total} in \{ms / 1000L} s, about \{left} s left"
 }
