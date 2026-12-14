@@ -158,6 +158,12 @@ test "primary_action: a split view's sidebar rows, its toggle and its add row as
   assert_eq(said, [
     "no prominent primary action among `detail.toggle`, `detail.rename`",
   ])
+  // Disabled at rest beside it: the detail's button warns, a sidebar row not.
+  walked["enabled"] = false
+  rows[0]["enabled"] = false
+  assert_eq(finds("primary_action", [..split, save], size=ipad), [
+    "primary_action:S/s", "primary_action:S/s#detail.toggle",
+  ])
 }
 
 ///|

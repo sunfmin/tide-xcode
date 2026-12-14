@@ -310,36 +310,28 @@ final class Canvas {
 
     /// The weight (`UIFont.Weight`) of each label drawn in `view`.
     private static func labelWeights(_ view: UIView) -> [Double] {
-        let own = (view as? UILabel).flatMap { label in
-            (label.font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
-        }
-        return (own.map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
+        (weight((view as? UILabel)?.font).map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
     }
 
-    /// The weight (`UIFont.Weight`) of each font of the text a bar item
-    /// SwiftUI hosts draws: the attributed text its `platformItem` holds
-    /// (iOS 27.2), read by reflection, as SwiftUI draws it with no
-    /// `UILabel`. None when it holds none.
+    /// The weight of each font of the text a bar item SwiftUI hosts draws
+    /// with no `UILabel`: the attributed text its `platformItem` holds
+    /// (iOS 27.2), read by reflection. None when it holds none.
     private static func textWeights(of item: UIBarButtonItem) -> [Double] {
         func text(_ value: Any, depth: Int) -> NSAttributedString? {
-            if let text = value as? NSAttributedString { return text }
-            guard depth > 0 else { return nil }
-            return Mirror(reflecting: value).children.lazy.compactMap { text($0.value, depth: depth - 1) }.first
+            value as? NSAttributedString
+                ?? (depth > 0 ? Mirror(reflecting: value).children.lazy.compactMap { text($0.value, depth: depth - 1) }.first : nil)
         }
-        var mirror: Mirror? = Mirror(reflecting: item)
-        while let current = mirror {
-            if let platform = current.children.first(where: { $0.label == "platformItem" }), let drawn = text(platform.value, depth: 3) {
-                var weights: [Double] = []
-                drawn.enumerateAttribute(.font, in: NSRange(location: 0, length: drawn.length)) { font, _, _ in
-                    if let weight = ((font as? UIFont)?.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double {
-                        weights.append(weight)
-                    }
-                }
-                return weights
-            }
-            mirror = current.superclassMirror
-        }
-        return []
+        let platform = sequence(first: Mirror(reflecting: item), next: \.superclassMirror).lazy
+            .compactMap { $0.children.first { $0.label == "platformItem" } }.first
+        guard let drawn = platform.flatMap({ text($0.value, depth: 3) }) else { return [] }
+        var weights: [Double] = []
+        drawn.enumerateAttribute(.font, in: NSRange(location: 0, length: drawn.length)) { font, _, _ in weights += weight(font).map { [$0] } ?? [] }
+        return weights
+    }
+
+    /// A font's weight (`UIFont.Weight`), as its traits read it back.
+    private static func weight(_ font: Any?) -> Double? {
+        ((font as? UIFont)?.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
     }
 
     /// The UIKit controls SwiftUI draws inside a control's own element: a
