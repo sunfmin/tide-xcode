@@ -18,8 +18,8 @@ tide-xcode passes the project's platforms to the host, and a capture of a platfo
 
 ## Limits
 
-iOS's SwiftUI on the Mac overflows the main thread's stack drawing a `Stepper` in a grouped Form section with a clear row background, in the trial and again in a host test. Which of the two triggers it is not settled. A screen captured here uses buttons in its place.
+On the Mac, iOS's SwiftUI recurses without end drawing any `Stepper` in an iPhone variant, a phone idiom overridden on an iPad-idiom process, and the app ends at the stack guard; no linked stack size ends it. An iPad variant draws it, and so do the kept simulators `captures` draws in, so `check` names none. Amended 2026-12-14, Claude for Felix: this blamed a grouped section or a clear row background before.
 
-Amended 2026-12-14, Claude for Felix, after a second trial's sheet held one: `check` names each `Stepper` inside a `Form` on iOS or iPadOS. A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.
+A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.
 
 After a crash macOS lists the app as running for more than 30 s, so a relaunch takes another identifier.

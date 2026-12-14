@@ -286,7 +286,6 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
   assert_eq((code, field(out, "status")), (0, "pass"), msg=out.stringify())
   guard field(out, "steps") is Array(steps) else { fail("no steps") }
   assert_eq(steps.length(), 3, msg=out.stringify())
-  assert_eq(field(out, "warnings"), Json::array([]), msg=out.stringify())
   for s in steps {
     guard field(s, "seconds") is Number(seconds, ..) &&
       field(s, "log") is String(log) else {

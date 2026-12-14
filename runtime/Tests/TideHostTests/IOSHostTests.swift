@@ -533,19 +533,16 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(Set(manifest.captures.map(\.scenario)), Set(host.catalog.scenarios.map(\.id).filter { $0 != "detail" }))
     }
 
-    /// iOS's SwiftUI on this Mac overflows the main thread's stack drawing
-    /// a `Stepper` in a grouped Form section with a clear row background,
-    /// the reading-log trial's detail screen (2026-12-13), reproduced here
-    /// on 2026-12-14 (docs/adr/0021-captures.md): the error names it.
-    func testAStepperInAGroupedFormCrashesIOSOnThisMacAndTheErrorNamesIt() throws {
-        let undo = try detail(drawing: """
-                    Section {
-                        Stepper(value: .constant(3), in: 0...10, step: 1) { Text("Page 3 of 10").monospacedDigit() }
-                    } header: { Text("Progress") }
-                    .listRowBackground(Color.clear)
-
-        """)
+    /// iOS's SwiftUI on this Mac recurses without end drawing a `Stepper`
+    /// in an iPhone variant, whose phone idiom is a trait override on a
+    /// process of the iPad idiom, and the app ends at the main thread's
+    /// stack guard; an iPad variant draws it (docs/adr/0021-captures.md):
+    /// the error names it.
+    func testAStepperEndsTheAppInAnIPhoneVariantOnThisMacAndAnIPadVariantDrawsIt() throws {
+        let undo = try detail(drawing: "            Stepper(value: .constant(3), in: 0...10) { Text(\"Page 3 of 10\") }\n")
         defer { undo() }
+        ok(HostCommand(.open, session: "b", scenario: "detail", variant: "ipad-light"))
+        _ = host.handle(HostCommand(.close, session: "b"))
         let opened = host.handle(HostCommand(.open, session: "a", scenario: "detail", variant: "iphone-light"))
         guard host.runtime.iOSAppOnMac else { return XCTAssertNil(opened.error, "a device draws it") }
         let error = try XCTUnwrap(opened.error)
