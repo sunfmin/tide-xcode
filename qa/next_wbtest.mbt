@@ -12,72 +12,72 @@ async fn next(
   titles~ : Array[String] = [],
   refuse? : String,
 ) -> (Int32, Json, String) {
-  let dir = @fs.tmpdir(prefix="tide-xcode-qa")
-  defer (@fs.remove(dir, recursive=true) catch { _ => () })
-  let tool = "\{dir}/tide-xcode"
-  @fs.write_text(tool, "#!/bin/sh\necho 'tide-xcode \{version}'\n")
-  let record = "\{dir}/trials.jsonl"
-  @fs.write_text(
-    record,
-    trialed
-    .map(v => "{\"version\": \"\{v}\", \"app\": \"a\", \"total_s\": 1}\n")
-    .join(""),
-  )
-  @fs.write_text(
-    "\{dir}/issues.json",
-    Json::array(titles.map(t => { "number": 1, "title": Json::string(t) })).stringify(),
-  )
-  match refuse {
-    Some(message) =>
-      @fs.write_text(
-        "\{dir}/refusal.json",
-        (
-          {
-            "error": {
-              "code": "maybe_duplicate",
-              "message": Json::string(message),
-            },
-          } : Json).stringify(),
-      )
-    None => ()
-  }
-  @fs.write_text("\{dir}/added", "")
-  let factorium = "\{dir}/factorium"
-  @fs.write_text(
-    factorium,
-    (
-      #|#!/bin/sh
-      #|dir=$(dirname "$0")
-      #|case "$1 $2" in
-      #|"issue list") cat "$dir/issues.json" ;;
-      #|"issue add")
-      #|    printf '%s\n' "$@" "" >>"$dir/added"
-      #|    if [ -f "$dir/refusal.json" ]; then
-      #|        mv "$dir/refusal.json" "$dir/refused"
-      #|        cat "$dir/refused"
-      #|        exit 1
-      #|    fi
-      #|    echo '{"number": 106}' ;;
-      #|*) exit 2 ;;
-      #|esac
-    ),
-  )
-  let _ = @process.run("chmod", ["+x", tool, factorium])
-  let ran = @process.run(
-    "sh",
-    ["scripts/qa-trial-next.sh", record],
-    extra_env={ "TIDE_XCODE": tool, "FACTORIUM": factorium },
-    stdin=Empty,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  let out = ran.stdout_text()
-  let json = @json.parse(out) catch {
-    _ => fail("not JSON, exit \{ran.exit_code}: \{out} \{ran.stderr_text()}")
-  }
-  let added = @fs.read_text("\{dir}/added")
-  (ran.exit_code, json, added)
+  @service.with_scratch("qa", async fn(dir) {
+    let tool = "\{dir}/tide-xcode"
+    @fs.write_text(tool, "#!/bin/sh\necho 'tide-xcode \{version}'\n")
+    let record = "\{dir}/trials.jsonl"
+    @fs.write_text(
+      record,
+      trialed
+      .map(v => "{\"version\": \"\{v}\", \"app\": \"a\", \"total_s\": 1}\n")
+      .join(""),
+    )
+    @fs.write_text(
+      "\{dir}/issues.json",
+      Json::array(titles.map(t => { "number": 1, "title": Json::string(t) })).stringify(),
+    )
+    match refuse {
+      Some(message) =>
+        @fs.write_text(
+          "\{dir}/refusal.json",
+          (
+            {
+              "error": {
+                "code": "maybe_duplicate",
+                "message": Json::string(message),
+              },
+            } : Json).stringify(),
+        )
+      None => ()
+    }
+    @fs.write_text("\{dir}/added", "")
+    let factorium = "\{dir}/factorium"
+    @fs.write_text(
+      factorium,
+      (
+        #|#!/bin/sh
+        #|dir=$(dirname "$0")
+        #|case "$1 $2" in
+        #|"issue list") cat "$dir/issues.json" ;;
+        #|"issue add")
+        #|    printf '%s\n' "$@" "" >>"$dir/added"
+        #|    if [ -f "$dir/refusal.json" ]; then
+        #|        mv "$dir/refusal.json" "$dir/refused"
+        #|        cat "$dir/refused"
+        #|        exit 1
+        #|    fi
+        #|    echo '{"number": 106}' ;;
+        #|*) exit 2 ;;
+        #|esac
+      ),
+    )
+    let _ = @process.run("chmod", ["+x", tool, factorium])
+    let ran = @process.run(
+      "sh",
+      ["scripts/qa-trial-next.sh", record],
+      extra_env={ "TIDE_XCODE": tool, "FACTORIUM": factorium },
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let out = ran.stdout_text()
+    let json = @json.parse(out) catch {
+      _ => fail("not JSON, exit \{ran.exit_code}: \{out} \{ran.stderr_text()}")
+    }
+    let added = @fs.read_text("\{dir}/added")
+    (ran.exit_code, json, added)
+  })
 }
 
 ///|
