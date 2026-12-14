@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CoreImage
 import Foundation
 import TideScene
 
@@ -108,6 +109,7 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
+            "Liquid Glass is drawn opaque, its tint or the material a focused window shows, with nothing of what lies behind it",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ]
     }
@@ -192,7 +194,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
+        if #available(macOS 26, *) { drawGlass(of: frame, in: bounds, into: drawn) }
         drawSheets(in: bounds, into: drawn)
         var bitmap = drawn
         if opaque {
@@ -212,13 +214,25 @@ final class Canvas {
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
-    /// button's) with its tint, its content over it, as a focused window
-    /// does: the window server composites the tint, `cacheDisplay` not.
+    /// Draws each glass as a focused window does, its content over it: the
+    /// window server composites glass, and `cacheDisplay` leaves it
+    /// transparent. A glass AppKit tints (a `.borderedProminent` toolbar
+    /// button's) is filled with its tint; any other with the material a
+    /// focused window shows (measured on the on-screen pixels of a key
+    /// window on macOS 27.2): a panel standing on nothing drawn (a
+    /// sidebar's) #EEEEEE light, #252525 dark; a platter over drawn content
+    /// (a plain toolbar button's) #F9F9F9 light, #3A3A3A dark.
     @available(macOS 26, *)
-    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+    private func drawGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
         func glasses(_ view: NSView) -> [NSGlassEffectView] {
             [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
+        }
+        let scale = Double(bitmap.pixelsWide) / bounds.width
+        /// Whether nothing is drawn yet at `point`, in frame points.
+        func bare(_ point: NSPoint) -> Bool {
+            let x = Int((point.x - bounds.minX) * scale), y = bitmap.pixelsHigh - 1 - Int((point.y - bounds.minY) * scale)
+            guard (0..<bitmap.pixelsWide).contains(x), (0..<bitmap.pixelsHigh).contains(y) else { return false }
+            return (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) < 0.01
         }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
@@ -226,16 +240,113 @@ final class Canvas {
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+        for glass in glasses(frame) where !glass.isHiddenOrHasHiddenAncestor {
             let shape = glass.convert(glass.bounds, to: frame)
+            let shown = shape.intersection(bounds)
+            guard !shown.isEmpty else { continue }
+            let panel = bare(NSPoint(x: shown.midX, y: shown.midY))
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
-            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance {
+                let dark = glass.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                let material = panel ? (dark ? 0x25 : 0xEE) : (dark ? 0x3A : 0xF9)
+                (glass.tintColor ?? NSColor(srgbRed: Double(material) / 255, green: Double(material) / 255, blue: Double(material) / 255, alpha: 1)).setFill()
+            }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
-            guard let content = glass.contentView,
-                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
-            content.cacheDisplay(in: content.bounds, to: label)
-            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            guard let content = glass.contentView else { continue }
+            // A scroll view in a glass draws none of its clip view (a
+            // sidebar's list, its rows): each clip view is drawn over it.
+            func clips(_ view: NSView) -> [NSClipView] {
+                [view as? NSClipView].compactMap { $0 } + view.subviews.flatMap(clips)
+            }
+            for view in [content] + clips(content) where !view.isHiddenOrHasHiddenAncestor {
+                drawVibrantly(view, in: frame)
+            }
         }
+    }
+
+    /// Draws `view` in `frame`'s points into the current context as the
+    /// window server composites it over glass. Its content there is vibrant:
+    /// each layer of text or a symbol carries a `vibrantColorMatrix` filter,
+    /// the colour matrix the window server maps its pixels by (a dark
+    /// sidebar's black text to white, a light toolbar button's white symbol
+    /// to black), which `cacheDisplay` leaves out. So `view` is drawn without
+    /// those layers, then each of them alone, through its own matrix.
+    @available(macOS 26, *)
+    private func drawVibrantly(_ view: NSView, in frame: NSView) {
+        func owned(_ view: NSView) -> [(NSView, CALayer)] {
+            (view.layer.map { [(view, $0)] } ?? []) + view.subviews.flatMap(owned)
+        }
+        let owners = owned(view)
+        /// Each sublayer a view owns directly (not another view's backing
+        /// layer), with that view.
+        let backing = Set(owners.map { ObjectIdentifier($0.1) })
+        let vibrant: [(NSView, CALayer, [CGFloat])] = owners.flatMap { owner, layer in
+            (layer.sublayers ?? []).filter { !backing.contains(ObjectIdentifier($0)) && !$0.isHidden }.compactMap { sublayer in
+                Canvas.vibrantMatrix(of: sublayer).map { (owner, sublayer, $0) }
+            }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        vibrant.forEach { $0.1.isHidden = true }
+        let drawn = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        drawn.map { view.cacheDisplay(in: view.bounds, to: $0) }
+        vibrant.forEach { $0.1.isHidden = false }
+        CATransaction.commit()
+        drawn?.draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        let scale = window.backingScaleFactor
+        for (owner, layer, matrix) in vibrant {
+            let size = layer.bounds.size
+            let (wide, high) = (Int((size.width * scale).rounded(.up)), Int((size.height * scale).rounded(.up)))
+            guard wide > 0, high > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            // Layer points, top down as a layer draws.
+            context.translateBy(x: 0, y: CGFloat(high))
+            context.scaleBy(x: scale, y: -scale)
+            context.translateBy(x: -layer.bounds.minX, y: -layer.bounds.minY)
+            layer.render(in: context)
+            if let glyphs = layer.contents as? NSObject, String(describing: type(of: glyphs)) == "CATintedImage" {
+                // Text: a mask of its glyphs, which `render(in:)` draws black,
+                // in its tint, or with none in the colour the matrix maps
+                // (measured on a key window's pixels on macOS 27.2: a light
+                // sidebar's section header #A1A1A1 is white less 0.4, a dark
+                // one's #585858 black plus 0.3).
+                let tint = glyphs.responds(to: NSSelectorFromString("tint"))
+                    ? glyphs.perform(NSSelectorFromString("tint"))?.takeUnretainedValue() : nil
+                let dark = owner.effectiveAppearance.bestMatch(from: [.vibrantLight, .vibrantDark]) == .vibrantDark
+                context.setBlendMode(.sourceIn)
+                context.setFillColor(tint.flatMap { CFGetTypeID($0) == CGColor.typeID ? ($0 as! CGColor) : nil } ?? CGColor(gray: dark ? 0 : 1, alpha: 1))
+                context.fill(layer.bounds)
+            }
+            guard let raw = context.makeImage() else { continue }
+            let mapped = CIImage(cgImage: raw).applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: matrix[0], y: matrix[1], z: matrix[2], w: matrix[3]),
+                "inputGVector": CIVector(x: matrix[5], y: matrix[6], z: matrix[7], w: matrix[8]),
+                "inputBVector": CIVector(x: matrix[10], y: matrix[11], z: matrix[12], w: matrix[13]),
+                "inputAVector": CIVector(x: matrix[15], y: matrix[16], z: matrix[17], w: matrix[18]),
+                "inputBiasVector": CIVector(x: matrix[4], y: matrix[9], z: matrix[14], w: matrix[19]),
+            ]).applyingFilter("CIColorClamp")
+            guard let image = CIContext(options: [.workingColorSpace: srgb]).createCGImage(mapped, from: CGRect(x: 0, y: 0, width: wide, height: high), format: .RGBA8, colorSpace: srgb)
+            else { continue }
+            // Where the layer lies: in its owner's layer, then the owner's
+            // points, then the frame's.
+            guard let ownerLayer = owner.layer else { continue }
+            var rect = layer.convert(layer.bounds, to: ownerLayer)
+            if ownerLayer.contentsAreFlipped() != owner.isFlipped { rect.origin.y = owner.bounds.height - rect.maxY }
+            NSImage(cgImage: image, size: rect.size).draw(in: owner.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+    }
+
+    /// The colour matrix of `layer`'s `vibrantColorMatrix` filter, its
+    /// twenty values row by row; nil for a layer without one.
+    static func vibrantMatrix(of layer: CALayer) -> [CGFloat]? {
+        for case let filter as NSObject in layer.filters ?? [] where (filter.value(forKey: "name") as? String) == "vibrantColorMatrix" {
+            guard let value = filter.value(forKey: "inputColorMatrix") as? NSValue else { continue }
+            var matrix = [Float](repeating: 0, count: 20)
+            value.getValue(&matrix, size: MemoryLayout<Float>.size * 20)
+            return matrix.map { CGFloat($0) }
+        }
+        return nil
     }
 
     /// Every window presented over this one: a `.sheet`'s, a window SwiftUI

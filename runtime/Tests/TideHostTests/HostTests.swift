@@ -261,6 +261,86 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// A Mac capture draws a split view's sidebar as a focused window does
+    /// (measured with `screencapture -l` of a key window on macOS 27.2): an
+    /// opaque panel, #EEEEEE light and #252525 dark, its rows over it, a
+    /// section header #A1A1A1 light and #585858 dark as vibrancy maps it, and
+    /// a plain toolbar button's platter near white, never the glass the
+    /// window server composites and `cacheDisplay` leaves transparent.
+    func testAMacCaptureDrawsTheSidebarsGlassAndItsRowsAsAFocusedWindowDraws() throws {
+        for (dark, panel, platter, header) in [(false, 0xEE, 0xF9, 0xA1), (true, 0x25, 0x3A, 0x58)] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 900, height: 500, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List { Section("Head") { ForEach(0..<6) { Text("Row \($0)") } } }
+            } detail: {
+                Text("Body").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} } }
+            }))
+            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+            func views(_ view: NSView, _ name: String) -> [NSView] {
+                (String(describing: type(of: view)) == name ? [view] : []) + view.subviews.flatMap { views($0, name) }
+            }
+            let column = try XCTUnwrap(views(frame, "_NSSplitViewItemViewWrapper").map { $0.convert($0.bounds, to: frame) }.min { $0.width < $1.width })
+            let cancel = try XCTUnwrap(views(frame, "NSToolbarPlatterView").map { $0.convert($0.bounds, to: frame) }.max { $0.minX < $1.minX })
+            let (png, _, _) = try canvas.png()
+            let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+            // The PNG's own sRGB bytes, red, green, blue and alpha.
+            func pixel(_ x: Double, _ y: Double) -> [Int] {
+                var bytes = [Int](repeating: 0, count: 4)
+                image.getPixel(&bytes, atX: Int(x * 2), y: image.pixelsHigh - 1 - Int(y * 2))
+                return bytes
+            }
+            func near(_ bytes: [Int], _ grey: Int) -> Bool {
+                bytes[3] == 255 && bytes[..<3].allSatisfy { abs($0 - grey) <= 4 }
+            }
+            let empty = pixel(column.midX, column.minY + 20)
+            XCTAssertTrue(near(empty, panel), "dark \(dark): the sidebar at \(column) draws \(empty), not the panel")
+            let platterFill = pixel(cancel.minX + 12, cancel.midY - 8)
+            XCTAssertTrue(near(platterFill, platter), "dark \(dark): Cancel at \(cancel) draws \(platterFill)")
+            // The rows' text: pixels far from the panel, in the column's top.
+            let inked = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
+                .filter { x, y in abs(pixel(x, y)[0] - panel) > 60 }
+            XCTAssertGreaterThan(inked.count, 50, "dark \(dark): no row drawn in the sidebar at \(column)")
+            // The header: the first line of any ink below the toolbar, its
+            // glyphs' cores the colour furthest from the panel, within 40 of
+            // the window server's (a glyph's partial cover blends otherwise).
+            let faint = (0..<Int(column.width)).flatMap { x in (0..<120).map { (Double(x), column.maxY - 60 - Double($0)) } }
+                .filter { x, y in abs(pixel(x, y)[0] - panel) > 8 }
+            let first = try XCTUnwrap(faint.map(\.1).max(), "no ink: \(column)")
+            let band = faint.filter { $0.1 > first - 8 }.map { pixel($0.0, $0.1)[0] }
+            let core = dark ? band.max() : band.min()
+            XCTAssertEqual(Double(core ?? 0), Double(header), accuracy: 40, "dark \(dark): the header's glyphs draw \(String(describing: core))")
+        }
+    }
+
+    /// `tide-host` names the SDK it is built with as the one it links, as an
+    /// app Xcode builds does: AppKit draws an executable linked with an SDK
+    /// before macOS 26 in the design before Liquid Glass, its toolbar items
+    /// plain bezels and no glass to tint, so no prominent toolbar button
+    /// would ever draw filled (`swift build` records the
+    /// deployment target, 14.0, as the SDK). This test's own process is
+    /// Xcode's `xctest`, which draws the current design whatever the host
+    /// links.
+    func testTideHostLinksTheSDKItIsBuiltWith() throws {
+        func run(_ arguments: [String]) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+            process.arguments = arguments
+            let out = Pipe()
+            process.standardOutput = out
+            try process.run()
+            let said = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return said
+        }
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let sdk = try run(["--sdk", "macosx", "--show-sdk-version"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let build = try run(["vtool", "-show-build", binary.path])
+        let fields: [[Substring]] = build.split(separator: "\n").map { $0.split(separator: " ") }
+        let linked: String? = fields.first { $0.first == "sdk" }?.last.map(String.init)
+        XCTAssertEqual(linked, sdk, "tide-host's build version: \(build)")
+    }
+
     /// A `.sheet` is drawn over the window it is presented from, as the
     /// Mac shows it, centered below the toolbar, and its elements are read
     /// with the window's, where it is drawn: never a capture of the
