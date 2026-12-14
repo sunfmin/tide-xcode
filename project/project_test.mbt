@@ -1177,3 +1177,37 @@ test "the starter's design system is the system's colors and passes its check on
     ),
   )
 }
+
+///|
+test "evidence: an image under the evidence's directory is named relative to it, and a copy reads its own" {
+  let variants = @project.evidence_variants(manifest(), system())
+  let inside = {
+    ..host_capture("mac-light-en-large", "macOS"),
+    path: "/p/.build/tide/evidence/macOS/list.png",
+  }
+  let strings = @project.Strings::new(catalog=None, sources=[])
+  let json = @project.evidence(
+    "r1",
+    [captures_manifest("macOS", [inside])],
+    variants,
+    strings~,
+    under="/p/.build/tide/evidence",
+  )
+  guard json is Object({ "captures": [{ "image": String(image), .. }], .. }) else {
+    fail("no image: \{json.stringify()}")
+  }
+  assert_eq(image, "macOS/list.png")
+  // `cp -R` of the directory to `/kept`: its file reads its own images.
+  let kept = @review.Evidence::read(json, "the base evidence", at="/kept")
+  assert_eq(kept.captures().map(c => c.image), [Some("/kept/macOS/list.png")])
+  // An image outside it stays as the host named it.
+  let outside = @project.evidence(
+    "r1",
+    [captures_manifest("macOS", [host_capture("mac-light-en-large", "macOS")])],
+    variants,
+    strings~,
+    under="/p/.build/tide/evidence",
+  )
+  let read = @review.Evidence::read(outside, "the evidence", at="/kept")
+  assert_eq(read.captures().map(c => c.image), [Some("/tmp/x.png")])
+}
