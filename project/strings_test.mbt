@@ -67,6 +67,7 @@ test "check: a key missing from the catalog, or to review, is named in each loca
     #|/* Text("Also a comment") */
     #|let g = Text("Line\nbreak \u{2014} \"quoted\"")
     #|let h = SwiftUI.Text("Missing")
+    #|let i = HStack { Text("Missing"); Text("Missing") }
   let strings = @project.Strings::new(
     catalog=Some(
       catalog([
@@ -85,6 +86,7 @@ test "check: a key missing from the catalog, or to review, is named in each loca
       "missing",
       [
         "Sources/AApp/A.swift:2", "Sources/AApp/A.swift:5", "Sources/AApp/A.swift:10",
+        "Sources/AApp/A.swift:11",
       ],
     ),
     ("Review me", "needs_review", ["Sources/AApp/A.swift:3"]),
@@ -98,11 +100,12 @@ test "check: an interpolation is the catalog's format specifier" {
       catalog([
         ("%lld items", "translated", "%lld Artikel"),
         ("Hello, %@", "", ""),
+        ("%1$@ of %2$lld", "translated", "%2$lld von %1$@"),
       ]),
     ),
     sources=[
       (
-        "Sources/AApp/A.swift", "Text(\"\\(count) items\", bundle: .module)\nText(\"Hello, \\(name(of: user))\")",
+        "Sources/AApp/A.swift", "Text(\"\\(count) items\", bundle: .module)\nText(\"Hello, \\(name(of: user))\")\nText(\"\\(page) of \\(pages)\")",
       ),
     ],
   )
