@@ -96,10 +96,14 @@ final class SimulatorTests: XCTestCase {
 
     /// The whole path, in the kept simulators: opt in with
     /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
-    /// simulator runtime installed (the gate's tests drive none, ADR 0002).
+    /// simulator runtime installed (the gate's tests drive none, ADR 0002),
+    /// alone: after `HostTests` the process's `xcrun` refuses simulators.
     func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
         }
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }

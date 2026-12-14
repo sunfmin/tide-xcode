@@ -1,0 +1,10 @@
+{
+  "tree": "cd1e4421692f1aeb259a5da99277e1e37f0a2723+3c80622bea7da7d2",
+  "lines": 283,
+  "serves": "tide-xcode#70",
+  "considered": "IOSHost's Mac launch path (open, alive/stop by bundle-ID lookup), assemble's signed build-and-bundle, bundle(), Command.run, SimulatorHosts' forwarding deviceClass, Simulator.families",
+  "reviewer": "codex:01a271fd-bccc-78f1-bc3f-ec644fb4fe2a:default",
+  "author": "claude-code:fc9f660f-5ecb-58ec-a68e-b8a345a8ea9f:opus",
+  "cut": "In runtime/Sources/TideHost/IOSHost.swift, share the build-and-bundle step between unsigned assembly and the signing callback, and use one process-stop closure for Mac and simulator launches with the existing bundle-ID lookup when the Mac PID is still unknown. In runtime/Sources/TideHost/Simulator.swift, delete the instance deviceClass forwarding method and call the existing static matcher directly from handle.",
+  "answer": "Made all three: assemble builds and bundles through one closure, signed or not; the simulator launch sets pid and shares the Mac's alive/stop closures; handle calls the static deviceClass. Also dropped the unused Simulator.families. The real-simulator test passes alone (47.7 s); the full suite 98 tests, 0 failures."
+}

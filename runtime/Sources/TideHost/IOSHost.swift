@@ -353,17 +353,14 @@ public final class IOSHost: Hosting {
         let files = FileManager.default
         try? files.removeItem(at: directory)
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
-        guard let signing else {
-            let built = try build(library: library.build, app: app.executable)
-            let bundle = try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: "\(revision) \(app.digest ?? "")", in: directory)
-            return (bundle.app, built.seconds)
-        }
         var seconds = 0.0
-        _ = try signing.sign(bundleID: bundleID, scratch: directory) {
+        let made = {
             let built = try build(library: library.build, app: app.executable)
             seconds = built.seconds
-            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, in: directory)
+            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? "\(revision) \(app.digest ?? "")" : nil, in: directory)
         }
+        guard let signing else { return (try made().app, seconds) }
+        _ = try signing.sign(bundleID: bundleID, scratch: directory, made)
         let wrapper = directory.appendingPathComponent("TideHost.app")
         try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
         return (wrapper, seconds)
@@ -625,27 +622,21 @@ final class Launched {
                 // The app opens the pipes itself; it ends at the end of its
                 // input, which ends with this process however it ends.
                 try simulator.install(app, bundleID: bundleID)
-                let launchedPid = try simulator.launch(bundleID, stdio: directory, errors: errors)
-                pid = launchedPid
-                alive = { kill(launchedPid, 0) == 0 }
-                stop = {
-                    kill(launchedPid, SIGKILL)
-                    while kill(launchedPid, 0) == 0 { usleep(10_000) }
-                }
+                pid = try simulator.launch(bundleID, stdio: directory, errors: errors)
             } else {
                 let opened = try Command.run(Launched.open(app, in: directory))
                 guard opened.status == 0 else {
                     throw HostError.load("the iOS host's app did not launch: \(opened.output.trimmingCharacters(in: .whitespacesAndNewlines)) (an iOS app runs only on a Mac with Apple silicon, signed for it)")
                 }
-                // Before it says its pid, the app is the one launched under
-                // its identifier.
-                alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
-                stop = {
-                    if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
-                    guard pid > 0 else { return }
-                    kill(pid, SIGKILL)
-                    while kill(pid, 0) == 0 { usleep(10_000) }
-                }
+            }
+            // Before it says its pid, the app is the one launched under
+            // its identifier, on this Mac.
+            alive = { pid > 0 ? kill(pid, 0) == 0 : Launched.instance(bundleID, since: launched) != nil }
+            stop = {
+                if pid == 0, let app = Launched.instance(bundleID, since: launched) { pid = app.processIdentifier }
+                guard pid > 0 else { return }
+                kill(pid, SIGKILL)
+                while kill(pid, 0) == 0 { usleep(10_000) }
             }
         }
         // On a device, `devicectl`'s own lines come before the runtime.

@@ -150,11 +150,9 @@ public final class SimulatorHosts: Hosting {
     /// The runtime the iPhone's simulator reported at its launch.
     public var runtime: HostRuntime { first.runtime }
 
-    /// The device class `command` draws in: its session's, else its
-    /// variant's, the iPhone's when it names none.
-    func deviceClass(of command: HostCommand) -> String { SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants) }
-
-    /// The same, `opened` the device class of each open session.
+    /// The device class `command` draws in: its session's, `opened` the
+    /// class of each open session, else its variant's, the iPhone's when
+    /// it names none.
     static func deviceClass(of command: HostCommand, opened: [String: String], variants: [Variant]) -> String {
         if let session = command.session, let known = opened[session] { return known }
         let platform = command.store?.platform ?? command.variant.flatMap { id in variants.first { $0.id == id }?.platform }
@@ -170,7 +168,7 @@ public final class SimulatorHosts: Hosting {
             merged.buildSeconds = reports.map(\.buildSeconds).reduce(0, +)
             return HostReply(reload: merged)
         }
-        let device = deviceClass(of: command)
+        let device = SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants)
         let host: IOSHost
         do {
             host = try hosts[device] ?? started(device)
