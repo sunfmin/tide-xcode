@@ -367,14 +367,18 @@ final class HostTests: XCTestCase {
     /// A `.sheet` is drawn in the variant's locale, as on a Mac set to it,
     /// though the app passes nothing into it: SwiftUI gives the window it
     /// makes for a sheet the process's locale, not the presenting view's,
-    /// so the host gives that window's hosting view the variant's. In
-    /// turn, so a locale drawn first never stays.
+    /// so the host gives that window's hosting view the variant's: its
+    /// dates and the app's own catalog strings (`Text(_, bundle: .module)`,
+    /// the due row's label) are the variant's language's. In turn, so a
+    /// locale drawn first never stays.
     func testAMacSheetIsDrawnInTheVariantsLocale() throws {
-        for (locale, month) in [("es_ES", "enero"), ("en_US", "January"), ("es_ES", "enero")] {
+        for (locale, month, label) in [("es", "enero", "Vence"), ("en", "January", "Due"), ("zh-Hans", "一月", "截止"), ("es", "enero", "Vence")] {
             let variant = Variant("mac-\(locale)", platform: "Mac", width: 1024, height: 720, locale: locale)
             let capture = try Captures.capture(host, "compose", store: variant, to: out.appendingPathComponent("\(locale).png").path)
             let due = try XCTUnwrap(capture.elements.first { $0.id == "compose.due" }, "\(capture.elements.map { $0.id })")
             XCTAssertEqual(due.text?.lowercased(), month.lowercased(), locale)
+            let texts = capture.elements.compactMap(\.text)
+            XCTAssertTrue(texts.contains(label), "\(locale): the due row's label, from the app's catalog, is \(label): \(texts)")
         }
     }
 
