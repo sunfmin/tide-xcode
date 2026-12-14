@@ -73,10 +73,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
   // an app that never got a window does; the macOS one writes its manifest
   // where `--out` names.
   let host = "\{root}/host"
-  @fs.write_text(
-    host,
-    "#!/bin/sh\ncase \"$*\" in *'--platform iOS'*) echo 'error: the iOS host app got no window'; exit 1;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out\" && cp '\{root}/mac.json' \"$out/manifest.json\"\n",
-  )
+  let draws = "#!/bin/sh\ncase \"$*\" in *'--platform iOS'*) echo 'error: the iOS host app got no window'; exit 1;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out\" && cp '\{root}/mac.json' \"$out/manifest.json\"\n"
+  @fs.write_text(host, draws)
   @process.run("chmod", ["+x", host]) |> ignore
   stand_in(host)
   defer stand_down()
@@ -100,9 +98,43 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
   )
   assert_eq(written.captures().map(c => c.variant.platform), [MacOS])
   assert_eq(written.failed.map(f => (f.platform, f.host)), [(IOS, "iOS")])
-  // With no host drawing, there is no evidence: refused, as before.
+  // The iOS captures of an earlier good run, as PlantCare's 56 were.
+  let out = at(dir, @project.evidence_dir)
+  put("\{out}/iOS/list-loaded/phone.png", "ios")
+  let before = snapshot(out)
+  // With no host drawing, there is no evidence: refused, as before, and
+  // the evidence before it stays byte for byte, the refusal naming it.
   @fs.write_text(host, "#!/bin/sh\necho 'error: nothing'\nexit 1\n")
-  let none = ToJson::to_json(handle(Evidence(dir~)))
-  assert_true(none.stringify().contains("build_failed"), msg=none.stringify())
+  let none = ToJson::to_json(handle(Evidence(dir~))).stringify()
+  assert_true(
+    none.contains("build_failed") &&
+    none.contains(
+      "the previous evidence, of revision `\{source_revision(dir)}` written ",
+    ) &&
+    none.contains("UTC, is kept at \{out}"),
+    msg=none,
+  )
+  assert_eq(snapshot(out), before)
+  // The iOS host alone fails again: its captures before it are kept.
+  @fs.write_text(host, draws)
+  handle(Evidence(dir~)) |> ignore
+  assert_eq(@fs.read_text("\{out}/iOS/list-loaded/phone.png"), "ios")
+  assert_false(@fs.exists("\{out}.kept"))
   @fs.remove(root, recursive=true)
+}
+
+///|
+/// Every file under `dir`, each with its bytes, in order.
+async fn snapshot(dir : String) -> Array[(String, Bytes)] {
+  let files = []
+  @fs.walk(dir, (path, names) => {
+    for name in names {
+      let file = "\{path}/\{name}"
+      if @fs.kind(file) == Regular {
+        files.push((file, @fs.read_binary(file)))
+      }
+    }
+  })
+  files.sort_by((a, b) => a.0.compare(b.0))
+  files
 }

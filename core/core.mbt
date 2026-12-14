@@ -900,3 +900,40 @@ pub fn Answer::module_fault(said : String, dir : String) -> Answer? {
     },
   )
 }
+
+///|
+/// `self`, a refusal of `evidence`, saying the evidence before it is kept
+/// at `path`: of `revision`, written `seconds` after the Unix epoch. Any
+/// other answer is `self`.
+pub fn Answer::keeping(
+  self : Answer,
+  path : String,
+  revision : String,
+  seconds : Int64,
+) -> Answer {
+  guard self is Refused(error~, faults~) else { return self }
+  let kept = "; the previous evidence, of revision `\{revision}` written \{utc(seconds)}, is kept at \{path}"
+  Refused(
+    error=error + kept,
+    faults=faults.map(f => { ..f, message: f.message + kept, }),
+  )
+}
+
+///|
+/// `seconds` after the Unix epoch, `YYYY-MM-DD HH:MM UTC` (proleptic
+/// Gregorian, Hinnant's days-to-civil).
+fn utc(seconds : Int64) -> String {
+  let days = (if seconds >= 0L { seconds } else { seconds - 86399L }) / 86400L
+  let of_day = seconds - days * 86400L
+  let z = days + 719468L
+  let era = (if z >= 0L { z } else { z - 146096L }) / 146097L
+  let doe = z - era * 146097L
+  let yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
+  let doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+  let mp = (5L * doy + 2L) / 153L
+  let day = doy - (153L * mp + 2L) / 5L + 1L
+  let month = if mp < 10L { mp + 3L } else { mp - 9L }
+  let year = yoe + era * 400L + (if month <= 2L { 1L } else { 0L })
+  let two = (n : Int64) => if n < 10L { "0\{n}" } else { "\{n}" }
+  "\{year}-\{two(month)}-\{two(day)} \{two(of_day / 3600L)}:\{two(of_day % 3600L / 60L)} UTC"
+}

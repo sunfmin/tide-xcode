@@ -59,6 +59,7 @@ pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::drawn(String, Array[@project.Screenshot], failing~ : Array[String], gaps~ : Array[@project.Gap], steps~ : Array[Ran]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
+pub fn Answer::keeping(Self, String, String, Int64) -> Self
 pub fn Answer::measured(@json.Json, Array[String]) -> Self
 pub fn Answer::module_document(Array[String]) -> Self
 pub fn Answer::module_fault(String, String) -> Self?
