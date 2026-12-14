@@ -138,19 +138,19 @@ check = ["test HostTests/testAReloadKeepsEverySessionsRunWhenTheStateStillReads"
 [[promise]]
 name = "no-desktop-input-or-capture"
 says = "The host captures only its own windows and synthesizes no input events."
-source = "docs/adr/0007-native-host.md:17"
+source = "docs/adr/0007-native-host.md:23"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
 
 [[promise]]
 name = "no-listener-no-simulator"
 says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
-source = "docs/adr/0007-native-host.md:17"
+source = "docs/adr/0007-native-host.md:23"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
 
 [[promise]]
 name = "upgrade-keeps-edits"
 says = "An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write."
-source = "docs/adr/0009-generated-project.md:11"
+source = "docs/adr/0009-generated-project.md:13"
 check = [
     "test an upgrade after a manifest change rewrites what it owns and keeps every local edit",
     "test a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner",
@@ -161,7 +161,7 @@ check = [
 [[promise]]
 name = "failed-upgrade-recovers"
 says = "A failed upgrade puts back everything it wrote."
-source = "docs/adr/0009-generated-project.md:15"
+source = "docs/adr/0009-generated-project.md:17"
 check = [
     "test an upgrade that cannot write puts back everything it wrote",
     "test rollback puts back the last upgrade: replaced files, created ones and the ledger",
@@ -170,7 +170,7 @@ check = [
 [[promise]]
 name = "generated-flows-closed-no-simulator"
 says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
-source = "docs/adr/0009-generated-project.md:19"
+source = "docs/adr/0009-generated-project.md:21"
 check = ["test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing"]
 
 [[promise]]
@@ -465,7 +465,7 @@ check = [
 
 [[promise]]
 name = "module-document-refused-before-writing"
-says = "A document it cannot read is refused before anything is written."
+says = "a document it cannot read is refused before anything is written."
 source = "docs/adr/0013-capability-modules.md:15"
 check = [
     "test an OpenAPI document that does not read is refused naming where; a valid edit regenerates the client",
@@ -552,13 +552,13 @@ check = ["test the endpoint offers a variant of a platform whose host is driven 
 [[promise]]
 name = "mac-host-draws-macos-alone"
 says = "This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy."
-source = "docs/adr/0007-native-host.md:21"
+source = "docs/adr/0007-native-host.md:27"
 check = ["test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut"]
 
 [[promise]]
 name = "runs-partitioned-by-host"
 says = "Every run over a project's scenes is partitioned by the hosts its platforms need: `release screenshots`, `upgrade --replay` and `measure` run each host apart, and `webdriver --platform` serves one host's variants."
-source = "docs/adr/0016-target-host.md:17"
+source = "docs/adr/0016-target-host.md:19"
 check = [
     "test every run over a project's scenes is partitioned by the hosts its platforms need, each on its own host",
     "test a change replayed on two hosts names the host of each difference; on one, as before",
@@ -568,7 +568,7 @@ check = [
 [[promise]]
 name = "screenshot-own-host"
 says = "A screenshot counts only when its record names its own host."
-source = "docs/adr/0016-target-host.md:17"
+source = "docs/adr/0016-target-host.md:19"
 check = ["test a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending"]
 
 [[promise]]
@@ -626,7 +626,7 @@ check = ["test IOSHostSetupTests/testASilentAppIsNamedByWhereItsMainThreadIs"]
 [[promise]]
 name = "unscaled-text-size-left-uncovered"
 says = "The iOS host's app on the Mac draws every text size as Large, so it leaves the largest uncovered, saying why, rather than draw it no larger."
-source = "docs/adr/0021-captures.md:15"
+source = "docs/adr/0021-captures.md:17"
 check = ["test IOSHostTests/testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands"]
 
 [[promise]]
@@ -638,7 +638,7 @@ check = ["test HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
 [[promise]]
 name = "hostwire-one-reader"
 says = "MoonBit reads them only through the `hostwire` package."
-source = "docs/adr/0007-native-host.md:11"
+source = "docs/adr/0007-native-host.md:13"
 check = [
     "test no package but hostwire reads a field of what the host writes",
     "test every hostwire.Command has its fixture, and each reads back as the host wrote it",

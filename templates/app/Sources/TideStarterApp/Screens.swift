@@ -88,7 +88,9 @@ struct AppRoot: View {
                     Text("Select an item to rename it or mark it done.", bundle: .module)
                 }
             } else {
-                ListStatus(list: state.list, send: send).alone()
+                // On the pane's own plain background, as "No Item Selected"
+                // is: the pane keeps its base from state to state.
+                ListStatus(list: state.list, send: send)
             }
         }
         #if os(macOS)
@@ -134,8 +136,13 @@ public struct ItemListScreen: View {
         if case .loaded(let items) = list {
             ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
         } else if sidebar {
-            // The pane beside says why there are none.
-            Color.clear
+            // The pane beside says why there are none; the sidebar stays
+            // the list it is when loaded, background and all. A List with
+            // no rows draws none of its background, so it holds one row
+            // that shows nothing and is read by no one.
+            List {
+                Color.clear.frame(height: 0).listRowBackground(Color.clear).accessibilityHidden(true)
+            }
         } else {
             ListStatus(list: list, send: send).alone()
         }
@@ -241,9 +248,9 @@ struct ListStatus: View {
         }
     }
 
-    /// Shown alone, not in the list's Section: on iOS on the grouped
+    /// Shown alone in the stack, not in the list's Section: on the grouped
     /// background the list and the opened item sit on, so the screen keeps
-    /// its base from state to state. The Mac's pane is plain.
+    /// its base from state to state. A split view's pane shows it plain.
     func alone() -> some View {
         #if os(macOS)
         self
