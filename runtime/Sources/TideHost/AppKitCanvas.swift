@@ -36,6 +36,17 @@ enum Accessibility {
         (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
     }
 
+    /// Whether `element` is drawn as chosen: its own selection, or that of
+    /// the list cell it alone fills. A sidebar's selected row carries its
+    /// selection on its cell, never on the button that is the cell's one
+    /// element (macOS 27.2).
+    static func selected(_ element: NSObject) -> Bool {
+        if flag(element, "Selected") == true { return true }
+        guard let cell = attribute(element, "Parent") as? NSObject, string(cell, "Role") == "AXCell",
+              flag(cell, "Selected") == true else { return false }
+        return children(cell).count == 1
+    }
+
     /// Every element under `root` that carries an identifier, in reading
     /// order, with the element's screen frame.
     static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
@@ -112,7 +123,7 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
-            "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, pure black, in the label color; a toolbar item over it, its symbol in the label color without its glass platter",
+            "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, symbols and selection through their vibrancy's color matrix over that background; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ] + (SheetLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window"])
     }
@@ -240,16 +251,9 @@ final class Canvas {
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        var label = (red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0)
-        window.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if let color = NSColor.labelColor.usingColorSpace(.deviceRGB) {
-                label = (color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent)
-            }
-        }
-        func draw(_ view: NSView, _ rect: NSRect, vibrant: Bool = false) {
+        func draw(_ view: NSView, _ rect: NSRect) {
             guard let drawn = view.bitmapImageRepForCachingDisplay(in: rect) else { return }
             view.cacheDisplay(in: rect, to: drawn)
-            if vibrant && dark { Canvas.tintMask(of: drawn, with: label) }
             drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         for glass in columns + shown.filter({ $0.tintColor != nil }) {
@@ -258,15 +262,24 @@ final class Canvas {
             glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
             guard let content = glass.contentView else { continue }
-            draw(content, content.bounds)
-            // A scroll view's document is drawn by itself, where the scroll
-            // view shows it: `cacheDisplay` of a column's content leaves
-            // out its list's rows (macOS 27.2). Their text is a vibrant
-            // mask, black, which the window server lightens on a dark
-            // window.
-            for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
-                draw(document, document.visibleRect, vibrant: true)
+            // Its vibrant layers, a mask each that the window server paints
+            // through: drawn here by `Vibrancy`, left out of the views'
+            // drawing. A selection's fill first, over the glass; the views;
+            // then their text and symbols, over what is drawn under them.
+            let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
+            NSGraphicsContext.current?.cgContext.flush()
+            for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
+            Vibrancy.hiding(vibrant) {
+                draw(content, content.bounds)
+                // A scroll view's document is drawn by itself, where the
+                // scroll view shows it: `cacheDisplay` of a column's content
+                // leaves out its list's rows (macOS 27.2).
+                for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
+                    draw(document, document.visibleRect)
+                }
             }
+            NSGraphicsContext.current?.cgContext.flush()
+            for layer in vibrant where !layer.fill { layer.paint(into: bitmap, covering: bounds) }
         }
         // A toolbar item over a column, its symbol alone, in the label
         // color: drawn there as a vibrant mask, white, which the window
@@ -284,30 +297,6 @@ final class Canvas {
             }
             window.effectiveAppearance.performAsCurrentDrawingAppearance {
                 symbol.draw(in: viewer.convert(viewer.bounds, to: frame))
-            }
-        }
-    }
-
-    /// Draws each pixel of `bitmap`'s vibrant mask, pure black at any
-    /// opacity, in `color` at that opacity; every other pixel (a selected
-    /// row's, a tinted symbol's) is left as drawn.
-    private static func tintMask(of bitmap: NSBitmapImageRep, with color: (red: Double, green: Double, blue: Double, alpha: Double)) {
-        guard bitmap.bitsPerSample == 8, bitmap.samplesPerPixel == 4, !bitmap.isPlanar, let data = bitmap.bitmapData else { return }
-        let premultiplied = !bitmap.bitmapFormat.contains(.alphaNonpremultiplied)
-        let alphaFirst = bitmap.bitmapFormat.contains(.alphaFirst)
-        let (r, a) = alphaFirst ? (1, 0) : (0, 3)
-        for row in 0..<bitmap.pixelsHigh {
-            let line = data + row * bitmap.bytesPerRow
-            for column in 0..<bitmap.pixelsWide {
-                let pixel = line + column * 4
-                let opacity = Double(pixel[a]) / 255
-                guard opacity > 0, pixel[r] < 3, pixel[r + 1] < 3, pixel[r + 2] < 3 else { continue }
-                let alpha = opacity * color.alpha
-                let scale = premultiplied ? alpha : 1
-                pixel[r] = UInt8((color.red * scale * 255).rounded())
-                pixel[r + 1] = UInt8((color.green * scale * 255).rounded())
-                pixel[r + 2] = UInt8((color.blue * scale * 255).rounded())
-                pixel[a] = UInt8((alpha * 255).rounded())
             }
         }
     }
@@ -443,7 +432,7 @@ final class Canvas {
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
-                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.flag(element, "Selected") == true,
+                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.selected(element),
                 label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
             )
         }
@@ -489,7 +478,7 @@ final class Canvas {
                     label: label ?? (mapped == "text" ? text : nil), text: text,
                     value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
-                    selected: acted && Accessibility.flag(element, "Selected") == true, part: control != nil
+                    selected: acted && Accessibility.selected(element), part: control != nil
                 ))
             }
             let stock = Canvas.stockControls.contains(role) ? element : control

@@ -331,6 +331,56 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A sidebar's rows are drawn as the window server paints their
+    /// vibrancy, light or dark: the selected row of a list without focus
+    /// (a detail's field holds it) in the unemphasised grey, its label
+    /// readable over it; a `.secondary` symbol and line in the secondary
+    /// grey, never left out or drawn in the label's color. The selected
+    /// row's button is recorded selected, as its cell is.
+    func testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List(selection: .constant("a")) {
+                    Button {} label: {
+                        HStack { Image(systemName: "map"); VStack(alignment: .leading) { Text("Lake loop"); Text("7 km").foregroundStyle(.secondary) } }
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("row-a").tag("a")
+                    Button {} label: {
+                        HStack { Image(systemName: "map").foregroundStyle(.secondary); Text("9 km").foregroundStyle(.secondary) }
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("row-b").tag("b")
+                }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            canvas.window.makeFirstResponder(nil)
+            canvas.turn()
+            let found = canvas.found()
+            let path = out.appendingPathComponent("rows-\(dark).png")
+            try Session.write(try canvas.png(opaque: true).png, to: path)
+            let pixels = try Pixels(path.path)
+            func gray(_ frame: CGRect) -> [Double] {
+                pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height).map { ($0.red + $0.green + $0.blue) / 3 }
+            }
+            let (selected, other) = try (XCTUnwrap(found.first { $0.id == "row-a" }, "\(found)"), XCTUnwrap(found.first { $0.id == "row-b" }))
+            XCTAssertTrue(selected.selected, "dark \(dark): the selected row's button: \(selected)")
+            XCTAssertFalse(other.selected)
+            // Right of the row's text: the selection's fill alone.
+            let fill = gray(CGRect(x: selected.frame.maxX - 6, y: selected.frame.midY - 2, width: 4, height: 4))
+            let grey = dark ? 0.15...0.4 : 0.8...0.97
+            XCTAssertTrue(fill.allSatisfy(grey.contains), "dark \(dark): the unemphasised selection at \(selected.frame): \(Set(fill))")
+            let label = gray(selected.frame)
+            XCTAssertTrue(label.contains { dark ? $0 > 0.85 : $0 < 0.25 }, "dark \(dark): no label over the selection at \(selected.frame)")
+            // The secondary row: its symbol, first, and its line, all in
+            // the secondary grey.
+            let symbol = gray(CGRect(x: other.frame.minX, y: other.frame.minY, width: 22, height: other.frame.height))
+            let secondary = dark ? 0.3...0.6 : 0.45...0.75
+            XCTAssertTrue(symbol.contains(where: secondary.contains), "dark \(dark): the secondary symbol at \(other.frame) is not drawn: \(Set(symbol))")
+            let line = gray(other.frame)
+            XCTAssertFalse(line.contains { dark ? $0 > 0.75 : $0 < 0.35 }, "dark \(dark): the secondary row at \(other.frame) draws in the label's color")
+        }
+    }
+
     /// A `.sheet` is drawn over the window it is presented from, as the
     /// Mac shows it, centered below the toolbar, and its elements are read
     /// with the window's, where it is drawn: never a capture of the

@@ -36,6 +36,12 @@ source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
 check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
+name = "mac-host-paints-sidebar-vibrancy"
+says = "A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
+check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
