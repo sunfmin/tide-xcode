@@ -84,7 +84,7 @@ test "primary_action: a form with none prominent, too many, or one disabled at r
 
 ///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
-  // A list (tide-xcode#106): its create button a plain `+` in the bar, its
+  // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.
   let bar = el("navigation-bar", "toolbar", [0, 54, 393, 96])
   let add = button("compose")
@@ -102,7 +102,7 @@ test "primary_action: a list's plain create button and its rows ask for no promi
 
 ///|
 test "primary_action: a picker's selected choices are no prominent actions" {
-  // The new-habit form (tide-xcode#106): the chosen symbol and colour
+  // A new-habit form: the chosen symbol and colour
   // chips draw filled, selected; only Add is an action.
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",
