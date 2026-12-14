@@ -86,6 +86,35 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.text(role: "button", input: "typed", label: "OK"))
     }
 
+    /// An unnamed stock control within a named control of its role is that
+    /// control's part, named as it is, by the smallest such control that is
+    /// no part itself; a named one, one of another role and one no control
+    /// holds keep what they are.
+    func testAnUnnamedStockControlIsAPartOfTheSmallestNamedControlHoldingIt() {
+        func rect(_ x: Double, _ width: Double) -> CGRect { CGRect(x: x, y: 0, width: width, height: 10) }
+        var found = [
+            Found(id: nil, role: "toggle", label: "Settings", frame: rect(0, 400)),
+            Found(id: nil, role: "toggle", label: "Sara", frame: rect(0, 200)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(150, 40)),
+            Found(id: nil, role: "toggle", label: "Own", frame: rect(100, 40)),
+            Found(id: nil, role: "toggle", label: "Elsewhere", frame: rect(500, 100)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(550, 40)),
+            Found(id: nil, role: "slider", label: nil, frame: rect(10, 40)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(900, 40)),
+        ]
+        Evidence.nameParts(&found, stock: [2, 3, 5, 6, 7])
+        XCTAssertEqual(found.map(\.label), ["Settings", "Sara", "Sara", "Own", "Elsewhere", "Elsewhere", nil, nil])
+        XCTAssertEqual(found.map(\.part), [false, false, true, false, false, true, false, false])
+        // A part lends no name: a switch within one is left unnamed.
+        var nested = [
+            Found(id: nil, role: "toggle", label: "Row", frame: rect(0, 200), part: true),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(150, 40)),
+        ]
+        Evidence.nameParts(&nested, stock: [1])
+        XCTAssertEqual(nested.map(\.label), ["Row", nil])
+        XCTAssertEqual(nested.map(\.part), [true, false])
+    }
+
     func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
         let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
         XCTAssertEqual(

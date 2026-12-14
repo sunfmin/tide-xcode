@@ -53,6 +53,22 @@ enum Evidence {
     /// The roles whose `background` is read.
     static let planes: Set<String> = ["container", "sidebar"]
 
+    /// Reads each unnamed stock control of `found` at the indexes `stock`
+    /// (an iOS `Toggle`'s `UISwitch`) lying within a named
+    /// element of its role as that element's `part`, named as it is: as
+    /// VoiceOver reads the row, once, by its label: a 2026-12-14 QA trial saw the switch read as a second, unnamed toggle.
+    static func nameParts(_ found: inout [Found], stock: [Int]) {
+        for index in stock where found[index].label == nil {
+            let part = found[index]
+            let control = found.filter {
+                !$0.part && $0.label != nil && $0.role == part.role && $0.frame.contains(part.frame)
+            }.min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+            guard let control else { continue }
+            found[index].part = true
+            found[index].label = control.label
+        }
+    }
+
     /// The elements of a frame: each found one shown in the window, named,
     /// its prominence and background read from `png`, drawn at `scale`.
     static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize) -> [Element] {
