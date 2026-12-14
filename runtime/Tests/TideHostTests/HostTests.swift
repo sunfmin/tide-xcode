@@ -364,6 +364,20 @@ final class HostTests: XCTestCase {
         XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
     }
 
+    /// A `.sheet` is drawn in the variant's locale, as on a Mac set to it,
+    /// though the app passes nothing into it: SwiftUI gives the window it
+    /// makes for a sheet the process's locale, not the presenting view's,
+    /// so each draw makes the process's the variant's (tide-xcode#88). In
+    /// turn, so a locale drawn first never stays.
+    func testAMacSheetIsDrawnInTheVariantsLocale() throws {
+        for (locale, month) in [("es_ES", "Enero"), ("en_US", "January"), ("es_ES", "Enero")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 1024, height: 720, locale: locale)
+            let capture = try Captures.capture(host, "compose", store: variant, to: out.appendingPathComponent("\(locale).png").path)
+            let due = try XCTUnwrap(capture.elements.first { $0.id == "compose.due" }, "\(capture.elements.map { $0.id })")
+            XCTAssertEqual(due.text, month, locale)
+        }
+    }
+
     /// What is presented over the window that the host does not draw (an
     /// alert) is named, so the capture that leaves it out fails its
     /// scenario rather than standing for it.

@@ -31,6 +31,14 @@ public enum Route: Codable, Equatable, Hashable, Sendable {
     case settings
 }
 
+/// What a sheet presents over the screens.
+public enum Sheet: String, Codable, Equatable, Identifiable, Sendable {
+    /// A new task: the day it is due, in the locale's words.
+    case compose
+
+    public var id: String { rawValue }
+}
+
 /// What loading the tasks answers.
 public enum LoadOutcome: Codable, Equatable, Sendable {
     case items([TaskItem])
@@ -45,12 +53,15 @@ public struct TasksState: Codable, Equatable {
     public var draft: String
     /// Whether the list sits beside a sidebar of lists, a split view.
     public var sidebar: Bool
+    /// What a sheet presents over the screens, if anything.
+    public var sheet: Sheet?
 
-    public init(path: [Route] = [], list: ListPhase, draft: String = "", sidebar: Bool = false) {
+    public init(path: [Route] = [], list: ListPhase, draft: String = "", sidebar: Bool = false, sheet: Sheet? = nil) {
         self.path = path
         self.list = list
         self.draft = draft
         self.sidebar = sidebar
+        self.sheet = sheet
     }
 
     var items: [TaskItem] {
@@ -69,6 +80,8 @@ public enum TasksAction: Codable, Equatable {
     case delete(id: String)
     case open(id: String)
     case openSettings
+    /// Closes the sheet.
+    case dismiss
     case back
     case requestAccess
     case accessAnswered(granted: Bool)
@@ -134,6 +147,8 @@ public enum Tasks: Prototype {
             if state.items.contains(where: { $0.id == id }) { state.path.append(.detail(id)) }
         case .openSettings:
             state.path.append(.settings)
+        case .dismiss:
+            state.sheet = nil
         case .back:
             _ = state.path.popLast()
         case .requestAccess:
@@ -170,6 +185,7 @@ public enum Tasks: Prototype {
                 shown.append(SemanticItem(TasksID.add, role: "button", label: "Add"))
                 if items.isEmpty { shown.append(SemanticItem(TasksID.empty, role: "banner", label: "No tasks yet")) }
                 shown += items.map { SemanticItem($0.id, role: "row", label: $0.title) }
+                if state.sheet == .compose { shown.append(SemanticItem(TasksID.due, role: "text", label: "Due")) }
             }
             return shown
         }
@@ -197,4 +213,5 @@ public enum TasksID {
     public static let toggle = "detail.toggle"
     public static let delete = "detail.delete"
     public static let settingsTitle = "settings.title"
+    public static let due = "compose.due"
 }
