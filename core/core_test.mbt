@@ -82,13 +82,7 @@ test "a refused evidence run names the evidence it keeps, with its revision and 
   guard kept is Refused(error~, faults~) else { fail("not refused") }
   assert_eq(error, "the iOS host captured nothing\{note}")
   assert_eq(faults[0].message, "the iOS host captured nothing\{note}")
-  assert_eq(
-    @core.Answer::refuse(BuildFailed, "x", "y")
-    .keeping("p", "r", 0L)
-    .exit_code()
-    .get(),
-    refused.exit_code().get(),
-  )
+  assert_eq(kept.exit_code().get(), refused.exit_code().get())
   guard @core.Answer::refuse(BuildFailed, "x", "y").keeping(
       "p", "r", 951782400L,
     )
