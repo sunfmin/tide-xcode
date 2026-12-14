@@ -1,0 +1,21 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.76078,0.25490,0.04706,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "glyph.svg",
+          "name": "glyph"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
