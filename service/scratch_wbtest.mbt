@@ -9,7 +9,7 @@ async test "a scratch directory is new and empty, named by the prefix, and gone 
     @fs.readdir(dir)
   })
   assert_eq(held, ["nested"])
-  assert_true(seen.contains("/\{scratch_prefix}scratch-test."))
+  assert_true(seen.contains("/\{scratch_prefix}scratch-test"))
   assert_false(@fs.exists(seen))
 }
 

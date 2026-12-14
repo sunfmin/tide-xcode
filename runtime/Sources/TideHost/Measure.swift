@@ -397,15 +397,10 @@ enum MeasureCache {
         for tag in tags where tag != keep {
             let entry = directory.appendingPathComponent(tag)
             let file = entry.appendingPathComponent(".tide-measure-source")
-            let gone: Bool
-            let used: Date
-            if let source = try? String(contentsOf: file, encoding: .utf8), let at = modified(file.path) {
-                used = at
-                gone = !files.fileExists(atPath: source) || now.timeIntervalSince(at) > unused
-            } else {
-                used = modified(entry.path) ?? .distantPast
-                gone = now.timeIntervalSince(used) > legacy
-            }
+            let source = try? String(contentsOf: file, encoding: .utf8)
+            let used = modified(source == nil ? entry.path : file.path) ?? .distantPast
+            let gone = source.map { !files.fileExists(atPath: $0) || now.timeIntervalSince(used) > unused }
+                ?? (now.timeIntervalSince(used) > legacy)
             if gone { try? files.removeItem(at: entry) } else { kept.append((tag, used)) }
         }
         for old in kept.sorted(by: { $0.used > $1.used }).dropFirst(limit - 1) {
