@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import TideScene
 
 /// An iOS simulator the iOS host's captures draw in: one per device class,
 /// `tide-xcode iPhone` and `tide-xcode iPad`, made once on the newest iOS
@@ -17,9 +18,6 @@ public struct Simulator: Equatable, Sendable {
         self.udid = udid
         self.family = family
     }
-
-    /// The device classes a simulator stands for.
-    public static let families = ["iPhone", "iPad"]
 
     /// The name of the kept simulator of `family`.
     public static func name(_ family: String) -> String { "tide-xcode \(family)" }
@@ -123,10 +121,6 @@ public struct Simulator: Equatable, Sendable {
         return ran.output
     }
 }
-#endif
-
-#if os(macOS)
-import TideScene
 
 /// The iOS host in the kept simulators: an `IOSHost` for each device class
 /// a command asks, in that class's simulator, started when first asked, so
