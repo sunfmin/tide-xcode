@@ -20,7 +20,8 @@ public struct Element: Codable, Equatable {
     public var frame: [Double]
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
-    /// `.borderedProminent` and the default action are.
+    /// `.borderedProminent` and the default action are, or, on iOS, a
+    /// bar's button in its confirmation placement.
     public var prominent: Bool
     /// Read as a heading: the accessibility header trait, or the title the
     /// system's bar draws.
@@ -52,6 +53,8 @@ struct Found {
     var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
+    /// A bar's button in its confirmation placement (`Evidence.confirms`).
+    var confirmation = false
 }
 
 enum Evidence {
@@ -73,6 +76,18 @@ enum Evidence {
             found[index].label = control.label
         }
     }
+
+    /// Whether a found element is a bar's button in its confirmation
+    /// placement, the form's prominent action though iOS draws it
+    /// unfilled: its label's `weights` (`UIFont.Weight`) semibold or
+    /// heavier, as the bar draws `.confirmationAction` and no other.
+    static func confirms(bar: Bool, role: String, weights: [Double]) -> Bool {
+        bar && role == "button" && weights.contains { $0 >= semibold }
+    }
+
+    /// `UIFont.Weight.semibold`, 0.3, as a font's traits read it back
+    /// (0.30000001).
+    static let semibold = 0.299
 
     /// The elements of a frame: each found one shown in the window, named,
     /// its prominence and background read from `png`, drawn at `scale`.
@@ -103,8 +118,8 @@ enum Evidence {
                 }.map(\.1)
                 background = pixels?.dominant(in: own, excluding: inside + bars)
             }
-            var prominent = false
-            if item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
+            var prominent = item.confirmation
+            if !prominent, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
             let f = item.frame

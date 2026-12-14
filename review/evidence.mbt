@@ -42,7 +42,7 @@ pub struct Element {
   hidden : Bool
   enabled : Bool
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
-  /// default action).
+  /// default action, on iOS and iPadOS the bar's confirmation placement).
   prominent : Bool
   /// Read as a heading (the accessibility header trait).
   heading : Bool

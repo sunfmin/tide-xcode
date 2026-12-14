@@ -22,7 +22,13 @@ struct TasksRoot: View {
                 }
                 .formStyle(.grouped)
                 .navigationTitle("New Task")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.dismiss) } } }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.dismiss) } }
+                    // As the starter's Save: no style but its placement on iOS.
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { send(.dismiss) } label: { Text("Done") }.keyboardShortcut(.defaultAction)
+                    }
+                }
             }
             #if os(macOS)
             .frame(width: 400, height: 240)
