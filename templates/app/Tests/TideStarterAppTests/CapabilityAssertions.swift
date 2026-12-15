@@ -23,3 +23,48 @@ func projectFile(_ path: String) throws -> Data {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     return try Data(contentsOf: root.appendingPathComponent(path))
 }
+
+/// The service a live client's session reaches in a test: each request
+/// answered by `answer`, the last kept with its body, nothing sent anywhere.
+final class StubService: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var answer: Result<(Int, Data), URLError> = .success((200, Data()))
+    nonisolated(unsafe) static var sent: (request: URLRequest, body: Data?)?
+
+    static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubService.self]
+        return URLSession(configuration: configuration)
+    }()
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        // A session hands the protocol its body as a stream.
+        var body = request.httpBody
+        if body == nil, let stream = request.httpBodyStream {
+            var read = Data()
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                read.append(buffer, count: count)
+            }
+            stream.close()
+            body = read
+        }
+        StubService.sent = (request, body)
+        switch StubService.answer {
+        case let .success((status, data)):
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        case let .failure(error):
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
+}
