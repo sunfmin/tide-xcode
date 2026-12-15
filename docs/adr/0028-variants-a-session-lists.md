@@ -14,6 +14,8 @@ A variant a prototype declares has neither, as the shared conformance suite comp
 
 Writing the text size into `locale` was not chosen: a client compares locales.
 
+`tide-xcode host <dir> captures` without `--variants` draws the same list on that host. Amended 2026-12-15, Claude for Felix: it drew the prototype's, so the manifests `inspect` takes named no variant a session lists, and no approval could cover them.
+
 ## Limits
 
 The iOS host's app on the Mac draws every text size as Large ([ADR 0017](0017-ios-host.md)). A session in a larger one there is listed and selected, and its observation's limitations say the text did not grow; `captures` draws it in a simulator ([ADR 0025](0025-simulator-captures.md)), which serves no Moonlight target.

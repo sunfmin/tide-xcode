@@ -286,72 +286,64 @@ pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
 }
 
 ///|
-/// What `tide-xcode host <dir> captures` wrote of the project now: the captures it drew
-/// and the variants it left to another host.
+/// What one host's `tide-xcode host <dir> captures` wrote of the project now.
 #derive(Eq, Debug)
 pub(all) struct Captured {
   shots : Array[Shot]
-  /// The variants a host did not draw, being another host's, and why.
+  /// The variants it did not draw, and why.
   uncovered : Array[@hostwire.Uncovered]
+  /// Each scenario not drawn whole, and why.
+  crashed : Map[String, String]
 }
 
 ///|
-/// What each host's `tide-xcode host <dir> captures` wrote of the project now, as one,
-/// for a project targeting `targets`: each manifest is its path, the host
-/// it names (none when it names none) and what it holds. A variant one
-/// manifest leaves uncovered is no gap when the manifest of its platform's
-/// host captured it; one still uncovered whose host has no manifest here
-/// names that host. One manifest is taken as it is; of several, each must
-/// name a host, and no two the same one.
-pub fn combine(
+/// What each host wrote of a project targeting `targets`, by the host's
+/// name, from its manifests, each the host it names and what it holds; no
+/// two may be the same one's.
+pub fn by_host(
   targets : Array[@design.Platform],
-  manifests : Array[(String, String?, Captured)],
-) -> Result[Captured, String] {
-  let seen : Map[String, Array[Shot]] = Map([])
+  manifests : Array[(String, Captured)],
+) -> Result[Map[String, Captured], String] {
+  let hosts : Map[String, Captured] = Map([])
   for m in manifests {
-    let (path, host, captured) = m
-    match host {
-      None if manifests.length() > 1 =>
-        return Err(
-          "\{path} names no host: of several manifests, each must be one host's, as `tide-xcode host <dir> captures` writes it",
-        )
-      None => ()
-      Some(h) if seen.contains(h) => {
-        let none = @design.hosts
-          .filter(p => {
-            !seen.contains(p.name()) && targets.any(t => t.host() == p)
-          })
-          .map(p => ", and none of the \{p.name()} host's")
-        return Err(
-          "two manifests of the \{h} host are named\{none.join("")}: pass `--captures` once per host",
-        )
-      }
-      Some(h) => seen[h] = captured.shots
+    let (host, captured) = m
+    if hosts.contains(host) {
+      let none = @design.hosts
+        .filter(p => {
+          !hosts.contains(p.name()) && targets.any(t => t.host() == p)
+        })
+        .map(p => ", and none of the \{p.name()} host's")
+      return Err(
+        "two manifests of the \{host} host are named\{none.join("")}: pass `--captures` once per host",
+      )
     }
+    hosts[host] = captured
   }
-  let shots = []
-  let uncovered : Array[@hostwire.Uncovered] = []
-  for m in manifests {
-    shots.append(m.2.shots)
-    for u in m.2.uncovered {
-      if uncovered.iter().any(k => k.variant == u.variant) {
-        continue
-      }
-      let reason = match
-        @design.Platform::of_device(u.platform).map(p => p.host().name()) {
-        Some(h) =>
-          match seen.get(h) {
-            Some(own) if own.iter().any(s => s.variant == u.variant) => continue
-            Some(_) => u.reason
-            None =>
-              "\{u.reason}: pass the \{h} host's manifest too, `--captures` once per host"
-          }
-        None => u.reason
-      }
-      uncovered.push({ ..u, reason, })
-    }
+  Ok(hosts)
+}
+
+///|
+/// Why no capture of `scenario` in `variant`, one the design system
+/// requires, is among `hosts`' captures, as its own platform's host says.
+fn gap(
+  hosts : Map[String, Captured],
+  scenario : String,
+  variant : @hostwire.Variant,
+) -> String {
+  guard @design.Platform::of_device(variant.platform) is Some(platform) else {
+    return "no host renders \{@design.a(variant.platform)}"
   }
-  Ok({ shots, uncovered, })
+  let host = platform.host().name()
+  guard hosts.get(host) is Some(own) else {
+    return "only \{@design.a(host)} host renders \{platform.name()}: pass the \{host} host's manifest too, `--captures` once per host"
+  }
+  if own.uncovered.iter().find_first(u => u.variant == variant.id) is Some(u) {
+    return u.reason
+  }
+  if own.crashed.get(scenario) is Some(why) {
+    return why
+  }
+  "the design system requires it, and the \{host} host's manifest was drawn without it: run `tide-xcode host <dir> captures --platform \{host}` without `--variants`, which draws each variant it requires"
 }
 
 ///|
@@ -469,8 +461,11 @@ pub(all) struct Facts {
   signed : Array[Int32]
   /// The platforms the project targets, as its manifest names them.
   targets : Array[@design.Platform]
-  /// The captures of the sources as they are, or why there are none.
-  shots : Result[Captured, String]
+  /// The variants the design system requires every screen in.
+  required : Array[@hostwire.Variant]
+  /// What each host captured of the sources as they are, by its name, or
+  /// why there are none.
+  captured : Result[Map[String, Captured], String]
   /// Each flow of the project's ledger, or why it cannot be read.
   ledger : Map[String, Result[Recorded, String]]
   verdicts : Array[Verdict]
@@ -488,6 +483,9 @@ pub(all) struct Decision {
   /// Each capture that counts though no device of its family drew it: the
   /// iOS host's app on a Mac (ADR 0017), its environment and limitations.
   environments : Array[String]
+  /// Each capture or gap in a text size no runtime Moonlight takes an
+  /// approval of draws: judged by the review, never a reason (ADR 0005).
+  text_sizes : Array[String]
   /// The subjects the owner is to review before it opens.
   review : Array[Review]
 }
@@ -641,6 +639,7 @@ pub fn decide(
     let reasons = []
     let review = []
     let environments = []
+    let text_sizes = []
     let fail = (why : String, subject : Subject, digest : String?) => {
       reasons.push(why)
       review.push({ project: facts.project, subject, digest, })
@@ -650,32 +649,34 @@ pub fn decide(
         fail(why, subject, digest)
       }
     }
-    match facts.shots {
+    // Whether `v` is at a text size other than the one every runtime draws.
+    let resized = (v : @hostwire.Variant) => v.text_size != "large"
+    match facts.captured {
       Err(why) => reasons.push("its screens cannot be judged: \{why}")
-      Ok({ shots, uncovered, }) => {
-        for target in facts.targets {
-          if !shots.iter().any(s => s.platform == target.device()) &&
-            !uncovered.iter().any(u => u.platform == target.device()) {
-            reasons.push(
-              "the project targets \{target.name()} and no variant of the prototype covers it: declare \{@design.a(target.device())} variant, which \{@design.a(target.host().name())} host renders",
-            )
-          }
-        }
+      Ok(hosts) =>
         for scenario in f.scenarios {
-          let mine = shots.filter(s => s.scenario == scenario)
-          if mine.is_empty() && uncovered.is_empty() {
+          let mine = hosts
+            .values()
+            .flat_map(c => c.shots.iter())
+            .filter(s => s.scenario == scenario)
+            .collect()
+          if mine.is_empty() &&
+            !hosts.values().any(c => c.crashed.contains(scenario)) {
             reasons.push(
               "scenario `\{scenario}` has no capture: run `tide-xcode host <dir> captures` on the project",
             )
+            continue
           }
-          for u in uncovered {
-            let why = match targeted(facts.targets, u.platform) {
-              Ok(_) => u.reason
-              Err(why) => why
+          for v in facts.required {
+            if mine.any(s => s.variant == v.id && s.platform == v.platform) {
+              continue
             }
-            reasons.push(
-              "scenario `\{scenario}` has no capture in variant `\{u.variant}`: \{why}",
-            )
+            let why = "scenario `\{scenario}` has no capture in variant `\{v.id}`: \{gap(hosts, scenario, v)}"
+            if resized(v) {
+              text_sizes.push(why)
+            } else {
+              reasons.push(why)
+            }
           }
           for shot in mine {
             // Only a targeted platform's own host makes evidence (ADR 0016).
@@ -702,10 +703,18 @@ pub fn decide(
                 "\{subject.describe()}: drawn by \{@design.runtime_name(r)}\{limits}",
               )
             }
+            // Moonlight takes no approval of a simulator's capture, and
+            // the text grows nowhere else.
+            if shot.runtime is Some({ environment: Simulator, .. } as r) &&
+              facts.required.any(v => v.id == shot.variant && resized(v)) {
+              text_sizes.push(
+                "\{subject.describe()}: drawn by \{@design.runtime_name(r)}, whose captures Moonlight takes no approval of: `review` judges it",
+              )
+              continue
+            }
             check(subject, Image(shot.digest), Some(shot.digest))
           }
         }
-      }
     }
     for platform in facts.targets {
       let target = platform.target()
@@ -731,7 +740,14 @@ pub fn decide(
           )
       }
     }
-    { flow: f.id, open: reasons.is_empty(), reasons, review, environments, }
+    {
+      flow: f.id,
+      open: reasons.is_empty(),
+      reasons,
+      review,
+      environments,
+      text_sizes,
+    }
   })
   .collect()
 }

@@ -11,7 +11,7 @@ import {
 }
 
 // Values
-pub fn combine(Array[@design.Platform], Array[(String, String?, Captured)]) -> Result[Captured, String]
+pub fn by_host(Array[@design.Platform], Array[(String, Captured)]) -> Result[Map[String, Captured], String]
 
 pub fn decide(FixedArray[@project.Flow], Facts) -> Array[Decision]
 
@@ -38,6 +38,7 @@ pub fn verdicts(@json.Json) -> Result[Array[Verdict], String]
 pub(all) struct Captured {
   shots : Array[Shot]
   uncovered : Array[@hostwire.Uncovered]
+  crashed : Map[String, String]
 }
 
 #derive(Eq, @debug.Debug)
@@ -46,6 +47,7 @@ pub(all) struct Decision {
   open : Bool
   reasons : Array[String]
   environments : Array[String]
+  text_sizes : Array[String]
   review : Array[Review]
 }
 
@@ -54,7 +56,8 @@ pub(all) struct Facts {
   unpinned : String
   signed : Array[Int32]
   targets : Array[@design.Platform]
-  shots : Result[Captured, String]
+  required : Array[@hostwire.Variant]
+  captured : Result[Map[String, Captured], String]
   ledger : Map[String, Result[Recorded, String]]
   verdicts : Array[Verdict]
 }

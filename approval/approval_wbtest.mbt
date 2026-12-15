@@ -241,7 +241,7 @@ fn approved() -> Store {
 fn facts(
   store : Store,
   shots~ : Array[Shot] = shots,
-  uncovered~ : Array[@hostwire.Uncovered] = [],
+  required~ : Array[@hostwire.Variant] = [],
   targets~ : Array[@design.Platform] = [IOS],
   edit~ : Recorded = edit_flow,
   unsigned~ : Array[Int32] = [],
@@ -253,7 +253,10 @@ fn facts(
     unpinned,
     signed: verdicts.map(v => v.id).filter(id => !unsigned.contains(id)),
     targets,
-    shots: Ok({ shots, uncovered, }),
+    required,
+    captured: Ok(
+      Map([(targets[0].host().name(), { shots, uncovered: [], crashed: {}, })]),
+    ),
     ledger: Map([
       ("edit-item", Ok(on(edit, targets[0]))),
       ("complete-item", Ok(on(complete_flow, targets[0]))),
@@ -371,7 +374,7 @@ test "approval keeps a core flow closed on missing evidence: no verdict, no capt
   // Captures that are not of the sources as they are judge nothing.
   let decisions = decide(core, {
     ..facts(store),
-    shots: Err("the captures are of revision aaa, the sources of bbb"),
+    captured: Err("the captures are of revision aaa, the sources of bbb"),
   })
   assert_eq(open_flows(decisions), [])
 }
@@ -605,59 +608,81 @@ test "approval takes no iPhone capture the macOS host drew, even with the approv
 }
 
 ///|
-test "approval names each variant left to an iOS host as missing coverage, a target no variant covers, and a conflicting variant" {
-  let mac = shot(
-    "Editor",
-    "edit-item",
-    "mac-light",
-    "png-edit-mac",
-    platform="Mac",
-    host=Some("macOS"),
-  )
-  let store = Store::new()
-  store.add(
-    Visual(screen="Editor", scenario="edit-item", variant="mac-light"),
-    image("png-edit-mac"),
-  )
-  |> ignore
-  store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
-  let missing : @hostwire.Uncovered = {
-    variant: "iphone-light",
-    platform: "iPhone",
-    reason: "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+/// A variant a design system requires, as `captures` names it.
+fn needed(
+  id : String,
+  platform~ : String = "iPhone",
+  text_size~ : String = "large",
+) -> @hostwire.Variant {
+  {
+    id,
+    platform,
+    width: 393,
+    height: 852,
+    dark: false,
+    text_size,
+    locale: "en",
   }
-  let decisions = decide(
-    [core[0]],
-    facts(store, shots=[mac], uncovered=[missing], targets=[IOS, MacOS]),
-  )
-  assert_eq(open_flows(decisions), [])
-  assert_eq(reasons(decisions, "edit-item"), [
-    "scenario `edit-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
-    "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
+}
+
+///|
+test "approval names each required variant no manifest holds by its own host's reason, and a conflicting variant" {
+  let store = approved()
+  let judged = (required : Array[@hostwire.Variant], captured) => {
+    reasons(
+      decide([core[0]], {
+        ..facts(store, required~, targets=[IOS]),
+        captured: Ok(captured),
+      }),
+      "edit-item",
+    )
+  }
+  let required = [needed(light), needed(dark), needed("iphone-light-es")]
+  let phone = { shots, uncovered: [], crashed: {}, }
+  // Drawn without one of the design system's locales: its variant is named.
+  assert_eq(judged(required, { "iOS": phone }), [
+    "scenario `edit-item` has no capture in variant `iphone-light-es`: the design system requires it, and the iOS host's manifest was drawn without it: run `tide-xcode host <dir> captures --platform iOS` without `--variants`, which draws each variant it requires",
   ])
-  // A target the project declares that no variant stands for.
+  // The macOS host's word on an iPhone variant is never the reason.
+  let left = (reason : String) => {
+    let u : @hostwire.Uncovered = {
+      variant: "iphone-light-es",
+      platform: "iPhone",
+      reason,
+    }
+    [u]
+  }
+  let mac = { shots: [], uncovered: left("the macOS host's"), crashed: {}, }
   assert_eq(
-    reasons(
-      decide([core[0]], facts(store, shots=[mac], targets=[IOS, MacOS])),
-      "edit-item",
-    ),
+    judged(required, {
+      "macOS": mac,
+      "iOS": { ..phone, uncovered: left("the iOS host's"), },
+    }),
     [
-      "the project targets iOS and no variant of the prototype covers it: declare an iPhone variant, which an iOS host renders",
-      "flow `edit-item`, for macos/mac: it is bound to ios/iphone, not macos/mac: name the flow recorded for macos/mac in the core flow's `flows`",
+      "scenario `edit-item` has no capture in variant `iphone-light-es`: the iOS host's",
     ],
   )
-  // An iPhone variant in a project that does not target iOS conflicts.
+  // A crash of the scenario is the reason of each variant it cost.
   assert_eq(
-    reasons(
-      decide(
-        [core[0]],
-        facts(store, shots=[mac], uncovered=[missing], targets=[MacOS]),
-      ),
-      "edit-item",
-    ),
-    [
-      "scenario `edit-item` has no capture in variant `iphone-light`: an iPhone variant, and the project does not target iOS: remove the variant from the prototype, or add iOS to the manifest's platforms",
-    ],
+    judged(required, {
+      "iOS": {
+        shots: [],
+        uncovered: [],
+        crashed: { "edit-item": "it crashed" },
+      },
+    }),
+    required.map(v => {
+      "scenario `edit-item` has no capture in variant `\{v.id}`: it crashed"
+    }),
+  )
+  // A variant of a host whose manifest is missing names that host.
+  assert_eq(judged([needed("mac-light", platform="Mac")], { "iOS": phone }), [
+    "scenario `edit-item` has no capture in variant `mac-light`: only a macOS host renders macOS: pass the macOS host's manifest too, `--captures` once per host",
+  ])
+  // A capture of another device's under its id is no capture of it.
+  assert_eq(
+    judged([needed(light, platform="Mac")], { "iOS": phone }).length(),
+    1,
   )
   let watch = shot(
     "Editor",
@@ -665,116 +690,67 @@ test "approval names each variant left to an iOS host as missing coverage, a tar
     "w",
     "png-w",
     platform="watch",
-    host=Some("macOS"),
+    host=Some("iOS"),
   )
-  assert_eq(
-    reasons(
-      decide([core[0]], facts(store, shots=[mac, watch], targets=[MacOS])),
-      "edit-item",
-    ),
-    [
-      "screen `Editor` in scenario `edit-item`, variant `w`: its platform `watch` is none of iPhone, iPad, Mac: no host can be judged its own",
-    ],
-  )
+  assert_eq(judged([], { "iOS": { ..phone, shots: [..shots, watch], } }), [
+    "screen `Editor` in scenario `edit-item`, variant `w`: its platform `watch` is none of iPhone, iPad, Mac: no host can be judged its own",
+  ])
 }
 
 ///|
-test "combine takes each host's manifest: a variant one leaves uncovered is no gap when its own host's captured it, and a missing, doubled or nameless host is named" {
-  let phone = shot("Editor", "edit-item", "iphone-light", "png-phone")
-  let mac = shot(
-    "Editor",
-    "edit-item",
-    "mac-light",
-    "png-mac",
-    platform="Mac",
-    host=Some("macOS"),
-  )
-  let left_by_mac : @hostwire.Uncovered = {
-    variant: "iphone-light",
-    platform: "iPhone",
-    reason: "only an iOS host renders iOS",
+test "approval lists a text size no approvable runtime draws beside the flow, never as a reason, and asks no verdict on it" {
+  let big = "iphone-light-accessibility3"
+  let required = [needed(light), needed(big, text_size="accessibility3")]
+  let judged = (shots : Array[Shot]) => {
+    decide([core[0]], facts(approved(), shots~, required~))[0]
   }
-  let left_by_ios : @hostwire.Uncovered = {
-    variant: "mac-light",
-    platform: "Mac",
-    reason: "only a macOS host renders macOS",
-  }
-  let of_mac = (
-    "mac.json",
-    Some("macOS"),
-    { shots: [mac], uncovered: [left_by_mac], },
-  )
-  let of_ios = (
-    "ios.json",
-    Some("iOS"),
-    { shots: [phone], uncovered: [left_by_ios], },
-  )
-  let both : Array[@design.Platform] = [IOS, MacOS]
-  assert_eq(
-    combine(both, [of_mac, of_ios]),
-    Ok({ shots: [mac, phone], uncovered: [], }),
-  )
-  assert_eq(
-    combine(both, [of_mac]),
-    Ok({
-      shots: [mac],
-      uncovered: [
+  let without = judged(shots)
+  assert_true(without.open, msg=without.reasons.join("; "))
+  guard without.text_sizes is [named] else { fail("not named once") }
+  assert_true(named.contains("variant `\{big}`"), msg=named)
+  let drawn = (environment : @protocol.Environment) => {
+    let taken = shot("Editor", "edit-item", big, "png-big")
+    judged(
+      [
+        ..shots,
         {
-          ..left_by_mac,
-          reason: "only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+          ..taken,
+          runtime: Some({
+            platform: "ios",
+            device_family: "iphone",
+            environment,
+            os_version: "27.2",
+          }),
         },
       ],
-    }),
+    )
+  }
+  // Drawn in a simulator, which Moonlight takes no approval of.
+  let simulated = drawn(Simulator)
+  assert_true(simulated.open, msg=simulated.reasons.join("; "))
+  assert_eq(simulated.review, [])
+  guard simulated.text_sizes is [named] else { fail("not named once") }
+  assert_true(named.contains("ios on an iphone (simulator, 27.2)"), msg=named)
+  // Drawn on a device, the owner can approve it: their verdict is asked.
+  let device = drawn(Device)
+  assert_false(device.open)
+  assert_eq(device.review.length(), 1)
+  assert_eq(device.text_sizes, [])
+}
+
+///|
+test "each host's manifest is taken once: a doubled one is refused, naming the host that has none" {
+  let none = { shots: [], uncovered: [], crashed: {}, }
+  let both : Array[@design.Platform] = [IOS, MacOS]
+  assert_eq(
+    by_host(both, [("macOS", none), ("iOS", none)]),
+    Ok({ "macOS": none, "iOS": none }),
   )
   assert_eq(
-    combine(both, [of_mac, of_mac]),
+    by_host(both, [("macOS", none), ("macOS", none)]),
     Err(
       "two manifests of the macOS host are named, and none of the iOS host's: pass `--captures` once per host",
     ),
-  )
-  assert_eq(
-    combine(both, [of_mac, ("bare.json", None, of_ios.2)]),
-    Err(
-      "bare.json names no host: of several manifests, each must be one host's, as `tide-xcode host <dir> captures` writes it",
-    ),
-  )
-  // One manifest naming no host is taken as it is.
-  assert_eq(
-    combine([MacOS], [("old.json", None, { shots: [mac], uncovered: [], })]),
-    Ok({ shots: [mac], uncovered: [], }),
-  )
-  // A variant left uncovered is covered only by its own host's capture.
-  let stray = { ..phone, variant: "mac-light", host: Some("iOS"), }
-  guard combine(both, [
-      of_ios,
-      ("mac.json", Some("macOS"), { shots: [], uncovered: [], }),
-    ])
-    is Ok({ uncovered: [u], .. }) else {
-    fail("the Mac variant counted as covered")
-  }
-  assert_eq(u.variant, "mac-light")
-  guard combine(both, [
-      (
-        "ios.json",
-        Some("iOS"),
-        { shots: [phone, stray], uncovered: [left_by_ios], },
-      ),
-    ])
-    is Ok({ uncovered: [_], .. }) else {
-    fail("an iOS capture covered a Mac variant")
-  }
-  // A variant both hosts leave uncovered is one gap, named once.
-  let watch : @hostwire.Uncovered = {
-    variant: "watch-light",
-    platform: "Watch",
-    reason: "no host renders watchOS",
-  }
-  assert_eq(
-    combine(both, [
-      ("mac.json", Some("macOS"), { shots: [mac], uncovered: [watch], }),
-      ("ios.json", Some("iOS"), { shots: [phone], uncovered: [watch], }),
-    ]),
-    Ok({ shots: [mac, phone], uncovered: [watch], }),
   )
 }
 

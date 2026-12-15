@@ -601,6 +601,27 @@ final class IOSHostTests: XCTestCase {
         }
     }
 
+    /// A session's first frame is the settled one: a sidebar's selected row
+    /// draws its fill at once as it does in every frame after, so the frame
+    /// `captures` takes is the one a Moonlight session shows.
+    func testASessionsFirstFrameDrawsASelectedSidebarRowAsEveryLaterOneDoes() throws {
+        let undo = try detail(drawing: """
+                    NavigationSplitView(columnVisibility: .constant(.all)) {
+                        List(selection: .constant(Optional("one"))) {
+                            ForEach(["one", "two"], id: \\.self) { name in NavigationLink(value: name) { Text(name) } }
+                        }
+                    } detail: { Text("One") }
+
+        """)
+        defer { undo() }
+        for session in ["a", "b", "x", "y", "z"] {
+            ok(HostCommand(.open, session: session, scenario: "detail", finished: true, variant: "ipad-light"))
+            let first = capture(session, "first")
+            XCTAssertEqual(first.sha256, capture(session, "second").sha256, session)
+            ok(HostCommand(.close, session: session))
+        }
+    }
+
     /// A scene that crashes the app: the error names the crash macOS
     /// reported, its exception and frames, and the scenario and variant
     /// being drawn, never only the console's last warning.

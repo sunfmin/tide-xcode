@@ -160,6 +160,23 @@ fn flow_of(name : String) -> Json {
 }
 
 ///|
+/// The design system of the project at `dir`, requiring every screen in
+/// `locales` alone.
+async fn require_locales(dir : String, locales : Json) -> Unit {
+  let path = "\{dir}/\{@project.design_system_path}"
+  guard @json.parse(@fs.read_text(path)) is Object(o) &&
+    o.get("variants") is Some(Object(variants)) else {
+    fail("the design system requires no variants")
+  }
+  variants["locales"] = locales
+  @fs.write_text(
+    path,
+    Json::object(o).stringify(),
+    create_mode=CreateOrTruncate,
+  )
+}
+
+///|
 /// The project's revision as the host stamps it, from its sources as they are.
 async fn revision_of(dir : String) -> String {
   let sources = []
@@ -175,6 +192,22 @@ async fn revision_of(dir : String) -> String {
 }
 
 ///|
+/// The iPhone's captures at the base text size, each its variant, PNG and
+/// device.
+let iphones : Array[(String, Bytes, String)] = [
+  ("iphone-6.3-light-en-large", b"PNG iphone", "iPhone"),
+  ("iphone-6.3-dark-en-large", b"PNG iphone dark", "iPhone"),
+]
+
+///|
+/// The iPhone's and the iPad's.
+let mobile : Array[(String, Bytes, String)] = [
+  ..iphones,
+  ("ipad-13-light-en-large", b"PNG ipad", "iPad"),
+  ("ipad-13-dark-en-large", b"PNG ipad dark", "iPad"),
+]
+
+///|
 /// Writes the captures of `complete-item` in `variants` (each its name,
 /// PNG and device), as `host`'s `tide-xcode host <dir> captures` writes them, of the
 /// sources as they are, and `uncovered`, the variants it left to another
@@ -188,8 +221,8 @@ async fn capture(
   runtime~ : Json? = None,
   approximations~ : Array[String] = [],
   variants~ : Array[(String, Bytes, String)] = [
-    ("mac-light", b"PNG light", "Mac"),
-    ("mac-dark", b"PNG dark", "Mac"),
+    ("mac-light-en-large", b"PNG light", "Mac"),
+    ("mac-dark-en-large", b"PNG dark", "Mac"),
   ],
   uncovered~ : Array[Json] = [],
   runtimes~ : Map[String, Json] = {},
@@ -390,6 +423,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
   let exe = binary()
   @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
+    require_locales(dir, ["en"])
     let owner = passkey(root, "owner")
     let agent = passkey(root, "agent")
     // A second core flow, which the owner has not reviewed: it stays closed
@@ -407,11 +441,11 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     record_flow(dir)
     let captures = capture(dir, "\{root}/captures")
     let v : Verdicts = { root, rows: [], last: Map([]), }
-    v.sign(owner, visual("mac-light"), {
+    v.sign(owner, visual("mac-light-en-large"), {
       "version": 1,
       "digest": Json::string(@approval.sha256_hex(b"PNG light")),
     })
-    v.sign(owner, visual("mac-dark"), {
+    v.sign(owner, visual("mac-dark-en-large"), {
       "version": 2,
       "digest": Json::string(@approval.sha256_hex(b"PNG dark")),
     })
@@ -483,7 +517,7 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
     )
     // An edited image under an unchanged manifest judges nothing.
     @fs.write_binary(
-      "\{root}/captures-3/complete-item/mac-dark.png",
+      "\{root}/captures-3/complete-item/mac-dark-en-large.png",
       b"edited",
       create_mode=CreateOrTruncate,
     )
@@ -492,23 +526,18 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
       fail("an edited image judged")
     }
     assert_true(edited.contains("is not the one its capture names"), msg=edited)
-    // The app targets iOS too: its Mac approvals hold, and the iPhone variant
-    // the macOS host left uncovered keeps the flow closed, with the remedy.
+    // The app targets iOS too: its Mac approvals hold, and the iPhone
+    // variants no manifest holds keep the flow closed, with the remedy.
     redeclare(dir, "platforms", ["iOS", "macOS"])
-    let mixed = capture(dir, "\{root}/captures-4", uncovered=[
-      {
-        "variant": "iphone-light",
-        "platform": "iPhone",
-        "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
-      },
-    ])
+    let mixed = capture(dir, "\{root}/captures-4")
     assert_eq(
       integration(exe, dir, file, mixed).get("complete-item"),
       Some(
         (
           "closed",
           [
-            "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+            "scenario `complete-item` has no capture in variant `iphone-6.3-light-en-large`: only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+            "scenario `complete-item` has no capture in variant `iphone-6.3-dark-en-large`: only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
             // The Mac's recorded flow judges no iPhone.
              "flow `complete-item`, for ios/iphone: it is bound to macos/mac, not ios/iphone: name the flow recorded for ios/iphone in the core flow's `flows`",
           ],
@@ -540,6 +569,7 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
   let exe = binary()
   @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
+    require_locales(dir, ["en"])
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "macOS"])
     redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
@@ -550,30 +580,15 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
       name="complete-item-iphone",
       target=Some(("ios", "iphone")),
     )
-    let mac = capture(dir, "\{root}/mac", uncovered=[
-      {
-        "variant": "iphone-light",
-        "platform": "iPhone",
-        "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
-      },
-    ])
-    let ios = capture(
-      dir,
-      "\{root}/ios",
-      host="iOS",
-      variants=[("iphone-light", b"PNG iphone", "iPhone")],
-      uncovered=["mac-light", "mac-dark"].map(v => {
-        "variant": Json::string(v),
-        "platform": "Mac",
-        "reason": "variant \{v} is a Mac screen, and only a macOS host renders macOS",
-      }),
-    )
+    let mac = capture(dir, "\{root}/mac")
+    let ios = capture(dir, "\{root}/ios", host="iOS", variants=iphones)
     let v : Verdicts = { root, rows: [], last: Map([]), }
     for
       shot in [
-        ("mac-light", b"PNG light"),
-        ("mac-dark", b"PNG dark"),
-        ("iphone-light", b"PNG iphone"),
+        ("mac-light-en-large", b"PNG light"),
+        ("mac-dark-en-large", b"PNG dark"),
+        ("iphone-6.3-light-en-large", b"PNG iphone"),
+        ("iphone-6.3-dark-en-large", b"PNG iphone dark"),
       ] {
       v.sign(owner, visual(shot.0), {
         "version": 1,
@@ -598,13 +613,13 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
     )
     // Either dropped: closed, naming the host whose manifest is missing.
     guard integration(exe, dir, file, mac).get("complete-item")
-      is Some(("closed", [why], 0)) else {
+      is Some(("closed", why, 0)) else {
       fail("open without the iOS host's manifest")
     }
+    assert_eq(why.length(), 2)
     assert_true(
-      why.contains("`iphone-light`") &&
-      why.contains("pass the iOS host's manifest too"),
-      msg=why,
+      why.iter().all(w => w.contains("pass the iOS host's manifest too")),
+      msg=why.join("; "),
     )
     guard integration(exe, dir, file, ios).get("complete-item")
       is Some(("closed", why, 0)) else {
@@ -615,6 +630,18 @@ async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps
       why.iter().all(w => w.contains("pass the macOS host's manifest too")),
       msg=why.join("; "),
     )
+    // Drawn without one of the design system's locales: each variant of it
+    // at the base text size is named, and no other.
+    require_locales(dir, ["en", "zh-Hans"])
+    guard integration(exe, dir, file, mac, more=[ios]).get("complete-item")
+      is Some(("closed", why, 0)) else {
+      fail("open without zh-Hans")
+    }
+    assert_eq(why.map(w => w.split("`").to_array()[3].to_owned()), [
+      "iphone-6.3-light-zh-Hans-large", "iphone-6.3-dark-zh-Hans-large", "mac-light-zh-Hans-large",
+      "mac-dark-zh-Hans-large",
+    ])
+    require_locales(dir, ["en"])
     // The macOS host's twice: refused, naming both hosts.
     guard integration(exe, dir, file, mac, more=[mac]).get("complete-item")
       is Some(("closed", [twice], 0)) else {
@@ -678,6 +705,7 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
   let exe = binary()
   @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
+    require_locales(dir, ["en"])
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "iPadOS"])
     redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
@@ -710,13 +738,17 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
       host="iOS",
       runtime=Some(measured("iPadOS 27.2", "pad", true)),
       approximations=["a safe area", "a software keyboard"],
-      variants=[
-        ("iphone-light", b"PNG iphone", "iPhone"),
-        ("ipad-light", b"PNG ipad", "iPad"),
+      variants=mobile,
+      uncovered=[
+        {
+          "variant": "iphone-6.3-light-en-accessibility3",
+          "platform": "iPhone",
+          "reason": "this runtime draws every text size as Large",
+        },
       ],
     )
     let v : Verdicts = { root, rows: [], last: Map([]), }
-    for shot in [("iphone-light", b"PNG iphone"), ("ipad-light", b"PNG ipad")] {
+    for shot in mobile {
       v.sign(owner, visual(shot.0), {
         "version": 1,
         "digest": Json::string(@approval.sha256_hex(shot.1)),
@@ -742,7 +774,16 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
     // each capture's environment and what it does not show named.
     let counted = flow(ios)
     assert_eq(field(counted, "integration"), Json::string("open"))
-    guard field(counted, "environments") is Array(named) && named.length() == 2 else {
+    // The largest text, which no runtime the owner can approve draws, is
+    // listed beside the open flow, by the iOS host's own reason.
+    guard field(counted, "text_sizes") is Array([String(larger), ..] as all) else {
+      fail("no text sizes: \{counted.stringify()}")
+    }
+    assert_eq(all.length(), 4)
+    assert_eq(
+      larger, "scenario `complete-item` has no capture in variant `iphone-6.3-light-en-accessibility3`: this runtime draws every text size as Large",
+    )
+    guard field(counted, "environments") is Array(named) && named.length() == 4 else {
       fail("no environments: \{counted.stringify()}")
     }
     for e in named {
@@ -761,19 +802,38 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
       host="iOS",
       approximations=["no touch, haptics or device sensors"],
       runtimes={
-        "iphone-light": measured("iOS 27.2", "phone", false, simulator=true),
-        "ipad-light": measured("iPadOS 27.2", "pad", false, simulator=true),
+        "iphone-6.3-light-en-large": measured(
+          "iOS 27.2",
+          "phone",
+          false,
+          simulator=true,
+        ),
+        "iphone-6.3-dark-en-large": measured(
+          "iOS 27.2",
+          "phone",
+          false,
+          simulator=true,
+        ),
+        "ipad-13-light-en-large": measured(
+          "iPadOS 27.2",
+          "pad",
+          false,
+          simulator=true,
+        ),
+        "ipad-13-dark-en-large": measured(
+          "iPadOS 27.2",
+          "pad",
+          false,
+          simulator=true,
+        ),
       },
-      variants=[
-        ("iphone-light", b"PNG iphone", "iPhone"),
-        ("ipad-light", b"PNG ipad", "iPad"),
-      ],
+      variants=mobile,
     )
     let in_simulators = flow(simulated)
     assert_eq(field(in_simulators, "integration"), Json::string("open"))
     guard field(in_simulators, "environments") is Array(named) &&
       named.map(e => e.stringify()).join("\n") is listed &&
-      named.length() == 2 else {
+      named.length() == 4 else {
       fail("no environments: \{in_simulators.stringify()}")
     }
     assert_true(
@@ -787,10 +847,7 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
       "\{root}/crossed",
       host="iOS",
       runtime=Some(measured("iOS 27.2", "phone", false, simulator=true)),
-      variants=[
-        ("iphone-light", b"PNG iphone", "iPhone"),
-        ("ipad-light", b"PNG ipad", "iPad"),
-      ],
+      variants=mobile,
     )
     let wrong = flow(crossed)
     assert_eq(field(wrong, "integration"), Json::string("closed"))
@@ -805,15 +862,12 @@ async test "inspect counts the iOS host's app on a Mac and a simulator of each f
       "\{root}/appkit",
       host="macOS",
       runtime=Some(measured("macOS 27.2", "mac", false)),
-      variants=[
-        ("iphone-light", b"PNG iphone", "iPhone"),
-        ("ipad-light", b"PNG ipad", "iPad"),
-      ],
+      variants=mobile,
     )
     let refused = flow(appkit)
     assert_eq(field(refused, "integration"), Json::string("closed"))
-    guard field(refused, "why") is Array(why) && why.length() == 2 else {
-      fail("not closed on both: \{refused.stringify()}")
+    guard field(refused, "why") is Array(why) && why.length() == 4 else {
+      fail("not closed on all four: \{refused.stringify()}")
     }
     for w in why {
       guard w is String(w) else { fail("not text") }
@@ -853,6 +907,7 @@ async test "inspect opens a core flow over iPhone and Mac only with a verdict an
   let exe = binary()
   @scratch.with_dir("project", async fn(root) {
     let dir = todo(exe, root)
+    require_locales(dir, ["en"])
     let owner = passkey(root, "owner")
     redeclare(dir, "platforms", ["iOS", "macOS"])
     redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
@@ -870,15 +925,14 @@ async test "inspect opens a core flow over iPhone and Mac only with a verdict an
     iphone()
     record_flow(dir, name="complete-item-mac")
     let mac = capture(dir, "\{root}/mac")
-    let ios = capture(dir, "\{root}/ios", host="iOS", variants=[
-      ("iphone-light", b"PNG iphone", "iPhone"),
-    ])
+    let ios = capture(dir, "\{root}/ios", host="iOS", variants=iphones)
     let v : Verdicts = { root, rows: [], last: Map([]), }
     for
       shot in [
-        ("mac-light", b"PNG light"),
-        ("mac-dark", b"PNG dark"),
-        ("iphone-light", b"PNG iphone"),
+        ("mac-light-en-large", b"PNG light"),
+        ("mac-dark-en-large", b"PNG dark"),
+        ("iphone-6.3-light-en-large", b"PNG iphone"),
+        ("iphone-6.3-dark-en-large", b"PNG iphone dark"),
       ] {
       v.sign(owner, visual(shot.0), {
         "version": 1,

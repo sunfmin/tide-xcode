@@ -130,6 +130,7 @@ pub(all) struct Integration {
   open : Bool
   why : FixedArray[String]
   environments : FixedArray[String]
+  text_sizes : FixedArray[String]
   review : FixedArray[ReviewSubject]
 }
 
