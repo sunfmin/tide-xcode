@@ -411,7 +411,14 @@ public struct ItemDetailScreen: View {
                 Section { toggle }
             }
             .formStyle(.grouped)
+            #if os(macOS)
             .contentMargins(.horizontal, Self.margin(pane.size.width), for: .scrollContent)
+            #else
+            // Counted from the form's edges, which run under the sidebar's
+            // glass: past what it covers, the safe area's insets.
+            .contentMargins(.leading, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.leading }, for: .scrollContent)
+            .contentMargins(.trailing, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.trailing }, for: .scrollContent)
+            #endif
         }
         #if !os(macOS)
         .navigationBarTitleDisplayMode(.inline)
