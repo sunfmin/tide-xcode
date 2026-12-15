@@ -243,14 +243,20 @@ final class IOSHostTests: XCTestCase {
         try? FileManager.default.removeItem(at: scratch)
     }
 
-    /// The reference prototype, copied where an edit cannot reach the
-    /// repository, its runtime named by its absolute path.
-    static func copyOfTasks() throws -> URL {
-        let copy = scratch.appendingPathComponent("Tasks")
+    /// `package`, copied where an edit cannot reach the repository, what its
+    /// links name (the starter's TideScene) copied in their place.
+    static func copy(of package: URL) throws -> URL {
+        let copy = scratch.appendingPathComponent(package.lastPathComponent)
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let synced = try Command.run(["rsync", "-a", "--exclude", ".build", "--exclude", ".swiftpm", HostTests.package.path + "/", copy.path + "/"])
+        let synced = try Command.run(["rsync", "-a", "--copy-links", "--exclude", ".build", "--exclude", ".swiftpm", package.path + "/", copy.path + "/"])
         XCTAssertEqual(synced.status, 0, synced.output)
+        return copy
+    }
+
+    /// The reference prototype, copied, its runtime named by its absolute path.
+    static func copyOfTasks() throws -> URL {
+        let copy = try Self.copy(of: HostTests.package)
         let manifest = copy.appendingPathComponent("Package.swift")
         let text = try String(contentsOf: manifest, encoding: .utf8)
         try text.replacingOccurrences(of: "path: \"../..\"", with: "path: \"\(IOSHost.runtimePackage.path)\"").write(to: manifest, atomically: true, encoding: .utf8)
