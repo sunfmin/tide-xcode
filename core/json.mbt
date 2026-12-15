@@ -45,12 +45,13 @@ pub impl ToJson for Request with fn to_json(self) {
         "locales": ToJson::to_json(options.locales),
         "editions": ToJson::to_json(options.editions),
       }
-    Inspect(dir~, verdicts~, captures~) =>
+    Inspect(dir~, verdicts~, captures~, approved~) =>
       {
         "command": "inspect",
         "dir": Json::string(dir),
         "verdicts": optional_json(verdicts),
         "captures": ToJson::to_json(captures),
+        "approved": ToJson::to_json(approved),
       }
     Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
       {
@@ -257,6 +258,10 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         verdicts=optional_from(object.get("verdicts"), path),
         captures=@json.from_json(
           object.get("captures").unwrap_or(Json::array([])),
+          path~,
+        ),
+        approved=@json.from_json(
+          object.get("approved").unwrap_or(Json::array([])),
           path~,
         ),
       )

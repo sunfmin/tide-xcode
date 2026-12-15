@@ -104,6 +104,9 @@ pub struct Verdict {
   /// What it covers, as its statement's `covers` names it: a capture's
   /// digest, or a flow's steps and script; "" where it names none.
   digest : String
+  /// The version a visual verdict covers, as Moonlight numbers it; "" where
+  /// it names none.
+  version : String
   steps : String
   script : String
   previous : String
@@ -201,6 +204,10 @@ pub fn verdicts(json : Json) -> Result[Array[Verdict], String] {
       subject,
       decision: field(fields, "decision"),
       digest: field(covers, "digest"),
+      version: match covers.get("version") {
+        Some(Number(n, ..)) => n.to_int().to_string()
+        _ => ""
+      },
       steps: field(covers, "steps"),
       script: field(covers, "script"),
       previous: field(fields, "previous"),
@@ -267,12 +274,14 @@ pub(all) struct Shot {
   limitations : Array[String]
   /// The PNG's SHA-256, hex.
   digest : String
+  /// The PNG's path.
+  image : String
 }
 
 ///|
 /// The capture as a visual verdict must cover it: the one place a capture
-/// the host wrote becomes a shot.
-pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
+/// the host wrote, its PNG at `image`, becomes a shot.
+pub fn Shot::of(capture : @hostwire.Capture, image~ : String) -> Shot {
   {
     screen: capture.screen,
     scenario: capture.scenario,
@@ -282,7 +291,49 @@ pub fn Shot::of(capture : @hostwire.Capture) -> Shot {
     runtime: capture.runtime.map(@design.host_runtime),
     limitations: capture.approximations,
     digest: capture.sha256,
+    image,
   }
+}
+
+///|
+/// The subject of the owner's visual verdict on the shot.
+fn Shot::subject(self : Shot) -> Subject {
+  Visual(screen=self.screen, scenario=self.scenario, variant=self.variant)
+}
+
+///|
+/// Each shot of `captured` whose digest is not the one the owner's latest
+/// verdict on it covers, with that digest: what `Facts.compared` is to say
+/// of, once their pictures are compared.
+pub fn redrawn(
+  project : String,
+  verdicts : Array[Verdict],
+  captured : Result[Map[String, Captured], String],
+) -> Array[(String, Shot)] {
+  guard captured is Ok(hosts) else { return [] }
+  hosts
+  .values()
+  .flat_map(c => c.shots.iter())
+  .filter_map(shot => {
+    guard verdicts_on(project, verdicts, shot.subject()).last() is Some(latest) &&
+      latest.digest != shot.digest else {
+      None
+    }
+    Some((latest.digest, shot))
+  })
+  .collect()
+}
+
+///|
+/// The verdicts on `subject` of `project`, in the order Moonlight keeps them.
+fn verdicts_on(
+  project : String,
+  verdicts : Array[Verdict],
+  subject : Subject,
+) -> Array[Verdict] {
+  verdicts.filter(v => {
+    v.project == project && v.subject is Some(s) && s.names(subject)
+  })
 }
 
 ///|
@@ -468,6 +519,9 @@ pub(all) struct Facts {
   captured : Result[Map[String, Captured], String]
   /// Each flow of the project's ledger, or why it cannot be read.
   ledger : Map[String, Result[Recorded, String]]
+  /// Whether an approved picture and a capture, by their digests, are one
+  /// version (ADR 0037); a pair not compared is none.
+  compared : Map[(String, String), Bool]
   verdicts : Array[Verdict]
 }
 
@@ -513,9 +567,7 @@ priv enum Now {
 /// signature hold under the pinned key, approve it, and cover it as it is now.
 fn judge(facts : Facts, subject : Subject, now : Now) -> String {
   let what = subject.describe()
-  let mine = facts.verdicts.filter(v => {
-    v.project == facts.project && v.subject is Some(s) && s.names(subject)
-  })
+  let mine = verdicts_on(facts.project, facts.verdicts, subject)
   guard mine.last() is Some(latest) else {
     return "\{what}: the owner has given no verdict on it"
   }
@@ -546,10 +598,16 @@ fn judge(facts : Facts, subject : Subject, now : Now) -> String {
   }
   match now {
     Image(digest) =>
-      if latest.digest != digest {
-        "\{what}: its image changed since the owner approved it (#\{latest.id})"
-      } else {
+      if latest.digest == digest {
         ""
+      } else {
+        let changed = "\{what}: its image changed since the owner approved it (#\{latest.id})"
+        match facts.compared.get((latest.digest, digest)) {
+          Some(true) => ""
+          None if latest.version != "" =>
+            "\{changed}, or the same screen was drawn one colour level apart: `moonlight image \{latest.version} --out <png>`, then pass it as `--approved` to tell"
+          _ => changed
+        }
       }
     Steps(recorded) => {
       let changed = []
@@ -684,11 +742,7 @@ pub fn decide(
               Ok(p) => p.provenance(shot.host, runtime?=shot.runtime)
               Err(why) => why
             }
-            let subject = Visual(
-              screen=shot.screen,
-              scenario=shot.scenario,
-              variant=shot.variant,
-            )
+            let subject = shot.subject()
             if why != "" {
               reasons.push("\{subject.describe()}: \{why}")
               continue

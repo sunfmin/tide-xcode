@@ -19,6 +19,8 @@ pub fn owner_key(String) -> Result[Bytes, String]
 
 pub fn recorded(@json.Json, Bytes?, replay? : Replay) -> Result[Recorded, String]
 
+pub fn redrawn(String, Array[Verdict], Result[Map[String, Captured], String]) -> Array[(String, Shot)]
+
 pub fn replay(@json.Json) -> Result[Replay, String]
 
 pub fn revision(Bytes, Array[(String, Bytes)]) -> String
@@ -59,6 +61,7 @@ pub(all) struct Facts {
   required : Array[@hostwire.Variant]
   captured : Result[Map[String, Captured], String]
   ledger : Map[String, Result[Recorded, String]]
+  compared : Map[(String, String), Bool]
   verdicts : Array[Verdict]
 }
 
@@ -94,8 +97,9 @@ pub(all) struct Shot {
   runtime : @protocol.Runtime?
   limitations : Array[String]
   digest : String
+  image : String
 }
-pub fn Shot::of(@hostwire.Capture) -> Self
+pub fn Shot::of(@hostwire.Capture, image~ : String) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Subject {
@@ -111,6 +115,7 @@ pub struct Verdict {
   subject : Subject?
   decision : String
   digest : String
+  version : String
   steps : String
   script : String
   previous : String

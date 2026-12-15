@@ -18,6 +18,6 @@ Every iPhone and iPad capture differs from one drawn before, so evidence approve
 
 ## Limits
 
-The render server settles glass by one level of 255, two where a sidebar's glass lies over a list on the Mac, up to a second after its window shows, and nothing in the app tells when. Of 64 captures of 16 screens, one differed from its repeats, by that level in a few pixels, so its digest did too. Waiting for it would double a run's time.
+The render server settles glass by one level of 255, two where a sidebar's glass lies over a list on the Mac, up to a second after its window shows, and nothing in the app tells when. Of 64 captures of 16 screens, one differed from its repeats, by that level in a few pixels, so its digest did too. [ADR 0037](0037-one-level-is-one-version.md) judges such frames one version.
 
 The app on the Mac is linked so too; what it draws was not compared with a screen.

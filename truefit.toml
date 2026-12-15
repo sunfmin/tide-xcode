@@ -60,6 +60,31 @@ source = "docs/adr/0017-ios-host.md:7"
 check = ["test IOSHostSetupTests/testWithoutSigningCredentialsTheIOSHostStopsWithTheFixAndNothingStandsIn, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
 
 [[promise]]
+name = "one-level-is-one-version"
+says = "Two frames of one size and format, no channel of a pixel more than one level of 255 apart, are one version of a screen; further apart, two."
+source = "docs/adr/0037-one-level-is-one-version.md:7"
+check = [
+    "test two frames at most one level of 255 apart in any pixel are one version, further apart two",
+    "test a screen drawn again one colour level apart is unchanged, and two levels apart changed",
+    "test inspect keeps an approval of a capture drawn again one colour level apart, given the approved picture, and not two",
+]
+
+[[promise]]
+name = "frame-judged-only-as-its-record-names-it"
+says = "A picture counts only while its SHA-256 is the one its record names; one missing, replaced or unreadable leaves the judgement to the digests."
+source = "docs/adr/0037-one-level-is-one-version.md:9"
+check = [
+    "test a screen drawn again one colour level apart is unchanged, and two levels apart changed",
+    "test inspect keeps an approval of a capture drawn again one colour level apart, given the approved picture, and not two",
+]
+
+[[promise]]
+name = "approval-compared-with-the-approved-picture"
+says = "A capture is always compared with the picture approved, so approvals never drift."
+source = "docs/adr/0037-one-level-is-one-version.md:13"
+check = ["test inspect keeps an approval of a capture drawn again one colour level apart, given the approved picture, and not two"]
+
+[[promise]]
 name = "taste-never-scored-alone"
 says = "Taste is never scored alone."
 source = "docs/adr/0020-pairwise-taste.md:11"

@@ -1,0 +1,36 @@
+{
+  "tip": "30731370d2bf38aa224f1cae3b84210b0410f400",
+  "from": "0da46ff72f3300cb8f6b4ca4c5c1184598db0ca3",
+  "pool": 41,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:269:26: replace - with + in lines [m-4fe5613240cf6247]",
+        "outcome": "killed",
+        "at": "269:26"
+      },
+      {
+        "name": "review/taste.mbt:299:8: replace generic_nouns.contains(ws[i - 1]) && number(ws[i]) with false in developer [m-b85cf7fb91d286dc]",
+        "outcome": "killed",
+        "at": "299:8"
+      },
+      {
+        "name": "review/taste.mbt:218:18: replace && with || in words [m-f99810d053b83a1f]",
+        "outcome": "killed",
+        "at": "218:18"
+      },
+      {
+        "name": "review/taste.mbt:282:8: replace spaced.contains(\" \\{phrase} \") with true in developer [m-645a0cc40a4123fd]",
+        "outcome": "killed",
+        "at": "282:8"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/IOSHost.swift:161:38: replace + with - in IOSHost.builders",
+        "outcome": "unviable",
+        "at": "161:38"
+      }
+    ]
+  }
+}

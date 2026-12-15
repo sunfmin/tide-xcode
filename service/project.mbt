@@ -174,6 +174,7 @@ async fn inspect(
   dir : String,
   verdicts~ : String?,
   captures~ : Array[String],
+  approved~ : Array[String],
 ) -> @core.Answer {
   let seen = see(dir)
   let (steps, _) = @project.plan(seen.files, seen.ledger, seen.disk)
@@ -186,7 +187,9 @@ async fn inspect(
       @project.untranslated(seen.manifest, seen.files),
     ),
     integration=FixedArray::from_array(
-      integration(dir, seen.manifest, verdicts~, captures~).map(answered),
+      integration(dir, seen.manifest, verdicts~, captures~, approved~).map(
+        answered,
+      ),
     ),
   )
 }
