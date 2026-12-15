@@ -47,6 +47,8 @@ final class Canvas {
     let window: UIWindow
     private let container = UIViewController()
     private var controller: UIViewController?
+    /// The shown variant's, answered before the window lays out or draws.
+    private var direction = LayoutDirection.leftToRight
 
     /// `whole` is the macOS host's: an iOS window has no bars of its own.
     init(_ variant: Variant, whole: Bool) {
@@ -90,8 +92,8 @@ final class Canvas {
             let width = variant.platform == "iPhone" ? "compact" : "regular"
             found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
-        if variant.layoutDirection == .rightToLeft {
-            found.append("the screen is laid out right to left, but a field's text starts at its left, as in a left-to-right one")
+        if variant.layoutDirection == .rightToLeft, !AppDirection.available {
+            found.append("an empty field's prompt starts at its left, as in a left-to-right screen: this iOS does not ask for the app's direction where the host answers it")
         }
         return found
     }
@@ -112,6 +114,8 @@ final class Canvas {
     /// the container: a controller UIKit presents, a `.sheet`'s, inherits
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
+        direction = variant.layoutDirection
+        AppDirection.use(direction)
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
         window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
@@ -125,6 +129,7 @@ final class Canvas {
 
     /// Draws `request` until the frame is laid out.
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
+        AppDirection.use(direction)
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
         let drawn = try module.render(request, into: fresh ? nil : controller)
         let new = drawn !== controller
@@ -167,6 +172,7 @@ final class Canvas {
     /// on it (a binding's update, a field's text reaching its element),
     /// then the frame laid out.
     func turn() {
+        AppDirection.use(direction)
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         window.layoutIfNeeded()
     }
@@ -174,6 +180,7 @@ final class Canvas {
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
+        AppDirection.use(direction)
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
         format.scale = CGFloat(scale)

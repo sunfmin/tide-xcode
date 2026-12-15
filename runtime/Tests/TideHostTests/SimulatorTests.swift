@@ -403,4 +403,65 @@ final class SimulatorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual((stock.hit ?? stock.frame)[2], 44, "\(stock)")
         XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(framed)")
     }
+
+    /// A field is drawn as in an app launched in the variant's language,
+    /// measured in a probe launched with `-AppleLanguages (ar)` (iOS 27.2):
+    /// the prompt of an empty one starts at the right in Arabic, and typed
+    /// text at the side its own letters start from, in either language. An
+    /// English session beside the Arabic one is drawn as before it opened.
+    /// Opt in as the tests above.
+    func testAnArabicFieldsPromptStartsAtTheRightAndItsTextByItsLetters() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func run(_ command: HostCommand) throws -> HostReply {
+            let reply = hosts.handle(command)
+            XCTAssertNil(reply.error, "\(command.command)")
+            return reply
+        }
+        func open(_ locale: String) throws {
+            var command = HostCommand(.open, session: locale, scenario: "list-loaded", finished: true)
+            command.store = Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale)
+            _ = try run(command)
+        }
+        /// The frame's digest, and whether the field's first 60 points and
+        /// its last 60 hold ink, inside its border.
+        func drawn(_ session: String) throws -> (sha256: String, ink: [Bool]) {
+            let path = scratch.appendingPathComponent("\(session).png").path
+            let capture = try XCTUnwrap(try run(HostCommand(.capture, session: session, path: path)).capture)
+            let frame = try XCTUnwrap(capture.elements.first { $0.id == "tasks.draft" }, "\(capture.elements)").frame
+            let pixels = try Pixels(path)
+            return (capture.sha256, [frame[0] + 4, frame[0] + frame[2] - 64].map { x in
+                pixels.within(x: x, y: frame[1] + 8, width: 60, height: frame[3] - 16).contains { max($0.red, $0.green, $0.blue) < 0.85 }
+            })
+        }
+        let (left, right) = ([true, false], [false, true])
+        try open("en")
+        let english = try drawn("en")
+        XCTAssertEqual(english.ink, left, "English prompt")
+        try open("ar")
+        XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt")
+        XCTAssertEqual(try drawn("en").sha256, english.sha256, "English with an Arabic session open")
+        for session in ["ar", "en"] {
+            for (text, side) in [("Soup", left), ("شوربة", right)] {
+                _ = try run(HostCommand(.clear, session: session, target: "tasks.draft"))
+                _ = try run(HostCommand(.type, session: session, target: "tasks.draft", text: text))
+                XCTAssertEqual(try drawn(session).ink, side, "\(session) \(text)")
+            }
+            _ = try run(HostCommand(.clear, session: session, target: "tasks.draft"))
+        }
+        // Emptied again, in turn: each prompt back at its own side.
+        XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt, emptied")
+        XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
+    }
 }
