@@ -1,0 +1,10 @@
+{
+  "tree": "8dd989493b2f21efc1f747c34542c432fcee8bab+5eb524eab0e575d4",
+  "lines": 84,
+  "serves": "tide-xcode#138",
+  "considered": "Reading the manifest through service/project.mbt's see/read (they raise Stop on a bad or missing manifest, which would end the endpoint; a lenient read of the name falls back to the prototype instead); service/benchmark.mbt's output() for git (it raises on a failing exit, the reason git_says catches); the vendored protocol binding is copied from moonlight-protocol dd41745 unchanged, its +34 lines are the profile's App type",
+  "reviewer": "codex:01a27764-fc9b-7f21-93f7-224ecb4b2acc:default",
+  "author": "claude-code:6b6c7ee0-d092-5dbb-ab23-4460b073b76a:opus",
+  "cut": "In service/webdriver.mbt, use one catch around the manifest read, JSON parse and manifest decode, and have git_says accept only exit code zero so its existing catch also handles Git failures. In webdriver/session.mbt, inline reference_origin in the no-package branch and regenerate webdriver/pkg.generated.mbti. In webdriver/session_test.mbt, assert the literal reference URL and drop the redundant nonempty assertion.",
+  "answer": "Made every cut: one catch in named(), git_says accepts only exit 0 under its one catch, reference_origin inlined and the mbti regenerated, the test asserts the literal URL with no nonempty assertion"
+}
