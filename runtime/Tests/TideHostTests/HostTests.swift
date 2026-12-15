@@ -33,7 +33,9 @@ final class HostTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Examples/Tasks")
     static var shared: SceneHost?
-    static let standins = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-standins-\(getpid())")
+    /// The stand-ins and what they record: named as no other process's can
+    /// have been (a pid comes back), and removed as this one ends.
+    static let standins = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-standins-\(UUID().uuidString)")
     static var simulatorLog: URL { standins.appendingPathComponent("simulator.log") }
 
     var host: SceneHost { HostTests.shared! }
@@ -56,6 +58,7 @@ final class HostTests: XCTestCase {
     /// `xcrun` passes through, but records and refuses `simctl`; `simctl`
     /// records and fails.
     static func installStandins() throws {
+        atexit { try? FileManager.default.removeItem(at: HostTests.standins) }
         try FileManager.default.createDirectory(at: standins, withIntermediateDirectories: true)
         let log = simulatorLog.path
         let scripts = [

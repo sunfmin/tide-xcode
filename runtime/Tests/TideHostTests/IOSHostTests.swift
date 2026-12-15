@@ -222,7 +222,7 @@ final class IOSHostSetupTests: XCTestCase {
 final class IOSHostTests: XCTestCase {
     static var shared: IOSHost?
     static var tasks: URL?
-    static let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-host-tests-\(getpid())")
+    static let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-host-tests-\(UUID().uuidString)")
     var out: URL!
 
     var host: IOSHost { IOSHostTests.shared! }
