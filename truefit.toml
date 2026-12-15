@@ -838,7 +838,7 @@ says = "When `--package` is a project, its sessions list, open and select the va
 source = "docs/adr/0028-variants-a-session-lists.md:7"
 check = [
     "test webdriver shows a project in its own variants, each drawn as the captures manifest names it",
-    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+    "test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it",
 ]
 
 [[promise]]
@@ -851,17 +851,23 @@ check = [
 ]
 
 [[promise]]
-name = "project-variant-carries-its-id"
-says = "Each of a project's variants carries, in the list, a state, a capture or an event, an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`."
+name = "project-variant-says-its-text-size"
+says = "Each of a project's variants says its text size, in the list, a state, a capture or an event, in the profile's `textCategory`"
 source = "docs/adr/0028-variants-a-session-lists.md:9"
-check = ["test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it"]
+check = ["test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it"]
+
+[[promise]]
+name = "project-variant-carries-its-id"
+says = "Beside the profile's fields it carries an `id`: the one `inspect` and the captures manifest name it by, such as `iphone-6.3-light-es-accessibility3`"
+source = "docs/adr/0028-variants-a-session-lists.md:11"
+check = ["test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it"]
 
 [[promise]]
 name = "live-text-size-not-grown-is-said"
 says = "A session in a larger one there is listed and selected, and its observation's limitations say the text did not grow"
-source = "docs/adr/0028-variants-a-session-lists.md:15"
+source = "docs/adr/0028-variants-a-session-lists.md:19"
 check = [
-    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+    "test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it",
     "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",
 ]
 
