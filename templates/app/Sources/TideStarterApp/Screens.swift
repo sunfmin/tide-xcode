@@ -115,9 +115,9 @@ struct AppRoot: View {
 extension TideStarter {
     /// The menu bar: what the toolbar and the item offer, with their
     /// shortcuts, disabled where they do not apply rather than hidden; no
-    /// Save, as an edit applies as it is typed. Its
-    /// words are the package's catalog's, as the window's are: the app
-    /// target's bundle has none, so words written there stay English.
+    /// Save, as an edit applies as it is typed. Its words are the package's
+    /// catalog's, as the window's are: the app target's bundle has none, so
+    /// words written there stay English.
     @MainActor @CommandsBuilder
     public static func commands(_ state: AppState, send: @escaping (AppAction) -> Void) -> some Commands {
         let opened = state.path.last.map { route in
@@ -163,7 +163,17 @@ public struct ItemListScreen: View {
                     ToolbarItem(placement: .primaryAction) {
                         Button { send(.add) } label: {
                             Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+                                #if !os(macOS)
+                                // The bar gives a lone symbol 42 pt to tap:
+                                // framed here, the label is the target.
+                                .labelStyle(.iconOnly)
+                                .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
+                                .contentShape(Rectangle())
+                                #endif
                         }
+                        #if !os(macOS)
+                        .buttonStyle(.borderless)
+                        #endif
                         .help(Text("Add Item", bundle: .module))
                         .semantic(StarterID.add)
                     }
