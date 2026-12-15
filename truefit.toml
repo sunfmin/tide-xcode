@@ -732,6 +732,15 @@ source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
 check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
 
 [[promise]]
+name = "stopped-session-drawn-once-more"
+says = "A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew."
+source = "docs/adr/0028-mac-captures-in-their-own-process.md:9"
+check = [
+    "test CapturesTests/testASessionThatHangsOnceIsRetriedAndEveryCaptureWritten",
+    "test MacHostTests/testASessionThatNeverAnswersCostsItselfAndAnEndedProcessNothing",
+]
+
+[[promise]]
 name = "unanswered-session-costs-itself"
 says = "Failing again, the session costs itself alone, on either host: its scenario is `uncovered`, with the session's log line, and the scenario's other variants are drawn."
 source = "docs/adr/0028-mac-captures-in-their-own-process.md:9"
