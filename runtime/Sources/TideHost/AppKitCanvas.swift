@@ -127,9 +127,9 @@ final class Canvas {
     /// The points the bars take, which a `whole` window draws its view that
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
-    /// The variant drawn. Each sheet's hosting view is given its locale and
-    /// layout direction: the window SwiftUI makes for a sheet takes the
-    /// process's otherwise.
+    /// The variant drawn. The window's hosting view, and each sheet's, is
+    /// given its locale and layout direction: the window's title, and the
+    /// window SwiftUI makes for a sheet, take the process's otherwise.
     private var variant: Variant { didSet { window.direction = variant.layoutDirection } }
 
     init(_ variant: Variant, whole: Bool) {
@@ -150,15 +150,19 @@ final class Canvas {
     static func approximations(of variant: Variant) -> [String] {
         [
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
-            "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, symbols and selection through their vibrancy's color matrix over that background; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
-        ] + (SheetLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window"])
+        ] + (HostedLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window",
+                                                "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
     }
 
+    /// Turns to `variant`. One in another locale is drawn in a view of its
+    /// own, as a Mac's app takes a language only as it starts: SwiftUI reads
+    /// a window's title once, as the view joins it.
     func show(_ variant: Variant) {
+        if variant.locale != self.variant.locale { view = nil }
         self.variant = variant
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
@@ -196,6 +200,8 @@ final class Canvas {
     /// screen first is.
     func place(_ view: NSView) {
         self.view = view
+        // Before it joins the window, which then takes its title from it.
+        _ = HostedLocale.give(view, variant)
         window.contentView = view
         // A new view takes a second pass: the toolbar's inset reaches its
         // content only after its first layout.
@@ -218,7 +224,7 @@ final class Canvas {
         for sheet in sheets {
             sheet.appearance = window.appearance
             HostWindow.drawActive(sheet)
-            if let content = sheet.contentView, SheetLocale.give(content, variant) { relocalized = true }
+            if let content = sheet.contentView, HostedLocale.give(content, variant) { relocalized = true }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
         // A sheet given its locale is drawn in it at the next turn.
