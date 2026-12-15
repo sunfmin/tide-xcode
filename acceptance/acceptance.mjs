@@ -247,7 +247,7 @@ const cases = [
     try {
       const listed = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
       for (const s of listed) {
-        assert.deepEqual(s.variants, matrix.map((v) => ({ locale: v.locale, width: v.width, height: v.height, appearance: v.dark ? 'dark' : 'light', id: v.id })), s.id)
+        assert.deepEqual(s.variants, matrix.map((v) => ({ locale: v.locale, width: v.width, height: v.height, appearance: v.dark ? 'dark' : 'light', textCategory: v.textSize, id: v.id })), s.id)
       }
       const live = {}
       for (const v of listed.find((s) => s.id === scenario).variants) {
