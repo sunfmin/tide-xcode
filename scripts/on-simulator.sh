@@ -1,10 +1,10 @@
 #!/bin/sh
 # Runs a command that draws in the kept simulators (GLOSSARY.md): `tide-xcode
-# evidence` of an iPhone or iPad app, the runtime's IOSHostTests signed for
-# development, its SimulatorTests with TIDE_SIMULATOR_TESTS=1. The tool leaves
-# the simulators it boots booted (docs/adr/0025-simulator-captures.md); on a
-# host others share, this shuts down, as the command ends, green, red or by a
-# signal, each kept simulator that was not booted before it. It exits with the
+# evidence` of an iPhone or iPad app, the runtime's SimulatorTests with
+# TIDE_SIMULATOR_TESTS=1. The tool leaves the simulators it boots booted
+# (docs/adr/0025-simulator-captures.md); on a host others share, this shuts
+# down, as the command ends, green, red or by a signal, each kept simulator
+# that was not booted before it. It exits with the
 # command's exit code.
 #
 # On a factorium host, the run holds the host's one simulator slot too:

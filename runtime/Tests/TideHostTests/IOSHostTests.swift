@@ -657,13 +657,14 @@ final class IOSHostTests: XCTestCase {
         XCTAssertNil(elements("x", "list-sidebar", "iphone-light").first { $0.role == "sidebar" }, "collapsed on a compact iPhone")
     }
 
-    /// `tide-host captures --platform iOS` on the reference prototype, as
-    /// tide-xcode runs it, and the pid of the app it launched, once its
-    /// claim names it; nil when it ended first.
+    /// `tide-host captures --platform iOS` on the reference prototype, its
+    /// app on this Mac as `host`'s is, not in a simulator, where `captures`
+    /// runs it unasked; and the pid of the app it launched, once its claim
+    /// names it; nil when it ended first.
     func capturing() throws -> (Process, app: Int32?) {
         let process = Process()
         process.executableURL = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
-        process.arguments = ["captures", "--platform", "iOS", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes", "--out", out.path]
+        process.arguments = ["captures", "--platform", "iOS", "--runtime", "mac", "--package", IOSHostTests.tasks!.path, "--product", "TasksScenes", "--out", out.path]
         process.standardOutput = FileHandle.nullDevice
         try process.run()
         let deadline = Date().addingTimeInterval(600)
@@ -681,7 +682,8 @@ final class IOSHostTests: XCTestCase {
         let (process, app) = try capturing()
         let pid = try XCTUnwrap(app, "the run launched its app")
         // Mid-capture: after its first capture is written, before its manifest.
-        while process.isRunning, ((try? FileManager.default.contentsOfDirectory(atPath: out.path)) ?? []).filter({ $0.hasSuffix(".png") }).isEmpty {
+        // Each is `<scenario>/<variant>.png` (`Captures`).
+        while process.isRunning, !((try? FileManager.default.subpathsOfDirectory(atPath: out.path)) ?? []).contains(where: { $0.hasSuffix(".png") }) {
             usleep(20_000)
         }
         kill(process.processIdentifier, SIGTERM)
