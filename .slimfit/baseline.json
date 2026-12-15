@@ -287,6 +287,14 @@
       "end": 344,
       "hash": "23aeb1b42a64a3b9",
       "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 21,
+      "end": 229,
+      "hash": "77d58ae2ef38fd0a",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone', 'an unavailable reviewer is refused and the change stays blocked', 'stale evidence: evidence of another revision is refused'"
     }
   ],
   "kept_levels": [
