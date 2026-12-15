@@ -80,6 +80,10 @@ public final class Session {
     /// height) times `scale` and drawn in its appearance.
     func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
+        // Read before the frame is drawn: the first reading of a window's
+        // elements changes what it draws, a selected row's fill on iOS and
+        // a toolbar's symbol on the Mac, and a live session has read them.
+        let found = canvas.found()
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {
@@ -96,7 +100,7 @@ public final class Session {
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
+            elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size),
             approximations: Canvas.approximations(of: variant), runtime: .current,
             undrawn: undrawn.isEmpty ? nil : undrawn
         )

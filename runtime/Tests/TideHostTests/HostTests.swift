@@ -479,6 +479,19 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(shot, try Data(contentsOf: URL(fileURLWithPath: capture.path)))
     }
 
+    /// The frame `captures` takes, a session's first, is the one a live
+    /// session shows once its controls are read, a toolbar's symbols too.
+    func testASessionsFirstCaptureIsItsFrameOnceItsControlsAreRead() throws {
+        for scenario in ["list-sidebar", "list-loaded", "detail"] {
+            let first = try Captures.capture(host, scenario, variant: "mac-light", to: out.appendingPathComponent("first.png").path)
+            ok(HostCommand(.open, session: "read", scenario: scenario, finished: true, variant: "mac-light"))
+            defer { ok(HostCommand(.close, session: "read")) }
+            ok(HostCommand(.controls, session: "read"))
+            let shot = try XCTUnwrap(ok(HostCommand(.shot, session: "read")).png.flatMap { Data(base64Encoded: $0) })
+            XCTAssertEqual(shot, try Data(contentsOf: URL(fileURLWithPath: first.path)), scenario)
+        }
+    }
+
     /// A sheet's catalog strings are the variant's language's, and so are
     /// the window's under it: the host leaves the process's locale, by
     /// which the window's resolve, as it is: making it the variant's drew

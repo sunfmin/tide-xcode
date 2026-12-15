@@ -140,9 +140,6 @@ final class Canvas {
             window.layoutIfNeeded()
         }
         settle()
-        // UIKit gives a new view's selected cell its fill only once the
-        // view was drawn: drawn here, its first frame is as every later one.
-        if new { _ = try png(scale: 1) }
     }
 
     /// Turns the run loop while a view controller transition, such as a
