@@ -72,6 +72,24 @@ fn Subject::describe(self : Subject) -> String {
 }
 
 ///|
+/// Whether `self`, a verdict's subject as Moonlight names it, is `now`, one
+/// of the project's. Moonlight labels a variant with an id by its locale,
+/// appearance and size, then the id whole, `en light 393×852 · <id>` (its
+/// ADR 0012); a capture names it by the id alone.
+fn Subject::names(self : Subject, now : Subject) -> Bool {
+  match (self, now) {
+    (Visual(screen~, scenario~, variant~), Visual(variant=id, ..)) =>
+      Visual(
+        screen~,
+        scenario~,
+        variant=if variant.has_suffix(" · \{id}") { id } else { variant },
+      ) ==
+      now
+    _ => self == now
+  }
+}
+
+///|
 /// One verdict as Moonlight keeps it: the statement the owner signed, read
 /// here from its text alone, and the WebAuthn assertion over it.
 #derive(Debug)
@@ -497,12 +515,15 @@ priv enum Now {
 /// signature hold under the pinned key, approve it, and cover it as it is now.
 fn judge(facts : Facts, subject : Subject, now : Now) -> String {
   let what = subject.describe()
-  let rows = facts.verdicts.filter(v => {
-    v.project == facts.project && v.subject == Some(subject)
+  let mine = facts.verdicts.filter(v => {
+    v.project == facts.project && v.subject is Some(s) && s.names(subject)
   })
-  guard rows.last() is Some(latest) else {
+  guard mine.last() is Some(latest) else {
     return "\{what}: the owner has given no verdict on it"
   }
+  // Moonlight chains each subject it names by itself: one variant's id at
+  // two sizes is two.
+  let rows = mine.filter(v => v.subject == latest.subject)
   let previous = if rows.length() > 1 {
     text_sha256(rows[rows.length() - 2].statement)
   } else {
