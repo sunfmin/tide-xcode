@@ -1,0 +1,9 @@
+{
+  "tree": "ec2063b73d13dd5ff48d349d5d4696868706c2b3+d1fba762150c532c",
+  "lines": 52,
+  "serves": "tide-xcode#192",
+  "considered": "The existing Truncated rule and Element.truncated field, reused rather than a second rule; labelWeights and textWeights in UIKitCanvas.swift, which read weights and not the widths needed here.",
+  "reviewer": "agy:9fc081d0-cdad-40a6-b22e-faa9d2037356:gemini-4-neon-high",
+  "author": "claude-code:3eddc0e4-6cbb-5e28-b166-04dbfc8c1b8c:opus",
+  "as_is": "Reuses the existing review Element.truncated field and Truncated rule, adds only minimal single-field wire and evidence plumbing, and implements iOS picker truncation (cut) and SwiftUI text word-break detection (drawn, font, breaksAWord) directly via UIKit and CoreText with no duplicate or removable logic."
+}
