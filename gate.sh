@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 25, bf22b837aaa22c58: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 26, 709e34ed8910347f: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The definition of "may land": the same wherever it runs
 # (`tide-cli help gate`).
 set -eu
@@ -19,8 +19,14 @@ moon check --deny-warn --target native
 moon prove
 # Every scratch directory a test makes is gone after: one the tests leave
 # (its maker ended) fails here, named (scripts/scratch-left.sh).
+# Those an earlier run left, ended by a signal (its limit) before its tests'
+# defers ran, are removed first, and this run's as it ends, however it ends.
+scripts/scratch-left.sh sweep
 scratch_before=$(mktemp)
-trap 'rm -f "$scratch_before"' EXIT
+trap 'rm -f "$scratch_before"; scripts/scratch-left.sh sweep' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 scripts/scratch-left.sh list >"$scratch_before"
 # The tests, the real binary's among them, run by slimfit in place of
 # `moon test`: it holds the change to its baseline (`slimfit help

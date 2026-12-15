@@ -4,11 +4,7 @@
 # from one gate to the next so a landing fetches it only when the lock moves.
 cache = ["acceptance/node_modules"]
 [gate]
-# As it ends, green, red or at its limit, the scratch directories whose maker
-# has ended are removed: a test that is killed (a limit, a mutant's run) runs
-# no defer, and a red `slimfit check` ends gate.sh before its own check of
-# them. [idle] tasks does the same: its sampled mutants kill tests.
-fast = "trap 'scripts/scratch-left.sh sweep' EXIT; ./gate.sh"
+fast = "./gate.sh"
 # Set as `tide-cli help gate` says: about twice what `./gate.sh` takes cold,
 # timed at the load this host's gates run at, and never under the floor it
 # gives. Write the load and the times measured here.
@@ -30,7 +26,9 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # What finds debt and regressions: each fit, and tide-cli for the tool's
 # drift from its rules, files its tasks as issues here. The daemon's PATH has
 # no moon: slimfit's moonbit suite builds and tests with the one
-# scripts/moon-path names. The step measures the benchmark's apps with the
+# scripts/moon-path names. As the tasks line ends, red or by its limit too, it
+# removes the scratch directories in /tmp its killed tests left (slimfit's
+# mutants are such runs), naming them on stderr alone. The step measures the benchmark's apps with the
 # tip's release build, once a version (bench/README.md); its `next` files
 # that version's regressions against the one before. Timed 2026-12-14 from
 # a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
@@ -47,7 +45,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # cut's did not; it answers no task.
 [idle]
 steps = [". scripts/moon-path && moon build --target native --release && scripts/on-simulator.sh moon run --target native --release cmd/benchmark -- run"]
-tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
+tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
 every = 14400
 limit = 1800
 
