@@ -14,6 +14,11 @@ On iOS and iPadOS a `picker` in a list row is measured by the row, its height as
 
 A Mac's `LabeledContent` value is one text named by itself, not by the label beside it.
 
+On iOS and iPadOS an element whose words do not fit its width is `truncated`: a menu `Picker` whose value's label needs more width than it has ("Ev…hs"), and a text broken inside a word ("La/st/do/ne"), two lines or more with a piece no line may break inside wider than its frame. One mark and one rule serve both, as both are corrected by width. (Amended 2026-12-16, Claude for Felix.)
+
 ## Limits
+
+Fonts are read from the accessibility label's own names; a text whose font is unnamed is not judged, nor is any other cut (a `lineLimit`, a bar's title, a button's label), nor macOS.
+
 
 Measured on macOS 27.2 and iOS 27.2. The focus ring's view is private to SwiftUI: where it is gone, a section is read without rows, and its gaps are judged again. A leading edge is compared within a Mac row, no longer between rows.

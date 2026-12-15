@@ -379,7 +379,9 @@ final class Canvas {
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
-                        part: stepper, hit: bar ? touched(element, drawn: frame) : nil,
+                        part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
+                            : role == "text" && Canvas.drawn(element).map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
+                        hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
@@ -401,6 +403,43 @@ final class Canvas {
     /// an app linked with the iOS 27 SDK.
     private static func isLargeTitle(_ element: NSObject) -> Bool {
         (element as? UIView)?.superview.map { String(describing: type(of: $0)).contains("NavigationBarLargeTitleView") } == true
+    }
+
+    /// Whether a one-line label drawn in `view`, a menu `Picker`'s value,
+    /// needs more width than it has: UIKit cuts it in its middle.
+    private static func cut(_ view: UIView) -> Bool {
+        if let label = view as? UILabel, label.numberOfLines == 1, label.intrinsicContentSize.width > label.bounds.width + 0.5 { return true }
+        return view.subviews.contains(where: cut)
+    }
+
+    /// The text SwiftUI draws for `element` in the fonts it is drawn in, as
+    /// its attributed label names them (iOS 27.2); nil where a font is not
+    /// named, or is none this process can make.
+    private static func drawn(_ element: NSObject) -> NSAttributedString? {
+        guard let label = element.accessibilityAttributedLabel, label.length > 0 else { return nil }
+        let text = NSMutableAttributedString(string: label.string)
+        var known = true
+        label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { tokens, range, _ in
+            guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
+                  let size = tokens[NSAttributedString.Key("UIAccessibilityTokenFontSize")] as? Double,
+                  let font = font(named: name, size: size) else { known = false; return }
+            text.addAttribute(.font, value: font, range: range)
+        }
+        return known ? text : nil
+    }
+
+    /// The font `name` names: the system's (`.SFUI-Semibold`) by its weight
+    /// and design, as UIKit makes none by such a name.
+    private static func font(named name: String, size: CGFloat) -> UIFont? {
+        guard name.hasPrefix(".") else { return UIFont(name: name, size: size) }
+        let weights: [(String, UIFont.Weight)] = [
+            ("Ultralight", .ultraLight), ("Thin", .thin), ("Light", .light), ("Medium", .medium),
+            ("Semibold", .semibold), ("Bold", .bold), ("Heavy", .heavy), ("Black", .black),
+        ]
+        let designs: [(String, UIFontDescriptor.SystemDesign)] = [("Rounded", .rounded), ("Mono", .monospaced), ("NewYork", .serif), ("Serif", .serif)]
+        let font = UIFont.systemFont(ofSize: size, weight: weights.first { name.contains($0.0) }?.1 ?? .regular)
+        let design = designs.first { name.contains($0.0) }?.1
+        return design.flatMap(font.fontDescriptor.withDesign).map { UIFont(descriptor: $0, size: size) } ?? font
     }
 
     /// The weight (`UIFont.Weight`) of each label drawn in `view`.
