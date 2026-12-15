@@ -20,8 +20,9 @@ public enum Captures {
         public var uncovered: [Uncovered]
         /// Scenarios whose expectations did not hold, with what was found.
         public var failing: [String: [String]]
-        /// Scenarios whose drawing ended the host's app, each with the
-        /// error naming the crash: none of their variants drawn from it on.
+        /// Scenarios not drawn whole, each with why: its drawing ended the
+        /// host, none of its variants drawn from it on; a session of it the
+        /// host did not answer, tried twice; or the host did not launch again.
         public var crashed: [String: String]
     }
 
@@ -32,9 +33,10 @@ public enum Captures {
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
     /// capture. A scenario whose drawing ends the host's app costs only
     /// itself: it is named in `crashed`, the app launched again, and the
-    /// rest drawn. A session the app does not answer is drawn once more in
-    /// the app launched anew; when it goes unanswered again, the error names
-    /// the captures that finished before it. `log` is told each session's
+    /// rest drawn. A session the host does not answer, or that another
+    /// process ended, is drawn once more in the host launched anew; failing
+    /// again, it costs itself alone, its scenario named in `crashed`. A host
+    /// that does not launch again keeps what it drew. `log` is told each session's
     /// start and end, and each retry: tide-xcode keeps it in the run's log.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
@@ -64,7 +66,8 @@ public enum Captures {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
                 let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
                 let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
-                var retried = false
+                // A scenario already named is owed whatever comes of it.
+                var retried = crashed[scenario.id] != nil
                 while true {
                     log("\(said): opening")
                     let start = Monotonic.now()
@@ -75,16 +78,29 @@ public enum Captures {
                         break
                     } catch {
                         log("\(said): failed after \(seconds(since: start)) s: \(error)")
-                        switch try host.relaunched() {
-                        case .hung? where !retried:
-                            retried = true
-                            log("\(said): the app did not answer; launched it again, retrying it once")
+                        let why: Relaunch?
+                        do { why = try host.relaunched() } catch let launch {
+                            guard !captures.isEmpty else { throw launch }
+                            for left in catalog.scenarios.drop(while: { $0.id != scenario.id }) where crashed[left.id] == nil {
+                                crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(error); " : "")not drawn: \(launch)"
+                            }
+                            break scenarios
+                        }
+                        switch why {
+                        case .hung?, .killed?:
+                            if !retried {
+                                retried = true
+                                log("\(said): launched the host again, retrying it once")
+                                continue
+                            }
+                            if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
                         case .ended?:
                             crashed[scenario.id] = "\(error)"
                             continue scenarios
-                        default:
-                            throw HostError.refused("\(error)\(retried ? ", after retrying it once" : ""). \(finished(captures))")
+                        case nil:
+                            throw HostError.refused("\(error). \(finished(captures))")
                         }
+                        break
                     }
                 }
             }

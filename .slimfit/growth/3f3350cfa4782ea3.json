@@ -1,0 +1,10 @@
+{
+  "tree": "4abc09509bd81259edab0d721e412a4aa7e8653d+d1fba762150c532c",
+  "lines": 146,
+  "serves": "tide-xcode#141",
+  "considered": "IOSHost's Launched, bound to signing, bundle identifiers, claims, simctl and devicectl: its patience, CrashReport, Lines and the relaunch contract of Hosting are reused, its launch is not; SceneHost and serve are reused to draw",
+  "reviewer": "codex:01a27842-1dd3-7d71-90c4-d02ca3c41d30:default",
+  "author": "claude-code:52e3b6df-6a16-5508-a046-3dc32bfc40d2:opus",
+  "cut": "In runtime/Sources/tide-host/main.swift, reuse one catalog emission and CommandLoop startup for serve and draw, keeping serve’s reload handling and draw’s load-error replies. In runtime/Sources/TideHost/Captures.swift, handle .hung and .killed in one branch and use the existing retried flag to choose between retrying and recording the failed session.",
+  "answer": "Both cuts made: serve and draw share one startup function, and hung and killed share one branch on the retried flag"
+}

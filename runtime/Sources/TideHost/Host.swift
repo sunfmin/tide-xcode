@@ -25,17 +25,17 @@ public final class SceneHost {
     private var loads = 0
     private var watcher: SourceWatcher?
 
-    /// Builds the prototype and loads it; `scratch` holds the library's
-    /// copies.
-    public init(_ builder: Builder, scratch: URL) throws {
+    /// Builds the prototype and loads it, or loads `built`, the library and
+    /// its sources' digest; `scratch` holds the library's copies.
+    public init(_ builder: Builder, scratch: URL, built: (library: URL, revision: String)? = nil) throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         Accessibility.enable()
         self.builder = builder
         self.scratch = scratch
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let revision = try SceneHost.digest(builder.package)
-        let (library, _) = try builder.build()
+        let revision = try built?.revision ?? SceneHost.digest(builder.package)
+        let library = try built?.library ?? builder.build().library
         module = try LoadedModule(library, copy: scratch.appendingPathComponent("load-0.dylib"))
         linked = [try SceneHost.conformance()]
         self.revision = revision
