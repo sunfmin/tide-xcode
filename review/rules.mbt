@@ -171,7 +171,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label a point further in than a text). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, its header or its footer (a row of text or controls \{form_inset} pt in from the section's edge, measured as one), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` holding a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -271,13 +271,26 @@ let form_field_height : Double = 16.0
 
 ///|
 /// The gap macOS draws between a grouped Form's section and the one before it,
-/// its header's row or its footer's, in points.
+/// in points, and about which it draws its header's row and its footer's.
 let form_gap : Double = 10.0
 
 ///|
-/// How far in from its section's edges macOS lays a grouped Form's header and
-/// footer, in points.
+/// The least and the most macOS draws between a grouped Form's section and
+/// its header's row or its footer's, in points: a Label's tall symbol moves
+/// it (1073 of SF Symbols' 9649, every ninth, measured on macOS 27.2).
+let form_row_gaps : (Double, Double) = (9.5, 11.0)
+
+///|
+/// How far in from its section's edges macOS lays the text of a grouped
+/// Form's header and footer, in points.
 let form_inset : Double = 10.0
+
+///|
+/// The least and the most in from its section's edge that a Label heading or
+/// footing it starts, in points: macOS centres the symbols in one column, so
+/// a wide one hangs out of it and a narrow one starts inside it (measured as
+/// `form_row_gaps`).
+let label_insets : (Double, Double) = (5.0, 14.0)
 
 ///|
 /// The gap iOS draws between a grouped List's or Form's section and the next
@@ -299,11 +312,12 @@ fn Capture::form_section(self : Capture, e : Element) -> Bool {
 
 ///|
 /// Whether `e` is in the row macOS draws as the header or the footer of
-/// `section`, a grouped Form's: `form_gap` over or under it, from one of its
+/// `section`, a grouped Form's: within `form_row_gaps` of it, from one of its
 /// inset edges. The row is `e` and those `among` its capture beside it, as a
 /// text centred on a taller button stands further from the section than the
-/// row does. A header's second line and its Label are read as no heading, so
-/// the place tells the row; a Label's icon starts a point in.
+/// row does. A text header is read as a heading and starts at `form_inset`;
+/// the host tells a Label from no other text, so what is no heading may
+/// start where a Label does.
 fn Capture::form_row(
   self : Capture,
   e : Element,
@@ -316,7 +330,18 @@ fn Capture::form_row(
     section.box() is Some(s) else {
     return false
   }
+  let starts = (t : Element, o : Box) => {
+    let (least, most) = if t.heading {
+      (form_inset - 1.0, form_inset + 1.0)
+    } else {
+      label_insets
+    }
+    [o.x - s.x, s.x + s.w - (o.x + o.w)]
+    .iter()
+    .any(inset => inset >= least && inset <= most)
+  }
   let mut row = b
+  let mut inset = starts(e, b)
   for t in among {
     guard !grouping(t.role) && t.box() is Some(o) else { continue }
     if o.x >= s.x &&
@@ -324,20 +349,18 @@ fn Capture::form_row(
       o.y < b.y + b.h &&
       b.y < o.y + o.h {
       row = row.union(o)
+      inset = inset || starts(t, o)
     }
   }
   let gap = @cmp.maximum(s.y - (row.y + row.h), row.y - (s.y + s.h))
-  let inset = @cmp.minimum(
-    (row.x - s.x - form_inset).abs(),
-    (s.x + s.w - (row.x + row.w) - form_inset).abs(),
-  )
-  (gap - form_gap).abs() <= 0.5 && inset <= 1.0
+  let (nearest, furthest) = form_row_gaps
+  inset && gap >= nearest && gap <= furthest
 }
 
 ///|
 /// Whether `header` is the header of a grouped List's or Form's section on
 /// iOS or iPadOS, under `above`, the last row of the section before or what
-/// fills it: a cell as wide as the row, holding a heading, without the
+/// fills it: a cell read as a heading, as wide as the row and without the
 /// row's fill.
 fn Capture::section_header(
   self : Capture,
@@ -346,6 +369,7 @@ fn Capture::section_header(
 ) -> Bool {
   guard !(self.variant.platform is MacOS) &&
     header.role == "container" &&
+    header.heading &&
     above.box() is Some(a) &&
     header.box() is Some(h) else {
     return false
@@ -359,8 +383,7 @@ fn Capture::section_header(
     row.background != header.background &&
     row.box() is Some(r) &&
     r.same(a)
-  }) &&
-  self.elements.iter().any(e => e.heading && held(e, [header]))
+  })
 }
 
 ///|

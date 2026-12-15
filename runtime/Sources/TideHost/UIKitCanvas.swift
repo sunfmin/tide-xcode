@@ -346,7 +346,10 @@ final class Canvas {
                     controllersView: view === controller?.view, scrollView: view is UIScrollView,
                     textView: view is UITextView, cell: view is UICollectionViewCell || view is UITableViewCell
                 ) {
-                    found.append(Found(id: id, role: "container", frame: box(view)))
+                    // UIKit gives a List's or Form's section header the
+                    // trait on its cell whatever it holds; SwiftUI gives it
+                    // to a `Text` in it and not to a `Label` (iOS 27.2).
+                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header)))
                 }
                 // One control: its days and its wheels are the system's.
                 if let picker = view as? UIDatePicker {

@@ -501,6 +501,36 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// A Form section's header is a `container` read as a heading, whatever
+    /// it holds, a `Label` or a text, on iPhone and iPad; its footer and its
+    /// rows are none. Opt in as the tests above.
+    func testAFormSectionsHeaderIsAHeadingWhateverItHolds() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Section { Text("Row") } header: { Text("Plan") } footer: { Label("Foot", systemImage: "gift") }
+                    Section { Text("Row") } header: { Label("Gift", systemImage: "gift") }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let headers = elements.filter { $0.role == "container" && $0.heading }.map(\.frame)
+            let held = ["Plan", "Gift"].map { said in elements.first { $0.text == said }?.frame }
+            XCTAssertEqual(headers, held, "\(variant): \(elements)")
+        }
+    }
+
     /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
     /// cut in its middle says so, and so does a name broken inside its
     /// words, each squeezed in a row the app sets side by side (a Form's own
