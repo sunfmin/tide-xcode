@@ -408,6 +408,10 @@ final class Canvas {
     /// attached: an alert is attached as AppKit's sheet.
     private static func isSheet(_ presented: NSWindow) -> Bool { presented.sheetParent == nil && presented.parent == nil }
 
+    /// None here: a capture draws the Mac's sidebar glass as the window's
+    /// background, a color a token can name.
+    var sidebar: Data? { nil }
+
     /// What is presented over the window that `png` does not draw, each
     /// named (`an alert`): its capture shows the window without it.
     var undrawn: [String] {

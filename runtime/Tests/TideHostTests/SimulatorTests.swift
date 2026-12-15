@@ -601,9 +601,15 @@ final class SimulatorTests: XCTestCase {
             }
         }
         for dark in [false, true] {
+            // The glass at the column's foot, under any row: no element's
+            // `background` (see the next test).
+            func glass(_ scenario: String) throws -> String? {
+                let png = try Data(contentsOf: scratch.appendingPathComponent("\(scenario).png"))
+                return try XCTUnwrap(TideHost.Pixels(png, scale: 2)).dominant(in: CGRect(x: 0, y: 1100, width: 280, height: 200), excluding: [])
+            }
             let loaded = try sidebar(elements("list-loaded", dark: dark)), empty = try sidebar(elements("list-empty", dark: dark))
-            XCTAssertNotNil(loaded.background)
-            XCTAssertEqual(empty.background, loaded.background, dark ? "dark" : "light")
+            XCTAssertNotNil(try glass("list-loaded"))
+            XCTAssertEqual(try glass("list-empty"), try glass("list-loaded"), dark ? "dark" : "light")
             XCTAssertEqual([loaded.frame[2], empty.frame[2]], [280, 280])
         }
         // The title of an item just added takes focus as its view appears:
@@ -619,6 +625,62 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try sidebar(large).frame[2], 420)
         let long = try XCTUnwrap(large.first { $0.id == "item-second" }), short = try XCTUnwrap(large.first { $0.id == "item-third" })
         XCTAssertEqual(long.frame[3], short.frame[3], "Huehuetenango on one line: \(long) against \(short)")
+    }
+
+    /// An iPad sidebar's glass is the system's color, so what only shows it
+    /// (the column, its list, a stock row) has no `background`; what the
+    /// app fills, a row or the whole column, has the color it fills it
+    /// with. Opt in as the tests above.
+    func testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        // One row filled, one filled translucent, and the column itself once
+        // no item is in it.
+        let filled = "Color(red: 0.8, green: 0.2, blue: 0.4)"
+        for (old, new) in [
+            (".tag(item.id)", ".tag(item.id).listRowBackground([\"item-second\": \(filled), \"item-third\": \(filled).opacity(0.2)][item.id])"),
+            ("under its white text.\n        .tint(DesignTokens.Colors.accentFill)", "\n        .tint(DesignTokens.Colors.accentFill).scrollContentBackground(.hidden).background(items.isEmpty ? \(filled) : .clear)"),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for dark in [false, true] {
+            func elements(_ scenario: String) throws -> [Element] {
+                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark)
+                return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+            }
+            let loaded = try elements("list-loaded")
+            func row(_ id: String) throws -> String? {
+                let button = try XCTUnwrap(loaded.first { $0.id == id }, "\(loaded)")
+                return try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame == button.frame }, "\(loaded)").background
+            }
+            let column = try XCTUnwrap(loaded.first { $0.role == "sidebar" })
+            let list = try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame[2] == column.frame[2] })
+            let said = dark ? "dark" : "light"
+            XCTAssertNil(column.background, said)
+            XCTAssertNil(list.background, said)
+            XCTAssertNil(try row("item-first"), "a stock row, \(said)")
+            XCTAssertEqual(try row("item-second"), "#CC3366", said)
+            XCTAssertNotNil(try row("item-third"), "translucent, \(said)")
+            let empty = try XCTUnwrap(elements("list-empty").first { $0.role == "sidebar" })
+            XCTAssertEqual(empty.background, "#CC3366", "the column, \(said)")
+        }
     }
 
     /// The starter's opened iPad row keeps the accent of a list with focus
