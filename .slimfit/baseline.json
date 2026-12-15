@@ -348,6 +348,15 @@
       "function": "$s8TasksApp0A4RootV4bodyQrvg",
       "hash": "bad431372a8bd511",
       "reason": "the prototype's SwiftUI bodies, drawn by the real hosts, which load it as a library apart from this suite: runtime's HostTests assert what they draw (testAnArabicMacWindowItsToolbarAndItsSheetAreTheEnglishOnesMirrored, testAMacSheetIsDrawnInTheVariantsLocale)"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
+      "start": 105,
+      "end": 108,
+      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
+      "hash": "7e0eeb4443c02d13",
+      "reason": "what Xcode's #Preview draws, called by nothing else: a fast test could only run it, the scenario's state it shows being asserted by TasksTests"
     }
   ],
   "kept_levels": [
