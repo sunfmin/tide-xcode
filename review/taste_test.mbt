@@ -850,6 +850,73 @@ test "spacing: the gaps macOS draws over a grouped Form's section from a header'
 }
 
 ///|
+test "spacing: the point macOS starts a Label further in than a text, in a grouped Form's headers and footers, is the system's; the app's own texts a point apart are judged" {
+  // A Label header over its section, then a text: the section's footer, or
+  // the next section's header, as the Mac host reads them.
+  let finds_of = (
+    second : String,
+    inset : Double,
+    fill : String,
+    right_to_left : Bool,
+  ) => {
+    let at = (x : Double, w : Double) => {
+      if right_to_left {
+        700.0 - x - w
+      } else {
+        x
+      }
+    }
+    let box = (id, y) => section(id, [20, y, 660, 36], background=fill)
+    let label = line("label", "Lab", [at(31, 47), 186, 47, 16], points=13)
+    let after = if second == "footer" {
+      [line("footer", "Last", [at(20.0 + inset, 23), 258, 23, 14], points=11)]
+    } else {
+      [
+        line("next", "Next", [at(20.0 + inset, 24), 302, 24, 16], points=13),
+        box("box2", 328),
+      ]
+    }
+    finds(
+      "spacing",
+      [label, box("box", 212), ..after],
+      platform="macOS",
+      size="700x900",
+      right_to_left~,
+    )
+  }
+  for right_to_left in [false, true] {
+    for second in ["footer", "next"] {
+      assert_eq(finds_of(second, 10, "#F7F7F7", right_to_left), [])
+      // A text the app sets further off than the Form's rows start.
+      assert_eq(
+        finds_of(second, 13, "#F7F7F7", right_to_left).is_empty(),
+        false,
+      )
+      // By the app's own boxes, outside a Form.
+      assert_eq(
+        finds_of(second, 10, "#FFF4E0", right_to_left).contains(
+          "spacing:S/s#\{second}",
+        ),
+        true,
+      )
+    }
+  }
+  // Two texts in no Form.
+  assert_eq(
+    finds(
+      "spacing",
+      [
+        line("one", "One", [31, 186, 47, 16], points=13),
+        line("two", "Two", [30, 302, 24, 16], points=13),
+      ],
+      platform="macOS",
+      size="700x900",
+    ),
+    ["spacing:S/s#two"],
+  )
+}
+
+///|
 /// What `spacing` finds in a grouped iPhone List as the iOS host reads it: a
 /// section's last row, a button filling it, the next one's header `gap` below it, its `title` a
 /// heading when `heading`, and that section's row under it.

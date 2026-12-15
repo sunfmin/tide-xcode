@@ -550,6 +550,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
     false
   })
+  // Whether macOS places `e`, the header or the footer of a Form's section.
+  let framing = (e : Element) => {
+    placed.iter().any(s => c.form_row(e, s, placed))
+  }
   for i, a in placed {
     guard led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
@@ -577,7 +581,8 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         !follows[i] &&
         !follows[j] &&
         edge >= edge_least &&
-        edge <= edge_most {
+        edge <= edge_most &&
+        !(framing(a) && framing(b)) {
         add(
           Spacing,
           c.at(b.id),
