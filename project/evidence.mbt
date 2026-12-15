@@ -49,7 +49,7 @@ pub fn evidence_variants(
 /// its variant's platform, size, appearance, locale and text size, whether
 /// the host laid it out right to left, the host that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
-/// lacks it; and each scenario a host's drawing crashed in, uncovered with
+/// lacks it, or, the window's or bar's title, has it in other words; and each scenario a host's drawing crashed in, uncovered with
 /// the crash; and each platform whose host `failed`, drawing none of it.
 /// An image under `under`, the directory the evidence is written into, is
 /// named relative to it, so a copy of that directory names its own images.
@@ -109,7 +109,13 @@ pub fn evidence(
           label: e.label,
           text: e.text,
           value: e.value,
-          localized: !(e.text is Some(t) && strings.lacks(v.locale, t)),
+          localized: !(e.text is Some(t) &&
+          (
+            strings.lacks(v.locale, t) ||
+            // A title alone: in the content the same words may be the
+            // user's, and no explanation clears an Error.
+            (e.id == "navigation-title" && strings.passes_over(v.locale, t))
+          )),
           frame: e.frame,
           enabled: e.enabled,
           prominent: e.prominent,
