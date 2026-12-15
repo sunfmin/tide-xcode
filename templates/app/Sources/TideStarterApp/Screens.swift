@@ -376,6 +376,8 @@ struct ListStatus: View {
 /// One item as a row: its check, then its title, wrapped.
 struct ItemRow: View {
     let item: Item
+    /// Increased on a selected row filled with the accent.
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         Label {
@@ -383,15 +385,22 @@ struct ItemRow: View {
             Text(verbatim: item.title)
                 .fixedSize(horizontal: false, vertical: true)
                 .strikethrough(item.done)
-                .foregroundStyle(item.done ? Color.secondary : Color.primary)
+                .foregroundStyle(style(item.done ? Color.secondary : Color.primary))
         } icon: {
             // The one bold mark: a done item's check, in the accent.
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(item.done ? DesignTokens.Colors.accent : Color.secondary)
+                .foregroundStyle(style(item.done ? DesignTokens.Colors.accent : Color.secondary))
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(doneness(item))
         .semantic(item.id)
+    }
+
+    /// `color`, but the selection's own foreground on the accent, where no
+    /// other color reads: the accent's check would vanish. Not `.secondary`,
+    /// which a link's icon draws in the tint.
+    private func style(_ color: Color) -> AnyShapeStyle {
+        prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
     }
 }
 
