@@ -80,10 +80,9 @@ public final class Session {
     /// height) times `scale` and drawn in its appearance.
     func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
-        let opaque = whole
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
-        guard width == wide, opaque ? height == high : height >= high else {
+        guard width == wide, whole ? height == high : height >= high else {
             throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")
         }
         guard canvas.dark == variant.dark else {

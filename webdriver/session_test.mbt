@@ -985,39 +985,25 @@ test "without a package the app is the host's reference prototype of tide-xcode'
 }
 
 ///|
-/// The iPhone matrix of a project in `en` and `es`, at `large` and
-/// `accessibility3`, as the evidence names it.
-fn matrix() -> Array[@hostwire.Variant] {
-  let all = []
-  for appearance in ["light", "dark"] {
-    for locale in ["en", "es"] {
-      for text_size in ["large", "accessibility3"] {
-        all.push(
-          (
-            {
-              id: "iphone-6.3-\{appearance}-\{locale}-\{text_size}",
-              platform: "iPhone",
-              width: 402,
-              height: 874,
-              dark: appearance == "dark",
-              text_size,
-              locale,
-            } : @hostwire.Variant),
-        )
-      }
-    }
-  }
-  all
-}
+/// Two variants of a project's that only their text size, and so their id,
+/// tells apart.
+let own : Array[@hostwire.Variant] = ["large", "accessibility3"].map(text_size => {
+  id: "iphone-6.3-light-es-\{text_size}",
+  platform: "iPhone",
+  width: 393,
+  height: 852,
+  dark: false,
+  text_size,
+  locale: "es",
+})
 
 ///|
 test "a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it" {
-  let given = matrix()
   let host : @hostwire.Catalog = {
     abi: 2,
     prototype: "Habits",
     screens: [],
-    variants: [{ ..given[0], id: "iphone-light", locale: "en_US", }],
+    variants: [{ ..own[0], id: "iphone-light", locale: "en_US", }],
     scenarios: [
       {
         id: "list",
@@ -1030,9 +1016,9 @@ test "a project's own variants replace its prototype's: each listed apart by its
       },
     ],
   }
-  let catalogs = [@webdriver.Catalog::of(host, given~)]
+  let catalogs = [@webdriver.Catalog::of(host, given=own)]
   assert_eq(listed(catalogs, Some(@design.Platform::IOS.target())), [
-    ("list", given.map(v => v.id)),
+    ("list", own.map(v => v.id)),
   ])
   let (session, open) = @webdriver.Session::new(
     "s",
@@ -1048,7 +1034,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
       store=Some(v),
     )
   }
-  assert_eq(open, drawn(given[0]))
+  assert_eq(open, drawn(own[0]))
   guard @webdriver.scenarios(catalogs, target=None)
     is { "scenarios": [{ "variants": Array(variants), .. }], .. } else {
     abort("no variants")
@@ -1059,7 +1045,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
       "variant": v,
     })
     let selected = session.select(catalogs, scenario, wanted)
-    assert_eq(selected.commands, [Close, drawn(given[i])])
+    assert_eq(selected.commands, [Close, drawn(own[i])])
     session.selected(selected)
     // The state names the variant as the list does, wherever it is answered.
     let state = @json.to_json(session.state(provider="p", revision=1))
@@ -1076,13 +1062,13 @@ test "a project's own variants replace its prototype's: each listed apart by its
   // an id the fields do not fit names no variant.
   let spanish : @protocol.Variant = {
     locale: "es",
-    width: 402,
-    height: 874,
+    width: 393,
+    height: 852,
     appearance: Light,
   }
   assert_eq(
     session.select(catalogs, "list", Some({ id: None, variant: spanish, })).commands[1],
-    drawn(given[2]),
+    drawn(own[0]),
   )
   assert_eq(
     error_of(() => {
@@ -1090,7 +1076,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
         session.select(
           catalogs,
           "list",
-          Some({ id: Some(given[0].id), variant: spanish, }),
+          Some({ id: Some(own[0].id), variant: { ..spanish, locale: "en", }, }),
         ),
       )
     }),

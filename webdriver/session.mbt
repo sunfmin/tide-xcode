@@ -63,11 +63,11 @@ pub fn Catalog::of(
   {
     prototype: catalog.prototype,
     scenarios: catalog.scenarios.map(s => (s.id, s.title)),
-    variants: match given {
-      Some(own) =>
-        own.filter_map(v => wire_variant(v).map(o => { ..o, store: Some(v), }))
-      None => catalog.variants.filter_map(wire_variant)
-    },
+    variants: given
+    .unwrap_or(catalog.variants)
+    .filter_map(v => {
+      wire_variant(v).map(o => { ..o, store: given.map(_ => v), })
+    }),
   }
 }
 
@@ -93,20 +93,21 @@ pub fn scenarios(
   catalogs : Array[Catalog],
   target~ : @protocol.Target?,
 ) -> Json {
-  let scenarios = []
-  for catalog in catalogs {
-    let variants = Json::array(catalog.offered(target).map(Offered::wire))
-    for scenario in catalog.scenarios {
-      scenarios.push(
-        (
-          {
-            "id": Json::string(scenario.0),
-            "title": Json::string(scenario.1),
-            "variants": variants,
-          } : Json),
-      )
-    }
-  }
+  let scenarios = catalogs
+    .iter()
+    .flat_map(catalog => {
+      let variants = Json::array(catalog.offered(target).map(Offered::wire))
+      catalog.scenarios
+      .iter()
+      .map(s => {
+        Json::object({
+          "id": Json::string(s.0),
+          "title": Json::string(s.1),
+          "variants": variants,
+        })
+      })
+    })
+    .collect()
   { "scenarios": Json::array(scenarios) }
 }
 
