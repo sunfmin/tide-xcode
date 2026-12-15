@@ -619,10 +619,11 @@ async test "taste: TodoTide's captures at 83b3ed7 name each defect its catalog i
     defect in [
       // "Plan the first screen" three times: navigation title, heading, field.
       "repeated_text:list/detail#detail.navigation-title",
-      // `Save` grey at rest; `Add` grey at rest; neither screen has a
-      // prominent action.
+      // `Save` grey at rest; `Add` grey at rest; the list's form has no
+      // prominent action. The detail, pushed under Back, is no modal and
+      // asks for none (ADR 0027).
        "primary_action:list/detail#detail.rename", "primary_action:list/list-loaded#items.add",
-      "primary_action:list/detail", "primary_action:list/list-loaded",
+      "primary_action:list/list-loaded",
       // A white header band over a grey grouped background.
        "backgrounds:list/list-loaded",
       // Sample text "Review it on the host".
