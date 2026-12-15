@@ -279,6 +279,14 @@
       "end": 302,
       "hash": "17dd99107638843c",
       "reason": "tide-cli's skeleton writes this file and tests it in its own repo: the generator of a Request, which core/json.mbt's kept reason says why this manual does not use; cut or edited here, it is drift the next upgrade puts back"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/benchmark.mbt",
+      "start": 157,
+      "end": 344,
+      "hash": "23aeb1b42a64a3b9",
+      "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there"
     }
   ],
   "kept_levels": [
