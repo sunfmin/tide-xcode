@@ -168,20 +168,17 @@ pub fn Evidence::captures(self : Evidence) -> Array[Capture] {
 }
 
 ///|
-/// The evidence with each capture `ids` names holding the digest `base` has
-/// for it: drawn anew, and still the version of `base`.
+/// The evidence with each capture whose id `digests` names holding that
+/// digest, its version's, in place of its own.
 pub fn Evidence::keeping(
   self : Evidence,
-  base : Evidence,
-  ids : Array[String],
+  digests : Map[String, String],
 ) -> Evidence {
   {
     ..self,
     captures: self.captures.map(c => {
-      match base.captures.iter().find_first(b => b.id() == c.id()) {
-        Some(b) if ids.contains(c.id()) => { ..c, digest: b.digest, }
-        _ => c
-      }
+      ..c,
+      digest: digests.get(c.id()).unwrap_or(c.digest),
     }),
   }
 }

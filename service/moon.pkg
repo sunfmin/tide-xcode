@@ -6,7 +6,6 @@ import {
   "tide-xcode/bench",
   "tide-xcode/core",
   "tide-xcode/design",
-  "tide-xcode/frame",
   "tide-xcode/help",
   "tide-xcode/hostwire",
   "tide-xcode/input",

@@ -12,7 +12,7 @@ fn bitmap(pixels : Array[Byte], kind~ : Byte = b'M') -> Bytes {
 ///|
 test "two frames at most one level of 255 apart in any pixel are one version, further apart two" {
   let drawn = bitmap([b'\x00', b'\x80', b'\xff'])
-  let same = other => @frame.same_version(drawn, other)
+  let same = other => one_version(drawn, other)
   assert_true(same(drawn))
   assert_true(same(bitmap([b'\x01', b'\x7f', b'\xfe'])))
   assert_false(same(bitmap([b'\x00', b'\x82', b'\xff'])))

@@ -1,0 +1,10 @@
+{
+  "tree": "121b7c55776afdcda9489f1ea55d92467255f78a+2c1a10d4603380db",
+  "lines": 192,
+  "serves": "tide-xcode#185",
+  "considered": "reusing bench/fixtures pixels.swift (starts swift per run, answers a share of pixels, not a bound), a PNG decoder in MoonBit (longer than sips plus a byte loop), and settling the glass in the host (measured: 0.4 s more a capture)",
+  "reviewer": "codex:01a27b62-85b3-71d2-a229-2b85fe282669:default",
+  "author": "claude-code:37d74414-b82f-5eb6-8601-3b0165badd48:opus",
+  "cut": "In service/frame.mbt and review/evidence.mbt, have the existing scope’s changed IDs drive the comparisons, return each matched ID with its base digest, and apply those digests directly in Evidence.keeping to remove its second base search and ID membership check. Move the pure bitmap comparator from frame/frame.mbt into service/frame.mbt and its test into a service white-box test, then delete frame/moon.pkg, frame/pkg.generated.mbti, and the frame import in service/moon.pkg.",
+  "answer": "Both done: keeping takes each kept id's base digest, and the comparator and its test live in service; the frame package is gone."
+}
