@@ -35,12 +35,6 @@ priv struct Scene {
 }
 
 ///|
-/// How long the host runs on with no session, in milliseconds: a client that
-/// ends one session and opens the next, as a page loaded again does, finds
-/// it running (ADR 0033).
-let grace_ms : Int64 = 10_000L
-
-///|
 /// The endpoint as served. Its host runs only while a session needs it
 /// (ADR 0033): started by the first New Session, ended once none has been
 /// left for the grace.
@@ -499,8 +493,10 @@ async fn Provider::end(self : Provider, id : String) -> Unit {
 
 ///|
 /// Every second, ends each session unused for longer than its lifetime (0:
-/// none), then the host once no session has needed it for `grace` ms.
-async fn Provider::tend(self : Provider, grace~ : Int64 = grace_ms) -> Unit {
+/// none), then the host once no session has needed it for `grace` ms, so a
+/// client that ends one and opens the next, as a page loaded again does,
+/// finds it running.
+async fn Provider::tend(self : Provider, grace~ : Int64 = 10_000L) -> Unit {
   let limit = self.options.idle.to_int64() * 1000L
   for ;; {
     @async.sleep(1000)

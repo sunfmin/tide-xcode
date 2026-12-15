@@ -1,0 +1,10 @@
+{
+  "tree": "3c866feb48f9987c7e8077a04fad7e70a1d2f337+4096a8a801829f35",
+  "lines": 140,
+  "serves": "tide-xcode#159",
+  "considered": "Host::start, its argument building and Provider::expire, which start and tend the host now; IOSHost.init's signing and builders, shared with the build ahead; tide-host export, which loads a macOS library only and cannot prepare the iOS app",
+  "reviewer": "agy:dd3855cd-d698-42a9-a861-03eb12f6e381:gemini-4-neon-high",
+  "author": "claude-code:ec7920df-e47f-5731-b6b9-0774122c84d2:opus",
+  "cut": "delete Provider::new; inline grace_ms into Provider::tend's default; inline host_end_ms into Host::stop",
+  "answer": "Inlined both constants. Kept Provider::new: the server and the whitebox tests both build a Provider, and without it each would spell its 16 fields"
+}

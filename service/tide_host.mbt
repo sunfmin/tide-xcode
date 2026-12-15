@@ -5,11 +5,6 @@ priv suberror HostFailed {
 }
 
 ///|
-/// How long a host may take to end once its stdin closes, ending its app and
-/// giving back its identifier, in milliseconds, before it is signalled.
-let host_end_ms : Int32 = 10_000
-
-///|
 /// The native host, `tide-host serve`: one child process whose stdin takes
 /// one command per line and whose stdout answers each with its `id`, beside
 /// the lines it writes unasked (a reload on a saved source). This file is
@@ -205,10 +200,10 @@ async fn Host::ask(
 
 ///|
 /// Ends the host and waits until it is gone, its app and its identifier with
-/// it: it exits once its stdin closes, or is signalled when it does not.
+/// it: it exits once its stdin closes, or is signalled when it has not in 10 s.
 async fn Host::stop(self : Host) -> Unit {
   self.process.stdin.close()
-  if @async.with_timeout_opt(host_end_ms, () => self.process.wait()) is None {
+  if @async.with_timeout_opt(10_000, () => self.process.wait()) is None {
     self.process.cancel()
     self.process.wait() |> ignore
   }
