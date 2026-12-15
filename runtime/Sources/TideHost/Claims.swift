@@ -2,6 +2,35 @@
 import AppKit
 import Foundation
 
+/// Who the iOS host's app draws for: each pool has identifiers of its own,
+/// and no host ever takes one of the other's, so workers' hosts never refuse
+/// a person's live view, nor the reverse (docs/adr/0034-identifier-pools.md).
+public enum Pool: String, CaseIterable, Sendable {
+    /// Evidence, captures, tests and every other host: a worker's.
+    case host
+    /// What a person looks at: `tide-xcode live`.
+    case live
+
+    /// How many hosts of one pool run at once. The team's wildcard profile
+    /// signs any identifier, so this bounds memory alone: an app was
+    /// measured at 20 to 40 MB idle and up to 322 MB at its peak, so both
+    /// pools full stay near 10 GB. `tide-xcode webdriver --help` says it.
+    public static let most = 16
+
+    /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
+    /// so each host running at once takes one no other app of them holds.
+    /// The first of `host` has no number: the kept simulators hold their
+    /// app under it.
+    public var bundleIDs: [String] {
+        (1...Pool.most).map { self == .host && $0 == 1 ? "dev.tidexcode.host" : "dev.tidexcode.\(rawValue).\($0)" }
+    }
+
+    /// Why a host gets no identifier of this pool: `holders` hold them all.
+    func refusal(_ holders: String) -> String {
+        "every identifier of the \(rawValue) pool of the iOS host's app, \(Pool.most) at once, is held by a running host (\(holders)): wait for one to end, or end its tide-host; an app whose tide-host has ended is taken back"
+    }
+}
+
 /// Which process launched the iOS host's app under each identifier on this
 /// Mac, its owner: one file an identifier in `directory`, naming the
 /// owner's pid and the app's. macOS runs the app apart from its owner, so

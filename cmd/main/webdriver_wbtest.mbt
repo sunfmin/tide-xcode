@@ -75,6 +75,18 @@ async test "the vendored Moonlight binding says what the pinned profile says" {
 }
 
 ///|
+/// The cap's one home is the runtime's `Pool.most`; the manual says it.
+async test "webdriver --help says how many hosts of a pool run at once, as the runtime bounds them" {
+  let claims = @fs.read_text("runtime/Sources/TideHost/Claims.swift")
+  guard claims.split("static let most = ").to_array() is [_, rest, ..] else {
+    fail("Claims.swift bounds no pool")
+  }
+  let most = rest.split("\n").next().unwrap()
+  let (_, said, _) = run(["webdriver", "--help"])
+  assert_true(said.contains("at \{most} hosts at once"), msg=said)
+}
+
+///|
 async test "webdriver discovers, selects, resets and changes the variant of the Tasks views, and inspects them" {
   acceptance("discovers, selects, resets")
 }

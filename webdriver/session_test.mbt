@@ -12,6 +12,7 @@ let light : @protocol.Variant = {
   width: 1024,
   height: 720,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -745,7 +746,8 @@ test "the host's reply is its frame or its fault, and Open names scenario and va
 ///|
 test "a session id is its random bytes in hex, and a revision counts builds of other sources" {
   assert_eq(@webdriver.hex(b"\x00\x0f\xa5\xff"), "000fa5ff")
-  let revision = @webdriver.Revision::new("d1")
+  let revision = @webdriver.Revision::new()
+  revision.built("d1")
   revision.built("d1")
   assert_eq(revision.count, 1)
   revision.built("d2")
@@ -758,12 +760,9 @@ test "Status and the serving line name the provider, the profile and what the ho
   assert_eq(o.get("moonlight:provider"), Some(Json::string("p")))
   assert_eq(o.get("moonlight:runtimes"), Some([@json.to_json(mac)]))
   assert_eq(
-    @webdriver.serving(
-      "http://127.0.0.1:9",
-      provider="p",
-      host="macOS",
-      catalogs~,
-    ),
+    @webdriver.serving("http://127.0.0.1:9", provider="p", host="macOS", prototypes=[
+      "Tasks", "Notes",
+    ]),
     {
       "serving": "http://127.0.0.1:9",
       "provider": "p",
@@ -780,6 +779,7 @@ let phone_light : @protocol.Variant = {
   width: 393,
   height: 852,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -791,6 +791,7 @@ let pad_light : @protocol.Variant = {
   width: 820,
   height: 1180,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -981,8 +982,7 @@ test "without a package the app is the host's reference prototype of tide-xcode'
 }
 
 ///|
-/// Two variants of a project's that only their text size, and so their id,
-/// tells apart.
+/// Two variants of a project's that only their text size tells apart.
 let own : Array[@hostwire.Variant] = ["large", "accessibility3"].map(text_size => {
   id: "iphone-6.3-light-es-\{text_size}",
   platform: "iPhone",
@@ -994,7 +994,7 @@ let own : Array[@hostwire.Variant] = ["large", "accessibility3"].map(text_size =
 })
 
 ///|
-test "a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it" {
+test "a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it" {
   let host : @hostwire.Catalog = {
     abi: 2,
     prototype: "Habits",
@@ -1021,6 +1021,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
         "width": 393,
         "height": 852,
         "appearance": "light",
+        "textCategory": Json::string(v.text_size),
         "id": Json::string(v.id),
       }),
     ),
@@ -1060,31 +1061,56 @@ test "a project's own variants replace its prototype's: each listed apart by its
       is { "state": { "variant": w, .. }, "png": "", .. } &&
       w == v,
     )
+    // A client on the generated bindings holds the profile's fields alone:
+    // they name the same variant, and the state's fields answer it.
+    let fields : @protocol.Variant = @json.from_json(v)
+    assert_eq(fields.text_category, Some(own[i].text_size))
+    assert_eq(
+      session.select(catalogs, "list", Some({ id: None, variant: fields, })),
+      selected,
+    )
+    assert_eq(session.state(provider="p", revision=1).variant, fields)
     // With none named, the one shown is kept.
     assert_eq(session.select(catalogs, "list", None).shown, selected.shown)
   }
-  // A client that writes the profile's fields alone gets the first they fit;
-  // an id the fields do not fit names no variant.
+  // Without a text size, the first the other fields fit, or the one its id
+  // names; an id the fields do not fit, or a size not offered, names no
+  // variant.
   let spanish : @protocol.Variant = {
     locale: "es",
     width: 393,
     height: 852,
     appearance: Light,
+    text_category: None,
   }
   assert_eq(
     session.select(catalogs, "list", Some({ id: None, variant: spanish, })).commands[1],
     drawn(own[0]),
   )
   assert_eq(
-    error_of(() => {
-      ignore(
-        session.select(
-          catalogs,
-          "list",
-          Some({ id: Some(own[0].id), variant: { ..spanish, locale: "en", }, }),
-        ),
-      )
-    }),
-    { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
+    session.select(
+      catalogs,
+      "list",
+      Some({ id: Some(own[1].id), variant: spanish, }),
+    ).commands[1],
+    drawn(own[1]),
+  )
+  let unfit : Array[@webdriver.Wanted] = [
+    { id: Some(own[0].id), variant: { ..spanish, locale: "en", }, },
+    { id: None, variant: { ..spanish, text_category: Some("xxLarge"), }, },
+  ]
+  for wanted in unfit {
+    assert_eq(
+      error_of(() => ignore(session.select(catalogs, "list", Some(wanted)))),
+      {
+        "error": "invalid argument",
+        "data": { "reason": "unsupported-feature" },
+      },
+    )
+  }
+  // A variant its prototype declares says no text size.
+  assert_eq(
+    @webdriver.Catalog::of(host).variants.map(o => o.variant.text_category),
+    [None],
   )
 }

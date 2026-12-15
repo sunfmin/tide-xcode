@@ -1,8 +1,9 @@
 #if os(macOS)
 import AppKit
 import SwiftUI
+import TideScene
 
-/// The locale a Mac `.sheet` is drawn in. SwiftUI hands the hosting view of
+/// The locale, and the layout direction with it, a Mac `.sheet` is drawn in. SwiftUI hands the hosting view of
 /// the window it makes for a sheet the presenting view's environment, but
 /// its locale (and layout direction) the process's (macOS 27.2: under a
 /// presenter in es_ES, a sheet read the host's en_JP): a host that draws a variant in a locale of its own gives that
@@ -16,17 +17,19 @@ enum SheetLocale {
     /// drawn in the host's locale.
     static var available: Bool { accessors != nil }
 
-    /// Gives `view`, a sheet's hosting view, `identifier` as its locale,
-    /// answering whether that changed anything: SwiftUI draws it at the next
-    /// turn of the run loop. Anything not a hosting view is left alone.
-    static func give(_ view: NSView, _ identifier: String) -> Bool {
-        guard given.object(forKey: view) as String? != identifier, isHostingView(view),
+    /// Gives `view`, a sheet's hosting view, `variant`'s locale and its
+    /// layout direction, answering whether that changed anything: SwiftUI
+    /// draws it at the next turn of the run loop. Anything not a hosting
+    /// view is left alone.
+    static func give(_ view: NSView, _ variant: Variant) -> Bool {
+        guard given.object(forKey: view) as String? != variant.locale, isHostingView(view),
               let (getter, setter) = accessors else { return false }
         let target = Unmanaged.passUnretained(view).toOpaque()
         var environment = unsafeBitCast((getter, target), to: Getter.self)() ?? EnvironmentValues()
-        environment.locale = Locale(identifier: identifier)
+        environment.locale = Locale(identifier: variant.locale)
+        environment.layoutDirection = variant.layoutDirection
         unsafeBitCast((setter, target), to: Setter.self)(environment)
-        given.setObject(identifier as NSString, forKey: view)
+        given.setObject(variant.locale as NSString, forKey: view)
         return true
     }
 

@@ -60,8 +60,9 @@ fn capture(
   host~ : String = "iOS",
   digest~ : String = "d1",
   size~ : String = "390x844",
+  right_to_left~ : Bool = false,
 ) -> Json {
-  {
+  let o : Map[String, Json] = {
     "host": Json::string(host),
     "screen": Json::string(screen),
     "state": Json::string(state),
@@ -75,6 +76,10 @@ fn capture(
     "digest": Json::string(digest),
     "elements": Json::array(elements.map(Json::object)),
   }
+  if right_to_left {
+    o["right_to_left"] = true
+  }
+  Json::object(o)
 }
 
 ///|

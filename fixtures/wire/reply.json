@@ -83,6 +83,7 @@
       "scroll" : "task-1"
     },
     "revision" : "r1",
+    "rightToLeft" : false,
     "runtime" : {
       "iOSAppOnMac" : true,
       "idiom" : "pad",

@@ -38,6 +38,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       screen: "list",
       variant: mac.id,
       platform: "Mac",
+      right_to_left: None,
       host: "macOS",
       presentation: { focus: None, scroll: None, },
       revision: source_revision(dir),
@@ -75,10 +76,10 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     }
     @fs.write_text("\{root}/mac.json", ToJson::to_json(drawn).stringify())
     // A host in the built one's place: the iOS one fails with an error, as
-    // an app that never got a window does; the macOS one writes its manifest
-    // where `--out` names.
+    // an app that never got a window does, one capture finished; the macOS
+    // one writes its manifest where `--out` names.
     let host = "\{root}/host"
-    let draws = "#!/bin/sh\ncase \"$*\" in *'--platform iOS'*) echo 'error: the iOS host app got no window'; exit 1;; esac\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out\" && cp '\{root}/mac.json' \"$out/manifest.json\"\n"
+    let draws = "#!/bin/sh\nall=$*\nwhile [ $# -gt 0 ]; do if [ \"$1\" = --out ]; then out=$2; fi; shift; done\nmkdir -p \"$out/list-loaded\"\ncase \"$all\" in *'--platform iOS'*) printf new > \"$out/list-loaded/phone.png\"; [ -f '\{root}/ios.json' ] && exec cp '\{root}/ios.json' \"$out/manifest.json\"; echo 'error: the iOS host app got no window'; exit 1;; esac\ncp '\{root}/mac.json' \"$out/manifest.json\"\n"
     @fs.write_text(host, draws)
     @process.run("chmod", ["+x", host]) |> ignore
     stand_in(host)
@@ -111,6 +112,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     // The iOS captures of an earlier good run, as PlantCare's 56 were.
     let out = at(dir, @project.evidence_dir)
     put("\{out}/iOS/list-loaded/phone.png", "ios")
+    put("\{out}/iOS/manifest.json", "{}")
     let before = snapshot(out)
     // With no host drawing, there is no evidence: refused, as before, and
     // the evidence before it stays byte for byte, the refusal naming it.
@@ -125,11 +127,31 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       msg=none,
     )
     assert_eq(snapshot(out), before)
-    // The iOS host alone fails again: its captures before it are kept.
+    // The iOS host alone fails again, twice: its directory holds only what
+    // that run finished, and the last captures it completed stay apart, never
+    // displaced by a failed run's.
     @fs.write_text(host, draws)
-    handle(Evidence(dir~)) |> ignore
-    assert_eq(@fs.read_text("\{out}/iOS/list-loaded/phone.png"), "ios")
-    assert_false(@fs.exists("\{out}.kept"))
+    let phone = "iOS/list-loaded/phone.png"
+    for _ in 0..<2 {
+      handle(Evidence(dir~)) |> ignore
+      assert_eq(@fs.read_text("\{out}/\{phone}"), "new")
+      assert_false(@fs.exists("\{out}/iOS/manifest.json"))
+      assert_eq(@fs.read_text("\{out}.earlier/\{phone}"), "ios")
+      assert_false(@fs.exists("\{out}.kept"))
+    }
+    // Drawn again, it needs no earlier captures.
+    let ios : @hostwire.CapturesManifest = {
+      ..drawn,
+      host: "iOS",
+      captures: [],
+      crashed: None,
+    }
+    @fs.write_text("\{root}/ios.json", ToJson::to_json(ios).stringify())
+    let both = ToJson::to_json(handle(Evidence(dir~)))
+    guard both is Object(b) && b.get("failed") is Some([]) else {
+      fail("iOS not drawn: \{both.stringify()}")
+    }
+    assert_false(@fs.exists("\{out}.earlier/iOS"))
     @fs.remove(root, recursive=true)
   })
 }

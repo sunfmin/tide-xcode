@@ -243,6 +243,8 @@ public struct Capture: Codable, Equatable {
     public var variant: String
     /// The variant's device, as `Variant.platform` names it.
     public var platform: String
+    /// Laid out right to left, as `Variant.layoutDirection` derives it.
+    public var rightToLeft: Bool
     /// The host that rendered it: provenance, judged against the platform
     /// (ADR 0014). A mobile capture the macOS host drew is never evidence.
     public var host: String

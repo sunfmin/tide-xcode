@@ -145,7 +145,7 @@ enum Samples {
     static let capture = Capture(
         path: "list-two/iphone-dark-xxl.png", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         width: 786, height: 1704, scale: 2, session: "capture-list-two-iphone-dark-xxl", scenario: "list-two", screen: "list",
-        variant: "iphone-dark-xxl", platform: "iPhone", host: "iOS", presentation: presentation, revision: "r1",
+        variant: "iphone-dark-xxl", platform: "iPhone", rightToLeft: false, host: "iOS", presentation: presentation, revision: "r1",
         semantics: items,
         elements: [
             Element(id: "navigation-bar", role: "toolbar", label: nil, text: nil, value: nil, frame: [0, 0, 393, 96], enabled: true,

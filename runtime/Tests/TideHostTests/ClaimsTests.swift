@@ -88,6 +88,28 @@ final class ClaimsTests: XCTestCase {
         XCTAssertEqual(ended, [])
     }
 
+    /// People's hosts and workers' hosts draw from pools of their own: one
+    /// held whole leaves every identifier of the other free, and its
+    /// refusal names it and its holders.
+    func testAPoolHeldWholeRefusesItsOwnAndLeavesTheOtherFree() throws {
+        for (full, other, first) in [(Pool.host, Pool.live, "dev.tidexcode.live.1"), (.live, .host, "dev.tidexcode.host")] {
+            live = [100, 200]
+            let holder = claims(100)
+            for (n, bundleID) in full.bundleIDs.enumerated() {
+                XCTAssertEqual(holder.take(full.bundleIDs), .taken(bundleID, ended: nil, owner: nil))
+                apps[bundleID] = Int32(n + 1)
+            }
+            guard case .held(let owners) = claims(200).take(full.bundleIDs) else { return XCTFail("taken") }
+            let said = full.refusal(claims(200).owners(owners))
+            XCTAssertTrue(said.contains("the \(full.rawValue) pool") && said.contains("\(full.bundleIDs[0]) by tide-host pid 100"), said)
+            XCTAssertEqual(claims(200).take(other.bundleIDs), .taken(first, ended: nil, owner: nil))
+            XCTAssertEqual(ended, [], "no app of either ended")
+            try FileManager.default.removeItem(at: directory)
+            apps = [:]
+        }
+        XCTAssertTrue(Set(Pool.host.bundleIDs).isDisjoint(with: Pool.live.bundleIDs))
+    }
+
     /// Two hosts in one process: the app of the first holds its identifier
     /// from the second, which is never taken for stale.
     func testAnotherHostOfThisProcessKeepsItsIdentifier() {

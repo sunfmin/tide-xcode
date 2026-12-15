@@ -89,15 +89,30 @@ pub impl ToJson for Request with fn to_json(self) {
         "dry_run": Json::boolean(dry_run),
         "replay": Json::boolean(replay),
       }
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
+    Webdriver(
+      port~,
+      tide_host~,
+      package_dir~,
+      product~,
+      idle~,
+      platform~,
+      pool~,
+    ) =>
       {
         "command": "webdriver",
         "platform": code(platform),
+        "pool": code(pool),
         "port": ToJson::to_json(port),
         "tide_host": ToJson::to_json(tide_host),
         "package": optional_json(package_dir),
         "product": optional_json(product),
         "idle": ToJson::to_json(idle),
+      }
+    Live(dir~, unbind~) =>
+      {
+        "command": "live",
+        "dir": Json::string(dir),
+        "unbind": Json::boolean(unbind),
       }
     Add(dir~, capability~) =>
       {
@@ -306,8 +321,16 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         platform=coded(@design.Platform::all(), object.get("platform"), path).unwrap_or(
           MacOS,
         ),
+        pool=coded(@design.Pool::all(), object.get("pool"), path).unwrap_or(
+          Host,
+        ),
       )
     }
+    ("live", _) =>
+      Live(
+        dir=field(object, "dir", path),
+        unbind=object.get("unbind") is Some(True),
+      )
     ("add", _) => {
       let code = field(object, "module", path)
       guard @project.Module::parse(code) is Some(capability) else {
@@ -370,12 +393,31 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 }
 
 ///|
+pub impl ToJson for LivePlatform with fn to_json(self) {
+  let platform = Json::string(@help.Table::code(self.platform))
+  match self.endpoint {
+    Served(reused~, url~, pid~) =>
+      {
+        "platform": platform,
+        "status": Json::string(if reused { "reused" } else { "started" }),
+        "url": Json::string(url),
+        "pid": ToJson::to_json(pid),
+      }
+    Failed(why~) =>
+      { "platform": platform, "status": "failed", "why": Json::string(why) }
+  }
+}
+
+///|
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
+    Live(project~, platforms~) =>
+      { "live": Json::string(project), "platforms": ToJson::to_json(platforms) }
+    LiveStopped(stopped~) => { "stopped": ToJson::to_json(stopped) }
     Hosted(argv~, code~) =>
       { "host": ToJson::to_json(argv), "exit": ToJson::to_json(code) }
     Guidance(entries~, total~) =>

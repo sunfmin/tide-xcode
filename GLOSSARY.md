@@ -25,7 +25,7 @@
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
-- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, every other platform's captures kept, and its own captures of the run before kept on disk. A run no host draws in keeps the evidence before it whole.
+- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, every other platform's captures kept, and the last captures its host completed kept apart from the new evidence. A run no host draws in keeps the evidence before it whole.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
@@ -39,7 +39,9 @@
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
 - A **screenshot** is a scenario its display's own host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
-- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio.
+- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio, running it only while a session needs it.
+- A **pool** is whose identifier an iOS host takes (ADR 0034).
+- A **registration** is the endpoint's own file in the **registry**, the directory where Moonlight and `tide-xcode live` find the providers that run (moonlight-protocol ADR 0010).
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.

@@ -89,20 +89,27 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
 
     private static func a(_ word: String) -> String { (word.first == "i" ? "an " : "a ") + word }
 
+    /// The way its locale's language reads, which the system lays an app
+    /// out in: right to left in Arabic or Hebrew. Derived here alone.
+    public var layoutDirection: LayoutDirection {
+        Locale(identifier: locale).language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
+    }
+
     public var dynamicTypeSize: DynamicTypeSize {
         DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
     }
 }
 
 extension View {
-    /// This view as `variant` asks: its size, appearance, text size and
-    /// locale.
+    /// This view as `variant` asks: its size, appearance, text size, locale
+    /// and layout direction.
     public func variant(_ variant: Variant) -> some View {
         self
             .frame(width: variant.width, height: variant.height)
             .environment(\.colorScheme, variant.dark ? .dark : .light)
             .environment(\.dynamicTypeSize, variant.dynamicTypeSize)
             .environment(\.locale, Locale(identifier: variant.locale))
+            .environment(\.layoutDirection, variant.layoutDirection)
             .activeWindow()
     }
 }

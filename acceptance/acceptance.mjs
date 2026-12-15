@@ -27,11 +27,16 @@ const SEMANTIC = profile.locatorStrategies[0].name
 const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
 
+// The registry of every endpoint started here: their own, so no Moonlight on
+// this Mac shows a test's endpoint or registers its app in Factorium.
+const stateHome = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-state-'))
+process.on('exit', () => rmSync(stateHome, { recursive: true, force: true }))
+
 // The endpoint, started as its help says: its first line is where it serves.
 async function endpoint({ idle = 600, pkg = opt('--package'), product = 'TasksScenes', env = {} } = {}) {
   const child = spawn(opt('--binary'), [
     'webdriver', '--tide-host', opt('--tide-host'), '--package', pkg, '--product', product, '--idle', String(idle),
-  ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
+  ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, XDG_STATE_HOME: stateHome, ...env } })
   const out = []
   const err = []
   const lines = createInterface({ input: child.stdout })
@@ -127,8 +132,11 @@ const cases = [
     const failed = []
     for (const [name, run] of conformance) {
       // No `start`: a case that needs a second reference provider beside this
-      // one skips itself, as against the suite's own --provider.
-      const c = { url: e.url, opened: [] }
+      // one skips itself, as against the suite's own --provider. `command`
+      // starts another endpoint, which registers itself and is stopped by
+      // SIGTERM.
+      const command = [opt('--binary'), 'webdriver', '--tide-host', opt('--tide-host'), '--package', opt('--package'), '--product', 'TasksScenes']
+      const c = { url: e.url, opened: [], command: `exec ${command.map((a) => `'${a}'`).join(' ')}` }
       try { await run(c) } catch (error) { if (!error.skip) failed.push(`${name}: ${String(error.message).split('\n')[0]}`) }
       for (const b of c.opened) await b.deleteSession().catch(() => {})
     }
@@ -239,7 +247,7 @@ const cases = [
     try {
       const listed = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
       for (const s of listed) {
-        assert.deepEqual(s.variants, matrix.map((v) => ({ locale: v.locale, width: v.width, height: v.height, appearance: v.dark ? 'dark' : 'light', id: v.id })), s.id)
+        assert.deepEqual(s.variants, matrix.map((v) => ({ locale: v.locale, width: v.width, height: v.height, appearance: v.dark ? 'dark' : 'light', textCategory: v.textSize, id: v.id })), s.id)
       }
       const live = {}
       for (const v of listed.find((s) => s.id === scenario).variants) {
@@ -458,13 +466,15 @@ const cases = [
       })
       assert.equal(reached, false, `the endpoint is not reachable at ${address}`)
     }
+    // With no session it runs no host (ADR 0033); pgrep exits 1 on none.
+    assert.throws(() => execFileSync('pgrep', ['-P', String(e.child.pid)]), { status: 1 })
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
     const host = execFileSync('pgrep', ['-P', String(e.child.pid)]).toString().trim()
     let sockets = ''
     try { sockets = execFileSync('lsof', ['-a', '-p', host, '-i'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString() } catch {}
     assert.equal(sockets, '', 'the host has no network socket')
     // Input goes to the session's own views: a press lands in the session
     // while the pointer on the desktop stays where it was.
-    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
     await b.performActions([{ type: 'pointer', id: 'p', actions: [{ type: 'pointerMove', x: 20, y: 400 }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }])
     assert.equal(await b.isElementSelected(await find(b, 'row:42')), true)
   }],

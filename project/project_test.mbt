@@ -921,6 +921,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     screen: "list",
     variant,
     platform: "iPhone",
+    right_to_left: None,
     host,
     presentation: { focus: None, scroll: None, },
     revision: "r1",
@@ -1057,6 +1058,24 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
+  // Each capture's direction is its host's word, none read as left to right.
+  let mirrored = @project.evidence(
+    "r1",
+    [
+      captures_manifest("macOS", [
+        { ..mac.captures[0], right_to_left: Some(true), },
+      ]),
+      ios,
+    ],
+    variants,
+    strings~,
+  )
+  assert_eq(
+    @review.Evidence::read(mirrored, "the evidence")
+    .captures()
+    .map(c => c.right_to_left),
+    [true, false],
+  )
   let bare = @hostwire.Capture::{
     ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
     elements: None,

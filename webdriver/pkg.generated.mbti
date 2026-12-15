@@ -29,6 +29,8 @@ pub let element_key : String
 
 pub fn fail(@protocol.ErrorCode, String, @protocol.Reason) -> WireError
 
+pub fn file_name(@protocol.Registration) -> String
+
 pub fn find_nth(Array[@hostwire.Control], String, Int32) -> Int32?
 
 pub let frame_scale : Int32
@@ -36,6 +38,8 @@ pub let frame_scale : Int32
 pub fn hex(Bytes) -> String
 
 pub fn hit_test(Array[@hostwire.Control], Int32, Int32) -> Int32 raise WireError
+
+pub fn is_answered_by(@protocol.Registration, String) -> Bool
 
 pub fn keys(@json.Json) -> String raise WireError
 
@@ -55,6 +59,12 @@ pub fn reference(String) -> @json.Json
 
 pub fn refused(@hostwire.HostFault) -> WireError
 
+pub fn registered(String) -> Announced?
+
+pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, app~ : @protocol.App?, package_dir~ : String?, started~ : String) -> @protocol.Registration
+
+pub fn registry(Map[String, String]) -> String?
+
 pub fn requested(@json.Json, @protocol.Runtime) -> Requested raise WireError
 
 pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise WireError
@@ -71,7 +81,7 @@ pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
 pub fn scroll_container(Array[@hostwire.Control], Int32, Int32) -> String?
 
-pub fn serving(String, provider~ : String, host~ : String, catalogs~ : Array[Catalog]) -> @json.Json
+pub fn serving(String, provider~ : String, host~ : String, prototypes~ : Array[String]) -> @json.Json
 
 pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireError
 
@@ -95,6 +105,14 @@ pub fn WireError::status(Self) -> Int32
 pub fn WireError::value(Self) -> @json.Json
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Announced {
+  it : @protocol.Registration
+  pool : @design.Pool
+}
+pub fn Announced::standing(Self, package_dir~ : String, host~ : @design.Platform, pool~ : @design.Pool, provider~ : String) -> Standing
+pub impl @json.ToJson for Announced
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Catalog {
   prototype : String
@@ -166,7 +184,7 @@ pub struct Revision {
   mut digest : String
 }
 pub fn Revision::built(Self, String) -> Unit
-pub fn Revision::new(String) -> Self
+pub fn Revision::new() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Routed {
@@ -221,6 +239,13 @@ pub fn Session::selected(Self, Selected) -> Unit
 pub fn Session::selection(Self, @json.Json) -> (String, Wanted?) raise WireError
 pub fn Session::state(Self, provider~ : String, revision~ : Int32) -> @protocol.SceneState
 pub fn Session::take(Self, @hostwire.Reply) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Standing {
+  Reuse
+  Replace
+  Other
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Step {

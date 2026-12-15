@@ -134,6 +134,16 @@ final class SceneTests: XCTestCase {
         XCTAssertEqual(String(decoding: try JSONEncoder().encode(json), as: UTF8.self), #"[null,true,1.5,"s",{"k":[]}]"#)
     }
 
+    /// A variant's layout direction is its locale's language's, whatever
+    /// the region.
+    func testAVariantsLayoutDirectionIsItsLocales() {
+        func direction(_ locale: String) -> LayoutDirection {
+            Variant("x", platform: "Mac", width: 1, height: 1, locale: locale).layoutDirection
+        }
+        for locale in ["ar", "ar_SA", "ar-EG", "he", "fa_IR", "ur"] { XCTAssertEqual(direction(locale), .rightToLeft, locale) }
+        for locale in ["en", "en_US", "zh-Hans", "ja", "en_SA"] { XCTAssertEqual(direction(locale), .leftToRight, locale) }
+    }
+
     /// ADR 0002: a variant's platform alone picks its host. The table is
     /// fixtures/platforms.json, which tide-xcode's own test reads too.
     func testAVariantsPlatformAlonePicksItsTargetAndHost() throws {

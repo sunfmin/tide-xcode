@@ -7,10 +7,12 @@ priv suberror HostFailed {
 ///|
 /// The native host, `tide-host serve`: one child process whose stdin takes
 /// one command per line and whose stdout answers each with its `id`, beside
-/// the lines it writes unasked (a reload on a saved source). It is the one
-/// place that builds tide-host's command line.
+/// the lines it writes unasked (a reload on a saved source). This file is
+/// the one place that builds its command line.
 priv struct Host {
   process : @process.Process
+  /// Whether it has ended: it answers no more.
+  mut ended : Bool
   /// The replies the host writes, in order. The lock lets one command at a
   /// time be waiting, so the next reply is its own; `next` numbers them.
   replies : @aqueue.Queue[@hostwire.Reply]
@@ -27,76 +29,135 @@ priv struct Host {
 }
 
 ///|
-/// Starts the host of `platform` on `prototype`'s package and product (its
-/// own defaults when not given) and waits for its first line: the catalog
-/// it built, only the variants that host draws, and the runtime it draws
-/// on. `own`, when given, are the variants that prototype is shown in, in
-/// place of those it declares. `unasked` gets each line it writes unasked.
-async fn Host::start(
-  group : @async.TaskGroup,
-  tide_host : String,
-  package_dir : String?,
-  product : String?,
-  platform : @design.Platform,
-  own : Array[@hostwire.Variant]?,
-  unasked : async (@hostwire.Reply) -> Unit,
-) -> Host {
-  let args = ["serve", "--platform", platform.host().name()]
-  if package_dir is Some(dir) {
+/// `verb` of the host `options` name, on their prototype's package and
+/// product (its own defaults when not given).
+fn host_args(options : WebdriverOptions, verb : String) -> Array[String] {
+  let args = [
+    verb,
+    "--platform",
+    options.platform.host().name(),
+    "--pool",
+    @help.Table::code(options.pool),
+  ]
+  if options.package_dir is Some(dir) {
     args.push("--package")
     args.push(dir)
   }
-  if product is Some(name) {
+  if options.product is Some(name) {
     args.push("--product")
     args.push(name)
   }
+  args
+}
+
+///|
+/// The reply `line` is, which `verb` answers once it is ready, and the
+/// runtime it names; raised with what the host said when it is a refusal, or
+/// it said nothing.
+fn readied(
+  options : WebdriverOptions,
+  verb : String,
+  line : StringView?,
+) -> (@hostwire.Reply, @protocol.Runtime) raise HostFailed {
+  let command = "\{options.tide_host} \{verb}"
+  guard line is Some(line) && line != "" else {
+    raise HostFailed("\{command} ended before it answered")
+  }
+  guard @hostwire.reply(line.to_owned()) is Some(reply) && reply.error is None else {
+    raise HostFailed("\{command} could not start: \{line}")
+  }
+  guard reply.runtime is Some(measured) else {
+    raise HostFailed(
+      "\{command} reported no runtime: build it again from this tide-xcode's runtime",
+    )
+  }
+  (reply, @design.host_runtime(measured))
+}
+
+///|
+/// Builds what the host of `options` runs, so it starts without a build,
+/// and runs none of it (`tide-host build`): the runtime it will draw on, and
+/// the prototypes it shows, none on the iOS host, whose app alone can say.
+async fn built_host(
+  options : WebdriverOptions,
+) -> (@protocol.Runtime, Array[String]) {
+  let ran = @process.run(
+    options.tide_host,
+    host_args(options, "build"),
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Inherit,
+    accepted_exit_code=_ => true,
+  )
+  let last = ran.stdout_text().trim().split("\n").last()
+  let (reply, runtime) = readied(options, "build", last)
+  (runtime, reply.catalogs.unwrap_or([]).map(c => c.prototype))
+}
+
+///|
+/// Starts the host of `options` and waits for its first line, then its
+/// catalog, only the variants that host draws. `own`, when given, are the
+/// variants the prototype is shown in, in place of those it declares.
+/// `unasked` gets each line it writes unasked. One that does not start, or
+/// whose start is cancelled, is ended.
+async fn Host::start(
+  group : @async.TaskGroup,
+  options : WebdriverOptions,
+  own : Array[@hostwire.Variant]?,
+  unasked : async (@hostwire.Reply) -> Unit,
+) -> Host {
   let process = @process.spawn(
     group,
-    tide_host,
-    args,
+    options.tide_host,
+    host_args(options, "serve"),
     stdin=FeedFromParent,
     stdout=Collect,
     stderr=Inherit,
     accepted_exit_code=_ => true,
   )
-  guard process.stdout.text.read_line() is Some(first) else {
-    raise HostFailed("\{tide_host} serve ended before it answered its catalog")
-  }
-  guard @hostwire.reply(first) is Some(started) && started.catalog is Some(_) else {
-    raise HostFailed("\{tide_host} serve could not start: \{first}")
-  }
-  guard started.runtime is Some(measured) else {
-    raise HostFailed(
-      "\{tide_host} serve reported no runtime: build it again from this tide-xcode's runtime",
-    )
-  }
+  errdefer process.cancel()
+  let line = process.stdout.text.read_line()
+  let (_, runtime) = readied(options, "serve", line.map(l => l[:]))
   let host = {
     process,
+    ended: false,
     replies: @aqueue.Queue(kind=Unbounded),
     next: 1,
     lock: @async.Mutex(),
     catalogs: [],
     revision: "",
-    runtime: @design.host_runtime(measured),
+    runtime,
   }
   // What the host says unasked is handled apart from the reader: handling a
   // reload asks the host again, and only the reader can bring its reply.
   let said : @aqueue.Queue[@hostwire.Reply] = @aqueue.Queue(kind=Unbounded)
   group.spawn_bg(no_wait=true, () => {
     for ;; {
-      unasked(said.get())
+      unasked(said.get() catch { _ => break })
     }
   })
-  group.spawn_bg(() => host.read(line => said.put(line)))
-  if host.ask(Catalog) is Ok(listed) {
-    // The loaded prototype's first, then those linked into the host, whose
-    // variants are their own.
-    for i, catalog in listed.catalogs.unwrap_or([]) {
-      host.catalogs.push(
-        @webdriver.Catalog::of(catalog, given?=if i == 0 { own } else { None }),
-      )
+  group.spawn_bg(() => {
+    host.read(line => said.put(line))
+    // Whoever waits for a reply is told there is none.
+    host.ended = true
+    host.replies.close(error=HostFailed("the host has ended"))
+    said.close()
+  })
+  match host.ask(Catalog) {
+    Ok(listed) => {
+      // The loaded prototype's first, then those linked into the host, whose
+      // variants are their own.
+      for i, catalog in listed.catalogs.unwrap_or([]) {
+        host.catalogs.push(
+          @webdriver.Catalog::of(
+            catalog,
+            given?=if i == 0 { own } else { None },
+          ),
+        )
+      }
+      host.revision = listed.revision.unwrap_or("")
     }
-    host.revision = listed.revision.unwrap_or("")
+    Err(fault) => raise HostFailed("the host shows no catalog: \{fault.error}")
   }
   host
 }
@@ -144,7 +205,12 @@ async fn Host::ask(
 }
 
 ///|
-/// Ends the host: it exits once its stdin closes.
-fn Host::stop(self : Host) -> Unit {
+/// Ends the host and waits until it is gone, its app and its identifier with
+/// it: it exits once its stdin closes, or is signalled when it has not in 10 s.
+async fn Host::stop(self : Host) -> Unit {
   self.process.stdin.close()
+  if @async.with_timeout_opt(10_000, () => self.process.wait()) is None {
+    self.process.cancel()
+    self.process.wait() |> ignore
+  }
 }

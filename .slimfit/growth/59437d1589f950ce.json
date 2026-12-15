@@ -1,0 +1,10 @@
+{
+  "tree": "72c76e1b8791680c541846ed53651ca5299edefc+d1fba762150c532c",
+  "lines": 482,
+  "serves": "tide-xcode#155",
+  "considered": "Provider, Host and their start in service/ (reused: live runs the binary's own webdriver); core's UTC formatter (reused as rfc3339); the git-by-subprocess pattern (reused for curl, so no HTTP client is imported); serving every host in one process (no: replacing one would end the other)",
+  "reviewer": "agy:495dbf59-81fd-4227-802d-2f966851aae5:gemini-4-neon-high",
+  "author": "claude-code:7fd93994-b28e-5a0b-a1ce-e10e63ac08b2:opus",
+  "cut": "webdriver/registry.mbt: delete the single-caller registration() wrapper and expose the existing runtimes() so service/registry.mbt constructs @protocol.Registration directly; service/live.mbt: combine the two endpoints.filter_map passes for started and failed into one loop, pass children directly to endpoint() instead of a started callback, and inline single-use sigterm; service/registry.mbt: inline single-caller Provider::register into Provider::registered; core/core.mbt & core/json.mbt: fold LiveEndpoint::Started and Reused into Served(reused~, url~, pid~) to drop the served helper closure and redundant Json::object wrapper in ToJson for LivePlatform.",
+  "answer": "Made: Started and Reused folded into Served, one loop over endpoints, children passed directly, sigterm inlined. Kept registration(): it is the pure half the tests make a Registration with, and runtimes() stays private. Kept Provider::register apart: registered() catches its failure so an endpoint that cannot register still serves, which inlining would only nest."
+}

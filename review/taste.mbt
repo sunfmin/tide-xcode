@@ -107,6 +107,18 @@ fn Box::within(self : Box, other : Box) -> Bool {
 }
 
 ///|
+/// The box as its window reads, its `x` growing from the leading side to the
+/// trailing one: as it is left to right, mirrored `right_to_left`. Only
+/// boxes led alike compare, as a mirrored `x` is below zero.
+fn Box::led(self : Box, right_to_left : Bool) -> Box {
+  if right_to_left {
+    { ..self, x: -(self.x + self.w), }
+  } else {
+    self
+  }
+}
+
+///|
 fn Box::same(self : Box, other : Box) -> Bool {
   self.within(other) && other.within(self)
 }
@@ -253,6 +265,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
   let mac = c.variant.platform is MacOS
   let win = window(c.variant)
+  let led = (e : Element) => e.box().map(b => b.led(c.right_to_left))
   let add = (rule : Rule, at : String, message : String, fix : String) => {
     gather.add(rule.finding(at, message, fix), id)
   }
@@ -410,11 +423,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     // A control row: a control holding its stock part (a Toggle's switch),
     // its label on the row's leading edge.
     for e in shown {
-      guard interactive_role(e.role) && !e.part && e.box() is Some(row) else {
+      guard interactive_role(e.role) && !e.part && led(e) is Some(row) else {
         continue
       }
       for p in shown {
-        guard p.part && p.box() is Some(pb) && pb.within(row) else { continue }
+        guard p.part && led(p) is Some(pb) && pb.within(row) else { continue }
         let apart = pb.x - row.x
         if apart > limit {
           add(
@@ -514,9 +527,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // after its label) has its edge from what precedes it: only the edges
   // rows start at are leading edges.
   let follows = placed.mapi((i, a) => {
-    guard a.box() is Some(ab) else { return false }
+    guard led(a) is Some(ab) else { return false }
     for j, b in placed {
-      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+      guard i != j && parent_of[i] == parent_of[j] && led(b) is Some(bb) else {
         continue
       }
       if ab.y < bb.y + bb.h && bb.y < ab.y + ab.h && bb.x + bb.w <= ab.x + 0.5 {
@@ -526,11 +539,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     false
   })
   for i, a in placed {
-    guard a.box() is Some(ab) else { continue }
+    guard led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
     let mut after : (Element, Double)? = None
     for j, b in placed {
-      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+      guard i != j && parent_of[i] == parent_of[j] && led(b) is Some(bb) else {
         continue
       }
       let across = ab.x < bb.x + bb.w && bb.x < ab.x + ab.w
@@ -539,9 +552,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       if across && down >= -0.5 && (below is None || below.unwrap().1 > down) {
         below = Some((b, down))
       }
-      let right = bb.x - (ab.x + ab.w)
-      if along && right >= -0.5 && (after is None || after.unwrap().1 > right) {
-        after = Some((b, right))
+      let past = bb.x - (ab.x + ab.w)
+      if along && past >= -0.5 && (after is None || after.unwrap().1 > past) {
+        after = Some((b, past))
       }
       let edge = (ab.x - bb.x).abs()
       // Two centred on one axis are aligned by their centres, as
@@ -577,7 +590,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // (the Mac's 6 and 18 pt).
       let stacked = k == 0 &&
         a.role == "text" &&
-        b.box() is Some(bb) &&
+        led(b) is Some(bb) &&
         (ab.x - bb.x).abs() > 0.5 &&
         (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
       let sections = k == 0 &&

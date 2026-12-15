@@ -150,7 +150,7 @@ check = [
 [[promise]]
 name = "host-captures-draw-the-listed-variants"
 says = "`tide-xcode host <dir> captures` without `--variants` draws the same list on that host."
-source = "docs/adr/0028-variants-a-session-lists.md:13"
+source = "docs/adr/0028-variants-a-session-lists.md:17"
 check = ["test host captures draws the variants a session of the project lists on that host, unless it is given others"]
 
 [[promise]]
@@ -768,6 +768,18 @@ source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
 check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
 
 [[promise]]
+name = "evidence-pictures-of-one-revision"
+says = "Every picture in the evidence's directory is now of its evidence.json's revision: a failed host's directory holds what that run finished."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:23"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
+[[promise]]
+name = "failed-host-earlier-captures-kept-apart"
+says = "The last captures the host completed, those with the manifest it writes last, go to evidence.earlier beside it, where a failed run never displaces them and the host's next completed run removes them."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:23"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
+[[promise]]
 name = "stopped-session-drawn-once-more"
 says = "A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew."
 source = "docs/adr/0030-mac-captures-in-their-own-process.md:9"
@@ -834,7 +846,7 @@ check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTh
 
 [[promise]]
 name = "webdriver-names-its-app"
-says = "The endpoint serves profile 1.4, pinned at dd41745, and answers moonlight:app in every New Session"
+says = "The endpoint serves profile 1.4 (1.5 since [ADR 0032](0032-live.md)) and answers moonlight:app in every New Session"
 source = "docs/adr/0027-app-a-session-shows.md:7"
 check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
@@ -850,7 +862,7 @@ says = "When `--package` is a project, its sessions list, open and select the va
 source = "docs/adr/0028-variants-a-session-lists.md:7"
 check = [
     "test webdriver shows a project in its own variants, each drawn as the captures manifest names it",
-    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+    "test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it",
 ]
 
 [[promise]]
@@ -865,19 +877,115 @@ check = [
 ]
 
 [[promise]]
-name = "project-variant-carries-its-id"
-says = "Each of a project's variants carries, in the list, a state, a capture or an event, an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`."
+name = "project-variant-says-its-text-size"
+says = "Each of a project's variants says its text size, in the list, a state, a capture or an event, in the profile's `textCategory`"
 source = "docs/adr/0028-variants-a-session-lists.md:9"
-check = ["test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it"]
+check = ["test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it"]
+
+[[promise]]
+name = "project-variant-carries-its-id"
+says = "Beside the profile's fields it carries an `id`: the one `inspect` and the captures manifest name it by, such as `iphone-6.3-light-es-accessibility3`"
+source = "docs/adr/0028-variants-a-session-lists.md:11"
+check = ["test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it"]
 
 [[promise]]
 name = "live-text-size-not-grown-is-said"
 says = "A session in a larger one there is listed and selected, and its observation's limitations say the text did not grow"
-source = "docs/adr/0028-variants-a-session-lists.md:17"
+source = "docs/adr/0028-variants-a-session-lists.md:21"
 check = [
-    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+    "test a project's own variants replace its prototype's: each listed apart by its text size, selected by it, and drawn as captures draw it",
     "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",
 ]
+
+[[promise]]
+name = "endpoint-registers-while-it-listens"
+says = "once it listens, and removes it when it stops, by its stdin closing or a signal, before its port closes."
+source = "docs/adr/0032-live.md:9"
+check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client", "test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "live-reuses-its-own-version"
+says = "It reuses an endpoint registered for the same package and host that answers and is of its own version."
+source = "docs/adr/0032-live.md:17"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "live-replaces-another-version"
+says = "One of another version, older or newer, is stopped and started again"
+source = "docs/adr/0032-live.md:17"
+check = ["test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "live-ends-only-its-own"
+says = "It ends only the endpoints it started, and removes the file of a provider that is surely gone."
+source = "docs/adr/0032-live.md:17"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own", "test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "live-host-failure-costs-its-platforms"
+says = "A host that does not start costs only its own platforms"
+source = "docs/adr/0032-live.md:21"
+check = ["test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "identifier-pools-apart"
+says = "Neither ever takes the other's."
+source = "docs/adr/0034-identifier-pools.md:9"
+check = ["test ClaimsTests/testAPoolHeldWholeRefusesItsOwnAndLeavesTheOtherFree"]
+
+[[promise]]
+name = "live-leaves-other-providers"
+says = "Every other provider is left alone."
+source = "docs/adr/0032-live.md:17"
+check = ["test live reuses its own version's endpoint of the project and host, replaces another version's and leaves every other"]
+
+[[promise]]
+name = "endpoint-runs-no-host-unused"
+says = "An endpoint builds what its host runs, listens and registers, and runs no host."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "host-starts-with-first-session"
+says = "The first New Session starts `tide-host`; another that comes meanwhile waits for the same one."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test a host starts with the first session, whoever asks meanwhile waiting for it, and ends once none has needed it for the grace"]
+
+[[promise]]
+name = "host-ends-after-grace"
+says = "Once no session is left, deleted or ended by `--idle`, the host runs on for a short grace, so that a page loaded again finds it, then ends and gives its identifier back."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test a host starts with the first session, whoever asks meanwhile waiting for it, and ends once none has needed it for the grace"]
+
+[[promise]]
+name = "host-that-cannot-start-says-why"
+says = "A New Session whose host does not start is refused `session not created` with what the host said"
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test New Session answers why its host does not start, and starts another in place of one that has ended"]
+
+[[promise]]
+name = "ended-host-is-replaced"
+says = "A host that ended by itself is replaced at the next New Session"
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test New Session answers why its host does not start, and starts another in place of one that has ended"]
+
+[[promise]]
+name = "ios-runtime-known-before-launch"
+says = "A test holds it to what the app measures at launch"
+source = "docs/adr/0033-host-on-use.md:17"
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
+
+[[promise]]
+name = "unservable-client-starts-no-host"
+says = "A client this endpoint could never serve, by its profile or its target, is refused before a host starts."
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test a client the endpoint could never serve is refused before a host starts"]
+
+[[promise]]
+name = "host-built-ahead-claims-nothing"
+says = "`tide-host build` builds what `serve` runs, launches no app and claims no identifier"
+source = "docs/adr/0033-host-on-use.md:15"
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
 
 [[promise]]
 name = "touch-through-sheet-covers-none"

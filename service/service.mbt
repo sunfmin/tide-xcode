@@ -27,7 +27,15 @@ async fn answer(
   provider : String,
 ) -> @core.Answer {
   match absolute(request, @env.current_dir().unwrap_or(".")) {
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) => {
+    Webdriver(
+      port~,
+      tide_host~,
+      package_dir~,
+      product~,
+      idle~,
+      platform~,
+      pool~,
+    ) => {
       // No `--tide-host`: the host this tide-xcode builds (ADR 0019).
       let tide_host = if tide_host == "" {
         host_built(provider).exe
@@ -35,10 +43,20 @@ async fn answer(
         tide_host
       }
       webdriver(
-        { port, tide_host, package_dir, product, idle, provider, platform, },
+        {
+          port,
+          tide_host,
+          package_dir,
+          product,
+          idle,
+          provider,
+          platform,
+          pool,
+        },
         emit,
       )
     }
+    Live(dir~, unbind~) => live(dir, unbind~, tool=provider, emit)
     Doctor =>
       Doctor(
         findings=FixedArray::from_array(
@@ -454,7 +472,16 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       Version(dir=resolve(dir), bump~, to~, dry_run~, replay~)
     Release(verb~, dir~) => Release(verb~, dir=resolve(dir))
     Add(dir~, capability~) => Add(dir=resolve(dir), capability~)
-    Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
+    Live(dir~, unbind~) => Live(dir=resolve(dir), unbind~)
+    Webdriver(
+      port~,
+      tide_host~,
+      package_dir~,
+      product~,
+      idle~,
+      platform~,
+      pool~,
+    ) =>
       Webdriver(
         port~,
         tide_host~,
@@ -462,6 +489,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
         product~,
         idle~,
         platform~,
+        pool~,
       )
     Doctor | Guidance(..) | Tokens(..) | Review(_) => request
   }
