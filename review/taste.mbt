@@ -472,6 +472,21 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
   let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
   let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
+  // A sibling placed after another on its row (a LabeledContent's value
+  // after its label) has its edge from what precedes it: only the edges
+  // rows start at are leading edges.
+  let follows = placed.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+        continue
+      }
+      if ab.y < bb.y + bb.h && bb.y < ab.y + ab.h && bb.x + bb.w <= ab.x + 0.5 {
+        return true
+      }
+    }
+    false
+  })
   for i, a in placed {
     guard a.box() is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
@@ -494,7 +509,12 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // Two centred on one axis are aligned by their centres, as
       // ContentUnavailableView stacks its title and its action.
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
-      if j > i && !centred && edge >= edge_least && edge <= edge_most {
+      if j > i &&
+        !centred &&
+        !follows[i] &&
+        !follows[j] &&
+        edge >= edge_least &&
+        edge <= edge_most {
         add(
           Spacing,
           c.at(b.id),
@@ -513,7 +533,17 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         a.role == "text" &&
         b.role == "text" &&
         gap < least - 0.5
+      // Under text, centred on its axis by its centre, not its edge: a
+      // stack the system centres (ContentUnavailableView's title over its
+      // description over its actions), spaced by the platform's own metrics
+      // (the Mac's 6 and 18 pt).
+      let stacked = k == 0 &&
+        a.role == "text" &&
+        b.box() is Some(bb) &&
+        (ab.x - bb.x).abs() > 0.5 &&
+        (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
       if !leading &&
+        !stacked &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {

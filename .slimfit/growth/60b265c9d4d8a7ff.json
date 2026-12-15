@@ -1,0 +1,10 @@
+{
+  "tree": "048f79db567e42e46958b3a6c589f1dd1f032481+d1fba762150c532c",
+  "lines": 91,
+  "serves": "tide-xcode#125",
+  "considered": "AppKitCanvas's tintMask (deleted: it only lightened black masks on dark, wrong for secondary text, symbols and selection), drawing the list under a non-vibrant appearance (tried: SwiftUI's cells keep their vibrancy filters, nothing changed), and pixel heuristics per mask color (rejected: the colors are the window server's matrix, read from the layer instead)",
+  "reviewer": "codex:01a2756a-33e8-73f3-9e30-90a2074b8eb2:default",
+  "author": "claude-code:9417a97a-eb80-59c9-8ac5-8eabca785eb6:opus",
+  "cut": "In runtime/Sources/TideHost/Vibrancy.swift, let the alpha-only CGContext own the mask buffer and use its data and dimensions in paint, removing the array, success flag and result tuple. Precompute the mask row and column offsets from the destination pixel grid before the loops, and reuse an NSBezierPath rounded rectangle for containment to delete within. Repository access was unavailable, so these cuts are based on the diff.",
+  "answer": "Made two: mask(scale:) returns the alpha-only CGContext, whose data, width and bytesPerRow paint reads (array, flag and tuple gone); within is deleted for an NSBezierPath rounded rect's contains. Kept the per-pixel mapping from a bitmap pixel to the mask's: precomputed offsets would be as many lines and add a second coordinate rule to keep in step. Earlier, before the review, cut the Target struct, a duplicated CATransaction block, the RGB mask struct and its unpremultiply."
+}

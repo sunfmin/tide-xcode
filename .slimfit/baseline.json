@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 18179,
-      "test_lines": 9642,
-      "tests": 322,
+      "prod_lines": 18234,
+      "test_lines": 9883,
+      "tests": 328,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4628,
+      "covered_lines": 4647,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4812,
-      "test_lines": 2566,
-      "tests": 119,
+      "prod_lines": 4895,
+      "test_lines": 2725,
+      "tests": 126,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2341,
+      "covered_lines": 2403,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2920,
-      "test_lines": 530,
-      "tests": 52,
+      "prod_lines": 2937,
+      "test_lines": 536,
+      "tests": 53,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 932,
+      "covered_lines": 936,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -65,6 +65,20 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "UIKitCanvas.swift is compiled only #if os(iOS); the runtime suite runs swift test on macOS, so no test it runs can reach Canvas.walk's cell check (the survivor 'replace || with && in Canvas.walk'); Evidence.isContainer's cell flag is tested in EvidenceTests"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "service/host.mbt:234 allow_missing: @fs.remove raises NotFound only when a build readdir listed is gone by its removal, i.e. another host's evict removed it in between; no fast single-process test stages that race. Screens.swift:443: the iPad Form's footer condition, inside #if !os(macOS) view body, which the suite's macOS swift test never compiles; iPad render reviews see it"
+    },
+    {
+      "suite": "starter",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "service/host.mbt:234 allow_missing: @fs.remove raises NotFound only when a build readdir listed is gone by its removal, i.e. another host's evict removed it in between; no fast single-process test stages that race. Screens.swift:443: the iPad Form's footer condition, inside #if !os(macOS) view body, which the suite's macOS swift test never compiles; iPad render reviews see it"
     }
   ],
   "kept": [
@@ -178,28 +192,11 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/approval.mbt",
-      "start": 12,
-      "end": 198,
-      "hash": "7a51a3cc01e099e6",
-      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's inspect tests (signed, forged, stale verdicts; each host's manifest; per-target flows), which assert what it opens and keeps closed"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/release.mbt",
       "start": 267,
       "end": 411,
       "hash": "7f85f0a6c11632b2",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', against real xcodebuild archives"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/Measure.swift",
-      "start": 107,
-      "end": 288,
-      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
-      "hash": "dd274a47d9b1efbd",
-      "reason": "measures the real hosts: builds the package, launches the macOS or the signed iOS host, cold starts and an edit loop of real reloads; only the real host and toolchain can run it, so a fast test could only call it, not assert its timings"
     },
     {
       "suite": "runtime",
@@ -278,20 +275,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2228,
-      "test_seconds": 875.256
+      "uncovered_lines": 2227,
+      "test_seconds": 934.301
     },
     "runtime": {
-      "uncovered_lines": 863,
-      "test_seconds": 160.869
+      "uncovered_lines": 871,
+      "test_seconds": 155.522
     },
     "starter": {
-      "uncovered_lines": 589,
-      "test_seconds": 3.778
+      "uncovered_lines": 593,
+      "test_seconds": 3.821
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.608
+      "test_seconds": 0.587
     }
   }
 }

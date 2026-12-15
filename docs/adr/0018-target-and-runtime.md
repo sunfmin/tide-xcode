@@ -4,7 +4,7 @@ Accepted 2026-12-13, so that Moonlight ([ADR 0007](https://github.com/sunfmin/mo
 
 ## Decision
 
-The endpoint serves Moonlight profile 1.3 ([moonlight-protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md), amended by [its ADR 0007](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0007-compatibility-opt-in.md)), pinned at caf026e, which brings 1.1's wheel scrolling with it.
+The endpoint serves Moonlight profile 1.3 (1.4 since [ADR 0027](0027-app-a-session-shows.md)) ([moonlight-protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md), amended by [its ADR 0007](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0007-compatibility-opt-in.md)), pinned at caf026e, which brings 1.1's wheel scrolling with it.
 
 Status lists the host's runtime, as the host measured it at launch. The macOS host is `macos/mac` on device. The iOS host's app on a Mac is its idiom's platform on a `mac`, in compatibility mode, and Status lists it as the other platform the iOS host renders too: iPadOS and iOS, both on a `mac` in compatibility mode.
 

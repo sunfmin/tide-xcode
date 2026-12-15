@@ -6,7 +6,7 @@ Accepted 2026-12-14. Claude, for Felix, from the recipe-box trial of 2026-12-14:
 
 SwiftPM's link records the deployment target, macOS 14, as the SDK of every executable, and SwiftUI drew the host's windows as a macOS 14 app's: a toolbar without its flexible spaces. The runtime's package links `tide-host` recording the SDK the build compiles against, as an app Xcode builds is, so the host's windows are laid out and styled as that SDK's apps get them, Liquid Glass from macOS 26.
 
-The window server composites the glass, and `cacheDisplay` leaves it out. The capture draws it in its place: a tinted glass's tint; a sidebar's glass as the window's background, its rows and its vibrant text in the label color, and the toolbar items over it. Each of these is named among the capture's approximations.
+The window server composites the glass, and `cacheDisplay` leaves it out. The capture draws it in its place: a tinted glass's tint; a sidebar's glass as the window's background, its rows over it, and the toolbar items over it. A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same. Each of these is named among the capture's approximations.
 
 ## Consequences
 
