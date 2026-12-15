@@ -380,6 +380,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     for e in shown {
       if interactive_role(e.role) &&
         !e.part &&
+        e.role != "picker" &&
         !e.wrapped_row() &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(

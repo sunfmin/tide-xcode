@@ -783,6 +783,62 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
     }
 
+    /// A grouped Form's stock rows are read as the Mac shows them: each row
+    /// a `container` of its section's fill, the section keeping its own; a
+    /// `LabeledContent`'s value once, named by its own text, though two
+    /// alike are two; a `DatePicker` one control with its ID, label, value
+    /// and state, its arrows and calendar none of their own. A stack an app
+    /// spaces stays in one row, and a row with no separator is a row too.
+    func testAMacFormsRowsAreContainersItsValuesSaidOnceAndADatePickerOneControl() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 700, height: 700), whole: false)
+        defer { canvas.close() }
+        let day = Date(timeIntervalSince1970: 1_700_000_000)
+        canvas.place(NSHostingView(rootView: Form {
+            Section {
+                LabeledContent { Text("Fritz Coffee").accessibilityIdentifier("roaster") } label: { Text("Roaster") }
+                LabeledContent { HStack { Text("Twice"); Text("Twice") } } label: { Text("Said") }
+                DatePicker(selection: .constant(day), displayedComponents: .date) { Text("Roasted On") }.accessibilityIdentifier("roasted")
+                DatePicker(selection: .constant(day), displayedComponents: .date) { Text("Opened") }
+                    .datePickerStyle(.graphical).disabled(true).accessibilityIdentifier("opened")
+                VStack(alignment: .leading, spacing: 18) { Text("First"); Text("Second") }.listRowSeparator(.hidden)
+                Text("Last")
+            }
+            Section { Text("Alone") }
+        }.formStyle(.grouped).environment(\.locale, Locale(identifier: "en_US")).environment(\.timeZone, .gmt)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        func texts(_ text: String) -> [Found] { found.filter { $0.text == text } }
+        XCTAssertEqual(texts("Fritz Coffee").map(\.label), ["Fritz Coffee"], "\(found)")
+        XCTAssertEqual(texts("Fritz Coffee").map(\.id), ["roaster"])
+        XCTAssertEqual(texts("Twice").map(\.label), ["Twice", "Twice"])
+        let dates = found.filter { $0.role == "picker" }
+        XCTAssertEqual(dates.map(\.id), ["roasted", "opened"])
+        XCTAssertEqual(dates.map(\.label), ["Roasted On", "Opened"])
+        XCTAssertEqual(dates.map(\.value), ["Nov 14, 2023", "Nov 14, 2023"])
+        XCTAssertEqual(dates.map(\.enabled), [true, false])
+        XCTAssertEqual(found.filter { $0.role == "button" && !($0.label == "scroll bar") }.map(\.frame), [], "no part of a date picker")
+
+        let elements = Evidence.elements(found, png: try canvas.png().png, scale: 2, window: CGSize(width: 700, height: 700))
+        /// The smallest container holding the element showing `text`.
+        func row(_ text: String) throws -> Element {
+            let held = try XCTUnwrap(elements.first { $0.text == text }).frame
+            func rect(_ f: [Double]) -> CGRect { CGRect(x: f[0], y: f[1], width: f[2], height: f[3]) }
+            return try XCTUnwrap(elements.filter { $0.role == "container" && rect($0.frame).contains(rect(held)) }
+                .min { $0.frame[2] * $0.frame[3] < $1.frame[2] * $1.frame[3] })
+        }
+        let rows = try ["Roaster", "Said", "Roasted On", "Opened", "First", "Last", "Alone"].map(row)
+        XCTAssertEqual(Set(rows.map(\.id)).count, 7, "a row each: \(rows)")
+        XCTAssertEqual(try row("Second"), try row("First"), "one row's stack")
+        let last = try row("Last"), first = try row("Roaster")
+        let section = try XCTUnwrap(elements.first {
+            $0.role == "container" && $0.frame[1] == first.frame[1] && $0.frame[3] == last.frame[1] + last.frame[3] - first.frame[1]
+        }, "the section its rows fill: \(elements)")
+        XCTAssertNotNil(section.background)
+        XCTAssertEqual(Set(rows.map(\.background)), [section.background], "its rows show its fill")
+        XCTAssertEqual(elements.filter { $0.role == "container" && $0.frame == rows[6].frame }.count, 1, "a section of one row is its row")
+    }
+
     /// A Stepper's arrows are read enabled exactly when they are: the
     /// increment below its upper bound, the decrement above its lower one,
     /// at the middle, the minimum and the maximum of its range.

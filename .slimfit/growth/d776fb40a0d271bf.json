@@ -1,0 +1,9 @@
+{
+  "tree": "b3ea07ca74eb985460cdf4a443872fa8f7985cb7+94258b079a402abe",
+  "lines": 56,
+  "serves": "tide-xcode#168",
+  "considered": "nameParts and the part flag for a date picker's arrows (they would stay elements of their own); exempting every gap in a Form section in the spacing rule (hides an app's own stack); hit_height's field row lookup, now list_row for both",
+  "reviewer": "grok:01a27a0c-0337-7a82-b040-f2249382faaa:grok-4.7-build",
+  "author": "claude-code:cc7655ed-ca92-526e-9b9f-6d13b52a5823:opus",
+  "as_is": "Each added block is behavior that was not there and is already the small shape: Mac form rows are focus-ring geometry matched once per window (not accessibility elements), a DatePicker is collapsed to one picker on each host, its Mac value is the cell’s own locale/calendar/zone string, LabeledContent dedupe is label-not-name plus skipping the repeated static text, and list_row is the one row lookup shared by hit height and picker width."
+}

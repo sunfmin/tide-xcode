@@ -1,0 +1,19 @@
+# 0035 · A Form's stock rows are read as rows, its pickers as one control
+
+Accepted 2026-12-15, Claude for Felix, after a trial whose five stock rows raised nine warnings its app could not correct.
+
+## Decision
+
+Each row of a Mac's grouped Form is a `container` in its section's, as an iOS cell is. Elements of two rows are then no siblings, and no gap between rows is judged, while a stack the app spaces inside a row still is. Rejected: exempting every gap in a section, which hides the app's own.
+
+SwiftUI gives these rows no accessibility element. They are read from the views it lays over each for its focus ring, as wide as the section and touching each other.
+
+A `DatePicker`, whatever its style, is one `picker` with the semantic ID it was given. Its arrows, days and wheels are the system's and are not read. A menu `Picker`'s button on iOS is a `picker`, told from an app's button and from a `Menu` by UIKit's `changesSelectionAsPrimaryAction`.
+
+On iOS and iPadOS a `picker` in a list row is measured by the row, its height as a field's is and its width too, as a one-letter choice is drawn narrow. On macOS its height is the system's.
+
+A Mac's `LabeledContent` value is one text named by itself, not by the label beside it.
+
+## Limits
+
+Measured on macOS 27.2 and iOS 27.2. The focus ring's view is private to SwiftUI: where it is gone, a section is read without rows, and its gaps are judged again. A leading edge is compared within a Mac row, no longer between rows.

@@ -283,6 +283,17 @@ final class Canvas {
                 ) {
                     found.append(Found(id: id, role: "container", frame: box(view)))
                 }
+                // One control: its days and its wheels are the system's.
+                if let picker = view as? UIDatePicker {
+                    let shown = picker.subviews.first
+                    if !within {
+                        found.append(Found(
+                            id: id, role: "picker", label: [picker, shown].lazy.compactMap { $0?.accessibilityLabel }.first { !$0.isEmpty },
+                            value: shown?.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }, frame: box(picker), enabled: picker.isEnabled
+                        ))
+                    }
+                    return
+                }
             }
             if !within, element.isAccessibilityElement, let frame = frame(of: element) {
                 let traits = element.accessibilityTraits
@@ -291,6 +302,8 @@ final class Canvas {
                 var role: String?
                 if input != nil { role = "text_field" }
                 else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
+                // A menu `Picker`'s button, never a `Menu`'s.
+                else if (element as? UIButton)?.changesSelectionAsPrimaryAction == true { role = "picker" }
                 else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
                 else if traits.contains(.link) { role = "link" }
                 else if traits.contains(.adjustable) { role = "slider" }
