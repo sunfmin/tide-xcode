@@ -505,9 +505,10 @@ final class IOSHostTests: XCTestCase {
     }
 
     /// A `.sheet` is drawn into the capture of the window it is presented
-    /// over, on iPad as a form sheet and on iPhone from the bottom, and its
-    /// elements are read with the window's, where it is drawn: UIKit
-    /// presents it in the session's own window, which `png` draws whole.
+    /// over, on iPad inset from both its sides and on iPhone across its
+    /// width, and its elements are read with the window's, where it is
+    /// drawn: UIKit presents it in the session's own window, which `png`
+    /// draws whole.
     func testAPresentedSheetIsDrawnIntoAnIPadAndAnIPhoneCaptureWithItsElements() throws {
         let undo = try detail(drawing: """
                     Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)
@@ -533,7 +534,8 @@ final class IOSHostTests: XCTestCase {
             let red = pixels.within(x: x + width / 2 - 20, y: y - 120, width: 40, height: 40)
             XCTAssertTrue(red.allSatisfy { $0.red > 0.9 && $0.green < 0.2 && $0.blue < 0.2 }, "\(variant): the sheet's red above its field at \(field.frame)")
             if variant == "ipad-light" {
-                XCTAssertGreaterThan(x, 40, "a form sheet, inset from the window's edge: \(field.frame)")
+                XCTAssertGreaterThan(x, 0, "inset from the window's left edge: \(field.frame)")
+                XCTAssertEqual(x + width / 2, 410, accuracy: 1, "centered in the 820-point window: \(field.frame)")
             }
         }
     }

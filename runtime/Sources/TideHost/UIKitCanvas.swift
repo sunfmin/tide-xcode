@@ -200,9 +200,9 @@ final class Canvas {
 
     /// What is presented that `png` does not draw: none is named, as UIKit
     /// presents a sheet, a popover and an alert in the session's own
-    /// window, which `png` draws whole: the reference prototype's compose
-    /// sheet is drawn and read in the kept simulator (`SimulatorTests`); a
-    /// popover and an alert are not yet measured.
+    /// window, which `png` draws whole: a sheet is drawn and read on the
+    /// iOS host (`IOSHostTests`) and in the kept simulator
+    /// (`SimulatorTests`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
     /// The scene's size in points.
