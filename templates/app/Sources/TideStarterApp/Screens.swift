@@ -197,7 +197,7 @@ public struct ItemListScreen: View {
                 if case .loaded = list {
                     ToolbarItem(placement: .primaryAction) {
                         Button { send(.add) } label: {
-                            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+                            Label { Text("Add Item", bundle: .module) } icon: { Image(systemName: "plus") }
                                 #if !os(macOS)
                                 // The bar gives a lone symbol 42 pt to tap:
                                 // framed here, the label is the target.

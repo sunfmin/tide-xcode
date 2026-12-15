@@ -1172,9 +1172,9 @@ async test "new takes a locale the template has no words for, and upgrade adds o
     // The owner translates one string, then adds French.
     guard @json.parse(written) is Object(o) &&
       o.get("strings") is Some(Object(s)) &&
-      s.get("Add") is Some(Object(add)) &&
+      s.get("Add Item") is Some(Object(add)) &&
       add.get("localizations") is Some(Object(ls)) else {
-      fail("no `Add` in the catalog: \{written}")
+      fail("no `Add Item` in the catalog: \{written}")
     }
     ls["ja"] = { "stringUnit": { "state": "translated", "value": "追加" } }
     @fs.write_text(
@@ -1194,13 +1194,13 @@ async test "new takes a locale the template has no words for, and upgrade adds o
     assert_true(after.contains("追加"))
     guard @json.parse(after) is Object(o) &&
       o.get("strings") is Some(Object(s)) &&
-      s.get("Add") is Some(Object(add)) &&
+      s.get("Add Item") is Some(Object(add)) &&
       add.get("localizations") is Some(Object(ls)) else {
-      fail("no `Add` in the catalog")
+      fail("no `Add Item` in the catalog")
     }
     assert_eq(
       ls.get("fr"),
-      Some({ "stringUnit": { "state": "needs_review", "value": "Add" } }),
+      Some({ "stringUnit": { "state": "needs_review", "value": "Add Item" } }),
     )
     assert_true(
       @fs.read_text("\{dir}/design/design-system.json").contains("\"fr\""),

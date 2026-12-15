@@ -12,4 +12,4 @@ Amended 2026-12-13 by [ADR 0019](0019-host-in-tide-xcode.md): the project carrie
 
 ## Budget
 
-`measure` times ADR 0002's budget with tide-xcode's host on a copy of the project, and blocks when a measure's p95 is over its target. It edits the label `"Add"` in the app library's `Screens.swift` and the field after the state's `draft`. An app without them is refused, naming them. The budget on a device stays the pending gap `device.performance`.
+`measure` times ADR 0002's budget with tide-xcode's host on a copy of the project, and blocks when a measure's p95 is over its target. It edits, in the app library, a label the first list scenario shows and adds a field to the state type. An app without them is refused, naming them. The budget on a device stays the pending gap `device.performance`.
