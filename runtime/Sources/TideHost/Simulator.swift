@@ -122,6 +122,20 @@ public struct Simulator: Equatable, Sendable {
     }
 }
 
+/// What `SimulatorHosts` asks of the host it starts in each simulator
+/// beside `Hosting`.
+@MainActor
+public protocol SimulatorHosting: Hosting {
+    /// The runtime the simulator's app reported at its launch.
+    var runtime: HostRuntime { get }
+    /// Builds the prototype again and relaunches the app on it.
+    func reload() -> ReloadReport
+    /// Ends the app.
+    func close()
+}
+
+extension IOSHost: SimulatorHosting {}
+
 /// The iOS host in the kept simulators: an `IOSHost` for each device class
 /// a command asks, in that class's simulator, started when first asked, so
 /// an iPhone variant draws on an iPhone's screen and an iPad variant on an
@@ -131,20 +145,20 @@ public struct Simulator: Equatable, Sendable {
 public final class SimulatorHosts: Hosting {
     public let platform = HostPlatform.iOS
     /// Starts the iOS host in the kept simulator of a device class.
-    private let start: (String) throws -> IOSHost
-    private var hosts: [String: IOSHost] = [:]
+    private let start: (String) throws -> any SimulatorHosting
+    private var hosts: [String: any SimulatorHosting] = [:]
     /// The device class each open session was opened in.
     private var classes: [String: String] = [:]
     private var changed: (@MainActor (ReloadReport) -> Void)?
 
     /// Starts the iPhone's at once: its catalog is the prototype's.
-    public init(_ start: @escaping (String) throws -> IOSHost) throws {
+    public init(_ start: @escaping (String) throws -> any SimulatorHosting) throws {
         self.start = start
         hosts["iPhone"] = try start("iPhone")
     }
 
     /// The iOS host every command without a session or variant goes to.
-    private var first: IOSHost { hosts["iPhone"]! }
+    private var first: any SimulatorHosting { hosts["iPhone"]! }
     public var catalog: Catalog { first.catalog }
     public var revision: String { first.revision }
     /// The runtime the iPhone's simulator reported at its launch.
@@ -169,7 +183,7 @@ public final class SimulatorHosts: Hosting {
             return HostReply(reload: merged)
         }
         let device = SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants)
-        let host: IOSHost
+        let host: any SimulatorHosting
         do {
             host = try hosts[device] ?? started(device)
         } catch {
@@ -184,7 +198,7 @@ public final class SimulatorHosts: Hosting {
         return reply
     }
 
-    private func started(_ device: String) throws -> IOSHost {
+    private func started(_ device: String) throws -> any SimulatorHosting {
         let host = try start(device)
         hosts[device] = host
         if let changed { host.watch(changed) }
