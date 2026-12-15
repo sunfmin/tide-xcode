@@ -696,27 +696,20 @@ async fn shown_app(
 /// The project name the manifest at `path` gives; none when it is absent
 /// or does not read.
 async fn named(path : String) -> String? {
-  let text = @fs.read_text(path) catch { _ => return None }
-  let json = @json.parse(text) catch { _ => return None }
-  let manifest = @project.Manifest::read(json) catch { _ => return None }
-  Some(manifest.name)
+  Some(@project.Manifest::read(@json.parse(@fs.read_text(path))).name) catch {
+    _ => None
+  }
 }
 
 ///|
 /// What `git -C dir args` prints, trimmed; "" when it fails.
 async fn git_says(dir : String, args : Array[String]) -> String {
-  let ran = @process.run(
-    "git",
-    ["-C", dir, ..args],
-    stdout=Collect,
-    stderr=Discard,
-    accepted_exit_code=_ => true,
-  ) catch {
-    _ => return ""
-  }
-  if ran.exit_code == 0 {
-    ran.stdout_text().trim().to_owned()
-  } else {
-    ""
+  @process.run("git", ["-C", dir, ..args], stdout=Collect, stderr=Discard, accepted_exit_code=code => {
+    code == 0
+  })
+  .stdout_text()
+  .trim()
+  .to_owned() catch {
+    _ => ""
   }
 }

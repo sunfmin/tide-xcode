@@ -53,8 +53,6 @@ pub fn open(String, String) -> @hostwire.Command
 
 pub fn reference(String) -> @json.Json
 
-pub let reference_origin : String
-
 pub fn refused(@hostwire.HostFault) -> WireError
 
 pub fn requested(@json.Json, @protocol.Runtime) -> Requested raise WireError

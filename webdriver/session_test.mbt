@@ -921,17 +921,12 @@ test "an app with no origin names its local repository as its origin or its pack
 
 ///|
 test "without a package the app is the host's reference prototype of tide-xcode's repository" {
-  let app = @webdriver.app(
-    named=None,
-    prototype="Tasks",
-    dir=None,
-    root="",
-    remote="",
+  assert_eq(
+    @webdriver.app(named=None, prototype="Tasks", dir=None, root="", remote=""),
+    {
+      project: "Tasks",
+      origin: "https://github.com/sunfmin/tide-xcode.git",
+      root: "",
+    },
   )
-  assert_eq(app, {
-    project: "Tasks",
-    origin: @webdriver.reference_origin,
-    root: "",
-  })
-  assert_true(app.origin != "")
 }

@@ -359,11 +359,6 @@ pub fn Session::new(
 }
 
 ///|
-/// The origin of the host's own reference prototype, Tasks, which it loads
-/// when given no package: it is of this tool's repository.
-pub let reference_origin : String = "https://github.com/sunfmin/tide-xcode.git"
-
-///|
 /// The app the endpoint's sessions show (`moonlight:app`, profile 1.4,
 /// moonlight-protocol ADR 0008): its project, the `name` of the package's
 /// `tide-xcode.json` (`named`), else the prototype the host loaded; and its
@@ -381,7 +376,7 @@ pub fn app(
 ) -> @protocol.App {
   let origin = match (remote, root, dir) {
     ("", "", Some(dir)) => "file://\{dir}"
-    ("", "", None) => reference_origin
+    ("", "", None) => "https://github.com/sunfmin/tide-xcode.git"
     ("", root, _) => "file://\{root}"
     (remote, _, _) => remote
   }
