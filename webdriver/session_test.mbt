@@ -12,6 +12,7 @@ let light : @protocol.Variant = {
   width: 1024,
   height: 720,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -780,6 +781,7 @@ let phone_light : @protocol.Variant = {
   width: 393,
   height: 852,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -791,6 +793,7 @@ let pad_light : @protocol.Variant = {
   width: 820,
   height: 1180,
   appearance: Light,
+  text_category: None,
 }
 
 ///|
@@ -1070,6 +1073,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
     width: 393,
     height: 852,
     appearance: Light,
+    text_category: None,
   }
   assert_eq(
     session.select(catalogs, "list", Some({ id: None, variant: spanish, })).commands[1],

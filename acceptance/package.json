@@ -7,6 +7,6 @@
     "node": ">=22.23.4"
   },
   "dependencies": {
-    "moonlight-protocol": "github:sunfmin/moonlight-protocol#dd417457371c0f811f0aba07a1c41c4792c17fc3"
+    "moonlight-protocol": "github:sunfmin/moonlight-protocol#3a6798ffe1199b306fb9d8beba918d0a5878b0c4"
   }
 }

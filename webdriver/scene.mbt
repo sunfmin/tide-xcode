@@ -274,6 +274,9 @@ pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
       } else {
         Light
       },
+      // Two of a project's that differ in text size are told apart by the
+      // `id` beside the fields (ADR 0028).
+      text_category: None,
     },
     store: None,
   })
