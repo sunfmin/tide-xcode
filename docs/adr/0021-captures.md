@@ -10,7 +10,7 @@ The trial's silent app waited on cfprefsd: turning on accessibility writes a pre
 
 ## What is drawn
 
-A Mac capture draws its window, and its sheets, active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A prominent toolbar button's glass draws its tint. A field takes focus only when the session's presentation names it; the iOS host refuses the app's own and focuses a list's selected row (amended 2026-12-16).
+A Mac capture draws its window, and its sheets, active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A prominent toolbar button's glass draws its tint. A field takes focus only when the session's presentation names it. The iOS host refuses the app's own, and focuses a list's selected row (amended 2026-12-16).
 
 A session of the WebDriver endpoint draws a scenario after its steps in a window opened anew, whether it opens on it, selects it or resets it, as `captures` does: the version the owner approves in Moonlight is the frame `inspect` judges by digest. Amended 2026-12-14, Claude for Felix: a select had drawn the scenario before its steps, so no approvable version was that frame. A flow that acts steps out starts from a scenario without them.
 
@@ -18,7 +18,7 @@ tide-xcode passes the project's platforms to the host, and a capture of a platfo
 
 ## Limits
 
-On the Mac, iOS's SwiftUI recurses without end drawing any `Stepper` in an iPhone variant, a phone idiom overridden on an iPad-idiom process, and the app ends at the stack guard; no linked stack size ends it. An iPad variant draws it, and so do the kept simulators `captures` draws in, so `check` names none. Amended 2026-12-14, Claude for Felix: this blamed a grouped section or a clear row background before.
+On the Mac, iOS's SwiftUI recurses without end drawing any `Stepper` in an iPhone variant, a phone idiom overridden on an iPad-idiom process, and the app ends at the stack guard; no linked stack size ends it. An iPad variant draws it, and so do the kept simulators `captures` draws in, so `check` names none. Amended 2026-12-14, Claude for Felix: it had blamed a grouped section.
 
 A scenario that ends the app costs only itself: the app is launched again for the rest, and the scenario is `uncovered` with the crash.
 
