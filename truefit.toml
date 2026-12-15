@@ -32,7 +32,7 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 [[promise]]
 name = "mac-host-draws-as-its-tests"
 says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:15"
 check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
@@ -40,6 +40,12 @@ name = "mac-host-paints-sidebar-vibrancy"
 says = "A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same."
 source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
 check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
+
+[[promise]]
+name = "mac-host-lays-a-placeholder-once"
+says = "The capture hides an empty field's label while it draws: its placeholder is laid on once, as the window server shows it."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:11"
+check = ["test HostTests/testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor"]
 
 [[promise]]
 name = "ios-host-linked-with-its-sdk"

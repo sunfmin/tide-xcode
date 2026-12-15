@@ -271,9 +271,11 @@ final class Canvas {
             return made
         }
         let drawn = try make(alpha: true)
-        frame.cacheDisplay(in: bounds, to: drawn)
-        if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
-        drawSheets(in: bounds, into: drawn)
+        Vibrancy.hiding(placeholderLabels) {
+            frame.cacheDisplay(in: bounds, to: drawn)
+            if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
+            drawSheets(in: bounds, into: drawn)
+        }
         var bitmap = drawn
         if opaque {
             bitmap = try make(alpha: false)
@@ -290,6 +292,16 @@ final class Canvas {
             throw HostError.refused("the frame does not encode as PNG")
         }
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
+    }
+
+    /// The label each empty field shows its placeholder in. `cacheDisplay`
+    /// draws the field's cell, which the screen never shows, and then that
+    /// label over it: the translucent placeholder twice, as dark as typed
+    /// text (macOS 27.2). A field being edited hides its label itself, and
+    /// is left as it is.
+    private var placeholderLabels: [CALayer] {
+        fields.filter(\.stringValue.isEmpty).flatMap(\.subviews)
+            .filter { !$0.isHidden && String(describing: type(of: $0)).hasSuffix("SimpleLabel") }.compactMap(\.layer)
     }
 
     /// Fills each glass the window server composites and `cacheDisplay`
@@ -326,7 +338,7 @@ final class Canvas {
             let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
             NSGraphicsContext.current?.cgContext.flush()
             for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
-            Vibrancy.hiding(vibrant) {
+            Vibrancy.hiding(vibrant.map(\.layer)) {
                 draw(content, content.bounds)
                 // A scroll view's document is drawn by itself, where the
                 // scroll view shows it: `cacheDisplay` of a column's content
@@ -711,17 +723,18 @@ final class Canvas {
         }
     }
 
+    /// Every AppKit field of the windows drawn: their frame views', as the
+    /// toolbar's fields are outside the content view.
+    private var fields: [NSTextField] {
+        drawnWindows.compactMap { $0.window.contentView?.superview ?? $0.window.contentView }
+            .flatMap(Canvas.views).compactMap { $0 as? NSTextField }
+    }
+
     /// The editable AppKit field drawn where `frame` (screen points, of the
     /// field's own window: the host window's or a sheet's) is.
     private func textField(at frame: NSRect?) -> NSTextField? {
         guard let frame else { return nil }
-        func fields(_ view: NSView) -> [NSTextField] {
-            ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
-        }
-        // Each window's frame view: the toolbar's fields are outside its
-        // content view.
-        let roots = drawnWindows.compactMap { $0.window.contentView?.superview ?? $0.window.contentView }
-        return roots.flatMap(fields).filter(\.isEditable).first { field in
+        return fields.filter(\.isEditable).first { field in
             guard let window = field.window else { return false }
             let shown = window.convertToScreen(field.convert(field.bounds, to: nil))
             return frame.contains(NSPoint(x: shown.midX, y: shown.midY)) || shown.contains(NSPoint(x: frame.midX, y: frame.midY))
