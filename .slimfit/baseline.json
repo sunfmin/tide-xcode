@@ -295,6 +295,14 @@
       "end": 229,
       "hash": "77d58ae2ef38fd0a",
       "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone', 'an unavailable reviewer is refused and the change stays blocked', 'stale evidence: evidence of another revision is refused'"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/approval.mbt",
+      "start": 12,
+      "end": 206,
+      "hash": "250b84ca282b530a",
+      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones'"
     }
   ],
   "kept_levels": [
