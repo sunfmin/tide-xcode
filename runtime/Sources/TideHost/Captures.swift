@@ -87,11 +87,12 @@ public enum Captures {
                             break scenarios
                         }
                         switch why {
-                        case .hung? where !retried, .killed? where !retried:
-                            retried = true
-                            log("\(said): launched the host again, retrying it once")
-                            continue
                         case .hung?, .killed?:
+                            if !retried {
+                                retried = true
+                                log("\(said): launched the host again, retrying it once")
+                                continue
+                            }
                             if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
                         case .ended?:
                             crashed[scenario.id] = "\(error)"

@@ -203,6 +203,15 @@ func main() {
             return host
         }
     }
+    /// Says `host` is ready, then answers each command line until the input
+    /// ends, and this process with it.
+    func serve(_ host: any Hosting) {
+        var ready = HostReply(catalog: host.catalog)
+        ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
+        CommandLoop.emit(ready)
+        CommandLoop.start { host.handle($0) }
+        RunLoop.main.run()
+    }
     do {
         if options.device != nil, options.platform != .iOS {
             throw HostError.refused("--device runs the iOS host's app on a device: give it with --platform iOS")
@@ -216,18 +225,11 @@ func main() {
             // process.
             let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
-            var ready = HostReply(catalog: host.catalog)
-            ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
-            CommandLoop.emit(ready)
-            CommandLoop.start { host.handle($0) }
-            RunLoop.main.run()
+            serve(host)
         case "draw":
             guard let library = options.library, let revision = options.revision else { fail("draw takes --library <file> and --revision <digest>") }
             do {
-                let host = try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch, built: (library, revision))
-                CommandLoop.emit(HostReply(catalog: host.catalog))
-                CommandLoop.start { host.handle($0) }
-                RunLoop.main.run()
+                serve(try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch, built: (library, revision)))
             } catch {
                 var reply = HostReply(error: "\(error)")
                 reply.fault = error as? ModuleFault
