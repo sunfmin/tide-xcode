@@ -34,6 +34,29 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(delivered.first?.properties, ["item_id": .string("item-1"), "position": .integer(2)])
     }
 
+    func testTheLiveSinkPostsTheEventsAndFailsUnlessTheServiceTakesThem() async throws {
+        let sink = HTTPAnalyticsSink(endpoint: URL(string: "https://events.example.test/in")!, session: StubService.session)
+        let events = [SentEvent(.itemCompleted(itemId: "item-1", position: 2), at: Date(timeIntervalSince1970: 0))]
+        StubService.answer = .success((204, Data()))
+        try await sink.deliver(events)
+        let posted = try XCTUnwrap(StubService.sent)
+        XCTAssertEqual(posted.request.url?.absoluteString, "https://events.example.test/in")
+        XCTAssertEqual(posted.request.httpMethod, "POST")
+        XCTAssertEqual(posted.request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(posted.body)
+        XCTAssertTrue(String(decoding: body, as: UTF8.self).contains("1970-01-01T00:00:00Z"), "times are ISO 8601")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        XCTAssertEqual(try decoder.decode([SentEvent].self, from: body), events)
+        StubService.answer = .success((503, Data()))
+        do {
+            try await sink.deliver(events)
+            XCTFail("a 503 delivered")
+        } catch {
+            XCTAssertEqual(error as? AnalyticsError, .notDelivered)
+        }
+    }
+
     /// Each event of the plan is a case of the generated enum, by name.
     func testTheEventsAreTheTrackingPlans() throws {
         let plan = try JSONSerialization.jsonObject(with: projectFile("analytics/tracking-plan.json")) as! [String: Any]

@@ -49,9 +49,11 @@ public protocol SupportClient: Sendable {
 /// store listing: https://developer.apple.com/app-store/review/guidelines/#support
 public struct LiveSupportClient: SupportClient {
     let endpoint: URL?
+    let session: URLSession
 
-    public init(endpoint: URL? = LiveConfiguration.value("SUPPORT_ENDPOINT").flatMap(URL.init(string:))) {
+    public init(endpoint: URL? = LiveConfiguration.value("SUPPORT_ENDPOINT").flatMap(URL.init(string:)), session: URLSession = .shared) {
         self.endpoint = endpoint
+        self.session = session
     }
 
     public func submit(_ feedback: Feedback) async -> SupportOutcome {
@@ -61,7 +63,7 @@ public struct LiveSupportClient: SupportClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         do {
             request.httpBody = try JSONEncoder().encode(feedback)
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await session.data(for: request)
             guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
                 return .failed("Support did not take the message.")
             }

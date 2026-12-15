@@ -78,6 +78,71 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
     }
 
+    /// A host of one simulator that draws nothing: what each was asked, and
+    /// a refusal of the scenario `broken`
+    /// and, as every host's, of a session it does not hold.
+    private final class StillHost: SimulatorHosting {
+        let platform = HostPlatform.iOS, revision = "r1", runtime = HostRuntime.current
+        let catalog = try! JSONDecoder().decode(Catalog.self, from: Data("""
+            {"abi": 2, "prototype": "P", "screens": [], "scenarios": [], "variants": \(String(decoding: try! JSONEncoder().encode([
+                Variant("iphone", platform: "iPhone", width: 393, height: 852), Variant("ipad", platform: "iPad", width: 820, height: 1180),
+            ]), as: UTF8.self))}
+            """.utf8))
+        let device: String
+        var asked: [HostCommand.Name] = []
+        private var open: Set<String> = []
+        init(_ device: String) { self.device = device }
+        func handle(_ command: HostCommand) -> HostReply {
+            asked.append(command.command)
+            guard let session = command.session else { return HostReply() }
+            if command.command == .open, command.scenario != "broken" { open.insert(session) }
+            guard open.contains(session) else { return HostReply(error: "refused") }
+            if command.command == .close { open.remove(session) }
+            return HostReply()
+        }
+        func reload() -> ReloadReport {
+            ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
+                         error: device == "iPhone" ? "the iPhone's does not build" : nil)
+        }
+        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
+        func relaunched() throws -> Relaunch? { nil }
+        func close() {}
+    }
+
+    func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
+        var started: [String: StillHost] = [:]
+        var refused = true
+        let hosts = try SimulatorHosts { device in
+            if device == "iPad", refused { throw HostError.refused("no iPad") }
+            let host = StillHost(device)
+            started[device] = host
+            return host
+        }
+        var open = HostCommand(.open, session: "a", scenario: "s", variant: "ipad")
+        open.id = 7
+        let failed = hosts.handle(open)
+        XCTAssertEqual(failed.id, 7, "the refusal answers its command")
+        XCTAssertTrue(failed.error?.contains("no iPad") == true, "\(failed)")
+        refused = false
+        XCTAssertNotNil(hosts.handle(HostCommand(.open, session: "a", scenario: "broken", variant: "ipad")).error)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect], "an open refused keeps no session")
+        for command in [open, HostCommand(.inspect, session: "a"), HostCommand(.close, session: "a"), HostCommand(.inspect, session: "a")] {
+            _ = hosts.handle(command)
+        }
+        XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+    }
+
+    func testAReloadIsEverySimulatorsWithTheFirstError() throws {
+        let hosts = try SimulatorHosts { StillHost($0) }
+        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
+        let report = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
+        XCTAssertEqual(report.sessions.map(\.session).sorted(), ["iPad", "iPhone"])
+        XCTAssertEqual(report.buildSeconds, 4, "each simulator's build")
+        XCTAssertEqual(report.error, "the iPhone's does not build")
+    }
+
     func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {
         XCTAssertTrue(IOSHost.inSimulator("captures", asked: nil))
         for verb in ["serve", "replay", "measure", "screenshots"] { XCTAssertFalse(IOSHost.inSimulator(verb, asked: nil), verb) }

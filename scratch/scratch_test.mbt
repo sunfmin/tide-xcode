@@ -1,4 +1,4 @@
-// tide-cli skeleton 26, b419e844a06ae69a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+// tide-cli skeleton 27, b419e844a06ae69a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 
 ///|
 async test "a scratch directory is new and empty, named by the prefix, and gone after" {

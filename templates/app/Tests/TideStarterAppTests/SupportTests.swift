@@ -27,4 +27,22 @@ final class SupportTests: XCTestCase {
         let outcome = await LiveSupportClient(endpoint: nil).submit(Feedback(message: "m", consent: .undecided, diagnostics: .current()))
         XCTAssertEqual(outcome, .failed("Support is not configured: set SUPPORT_ENDPOINT."))
     }
+
+    func testTheLiveClientPostsTheFeedbackAndAnswersTheTicketOrWhyNot() async throws {
+        let client = LiveSupportClient(endpoint: URL(string: "https://support.example.test/in")!, session: StubService.session)
+        let feedback = Feedback(message: "Hello", consent: .undecided, diagnostics: .current())
+        StubService.answer = .success((201, Data("T-9".utf8)))
+        let sent = await client.submit(feedback)
+        XCTAssertEqual(sent, .sent(ticket: "T-9"))
+        let posted = try XCTUnwrap(StubService.sent)
+        XCTAssertEqual(posted.request.url?.absoluteString, "https://support.example.test/in")
+        XCTAssertEqual(posted.request.httpMethod, "POST")
+        XCTAssertEqual(posted.request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(try JSONDecoder().decode(Feedback.self, from: XCTUnwrap(posted.body)), feedback)
+        StubService.answer = .success((500, Data()))
+        let refused = await client.submit(feedback)
+        XCTAssertEqual(refused, .failed("Support did not take the message."))
+        StubService.answer = .failure(URLError(.notConnectedToInternet))
+        guard case .failed = await client.submit(feedback) else { return XCTFail("offline, yet sent") }
+    }
 }

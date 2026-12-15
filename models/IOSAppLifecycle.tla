@@ -12,7 +12,8 @@
    SIGTERM, SIGINT and SIGHUP through endOnExit's handler, which calls
    exit() on another thread while the main thread goes on; exit() runs
    endAll, unlocked, then the process dies. SIGKILL ends it at any step with
-   nothing run. A reload, and a device, are not modelled. *)
+   nothing run. A reload, a device and a kept simulator, whose one claim a
+   run waits for, are not modelled. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS NRuns, NIds

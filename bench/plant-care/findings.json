@@ -169,6 +169,26 @@
       "why": "the screen has no prominent primary action: the app's choice, the rule's intent"
     },
     {
+      "key": "readable_width:add/add-sheet#add.name",
+      "true": true,
+      "why": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column"
+    },
+    {
+      "key": "readable_width:add/add-sheet#add.room",
+      "true": true,
+      "why": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column"
+    },
+    {
+      "key": "readable_width:add/add-sheet#plant.note",
+      "true": true,
+      "why": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column"
+    },
+    {
+      "key": "readable_width:detail/detail#plant.note",
+      "true": true,
+      "why": "the iPad's Form is stretched across the pane, its field 632 pt wide: the app's own, which bounds no column"
+    },
+    {
       "key": "repeated_text:add/add-sheet#text_field",
       "true": false,
       "why": "one text field read twice, as a field and by its identifier"
