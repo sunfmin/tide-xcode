@@ -359,13 +359,44 @@ pub fn Session::new(
 }
 
 ///|
+/// The origin of the host's own reference prototype, Tasks, which it loads
+/// when given no package: it is of this tool's repository.
+pub let reference_origin : String = "https://github.com/sunfmin/tide-xcode.git"
+
+///|
+/// The app the endpoint's sessions show (`moonlight:app`, profile 1.4,
+/// moonlight-protocol ADR 0008): its project, the `name` of the package's
+/// `tide-xcode.json` (`named`), else the prototype the host loaded; and its
+/// source, the package's Git `root` and `remote` origin. The origin is never
+/// empty, as a client files a note only on an app that names one: a
+/// repository with no remote is its own origin (`file://<root>`), a package
+/// in none is (`file://<dir>`), and without a package the host's reference
+/// prototype is this tool's.
+pub fn app(
+  named~ : String?,
+  prototype~ : String,
+  dir~ : String?,
+  root~ : String,
+  remote~ : String,
+) -> @protocol.App {
+  let origin = match (remote, root, dir) {
+    ("", "", Some(dir)) => "file://\{dir}"
+    ("", "", None) => reference_origin
+    ("", root, _) => "file://\{root}"
+    (remote, _, _) => remote
+  }
+  { project: named.unwrap_or(prototype), origin, root, }
+}
+
+///|
 /// New Session's value: the id and the capabilities it was given. `url` is
-/// where the endpoint serves; a session that asked for a socket is told
-/// where its own is.
+/// where the endpoint serves and `app` the app its sessions show; a session
+/// that asked for a socket is told where its own is.
 pub fn Session::created(
   self : Session,
   asked : Requested,
   provider~ : String,
+  app~ : @protocol.App,
   idle~ : Int32,
   url~ : String,
 ) -> Json {
@@ -379,6 +410,7 @@ pub fn Session::created(
     (@protocol.capability_provider, Json::string(provider)),
     ("moonlight:scenario", Json::string(self.scenario)),
     (@protocol.capability_runtime, @json.to_json(self.runtime)),
+    (@protocol.capability_app, @json.to_json(app)),
     ("tide-xcode:idle", Json::number(idle.to_double())),
   ])
   if self.target is Some(t) {

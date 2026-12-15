@@ -159,6 +159,10 @@ const cases = [
   ['discovers, selects, resets and changes the variant of the Tasks views, and inspects them', async (ctx) => {
     const e = await ctx.endpoint()
     const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    // The app it shows (profile 1.4): Tasks, with no tide-xcode.json, is named
+    // by its prototype, and its source is the repository that holds it.
+    const git = (...args) => execFileSync('git', ['-C', opt('--package'), ...args], { encoding: 'utf8' }).trim()
+    assert.deepEqual(b.capabilities['moonlight:app'], { project: 'Tasks', origin: git('remote', 'get-url', 'origin'), root: git('rev-parse', '--show-toplevel') })
     const { scenarios } = await b.moonlightListScenarios()
     const ids = scenarios.map((s) => s.id)
     for (const id of ['list-loaded', 'list-long', 'detail', 'settings', 'moonlight.conformance']) assert.ok(ids.includes(id), id)

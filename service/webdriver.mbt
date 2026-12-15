@@ -43,6 +43,9 @@ priv struct Provider {
   /// The prototype's revision: how many builds of different sources it has
   /// shown, from 1.
   mut revision : @webdriver.Revision
+  /// The app every session shows (`moonlight:app`), known once the host
+  /// has said which prototype it loaded.
+  mut app : @protocol.App
   subscriptions : Ref[Int32]
 }
 
@@ -60,6 +63,7 @@ async fn webdriver(
     url: "",
     scenes: {},
     revision: @webdriver.Revision::new(""),
+    app: { project: "", origin: "", root: "", },
     subscriptions: Ref(0),
   }
   let mut served = 0
@@ -86,6 +90,7 @@ async fn webdriver(
     }
     provider.host = Some(host)
     provider.revision = @webdriver.Revision::new(host.revision)
+    provider.app = shown_app(options.package_dir, host.catalogs)
     // Loopback alone: the endpoint is reached from another machine only
     // through a forward the owner sets up (Rex), never by listening wider.
     let server = @http.Server(
@@ -361,6 +366,7 @@ async fn Provider::new_session(self : Provider, body : Json) -> Json {
   session.created(
     asked,
     provider=self.options.provider,
+    app=self.app,
     idle=self.options.idle,
     url=self.url,
   )
@@ -654,4 +660,63 @@ async fn random_id() -> String {
   let file = @fs.open("/dev/urandom", mode=ReadOnly)
   defer file.close()
   @webdriver.hex(file.read_exactly(16))
+}
+
+///|
+/// The app the prototype at `package_dir` is (`@webdriver.app`): the name
+/// its `tide-xcode.json` gives, when it has one that reads, else the first
+/// prototype the host loaded (`catalogs`); and the Git root and origin of
+/// the package, none outside a repository or without a remote.
+async fn shown_app(
+  package_dir : String?,
+  catalogs : Array[@webdriver.Catalog],
+) -> @protocol.App {
+  let (named, root) = match package_dir {
+    Some(dir) =>
+      (
+        named(at(dir, @project.manifest_path)),
+        git_says(dir, ["rev-parse", "--show-toplevel"]),
+      )
+    None => (None, "")
+  }
+  @webdriver.app(
+    named~,
+    prototype=catalogs.get(0).map(c => c.prototype).unwrap_or(""),
+    dir=package_dir,
+    root~,
+    remote=if root == "" {
+      ""
+    } else {
+      git_says(root, ["remote", "get-url", "origin"])
+    },
+  )
+}
+
+///|
+/// The project name the manifest at `path` gives; none when it is absent
+/// or does not read.
+async fn named(path : String) -> String? {
+  let text = @fs.read_text(path) catch { _ => return None }
+  let json = @json.parse(text) catch { _ => return None }
+  let manifest = @project.Manifest::read(json) catch { _ => return None }
+  Some(manifest.name)
+}
+
+///|
+/// What `git -C dir args` prints, trimmed; "" when it fails.
+async fn git_says(dir : String, args : Array[String]) -> String {
+  let ran = @process.run(
+    "git",
+    ["-C", dir, ..args],
+    stdout=Collect,
+    stderr=Discard,
+    accepted_exit_code=_ => true,
+  ) catch {
+    _ => return ""
+  }
+  if ran.exit_code == 0 {
+    ran.stdout_text().trim().to_owned()
+  } else {
+    ""
+  }
 }

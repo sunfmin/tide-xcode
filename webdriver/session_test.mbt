@@ -257,7 +257,14 @@ test "New Session's value names the session, its runtime and its own socket when
     "capabilities": { "alwaysMatch": { "webSocketUrl": true } },
   })
   let (session, _) = @webdriver.Session::new("s", read, catalogs)
-  guard session.created(read, provider="p", idle=60, url="http://127.0.0.1:9")
+  let app : @protocol.App = { project: "Tasks", origin: "o", root: "/r", }
+  guard session.created(
+      read,
+      provider="p",
+      app~,
+      idle=60,
+      url="http://127.0.0.1:9",
+    )
     is Object(o) &&
     o.get("capabilities") is Some(Object(caps)) else {
     abort("no capabilities")
@@ -271,8 +278,9 @@ test "New Session's value names the session, its runtime and its own socket when
   assert_eq(caps.get(@protocol.capability_runtime), Some(@json.to_json(mac)))
   assert_eq(caps.get("tide-xcode:idle"), Some(Json::number(60.0)))
   assert_eq(caps.get(@protocol.capability_target), None)
+  assert_eq(caps.get(@protocol.capability_app), Some(@json.to_json(app)))
   let quiet = asked(Json::null())
-  guard session.created(quiet, provider="p", idle=0, url="http://x")
+  guard session.created(quiet, provider="p", app~, idle=0, url="http://x")
     is Object(q) &&
     q.get("capabilities") is Some(Object(qcaps)) else {
     abort("no capabilities")
@@ -867,4 +875,63 @@ test "a session bound to a target lists, opens and selects only its device's var
     any.select(ios_catalogs, "empty", Some(pad_light)).variant,
     pad_light,
   )
+}
+
+///|
+test "the app a session shows: the manifest's name, the package's Git origin and root" {
+  assert_eq(
+    @webdriver.app(
+      named=Some("Pantry"),
+      prototype="Pantry",
+      dir=Some("/a/pantry"),
+      root="/a/pantry",
+      remote="git@github.com:o/pantry.git",
+    ),
+    {
+      project: "Pantry",
+      origin: "git@github.com:o/pantry.git",
+      root: "/a/pantry",
+    },
+  )
+}
+
+///|
+test "an app with no origin names its local repository as its origin; one with no repository, its package" {
+  assert_eq(
+    @webdriver.app(
+      named=Some("Pantry"),
+      prototype="Pantry",
+      dir=Some("/a/pantry"),
+      root="/a/pantry",
+      remote="",
+    ),
+    { project: "Pantry", origin: "file:///a/pantry", root: "/a/pantry", },
+  )
+  assert_eq(
+    @webdriver.app(
+      named=None,
+      prototype="Tasks",
+      dir=Some("/a/tasks"),
+      root="",
+      remote="",
+    ),
+    { project: "Tasks", origin: "file:///a/tasks", root: "", },
+  )
+}
+
+///|
+test "without a package the app is the host's own reference prototype, of tide-xcode's repository" {
+  let app = @webdriver.app(
+    named=None,
+    prototype="Tasks",
+    dir=None,
+    root="",
+    remote="",
+  )
+  assert_eq(app, {
+    project: "Tasks",
+    origin: @webdriver.reference_origin,
+    root: "",
+  })
+  assert_true(app.origin != "")
 }
