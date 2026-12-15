@@ -115,14 +115,6 @@ async fn webdriver(
       }
     }
     provider.url = "http://\{server.local_addr()}"
-    announce(
-      @webdriver.serving(
-        provider.url,
-        provider=options.provider,
-        host=options.platform.host().name(),
-        catalogs=host.catalogs,
-      ),
-    )
     group.spawn_bg(no_wait=true, () => {
       server.run_forever(
         (request, conn) => {
@@ -135,8 +127,19 @@ async fn webdriver(
     if options.idle > 0 {
       group.spawn_bg(no_wait=true, () => provider.expire())
     }
-    // The provider runs until whoever started it closes its stdin.
-    let _ = @stdio.stdin.drop_all() catch { _ => 0L }
+    // It is registered once it listens, so whoever reads its line or its
+    // file can connect, and until whoever started it closes its stdin.
+    provider.registered(() => {
+      announce(
+        @webdriver.serving(
+          provider.url,
+          provider=options.provider,
+          host=options.platform.host().name(),
+          catalogs=host.catalogs,
+        ),
+      )
+      let _ = @stdio.stdin.drop_all() catch { _ => 0L }
+    })
     for id in provider.scenes.keys().collect() {
       provider.end(id)
     }

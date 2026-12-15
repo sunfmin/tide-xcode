@@ -1,0 +1,89 @@
+///|
+/// An endpoint of `provider` on the iOS host's app on a Mac, for the project
+/// at /p/Todo.
+fn ios_endpoint(provider : String) -> @protocol.Registration {
+  @webdriver.registration(
+    "http://127.0.0.1:52001",
+    pid=42,
+    provider~,
+    measured={
+      platform: "ipados",
+      device_family: "mac",
+      environment: Compatibility,
+      os_version: "27.2",
+    },
+    app={ project: "Todo", origin: "file:///p/Todo", root: "", },
+    package_dir=Some("/p/Todo"),
+    started="2026-12-15T08:00:00Z",
+  )
+}
+
+///|
+test "the registry is under XDG_STATE_HOME when that is absolute, else under the home, else nowhere" {
+  let home = "/h/.local/state/moonlight-protocol/providers"
+  assert_eq(
+    @webdriver.registry({ "XDG_STATE_HOME": "/s", "HOME": "/h" }),
+    Some("/s/moonlight-protocol/providers"),
+  )
+  for state in ["", "state"] {
+    assert_eq(
+      @webdriver.registry({ "XDG_STATE_HOME": state, "HOME": "/h" }),
+      Some(home),
+    )
+  }
+  assert_eq(@webdriver.registry({ "HOME": "/h" }), Some(home))
+  assert_eq(@webdriver.registry({}), None)
+}
+
+///|
+test "an endpoint's file is named by its pid and port and reads back; one off loopback is none" {
+  let it = ios_endpoint("tide-xcode/2")
+  assert_eq(@webdriver.file_name(it), "42-52001.json")
+  let text = (r : @protocol.Registration) => @json.to_json(r).stringify()
+  assert_eq(@webdriver.registered(text(it)), Some(it))
+  for
+    url in [
+      "http://localhost:52001", "http://127.0.0.1:", "http://127.0.0.1:1@evil.example",
+      "http://127.0.0.1:52001/x", "https://127.0.0.1:52001",
+    ] {
+    assert_eq(@webdriver.registered(text({ ..it, url, })), None)
+  }
+  assert_eq(@webdriver.registered(text({ ..it, pid: 0, })), None)
+  assert_eq(@webdriver.registered("{"), None)
+}
+
+///|
+test "a provider runs as its file says only when its Status names it and its profile" {
+  let it = ios_endpoint("tide-xcode/2")
+  let says = (provider : String, profile : String) => {
+    @webdriver.is_answered_by(
+      it,
+      "{\"value\":{\"moonlight:provider\":\"\{provider}\",\"moonlight:profiles\":[\"\{profile}\"]}}",
+    )
+  }
+  assert_true(says("tide-xcode/2", it.profile))
+  assert_false(says("tide-xcode/1", it.profile))
+  assert_false(says("tide-xcode/2", "0.9"))
+  assert_false(@webdriver.is_answered_by(it, ""))
+}
+
+///|
+test "live reuses its own version's endpoint of the project and host, replaces another version's and leaves every other" {
+  let stands = (
+    provider : String,
+    package_dir : String,
+    host : @design.Platform,
+  ) => {
+    @webdriver.standing(
+      ios_endpoint(provider),
+      package_dir~,
+      host~,
+      provider="tide-xcode/2",
+    )
+  }
+  assert_eq(stands("tide-xcode/2", "/p/Todo", IOS), Reuse)
+  assert_eq(stands("tide-xcode/1", "/p/Todo", IOS), Replace)
+  assert_eq(stands("tide-xcode/2", "/p/Todo", MacOS), Other)
+  assert_eq(stands("tide-xcode/1", "/p/Other", IOS), Other)
+  assert_eq(stands("device-farm/2", "/p/Todo", IOS), Other)
+}

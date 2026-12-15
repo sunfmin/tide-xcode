@@ -39,6 +39,7 @@ async fn answer(
         emit,
       )
     }
+    Live(dir~, unbind~) => live(dir, unbind~, tool=provider, emit)
     Doctor =>
       Doctor(
         findings=FixedArray::from_array(
@@ -454,6 +455,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       Version(dir=resolve(dir), bump~, to~, dry_run~, replay~)
     Release(verb~, dir~) => Release(verb~, dir=resolve(dir))
     Add(dir~, capability~) => Add(dir=resolve(dir), capability~)
+    Live(dir~, unbind~) => Live(dir=resolve(dir), unbind~)
     Webdriver(port~, tide_host~, package_dir~, product~, idle~, platform~) =>
       Webdriver(
         port~,

@@ -667,13 +667,19 @@ pub fn host(
     "--package",
     dir,
     "--product",
-    "\{m.name}Scenes",
+    m.scenes(),
     "--targets",
     m.platforms.iter().map(p => p.name()).join(","),
     "--platform",
     on.host().name(),
   ] +
   extra
+}
+
+///|
+/// The library product that holds the project's scenes, which a host loads.
+pub fn Manifest::scenes(self : Manifest) -> String {
+  "\{self.name}Scenes"
 }
 
 ///|

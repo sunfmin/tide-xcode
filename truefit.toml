@@ -822,7 +822,7 @@ check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTh
 
 [[promise]]
 name = "webdriver-names-its-app"
-says = "The endpoint serves profile 1.4, pinned at dd41745, and answers moonlight:app in every New Session"
+says = "The endpoint serves profile 1.4 (1.5 since [ADR 0032](0032-live.md)) and answers moonlight:app in every New Session"
 source = "docs/adr/0027-app-a-session-shows.md:7"
 check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
 
@@ -864,6 +864,42 @@ check = [
     "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
     "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",
 ]
+
+[[promise]]
+name = "endpoint-registers-while-it-listens"
+says = "once it listens, and removes it when it stops, by its stdin closing or a signal, before its port closes."
+source = "docs/adr/0032-live.md:9"
+check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client", "test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "live-reuses-its-own-version"
+says = "It reuses an endpoint registered for the same package and host that answers and is of its own version."
+source = "docs/adr/0032-live.md:17"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "live-replaces-another-version"
+says = "One of another version, older or newer, is stopped and started again"
+source = "docs/adr/0032-live.md:17"
+check = ["test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "live-ends-only-its-own"
+says = "It ends only the endpoints it started, and removes the file of a provider that is surely gone."
+source = "docs/adr/0032-live.md:17"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own", "test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "live-host-failure-costs-its-platforms"
+says = "A host that does not start costs only its own platforms"
+source = "docs/adr/0032-live.md:21"
+check = ["test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
+
+[[promise]]
+name = "live-leaves-other-providers"
+says = "Every other provider is left alone."
+source = "docs/adr/0032-live.md:17"
+check = ["test live reuses its own version's endpoint of the project and host, replaces another version's and leaves every other"]
 
 [[promise]]
 name = "touch-through-sheet-covers-none"

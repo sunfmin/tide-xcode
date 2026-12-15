@@ -2,7 +2,7 @@
 
 ///|
 /// Version of the profile these bindings implement.
-pub let profile_version : String = "1.4"
+pub let profile_version : String = "1.5"
 
 ///|
 /// Prefix of every extension capability, command, event and locator strategy.
@@ -46,6 +46,10 @@ pub let features : ReadOnlyArray[String] = [
   "discovery", "inspection", "frames", "reload", "actions", "screenshots", "scrolling",
   "binding",
 ]
+
+///|
+/// Where a running provider announces itself: one Registration per provider, in this directory under $XDG_STATE_HOME, or under ~/.local/state when that is unset, empty or relative.
+pub let registry_directory : String = "moonlight-protocol/providers"
 
 ///|
 /// A new frame is available. Frame numbers rise by one per frame of the session; a gap means events were missed.
@@ -390,6 +394,7 @@ pub(all) struct Variant {
   width : Int32
   height : Int32
   appearance : Appearance
+  text_category : String?
 }
 
 ///|
@@ -399,6 +404,9 @@ pub impl ToJson for Variant with fn to_json(self) {
   o["width"] = @json.to_json(self.width)
   o["height"] = @json.to_json(self.height)
   o["appearance"] = @json.to_json(self.appearance)
+  if self.text_category is Some(v) {
+    o["textCategory"] = @json.to_json(v)
+  }
   Json::object(o)
 }
 
@@ -410,6 +418,7 @@ pub impl @json.FromJson for Variant with fn from_json(json, path) {
     width: required(o, "width", path),
     height: required(o, "height", path),
     appearance: required(o, "appearance", path),
+    text_category: optional(o, "textCategory", path),
   }
 }
 
@@ -632,6 +641,55 @@ pub impl @json.FromJson for App with fn from_json(json, path) {
     project: required(o, "project", path),
     origin: required(o, "origin", path),
     root: required(o, "root", path),
+  }
+}
+
+///|
+/// How a running provider announces itself on its host: the content of its own file in the registry.
+#derive(Eq, Debug)
+pub(all) struct Registration {
+  url : String
+  pid : Int32
+  profile : String
+  provider : String
+  runtimes : Array[Runtime]
+  app : App?
+  package_ : String?
+  started : String
+}
+
+///|
+pub impl ToJson for Registration with fn to_json(self) {
+  let o : Map[String, Json] = Map([])
+  o["url"] = @json.to_json(self.url)
+  o["pid"] = @json.to_json(self.pid)
+  o["profile"] = @json.to_json(self.profile)
+  o["provider"] = @json.to_json(self.provider)
+  o["runtimes"] = @json.to_json(self.runtimes)
+  if self.app is Some(v) {
+    o["app"] = @json.to_json(v)
+  }
+  if self.package_ is Some(v) {
+    o["package"] = @json.to_json(v)
+  }
+  o["started"] = @json.to_json(self.started)
+  Json::object(o)
+}
+
+///|
+pub impl @json.FromJson for Registration with fn from_json(json, path) {
+  guard json is Object(o) else {
+    raise path.error("expected a Registration object")
+  }
+  Registration::{
+    url: required(o, "url", path),
+    pid: required(o, "pid", path),
+    profile: required(o, "profile", path),
+    provider: required(o, "provider", path),
+    runtimes: required(o, "runtimes", path),
+    app: optional(o, "app", path),
+    package_: optional(o, "package", path),
+    started: required(o, "started", path),
   }
 }
 
