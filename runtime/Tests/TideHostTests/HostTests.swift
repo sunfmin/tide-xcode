@@ -572,31 +572,60 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(shot, try Data(contentsOf: URL(fileURLWithPath: capture.path)))
     }
 
-    /// A sheet's catalog strings are the variant's language's, and so are
-    /// the window's under it: the host leaves the process's locale, by
-    /// which the window's resolve, as it is: making it the variant's drew
-    /// a zh-Hans window's catalog strings in English (macOS 27.2).
-    func testAMacSheetsCatalogStringsAreTheVariantsLanguageAndTheWindowsStayIt() throws {
+    /// A bundle whose catalog says "Cancel" in three languages.
+    private func catalog() throws -> Bundle {
         let strings = out.appendingPathComponent("Strings.bundle")
         for (language, cancel) in [("en", "Cancel"), ("es", "Cancelar"), ("zh-Hans", "取消")] {
             let lproj = strings.appendingPathComponent("\(language).lproj")
             try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
             try "\"Cancel\" = \"\(cancel)\";\n".write(to: lproj.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
         }
-        let bundle = try XCTUnwrap(Bundle(url: strings))
+        return try XCTUnwrap(Bundle(url: strings))
+    }
+
+    /// A sheet's catalog strings are the variant's language's, and so are
+    /// the window's under it, its title among them: the host leaves the
+    /// process's locale as it is: making it the variant's drew
+    /// a zh-Hans window's catalog strings in English (macOS 27.2).
+    func testAMacSheetsCatalogStringsAreTheVariantsLanguageAndTheWindowsStayIt() throws {
+        let bundle = try catalog()
         for (locale, cancel) in [("es_ES", "Cancelar"), ("zh-Hans", "取消")] {
             let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
             let canvas = Canvas(variant, whole: false)
             defer { canvas.close() }
-            canvas.place(NSHostingView(rootView: Text("Cancel", bundle: bundle).accessibilityIdentifier("window.cancel")
-                .sheet(isPresented: .constant(true)) {
-                    Text("Cancel", bundle: bundle).accessibilityIdentifier("sheet.cancel").frame(width: 400, height: 300)
-                }
-                .variant(variant)))
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                Text("Cancel", bundle: bundle).accessibilityIdentifier("window.cancel")
+                    .navigationTitle(Text("Cancel", bundle: bundle))
+                    .toolbar { Button("Settings") {} }
+            }
+            .sheet(isPresented: .constant(true)) {
+                Text("Cancel", bundle: bundle).accessibilityIdentifier("sheet.cancel").frame(width: 400, height: 300)
+            }
+            .variant(variant)))
             let found = canvas.found()
-            XCTAssertEqual(["window.cancel", "sheet.cancel"].map { id in found.first { $0.id == id }.flatMap { $0.text ?? $0.label } }, [cancel, cancel],
+            XCTAssertEqual(["window.cancel", "navigation-title", "sheet.cancel"].map { id in found.first { $0.id == id }.flatMap { $0.text ?? $0.label } }, [cancel, cancel, cancel],
                            "\(locale): \(found.map { "\($0.id ?? $0.role)" })")
         }
+    }
+
+    /// A session turned to a variant in another language has its window's
+    /// title in that one, as its content is; drawn again in the same one,
+    /// it keeps its view.
+    func testAMacWindowsTitleFollowsItsSessionToAnotherLanguage() throws {
+        titled = try catalog()
+        let module = try LoadedModule(describe: describeTitled, call: { _ in strdup("{}")! }, render: renderTitled, free: { free($0) }, from: "titled")
+        let variants = ["en", "es_ES", "zh-Hans", "en", "en"].map { Variant("mac-\($0)", platform: "Mac", width: 800, height: 600, locale: $0) }
+        let canvas = Canvas(variants[0], whole: false)
+        defer { canvas.close() }
+        var views: [NSView?] = []
+        let titles = try variants.map { variant in
+            canvas.show(variant)
+            try canvas.draw(module, RenderRequest(run: .null, presentation: Presentation(), variant: variant), fresh: false, of: "titled")
+            views.append(canvas.window.contentView)
+            return canvas.found().first { $0.id == "navigation-title" }?.text
+        }
+        XCTAssertEqual(titles, ["Cancel", "Cancelar", "取消", "Cancel", "Cancel"])
+        XCTAssertTrue(views[3] === views[4])
     }
 
     /// A sheet's default button, `.borderedProminent` or the default action
@@ -992,5 +1021,24 @@ struct Pixels {
             }
         }
         return found
+    }
+}
+
+/// A library whose one screen's title is `titled`'s "Cancel".
+nonisolated(unsafe) private var titled = Bundle.main
+private func describeTitled() -> UnsafeMutablePointer<CChar> {
+    let catalog = ModuleABITests.fixtures.appendingPathComponent("abi-\(Catalog.abi)/catalog.json")
+    return strdup(try! String(contentsOf: catalog, encoding: .utf8))!
+}
+private func renderTitled(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+    MainActor.assumeIsolated {
+        let variant = try! JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)).variant
+        let root = AnyView(NavigationStack {
+            Text("Cancel", bundle: titled).navigationTitle(Text("Cancel", bundle: titled)).toolbar { Button("Settings") {} }
+        }
+        .variant(variant))
+        let hosting = view.map { Unmanaged<NSHostingView<AnyView>>.fromOpaque($0).takeUnretainedValue() } ?? NSHostingView(rootView: root)
+        hosting.rootView = root
+        return Unmanaged.passRetained(hosting).toOpaque()
     }
 }

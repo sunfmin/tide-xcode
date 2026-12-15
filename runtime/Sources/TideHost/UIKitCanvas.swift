@@ -47,6 +47,8 @@ final class Canvas {
     let window: UIWindow
     private let container = UIViewController()
     private var controller: UIViewController?
+    /// The shown variant's, answered before the window lays out or draws.
+    private var direction = LayoutDirection.leftToRight
 
     /// `whole` is the macOS host's: an iOS window has no bars of its own.
     init(_ variant: Variant, whole: Bool) {
@@ -90,8 +92,8 @@ final class Canvas {
             let width = variant.platform == "iPhone" ? "compact" : "regular"
             found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
-        if variant.layoutDirection == .rightToLeft {
-            found.append("the screen is laid out right to left, but a field's text starts at its left, as in a left-to-right one")
+        if variant.layoutDirection == .rightToLeft, !AppDirection.available {
+            found.append("an empty field's prompt starts at its left, as in a left-to-right screen: this iOS does not ask for the app's direction where the host answers it")
         }
         return found
     }
@@ -112,6 +114,8 @@ final class Canvas {
     /// the container: a controller UIKit presents, a `.sheet`'s, inherits
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
+        direction = variant.layoutDirection
+        AppDirection.use(direction)
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
         window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
@@ -125,6 +129,7 @@ final class Canvas {
 
     /// Draws `request` until the frame is laid out.
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
+        AppDirection.use(direction)
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
         let drawn = try module.render(request, into: fresh ? nil : controller)
         let new = drawn !== controller
@@ -167,6 +172,7 @@ final class Canvas {
     /// on it (a binding's update, a field's text reaching its element),
     /// then the frame laid out.
     func turn() {
+        AppDirection.use(direction)
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         window.layoutIfNeeded()
     }
@@ -174,6 +180,7 @@ final class Canvas {
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
+        AppDirection.use(direction)
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
         format.scale = CGFloat(scale)
@@ -379,23 +386,11 @@ final class Canvas {
     }
 
     /// Where a touch acts on a bar's button UIKit draws as a control of its
-    /// own (a stock `+`, 41.5 pt wide, touched 62), read by hit testing out
-    /// from its middle; nil when that is no more than `drawn`, or the
-    /// control is the app's own view.
+    /// own (`Evidence.touched`), read by hit testing; nil when the control is
+    /// the app's own view.
     private func touched(_ element: NSObject, drawn: CGRect) -> CGRect? {
         guard let control = element as? UIControl else { return nil }
-        let middle = CGPoint(x: drawn.midX, y: drawn.midY)
-        func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
-            var far: CGFloat = 0
-            while true {
-                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
-                guard window.bounds.contains(next), window.hitTest(next, with: nil)?.isDescendant(of: control) == true else { return far }
-                far += 1
-            }
-        }
-        let (left, right, up, down) = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
-        let hit = drawn.union(CGRect(x: middle.x - left, y: middle.y - up, width: left + right, height: up + down))
-        return hit.width >= drawn.width + 1 || hit.height >= drawn.height + 1 ? hit : nil
+        return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
     }
 
     /// The primary column of each split view drawn beside its other

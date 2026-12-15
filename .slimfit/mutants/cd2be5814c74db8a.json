@@ -1,0 +1,43 @@
+{
+  "tree": "68809555f6858e55f30da60bf373d42c8b96e9a3+fc04ef1556ca7be4",
+  "picker": "grok:01a27995-78ba-7f30-9676-d48127d5e6a0:grok-4.7-build",
+  "author": "claude-code:521b86ee-042f-54e4-a71a-61ff92eef0f2:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/evidence.mbt:68:50: replace true with false in keep_earlier [m-31961a52ba37db7a]",
+        "why": "The recursive delete of an existing earlier host directory runs only when a newer manifest replaces it, and the test never stacks two completed runs: the rerun has no manifest and the first move finds nothing there.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/evidence.mbt:69:57: replace true with false in keep_earlier [m-a1b9084378ef44c3]",
+        "why": "Every tested mkdir creates evidence.earlier while it is still absent, so allow_existing is never exercised.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:355:92: replace != with == in Canvas.covered",
+        "why": "Corner coverage is hitTest != nil at every corner, and the only light-versus-dark sheet assertions live in a simulator test that skips unless TIDE_SIMULATOR_TESTS=1.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:258:35: replace || with && in Canvas.walk",
+        "why": "A UIStepper's halves stay part only while that flag remains set for its children, and that part pair is asserted only in the same skipped simulator test.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:393:41: replace + with - in Canvas.touched",
+        "why": "The hit must beat the frame by a point, but the assertions only require the stock button's width to be at least 44 and the framed one's to stay under 44, so a frame-sized hit still passes.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 85
+}

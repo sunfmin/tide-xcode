@@ -3,21 +3,22 @@ import AppKit
 import SwiftUI
 import TideScene
 
-/// The locale, and the layout direction with it, a Mac `.sheet` is drawn in. SwiftUI hands the hosting view of
-/// the window it makes for a sheet the presenting view's environment, but
-/// its locale (and layout direction) the process's (macOS 27.2: under a
-/// presenter in es_ES, a sheet read the host's en_JP): a host that draws a variant in a locale of its own gives that
-/// hosting view the variant's, as on a Mac set to it, through the hosting
-/// view's environment override, which SwiftUI exports but declares in no
-/// interface. Only that view changes: the process's locale, and with it how
-/// the window's catalog strings resolve, is never touched.
+/// The locale, and the layout direction with it, that a Mac window's title
+/// and a `.sheet` are drawn in. SwiftUI takes both from a hosting view's own
+/// environment, where the variant's, set on the view it hosts, does not
+/// reach: the process's locale stands there (macOS 27.2: under a presenter
+/// in es_ES, a sheet read the host's en_JP, and an es_ES window's title was
+/// its catalog's English). A host that draws a variant in a locale of its
+/// own gives the hosting view the variant's, as on a Mac set to it, through
+/// its environment override, which SwiftUI exports but declares in no
+/// interface. Only that view changes: the process's locale is never touched.
 @MainActor
-enum SheetLocale {
-    /// Whether this macOS's SwiftUI has the override: without it a sheet is
-    /// drawn in the host's locale.
+enum HostedLocale {
+    /// Whether this macOS's SwiftUI has the override: without it a sheet and
+    /// a window's title are in the host's locale.
     static var available: Bool { accessors != nil }
 
-    /// Gives `view`, a sheet's hosting view, `variant`'s locale and its
+    /// Gives `view`, a window's or a sheet's hosting view, `variant`'s locale and its
     /// layout direction, answering whether that changed anything: SwiftUI
     /// draws it at the next turn of the run loop. Anything not a hosting
     /// view is left alone.

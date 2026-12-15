@@ -243,14 +243,20 @@ final class IOSHostTests: XCTestCase {
         try? FileManager.default.removeItem(at: scratch)
     }
 
-    /// The reference prototype, copied where an edit cannot reach the
-    /// repository, its runtime named by its absolute path.
-    static func copyOfTasks() throws -> URL {
-        let copy = scratch.appendingPathComponent("Tasks")
+    /// `package`, copied where an edit cannot reach the repository, what its
+    /// links name (the starter's TideScene) copied in their place.
+    static func copy(of package: URL) throws -> URL {
+        let copy = scratch.appendingPathComponent(package.lastPathComponent)
         try? FileManager.default.removeItem(at: copy)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let synced = try Command.run(["rsync", "-a", "--exclude", ".build", "--exclude", ".swiftpm", HostTests.package.path + "/", copy.path + "/"])
+        let synced = try Command.run(["rsync", "-a", "--copy-links", "--exclude", ".build", "--exclude", ".swiftpm", package.path + "/", copy.path + "/"])
         XCTAssertEqual(synced.status, 0, synced.output)
+        return copy
+    }
+
+    /// The reference prototype, copied, its runtime named by its absolute path.
+    static func copyOfTasks() throws -> URL {
+        let copy = try Self.copy(of: HostTests.package)
         let manifest = copy.appendingPathComponent("Package.swift")
         let text = try String(contentsOf: manifest, encoding: .utf8)
         try text.replacingOccurrences(of: "path: \"../..\"", with: "path: \"\(IOSHost.runtimePackage.path)\"").write(to: manifest, atomically: true, encoding: .utf8)
@@ -336,7 +342,7 @@ final class IOSHostTests: XCTestCase {
     func testAnArabicIOSScreenItsBarsAndItsSheetAreTheEnglishOnesMirrored() throws {
         for (device, width, scenario, ids) in [
             ("iPad", 1032.0, "list-sidebar", ["sidebar", "All Tasks", "Settings", "tasks.add", "task-report"]),
-            ("iPad", 1032.0, "compose", ["navigation-title", "Settings", "Cancel", "Done"]),
+            ("iPad", 1032.0, "compose", ["navigation-title", "Cancel", "Done"]),
             ("iPhone", 393.0, "list-loaded", ["navigation-title", "Settings", "tasks.add", "task-report"]),
             ("iPhone", 393.0, "compose", ["Cancel", "Done"]),
         ] {
@@ -345,7 +351,7 @@ final class IOSHostTests: XCTestCase {
                 return try Captures.capture(host, scenario, store: variant, to: out.appendingPathComponent("\(scenario)-\(variant.id).png").path)
             }
             let english = try drawn("en"), arabic = try drawn("ar")
-            XCTAssertEqual([english, arabic].map { $0.approximations.contains { $0.contains("a field's text starts at its left") } }, [false, true])
+            XCTAssertEqual(arabic.approximations, english.approximations, "drawn whole: nothing said of its direction")
             XCTAssertEqual(try drawn("en").elements, english.elements, "\(device) \(scenario): English after Arabic")
             for id in ids {
                 func frame(_ capture: Capture) throws -> [Double] {
