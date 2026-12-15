@@ -575,7 +575,7 @@ says = "A capture counts only when its platform's own host drew it."
 source = "docs/adr/0014-integration-boundary.md:19"
 check = [
     "test approval takes no iPhone capture the macOS host drew, even with the approved image, and keeps Mac verdicts",
-    "test approval names each variant left to an iOS host as missing coverage, a target no variant covers, and a conflicting variant",
+    "test approval names each required variant no manifest holds by its own host's reason, and a conflicting variant",
     "test an iPhone capture the macOS host drew is historical: no rule, scope or review reads it, and the check is blocked",
 ]
 
