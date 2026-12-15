@@ -3,11 +3,12 @@
 # with the version just cut, and last in its [idle] tasks line, the
 # fallback, with the version installed: once that version is a release newer
 # than every version the record of trials holds, it files "QA trial of v<X>"
-# as an issue of its own (goal 11), ready at once. It files nothing while an
-# issue of that title, open or closed, is on the tracker, so each version is
-# trialed at most once; nor while any "QA trial of v<Y>" is open, so trials
-# of versions cut in quick succession do not pile up, and the next one
-# trials the newest. It always answers
+# as an issue of its own (goal 11), ready at once and ahead of the ordinary
+# ready issues (`--ahead`): it takes the next free slot. It files nothing
+# while an issue of that title, open or closed, is on the tracker, so each
+# version is trialed at most once; nor while any "QA trial of v<Y>" is open,
+# so trials of versions cut in quick succession do not pile up, and the next
+# one trials the newest. It always answers
 # `{"by": "tide-xcode qa-trial", "tasks": []}`, saying on stderr what it filed.
 #
 # usage: scripts/qa-trial-next.sh [--cut <vX.Y.Z>] [record]
@@ -86,7 +87,7 @@ Files: docs/qa/trial.md, docs/qa/trials.jsonl
 
 Filed by scripts/qa-trial-next.sh from factorium's $from.
 BODY
-add() { "$factorium" issue add tide-xcode "$title" --body-file "$body" --goal 11 "$@"; }
+add() { "$factorium" issue add tide-xcode "$title" --body-file "$body" --goal 11 --ahead "$@"; }
 if ! answer=$(add); then
     # Issues other workers filed lately are listed, one `- tide-xcode#N "…"`
     # line each; this title is none of theirs, checked above.
