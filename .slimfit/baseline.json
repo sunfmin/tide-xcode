@@ -271,6 +271,14 @@
       "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
       "hash": "cc1e224082c548ee",
       "reason": "the live push client: UNUserNotificationCenter authorization and APNs registration run only in a signed app; the fixture client stands in at the seam the tests assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "start": 71,
+      "end": 302,
+      "hash": "17dd99107638843c",
+      "reason": "tide-cli's skeleton writes this file and tests it in its own repo: the generator of a Request, which core/json.mbt's kept reason says why this manual does not use; cut or edited here, it is drift the next upgrade puts back"
     }
   ],
   "kept_levels": [
