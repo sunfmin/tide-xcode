@@ -244,6 +244,7 @@ final class Canvas {
         beApp()
         focusList()
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+        for split in splitViews() { Canvas.stopBleed(under: split.view.layer) }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
         format.scale = CGFloat(scale)
         format.opaque = opaque
@@ -256,6 +257,16 @@ final class Canvas {
         }
         guard let png = image.pngData() else { throw HostError.refused("the frame does not encode as PNG") }
         return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
+    }
+
+    /// Takes from each glass under `layer` what the content beside it bleeds
+    /// into it: the screen blurs that away, and `drawHierarchy` draws it
+    /// unblurred, a readable copy (ADR 0036). Its tint stays. UIKit sets it
+    /// with the glass, so every frame asks again.
+    private static func stopBleed(under layer: CALayer) {
+        let bleed = "filters.glassBackground.inputBleedAmount"
+        if let amount = layer.value(forKeyPath: bleed) as? Double, amount != 0 { layer.setValue(0, forKeyPath: bleed) }
+        layer.sublayers?.forEach(stopBleed)
     }
 
     /// Takes the drawn controller out of the container.
@@ -536,14 +547,19 @@ final class Canvas {
         }
     }
 
+    /// The split views of the drawn view.
+    private func splitViews() -> [UISplitViewController] {
+        func all(_ controller: UIViewController) -> [UIViewController] {
+            [controller] + controller.children.flatMap(all)
+        }
+        return all(container).compactMap { $0 as? UISplitViewController }
+    }
+
     /// The primary column of each split view drawn beside its other
     /// columns, outside the layers `covered`: its view, and its frame in the
     /// window's points.
     private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
-        func all(_ controller: UIViewController) -> [UIViewController] {
-            [controller] + controller.children.flatMap(all)
-        }
-        return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
+        splitViews().compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
             return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds).map { (primary, $0) }
