@@ -1,0 +1,36 @@
+{
+  "tip": "1f05f119300181e556e734606736a397e12a43a9",
+  "from": "4d1ac5a17401dcbea79a1fe8c563e81e0290103f",
+  "pool": 80,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "approval/approval.mbt:675:16: replace resized(v) with true in decide [m-63437d97fb34c803]",
+        "outcome": "killed",
+        "at": "675:16"
+      },
+      {
+        "name": "approval/approval.mbt:709:44: replace == with != in decide [m-6d9bbe43fd74c956]",
+        "outcome": "killed",
+        "at": "709:44"
+      },
+      {
+        "name": "approval/approval.mbt:343:6: replace own.crashed.get(scenario) is Some(why) with false in gap [m-8b563d08f957e30a]",
+        "outcome": "unviable",
+        "at": "343:6"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:583:63: replace < with > in Canvas.rows",
+        "outcome": "killed",
+        "at": "583:63"
+      },
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:550:21: replace == with != in Canvas.walk",
+        "outcome": "killed",
+        "at": "550:21"
+      }
+    ]
+  }
+}

@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 18495,
-      "test_lines": 10751,
-      "tests": 359,
+      "prod_lines": 19290,
+      "test_lines": 11535,
+      "tests": 380,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4783,
+      "covered_lines": 5011,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5222,
-      "test_lines": 3053,
-      "tests": 136,
+      "prod_lines": 5399,
+      "test_lines": 3488,
+      "tests": 150,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2590,
+      "covered_lines": 2684,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2871,
-      "test_lines": 625,
-      "tests": 59,
+      "prod_lines": 2896,
+      "test_lines": 666,
+      "tests": 61,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1029,
+      "covered_lines": 1108,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -86,6 +86,13 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test reaches neither Canvas.covered's hitTest nil check nor Canvas.walk's UIStepper flag, both UIKit glue; the opt-in SimulatorTests.testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem passes unmutated and fails on each of the two mutants (run 2026-12-15)"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test never builds Canvas.walk's menu Picker check (changesSelectionAsPrimaryAction); the opt-in SimulatorTests.testAnIPadFormsPickerAndDatePickerAreEachOnePickerWithItsID passes unmutated and fails on the mutant (run 2026-12-16)"
     }
   ],
   "kept": [
@@ -266,20 +273,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2216,
-      "test_seconds": 1042.21
+      "uncovered_lines": 2281,
+      "test_seconds": 1036.881
     },
     "runtime": {
-      "uncovered_lines": 896,
-      "test_seconds": 205.256
+      "uncovered_lines": 909,
+      "test_seconds": 211.773
     },
     "starter": {
-      "uncovered_lines": 468,
-      "test_seconds": 4.962
+      "uncovered_lines": 391,
+      "test_seconds": 5.888
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.482
+      "test_seconds": 0.626
     }
   }
 }
