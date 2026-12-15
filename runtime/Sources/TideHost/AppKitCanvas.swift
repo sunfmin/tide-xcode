@@ -540,6 +540,7 @@ final class Canvas {
                     value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil,
+                    multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
@@ -591,6 +592,16 @@ final class Canvas {
     private static func repeats(_ child: NSObject, _ element: NSObject) -> Bool {
         func said(_ text: NSObject) -> String? { Accessibility.string(text, "Role") == "AXStaticText" ? Accessibility.string(text, "Value") : nil }
         return said(element).map { $0 == said(child) } ?? false
+    }
+
+    /// Whether the field `element` holds several lines: a text view, as a
+    /// `TextEditor` is, or a cell that wraps its text, as a `TextField` of a
+    /// vertical axis does and a one-line one does not, whatever its text and
+    /// the frame around it (macOS 27.2).
+    private static func multiline(_ element: NSObject) -> Bool {
+        if element is NSTextView { return true }
+        guard let cell = element as? NSTextFieldCell else { return false }
+        return cell.wraps && (cell.controlView as? NSTextField)?.maximumNumberOfLines != 1
     }
 
     /// What a `DatePicker` shows, its date, its time or both, in its own

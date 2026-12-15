@@ -131,6 +131,7 @@ pub(all) struct DrawnElement {
   heading : Bool
   selected : Bool
   part : Bool
+  multiline : Bool
   hit : Array[Double]?
   background : String?
 }
@@ -160,6 +161,7 @@ pub struct Element {
   heading : Bool
   selected : Bool
   part : Bool
+  multiline : Bool
 }
 pub impl @json.ToJson for Element
 

@@ -37,6 +37,10 @@ public struct Element: Codable, Equatable {
     /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
     /// the app.
     public var part: Bool
+    /// A Mac's field that holds several lines (a `TextField` of a vertical
+    /// axis, a `TextEditor`): as tall as its lines, not as its control. No
+    /// other platform's says so.
+    public var multiline: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
     /// for the button alone in it, or what UIKit gives a bar's own button.
@@ -63,6 +67,8 @@ struct Found {
     var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
+    /// A field of several lines, as `Element.multiline`.
+    var multiline = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
     var row = false
@@ -141,7 +147,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, hit: item.hit.map(points), background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, hit: item.hit.map(points), background: background
             )
         }
     }

@@ -1026,3 +1026,26 @@ test "mac_sizing: a date picker's calendar is as tall as macOS draws it" {
   })
   assert_eq(finds("mac_sizing", [calendar], platform="macOS"), [])
 }
+
+///|
+test "mac_sizing: a field of several lines is as tall as they are; a one-line field framed 44 pt is sized to a touch target" {
+  let field = (height : Double, multiline : Bool) => {
+    el("detail.notes", "text_field", [654, 255, 456, height], fields={
+      "label": "Notes",
+      "multiline": Json::boolean(multiline),
+    })
+  }
+  // Three lines of the Mac's body, 16 pt each, and a TextEditor's ten.
+  for height in [48.0, 160.0] {
+    assert_eq(finds("mac_sizing", [field(height, true)], platform="macOS"), [])
+  }
+  assert_eq(finds("mac_sizing", [field(44, false)], platform="macOS"), [
+    "mac_sizing:S/s#detail.notes",
+  ])
+  // A host that does not say is read as one line.
+  let unsaid = field(44, false)
+  unsaid.remove("multiline")
+  assert_eq(finds("mac_sizing", [unsaid], platform="macOS"), [
+    "mac_sizing:S/s#detail.notes",
+  ])
+}

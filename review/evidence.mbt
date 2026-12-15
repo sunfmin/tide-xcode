@@ -60,6 +60,10 @@ pub struct Element {
   /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
   /// the app.
   part : Bool
+  /// A Mac's field that holds several lines (a `TextField` of a vertical
+  /// axis, a `TextEditor`): as tall as its lines, not as its control;
+  /// `false` in evidence written before its host said so.
+  multiline : Bool
 }
 
 ///|
@@ -202,7 +206,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "value", "localized", "verbatim", "points", "weight",
     "foreground", "background", "frame", "truncated", "hidden", "enabled", "prominent",
-    "heading", "selected", "part", "hit",
+    "heading", "selected", "part", "multiline", "hit",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -235,6 +239,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     heading: o.flag("heading", false),
     selected: o.flag("selected", false),
     part: o.flag("part", false),
+    multiline: o.flag("multiline", false),
   }
 }
 
@@ -391,6 +396,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "heading": Json::boolean(self.heading),
     "selected": Json::boolean(self.selected),
     "part": Json::boolean(self.part),
+    "multiline": Json::boolean(self.multiline),
   }
 }
 
@@ -446,6 +452,8 @@ pub(all) struct DrawnElement {
   selected : Bool
   /// A stock control's part, as `Element.part`.
   part : Bool
+  /// A field of several lines, as `Element.multiline`.
+  multiline : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
   hit : Array[Double]?
   background : String?
@@ -453,8 +461,8 @@ pub(all) struct DrawnElement {
 
 ///|
 /// The element as the evidence writes it; what the host left out is left
-/// out, `localized` but when it is `false`, and `selected` and `part` but
-/// when they are `true`.
+/// out, `localized` but when it is `false`, and `selected`, `part` and
+/// `multiline` but when they are `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -483,6 +491,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.part {
     o["part"] = Json::boolean(true)
+  }
+  if self.multiline {
+    o["multiline"] = Json::boolean(true)
   }
   if self.hit is Some(hit) {
     o["hit"] = Json::array(hit.map(n => Json::number(n)))
