@@ -1269,7 +1269,7 @@ test "the starter's design system is the system's colors but its tint and quiet 
     assert_eq(ds.check().map(f => f.key()), [], msg="\{mask}")
   }
   // Text and surfaces are the system's; quiet text, which the system's grey
-  // has under 4.5:1 (ADR 0038), the accent, the app's tint, the fill of what
+  // has under 4.5:1 (ADR 0039), the accent, the app's tint, the fill of what
   // is prominent and the text on it are the fixed ones.
   guard @json.parse(@project.template_text(@project.design_system_path))
     is Object(o) &&

@@ -420,6 +420,54 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// An empty field's placeholder is laid on once, in
+    /// `placeholderTextColor`, as the window server shows it: on one line
+    /// or on a vertical axis, light or dark, and while the field is edited,
+    /// one capture after another. Typed text stays far darker (lighter, on
+    /// dark), so an empty field never looks filled.
+    func testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Form {
+                TextField("Name", text: .constant(""), prompt: Text("Who it is for"))
+                TextField("Note", text: .constant(""), prompt: Text("Size, color"), axis: .vertical)
+                TextField("Shop", text: .constant("Typed"))
+            }.formStyle(.grouped).frame(width: 600, height: 400)))
+            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+            func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+            let fields = views(frame).compactMap { $0 as? NSTextField }.filter(\.isEditable)
+            XCTAssertEqual(fields.map(\.stringValue), ["", "", "Typed"])
+            /// Each field's background and its ink, the grey furthest from it.
+            func drawn() throws -> [(background: Double, ink: Double)] {
+                let path = out.appendingPathComponent("placeholder-\(dark).png")
+                try Session.write(try canvas.png(opaque: true).png, to: path)
+                let pixels = try Pixels(path.path)
+                return try fields.map { field in
+                    let shape = field.convert(field.bounds, to: frame)
+                    // Greys alone: an edited field's caret is the accent's.
+                    let gray = pixels.within(x: shape.minX, y: frame.bounds.height - shape.maxY, width: shape.width, height: shape.height)
+                        .filter { max($0.red, $0.green, $0.blue) - min($0.red, $0.green, $0.blue) < 0.02 }.map(\.green)
+                    let background = try XCTUnwrap(gray.first)
+                    return (background, try XCTUnwrap(gray.max { abs($0 - background) < abs($1 - background) }))
+                }
+            }
+            var color = NSColor.clear
+            canvas.window.effectiveAppearance.performAsCurrentDrawingAppearance { color = NSColor.placeholderTextColor.usingColorSpace(.sRGB)! }
+            for edited in [nil, fields[0]] {
+                canvas.window.makeFirstResponder(edited)
+                canvas.turn()
+                _ = try drawn()
+                let found = try drawn()
+                for (name, field) in zip(["one line", "vertical"], found) {
+                    let once = field.background * (1 - color.alphaComponent) + color.greenComponent * color.alphaComponent
+                    XCTAssertEqual(field.ink, once, accuracy: 4 / 255, "dark \(dark), edited \(edited != nil), \(name) on \(field.background)")
+                }
+                XCTAssertTrue(dark ? found[2].ink > 0.8 : found[2].ink < 0.2, "dark \(dark): typed text \(found[2])")
+            }
+        }
+    }
+
     /// A tinted spinner in a split view's detail is lighter than a dark
     /// window and darker than a light one, as in an app of that
     /// appearance: beside a session of the other, and once its session is
@@ -615,6 +663,56 @@ final class HostTests: XCTestCase {
                 XCTAssertEqual([inked(frame.minX), inked(frame.maxX - 100)], locale == "ar" ? [false, true] : [true, false], "\(locale) \(id): \(frame)")
             }
         }
+    }
+
+    /// The window's title and a field's prompt, which AppKit draws, are in
+    /// the face an app running in the variant's language has: Nastaliq in
+    /// Urdu, the Arabic system face in Arabic, also once drawn again.
+    func testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage() throws {
+        for (locale, nastaliq) in [("ur", true), ("ar", false), ("ur", true)] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                TextField("", text: .constant(""), prompt: Text(verbatim: "باورچی خانہ"))
+                    .navigationTitle(Text(verbatim: "دیکھ بھال"))
+                    .toolbar { Button("Settings") {} }
+            }
+            .variant(variant)))
+            for _ in 0..<2 {
+                let fields = Canvas.views(in: try XCTUnwrap(canvas.window.contentView?.superview)).compactMap { $0 as? NSTextField }
+                for text in ["دیکھ بھال", "باورچی خانہ"] {
+                    let field = try XCTUnwrap(fields.first { [$0.stringValue, $0.placeholderString].contains(text) }, "\(fields)")
+                    let face = CTFontCopyPostScriptName(CTFontCreateForString(try XCTUnwrap(field.font), text as CFString, CFRange(location: 0, length: 4))) as String
+                    XCTAssertEqual(face.contains("Nastaliq"), nastaliq, "\(locale) \(text): \(face)")
+                }
+                canvas.turn()
+            }
+        }
+    }
+
+    /// AppKit's own words are in the language of the variant drawn,
+    /// whichever was drawn before it; a bundle of the app's answers as ever.
+    func testAMacWindowsSystemWordsAreInTheVariantsLanguage() throws {
+        let app = try catalog()
+        let own = app.localizedString(forKey: "Cancel", value: nil, table: nil)
+        for (locale, cancel) in [("es_ES", "Cancelar"), ("ar", "إلغاء"), ("en", "Cancel"), ("es_ES", "Cancelar")] {
+            let canvas = Canvas(Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale), whole: false)
+            defer { canvas.close() }
+            XCTAssertEqual(Bundle(for: NSView.self).localizedString(forKey: "Cancel", value: nil, table: "Common"), cancel, locale)
+            XCTAssertEqual(app.localizedString(forKey: "Cancel", value: nil, table: nil), own, locale)
+        }
+    }
+
+    /// A capture says what of its language it does not draw: nothing in the
+    /// host's own, the typeface too where the language has its own.
+    func testACaptureNamesWhatStaysInTheHostsLanguage() throws {
+        func said(_ locale: String) -> [String] { AppLanguage.approximations(of: Locale(identifier: locale)) }
+        let host = try XCTUnwrap(Locale.preferredLanguages.first)
+        XCTAssertEqual(said(host), [])
+        XCTAssertEqual(AppLanguage.hasFaceOfItsOwn(Locale(identifier: "ar")), false)
+        XCTAssertEqual(["ar", "ur"].map { said($0).filter { $0.contains("typeface") }.count }, [0, 1])
+        XCTAssertEqual(said("ur").filter { $0.contains("accessibility name") }.count, 1)
     }
 
     /// A session given its variant whole answers, in memory, the frame

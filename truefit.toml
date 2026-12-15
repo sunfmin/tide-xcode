@@ -32,7 +32,7 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 [[promise]]
 name = "mac-host-draws-as-its-tests"
 says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:15"
 check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
@@ -42,10 +42,22 @@ source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
 check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
 
 [[promise]]
+name = "mac-host-lays-a-placeholder-once"
+says = "The capture hides an empty field's label while it draws: its placeholder is laid on once, as the window server shows it."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:11"
+check = ["test HostTests/testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor"]
+
+[[promise]]
 name = "ios-host-linked-with-its-sdk"
 says = "The iOS host's app is linked recording the SDK it is built with, for the simulator and for iOS, on the Mac or a device."
 source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"
 check = ["test IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS, SimulatorTests/testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection"]
+
+[[promise]]
+name = "ipad-sidebar-glass-is-no-background"
+says = "A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
 name = "ios-host-draws-mobile-alone"
@@ -1029,3 +1041,9 @@ name = "field-of-its-own-layer"
 says = "An element is a field only by a text input of its own layer"
 source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
+name = "typeface-given-only-where-the-language-has-its-own"
+says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
+source = "docs/adr/0038-a-captures-own-language.md:7"
+check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]

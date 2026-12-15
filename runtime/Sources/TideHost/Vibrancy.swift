@@ -69,11 +69,11 @@ struct Vibrancy {
     }
 
     /// Runs `body` with `layers` hidden, then shows them again.
-    static func hiding(_ layers: [Vibrancy], _ body: () -> Void) {
+    static func hiding(_ layers: [CALayer], _ body: () -> Void) {
         func hide(_ hidden: Bool) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            for vibrant in layers { vibrant.layer.isHidden = hidden }
+            for layer in layers { layer.isHidden = hidden }
             CATransaction.commit()
         }
         hide(true)

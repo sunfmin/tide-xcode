@@ -1,4 +1,4 @@
-# 0038 · A text's color is measured, and what is not judged is counted
+# 0039 · A text's color is measured, and what is not judged is counted
 
 Accepted 2026-12-16, Claude for Felix, after a trial whose 0 errors hid text at 2.1:1 to 3.2:1: no host had written a text's color or size, and nothing said so. It amends [ADR 0003](0003-design.md).
 

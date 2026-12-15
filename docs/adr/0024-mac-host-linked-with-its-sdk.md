@@ -8,6 +8,8 @@ SwiftPM's link records the deployment target, macOS 14, as the SDK of every exec
 
 The window server composites the glass, and `cacheDisplay` leaves it out. The capture draws it in its place: a tinted glass's tint; a sidebar's glass as the window's background, its rows over it, and the toolbar items over it. A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same. Each of these is named among the capture's approximations.
 
+`cacheDisplay` also draws a text field's cell under the label that shows the same text, so a translucent color is laid on twice. The capture hides an empty field's label while it draws: its placeholder is laid on once, as the window server shows it. Typed text is still laid on twice, darker than on the screen.
+
 ## Consequences
 
 The host's tests and its captures draw the same windows; before, only the tests drew glass. A new macOS that changes how glass or vibrancy is drawn can turn a capture wrong where its tests still pass: the sidebar test in light and dark is the check.

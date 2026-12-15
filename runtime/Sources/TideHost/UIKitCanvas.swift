@@ -47,8 +47,14 @@ final class Canvas {
     let window: UIWindow
     private let container = Container()
     private var controller: UIViewController?
-    /// The shown variant's, answered before the window lays out or draws.
+    /// The shown variant's, answered before the window lays out, draws or
+    /// is read.
     private var direction = LayoutDirection.leftToRight
+    private var locale = Locale.current
+    private func beApp() {
+        AppDirection.use(direction)
+        AppLanguage.use(locale)
+    }
 
     /// The windows of sessions that focus no field: in one, a field refuses
     /// the focus the app gives it, as which has focus is the session's
@@ -131,10 +137,7 @@ final class Canvas {
             ]
             if HostRuntime.simulated {
                 found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
-                found.append("no touch, haptics or device sensors")
-                if variant.platform == "iPad" {
-                    found.append("the Liquid Glass of a split view's sidebar is blurred less than on the screen: the content beside it shows faintly in its edge")
-                }
+                found += Evidence.simulatorLacks(variant.platform)
             }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
@@ -149,7 +152,7 @@ final class Canvas {
         if variant.layoutDirection == .rightToLeft, !AppDirection.available {
             found.append("an empty field's prompt and the navigation bar's back button may be laid out left to right: this iOS does not ask for the app's direction where the host answers it")
         }
-        return found
+        return found + AppLanguage.approximations(of: Locale(identifier: variant.locale))
     }
 
     /// Whether this runtime draws text larger at a larger text size: an
@@ -169,7 +172,8 @@ final class Canvas {
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
         direction = variant.layoutDirection
-        AppDirection.use(direction)
+        locale = Locale(identifier: variant.locale)
+        beApp()
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
         window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
@@ -178,12 +182,13 @@ final class Canvas {
         window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
         window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
         window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirection(variant.layoutDirection)
+        AppLanguage.give(window, locale)
         window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
     }
 
     /// Draws `request` until the frame is laid out.
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
-        AppDirection.use(direction)
+        beApp()
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
         if request.presentation.focus == nil { Canvas.unfocused.add(window) } else { Canvas.unfocused.remove(window) }
         let drawn = try module.render(request, into: fresh ? nil : controller)
@@ -228,7 +233,7 @@ final class Canvas {
     /// on it (a binding's update, a field's text reaching its element),
     /// then the frame laid out.
     func turn() {
-        AppDirection.use(direction)
+        beApp()
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         window.layoutIfNeeded()
     }
@@ -236,7 +241,7 @@ final class Canvas {
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
-        AppDirection.use(direction)
+        beApp()
         focusList()
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
@@ -283,6 +288,7 @@ final class Canvas {
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.
     func readings() -> [Reading] {
+        beApp()
         let fields = textInputs()
         return Canvas.identified(under: window).map { id, element in
             let frame = self.frame(of: element)
@@ -308,6 +314,7 @@ final class Canvas {
     /// A screen a sheet covers is none of it: no touch and no VoiceOver
     /// reaches it, and its own scenario captures it.
     func found() -> [Found] {
+        beApp()
         focusList()
         var found: [Found] = []
         // The found elements that are stock UIKit controls, by index.
@@ -373,7 +380,10 @@ final class Canvas {
                     )
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
-                        id: role == "back" ? nil : ((bar || Canvas.isLargeTitle(element)) && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
+                        id: Evidence.id(
+                            id, role: role, heading: traits.contains(.header), bar: bar,
+                            parent: (element as? UIView)?.superview.map { String(describing: type(of: $0)) }
+                        ),
                         role: role, label: label, text: text,
                         value: role == "text_field" || role == "text" ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
                         frame: frame,
@@ -395,15 +405,8 @@ final class Canvas {
         }
         walk(window, bar: false, within: false, stepper: false)
         Evidence.nameParts(&found, stock: stock)
-        found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0) }
+        found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
         return found
-    }
-
-    /// Whether `element` is a navigation bar's large title, wherever it is
-    /// drawn: UIKit puts it in the list it scrolls with, outside the bar, in
-    /// an app linked with the iOS 27 SDK.
-    private static func isLargeTitle(_ element: NSObject) -> Bool {
-        (element as? UIView)?.superview.map { String(describing: type(of: $0)).contains("NavigationBarLargeTitleView") } == true
     }
 
     /// Whether a one-line label drawn in `view`, a menu `Picker`'s value,
@@ -524,16 +527,37 @@ final class Canvas {
         return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
     }
 
+    /// What each `sidebar` draws itself, in the window at scale 1 as a PNG;
+    /// nil when none is shown. UIKit draws its glass behind the column's
+    /// own view, so what no view of the app's or UIKit's fills is clear.
+    var sidebar: Data? {
+        let columns = sidebars(besides: covered())
+        guard !columns.isEmpty else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { context in
+            for column in columns {
+                let origin = column.view.convert(column.view.bounds, to: window).origin
+                context.cgContext.saveGState()
+                context.cgContext.translateBy(x: origin.x, y: origin.y)
+                column.view.layer.render(in: context.cgContext)
+                context.cgContext.restoreGState()
+            }
+        }
+    }
+
     /// The primary column of each split view drawn beside its other
-    /// columns, outside the layers `covered`, in the window's points.
-    private func sidebars(besides covered: [UIView]) -> [CGRect] {
+    /// columns, outside the layers `covered`: its view, and its frame in the
+    /// window's points.
+    private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
         func all(_ controller: UIViewController) -> [UIViewController] {
             [controller] + controller.children.flatMap(all)
         }
         return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
-            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
+            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds).map { (primary, $0) }
         }
     }
 
