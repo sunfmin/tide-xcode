@@ -357,6 +357,15 @@
       "function": "$s8TasksApp0A0O7previewyQrSSFZ",
       "hash": "7e0eeb4443c02d13",
       "reason": "what Xcode's #Preview draws, called by nothing else: a fast test could only run it, the scenario's state it shows being asserted by TasksTests"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
+      "start": 193,
+      "end": 195,
+      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
+      "hash": "b12dd45fd9990272",
+      "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
     }
   ],
   "kept_levels": [
