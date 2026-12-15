@@ -442,6 +442,15 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(empty.background, loaded.background, dark ? "dark" : "light")
             XCTAssertEqual([loaded.frame[2], empty.frame[2]], [280, 280])
         }
+        // The title of an item just added takes focus as its view appears:
+        // captured without it, the field stays in view over its prompt and
+        // the row keeps the accent of a list with focus, every time.
+        for _ in 0..<5 {
+            let added = try elements("new-item")
+            let row = try XCTUnwrap(added.first { $0.id == "item-1" })
+            XCTAssertEqual(added.first { $0.role == "container" && $0.frame == row.frame }?.background, "#0A5FCC")
+            XCTAssertNotNil(added.first { $0.id == "detail.title-field" })
+        }
         let large = try elements("detail", textSize: "accessibility3")
         XCTAssertEqual(try sidebar(large).frame[2], 420)
         let long = try XCTUnwrap(large.first { $0.id == "item-second" }), short = try XCTUnwrap(large.first { $0.id == "item-third" })

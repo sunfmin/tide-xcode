@@ -245,7 +245,7 @@ public struct ItemListScreen: View {
             ForEach(items) { item in
                 // Pressed as a button, as assistive clients and recorded
                 // flows press it; selected as a row.
-                Button { open(item.id) } label: { ItemRow(item: item) }
+                Button { open(item.id) } label: { ItemRow(item: item, selected: item.id == selected) }
                     .buttonStyle(.plain)
                     .tag(item.id)
             }
@@ -352,10 +352,14 @@ struct ListStatus: View {
     }
 }
 
-/// One item as a row: its check, then its title, wrapped; "New Item",
-/// quiet, while its title is still to be typed.
+/// One item as a row: its check, then its title, wrapped; "New Item" while
+/// its title is still to be typed. That and a done item's title are quiet,
+/// but not on the selected row: the Mac fills it with a grey, the cursor in
+/// the item's field, on which quiet text does not read.
 struct ItemRow: View {
     let item: Item
+    /// The sidebar's selected row, whatever its fill.
+    var selected = false
     /// Increased on a selected row filled with the accent.
     @Environment(\.backgroundProminence) private var prominence
 
@@ -369,7 +373,7 @@ struct ItemRow: View {
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .strikethrough(item.done)
-            .foregroundStyle(style(item.done || item.title.isEmpty ? Color.secondary : Color.primary))
+            .foregroundStyle(style(!selected && (item.done || item.title.isEmpty) ? Color.secondary : Color.primary))
         } icon: {
             // The one bold mark: a done item's check, in the accent.
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")

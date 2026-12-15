@@ -50,6 +50,27 @@ final class Canvas {
     /// The shown variant's, answered before the window lays out or draws.
     private var direction = LayoutDirection.leftToRight
 
+    /// The windows of sessions that focus no field: in one, a field refuses
+    /// the focus the app gives it, as which has focus is the session's
+    /// presentation alone (ADR 0021). A view focuses after its frame is
+    /// drawn, so a capture otherwise had it or not by chance, and the
+    /// keyboard it brings scrolls the screen. Taken away after, it would
+    /// leave a list's selected row in the grey of a list without focus.
+    private static let unfocused: NSHashTable<UIWindow> = {
+        let selector = #selector(UIResponder.becomeFirstResponder)
+        let method = class_getInstanceMethod(UIResponder.self, selector)!
+        typealias Become = @convention(c) (UIResponder, Selector) -> Bool
+        let become = unsafeBitCast(method_getImplementation(method), to: Become.self)
+        let answer: @convention(block) (UIResponder) -> Bool = { responder in
+            let refused = MainActor.assumeIsolated {
+                responder is any UITextInput && (responder as? UIView)?.window.map(unfocused.contains) == true
+            }
+            return refused ? false : become(responder, selector)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(answer))
+        return .weakObjects()
+    }()
+
     /// `whole` is the macOS host's: an iOS window has no bars of its own.
     init(_ variant: Variant, whole: Bool) {
         window = Canvas.scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: .zero)
@@ -85,6 +106,7 @@ final class Canvas {
             }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
+        found.append("a field the app focuses itself is captured without focus, its cursor and keyboard: only the session's own focus is drawn")
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
             found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
         }
@@ -131,6 +153,7 @@ final class Canvas {
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
         AppDirection.use(direction)
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
+        if request.presentation.focus == nil { Canvas.unfocused.add(window) } else { Canvas.unfocused.remove(window) }
         let drawn = try module.render(request, into: fresh ? nil : controller)
         let new = drawn !== controller
         if new {

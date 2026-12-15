@@ -153,6 +153,23 @@ final class ScenarioTests: XCTestCase {
         return table(window.contentView)?.numberOfRows
     }
 
+    /// "New Item" is quiet in the list, and reads as a title does on the
+    /// selected row: with the cursor in the field, the Mac fills that row
+    /// with a grey no quiet text reads on.
+    @MainActor
+    func testNewItemIsQuietOnlyOnARowNotSelected() throws {
+        func darkest(selected: Bool) throws -> CGFloat {
+            let row = ItemRow(item: Item("item-1", ""), selected: selected)
+                .padding().background(Color.white).environment(\.colorScheme, .light)
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: row).cgImage))
+            return (0..<image.pixelsWide).flatMap { x in
+                (0..<image.pixelsHigh).compactMap { image.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB)?.brightnessComponent }
+            }.min() ?? 1
+        }
+        XCTAssertLessThan(try darkest(selected: true), 0.3)
+        XCTAssertGreaterThan(try darkest(selected: false), 0.4)
+    }
+
     /// The untitled item opens with the cursor in its title; a titled one
     /// takes no focus.
     @MainActor
@@ -180,6 +197,14 @@ final class ScenarioTests: XCTestCase {
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
         XCTAssertEqual(run.state.items.last, Item("item-1", TideStarter.added))
+    }
+
+    /// The screen the first tap of + meets is a scenario, so captures show it:
+    /// the item just added, open, its title still to be typed.
+    func testAScenarioEndsOnTheItemJustAddedUntitledAndOpen() {
+        let run = TideStarter.scenarios.first { $0.id == "new-item" }?.finish
+        XCTAssertEqual(run?.state.path, [.detail("item-1")])
+        XCTAssertEqual(run?.state.items, TideStarter.sample + [Item("item-1", "")])
     }
 
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
