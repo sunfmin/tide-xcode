@@ -298,16 +298,8 @@ final class MacCanvasInkTests: XCTestCase {
 
     /// The contrast of an element's text on what it is drawn on.
     func contrast(_ element: Element?) -> Double {
-        func luminance(_ hex: String?) -> Double {
-            let rgb = UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0
-            func linear(_ shift: UInt32) -> Double {
-                let c = Double(rgb >> shift & 0xFF) / 255
-                return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-        }
-        let (text, on) = (luminance(element?.foreground), luminance(element?.background))
-        return (max(text, on) + 0.05) / (min(text, on) + 0.05)
+        func rgb(_ hex: String?) -> UInt32 { UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0 }
+        return TideHost.Pixels.contrast(rgb(element?.foreground), rgb(element?.background))
     }
 
     /// A grey #9B9B9B text on white is drawn at 2.78:1 and read so, within

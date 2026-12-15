@@ -370,7 +370,6 @@ struct Pixels {
         let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
         guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
         let (columns, rows) = (x1 - x0, y1 - y0)
-        let under = Pixels.luminance(ground)
         // Each color's contrast with the ground, worked out once.
         var known: [UInt32: Double] = [:]
         var contrast = [Double](repeating: 1, count: columns * rows)
@@ -379,10 +378,7 @@ struct Pixels {
                 let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
                 if excluding.contains(where: { $0.contains(at) }) { continue }
                 let rgb = color(x0 + x, y0 + y)
-                let found = known[rgb] ?? {
-                    let own = Pixels.luminance(rgb)
-                    return (max(own, under) + 0.05) / (min(own, under) + 0.05)
-                }()
+                let found = known[rgb] ?? Pixels.contrast(rgb, ground)
                 known[rgb] = found
                 contrast[y * columns + x] = found
             }
@@ -432,6 +428,12 @@ struct Pixels {
             if let last = spans.last, i - last.upperBound <= gap { spans[spans.count - 1] = last.lowerBound..<(i + 1) } else { spans.append(i..<(i + 1)) }
         }
         return spans
+    }
+
+    /// The contrast ratio of two colors, 1 to 21, either order.
+    static func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        let (la, lb) = (luminance(a), luminance(b))
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
 
     /// The relative luminance of `rgb`, as WCAG 2 defines it.

@@ -242,10 +242,8 @@ pub fn request(
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
-  let captures = current.captures
-    .iter()
-    .filter(c => ids.contains(c.id()))
-    .collect()
+  let all = Array::from_fixed_array(current.captures)
+  let captures = all.iter().filter(c => ids.contains(c.id())).collect()
   let platforms = @design.Platform::all().filter(p => {
     captures.iter().any(c => c.variant.platform == p)
   })
@@ -260,12 +258,8 @@ pub fn request(
     historical: current.historical,
     uncovered: current.uncovered,
     failed: current.failed,
-    findings: FixedArray::from_array(
-      run(Array::from_fixed_array(current.captures), ids, system),
-    ),
-    unjudged: FixedArray::from_array(
-      unjudged(Array::from_fixed_array(current.captures)),
-    ),
+    findings: FixedArray::from_array(run(all, ids, system)),
+    unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
     approved: FixedArray::from_array(
       match base {

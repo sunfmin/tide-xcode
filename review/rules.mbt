@@ -500,9 +500,11 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
   let unsure : Map[String, Int32] = Map([])
   let mut drawn = 0
   let mut measured = 0
-  let sized = [TypeScale, Readable, Scaling, MacSizing].map(rule => {
-    (rule, Ref(0), Ref(0))
-  })
+  // Text and how much of it has no known size: all, that of a platform with
+  // Dynamic Type, the Mac's.
+  let every = Ref((0, 0))
+  let scaled = Ref((0, 0))
+  let mac = Ref((0, 0))
   for c in captures {
     for e in c.elements {
       match c.legible(e) {
@@ -523,17 +525,19 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
         }
       }
       guard e.text is Some(t) && t != "" else { continue }
-      for s in sized {
-        let judged = match s.0 {
-          Scaling => c.variant.platform.dynamic_type()
-          MacSizing => c.variant.platform is MacOS
-          _ => true
-        }
-        if judged {
-          s.2.val += 1
-          if e.points is None {
-            s.1.val += 1
-          }
+      let platform = c.variant.platform
+      for
+        group in [
+          (every, true),
+          (scaled, platform.dynamic_type()),
+          (mac, platform is MacOS),
+        ] {
+        if group.1 {
+          let (unsized, of) = group.0.val
+          group.0.val = (
+            unsized + (if e.points is None { 1 } else { 0 }),
+            of + 1,
+          )
         }
       }
     }
@@ -553,8 +557,15 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
     drawn,
     "a text's color is measured on its pixels, near its token's and not exact",
   )
-  for s in sized {
-    add(s.0, s.1.val, s.2.val, "its host could not tell its text's size")
+  for
+    s in [
+      (TypeScale, every),
+      (Readable, every),
+      (Scaling, scaled),
+      (MacSizing, mac),
+    ] {
+    let (unsized, of) = s.1.val
+    add(s.0, unsized, of, "its host could not tell its text's size")
   }
   found
 }
