@@ -286,6 +286,7 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
 
 ///|
 async test "check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
@@ -321,6 +322,44 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
     assert_true(error.contains("swift test"), msg=error)
     assert_true(error.contains("Model.swift"), msg=error)
     assert_true(error.contains(".build/tide/logs/1-swift.log"), msg=error)
+  })
+}
+
+///|
+/// scripts/qa-preflight.sh on the project at `dir`: its exit code and stdout.
+async fn preflight(dir : String) -> (Int32, String) {
+  let ran = @process.run(
+    "scripts/qa-preflight.sh",
+    [dir],
+    stdin=Empty,
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  (ran.exit_code, ran.stdout_text())
+}
+
+///|
+async test "the QA trial's pre-flight passes a fresh project unbuilt, and names a compile error only one platform's code holds" {
+  let exe = binary()
+  @scratch.with_dir("project", async fn(scratch) {
+    let dir = todo(exe, scratch)
+    let (code, out) = preflight(dir)
+    assert_eq(code, 0, msg=out)
+    assert_true(out.contains("preflight: iOS pass in "), msg=out)
+    assert_true(out.contains("preflight: macOS pass in "), msg=out)
+    let model = "\{dir}/Sources/TodoApp/Model.swift"
+    @fs.write_text(
+      model,
+      @fs.read_text(model) +
+      "#if os(iOS)\nfunc broken(_ b: Bool) -> Int { if b { return 1 } }\n#endif\n",
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = preflight(dir)
+    assert_eq(code, 1, msg=out)
+    assert_true(out.contains("Model.swift:"), msg=out)
+    assert_true(out.contains("error: missing return"), msg=out)
+    assert_true(out.contains("preflight: iOS fail in "), msg=out)
+    assert_true(out.contains("preflight: macOS pass in "), msg=out)
   })
 }
 
@@ -467,6 +506,7 @@ async test "readiness answers each target's signing and every gap: blocked until
 
 ///|
 async test "rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
@@ -686,6 +726,7 @@ fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
 
 ///|
 async test "release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
@@ -811,6 +852,7 @@ async test "release screenshots draws each display on its own platform's host, t
 
 ///|
 async test "release screenshots names a scenario whose expectations fail once, however many editions draw it" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
@@ -853,6 +895,7 @@ async test "release screenshots names a scenario whose expectations fail once, h
 
 ///|
 async test "a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
@@ -906,6 +949,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
 
 ///|
 async test "measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
@@ -922,14 +966,16 @@ async test "measure times the budget on a fresh generated app with its samples a
     assert_eq(edits.length(), 3, msg=out.stringify())
     // The detail screen sleeps 250 ms each time it is drawn.
     let screens = "\{dir}/Sources/MacApp/Screens.swift"
-    @fs.write_text(
-      screens,
-      @fs.read_text(screens).replace(
-        old="        content\n            .toolbar {\n",
-        new="        let _ = usleep(250_000)\n        content\n            .toolbar {\n",
-      ),
-      create_mode=CreateOrTruncate,
+    let drawn = @fs.read_text(screens)
+    let slow = drawn.replace(
+      old="        GeometryReader { pane in\n            Form {\n",
+      new="        GeometryReader { pane in\n            let _ = usleep(250_000)\n            Form {\n",
     )
+    assert_true(
+      slow != drawn,
+      msg="the template's detail screen changed: slow it where it is drawn now",
+    )
+    @fs.write_text(screens, slow, create_mode=CreateOrTruncate)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
     assert_eq((code, field(out, "status")), (20, "over_budget"))
     guard field(out, "over") is Array(over) else { fail("no over") }
@@ -986,6 +1032,7 @@ async test "new writes no host into a project: it carries TideScene alone" {
 
 ///|
 async test "a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/MacApp"
@@ -1028,6 +1075,7 @@ async test "a project the previous release generated measures and replays on thi
 
 ///|
 async test "a project whose scenes library speaks module ABI 1 is refused outdated_runtime naming upgrade" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)

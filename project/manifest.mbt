@@ -80,7 +80,7 @@ pub fn starter_flows() -> FixedArray[Flow] {
   [
     {
       id: "create-item",
-      summary: "Type a title on the list and add it as a new item.",
+      summary: "Add an item from the list and type its title.",
       scenarios: ["add-item"],
       flows: [],
     },

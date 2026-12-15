@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Felix, reviewing the captures of the QA trial of 0.1.27 (TrailLog, `.build/tide/evidence/macOS/detail/mac-light-de-large.png`), 2026-12-15: the starter's Mac toolbar added through a text field, and a filled Save, the window's loudest control, sat on every opened item, though nothing modal was open; the iPad's detail carried Save too.",
+  "source": "docs/adr/0029-add-opens-edits-apply.md:3",
+  "why": "the trial's account, not a promise of the tool"
+}

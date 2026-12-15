@@ -264,24 +264,40 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let buttons = shown.filter(e => e.role == "button" && !e.part)
   // A choice drawn as chosen (a picker's chip) is its state, not an action.
   let prominent = buttons.filter(e => e.prominent && !e.selected)
-  // Only a form asks for a prominent action, its confirmation: a list's or
-  // a browse screen's create button is a plain bar or toolbar `+`
-  // (AD-173), as the platform draws it. A field in a bar or the sidebar
-  // (the toolbar's draft, the sidebar's add row) adds to the list, no form;
-  // the sidebar's buttons (its rows, its toggle) navigate, and are no
-  // candidate for a form's confirmation.
+  // Only a modal form (a sheet, an editor that can be cancelled) asks for a
+  // prominent action, its confirmation: a list's or a browse screen's
+  // create button is a plain bar or toolbar `+` (AD-173), as the platform
+  // draws it. A field in a bar or the sidebar (the toolbar's draft, the
+  // sidebar's add row) adds to the list, no form; the sidebar's buttons (its
+  // rows, its toggle) navigate, and are no candidate for a confirmation. A
+  // form beside a split view's sidebar, or pushed under a back button, is
+  // the item opened, whose edits apply as they are made: it asks for none,
+  // and a prominent button in its bar is a Save it does not need.
   let sidebars = shown.filter(e => e.role == "sidebar")
-  let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
-  let asks = shown.any(e => e.role == "text_field" && !held(e, bars))
-  let candidates = buttons.filter(e => !held(e, sidebars))
-  let confirmed = candidates.any(e => e.prominent && !e.selected)
-  if asks && !candidates.is_empty() && !confirmed {
+  let toolbars = shown.filter(e => e.role == "toolbar")
+  let form = shown.any(e => {
+    e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
+  })
+  let modal = sidebars.is_empty() && !shown.any(e => e.role == "back")
+  if form && modal && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
       screen,
-      "no prominent primary action among \{names(candidates)}",
+      "no prominent primary action among \{names(buttons)}",
       "draw the form's confirmation prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
     )
+  }
+  if form && !modal {
+    for b in prominent {
+      if b.enabled && held(b, toolbars) {
+        add(
+          Primary,
+          c.at(b.id),
+          "`\{b.id}` confirms edits to the item opened, which is no modal",
+          "apply each edit as it is made, with no Save; keep a confirmation for a sheet or an editor that can be cancelled",
+        )
+      }
+    }
   }
   if prominent.length() > most_prominent {
     add(
@@ -295,7 +311,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     if !b.enabled &&
       (
         (b.prominent && !b.selected) ||
-        (asks && !confirmed && !held(b, sidebars))
+        (form && prominent.is_empty() && !held(b, sidebars))
       ) {
       add(
         Primary,

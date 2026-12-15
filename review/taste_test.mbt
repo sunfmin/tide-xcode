@@ -84,6 +84,38 @@ test "primary_action: a form with none prominent, too many, or one disabled at r
 }
 
 ///|
+test "primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it" {
+  let name = el("name", "text_field", [320, 120, 358, 44], fields={
+    "label": "Title",
+  })
+  let toggle = button("toggle")
+  toggle.remove("prominent")
+  let sidebar = el("sidebar", "sidebar", [0, 52, 280, 700])
+  let back = el("back", "back", [8, 54, 44, 44])
+  // Edits that apply as they are made: no confirmation is asked for.
+  assert_eq(
+    finds("primary_action", [sidebar, name, toggle], platform="macOS"),
+    [],
+  )
+  assert_eq(finds("primary_action", [back, name, toggle]), [])
+  // A prominent Save in the bar of a selected item is the finding.
+  let bar = el("toolbar", "toolbar", [280, 0, 720, 52])
+  let save = button("save")
+  save["frame"] = [900, 10, 60, 30]
+  assert_eq(
+    finds(
+      "primary_action",
+      [bar, sidebar, name, toggle, save],
+      platform="macOS",
+    ),
+    ["primary_action:S/s#save"],
+  )
+  // The same form with neither, a sheet's, still asks for its confirmation.
+  assert_eq(finds("primary_action", [bar, name, toggle]), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [bar, name, toggle, save]), [])
+}
+
+///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
   // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.
@@ -136,33 +168,24 @@ test "primary_action: a split view's sidebar rows, its toggle and its add row as
     plain("items.add", [536, 14, 24, 24]),
   ]
   assert_eq(finds("primary_action", mac, platform="macOS", size="1440x900"), [])
-  // The detail beside them: its field a form, its Save the bar's
-  // confirmation, prominent, passes; drawn plain, it still warns, naming
-  // the detail's buttons alone.
+  // The detail beside them: its field a form, the item opened and no modal,
+  // so a prominent Save in its bar trips it and a plain one does not.
   let field = el("detail.title-field", "text_field", [396, 126.5, 520, 25])
   let walked = plain("detail.toggle", [376, 319, 560, 44])
   let bar = el("navigation-bar", "toolbar", [280, 32, 752, 50])
   let save = button("detail.rename")
   save["frame"] = [965.5, 43, 46.5, 28.5]
   let split = [sidebar, ..rows, toggle, add, draft, bar, field, walked]
-  assert_eq(finds("primary_action", [..split, save], size=ipad), [])
-  save.remove("prominent")
   assert_eq(finds("primary_action", [..split, save], size=ipad), [
-    "primary_action:S/s",
+    "primary_action:S/s#detail.rename",
   ])
-  let e = evidence("r1", [capture("S", "s", [..split, save], size=ipad)])
-  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
-    .map(f => f.finding())
-    .filter(f => f.key().has_prefix("primary_action:"))
-    .map(f => f.message())
-  assert_eq(said, [
-    "no prominent primary action among `detail.toggle`, `detail.rename`",
-  ])
+  save.remove("prominent")
+  assert_eq(finds("primary_action", [..split, save], size=ipad), [])
   // Disabled at rest beside it: the detail's button warns, a sidebar row not.
   walked["enabled"] = false
   rows[0]["enabled"] = false
   assert_eq(finds("primary_action", [..split, save], size=ipad), [
-    "primary_action:S/s", "primary_action:S/s#detail.toggle",
+    "primary_action:S/s#detail.toggle",
   ])
 }
 
@@ -568,4 +591,31 @@ test "spacing: a value placed after its label on its row has no leading edge to 
   assert_eq(finds("spacing", [distance, nudged], platform="macOS"), [
     "spacing:S/s#climb",
   ])
+}
+
+///|
+test "spacing: only a sibling on its own row, ending before it, puts it after" {
+  // A row below sits right of the label above it, yet starts its own
+  // leading edge: two such rows 4 pt apart are judged.
+  let label = line("label", "Strecke", [300, 124, 47, 16])
+  let value = line("value", "21,4 km", [355, 124, 47, 16])
+  let first = line("first", "Aufstieg", [351, 164, 51, 16])
+  let second = line("second", "Abstieg", [355, 204, 47, 16])
+  assert_eq(finds("spacing", [label, value, first, second], platform="macOS"), [
+    "spacing:S/s#second",
+  ])
+  // A short label before a wide value on its row is still a row's start:
+  // the value is after it, not it after the value.
+  let short = line("short", "Ort", [300, 124, 20, 16])
+  let wide = line("wide", "Garmisch", [328, 124, 60, 16])
+  let nudged = line("nudged", "Aufstieg", [304, 164, 51, 16])
+  assert_eq(finds("spacing", [short, wide, nudged], platform="macOS"), [
+    "spacing:S/s#nudged",
+  ])
+  // A value touching its label is still after it.
+  let a = line("a", "Strecke", [300, 124, 47, 16])
+  let b = line("b", "21,4 km", [347, 124, 47, 16])
+  let c = line("c", "Aufstieg", [300, 164, 51, 16])
+  let d = line("d", "2.200 m", [351, 164, 47, 16])
+  assert_eq(finds("spacing", [a, b, c, d], platform="macOS"), [])
 }

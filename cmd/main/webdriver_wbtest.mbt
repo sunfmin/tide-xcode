@@ -30,8 +30,9 @@ async fn tide_host() -> String {
 /// name holds `only`, against this binary's `webdriver` and the Tasks
 /// prototype: fails with what they printed unless every one passes. The
 /// pinned client is installed first unless the lock it was installed from is
-/// the lock now (`npm ci`, scripts off).
+/// the lock now (`npm ci`, scripts off). Nothing runs when `mutated`.
 async fn acceptance(only : String) -> Unit {
+  guard !mutated() else { return }
   one_at_a_time.acquire()
   defer one_at_a_time.release()
   let exe = binary()
@@ -84,8 +85,18 @@ async test "webdriver drives the app template's own controls, each by its own se
 }
 
 ///|
+async test "webdriver adds with the app template's +, which opens the new item; its title applies as typed" {
+  acceptance("adds with the app template's +")
+}
+
+///|
 async test "webdriver draws a scenario with steps after them, as the host's captures do" {
   acceptance("draws a scenario with steps after them")
+}
+
+///|
+async test "webdriver shows a project in its own variants, each drawn as the captures manifest names it" {
+  acceptance("shows a project in its own variants")
 }
 
 ///|

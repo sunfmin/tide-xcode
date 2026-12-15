@@ -516,6 +516,18 @@ check = [
 ]
 
 [[promise]]
+name = "starter-adds-with-plus"
+says = "A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item and opens it"
+source = "docs/adr/0029-add-opens-edits-apply.md:11"
+check = ["test webdriver adds with the app template's +, which opens the new item; its title applies as typed"]
+
+[[promise]]
+name = "review-asks-only-modal-forms"
+says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field` and neither a `sidebar` nor a `back`."
+source = "docs/adr/0029-add-opens-edits-apply.md:17"
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it"]
+
+[[promise]]
 name = "target-picks-host"
 says = "A size, name, label, phase, setting, slow result or available host never moves a variant."
 source = "docs/adr/0016-target-host.md:7"
@@ -789,3 +801,36 @@ name = "webdriver-app-origin-never-empty"
 says = "The origin is never empty, since Moonlight refuses a note on an app that names none."
 source = "docs/adr/0027-app-a-session-shows.md:9"
 check = ["test an app with no origin names its local repository as its origin or its package outside one, without a package the app is the host's reference prototype of tide-xcode's repository"]
+
+[[promise]]
+name = "session-lists-the-projects-variants"
+says = "When `--package` is a project, its sessions list, open and select the variants `evidence` draws on that host: each display its platforms require, in each appearance, locale and text size its design system requires."
+source = "docs/adr/0028-variants-a-session-lists.md:7"
+check = [
+    "test webdriver shows a project in its own variants, each drawn as the captures manifest names it",
+    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+]
+
+[[promise]]
+name = "session-variant-frame-is-the-captures"
+says = "The host is given each whole, as `captures --variants` gives it, so a capture in a session is the frame the captures manifest names for that variant when both are drawn on one runtime."
+source = "docs/adr/0028-variants-a-session-lists.md:7"
+check = [
+    "test webdriver shows a project in its own variants, each drawn as the captures manifest names it",
+    "test HostTests/testAShotOfAVariantGivenWholeIsItsCapturesFrame",
+]
+
+[[promise]]
+name = "project-variant-carries-its-id"
+says = "Each of a project's variants carries, in the list, a state, a capture or an event, an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`."
+source = "docs/adr/0028-variants-a-session-lists.md:9"
+check = ["test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it"]
+
+[[promise]]
+name = "live-text-size-not-grown-is-said"
+says = "A session in a larger one there is listed and selected, and its observation's limitations say the text did not grow"
+source = "docs/adr/0028-variants-a-session-lists.md:15"
+check = [
+    "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
+    "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",
+]

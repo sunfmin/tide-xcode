@@ -1,0 +1,28 @@
+{
+  "tree": "f6443e5c7647e959f276a1fe175038f5686f9409+d1fba762150c532c",
+  "picker": "codex:01a27632-718c-70f2-a3c1-96a449525ad1:default",
+  "author": "claude-code:00dbdba9-3a7d-546f-bf2d-a75c3006db95:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:474:15: replace < with > in taste [m-132ebf12257dddf2]",
+        "why": "The first row’s label can still make the second row’s value count as following, and that one classification suppresses the warning between the two values.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:474:59: replace + with - in taste [m-cabe0d74dd3b32b3]",
+        "why": "The fixture uses separated labels and values, leaving open whether an overlapping box can wrongly qualify as a predecessor.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:474:74: replace + with - in taste [m-f07502efd2b64511]",
+        "why": "The 8 pt row gaps pass with either sign, and the fixture has no touching or nearly touching boxes to exercise the half-point tolerance.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 25
+}

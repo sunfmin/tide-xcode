@@ -49,7 +49,7 @@ pub fn negotiate(@json.Json?) -> String raise WireError
 
 pub fn nth_of(Array[@hostwire.Control], Int32) -> Int32
 
-pub fn open(String, String) -> @hostwire.Command
+pub fn open(String, Offered) -> @hostwire.Command
 
 pub fn reference(String) -> @json.Json
 
@@ -65,7 +65,7 @@ pub fn route(String, String) -> Routed raise WireError
 
 pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
 
-pub fn scenarios(Array[Catalog], target~ : @protocol.Target?) -> @protocol.ScenarioList
+pub fn scenarios(Array[Catalog], target~ : @protocol.Target?) -> @json.Json
 
 pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
@@ -101,7 +101,7 @@ pub(all) struct Catalog {
   scenarios : Array[(String, String)]
   variants : Array[Offered]
 }
-pub fn Catalog::of(@hostwire.Catalog) -> Self
+pub fn Catalog::of(@hostwire.Catalog, given? : Array[@hostwire.Variant]) -> Self
 pub fn Catalog::offered(Self, @protocol.Target?) -> Array[Offered]
 
 #derive(Eq, @debug.Debug)
@@ -149,6 +149,7 @@ pub(all) struct Offered {
   id : String
   platform : @design.Platform
   variant : @protocol.Variant
+  store : @hostwire.Variant?
 }
 
 #derive(Eq, @debug.Debug)
@@ -179,14 +180,14 @@ pub(all) struct Selected {
   commands : Array[@hostwire.Command]
   prototype : String
   scenario : String
-  variant : @protocol.Variant
+  shown : Offered
 }
 
 pub struct Session {
   id : String
   mut prototype : String
   mut scenario : String
-  mut variant : @protocol.Variant
+  mut shown : Offered
   mut bounds : @protocol.Rect
   mut text_category : String
   mut limitations : Array[String]
@@ -210,13 +211,14 @@ pub fn Session::handle(Self, Int32) -> String
 pub fn Session::input(Self, @protocol.ActionKind, Int32, String?) -> @hostwire.Command raise WireError
 pub fn Session::inspection(Self, @protocol.SceneState) -> @protocol.Inspection
 pub fn Session::message(Self, String, @ref.Ref[Int32]) -> @json.Json
+pub fn Session::named(Self, @json.Json) -> @json.Json
 pub fn Session::new(String, Requested, Array[Catalog]) -> (Self, @hostwire.Command) raise WireError
 pub fn Session::point(Self, Int32, Int32, String?) -> Unit raise WireError
 pub fn Session::read(Self, Command, String?, @json.Json) -> @json.Json? raise WireError
 pub fn Session::reloaded(Self) -> Int32
-pub fn Session::select(Self, Array[Catalog], String, @protocol.Variant?) -> Selected raise WireError
+pub fn Session::select(Self, Array[Catalog], String, Wanted?) -> Selected raise WireError
 pub fn Session::selected(Self, Selected) -> Unit
-pub fn Session::selection(Self, @json.Json) -> (String, @protocol.Variant?) raise WireError
+pub fn Session::selection(Self, @json.Json) -> (String, Wanted?) raise WireError
 pub fn Session::state(Self, provider~ : String, revision~ : Int32) -> @protocol.SceneState
 pub fn Session::take(Self, @hostwire.Reply) -> Unit
 
@@ -226,6 +228,12 @@ pub(all) enum Step {
   PointerUp
   Key(String)
   Scroll(x~ : Int32, y~ : Int32, dx~ : Int32, dy~ : Int32, origin~ : String?)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Wanted {
+  id : String?
+  variant : @protocol.Variant
 }
 
 // Type aliases

@@ -1,6 +1,6 @@
 # QA trial of a tide-xcode release
 
-You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh`, the last step of factorium's `[cut]` (and of the `[idle]` tasks line, its fallback), files on its own for a release newer than every row of `docs/qa/trials.jsonl`, when no issue of that title is on the tracker and no other trial is open. You trial the tool, not the app: build a small new app from scratch with the installed `tide-xcode`, as a careful first-time user, and find its friction, slowness and ugliness, with exact times.
+You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files for a release newer than every row of `docs/qa/trials.jsonl`. You trial the tool, not the app: build a small new app from scratch with the installed `tide-xcode`, as a careful first-time user, and find its friction, slowness and ugliness, with exact times.
 
 ## Before you start
 
@@ -13,10 +13,11 @@ You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next
 
 1. Create the app at `~/Developments/tide-trials/<app>` with `tide-xcode new` (read `tide-xcode new --help` first), never inside this repo. Local git only: commit at milestones, no remote, never push.
 2. Read the manual as a newcomer would: `tide-xcode --help`, `help all`, `help project`, `help design`, `guidance --kind taste`, `doctor`. Follow its workflow: check, evidence, look at your captures, review request, review run, review check, until `review check` passes or the budget ends.
-3. Every heavy command (check, evidence, `swift build`, anything that builds) runs in a script through `factorium worker exclusive -- <script>`; the script times each step with `date +%s`. Its queue wait is the wall time less the answer's `took_ms`. Evidence for iPhone or iPad needs signing: `rolesmith env apple-dev-signing -- tide-xcode evidence .`. It draws in simulators the host has one slot for, so its script runs alone, as `factorium worker exclusive --resource host --resource ios-simulator -- <this repo>/scripts/on-simulator.sh <script>`, which shuts down those it booted.
-4. The reviewer is `scripts/qa-reviewer.sh` of this repo: export `TIDE_XCODE_REVIEWER` as its absolute path and `QA_REVIEWER_LOG` as a directory of your own.
-5. After each evidence run, Read your PNG captures and judge them before the reviewer does.
-6. At the budget, stop wherever you are and write the log.
+3. Before each heavy run, run the pre-flight, outside the queue: `<this repo>/scripts/qa-preflight.sh <app>` finds compile errors in seconds, building nothing, and prints `preflight: <platform> <pass|fail> in <n>s`. Queue only what passes. A compile error that check finds and it did not is a fault of the script: file it.
+4. Every heavy command (check, evidence, `swift build`, anything that builds) runs in a script through `factorium worker exclusive -- <script>`; the script times each step with `date +%s`. Its queue wait is the wall time less the answer's `took_ms`. Evidence for iPhone or iPad needs signing: `rolesmith env apple-dev-signing -- tide-xcode evidence .`. Its script runs alone, in the host's one simulator slot: `factorium worker exclusive --resource host --resource ios-simulator -- <this repo>/scripts/on-simulator.sh <script>`.
+5. The reviewer is `scripts/qa-reviewer.sh` of this repo: export `TIDE_XCODE_REVIEWER` as its absolute path and `QA_REVIEWER_LOG` as a directory of your own.
+6. After each evidence run, Read your PNG captures and judge them before the reviewer does.
+7. At the budget, stop wherever you are and write the log.
 
 Never touch a simulator, a process or a project you did not start: `evidence` uses its kept simulators by itself. Never edit the tool's code in this trial: what it gets wrong is filed. An iOS host failure: record the exact error and its log path, check once whether the other platform's captures were kept, and try at most twice.
 
@@ -27,11 +28,11 @@ Look at the final captures as a demanding platform designer: hierarchy, use of t
 ## The log, `docs/qa/v<X>.md`
 
 - A header: the version, the app, platforms, locales, the start epoch, the app's path.
-- A table `| # | Step | Command | Wall s | Result | Friction |`, one row per step, queue wait and run split where there was one.
+- A table `| # | Step | Command | Wall s | Result | Friction |`, one row per step: each pre-flight its own, with its seconds; a queued run's splits queue wait and run.
 - "Fixes verified": each fix collected above, verified or not, with the evidence (a path, a number, a capture).
 - "Taste": the judgement above.
 - "Not verifiable": what this trial could not show, and why.
-- "Timing": reading and writing, queue waits, heavy runs, reviewer, the end epoch and the total.
+- "Timing": reading and writing, pre-flights, queue waits, heavy runs, reviewer, the end epoch and the total.
 - "Friction, ranked": by what it costs in time or ugliness, most first.
 
 Write no issue numbers in it: the repo keeps no pointer into the tracker. The issues are named in the comment on your issue (below).
