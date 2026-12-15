@@ -47,8 +47,14 @@ final class Canvas {
     let window: UIWindow
     private let container = Container()
     private var controller: UIViewController?
-    /// The shown variant's, answered before the window lays out or draws.
+    /// The shown variant's, answered before the window lays out, draws or
+    /// is read.
     private var direction = LayoutDirection.leftToRight
+    private var locale = Locale.current
+    private func beApp() {
+        AppDirection.use(direction)
+        AppLanguage.use(locale)
+    }
 
     /// The windows of sessions that focus no field: in one, a field refuses
     /// the focus the app gives it, as which has focus is the session's
@@ -146,7 +152,7 @@ final class Canvas {
         if variant.layoutDirection == .rightToLeft, !AppDirection.available {
             found.append("an empty field's prompt and the navigation bar's back button may be laid out left to right: this iOS does not ask for the app's direction where the host answers it")
         }
-        return found
+        return found + AppLanguage.approximations(of: Locale(identifier: variant.locale))
     }
 
     /// Whether this runtime draws text larger at a larger text size: an
@@ -166,7 +172,8 @@ final class Canvas {
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
         direction = variant.layoutDirection
-        AppDirection.use(direction)
+        locale = Locale(identifier: variant.locale)
+        beApp()
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
         window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
@@ -175,12 +182,13 @@ final class Canvas {
         window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
         window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
         window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirection(variant.layoutDirection)
+        AppLanguage.give(window, locale)
         window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
     }
 
     /// Draws `request` until the frame is laid out.
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
-        AppDirection.use(direction)
+        beApp()
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
         if request.presentation.focus == nil { Canvas.unfocused.add(window) } else { Canvas.unfocused.remove(window) }
         let drawn = try module.render(request, into: fresh ? nil : controller)
@@ -225,7 +233,7 @@ final class Canvas {
     /// on it (a binding's update, a field's text reaching its element),
     /// then the frame laid out.
     func turn() {
-        AppDirection.use(direction)
+        beApp()
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         window.layoutIfNeeded()
     }
@@ -233,7 +241,7 @@ final class Canvas {
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
-        AppDirection.use(direction)
+        beApp()
         focusList()
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
@@ -280,6 +288,7 @@ final class Canvas {
     /// What the window's accessibility elements carrying an identifier
     /// read, in reading order.
     func readings() -> [Reading] {
+        beApp()
         let fields = textInputs()
         return Canvas.identified(under: window).map { id, element in
             let frame = self.frame(of: element)
@@ -305,6 +314,7 @@ final class Canvas {
     /// A screen a sheet covers is none of it: no touch and no VoiceOver
     /// reaches it, and its own scenario captures it.
     func found() -> [Found] {
+        beApp()
         focusList()
         var found: [Found] = []
         // The found elements that are stock UIKit controls, by index.

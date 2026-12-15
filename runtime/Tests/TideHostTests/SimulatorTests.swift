@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import TideScene
+import Vision
 import XCTest
 
 @testable import TideHost
@@ -653,5 +654,74 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertEqual(arabic, english, "\(textSize) dark \(dark)")
             }
         }
+    }
+
+    /// What UIKit draws and names is in the variant's language, as in an app
+    /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
+    /// button with no room for the list's title says "Back" in it, a compact
+    /// date picker is named in it, and the large title is in its face,
+    /// Nastaliq in Urdu, narrower than the Arabic one of the same words. An
+    /// English or Arabic session opened before is as it was after. Opt in as
+    /// the tests above.
+    func testUIKitsWordsAndFaceAreTheVariantsLanguages() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        for (from, to) in [
+            ("        .navigationTitle(\"Tasks\")\n", "        .navigationTitle(Text(verbatim: \"Every task there is to do in the house\"))\n"),
+            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
+            ("            Text(item.title).font(.title2)", "            DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text(verbatim: \"x\") }.accessibilityIdentifier(\"on\")\n            Text(item.title).font(.title2)"),
+        ] {
+            XCTAssertTrue(text.contains(from), from)
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.appendingPathComponent("frames").path)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("sim-\(device)"),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        /// The frame's digest, the date picker's name, the words read in the
+        /// bar's drawing, whether its back button draws any beside its
+        /// chevron, in the outer 28 points, and the width of the title's ink in points.
+        func drawn(_ locale: String) throws -> (sha256: String, picker: String?, bar: String, label: Bool, title: Double) {
+            let path = out.appendingPathComponent("\(locale).png").path
+            let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
+            let back = try XCTUnwrap(capture.elements.first { $0.role == "back" }, "\(capture.elements)").frame
+            let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
+            let pixels = try Pixels(path)
+            let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
+                pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
+            }
+            let label = pixels.within(x: locale == "en" ? 28 : 265, y: back[1], width: 100, height: back[3]).contains { $0.blue - $0.red > 0.3 }
+            let image = try XCTUnwrap(NSImage(contentsOfFile: path)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            let read = VNRecognizeTextRequest()
+            read.recognitionLanguages = [locale == "en" ? "en-US" : "ar-SA"]
+            read.usesLanguageCorrection = false
+            let bar = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: (back[1] - 4) * 2, width: 786, height: (back[3] + 8) * 2)))
+            try VNImageRequestHandler(cgImage: bar).perform([read])
+            return (capture.sha256, capture.elements.first { $0.id == "on" }?.label,
+                    (read.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " "), label,
+                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first))
+        }
+        let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur")
+        XCTAssertEqual([english, arabic, urdu].map(\.picker), ["Date Picker", "منتقي التاريخ", "تاریخ چننے والا"])
+        XCTAssertEqual([english, arabic, urdu].map(\.label), [true, true, true], "the back button's words are drawn")
+        XCTAssertTrue(english.bar.contains("Back"), english.bar)
+        XCTAssertTrue(arabic.bar.contains("رجوع"), arabic.bar)
+        XCTAssertFalse(urdu.bar.contains("Back"), urdu.bar)
+        XCTAssertLessThan(urdu.title, arabic.title * 0.9, "Nastaliq")
+        XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
+        XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
+        XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
 }

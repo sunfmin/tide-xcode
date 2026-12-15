@@ -351,7 +351,7 @@ final class IOSHostTests: XCTestCase {
                 return try Captures.capture(host, scenario, store: variant, to: out.appendingPathComponent("\(scenario)-\(variant.id).png").path)
             }
             let english = try drawn("en"), arabic = try drawn("ar")
-            XCTAssertEqual(arabic.approximations, english.approximations, "drawn whole: nothing said of its direction")
+            XCTAssertFalse(arabic.approximations.contains { $0.contains("left to right") }, "drawn whole: nothing said of its direction")
             XCTAssertEqual(try drawn("en").elements, english.elements, "\(device) \(scenario): English after Arabic")
             for id in ids {
                 func frame(_ capture: Capture) throws -> [Double] {
