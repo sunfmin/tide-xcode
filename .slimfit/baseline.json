@@ -395,12 +395,6 @@
     },
     {
       "suite": "runtime",
-      "metric": "uncovered_lines",
-      "level": 857.0,
-      "reason": "the rise is the iOS host (ADR 0021/0022): code that runs only with the signed iOS host app or a device, its tests skipped without the development signing credentials; kept span by span"
-    },
-    {
-      "suite": "runtime",
       "metric": "test_seconds",
       "level": 119.788,
       "reason": "the rise bought the macOS host's real captures and the iOS builds the host tests check; each slow test's time is the real drawing or build it checks (kept as slow-test)"
@@ -422,6 +416,12 @@
       "metric": "uncovered_lines",
       "level": 2281.0,
       "reason": "the rise bought commands whose code runs in the built program or a real host, which coverage does not record: live and the endpoint registry, the approval of a flow on each host's manifest, the benchmark, the reviewer pool; the largest spans are kept by name, and main's reading of its arguments is now tested in process"
+    },
+    {
+      "suite": "runtime",
+      "metric": "uncovered_lines",
+      "level": 909.0,
+      "reason": "the rise bought the iOS host on this Mac, in the kept simulators and on a device, and measure: code that runs only with the signing credentials, a simulator or real builds; the largest spans are kept by name, and the simulators' routing is now tested in process"
     }
   ],
   "measured": {
