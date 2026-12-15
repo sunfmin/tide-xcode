@@ -19,7 +19,8 @@
           "part" : false,
           "prominent" : false,
           "role" : "toolbar",
-          "selected" : false
+          "selected" : false,
+          "truncated" : false
         },
         {
           "enabled" : true,
@@ -42,7 +43,8 @@
           "part" : false,
           "prominent" : true,
           "role" : "button",
-          "selected" : false
+          "selected" : false,
+          "truncated" : false
         },
         {
           "background" : "#F2F2F7",
@@ -59,7 +61,8 @@
           "part" : false,
           "prominent" : false,
           "role" : "container",
-          "selected" : false
+          "selected" : false,
+          "truncated" : false
         }
       ],
       "height" : 1704,

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 
@@ -41,6 +42,9 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
+    /// Its words do not fit its width: a menu `Picker`'s value cut with an
+    /// ellipsis, or a text broken inside a word. Read on iOS alone.
+    public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
     /// for the button alone in it, or what UIKit gives a bar's own button.
@@ -69,6 +73,8 @@ struct Found {
     var part = false
     /// A field of several lines, as `Element.multiline`.
     var multiline = false
+    /// Cut off or broken inside a word, as `Element.truncated`.
+    var truncated = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
     var row = false
@@ -147,9 +153,28 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, hit: item.hit.map(points), background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background
             )
         }
+    }
+
+    /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken
+    /// inside a word ("La/st/do/ne"): it takes more than a line, and a piece
+    /// of it no line may break inside is wider than the line. The pieces are
+    /// Unicode's: a word, a Chinese character, a hyphenated word's halves. One
+    /// line too narrow is cut or scaled, not broken, and is not judged.
+    static func breaksAWord(_ text: NSAttributedString, in size: CGSize) -> Bool {
+        var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
+        _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), &ascent, &descent, nil)
+        guard size.height > 1.5 * (ascent + descent) else { return false }
+        let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
+        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
+            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
+            let piece = CTLineCreateWithAttributedString(text.attributedSubstring(from: NSRange(location: range.location, length: range.length)))
+            let width = CTLineGetTypographicBounds(piece, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(piece)
+            if width > size.width + 1 { return true }
+        }
+        return false
     }
 
     /// The text a found element carries: a text field's is its input's, a

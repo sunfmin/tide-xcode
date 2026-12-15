@@ -521,6 +521,56 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
+    /// cut in its middle says so, and so does a name broken inside its
+    /// words, each squeezed in a row the app sets side by side (a Form's own
+    /// row stacks the two at that size, iOS 27.2); at Large neither does, nor
+    /// at either size a long title wrapped between its words. Opt in as the
+    /// tests above.
+    func testAnIPhoneFormsCutPickerValueAndItsNameBrokenInsideAWordSaySo() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Text("Replace the water filter under the kitchen sink").font(.title2).accessibilityIdentifier("long")
+                    HStack {
+                        Text("Repeats").accessibilityIdentifier("name")
+                        Spacer()
+                        Picker(selection: .constant("a")) { Text("Every 3 months").tag("a") } label: { Text("Repeats") }
+                            .labelsHidden().accessibilityIdentifier("repeats")
+                    }
+                    Picker(selection: .constant("a")) { Text("Off").tag("a") } label: { Text("Kind") }.accessibilityIdentifier("kind")
+                    HStack {
+                        Text("Last done").accessibilityIdentifier("last")
+                        DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text("Last done") }
+                            .labelsHidden()
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func cut(_ textSize: String) throws -> [String] {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
+            return elements.filter(\.truncated).map(\.id)
+        }
+        XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
+        XCTAssertEqual(try cut("large"), [])
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. Opt in
