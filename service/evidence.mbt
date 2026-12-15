@@ -5,8 +5,9 @@
 /// project's sources the hosts drew. A host that captures nothing costs
 /// only its own platforms, named failed in the evidence; refused only when
 /// no host drew. The evidence before it is set aside while it draws and is
-/// kept whole when it is refused, and each failed host's captures of it
-/// when it is not: a run that draws nothing destroys nothing.
+/// kept whole when it is refused; when it is not, each failed host's last
+/// completed captures are kept apart (`keep_earlier`): a run that draws
+/// nothing destroys nothing.
 async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   let out = at(dir, @project.evidence_dir)
   let kept = "\{out}.kept"
@@ -39,14 +40,36 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
       )
     }
   }
-  for name in failed_hosts {
-    if @fs.exists("\{kept}/\{name}") {
-      @fs.remove("\{out}/\{name}", recursive=true, allow_missing=true)
-      @fs.rename("\{kept}/\{name}", "\{out}/\{name}")
-    }
-  }
+  keep_earlier(kept, "\{out}.earlier", failed_hosts)
   @fs.remove(kept, recursive=true, allow_missing=true)
   answer
+}
+
+///|
+/// Makes `earlier` hold, for each of `failed_hosts` alone, the directory of
+/// the last run the host completed: the one in `kept`, the evidence before
+/// this one, when it has the manifest a host writes last, naming its
+/// revision; else the one `earlier` has already. It is never in the new
+/// evidence's directory, whose pictures are all of its own revision.
+async fn keep_earlier(
+  kept : String,
+  earlier : String,
+  failed_hosts : Array[String],
+) -> Unit {
+  if @fs.exists(earlier) {
+    for name in @fs.readdir(earlier) {
+      if !failed_hosts.contains(name) {
+        @fs.remove("\{earlier}/\{name}", recursive=true)
+      }
+    }
+  }
+  for name in failed_hosts {
+    if @fs.exists("\{kept}/\{name}/manifest.json") {
+      @fs.remove("\{earlier}/\{name}", recursive=true, allow_missing=true)
+      @fs.mkdir(earlier, recursive=true, allow_existing=true)
+      @fs.rename("\{kept}/\{name}", "\{earlier}/\{name}")
+    }
+  }
 }
 
 ///|
