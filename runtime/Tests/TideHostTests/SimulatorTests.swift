@@ -554,4 +554,46 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt, emptied")
         XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
     }
+
+    /// An opened task's back button is drawn as in an app launched in
+    /// Hebrew, measured in a probe (iOS 27.2): its chevron outermost at the
+    /// right, as far from the edge as the English one is from the left, the
+    /// label inside it. Its ink is read, as its frame is the English one
+    /// mirrored with the chevron at either side. Opt in as the tests above.
+    func testAnArabicBackButtonsChevronIsOutermostAtTheRight() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for textSize in ["large", "accessibility3"] {
+            for dark in [false, true] {
+                /// How far from the edge the bar starts at each point column
+                /// of the button's outer 28 that holds ink is: its chevron's.
+                func chevron(_ locale: String) throws -> [Int] {
+                    let variant = Variant("iphone-\(locale)-\(textSize)-\(dark)", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: textSize, locale: locale)
+                    let path = scratch.appendingPathComponent("\(variant.id).png").path
+                    let elements = try Captures.capture(hosts, "detail", store: variant, to: path).elements
+                    let back = try XCTUnwrap(elements.first { $0.role == "back" }, "\(elements)").frame
+                    let pixels = try Pixels(path)
+                    let columns = (0..<28).map { offset in
+                        pixels.within(x: locale == "ar" ? 392 - Double(offset) : Double(offset), y: back[1], width: 1, height: back[3])
+                    }
+                    let bar = try XCTUnwrap(columns[0].first)
+                    return columns.indices.filter { columns[$0].contains { max(abs($0.red - bar.red), abs($0.green - bar.green), abs($0.blue - bar.blue)) > 0.3 } }
+                }
+                let english = try chevron("en"), arabic = try chevron("ar")
+                XCTAssertGreaterThan(try XCTUnwrap(english.first), 4, "\(textSize) dark \(dark): \(english)")
+                XCTAssertEqual(arabic, english, "\(textSize) dark \(dark)")
+            }
+        }
+    }
 }
