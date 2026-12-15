@@ -68,6 +68,7 @@ pub struct Capture {
   screen : String
   state : String
   variant : Variant
+  right_to_left : Bool
   host : String?
   digest : String
   image : String?
@@ -109,6 +110,7 @@ pub(all) struct Drawn {
   screen : String
   state : String
   variant : Variant
+  right_to_left : Bool
   host : String
   sha256 : String
   image : String

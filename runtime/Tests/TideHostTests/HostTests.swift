@@ -510,6 +510,7 @@ final class HostTests: XCTestCase {
             try open(scenario, "ar")
             let arabic = try elements("ar", scenario), english = try elements("en", scenario)
             XCTAssertEqual(english.capture.sha256, before.capture.sha256, "\(scenario): English after Arabic")
+            XCTAssertEqual([english.capture.rightToLeft, arabic.capture.rightToLeft], [false, true], scenario)
             for id in ids {
                 func frame(_ elements: [Element]) throws -> [Double] {
                     try XCTUnwrap(elements.first { [$0.id, $0.label].contains(id) }, "\(id): \(elements.map(\.id))").frame

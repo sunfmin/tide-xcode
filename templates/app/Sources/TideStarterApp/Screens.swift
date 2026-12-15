@@ -76,6 +76,9 @@ struct AppRoot: View {
         let width = Self.sidebarWidth(typeSize)
         return ItemListScreen(list: state.list, sidebar: true, selected: opened?.id, send: send)
         .navigationSplitViewColumnWidth(min: width.min, ideal: width.ideal, max: width.max)
+        #if !os(macOS)
+        .background(SidebarMaximum(width: width.max))
+        #endif
     }
 
     /// A split view column's width, in points.
@@ -110,6 +113,33 @@ struct AppRoot: View {
         }
     }
 }
+
+#if !os(macOS)
+/// Lets the split view around it draw its sidebar up to `width` points.
+/// `navigationSplitViewColumnWidth` hands UIKit its ideal width alone, and
+/// UIKit's own maximum holds the sidebar at 320 whatever was asked.
+private struct SidebarMaximum: UIViewControllerRepresentable {
+    let width: CGFloat
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.width = width }
+
+    final class Controller: UIViewController {
+        var width = UISplitViewController.automaticDimension { didSet { apply() } }
+
+        // Made before it is in the split view, which it then finds.
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            apply()
+        }
+
+        private func apply() {
+            guard let split = splitViewController, split.maximumPrimaryColumnWidth != width else { return }
+            split.maximumPrimaryColumnWidth = width
+        }
+    }
+}
+#endif
 
 #if os(macOS)
 extension TideStarter {
@@ -186,12 +216,8 @@ public struct ItemListScreen: View {
             ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
         } else if sidebar {
             // The pane beside says why there are none; the sidebar stays
-            // the list it is when loaded, background and all. A List with
-            // no rows draws none of its background, so it holds one row
-            // that shows nothing and is read by no one.
-            List {
-                Color.clear.frame(height: 0).listRowBackground(Color.clear).accessibilityHidden(true)
-            }
+            // the list it is when loaded, background and all.
+            sidebarList([])
         } else {
             ListStatus(list: list, send: send).alone()
         }
@@ -206,6 +232,11 @@ public struct ItemListScreen: View {
         List(selection: Binding(get: { selected }, set: { id in
             if let id { open(id) } else if selected != nil { send(.back) }
         })) {
+            // A List with no rows draws none of its background, so it then
+            // holds one that shows nothing and is read by no one.
+            if items.isEmpty {
+                Color.clear.frame(height: 0).listRowBackground(Color.clear).accessibilityHidden(true)
+            }
             ForEach(items) { item in
                 // Pressed as a button, as assistive clients and recorded
                 // flows press it; selected as a row.

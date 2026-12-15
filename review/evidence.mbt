@@ -70,6 +70,9 @@ pub struct Capture {
   screen : String
   state : String
   variant : Variant
+  /// Laid out right to left, as its host says; `false` in evidence written
+  /// before it said so.
+  right_to_left : Bool
   /// The host that drew it, as the capture names it: its provenance.
   host : String?
   digest : String
@@ -250,7 +253,7 @@ fn platform(o : @input.Obj) -> @design.Platform raise @input.InputError {
 ///|
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "screen", "state", "variant", "host", "digest", "image", "elements",
+    "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -270,6 +273,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       locale: v.string("locale"),
       text_size: v.string("text_size"),
     },
+    right_to_left: o.flag("right_to_left", false),
     host: o.string_or_none("host"),
     digest: o.string("digest"),
     image: o.string_or_none("image"),
@@ -398,7 +402,7 @@ let elements_field : String = "elements"
 
 ///|
 pub impl ToJson for Capture with fn to_json(self) {
-  {
+  let capture : Map[String, Json] = {
     "capture": Json::string(self.id()),
     "screen": Json::string(self.screen),
     "state": Json::string(self.state),
@@ -414,6 +418,10 @@ pub impl ToJson for Capture with fn to_json(self) {
     },
     "elements": ToJson::to_json(self.elements),
   }
+  if self.right_to_left {
+    capture["right_to_left"] = Json::boolean(true)
+  }
+  Json::object(capture)
 }
 
 ///|
@@ -484,13 +492,14 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 
 ///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
-/// variant, the host that drew it, its image and that image's SHA-256, and
-/// each element the host read.
+/// variant, whether it is laid out right to left, the host that drew it, its
+/// image and that image's SHA-256, and each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
   state : String
   variant : Variant
+  right_to_left : Bool
   host : String
   sha256 : String
   image : String
@@ -509,7 +518,7 @@ pub fn drawn(
   failed~ : Array[Failed] = [],
 ) -> Json {
   let file = captures.map(c => {
-    let capture : Json = {
+    let capture : Map[String, Json] = {
       "screen": Json::string(c.screen),
       "state": Json::string(c.state),
       "variant": ToJson::to_json(c.variant),
@@ -518,7 +527,10 @@ pub fn drawn(
       "image": Json::string(c.image),
       "elements": Json::array(c.elements.map(e => e.to_json())),
     }
-    capture
+    if c.right_to_left {
+      capture["right_to_left"] = Json::boolean(true)
+    }
+    Json::object(capture)
   })
   let json : Map[String, Json] = {
     "kind": Json::string(evidence_kind),

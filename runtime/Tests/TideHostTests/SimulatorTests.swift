@@ -404,6 +404,50 @@ final class SimulatorTests: XCTestCase {
         XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(framed)")
     }
 
+    /// The starter's iPad sidebar, as drawn: one colour with items and with
+    /// none, 280 pt at Large, and at accessibility3 the 420 its code
+    /// asks for, so a long name stays whole, as tall as a short one. Opt in
+    /// as the tests above.
+    func testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let sample = copy.appendingPathComponent("Sources/TideStarterApp/Sample.swift")
+        var text = try String(contentsOf: sample, encoding: .utf8)
+        for (old, new) in [("Return the library books", "Huehuetenango"), ("Buy oat milk, eggs and coffee beans", "Tea")] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: sample, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func elements(_ scenario: String, dark: Bool = false, textSize: String = "large") throws -> [Element] {
+            let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark, textSize: textSize)
+            return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+        }
+        func sidebar(_ elements: [Element]) throws -> Element { try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)") }
+        for dark in [false, true] {
+            let loaded = try sidebar(elements("list-loaded", dark: dark)), empty = try sidebar(elements("list-empty", dark: dark))
+            XCTAssertNotNil(loaded.background)
+            XCTAssertEqual(empty.background, loaded.background, dark ? "dark" : "light")
+            XCTAssertEqual([loaded.frame[2], empty.frame[2]], [280, 280])
+        }
+        let large = try elements("detail", textSize: "accessibility3")
+        XCTAssertEqual(try sidebar(large).frame[2], 420)
+        let long = try XCTUnwrap(large.first { $0.id == "item-second" }), short = try XCTUnwrap(large.first { $0.id == "item-third" })
+        XCTAssertEqual(long.frame[3], short.frame[3], "Huehuetenango on one line: \(long) against \(short)")
+    }
+
     /// A field is drawn as in an app launched in the variant's language,
     /// measured in a probe launched with `-AppleLanguages (ar)` (iOS 27.2):
     /// the prompt of an empty one starts at the right in Arabic, and typed

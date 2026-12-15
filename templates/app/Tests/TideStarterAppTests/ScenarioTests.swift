@@ -105,6 +105,34 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(sent, [.open(id: items[1].id)])
     }
 
+    /// With no items the sidebar still holds a row: a List with none draws
+    /// no background, and adding the first item would flip the column.
+    @MainActor
+    func testTheSidebarHoldsARowWithNoItems() {
+        XCTAssertEqual(Self.rows(.loaded([])), 1)
+        XCTAssertEqual(Self.rows(.loading), 1)
+        XCTAssertEqual(Self.rows(.loaded(TideStarter.sample)), TideStarter.sample.count)
+    }
+
+    /// How many rows the sidebar draws of `list`.
+    @MainActor
+    private static func rows(_ list: ListPhase) -> Int? {
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemListScreen(list: list, sidebar: true) { _ in })
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        let end = Date().addingTimeInterval(2)
+        while Date() < end, (table(window.contentView)?.numberOfRows ?? 0) == 0 { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        return table(window.contentView)?.numberOfRows
+    }
+
     /// The untitled item opens with the cursor in its title; a titled one
     /// takes no focus.
     @MainActor
