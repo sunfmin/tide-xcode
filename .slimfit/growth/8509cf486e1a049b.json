@@ -1,0 +1,9 @@
+{
+  "tree": "becf1626d7ce00e65704340756333898890f6659+d1fba762150c532c",
+  "lines": 52,
+  "serves": "tide-xcode#149",
+  "considered": "SheetLocale (extended, not doubled, for the sheet's direction); the per-window direction overrides of HostWindow, deleted for AppDirection's answers; AppDirection's method list, availability and teaching, merged into one value",
+  "reviewer": "grok:01a2799e-aa9d-76e3-a74a-de966727f113:grok-4.7-build",
+  "author": "claude-code:a13f9df2-8c3c-576c-837e-b1edb633bbea:opus",
+  "as_is": "The added lines are the one layoutDirection derived on Variant and applied as the SwiftUI environment, the iOS window trait and the Mac sheet environment a presented sheet actually inherits, AppDirection's two swizzled answers with use and using so each session's run-loop layout stands alone, and HostWindow's toolbar leading/trailing swap for the inset AppKit cached at launch; the canvas's stored locale was replaced by the variant and the window is typed HostWindow."
+}
