@@ -57,6 +57,10 @@ async fn webdriver(
   options : WebdriverOptions,
   announce : async (Json) -> Unit,
 ) -> @core.Answer {
+  let own = match options.package_dir {
+    Some(dir) => own_variants(dir, options.platform)
+    None => None
+  }
   let provider : Provider = {
     options,
     host: None,
@@ -75,6 +79,7 @@ async fn webdriver(
       options.package_dir,
       options.product,
       options.platform,
+      own,
       line => provider.unasked(line),
     ) catch {
       e => {
@@ -141,6 +146,25 @@ async fn webdriver(
   match refused {
     Some(answer) => answer
     None => Stopped(url=provider.url, requests=served)
+  }
+}
+
+///|
+/// The variants the project at `dir` is captured in on `platform`'s host,
+/// which its sessions show in place of its prototype's; none for a package
+/// that is no project, or one that declares no platform of that host.
+async fn own_variants(
+  dir : String,
+  platform : @design.Platform,
+) -> Array[@hostwire.Variant]? {
+  guard @fs.exists(at(dir, @project.manifest_path)) else { return None }
+  let mine = matrix(dir, see(dir).manifest)
+    .filter(v => v.0.platform.host() == platform.host())
+    .map(v => v.1)
+  if mine.is_empty() {
+    None
+  } else {
+    Some(mine)
   }
 }
 
@@ -302,9 +326,7 @@ async fn Provider::answer(
       )
     }
     Extension(ListScenarios) =>
-      @json.to_json(
-        @webdriver.scenarios(self.host().catalogs, target=session.target),
-      )
+      @webdriver.scenarios(self.host().catalogs, target=session.target)
     Extension(GetState) => @json.to_json(self.state(scene))
     Extension(Inspect) => {
       look(scene, ask)
@@ -314,7 +336,7 @@ async fn Provider::answer(
       let (scenario, variant) = if routed.command is Extension(Select) {
         session.selection(body)
       } else {
-        (session.scenario, Some(session.variant))
+        (session.scenario, None)
       }
       self.select(scene, ask, scenario, variant)
       @json.to_json(self.state(scene))
@@ -340,7 +362,7 @@ async fn Provider::answer(
     }
     _ => Json::null()
   }
-  (value, host_ms)
+  (session.named(value), host_ms)
 }
 
 ///|
@@ -529,7 +551,7 @@ async fn Provider::select(
   scene : Scene,
   ask : Ask,
   scenario : String,
-  variant : @protocol.Variant?,
+  variant : @webdriver.Wanted?,
 ) -> Unit {
   let selected = scene.session.select(self.host().catalogs, scenario, variant)
   for command in selected.commands {

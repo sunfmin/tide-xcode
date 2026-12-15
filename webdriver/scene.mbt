@@ -253,8 +253,8 @@ pub fn scroll_action(
 
 ///|
 /// A variant of the host's catalog as the profile writes it, with the id
-/// the host knows it by and its device's platform; none for a variant no
-/// host here renders.
+/// it is known by and its device's platform; none for a variant no host
+/// here renders.
 pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
   // Only a variant of a platform whose host this tide-xcode drives: the
   // endpoint offers no session another host owes (ADR 0002).
@@ -275,6 +275,7 @@ pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
         Light
       },
     },
+    store: None,
   })
 }
 

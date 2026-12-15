@@ -468,12 +468,17 @@ final class IOSHostTests: XCTestCase {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "Keep me"))
         ok(HostCommand(.focus, session: "a", target: "tasks.draft"))
+        // A session given its variant whole, one the catalog does not name.
+        var whole = HostCommand(.open, session: "b", scenario: "list-loaded")
+        whole.store = Variant("iphone-6.3-dark-es-large", platform: "iPhone", width: 402, height: 874, dark: true, locale: "es")
+        ok(whole)
         let pid = host.pid
         try plan.view(0)()
         let viewEdit = host.reload()
         XCTAssertNil(viewEdit.error)
         XCTAssertNotEqual(host.pid, pid, "a new app")
-        XCTAssertEqual(viewEdit.sessions, [.init(session: "a", kept: true)])
+        XCTAssertEqual(viewEdit.sessions, [.init(session: "a", kept: true), .init(session: "b", kept: true)])
+        XCTAssertEqual(ok(HostCommand(.close, session: "b")).session?.variant, "iphone-6.3-dark-es-large", "opened again in its own variant")
         XCTAssertEqual(control("a", "tasks.add")?.label, "Add 1", "the edit is drawn")
         XCTAssertEqual(control("a", "tasks.draft")?.value, "Keep me", "the run carried over")
         XCTAssertEqual(ok(HostCommand(.inspect, session: "a")).session?.presentation.focus, "tasks.draft")

@@ -432,6 +432,20 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A session given its variant whole answers, in memory, the frame
+    /// `captures` writes of that variant: what the WebDriver endpoint shows
+    /// of a project's own variants is what its captures manifest names.
+    func testAShotOfAVariantGivenWholeIsItsCapturesFrame() throws {
+        let variant = Variant("mac-dark-es-large", platform: "Mac", width: 1280, height: 800, dark: true, locale: "es")
+        let capture = try Captures.capture(host, "list-loaded", store: variant, to: out.appendingPathComponent("whole.png").path)
+        var open = HostCommand(.open, session: "whole", scenario: "list-loaded", finished: true)
+        open.store = variant
+        ok(open)
+        defer { ok(HostCommand(.close, session: "whole")) }
+        let shot = try XCTUnwrap(ok(HostCommand(.shot, session: "whole")).png.flatMap { Data(base64Encoded: $0) })
+        XCTAssertEqual(shot, try Data(contentsOf: URL(fileURLWithPath: capture.path)))
+    }
+
     /// A sheet's catalog strings are the variant's language's, and so are
     /// the window's under it: the host leaves the process's locale, by
     /// which the window's resolve, as it is: making it the variant's drew

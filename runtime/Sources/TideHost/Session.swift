@@ -66,11 +66,11 @@ public final class Session {
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,
     /// as a PNG at `scale` pixels a point, in memory: a frame is written
-    /// nowhere unless a capture asks (ADR 0004). `opaque`, on the window's
-    /// background and without an alpha channel, as App Store Connect takes a
-    /// screenshot.
-    func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
-        try canvas.png(rect, scale: scale, opaque: opaque)
+    /// nowhere unless a capture asks (ADR 0004). A store screenshot's is
+    /// opaque, on the window's background and without an alpha channel, as
+    /// App Store Connect takes it.
+    func png(_ rect: Rect? = nil, scale: Int = 2) throws -> (png: Data, width: Int, height: Int) {
+        try canvas.png(rect, scale: scale, opaque: whole)
     }
 
     /// The window as drawn, as a PNG at `scale`, opaque as `png` draws it
@@ -81,7 +81,7 @@ public final class Session {
     func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
         let opaque = whole
-        let (png, width, height) = try png(scale: scale, opaque: opaque)
+        let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, opaque ? height == high : height >= high else {
             throw HostError.refused("the frame of \(scenario) is \(width)x\(height) pixels, not \(variant.id)'s \(wide)x\(high) at \(scale)x: nothing is cropped or scaled into a variant")

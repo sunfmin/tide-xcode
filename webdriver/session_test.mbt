@@ -25,14 +25,16 @@ let catalogs : Array[@webdriver.Catalog] = [
     prototype: "Tasks",
     scenarios: [("list-two", "Two tasks"), ("empty", "No tasks")],
     variants: [
-      { id: "mac-light", platform: MacOS, variant: light, },
-      { id: "mac-dark", platform: MacOS, variant: dark, },
+      { id: "mac-light", platform: MacOS, variant: light, store: None, },
+      { id: "mac-dark", platform: MacOS, variant: dark, store: None, },
     ],
   },
   {
     prototype: "Notes",
     scenarios: [("notes", "Notes")],
-    variants: [{ id: "notes-light", platform: MacOS, variant: light, }],
+    variants: [
+      { id: "notes-light", platform: MacOS, variant: light, store: None, },
+    ],
   },
 ]
 
@@ -135,6 +137,30 @@ fn error_of(f : () -> Unit raise @webdriver.WireError) -> Json {
 }
 
 ///|
+/// The scenarios List Scenarios answers, each with its variants' ids.
+fn listed(
+  catalogs : Array[@webdriver.Catalog],
+  target : @protocol.Target?,
+) -> Array[(String, Array[String])] {
+  guard @webdriver.scenarios(catalogs, target~)
+    is { "scenarios": Array(scenarios), .. } else {
+    abort("no scenarios")
+  }
+  scenarios.map(s => {
+    guard s is { "id": String(id), "variants": Array(variants), .. } else {
+      abort("no scenario")
+    }
+    (
+      id,
+      variants.map(v => {
+        guard v is { "id": String(id), .. } else { abort("no variant id") }
+        id
+      }),
+    )
+  })
+}
+
+///|
 test "a catalog keeps the variants the profile writes, and a scenario finds its prototype" {
   let host : @hostwire.Catalog = {
     abi: 2,
@@ -180,9 +206,11 @@ test "a catalog keeps the variants the profile writes, and a scenario finds its 
     Some("Notes"),
   )
   assert_eq(@webdriver.catalog_of(catalogs, "nowhere"), None)
-  let listed = @webdriver.scenarios(catalogs, target=None).scenarios
-  assert_eq(listed.map(s => s.id), ["list-two", "empty", "notes"])
-  assert_eq(listed[0].variants, [light, dark])
+  assert_eq(listed(catalogs, None), [
+    ("list-two", ["mac-light", "mac-dark"]),
+    ("empty", ["mac-light", "mac-dark"]),
+    ("notes", ["notes-light"]),
+  ])
 }
 
 ///|
@@ -221,7 +249,7 @@ test "a session opens its scenario, or the first, in its prototype's first varia
   )
   assert_eq(first.scenario, "list-two")
   assert_eq(first.prototype, "Tasks")
-  assert_eq(first.variant, light)
+  assert_eq(first.shown.variant, light)
   assert_eq(first.bounds, { x: 0, y: 0, width: 1024, height: 720, })
   assert_eq(
     open,
@@ -479,7 +507,7 @@ test "Select reads its scenario and variant, and refuses another target" {
       "variant": @json.to_json(dark),
       "target": Json::null(),
     }),
-    ("empty", Some(dark)),
+    ("empty", Some({ id: None, variant: dark, })),
   )
   assert_eq(error_of(() => ignore(session.selection({ "variant": 1 }))), {
     "error": "invalid argument",
@@ -515,14 +543,21 @@ test "Select opens the scene anew on the scenario finished, as captures draw it,
       store=None,
     ),
   ])
-  assert_eq(same.variant, light)
-  let darker = session.select(catalogs, "empty", Some(dark))
-  assert_eq(darker.commands[1], @webdriver.open("empty", "mac-dark"))
+  assert_eq(same.shown.variant, light)
+  let darker = session.select(
+    catalogs,
+    "empty",
+    Some({ id: None, variant: dark, }),
+  )
+  assert_eq(
+    darker.commands[1],
+    @webdriver.open("empty", catalogs[0].variants[1]),
+  )
   // Not applied until the host has shown it.
   assert_eq(session.scenario, "list-two")
   session.selected(darker)
   assert_eq(
-    (session.scenario, session.variant, session.generation),
+    (session.scenario, session.shown.variant, session.generation),
     ("empty", dark, 2),
   )
   // Another prototype: its first variant, whatever the session showed.
@@ -539,7 +574,11 @@ test "Select opens the scene anew on the scenario finished, as captures draw it,
   ])
   assert_eq(other.prototype, "Notes")
   assert_eq(
-    error_of(() => ignore(session.select(catalogs, "notes", Some(dark)))),
+    error_of(() => {
+      ignore(
+        session.select(catalogs, "notes", Some({ id: None, variant: dark, })),
+      )
+    }),
     { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
   )
   assert_eq(error_of(() => ignore(session.select(catalogs, "nowhere", None))), {
@@ -766,9 +805,9 @@ let ios_catalogs : Array[@webdriver.Catalog] = [
     prototype: "Tasks",
     scenarios: [("list-two", "Two tasks"), ("empty", "No tasks")],
     variants: [
-      { id: "iphone-light", platform: IOS, variant: phone_light, },
-      { id: "iphone-dark", platform: IOS, variant: phone_dark, },
-      { id: "ipad-light", platform: IPadOS, variant: pad_light, },
+      { id: "iphone-light", platform: IOS, variant: phone_light, store: None, },
+      { id: "iphone-dark", platform: IOS, variant: phone_dark, store: None, },
+      { id: "ipad-light", platform: IPadOS, variant: pad_light, store: None, },
     ],
   },
 ]
@@ -823,31 +862,35 @@ test "a session bound to a target lists, opens and selects only its device's var
   let ipad = @design.Platform::IPadOS.target()
   let iphone = @design.Platform::IOS.target()
   let listed = (target : @protocol.Target?) => {
-    @webdriver.scenarios(ios_catalogs, target~).scenarios.map(s => s.variants)
+    listed(ios_catalogs, target).map(s => s.1)
   }
-  assert_eq(listed(Some(ipad)), [[pad_light], [pad_light]])
-  assert_eq(listed(Some(iphone)), [
-    [phone_light, phone_dark],
-    [phone_light, phone_dark],
-  ])
+  let pad_ids = ["ipad-light"]
+  let phone_ids = ["iphone-light", "iphone-dark"]
+  assert_eq(listed(Some(ipad)), [pad_ids, pad_ids])
+  assert_eq(listed(Some(iphone)), [phone_ids, phone_ids])
   // A target's `accept` does not change its device.
   assert_eq(listed(Some({ ..ipad, accept: Some([Device, Compatibility]), })), [
-    [pad_light],
-    [pad_light],
+    pad_ids, pad_ids,
   ])
   // A session bound to none lists every variant the host draws.
-  assert_eq(listed(None)[0], [phone_light, phone_dark, pad_light])
+  assert_eq(listed(None)[0], [..phone_ids, ..pad_ids])
   // Opened in its device's first variant, not the catalog's.
   let (pad, open) = bound(Some(ipad))
-  assert_eq(pad.variant, pad_light)
+  assert_eq(pad.shown.variant, pad_light)
   assert_true(open is Open(variant=Some("ipad-light"), ..))
   let (phone, _) = bound(Some(iphone))
-  assert_eq(phone.variant, phone_light)
+  assert_eq(phone.shown.variant, phone_light)
   let (any, _) = bound(None)
-  assert_eq(any.variant, phone_light)
+  assert_eq(any.shown.variant, phone_light)
   // Another device's variant is refused, naming the target and its device.
   let (error, why) = message_of(() => {
-    ignore(pad.select(ios_catalogs, "empty", Some(phone_light)))
+    ignore(
+      pad.select(
+        ios_catalogs,
+        "empty",
+        Some({ id: None, variant: phone_light, }),
+      ),
+    )
   })
   assert_eq(error, {
     "error": "invalid argument",
@@ -855,7 +898,13 @@ test "a session bound to a target lists, opens and selects only its device's var
   })
   assert_true(why.contains("ipados/ipad") && why.contains("iPhone"), msg=why)
   let (error, why) = message_of(() => {
-    ignore(phone.select(ios_catalogs, "empty", Some(pad_light)))
+    ignore(
+      phone.select(
+        ios_catalogs,
+        "empty",
+        Some({ id: None, variant: pad_light, }),
+      ),
+    )
   })
   assert_eq(error, {
     "error": "invalid argument",
@@ -864,15 +913,19 @@ test "a session bound to a target lists, opens and selects only its device's var
   assert_true(why.contains("ios/iphone") && why.contains("iPad"), msg=why)
   // Its own device's variants are selected; an unbound session selects any.
   assert_eq(
-    pad.select(ios_catalogs, "empty", Some(pad_light)).variant,
+    pad.select(ios_catalogs, "empty", Some({ id: None, variant: pad_light, })).shown.variant,
     pad_light,
   )
   assert_eq(
-    phone.select(ios_catalogs, "empty", Some(phone_dark)).commands[1],
-    @webdriver.open("empty", "iphone-dark"),
+    phone.select(
+      ios_catalogs,
+      "empty",
+      Some({ id: None, variant: phone_dark, }),
+    ).commands[1],
+    @webdriver.open("empty", ios_catalogs[0].variants[1]),
   )
   assert_eq(
-    any.select(ios_catalogs, "empty", Some(pad_light)).variant,
+    any.select(ios_catalogs, "empty", Some({ id: None, variant: pad_light, })).shown.variant,
     pad_light,
   )
 }
@@ -928,5 +981,119 @@ test "without a package the app is the host's reference prototype of tide-xcode'
       origin: "https://github.com/sunfmin/tide-xcode.git",
       root: "",
     },
+  )
+}
+
+///|
+/// The iPhone matrix of a project in `en` and `es`, at `large` and
+/// `accessibility3`, as the evidence names it.
+fn matrix() -> Array[@hostwire.Variant] {
+  let all = []
+  for appearance in ["light", "dark"] {
+    for locale in ["en", "es"] {
+      for text_size in ["large", "accessibility3"] {
+        all.push(
+          (
+            {
+              id: "iphone-6.3-\{appearance}-\{locale}-\{text_size}",
+              platform: "iPhone",
+              width: 402,
+              height: 874,
+              dark: appearance == "dark",
+              text_size,
+              locale,
+            } : @hostwire.Variant),
+        )
+      }
+    }
+  }
+  all
+}
+
+///|
+test "a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it" {
+  let given = matrix()
+  let host : @hostwire.Catalog = {
+    abi: 2,
+    prototype: "Habits",
+    screens: [],
+    variants: [{ ..given[0], id: "iphone-light", locale: "en_US", }],
+    scenarios: [
+      {
+        id: "list",
+        title: "List",
+        screen: "list",
+        ends: "list",
+        steps: [],
+        expect: [],
+        failures: [],
+      },
+    ],
+  }
+  let catalogs = [@webdriver.Catalog::of(host, given~)]
+  assert_eq(listed(catalogs, Some(@design.Platform::IOS.target())), [
+    ("list", given.map(v => v.id)),
+  ])
+  let (session, open) = @webdriver.Session::new(
+    "s",
+    asked(Json::null()),
+    catalogs,
+  )
+  let drawn = (v : @hostwire.Variant) => {
+    @hostwire.Command::Open(
+      scenario="list",
+      finished=Some(true),
+      variant=None,
+      restore=None,
+      store=Some(v),
+    )
+  }
+  assert_eq(open, drawn(given[0]))
+  guard @webdriver.scenarios(catalogs, target=None)
+    is { "scenarios": [{ "variants": Array(variants), .. }], .. } else {
+    abort("no variants")
+  }
+  for i, v in variants {
+    let (scenario, wanted) = session.selection({
+      "scenario": "list",
+      "variant": v,
+    })
+    let selected = session.select(catalogs, scenario, wanted)
+    assert_eq(selected.commands, [Close, drawn(given[i])])
+    session.selected(selected)
+    // The state names the variant as the list does, wherever it is answered.
+    let state = @json.to_json(session.state(provider="p", revision=1))
+    assert_true(session.named(state) is { "variant": w, .. } && w == v)
+    assert_true(
+      session.named({ "state": state, "png": "" })
+      is { "state": { "variant": w, .. }, "png": "", .. } &&
+      w == v,
+    )
+    // With none named, the one shown is kept.
+    assert_eq(session.select(catalogs, "list", None).shown, selected.shown)
+  }
+  // A client that writes the profile's fields alone gets the first they fit;
+  // an id the fields do not fit names no variant.
+  let spanish : @protocol.Variant = {
+    locale: "es",
+    width: 402,
+    height: 874,
+    appearance: Light,
+  }
+  assert_eq(
+    session.select(catalogs, "list", Some({ id: None, variant: spanish, })).commands[1],
+    drawn(given[2]),
+  )
+  assert_eq(
+    error_of(() => {
+      ignore(
+        session.select(
+          catalogs,
+          "list",
+          Some({ id: Some(given[0].id), variant: spanish, }),
+        ),
+      )
+    }),
+    { "error": "invalid argument", "data": { "reason": "unsupported-feature" } },
   )
 }
