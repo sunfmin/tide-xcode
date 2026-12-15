@@ -264,10 +264,15 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let buttons = shown.filter(e => e.role == "button" && !e.part)
   // A choice drawn as chosen (a picker's chip) is its state, not an action.
   let prominent = buttons.filter(e => e.prominent && !e.selected)
-  // Only a form asks for a prominent action, its confirmation: a list's or
-  // a browse screen's create button is a plain bar or toolbar `+`
-  // (AD-173), as the platform draws it.
-  let asks = shown.any(e => e.role == "text_field")
+  // Only a modal form (a sheet, an editor that can be cancelled) asks for a
+  // prominent action, its confirmation: a list's or a browse screen's
+  // create button is a plain bar or toolbar `+` (AD-173), as the platform
+  // draws it. A form beside a split view's sidebar, or pushed under a back
+  // button, is the item opened, whose edits apply as they are made: it asks
+  // for none, and a prominent button in its bar is a Save it does not need.
+  let form = shown.any(e => e.role == "text_field")
+  let modal = !shown.any(e => e.role == "sidebar" || e.role == "back")
+  let asks = form && modal
   if asks && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
@@ -275,6 +280,18 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       "no prominent primary action among \{names(buttons)}",
       "draw the form's confirmation prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
     )
+  }
+  if form && !modal {
+    for b in prominent {
+      if b.enabled && parent(shown, b) is Some(bar) && bar.role == "toolbar" {
+        add(
+          Primary,
+          c.at(b.id),
+          "`\{b.id}` confirms edits to the item opened, which is no modal",
+          "apply each edit as it is made, with no Save; keep a confirmation for a sheet or an editor that can be cancelled",
+        )
+      }
+    }
   }
   if prominent.length() > most_prominent {
     add(
@@ -286,7 +303,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   for b in buttons {
     if !b.enabled &&
-      ((b.prominent && !b.selected) || (asks && prominent.is_empty())) {
+      ((b.prominent && !b.selected) || (form && prominent.is_empty())) {
       add(
         Primary,
         c.at(b.id),

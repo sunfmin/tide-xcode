@@ -84,6 +84,38 @@ test "primary_action: a form with none prominent, too many, or one disabled at r
 }
 
 ///|
+test "primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it" {
+  let name = el("name", "text_field", [320, 120, 358, 44], fields={
+    "label": "Title",
+  })
+  let toggle = button("toggle")
+  toggle.remove("prominent")
+  let sidebar = el("sidebar", "sidebar", [0, 52, 280, 700])
+  let back = el("back", "back", [8, 54, 44, 44])
+  // Edits that apply as they are made: no confirmation is asked for.
+  assert_eq(
+    finds("primary_action", [sidebar, name, toggle], platform="macOS"),
+    [],
+  )
+  assert_eq(finds("primary_action", [back, name, toggle]), [])
+  // A prominent Save in the bar of a selected item is the finding.
+  let bar = el("toolbar", "toolbar", [280, 0, 720, 52])
+  let save = button("save")
+  save["frame"] = [900, 10, 60, 30]
+  assert_eq(
+    finds(
+      "primary_action",
+      [bar, sidebar, name, toggle, save],
+      platform="macOS",
+    ),
+    ["primary_action:S/s#save"],
+  )
+  // The same form with neither, a sheet's, still asks for its confirmation.
+  assert_eq(finds("primary_action", [bar, name, toggle]), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [bar, name, toggle, save]), [])
+}
+
+///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
   // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.
