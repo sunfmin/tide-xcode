@@ -1,4 +1,4 @@
-# 0037 · A capture is of an app in its variant's language
+# 0038 · A capture is of an app in its variant's language
 
 Accepted 2026-12-16. Claude, for Felix, from the upkeep trial of 0.1.47: an Urdu capture drew its titles and picker values in the Arabic system face and its back button as "Back", as the host's process is English. It amends [ADR 0021](0021-captures.md).
 

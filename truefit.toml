@@ -1033,5 +1033,5 @@ check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHit
 [[promise]]
 name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
-source = "docs/adr/0037-a-captures-own-language.md:7"
+source = "docs/adr/0038-a-captures-own-language.md:7"
 check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]
