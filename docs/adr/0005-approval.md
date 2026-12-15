@@ -8,7 +8,9 @@ Identify core flows before implementing them. Apply ADR 0003. For a core flow, r
 
 ## Invalidation
 
-Bind visual evidence to screen, state, variant, capture digest and source revision. Each host writes its own captures manifest, and a project targeting several hosts is judged on all of them together: a variant is evidenced by the manifest of its platform's host ([ADR 0016](0016-target-host.md)). Bind behavioral evidence to ordered semantic actions, transitions, preconditions and expected outcomes. Retain provenance and actor. Moonlight names a variant that has an id by its words and the id, `en light 393×852 · <id>`, and a capture by the id alone: `inspect` matches a verdict by the whole id, and takes each subject Moonlight names as a chain of its own. Compare relevant content across revisions so an unrelated change preserves existing decisions.
+Bind visual evidence to screen, state, variant, capture digest and source revision. Each host writes its own captures manifest, and a project targeting several hosts is judged on all of them together: a variant is evidenced by the manifest of its platform's host ([ADR 0016](0016-target-host.md)). Bind behavioral evidence to ordered semantic actions, transitions, preconditions and expected outcomes. Retain provenance and actor. Compare relevant content across revisions so an unrelated change preserves existing decisions.
+
+Moonlight names a variant that has an id by its words and the id, `en light 393×852 · <id>`, and a capture by the id alone: `inspect` matches a verdict by the whole id, and takes each subject Moonlight names as a chain of its own.
 
 An identical PNG says nothing about a changed action, route, intermediate state or outcome. Changing one of those invalidates the affected flow decision even if pixels are identical. A changed image reopens the affected visual review. Display the reason, the scope and the next action. An agent may propose a verdict or request review. Only an authenticated owner action can supply human approval.
 
