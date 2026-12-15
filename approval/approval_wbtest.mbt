@@ -708,22 +708,18 @@ test "approval lists a text size no approvable runtime draws beside the flow, ne
   assert_true(without.open, msg=without.reasons.join("; "))
   guard without.text_sizes is [named] else { fail("not named once") }
   assert_true(named.contains("variant `\{big}`"), msg=named)
+  let on_iphone = (taken : Shot, environment : @protocol.Environment) => {
+    ..taken,
+    runtime: Some({
+      platform: "ios",
+      device_family: "iphone",
+      environment,
+      os_version: "27.2",
+    }),
+  }
   let drawn = (environment : @protocol.Environment) => {
     let taken = shot("Editor", "edit-item", big, "png-big")
-    judged(
-      [
-        ..shots,
-        {
-          ..taken,
-          runtime: Some({
-            platform: "ios",
-            device_family: "iphone",
-            environment,
-            os_version: "27.2",
-          }),
-        },
-      ],
-    )
+    judged([..shots, on_iphone(taken, environment)])
   }
   // Drawn in a simulator, which Moonlight takes no approval of.
   let simulated = drawn(Simulator)
@@ -736,6 +732,10 @@ test "approval lists a text size no approvable runtime draws beside the flow, ne
   assert_false(device.open)
   assert_eq(device.review.length(), 1)
   assert_eq(device.text_sizes, [])
+  // A simulator's capture at `large` is judged as any other, though the
+  // design system requires a larger size too.
+  let large = judged(shots.map(s => on_iphone(s, Simulator)))
+  assert_eq(large.text_sizes, without.text_sizes)
 }
 
 ///|
@@ -750,6 +750,13 @@ test "each host's manifest is taken once: a doubled one is refused, naming the h
     by_host(both, [("macOS", none), ("macOS", none)]),
     Err(
       "two manifests of the macOS host are named, and none of the iOS host's: pass `--captures` once per host",
+    ),
+  )
+  // A host no target needs is not said to be missing.
+  assert_eq(
+    by_host([MacOS], [("macOS", none), ("macOS", none)]),
+    Err(
+      "two manifests of the macOS host are named: pass `--captures` once per host",
     ),
   )
 }

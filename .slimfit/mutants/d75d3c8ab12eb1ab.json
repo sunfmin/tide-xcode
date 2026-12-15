@@ -1,0 +1,36 @@
+{
+  "tree": "1f05f119300181e556e734606736a397e12a43a9+4364769e536b2d6f",
+  "picker": "agy:6b5d7b6b-7466-43ba-b06c-dcc502aaa6b3:gemini-4-neon-high",
+  "author": "claude-code:4e531d3a-5ecd-5e94-beb9-65f189bd2e56:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "approval/approval.mbt:313:66: replace == with != in by_host [m-ac547e98f2b2b0a4]",
+        "why": "Both duplicate-manifest tests target [IOS, MacOS], so targets.any(t => t.host() != p) still holds via the other host and no single-host test checks the missing-host clause.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "approval/approval.mbt:709:60: replace && with || in decide [m-eda651b31d46d825]",
+        "why": "Unit tests only give Simulator runtime to the resized variant, and the integration simulator test uses already-approved large shots without asserting text_sizes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:131:40: replace == with != in Evidence.elements",
+        "why": "The new Mac form test only checks section and row backgrounds whose children are already excluded by row == true, so inverting the sidebar exemption may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:306:81: replace == with != in Canvas.walk",
+        "why": "The new UIKit picker classification test is skipped unless TIDE_SIMULATOR_TESTS=1, leaving the default suite to catch nil != true on non-UIButton elements.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 216
+}
