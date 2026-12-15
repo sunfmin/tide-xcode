@@ -39,7 +39,7 @@
 - A **gap** stands between a project and its delivery: **blocking** when App Store Connect would refuse it, **pending** when only the owner or a device can settle it.
 - A **rehearsal** archives each target unsigned and reports what an upload would send, sending nothing.
 - A **screenshot** is a scenario its display's own host drew for the store: one edition, locale and display, at a size App Store Connect takes, opaque, with its approximations.
-- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio.
+- The **endpoint** is `tide-xcode webdriver`: the Moonlight WebDriver provider on loopback, which drives one platform's host over stdio, running it only while a session needs it.
 - A **registration** is the endpoint's own file in the **registry**, the directory where Moonlight and `tide-xcode live` find the providers that run (moonlight-protocol ADR 0010).
 - A **generation** is the span of a session between two selects, resets or reloads; an element handle holds only within its own.
 - A **pin** is one frame's PNG answered together with the state it was drawn at, held in memory until a client captures it.

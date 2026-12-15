@@ -4,7 +4,7 @@ Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint:
 
 ## Placement
 
-`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. It starts `tide-host serve` as its child and drives it over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
+`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. [While a session needs it](0033-host-on-use.md), its child `tide-host serve` runs, driven over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
 
 ## Boundary
 
@@ -26,4 +26,4 @@ A frame is drawn in memory and answered in the reply; the endpoint and the host 
 
 The profile's MoonBit binding is copied into `protocol/` from the commit `acceptance/package.json` pins, because factorium's worktrees check out no submodule. A test holds that copy to the profile the pin installs. The shared WebdriverIO conformance suite at the same pin runs against the endpoint, together with the Moonlight conformance scene linked into the host.
 
-Amended 2026-12-13 by [ADR 0018](0018-target-and-runtime.md): the endpoint serves profile 1.2, binding each session to a target and a runtime. [0032](0032-live.md): it registers.
+Amended 2026-12-13 by [ADR 0018](0018-target-and-runtime.md): each session is bound to a target and a runtime. [0032](0032-live.md): it registers.

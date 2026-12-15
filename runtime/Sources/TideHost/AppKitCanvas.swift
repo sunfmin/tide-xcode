@@ -648,6 +648,20 @@ extension HostRuntime {
             screenWidth: Double(screen?.frame.width ?? 0), screenHeight: Double(screen?.frame.height ?? 0), textScales: false
         )
     }
+
+    /// The runtime the iOS host's app reports when it runs on this Mac,
+    /// known before it does: the iOS this macOS runs iOS apps as, on an
+    /// iPad's idiom (docs/adr/0017-ios-host.md).
+    @MainActor static func iOSAppOnThisMac() throws -> HostRuntime {
+        let file = URL(fileURLWithPath: "/System/Library/CoreServices/SystemVersion.plist")
+        let system = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
+        guard let version = system?["iOSSupportVersion"] as? String else {
+            throw HostError.refused("\(file.path) names no iOSSupportVersion: this Mac runs no iOS app")
+        }
+        var runtime = current
+        (runtime.system, runtime.iOSAppOnMac, runtime.idiom) = ("iPadOS \(version)", true, "pad")
+        return runtime
+    }
 }
 
 /// A field's text as the user edits it: AppKit's field editor.

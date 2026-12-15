@@ -902,6 +902,54 @@ source = "docs/adr/0032-live.md:17"
 check = ["test live reuses its own version's endpoint of the project and host, replaces another version's and leaves every other"]
 
 [[promise]]
+name = "endpoint-runs-no-host-unused"
+says = "An endpoint builds what its host runs, listens and registers, and runs no host."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test live starts a project's hosts, each registered and the iOS one signed unasked; a second live reuses both and exits 0; stopped, the first ends its own"]
+
+[[promise]]
+name = "host-starts-with-first-session"
+says = "The first New Session starts `tide-host`; another that comes meanwhile waits for the same one."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test a host starts with the first session, whoever asks meanwhile waiting for it, and ends once none has needed it for the grace"]
+
+[[promise]]
+name = "host-ends-after-grace"
+says = "Once no session is left, deleted or ended by `--idle`, the host runs on for a short grace, so that a page loaded again finds it, then ends and gives its identifier back."
+source = "docs/adr/0033-host-on-use.md:9"
+check = ["test a host starts with the first session, whoever asks meanwhile waiting for it, and ends once none has needed it for the grace"]
+
+[[promise]]
+name = "host-that-cannot-start-says-why"
+says = "A New Session whose host does not start is refused `session not created` with what the host said"
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test New Session answers why its host does not start, and starts another in place of one that has ended"]
+
+[[promise]]
+name = "ended-host-is-replaced"
+says = "A host that ended by itself is replaced at the next New Session"
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test New Session answers why its host does not start, and starts another in place of one that has ended"]
+
+[[promise]]
+name = "ios-runtime-known-before-launch"
+says = "A test holds it to what the app measures at launch"
+source = "docs/adr/0033-host-on-use.md:17"
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
+
+[[promise]]
+name = "unservable-client-starts-no-host"
+says = "A client this endpoint could never serve, by its profile or its target, is refused before a host starts."
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test a client the endpoint could never serve is refused before a host starts"]
+
+[[promise]]
+name = "host-built-ahead-claims-nothing"
+says = "`tide-host build` builds what `serve` runs, launches no app and claims no identifier"
+source = "docs/adr/0033-host-on-use.md:15"
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
+
+[[promise]]
 name = "touch-through-sheet-covers-none"
 says = "A layer of the window covers those behind it when it takes the touch at every corner of the window, so a sheet that lets touches through covers none."
 source = "docs/adr/0031-ios-elements-as-touched.md:7"

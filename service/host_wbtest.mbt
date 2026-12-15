@@ -245,7 +245,7 @@ async test "every host command line for a relative project names only absolute p
     }
     let lines = @fs.read_text(record).trim().split("\n").to_array()
     let verbs = lines.map(l => l.split(" ").next().unwrap().to_owned())
-    for verb in ["captures", "measure", "replay", "screenshots", "serve"] {
+    for verb in ["build", "captures", "measure", "replay", "screenshots"] {
       assert_true(
         verbs.contains(verb),
         msg="no `\{verb}` in \{lines.join(" | ")}",

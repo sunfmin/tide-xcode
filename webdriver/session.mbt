@@ -130,15 +130,18 @@ pub fn serving(
   url : String,
   provider~ : String,
   host~ : String,
-  catalogs~ : Array[Catalog],
+  prototypes~ : Array[String],
 ) -> Json {
-  {
+  let said : Map[String, Json] = {
     "serving": Json::string(url),
     "provider": Json::string(provider),
     "profile": Json::string(@protocol.profile_version),
     "host": Json::string(host),
-    "prototypes": Json::array(catalogs.map(c => Json::string(c.prototype))),
   }
+  if !prototypes.is_empty() {
+    said["prototypes"] = @json.to_json(prototypes)
+  }
+  Json::object(said)
 }
 
 ///|
@@ -318,9 +321,9 @@ pub struct Revision {
 }
 
 ///|
-/// The first revision: the build of `digest`.
-pub fn Revision::new(digest : String) -> Revision {
-  { count: 1, digest, }
+/// No build shown yet: the first `built` is revision 1.
+pub fn Revision::new() -> Revision {
+  { count: 0, digest: "", }
 }
 
 ///|

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Only the iOS app can say which prototype its library holds.",
+  "source": "docs/adr/0033-host-on-use.md:19"
+}

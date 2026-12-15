@@ -61,7 +61,7 @@ pub fn refused(@hostwire.HostFault) -> WireError
 
 pub fn registered(String) -> @protocol.Registration?
 
-pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, app~ : @protocol.App, package_dir~ : String?, started~ : String) -> @protocol.Registration
+pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, app~ : @protocol.App?, package_dir~ : String?, started~ : String) -> @protocol.Registration
 
 pub fn registry(Map[String, String]) -> String?
 
@@ -81,7 +81,7 @@ pub fn scroll_action(String?, Int32, Int32) -> @protocol.Action
 
 pub fn scroll_container(Array[@hostwire.Control], Int32, Int32) -> String?
 
-pub fn serving(String, provider~ : String, host~ : String, catalogs~ : Array[Catalog]) -> @json.Json
+pub fn serving(String, provider~ : String, host~ : String, prototypes~ : Array[String]) -> @json.Json
 
 pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireError
 
@@ -178,7 +178,7 @@ pub struct Revision {
   mut digest : String
 }
 pub fn Revision::built(Self, String) -> Unit
-pub fn Revision::new(String) -> Self
+pub fn Revision::new() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Routed {
