@@ -138,6 +138,11 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       assert_eq(@fs.read_text("\{out}.earlier/\{phone}"), "ios")
       assert_false(@fs.exists("\{out}.kept"))
     }
+    // A later run it completed takes their place.
+    put("\{out}/\{phone}", "later")
+    put("\{out}/iOS/manifest.json", "{}")
+    handle(Evidence(dir~)) |> ignore
+    assert_eq(@fs.read_text("\{out}.earlier/\{phone}"), "later")
     // Drawn again, it needs no earlier captures.
     let ios : @hostwire.CapturesManifest = {
       ..drawn,

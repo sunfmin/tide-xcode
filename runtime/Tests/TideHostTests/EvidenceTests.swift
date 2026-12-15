@@ -160,6 +160,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.sidebar(CGRect(x: -330, y: 0, width: 320, height: 700), in: window))
     }
 
+    func testAControlIsTouchedAsFarAsItActsWithinTheWindowWhenThatIsAPointMoreThanDrawn() {
+        let window = CGRect(x: 0, y: 0, width: 200, height: 100)
+        let drawn = CGRect(x: 80, y: 40, width: 40, height: 20)
+        func touched(_ area: CGRect) -> CGRect? { Evidence.touched(drawn, in: window, acts: area.contains) }
+        // Each side its own reach, the far edges just past the last point.
+        XCTAssertEqual(
+            touched(CGRect(x: 70, y: 35, width: 55.5, height: 32.5)),
+            CGRect(x: 70, y: 35, width: 55, height: 32)
+        )
+        XCTAssertEqual(touched(drawn.insetBy(dx: -1, dy: 0)), CGRect(x: 79, y: 40, width: 41, height: 20), "wider alone")
+        XCTAssertEqual(touched(drawn.insetBy(dx: 0, dy: -1)), CGRect(x: 80, y: 39, width: 40, height: 21), "taller alone")
+        XCTAssertNil(touched(drawn), "no more than drawn")
+        XCTAssertNil(touched(.null), "acting nowhere")
+        XCTAssertEqual(touched(.infinite), CGRect(x: 0, y: 0, width: 199, height: 99), "ended by the window")
+    }
+
     func testContainersAreTheControllersViewScrollViewsThatAreNoTextViewAndCells() {
         func container(_ controllersView: Bool = false, scroll: Bool = false, text: Bool = false, cell: Bool = false) -> Bool {
             Evidence.isContainer(controllersView: controllersView, scrollView: scroll, textView: text, cell: cell)
