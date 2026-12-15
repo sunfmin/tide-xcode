@@ -143,6 +143,19 @@ final class Canvas {
         window.direction = variant.layoutDirection
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+        beApp()
+    }
+
+    /// Makes the process the app the variant is of, its direction and its
+    /// appearance, before this canvas lays out or draws: another session's
+    /// may be of the other. SwiftUI gives a tinted control in a split
+    /// view's detail an appearance made of the app's, not the window's
+    /// (macOS 27.2): a light app's spinner is black in a dark window.
+    private func beApp() {
+        AppDirection.use(variant.layoutDirection)
+        if NSApplication.shared.appearance?.name != window.appearance?.name {
+            NSApplication.shared.appearance = window.appearance
+        }
     }
 
     /// What a capture on this host leaves out, of the Mac it draws: it
@@ -158,9 +171,14 @@ final class Canvas {
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
     }
 
+    /// Shows `variant` from the next draw on: in a new view when it is of
+    /// the other appearance, as SwiftUI keeps the one it gave a tinted
+    /// control (`beApp`) for as long as the control lives.
     func show(_ variant: Variant) {
+        if variant.dark != self.variant.dark { view = nil }
         self.variant = variant
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+        beApp()
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
     }
 
@@ -209,7 +227,7 @@ final class Canvas {
     /// onAppear and onChange (focus, scroll); then the frame is laid out
     /// and drawn.
     private func settle(waiting: TimeInterval = 0) {
-        AppDirection.use(variant.layoutDirection)
+        beApp()
         let frame = window.contentView?.superview ?? window.contentView!
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
@@ -231,7 +249,7 @@ final class Canvas {
     func turn() { settle(waiting: 0.005) }
 
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
-        AppDirection.use(variant.layoutDirection)
+        beApp()
         let frame = window.contentView?.superview ?? window.contentView!
         let whole = frame.bounds
         let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
