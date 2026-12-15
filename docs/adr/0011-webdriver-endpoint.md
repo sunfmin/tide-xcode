@@ -26,4 +26,4 @@ A frame is drawn in memory and answered in the reply; the endpoint and the host 
 
 The profile's MoonBit binding is copied into `protocol/` from the commit `acceptance/package.json` pins, because factorium's worktrees check out no submodule. A test holds that copy to the profile the pin installs. The shared WebdriverIO conformance suite at the same pin runs against the endpoint, together with the Moonlight conformance scene linked into the host.
 
-Amended 2026-12-13 by [ADR 0018](0018-target-and-runtime.md): the endpoint serves profile 1.2, binding each session to a target and a runtime. [0031](0031-live.md): it registers.
+Amended 2026-12-13 by [ADR 0018](0018-target-and-runtime.md): the endpoint serves profile 1.2, binding each session to a target and a runtime. [0032](0032-live.md): it registers.

@@ -1,6 +1,6 @@
 {
   "mark": "not",
   "sentence": "Every endpoint is thus shown by a Moonlight that runs.",
-  "source": "docs/adr/0031-live.md:13",
+  "source": "docs/adr/0032-live.md:13",
   "why": "a consequence in Moonlight, which its own ADR 0013 promises"
 }

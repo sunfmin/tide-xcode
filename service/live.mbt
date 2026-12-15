@@ -1,4 +1,4 @@
-// `tide-xcode live` (docs/adr/0031-live.md): a project served on each host
+// `tide-xcode live` (docs/adr/0032-live.md): a project served on each host
 // its platforms need, by an endpoint that runs already or a child of its own.
 
 ///|

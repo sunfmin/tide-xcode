@@ -1,5 +1,5 @@
 // How the endpoint announces itself on its host, and how `tide-xcode live`
-// judges those announced, pure (moonlight-protocol ADR 0010, ADR 0031): the
+// judges those announced, pure (moonlight-protocol ADR 0010, ADR 0032): the
 // effect package reads and writes the files (service/registry.mbt).
 
 ///|
