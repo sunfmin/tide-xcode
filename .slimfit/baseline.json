@@ -375,6 +375,15 @@
       "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
       "hash": "0687fd31fb95c54d",
       "reason": "a SwiftUI body, drawn only by a host: what it shows is each module flow's semantics, asserted on every scenario by its module's tests; a fast test could run the body, not assert what it draws"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Support/SupportFlow.swift",
+      "start": 84,
+      "end": 140,
+      "function": "$s14TideStarterApp11SupportFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
+      "hash": "7975a58cc139f4ce",
+      "reason": "the support form's SwiftUI body, drawn only by a host: what it shows is SupportFlow.semantics, asserted on every scenario by SupportTests; a fast test could run the body, not assert what it draws"
     }
   ],
   "kept_levels": [
