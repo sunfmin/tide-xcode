@@ -786,6 +786,41 @@ final class HostTests: XCTestCase {
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
     }
 
+    /// A field says it holds several lines when it does, empty or filled:
+    /// one of a vertical axis and a `TextEditor`, taller than 44 pt by their
+    /// lines; never a one-line field, framed 44 pt tall or not.
+    func testAMacFieldOfSeveralLinesSaysSoAndAOneLineFieldFramedTallDoesNot() throws {
+        /// AppKit's own field, which a frame around it stretches, as it does
+        /// no `TextField` of SwiftUI's.
+        struct Framed: NSViewRepresentable {
+            func makeNSView(context: Context) -> NSTextField { NSTextField(string: "Seeds") }
+            func updateNSView(_ field: NSTextField, context: Context) {}
+            func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+                proposal.replacingUnspecifiedDimensions()
+            }
+        }
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 700), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack {
+            ForEach(["", "Sow in March"], id: \.self) { text in
+                TextField("Notes", text: .constant(text), axis: .vertical).lineLimit(3...)
+                TextField("Notes", text: .constant(text), axis: .vertical).textFieldStyle(.plain).lineLimit(3...)
+                TextEditor(text: .constant(text)).frame(height: 80)
+            }
+            TextField("Name", text: .constant("Seeds")).frame(height: 44)
+            TextField("Name", text: .constant("Seeds"), axis: .vertical).lineLimit(1)
+            Framed().frame(height: 44)
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        let fields = canvas.found().filter { $0.role == "text_field" }
+        XCTAssertEqual(fields.map(\.multiline), Array(repeating: true, count: 6) + [false, false, false], "\(fields)")
+        XCTAssertEqual(fields.prefix(6).filter { $0.frame.height < 44 }.map(\.frame), [], "as tall as their lines")
+        XCTAssertEqual(fields.last?.frame.height, 44, "a one-line field framed that tall")
+        let elements = Evidence.elements(fields, png: try canvas.png().png, scale: 2, window: CGSize(width: 600, height: 700))
+        XCTAssertEqual(elements.map(\.multiline), fields.map(\.multiline), "the evidence says it")
+    }
+
     /// A grouped Form's stock rows are read as the Mac shows them: each row
     /// a `container` of its section's fill, the section keeping its own; a
     /// `LabeledContent`'s value once, named by its own text, though two

@@ -4,9 +4,9 @@ Accepted 2026-12-13. Felix, control design session, “你再调一下 Apple Des
 
 ## Guidance
 
-[The design catalog](../../design/apple.jsonl) contains our paraphrases and proposed checks. Each line identifies the audience, topic, platform, source kind, method, guidance, verification, source URL and section. Distinguish design advice, App Review requirements and technical constraints. Recheck the applicable source for each platform and release.
+[The design catalog](../../design/apple.jsonl) contains our paraphrases and proposed checks. Each line identifies the audience, topic, platform, source kind, method, guidance, verification, source URL and section. Distinguish design advice, App Review requirements and technical constraints. Recheck the source for each platform and release.
 
-Reproduce the initial counts with `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]' design/apple.jsonl`. The initial survey contains 142 entries from 52 pages. Expose applicable entries through offline `help design` from this source. Keep IDs stable.
+Reproduce the initial counts with `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]' design/apple.jsonl`. The initial survey: 142 entries from 52 pages. `help design` exposes them offline. Keep IDs stable.
 
 ## Review
 
@@ -26,4 +26,4 @@ Anthropic's frontend-design (Apache-2.0) gives only its process, restraint, copy
 
 ## Taste rules
 
-2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt; field/row part >600/80% (Mac,iPad>640); >80 chars/line; 2 full-width fills; card inset ≥1; gaps ±0.5 off scale; edges 1–4; >4 styles. Approvals retune.
+2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt, a `multiline` field (cell wraps, or text view) aside; field/row part >600/80% (Mac,iPad>640); >80 chars/line; 2 full-width fills; card inset ≥1; gaps ±0.5 off scale; edges 1–4; >4 styles. Approvals retune.

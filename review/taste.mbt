@@ -382,6 +382,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         !e.part &&
         e.role != "picker" &&
         !e.wrapped_row() &&
+        !e.multiline &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,

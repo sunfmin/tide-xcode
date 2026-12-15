@@ -44,6 +44,7 @@ pub(all) struct Element {
   heading : Bool
   selected : Bool
   part : Bool
+  multiline : Bool
   hit : Array[Double]?
   background : String?
 }

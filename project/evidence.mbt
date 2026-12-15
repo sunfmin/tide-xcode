@@ -122,6 +122,7 @@ pub fn evidence(
           heading: e.heading,
           selected: e.selected,
           part: e.part,
+          multiline: e.multiline,
           hit: e.hit,
           background: e.background,
         }),
