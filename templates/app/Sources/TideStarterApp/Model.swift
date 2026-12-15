@@ -214,6 +214,8 @@ public enum StarterID {
     public static let empty = "items.empty"
     public static let draft = "items.draft"
     public static let add = "items.add"
+    /// An empty list's own Add Item, where its pane offers one.
+    public static let addFirst = "items.add-first"
     public static let detailTitle = "detail.title"
     public static let titleField = "detail.title-field"
     public static let rename = "detail.rename"
