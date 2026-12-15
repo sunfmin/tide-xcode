@@ -215,7 +215,7 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
     }
 
-    func testOnlyAnIPadsSimulatedCaptureSaysItsSidebarsGlassIsBlurredLess() {
+    func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {
         func glass(_ platform: String) -> [Bool] { Evidence.simulatorLacks(platform).map { $0.contains("Liquid Glass") } }
         XCTAssertEqual(glass("iPad"), [false, true])
         XCTAssertEqual(glass("iPhone"), [false])

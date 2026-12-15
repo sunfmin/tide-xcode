@@ -54,6 +54,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"
 check = ["test IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS, SimulatorTests/testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection"]
 
 [[promise]]
+name = "ios-host-sidebar-shows-no-pane"
+says = "A capture draws the sidebar's glass without that bleed, its filter's `inputBleedAmount` set to 0."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test SimulatorTests/testAnIPadsSidebarShowsNothingOfThePaneBesideIt"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
