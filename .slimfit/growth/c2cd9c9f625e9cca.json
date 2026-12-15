@@ -1,0 +1,9 @@
+{
+  "tree": "f2006c5800a2210c5da7f87a2d8b884f6a66c08d+d1fba762150c532c",
+  "lines": 71,
+  "serves": "tide-xcode#148",
+  "considered": "Emitting each Mac list cell as a container, as iOS does, and measuring by it: it cannot tell a List that selects from one that does not, and adds containers other rules judge. Making the button fill its row: the issue asks to measure the row where a click in it opens it. Reusing Capture::stock for a Form's section: it also takes the window's own background, so a bare field would go unjudged.",
+  "reviewer": "grok:01a278bf-399d-73f3-8db9-1d34602237be:grok-4.7-build",
+  "author": "claude-code:92ff4288-20dd-5395-b239-0e41e6a0a284:opus",
+  "as_is": "Hit has to be stored once on each element type the capture already passes through (AppKit Found, Evidence.Element, hostwire.Element, review Element and DrawnElement), and the new measurements already share one implementation: box_or_none parses frame and hit, points() rounds both rects, cell(filledBy:) serves selection and the row rect, mac_form_section_fill serves stock fills and form sections, and form_section serves both the field exemption and the section gap."
+}

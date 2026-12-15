@@ -37,6 +37,10 @@ public struct Element: Codable, Equatable {
     /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
     /// the app.
     public var part: Bool
+    /// `[x, y, width, height]` where a click acts on it, when that is more
+    /// than its frame: the row of a Mac's List that a click selects, for
+    /// the button alone in it.
+    public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in.
     public var background: String?
@@ -59,6 +63,8 @@ struct Found {
     var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
+    /// Where a click acts on it, as `Element.hit`.
+    var hit: CGRect?
     /// A bar's button in its confirmation placement (`Evidence.confirms`).
     var confirmation = false
 }
@@ -128,11 +134,11 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
-            let f = item.frame
+            func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, value: item.value,
-                frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, background: background
+                frame: points(item.frame),
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, hit: item.hit.map(points), background: background
             )
         }
     }

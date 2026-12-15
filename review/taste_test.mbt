@@ -619,3 +619,118 @@ test "spacing: only a sibling on its own row, ending before it, puts it after" {
   let d = line("d", "2.200 m", [351, 164, 47, 16])
   assert_eq(finds("spacing", [a, b, c, d], platform="macOS"), [])
 }
+
+///|
+test "target_size: a row's button is measured by its hit area, the row whose click acts on it" {
+  // The Mac's sidebar: a label 17.5 pt tall in a 32 pt row the List selects.
+  let row = el("item-first", "button", [21, 59.5, 218, 17.5], fields={
+    "label": "Water the plants",
+    "hit": [0, 52, 280, 32],
+  })
+  assert_eq(finds("target_size", [row], platform="macOS"), [])
+  // Narrow, too: the row is as wide as its List.
+  row["frame"] = [21, 59.5, 12, 17.5]
+  assert_eq(finds("target_size", [row], platform="macOS"), [])
+  // A row itself under the minimum is judged.
+  row["hit"] = [0, 52, 280, 18]
+  assert_eq(finds("target_size", [row], platform="macOS"), [
+    "target_size:S/s#item-first",
+  ])
+  // With no hit area of its own the button is its frame.
+  row.remove("hit")
+  row["frame"] = [21, 59.5, 218, 17.5]
+  assert_eq(finds("target_size", [row], platform="macOS"), [
+    "target_size:S/s#item-first",
+  ])
+}
+
+///|
+/// A section of a Mac's grouped Form at `frame`, filled as macOS fills it.
+fn section(
+  id : String,
+  frame : Array[Double],
+  background~ : String = "#F7F7F7",
+) -> Map[String, Json] {
+  el(id, "container", frame, fields={ "background": Json::string(background) })
+}
+
+///|
+test "target_size: a grouped Form's field is as tall as macOS draws it; one the app sizes is judged" {
+  let field = (height : Double) => {
+    el("title", "text_field", [645, 82, 465, height], fields={
+      "label": "Title",
+    })
+  }
+  let judged = ["target_size:S/s#title"]
+  let form = section("form-row", [600, 72, 520, 36])
+  assert_eq(finds("target_size", [form, field(16)], platform="macOS"), [])
+  // A section of several rows is one container.
+  let tall = section("form-row", [600, 72, 520, 108])
+  assert_eq(finds("target_size", [tall, field(16)], platform="macOS"), [])
+  // Shorter than the Form draws it, outside a Form, or in the app's own
+  // card: the app's.
+  assert_eq(finds("target_size", [form, field(13)], platform="macOS"), judged)
+  assert_eq(finds("target_size", [field(16)], platform="macOS"), judged)
+  // A field on the window's own background is in no Form.
+  let window = section("window", [0, 0, 1440, 900], background="#FFFFFF")
+  assert_eq(finds("target_size", [window, field(16)], platform="macOS"), judged)
+  let card = section("card", [600, 72, 520, 36], background="#FFF4E0")
+  assert_eq(finds("target_size", [card, field(16)], platform="macOS"), judged)
+  // A button in the Form's row is no field.
+  let button = el("more", "button", [645, 82, 60, 16], fields={
+    "label": "More",
+  })
+  assert_eq(finds("target_size", [form, button], platform="macOS"), [
+    "target_size:S/s#more",
+  ])
+}
+
+///|
+test "spacing: the gap macOS draws between a grouped Form's sections is the system's; another is judged" {
+  let first = section("first", [600, 72, 520, 36])
+  let second = (y : Double) => section("second", [600, y, 520, 44])
+  let judged = ["spacing:S/s#second"]
+  assert_eq(finds("spacing", [first, second(118)], platform="macOS"), [])
+  // A gap the app sets between them.
+  assert_eq(finds("spacing", [first, second(121)], platform="macOS"), judged)
+  // In dark, the section's fill there.
+  let dark = (id, y) => section(id, [600, y, 520, 36], background="#252525")
+  assert_eq(
+    finds(
+      "spacing",
+      [dark("first", 72), dark("second", 118)],
+      platform="macOS",
+      appearance="dark",
+    ),
+    [],
+  )
+  // The same gap between the app's own cards, or on iOS.
+  let card = section("second", [600, 118, 520, 44], background="#FFF4E0")
+  assert_eq(finds("spacing", [first, card], platform="macOS"), judged)
+  let row = (id, y) => section(id, [16, y, 358, 44], background="#FFFFFF")
+  assert_eq(finds("spacing", [row("first", 100), row("second", 154)]), judged)
+}
+
+///|
+test "mac_sizing: a List row as tall as its wrapped title is no touch target; one padded to 44 pt is" {
+  let row = (label : String) => {
+    el("row", "button", [21, 57, 243, 64.5], fields={
+      "label": Json::string(label),
+      "hit": [0, 52, 280, 74],
+    })
+  }
+  let long = "Call the landlord about the dripping kitchen tap and ask whether the plumber can come before Friday"
+  assert_eq(finds("mac_sizing", [row(long)], platform="macOS"), [])
+  // Words twice as wide, as Chinese is set.
+  let chinese = "给房东打电话说厨房水龙头漏水的事再问问水管工星期五下午之前能不能来一趟"
+  assert_eq(finds("mac_sizing", [row(chinese)], platform="macOS"), [])
+  let judged = ["mac_sizing:S/s#row"]
+  assert_eq(
+    finds("mac_sizing", [row("Buy oat milk")], platform="macOS"),
+    judged,
+  )
+  // Outside a List's row, a long label excuses no height.
+  let button = row(long)
+  button.remove("hit")
+  assert_eq(finds("mac_sizing", [button], platform="macOS"), judged)
+}

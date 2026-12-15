@@ -29,6 +29,12 @@
             44
           ],
           "heading" : false,
+          "hit" : [
+            0,
+            40,
+            393,
+            44
+          ],
           "id" : "add",
           "label" : "Add",
           "part" : false,

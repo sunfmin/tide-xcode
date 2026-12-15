@@ -61,6 +61,9 @@ pub let verdict_kind : String
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+type Box
+
+#derive(Eq, @debug.Debug)
 pub struct Capture {
   screen : String
   state : String
@@ -126,6 +129,7 @@ pub(all) struct DrawnElement {
   heading : Bool
   selected : Bool
   part : Bool
+  hit : Array[Double]?
   background : String?
 }
 
@@ -146,6 +150,7 @@ pub struct Element {
   y : Double?
   width : Double?
   height : Double?
+  hit : Box?
   truncated : Bool
   hidden : Bool
   enabled : Bool
