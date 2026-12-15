@@ -176,15 +176,27 @@ final class IOSHostSetupTests: XCTestCase {
     /// The iOS host's app and the prototype's library compile for iOS and
     /// are iOS binaries: an unsigned build, which no run counts as native.
     func testTheAppAndTheLibraryAreBuiltForIOS() throws {
-        let sdk = try Command.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ios = ["--triple", "arm64-apple-ios17.0", "--sdk", sdk]
-        let app = Builder(package: IOSHost.runtimePackage, product: "tide-ios-host",
-                          arguments: ["--scratch-path", IOSHost.runtimePackage.appendingPathComponent(".build/ios").path] + ios)
-        let library = Builder(package: HostTests.package, product: "TasksScenes", arguments: IOSHost.iOSScratch([], HostTests.package) + ios)
-        for built in [try app.build("tide-ios-host").0, try library.build().library] {
-            let shown = try Command.run(["xcrun", "vtool", "-show-build", built.path]).output
-            XCTAssertTrue(shown.contains("platform IOS"), "\(built.lastPathComponent): \(shown)")
+        let (library, app) = try IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: false)
+        let executable = try app.executable().0
+        for built in [executable, try library.build().library] {
+            XCTAssertEqual(try IOSHostSetupTests.linked(built).platform, "IOS", built.lastPathComponent)
         }
+        try IOSHostSetupTests.assertRecordsItsSDK(executable, "iphoneos")
+    }
+
+    /// `executable` is linked recording the version of `sdk`, as Xcode links
+    /// an app: iOS picks the design it draws one in by it (ADR 0036).
+    static func assertRecordsItsSDK(_ executable: URL, _ sdk: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let version = try Command.run(["xcrun", "--sdk", sdk, "--show-sdk-version"], forSimulator: true).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let linked = try linked(executable)
+        XCTAssertEqual([linked.sdk, linked.minos], [version, "17.0"], file: file, line: line)
+    }
+
+    /// What `vtool` reads of how `binary` was linked.
+    private static func linked(_ binary: URL) throws -> (platform: String?, minos: String?, sdk: String?) {
+        let words = try Command.run(["xcrun", "vtool", "-show-build", binary.path], forSimulator: true).output.split(whereSeparator: \.isWhitespace).map(String.init)
+        func after(_ name: String) -> String? { words.lastIndex(of: name).flatMap { $0 + 1 < words.count ? words[$0 + 1] : nil } }
+        return (after("platform"), after("minos"), after("sdk"))
     }
 
     /// The app's input is read from its start, each line held until it is
@@ -495,21 +507,21 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(host.handle(wheel("b", x: 5000, y: 5000, dy: 10)).refusal, .missingTarget)
     }
 
-    func testTwoSessionsAreIsolatedAndAScenarioResetsOne() {
+    func testTwoSessionsAreIsolatedAndAScenarioResetsOne() throws {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "iphone-light"))
         let start = ok(HostCommand(.inspect, session: "b")).session!.run
-        let before = capture("b", "before")
+        let before = try Pixels(capture("b", "before").path)
         ok(HostCommand(.type, session: "a", target: "tasks.draft", text: "Only in a"))
         ok(HostCommand(.press, session: "a", target: "tasks.add"))
-        XCTAssertEqual(capture("b", "after").sha256, before.sha256, "b is drawn as it was")
+        XCTAssertTrue(try Pixels(capture("b", "after").path).same(as: before), "b is drawn as it was")
         XCTAssertEqual(ok(HostCommand(.inspect, session: "b")).session!.run, start)
         XCTAssertNotNil(control("a", "task-1"))
         let reset = ok(HostCommand(.scenario, session: "a", scenario: "list-loaded")).session!
         XCTAssertEqual(reset.run, start, "the scenario's start again")
         ok(HostCommand(.close, session: "a"))
         XCTAssertEqual(host.handle(HostCommand(.inspect, session: "a")).error, "no session a; open ones are b")
-        XCTAssertEqual(capture("b", "last").sha256, before.sha256)
+        XCTAssertTrue(try Pixels(capture("b", "last").path).same(as: before))
     }
 
     /// A saved edit relaunches the app built from it: each session opens
@@ -616,8 +628,8 @@ final class IOSHostTests: XCTestCase {
         defer { undo() }
         for session in ["a", "b", "x", "y", "z"] {
             ok(HostCommand(.open, session: session, scenario: "detail", finished: true, variant: "ipad-light"))
-            let first = capture(session, "first")
-            XCTAssertEqual(first.sha256, capture(session, "second").sha256, session)
+            let first = try Pixels(capture(session, "first").path)
+            XCTAssertTrue(try Pixels(capture(session, "second").path).same(as: first), session)
             ok(HostCommand(.close, session: session))
         }
     }

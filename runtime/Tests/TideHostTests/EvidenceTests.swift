@@ -164,16 +164,16 @@ final class EvidenceTests: XCTestCase {
         let window = CGRect(x: 0, y: 0, width: 200, height: 100)
         let drawn = CGRect(x: 80, y: 40, width: 40, height: 20)
         func touched(_ area: CGRect) -> CGRect? { Evidence.touched(drawn, in: window, acts: area.contains) }
-        // Each side its own reach, the far edges just past the last point.
+        // Each side its own reach, to the whole point.
         XCTAssertEqual(
             touched(CGRect(x: 70, y: 35, width: 55.5, height: 32.5)),
             CGRect(x: 70, y: 35, width: 55, height: 32)
         )
-        XCTAssertEqual(touched(drawn.insetBy(dx: -1, dy: 0)), CGRect(x: 79, y: 40, width: 41, height: 20), "wider alone")
-        XCTAssertEqual(touched(drawn.insetBy(dx: 0, dy: -1)), CGRect(x: 80, y: 39, width: 40, height: 21), "taller alone")
+        XCTAssertEqual(touched(drawn.insetBy(dx: -1, dy: 0)), CGRect(x: 79, y: 40, width: 42, height: 20), "wider alone")
+        XCTAssertEqual(touched(drawn.insetBy(dx: 0, dy: -1)), CGRect(x: 80, y: 39, width: 40, height: 22), "taller alone")
         XCTAssertNil(touched(drawn), "no more than drawn")
         XCTAssertNil(touched(.null), "acting nowhere")
-        XCTAssertEqual(touched(.infinite), CGRect(x: 0, y: 0, width: 199, height: 99), "ended by the window")
+        XCTAssertEqual(touched(.infinite), CGRect(x: 0, y: 0, width: 200, height: 100), "ended by the window")
     }
 
     func testContainersAreTheControllersViewScrollViewsThatAreNoTextViewAndCells() {
