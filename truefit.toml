@@ -60,6 +60,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
 check = ["test SimulatorTests/testAnIPadsSidebarShowsNothingOfThePaneBesideIt"]
 
 [[promise]]
+name = "ios-host-names-the-sidebars-glass"
+says = "Each iPad capture names what is left out among its approximations."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test EvidenceTests/testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
