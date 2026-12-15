@@ -466,13 +466,15 @@ const cases = [
       })
       assert.equal(reached, false, `the endpoint is not reachable at ${address}`)
     }
+    // With no session it runs no host (ADR 0033); pgrep exits 1 on none.
+    assert.throws(() => execFileSync('pgrep', ['-P', String(e.child.pid)]), { status: 1 })
+    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
     const host = execFileSync('pgrep', ['-P', String(e.child.pid)]).toString().trim()
     let sockets = ''
     try { sockets = execFileSync('lsof', ['-a', '-p', host, '-i'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString() } catch {}
     assert.equal(sockets, '', 'the host has no network socket')
     // Input goes to the session's own views: a press lands in the session
     // while the pointer on the desktop stays where it was.
-    const b = await open(e.url, { 'moonlight:scenario': 'moonlight.conformance' })
     await b.performActions([{ type: 'pointer', id: 'p', actions: [{ type: 'pointerMove', x: 20, y: 400 }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }])
     assert.equal(await b.isElementSelected(await find(b, 'row:42')), true)
   }],
