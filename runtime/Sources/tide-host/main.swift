@@ -9,7 +9,7 @@ let usage = """
     usage: tide-host <build|serve|export|captures|draw|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
-           [--targets <iOS,iPadOS,macOS>]
+           [--targets <iOS,iPadOS,macOS>] [--pool <host|live>]
 
       build     builds what `serve` runs on the same arguments, so the next
                 starts at once, and prints one reply: the runtime it will
@@ -74,6 +74,10 @@ let usage = """
     `serve`, `screenshots`, `replay` and `measure` on this Mac. Each
     capture records its runtime, `simulator` true in a simulator.
 
+    --pool picks whose identifiers the iOS host's app takes on this Mac:
+    `live` for what a person looks at, `host`, the default, for all else.
+    Neither takes the other's, and each runs at most \(Pool.most) hosts at once.
+
     --host-build {"tool", "digest"} names the host build in every record
     it writes, as `host_build`: tide-xcode passes the one it built
     (docs/adr/0019-host-in-tide-xcode.md).
@@ -111,6 +115,7 @@ struct Options {
     var library: URL?
     var revision: String?
     var targets: Set<String>?
+    var pool = Pool.host
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -140,6 +145,9 @@ struct Options {
                 let known = Set(Variant.devices.values.map(\.target))
                 guard !named.isEmpty, named.isSubset(of: known) else { throw HostError.refused("--targets takes some of \(known.sorted().joined(separator: ", ")), comma separated") }
                 targets = named
+            case "--pool":
+                guard let found = Pool(rawValue: value) else { throw HostError.refused("--pool takes host or live") }
+                pool = found
             case "--host-build": hostBuild = try JSONDecoder().decode(HostBuild.self, from: Data(value.utf8))
             case "--samples":
                 guard let n = Int(value), n > 0 else { throw HostError.refused("--samples takes a positive number") }
@@ -205,7 +213,7 @@ func main() {
                 ended = { hosts.close() }
                 return hosts
             }
-            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device)
+            let host = try IOSHost(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), device: options.device, pool: options.pool)
             ended = { host.close() }
             return host
         }
@@ -236,7 +244,7 @@ func main() {
                 CommandLoop.emit(try loaded().handle(HostCommand(.catalog)))
             case .iOS:
                 var reply = HostReply()
-                reply.runtime = try IOSHost.prepare(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"))
+                reply.runtime = try IOSHost.prepare(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"), pool: options.pool)
                 CommandLoop.emit(reply)
             }
         case "serve":

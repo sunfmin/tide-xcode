@@ -896,6 +896,12 @@ source = "docs/adr/0032-live.md:21"
 check = ["test live replaces another version's endpoint, removes a dead one's file, and serves the Mac when the iOS host fails"]
 
 [[promise]]
+name = "identifier-pools-apart"
+says = "Neither ever takes the other's."
+source = "docs/adr/0034-identifier-pools.md:9"
+check = ["test ClaimsTests/testAPoolHeldWholeRefusesItsOwnAndLeavesTheOtherFree"]
+
+[[promise]]
 name = "live-leaves-other-providers"
 says = "Every other provider is left alone."
 source = "docs/adr/0032-live.md:17"

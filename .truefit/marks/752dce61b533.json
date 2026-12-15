@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The kept simulators and a device run one app at a time, always the first of the `host` pool.",
+  "source": "docs/adr/0034-identifier-pools.md:25"
+}

@@ -44,6 +44,7 @@ async fn with_endpoint(f : async (Served) -> Unit) -> Unit {
           idle: 0,
           provider: "t",
           platform: MacOS,
+          pool: Host,
         },
         None,
         group,

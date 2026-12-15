@@ -64,7 +64,8 @@ async fn Provider::register(self : Provider) -> String? {
   @fs.mkdir(dir, permission=0o700, recursive=true, allow_existing=true)
   @fs.write_text(
     partial,
-    @json.to_json(it).stringify() + "\n",
+    @json.to_json(@webdriver.Announced::{ it, pool: self.options.pool, }).stringify() +
+    "\n",
     create_mode=CreateOrTruncate,
     permission=0o600,
   )
@@ -76,7 +77,7 @@ async fn Provider::register(self : Provider) -> String? {
 /// Every provider of the registry that runs: its process is there and its
 /// url answers Status as the provider its file names. The file of one that
 /// is surely gone, its process ended or its port refusing, is removed.
-async fn running() -> Array[@protocol.Registration] {
+async fn running() -> Array[@webdriver.Announced] {
   guard @webdriver.registry(@env.get_env_vars()) is Some(dir) && @fs.exists(dir) else {
     return []
   }
@@ -88,7 +89,9 @@ async fn running() -> Array[@protocol.Registration] {
       () => {
         let path = "\{dir}/\{name}"
         let text = @fs.read_text(path) catch { _ => return None }
-        guard @webdriver.registered(text) is Some(it) else { return None }
+        guard @webdriver.registered(text) is Some({ it, .. } as announced) else {
+          return None
+        }
         // The status, or curl's exit: 7 is a refused connection. No proxy, no
         // `.curlrc` and no redirect takes it off loopback.
         let status = @process.run(
@@ -105,7 +108,7 @@ async fn running() -> Array[@protocol.Registration] {
         }
         let said = status.stdout_text() catch { _ => "" }
         if @webdriver.is_answered_by(it, said) {
-          Some(it)
+          Some(announced)
         } else {
           None
         }

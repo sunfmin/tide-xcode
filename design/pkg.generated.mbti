@@ -134,6 +134,14 @@ pub fn Platform::unavailable(Self) -> String
 pub impl @help.Table for Platform
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Pool {
+  Host
+  Live
+}
+pub fn Pool::all() -> Array[Self]
+pub impl @help.Table for Pool
+
+#derive(Eq, @debug.Debug)
 pub struct Problem {
   line : Int32
   message : String

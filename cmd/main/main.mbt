@@ -617,7 +617,9 @@ impl @help.Command for Command with fn help(self) {
           #|
           #|While it listens it is registered (ADR 0032): a file of its own, `<pid>-<port>.json`, in `$XDG_STATE_HOME/moonlight-protocol/providers/` (default `~/.local/state/…`), says its url, pid, provider, runtimes, app and package, so a running `moonlight serve` shows it with no `--provider`, and registers its app's source in Factorium when someone leaves a live note. It removes the file as it stops. Give a run nobody should find, such as a test's, an `XDG_STATE_HOME` of its own. To serve a whole project, run `tide-xcode live <dir>` instead.
           #|
-          #|The host runs only while a session needs it (ADR 0033). At the start the command builds what the host runs, which takes minutes the first time, and starts none: a registered endpoint with no session holds no app and no identifier of the iOS host's (a Mac has eight). The first New Session starts the host and is answered once it draws, so give it time (seconds; longer when sources changed); sessions after it find it running. Ten seconds after the last session is deleted or ends by `--idle`, the host ends and gives its identifier back, whatever `--idle` is, and the next New Session starts it again. A host that cannot start fails New Session with `session not created` and why: with every identifier held, the pids that hold them.
+          #|The host runs only while a session needs it (ADR 0033). At the start the command builds what the host runs, which takes minutes the first time, and starts none: a registered endpoint with no session holds no app and no identifier of the iOS host's. The first New Session starts the host and is answered once it draws, so give it time (seconds; longer when sources changed); sessions after it find it running. Ten seconds after the last session is deleted or ends by `--idle`, the host ends and gives its identifier back, whatever `--idle` is, and the next New Session starts it again. A host that cannot start fails New Session with `session not created` and why: with every identifier of its pool held, the pool and the pids that hold them.
+          #|
+          #|A Mac runs one app an identifier, so each iOS host running at once takes one of `--pool` (ADR 0034): `host` for workers, `live` for what a person looks at. Neither pool takes the other's, so neither can refuse the other. The team's wildcard profile signs any identifier; memory alone bounds a pool, at 16 hosts at once. The macOS host takes none.
           #|
           #|New Session answers the app its sessions show, `moonlight:app` (ADR 0027), from which Moonlight files a live note: `project` is the `name` of the package's `tide-xcode.json` (else the prototype the host loaded), `root` the package's Git toplevel ("" outside a repository) and `origin` its `origin` remote, else `file://<root>`, else `file://<package>`.
           #|
@@ -660,6 +662,14 @@ impl @help.Command for Command with fn help(self) {
             }),
             default="macos",
           ),
+          @help.Arg::option(
+            "pool",
+            help="Whose identifiers the iOS host's app takes.",
+            values=@design.Pool::all().map(p => {
+              (@help.Table::code(p), @help.Table::help(p))
+            }),
+            default="host",
+          ),
         ],
       )
     Live =>
@@ -670,7 +680,7 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Serves a project's scenes live on every platform it declares, for Moonlight to show: one `tide-xcode webdriver` for each host its platforms need, iPhone and iPad sharing the iOS host. Each is registered, so a running `moonlight serve` shows it with no restart (`tide-xcode webdriver --help`).
           #|
-          #|An endpoint already registered for this project and host that answers and is of this tide-xcode's version is reused; one of any other version is stopped (SIGTERM) and started again; every other is left alone. The iOS host is signed with `APPLE_DEV_*` from the environment, else with the host's own credentials, which it reads itself (`optokens env apple-dev-signing`): wrap the command in nothing.
+          #|An endpoint already registered for this project and host that answers and is of this tide-xcode's version is reused; one of any other version is stopped (SIGTERM) and started again; every other is left alone, as is an iOS one started by hand without `--pool live`, beside which it starts its own. Its iOS hosts take the `live` pool's identifiers, so no worker's host can refuse them (`tide-xcode webdriver --help`, `--pool`). The iOS host is signed with `APPLE_DEV_*` from the environment, else with the host's own credentials, which it reads itself (`optokens env apple-dev-signing`): wrap the command in nothing.
           #|
           #|Once all are up, which takes minutes when a host builds first, and before any host runs (each starts with its endpoint's first session), it prints `{"live": "<project>", "platforms": [{"platform", "status": "started" | "reused", "url", "pid"}]}`. When it reused every one, that is its answer and it exits 0. Otherwise it serves until its stdin closes, or SIGTERM or SIGINT, then ends the ones it started, never one it reused, and answers `{"stopped": ["<url>"]}`: run it in the background with its stdin held open (`tail -f /dev/null | tide-xcode live <dir>`). It also ends once none it started runs any more, as when a newer tide-xcode replaced them. Each endpoint's request log goes to stderr.
           #|
@@ -1126,6 +1136,9 @@ fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
             @design.Platform::all(),
             value(args, "platform"),
           ).unwrap_or(MacOS),
+          pool=@design.by_code(@design.Pool::all(), value(args, "pool")).unwrap_or(
+            Host,
+          ),
         ),
       )
     (Err(why), _) | (_, Err(why)) => Err(why)

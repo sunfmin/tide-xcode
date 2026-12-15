@@ -40,7 +40,13 @@ test "an endpoint's file is named by its pid and port and reads back; one off lo
   let it = ios_endpoint("tide-xcode/2")
   assert_eq(@webdriver.file_name(it), "42-52001.json")
   let text = (r : @protocol.Registration) => @json.to_json(r).stringify()
-  assert_eq(@webdriver.registered(text(it)), Some(it))
+  let live : @webdriver.Announced = { it, pool: Live, }
+  assert_eq(@webdriver.registered(@json.to_json(live).stringify()), Some(live))
+  assert_eq(
+    @webdriver.registered(text(it)),
+    Some({ it, pool: Host, }),
+    msg="an older tide-xcode's names no pool",
+  )
   for
     url in [
       "http://localhost:52001", "http://127.0.0.1:", "http://127.0.0.1:1@evil.example",
@@ -73,17 +79,34 @@ test "live reuses its own version's endpoint of the project and host, replaces a
     provider : String,
     package_dir : String,
     host : @design.Platform,
+    pool : @design.Pool,
   ) => {
-    @webdriver.standing(
-      ios_endpoint(provider),
-      package_dir~,
-      host~,
-      provider="tide-xcode/2",
-    )
+    let announced : @webdriver.Announced = { it: ios_endpoint(provider), pool, }
+    announced.standing(package_dir~, host~, pool=Live, provider="tide-xcode/2")
   }
-  assert_eq(stands("tide-xcode/2", "/p/Todo", IOS), Reuse)
-  assert_eq(stands("tide-xcode/1", "/p/Todo", IOS), Replace)
-  assert_eq(stands("tide-xcode/2", "/p/Todo", MacOS), Other)
-  assert_eq(stands("tide-xcode/1", "/p/Other", IOS), Other)
-  assert_eq(stands("device-farm/2", "/p/Todo", IOS), Other)
+  assert_eq(stands("tide-xcode/2", "/p/Todo", IOS, Live), Reuse)
+  assert_eq(stands("tide-xcode/2", "/p/Todo", IOS, Host), Other)
+  assert_eq(stands("tide-xcode/1", "/p/Todo", IOS, Host), Replace)
+  assert_eq(stands("tide-xcode/2", "/p/Todo", MacOS, Live), Other)
+  assert_eq(stands("tide-xcode/1", "/p/Other", IOS, Live), Other)
+  assert_eq(stands("device-farm/2", "/p/Todo", IOS, Live), Other)
+  // The macOS host takes no identifier: whichever pool it names is reused.
+  let mac : @webdriver.Announced = {
+    it: {
+      ..ios_endpoint("tide-xcode/2"),
+      runtimes: [
+        @design.runtime(MacOS, system="27.2", idiom="mac", on_mac=false),
+      ],
+    },
+    pool: Host,
+  }
+  assert_eq(
+    mac.standing(
+      package_dir="/p/Todo",
+      host=MacOS,
+      pool=Live,
+      provider="tide-xcode/2",
+    ),
+    Reuse,
+  )
 }

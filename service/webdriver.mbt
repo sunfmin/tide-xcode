@@ -18,6 +18,8 @@ priv struct WebdriverOptions {
   /// The platform whose host serves every session: the iOS host for iOS
   /// and iPadOS, the macOS host for macOS (ADR 0016).
   platform : @design.Platform
+  /// The pool its iOS host takes its identifier from.
+  pool : @design.Pool
 }
 
 ///|

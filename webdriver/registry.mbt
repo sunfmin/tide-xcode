@@ -40,6 +40,25 @@ pub fn registration(
 }
 
 ///|
+/// A provider's file: its Registration and, beside its fields, the `pool`
+/// its iOS host takes its identifier from, `host` when the file names none.
+/// Other readers ignore the field, as the protocol has them do.
+#derive(Eq, Debug)
+pub(all) struct Announced {
+  it : @protocol.Registration
+  pool : @design.Pool
+}
+
+///|
+pub impl ToJson for Announced with fn to_json(self) {
+  let json = @json.to_json(self.it)
+  if json is Object(fields) {
+    fields["pool"] = Json::string(@help.Table::code(self.pool))
+  }
+  json
+}
+
+///|
 /// The name of a provider's file, `<pid>-<port>.json`, which no two running
 /// providers share.
 pub fn file_name(registration : @protocol.Registration) -> String {
@@ -48,10 +67,11 @@ pub fn file_name(registration : @protocol.Registration) -> String {
 }
 
 ///|
-/// The Registration `text` holds; none when it holds none, or one whose url
+/// The provider `text` announces; none when it holds none, or one whose url
 /// is not loopback by the letter, which no reader connects to.
-pub fn registered(text : String) -> @protocol.Registration? {
-  let it : @protocol.Registration = @json.from_json(@json.parse(text)) catch {
+pub fn registered(text : String) -> Announced? {
+  let json = @json.parse(text) catch { _ => return None }
+  let it : @protocol.Registration = @json.from_json(json) catch {
     _ => return None
   }
   guard it.pid > 0 &&
@@ -60,7 +80,11 @@ pub fn registered(text : String) -> @protocol.Registration? {
     port.iter().all(c => c is ('0'..<='9')) else {
     return None
   }
-  Some(it)
+  let pool = match json {
+    { "pool": String(code), .. } => @design.by_code(@design.Pool::all(), code)
+    _ => None
+  }
+  Some({ it, pool: pool.unwrap_or(Host), })
 }
 
 ///|
@@ -85,20 +109,23 @@ pub(all) enum Standing {
   Reuse
   /// Does, by another version of tide-xcode: stopped, and started again.
   Replace
-  /// Another project's, another host's or another tool's: left alone.
+  /// Another project's, another host's, another tool's or, on the iOS host,
+  /// another pool's: left alone.
   Other
 }
 
 ///|
-/// How the provider `registration` names stands to the endpoint that
-/// `provider`, this tide-xcode, would start for the project at
-/// `package_dir` on `host`.
-pub fn standing(
-  registration : @protocol.Registration,
+/// How the provider announced stands to the endpoint that `provider`, this
+/// tide-xcode, would start for the project at `package_dir` on `host`, its
+/// identifier of `pool`. The macOS host takes none, so its pool is nothing.
+pub fn Announced::standing(
+  self : Announced,
   package_dir~ : String,
   host~ : @design.Platform,
+  pool~ : @design.Pool,
   provider~ : String,
 ) -> Standing {
+  let registration = self.it
   let tool = (name : String) => name.split("/").next()
   let on_host = registration.runtimes
     .iter()
@@ -111,7 +138,11 @@ pub fn standing(
     tool(registration.provider) != tool(provider) {
     Other
   } else if registration.provider == provider {
-    Reuse
+    if host is IOS && self.pool != pool {
+      Other
+    } else {
+      Reuse
+    }
   } else {
     Replace
   }

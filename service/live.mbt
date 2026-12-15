@@ -103,19 +103,19 @@ async fn endpoint(
   project : String,
   m : @project.Manifest,
   host : @design.Platform,
-  found : Array[@protocol.Registration],
+  found : Array[@webdriver.Announced],
   children : Array[@process.Process],
   tool~ : String,
 ) -> @core.LiveEndpoint {
-  let standing = r => {
-    @webdriver.standing(r, package_dir=project, host~, provider=tool)
+  let standing = (r : @webdriver.Announced) => {
+    r.standing(package_dir=project, host~, pool=Live, provider=tool)
   }
   if found.iter().find_first(r => standing(r) is Reuse) is Some(r) {
-    return Served(reused=true, url=r.url, pid=r.pid)
+    return Served(reused=true, url=r.it.url, pid=r.it.pid)
   }
   for r in found {
     if standing(r) is Replace {
-      stop(r)
+      stop(r.it)
     }
   }
   let exe = @env.args()[0]
@@ -123,6 +123,8 @@ async fn endpoint(
     "webdriver",
     "--platform",
     @help.Table::code(host),
+    "--pool",
+    @help.Table::code(@design.Pool::Live),
     "--package",
     project,
     "--product",

@@ -229,7 +229,7 @@ pub(all) enum Request {
   Host(dir~ : String, verb~ : String, args~ : FixedArray[String])
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
-  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform)
+  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform, pool~ : @design.Pool)
   Live(dir~ : String, unbind~ : Bool)
   Add(dir~ : String, capability~ : @project.Module)
 }

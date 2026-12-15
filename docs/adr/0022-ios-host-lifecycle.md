@@ -1,6 +1,6 @@
 # 0022 · The iOS host's app ends with its run, and never launches unseen
 
-Accepted 2026-12-14. Claude, for Felix, from the plant-care trial of 2026-12-14: on a locked session the app wrote nothing and the error named no reason, and seven apps outlived the runs that launched them, holding the identifiers until every later run was refused. It amends [ADR 0021](0021-captures.md).
+Accepted 2026-12-14. Claude, for Felix, from the plant-care trial of 2026-12-14: on a locked session the app wrote nothing and the error named no reason, and seven apps outlived the runs that launched them, holding the identifiers until every later run was refused. It amends [ADR 0021](0021-captures.md). [ADR 0034](0034-identifier-pools.md) amends it: each pool has identifiers of its own.
 
 ## A run's app ends with the run
 

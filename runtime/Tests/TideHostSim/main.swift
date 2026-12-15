@@ -40,7 +40,7 @@ struct Verdict: Encodable {
 @MainActor
 final class World {
     let runs = [1, 2]
-    let bundleIDs = Array(IOSHost.bundleIDs.prefix(2))
+    let bundleIDs = Array(Pool.host.bundleIDs.prefix(2))
     let directory: URL
     var phase = ["start", "start"], alive = [true, true], exiting = [false, false], swept = [false, false]
     var id = [0, 0], left = [[true, true], [true, true]], open = ["none", "none"], app = ["none", "none"]

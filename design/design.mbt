@@ -283,6 +283,39 @@ pub impl @help.Table for Platform with fn help(self) {
 }
 
 ///|
+/// Who a host draws for, as `tide-host --pool` takes it: the iOS host's app
+/// takes an identifier of that pool alone (docs/adr/0034-identifier-pools.md).
+#derive(Eq, Debug)
+pub(all) enum Pool {
+  Host
+  Live
+}
+
+///|
+/// Every pool, in the order the manual lists them.
+pub fn Pool::all() -> Array[Pool] {
+  [Host, Live]
+}
+
+///|
+pub impl @help.Table for Pool with fn code(self) {
+  match self {
+    Host => "host"
+    Live => "live"
+  }
+}
+
+///|
+pub impl @help.Table for Pool with fn help(self) {
+  match self {
+    Host =>
+      "Identifiers `dev.tidexcode.host` and `dev.tidexcode.host.<n>`: a worker's, as are those of evidence, captures and every other command."
+    Live =>
+      "Identifiers `dev.tidexcode.live.<n>`: for what a person looks at, as `tide-xcode live` serves."
+  }
+}
+
+///|
 /// The platforms whose hosts this tide-xcode drives: the macOS host and
 /// the iOS host (ADR 0017). Taking one out stops its platforms with the
 /// remedy, and nothing stands in for it (ADR 0016).
