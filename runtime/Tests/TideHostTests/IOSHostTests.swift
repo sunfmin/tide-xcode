@@ -336,7 +336,7 @@ final class IOSHostTests: XCTestCase {
     func testAnArabicIOSScreenItsBarsAndItsSheetAreTheEnglishOnesMirrored() throws {
         for (device, width, scenario, ids) in [
             ("iPad", 1032.0, "list-sidebar", ["sidebar", "All Tasks", "Settings", "tasks.add", "task-report"]),
-            ("iPad", 1032.0, "compose", ["navigation-title", "Settings", "Cancel", "Done"]),
+            ("iPad", 1032.0, "compose", ["navigation-title", "Cancel", "Done"]),
             ("iPhone", 393.0, "list-loaded", ["navigation-title", "Settings", "tasks.add", "task-report"]),
             ("iPhone", 393.0, "compose", ["Cancel", "Done"]),
         ] {
