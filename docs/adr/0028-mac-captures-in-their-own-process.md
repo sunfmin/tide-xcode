@@ -4,7 +4,7 @@ Accepted 2026-12-15. Claude, for Felix, from the tea-shelf trial of 2026-12-15: 
 
 ## Decision
 
-`tide-host captures` on the macOS host builds the library once, then draws through `tide-host draw`, a process of its own, as the iOS host draws through its app. The run itself loads no prototype and stays small, so what ends or hangs the drawing leaves the run, and the captures written, whole. On the reference prototype's 30 captures the drawing peaks at 237 MB, where the one process reached 1016 MB, the PNGs the same byte for byte: each command now ends on the main run loop, which frees its window's images.
+`tide-host captures` on the macOS host builds the library once, then draws through `tide-host draw`, a process of its own, as the iOS host draws through its app. The run itself loads no prototype and stays small, so what ends or hangs the drawing leaves the run, and the captures written, whole. On the reference prototype's 30 captures the drawing peaks at 237 MB, where the one process reached 1016 MB, the PNGs the same byte for byte.
 
 A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew. Failing again, the session costs itself alone, on either host: its scenario is `uncovered`, with the session's log line, and the scenario's other variants are drawn. Before, a second hang failed the run. A crash still costs the scenario the rest of its variants, as drawing it again crashes again.
 
