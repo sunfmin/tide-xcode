@@ -750,6 +750,12 @@ source = "docs/adr/0023-host-failure-costs-its-platforms.md:23"
 check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
 
 [[promise]]
+name = "failed-host-earlier-captures-kept-apart"
+says = "The last captures the host completed, those with the manifest it writes last, go to evidence.earlier beside it, where a failed run never displaces them and the host's next completed run removes them."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:23"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
+[[promise]]
 name = "stopped-session-drawn-once-more"
 says = "A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew."
 source = "docs/adr/0030-mac-captures-in-their-own-process.md:9"
