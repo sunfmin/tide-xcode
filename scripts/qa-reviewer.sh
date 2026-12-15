@@ -5,13 +5,22 @@
 # prints only the JSON object the request's instructions ask for. Each
 # request and answer is kept in $QA_REVIEWER_LOG (default a new temporary
 # directory), so the trial can time and quote them.
+#
+# A reviewer makes files of its own (montages of the captures, scripts), and
+# chose fixed paths in /tmp for them, which nothing removed: it is given a
+# scratch directory instead, as its TMPDIR and by name, gone as this ends.
 set -eu
 log=${QA_REVIEWER_LOG:-$(mktemp -d -t tide-qa-reviewer)}
 mkdir -p "$log"
 stamp=$(date +%H%M%S)-$$
 request=$log/$stamp.json
 cat > "$request"
-prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, Read every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose, no code fences."
-claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>>"$log/stderr.txt" |
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, Read every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose, no code fences. Write every file you make on the way (a montage, a script, notes) only under $scratch, never elsewhere in /tmp: it is removed as you end."
+TMPDIR=$scratch claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>>"$log/stderr.txt" |
     sed -e '/^```/d' | awk '/^[[:space:]]*\{/ { p = 1 } p' > "$log/$stamp.out"
 cat "$log/$stamp.out"
