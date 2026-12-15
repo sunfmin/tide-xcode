@@ -1,0 +1,10 @@
+{
+  "tree": "75caabd1e3643d981702c84d76cb9beb4d91333f+b85d5b8ecbe6de29",
+  "lines": 117,
+  "serves": "tide-xcode#190",
+  "considered": "AppDirection, whose shape AppLanguage follows: kept apart, as a direction is one flag and the language answers string lookups and a typeface; HostedLocale, which reaches only SwiftUI's hosting view; one process per language, which cannot serve sessions of several languages whose frames are the captures'",
+  "reviewer": "codex:01a27b7e-2f61-78d1-a151-3f16d850b2c8:default",
+  "author": "claude-code:f2db0276-ff54-5edc-bf01-d0ad53976023:opus",
+  "cut": "runtime/Tests/TideHostTests/SimulatorTests.swift: share the existing simulator test setup for opt-in checks, Tasks fixture copying and cleanup, frame output, and SimulatorHosts creation, leaving the language-specific fixture edits and assertions in the new test.",
+  "answer": "done: optIn() and kept(_:_:) hold the opt-in checks and the hosts' creation of every simulator test that repeated them, 54 lines fewer; the Tasks copy was already IOSHostTests.copyOfTasks"
+}
