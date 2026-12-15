@@ -209,6 +209,14 @@
       "commits_90d": 27,
       "commits_total": 27,
       "reason": "the iOS half of Canvas, the same interface as AppKitCanvas.swift's; its size and churn are UIKit's behaviours learned from captures, every helper private"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Wire.swift",
+      "prod_lines": 346,
+      "commits_90d": 16,
+      "commits_total": 16,
+      "reason": "the host's wire in one home: the commands and replies as data, bound to hostwire by fixtures, and the CommandLoop that carries them; its churn is fields added as hosts answer more"
     }
   ],
   "kept_spans": [
