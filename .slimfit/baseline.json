@@ -339,6 +339,15 @@
       "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
       "hash": "c4751ba041dbdcc9",
       "reason": "IOSHost.launch claims an identifier and launches the real app under it: run only with the signing credentials (IOSHostTests' testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext) or the kept simulators; the claims it takes are tested in ClaimsTests and its steps modelled in models/IOSAppLifecycle.tla"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "start": 10,
+      "end": 220,
+      "function": "$s8TasksApp0A4RootV4bodyQrvg",
+      "hash": "bad431372a8bd511",
+      "reason": "the prototype's SwiftUI bodies, drawn by the real hosts, which load it as a library apart from this suite: runtime's HostTests assert what they draw (testAnArabicMacWindowItsToolbarAndItsSheetAreTheEnglishOnesMirrored, testAMacSheetIsDrawnInTheVariantsLocale)"
     }
   ],
   "kept_levels": [
