@@ -125,25 +125,22 @@ pub fn Announced::standing(
   pool~ : @design.Pool,
   provider~ : String,
 ) -> Standing {
-  let registration = self.it
   let tool = (name : String) => name.split("/").next()
-  let on_host = registration.runtimes
+  let on_host = self.it.runtimes
     .iter()
     .any(r => {
       @design.by_code(@design.Platform::all(), r.platform).map(p => p.host()) ==
       Some(host)
     })
-  if registration.package_ != Some(package_dir) ||
+  if self.it.package_ != Some(package_dir) ||
     !on_host ||
-    tool(registration.provider) != tool(provider) {
+    tool(self.it.provider) != tool(provider) {
     Other
-  } else if registration.provider == provider {
-    if host is IOS && self.pool != pool {
-      Other
-    } else {
-      Reuse
-    }
-  } else {
+  } else if self.it.provider != provider {
     Replace
+  } else if host is IOS && self.pool != pool {
+    Other
+  } else {
+    Reuse
   }
 }

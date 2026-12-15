@@ -1,0 +1,10 @@
+{
+  "tree": "b04870cf0e3391b98e990bf7f7037cf0719840de+f659e40166022e08",
+  "lines": 125,
+  "serves": "tide-xcode#160",
+  "considered": "The fixed list IOSHost.bundleIDs (deleted, its claims reused unchanged), the protocol's Registration (generated, so the pool sits beside it), and WebdriverOptions/Request::Webdriver",
+  "reviewer": "agy:4e603fdf-f1d2-4fcb-9f13-0c15bbe85db9:gemini-4-neon-high",
+  "author": "claude-code:cd119fa8-5cb7-5461-adc0-46d226ca0d14:opus",
+  "cut": "core/core.mbt, core/json.mbt, service/webdriver.mbt, service/service.mbt: give Request::Webdriver a shared struct payload instead of 7 flat fields and delete the duplicate priv struct WebdriverOptions (passing provider separately), replacing the multi-line unpack/repack blocks in core/json.mbt to_json and service/service.mbt answer/absolute with struct updates; webdriver/registry.mbt, service/registry.mbt: replace the Announced wrapper struct with a (@protocol.Registration, @design.Pool) pair and a small JSON helper, drop let registration = self.it, and flatten the nested if in standing into an else if after registration.provider != provider.",
+  "answer": "Done: registration = self.it dropped and the nested if flattened. Not done: the Request::Webdriver payload and WebdriverOptions predate this change, which adds one field to each; merging them is a refactor of its own, outside this issue. Announced stays a struct: a pair needs the same JSON code as a helper and loses the names and the ToJson impl."
+}
