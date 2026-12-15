@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Foundation
+import SwiftUI
 import TideScene
 
 /// The accessibility elements of a window: SwiftUI's own (the
@@ -117,7 +118,7 @@ enum Accessibility {
 /// window's own field editor.
 @MainActor
 final class Canvas {
-    let window: NSWindow
+    let window: HostWindow
     private var view: NSView?
     /// Whether the whole window, its title bar and toolbar among it, is the
     /// variant's size, as a device's screen holds its bars: a store
@@ -126,17 +127,20 @@ final class Canvas {
     /// The points the bars take, which a `whole` window draws its view that
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
-    /// The variant's locale, which each sheet's hosting view is given: the
-    /// window SwiftUI makes for a sheet takes the process's otherwise.
-    private var locale: String
+    /// The variant drawn. Each sheet's hosting view is given its locale and
+    /// layout direction: the window SwiftUI makes for a sheet takes the
+    /// process's otherwise.
+    private var variant: Variant { didSet { window.direction = variant.layoutDirection } }
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
-        locale = variant.locale
+        self.variant = variant
+        AppDirection.use(variant.layoutDirection)
         window = HostWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
         )
+        window.direction = variant.layoutDirection
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
     }
@@ -151,10 +155,11 @@ final class Canvas {
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, symbols and selection through their vibrancy's color matrix over that background; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ] + (SheetLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window"])
+            + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
     }
 
     func show(_ variant: Variant) {
-        locale = variant.locale
+        self.variant = variant
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
     }
@@ -175,7 +180,7 @@ final class Canvas {
     }
 
     private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
-        locale = request.variant.locale
+        variant = request.variant
         var drawing = request
         drawing.variant.height -= bars
         let drawn = try module.render(drawing, into: fresh ? nil : view)
@@ -196,7 +201,7 @@ final class Canvas {
         // content only after its first layout.
         settle()
         settle()
-        (window as? HostWindow)?.focusAsShown()
+        window.focusAsShown()
         settle()
     }
 
@@ -204,6 +209,7 @@ final class Canvas {
     /// onAppear and onChange (focus, scroll); then the frame is laid out
     /// and drawn.
     private func settle(waiting: TimeInterval = 0) {
+        AppDirection.use(variant.layoutDirection)
         let frame = window.contentView?.superview ?? window.contentView!
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
@@ -212,7 +218,7 @@ final class Canvas {
         for sheet in sheets {
             sheet.appearance = window.appearance
             HostWindow.drawActive(sheet)
-            if let content = sheet.contentView, SheetLocale.give(content, locale) { relocalized = true }
+            if let content = sheet.contentView, SheetLocale.give(content, variant) { relocalized = true }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
         // A sheet given its locale is drawn in it at the next turn.
@@ -225,6 +231,7 @@ final class Canvas {
     func turn() { settle(waiting: 0.005) }
 
     func png(_ rect: Rect? = nil, scale: Int = 2, opaque: Bool = false) throws -> (png: Data, width: Int, height: Int) {
+        AppDirection.use(variant.layoutDirection)
         let frame = window.contentView?.superview ?? window.contentView!
         let whole = frame.bounds
         let bounds = rect.map { NSRect(x: Double($0.x), y: whole.height - Double($0.y + $0.height), width: Double($0.width), height: Double($0.height)) }
@@ -679,6 +686,27 @@ final class HostWindow: NSWindow {
     // toolbar and every tinted control inactive unless they answer true.
     @objc var hasKeyAppearance: Bool { true }
     @objc var hasMainAppearance: Bool { true }
+
+    /// The variant's, which this window alone is laid out in.
+    var direction = LayoutDirection.leftToRight
+    override func updateConstraintsIfNeeded() { AppDirection.using(direction) { super.updateConstraintsIfNeeded() } }
+    override func layoutIfNeeded() { AppDirection.using(direction) { super.layoutIfNeeded() } }
+    override func displayIfNeeded() { AppDirection.using(direction) { super.displayIfNeeded() } }
+
+    // The space the toolbar leaves for the window's buttons, 18 points even
+    // with none. AppKit puts the leading one on the right only on a Mac set
+    // to a right-to-left language, read once as the process starts: swapped
+    // here, a right-to-left variant has its bar as that Mac draws it.
+    @objc(_toolbarLeadingSpace) var toolbarLeadingSpace: Double { space(direction == .rightToLeft ? "Trailing" : "Leading") }
+    @objc(_toolbarTrailingSpace) var toolbarTrailingSpace: Double { space(direction == .rightToLeft ? "Leading" : "Trailing") }
+
+    /// `NSWindow`'s own answer for the toolbar's space on `side`.
+    private func space(_ side: String) -> Double {
+        typealias Answer = @convention(c) (AnyObject, Selector) -> Double
+        let selector = NSSelectorFromString("_toolbar\(side)Space")
+        guard let own = class_getInstanceMethod(NSWindow.self, selector) else { return 0 }
+        return unsafeBitCast(method_getImplementation(own), to: Answer.self)(self, selector)
+    }
 
     /// The selectors a window answers `true` to, to draw as the active one.
     private static let active = ["isKeyWindow", "isMainWindow", "canBecomeKeyWindow", "hasKeyAppearance", "hasMainAppearance"]
