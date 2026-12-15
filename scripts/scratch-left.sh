@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 25, 9ec3264f47cb8f4d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 26, 9ec3264f47cb8f4d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The scratch directories the tests leave (scratch/scratch.mbt makes and
 # removes each one): gate.sh lists them before the tests and checks after.
 #
