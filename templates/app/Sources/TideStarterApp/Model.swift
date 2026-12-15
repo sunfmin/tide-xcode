@@ -20,6 +20,7 @@ public struct Item: Codable, Equatable, Identifiable, Sendable {
 public enum ListPhase: Codable, Equatable, Sendable {
     case loading
     case loaded([Item])
+    /// Why, as a key of the string catalog: the screen shows its translation.
     case failed(String)
     /// The user has not allowed the app to read their items.
     case denied
