@@ -33,13 +33,13 @@ public struct Element: Codable, Equatable {
     /// A choice drawn as chosen, the accessibility selected trait (a
     /// picker's chip, a segment): its state, not an action.
     public var selected: Bool
-    /// A part the system draws of a stock control (a stepper's arrow, a
+    /// A part the system draws of a stock control (a stepper's arrow or half, a
     /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
     /// the app.
     public var part: Bool
-    /// `[x, y, width, height]` where a click acts on it, when that is more
-    /// than its frame: the row of a Mac's List that a click selects, for
-    /// the button alone in it.
+    /// `[x, y, width, height]` where a click or touch acts on it, when that
+    /// is more than its frame: the row of a Mac's List that a click selects,
+    /// for the button alone in it, or what UIKit gives a bar's own button.
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in.

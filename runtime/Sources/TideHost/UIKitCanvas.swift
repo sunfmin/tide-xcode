@@ -236,11 +236,14 @@ final class Canvas {
     /// navigation bar's back button `back`), the bars UIKit draws
     /// `toolbar`, the shown primary column of a split view the `sidebar`,
     /// and as `container`s the drawn view, its scroll views and their cells.
+    /// A screen a sheet covers is none of it: no touch and no VoiceOver
+    /// reaches it, and its own scenario captures it.
     func found() -> [Found] {
         var found: [Found] = []
         // The found elements that are stock UIKit controls, by index.
         var stock: [Int] = []
-        var visited = Set<ObjectIdentifier>()
+        let covered = self.covered()
+        var visited = Set(covered.map(ObjectIdentifier.init))
         // The navigation bars' items SwiftUI draws, each its frame and the
         // weights of its text: their accessibility elements are no views.
         var barItems: [(frame: CGRect, weights: [Double])] = []
@@ -248,10 +251,11 @@ final class Canvas {
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
-        func walk(_ element: NSObject, bar: Bool, within: Bool) {
+        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool) {
             guard visited.insert(ObjectIdentifier(element)).inserted else { return }
             if let view = element as? UIView, view.alpha < 0.01 { return }
             var bar = bar
+            let stepper = stepper || element is UIStepper
             let id = Canvas.identifier(element)
             if let view = element as? UIView {
                 if let navigation = view as? UINavigationBar {
@@ -292,6 +296,7 @@ final class Canvas {
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
+                        part: stepper, hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
@@ -300,11 +305,11 @@ final class Canvas {
                     ))
                 }
             }
-            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement) }
+            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper) }
         }
-        walk(window, bar: false, within: false)
+        walk(window, bar: false, within: false, stepper: false)
         Evidence.nameParts(&found, stock: stock)
-        found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
+        found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0) }
         return found
     }
 
@@ -338,15 +343,65 @@ final class Canvas {
     /// `Toggle`'s switch beside the label of its `Form` row.
     private static let stockControls: [AnyClass] = [UISwitch.self]
 
+    /// The window's layers a later one covers: UIKit draws each presentation
+    /// in a subview of the window, and a sheet's, dimming what is behind it,
+    /// takes every touch of the window. One that lets touches through (a
+    /// sheet undimmed at its detent) covers none.
+    private func covered() -> [UIView] {
+        let whole = window.bounds.insetBy(dx: 1, dy: 1)
+        let corners = [whole.minX, whole.maxX].flatMap { x in [whole.minY, whole.maxY].map { CGPoint(x: x, y: $0) } }
+        let layers = window.subviews
+        let front = layers.lastIndex { layer in
+            corners.allSatisfy { layer.hitTest(layer.convert($0, from: window), with: nil) != nil }
+        }
+        return Array(layers[..<(front ?? 0)])
+    }
+
+    /// The window's layer `element` is drawn in, as `covered` has them.
+    private func layer(of element: NSObject) -> UIView? {
+        var at: NSObject? = element
+        while let here = at {
+            if let view = here as? UIView {
+                if view.superview === window { return view }
+                at = view.superview
+            } else {
+                // Read by selector: SwiftUI's elements answer it undeclared.
+                at = here.responds(to: NSSelectorFromString("accessibilityContainer"))
+                    ? here.value(forKey: "accessibilityContainer") as? NSObject : nil
+            }
+        }
+        return nil
+    }
+
+    /// Where a touch acts on a bar's button UIKit draws as a control of its
+    /// own (a stock `+`, 41.5 pt wide, touched 62), read by hit testing out
+    /// from its middle; nil when that is no more than `drawn`, or the
+    /// control is the app's own view.
+    private func touched(_ element: NSObject, drawn: CGRect) -> CGRect? {
+        guard let control = element as? UIControl else { return nil }
+        let middle = CGPoint(x: drawn.midX, y: drawn.midY)
+        func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
+            var far: CGFloat = 0
+            while true {
+                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
+                guard window.bounds.contains(next), window.hitTest(next, with: nil)?.isDescendant(of: control) == true else { return far }
+                far += 1
+            }
+        }
+        let (left, right, up, down) = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
+        let hit = drawn.union(CGRect(x: middle.x - left, y: middle.y - up, width: left + right, height: up + down))
+        return hit.width >= drawn.width + 1 || hit.height >= drawn.height + 1 ? hit : nil
+    }
+
     /// The primary column of each split view drawn beside its other
-    /// columns, in the window's points.
-    private func sidebars() -> [CGRect] {
+    /// columns, outside the layers `covered`, in the window's points.
+    private func sidebars(besides covered: [UIView]) -> [CGRect] {
         func all(_ controller: UIViewController) -> [UIViewController] {
             [controller] + controller.children.flatMap(all)
         }
         return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
-                  !primary.isHidden else { return nil }
+                  !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
             return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
         }
     }
@@ -394,9 +449,13 @@ final class Canvas {
         }
     }
 
-    /// The text input `element` is, or the one drawn where it is.
+    /// The text input `element` is, or the one drawn where it is, in its own
+    /// layer: a field of the screen a sheet covers is no field of the sheet's.
     private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
-        (element as? UIView).flatMap(Canvas.textInput) ?? frame(of: element).flatMap { input(in: fields, at: $0) }
+        if let input = (element as? UIView).flatMap(Canvas.textInput) { return input }
+        guard let frame = frame(of: element) else { return nil }
+        let layer = layer(of: element)
+        return input(in: fields.filter { layer.map($0.input.isDescendant) ?? true }, at: frame)
     }
 
     /// `element`'s frame in the window's points.
