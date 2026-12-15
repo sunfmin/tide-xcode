@@ -66,6 +66,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
 check = ["test EvidenceTests/testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks"]
 
 [[promise]]
+name = "ipad-sidebar-glass-is-no-background"
+says = "A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
+check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
@@ -597,7 +603,7 @@ check = ["test webdriver adds with the app template's +, which opens the new ite
 [[promise]]
 name = "review-asks-only-modal-forms"
 says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field` and neither a `sidebar` nor a `back`."
-source = "docs/adr/0029-add-opens-edits-apply.md:17"
+source = "docs/adr/0029-add-opens-edits-apply.md:19"
 check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it"]
 
 [[promise]]
@@ -1047,3 +1053,9 @@ name = "field-of-its-own-layer"
 says = "An element is a field only by a text input of its own layer"
 source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
+name = "typeface-given-only-where-the-language-has-its-own"
+says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
+source = "docs/adr/0038-a-captures-own-language.md:7"
+check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]

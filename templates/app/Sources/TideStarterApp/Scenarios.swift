@@ -34,18 +34,18 @@ extension TideStarter {
         Scenario(
             "list-loading", "Loading", state: AppState(list: .loading),
             fixtures: loadsSample,
-            expect: [.shows(StarterID.loading), .hides(StarterID.add)]
+            expect: [.shows(StarterID.loading), .shows(StarterID.add)]
         ),
         Scenario(
             "list-failure", "The service failed", state: AppState(list: .failed(failure)),
             fixtures: loadsSample,
-            expect: [.shows(StarterID.failure), .shows(StarterID.retry)]
+            expect: [.shows(StarterID.failure), .shows(StarterID.retry), .shows(StarterID.add)]
         ),
         Scenario(
             "list-denied", "The user denied access", state: AppState(list: .denied),
             fixtures: AppFixtures(loads: [.items(sample)], grantsAccess: false),
             steps: [.send(.requestAccess), .advance(300)],
-            expect: [.shows(StarterID.denied), .shows(StarterID.requestAccess)]
+            expect: [.shows(StarterID.denied), .shows(StarterID.requestAccess), .shows(StarterID.add)]
         ),
         Scenario(
             "recovered", "Fails, then recovers on retry", state: AppState(list: .loading),

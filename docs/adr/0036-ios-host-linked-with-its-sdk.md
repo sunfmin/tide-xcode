@@ -14,6 +14,8 @@ Compared with the simulator's own screenshot on iOS 27.2, `drawHierarchy` draws 
 
 On the screen that glass takes in the color of the pane beside it, blurred until nothing is read in it. `drawHierarchy` leaves the blur out: the opened item's form stood in the sidebar's edge as a squeezed, readable copy, and a reviewer took it for the app's. A capture draws the sidebar's glass without that bleed, its filter's `inputBleedAmount` set to 0. Each iPad capture names what is left out among its approximations. Measured light and dark, the tint left was within two levels of 255 of the screen's.
 
+A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's. The glass over a pane has no one value a rule could know. A row or a sidebar the app fills keeps its color, and is judged.
+
 A bar's stock button is drawn 36 pt in a 44 pt circle. The area it is touched in is read up to its far edges: read by whole points it came to 43, under the 44 a control needs. A large title over a list is drawn in the list, outside the bar, and is still read as the `navigation-title`.
 
 Every iPhone and iPad capture differs from one drawn before, so evidence approved or under review then is drawn and reviewed again.

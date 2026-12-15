@@ -11,14 +11,15 @@ import XCTest
 /// The evidence read from what a canvas found and a frame's pixels, on
 /// frames drawn here: no host, no window.
 final class EvidenceTests: XCTestCase {
-    /// A PNG of `colors`, one point each in a row, at scale 1.
-    static func png(_ colors: [UInt32]) throws -> Data {
+    /// A PNG of `colors`, one point each in a row, at scale 1; nil is clear.
+    static func png(_ colors: [UInt32?]) throws -> Data {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(
             data: nil, width: colors.count, height: 1, bitsPerComponent: 8, bytesPerRow: colors.count * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         for (x, rgb) in colors.enumerated() {
+            guard let rgb else { continue }
             context.setFillColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
                                  blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
             context.fill(CGRect(x: x, y: 0, width: 1, height: 1))
@@ -41,6 +42,26 @@ final class EvidenceTests: XCTestCase {
         let elements = Evidence.elements(found, png: try EvidenceTests.png([0xFFFFFF, 0xFFFFFF]), scale: 1,
                                          window: CGSize(width: 2, height: 1))
         XCTAssertEqual(elements.map(\.id), ["shown"])
+    }
+
+    /// What only shows a sidebar's glass has no background; what is filled on
+    /// it has the color it is drawn in, and so has what lies off the
+    /// sidebar, or in one drawn with no glass.
+    func testOnlyWhatIsFilledOnASidebarsGlassHasABackground() throws {
+        func plane(_ id: String, _ role: String, _ x: CGFloat, _ width: CGFloat) -> Found {
+            Found(id: id, role: role, frame: CGRect(x: x, y: 0, width: width, height: 1))
+        }
+        let found = [plane("stock", "container", 0, 3), plane("filled", "container", 3, 2), plane("pane", "container", 6, 2), plane("column", "sidebar", 0, 6)]
+        let png = try EvidenceTests.png([0xE6EAEE, 0xE6EAEE, 0xE6EAEE, 0xCC3366, 0xCC3366, 0xE6EAEE, 0xFFFFFF, 0xFFFFFF])
+        // A label on the stock row's glass, the filled row's color, no pane.
+        let drawn = try EvidenceTests.png([nil, 0x000000, nil, 0xCC3366, 0xCC3366, nil, nil, nil])
+        func backgrounds(_ sidebar: Data?) -> [String?] {
+            Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 8, height: 1), sidebar: sidebar).map(\.background)
+        }
+        // The column is clear in 3 of its 6 points: not most of it.
+        XCTAssertEqual(backgrounds(drawn), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
+        XCTAssertEqual(backgrounds(nil), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
+        XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil])), [nil, "#CC3366", "#FFFFFF", nil])
     }
 
     /// A text is broken inside a word when it wraps and a word of it is wider
