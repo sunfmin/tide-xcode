@@ -6,7 +6,7 @@ import TideScene
 /// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
-    usage: tide-host <serve|export|captures|screenshots|replay|measure> [--package <dir>] [--product <name>]
+    usage: tide-host <serve|export|captures|draw|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
            [--targets <iOS,iPadOS,macOS>]
@@ -21,7 +21,13 @@ let usage = """
                 drawn here; with --variants <file> (a JSON array of
                 Variant), in those variants in place of the catalog's, each
                 drawn whole as a store screenshot is; with --targets, only
-                the variants of those target platforms, drawn or uncovered
+                the variants of those target platforms, drawn or uncovered.
+                The macOS host draws in a `draw` of its own, as the iOS
+                host's app does: launched again when it ends or does not
+                answer a command within 60 s, only that session at stake
+      draw      what captures runs to draw on the macOS host: answers as
+                serve does on --library, the prototype's as built, its
+                sources' digest --revision, and reloads nothing
       screenshots draws each shot --plan names (Screenshots.Plan JSON: its
                 scenario, variant, scale and path), opaque, and prints what
                 it took, to the file --out when given; a scenario the
@@ -97,6 +103,9 @@ struct Options {
     /// Where the iOS host's app runs, `mac` or `simulator`, when given.
     var runtime: String?
     var hostBuild: HostBuild?
+    /// `draw`'s: the built library and its sources' digest.
+    var library: URL?
+    var revision: String?
     var targets: Set<String>?
 
     init(_ arguments: [String]) throws {
@@ -109,6 +118,8 @@ struct Options {
             case "--package": package = URL(fileURLWithPath: value)
             case "--product": product = value
             case "--out": out = URL(fileURLWithPath: value)
+            case "--library": library = URL(fileURLWithPath: value)
+            case "--revision": revision = value
             case "--plan": plan = URL(fileURLWithPath: value)
             case "--variants": variants = URL(fileURLWithPath: value)
             case "--define": self.arguments += ["-Xswiftc", "-D\(value)"]
@@ -172,7 +183,11 @@ func main() {
     defer { ended() }
     func hosting() throws -> any Hosting {
         switch options.platform {
-        case .macOS: return try loaded()
+        case .macOS:
+            guard options.command == "captures", let executable = Bundle.main.executableURL else { return try loaded() }
+            let host = try MacHost(Builder(package: options.package, product: options.product, arguments: options.arguments), executable: executable, scratch: scratch)
+            ended = { host.close() }
+            return host
         case .iOS:
             if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
                 let scratch = scratch.appendingPathComponent("ios")
@@ -188,6 +203,15 @@ func main() {
             return host
         }
     }
+    /// Says `host` is ready, then answers each command line until the input
+    /// ends, and this process with it.
+    func serve(_ host: any Hosting) {
+        var ready = HostReply(catalog: host.catalog)
+        ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
+        CommandLoop.emit(ready)
+        CommandLoop.start { host.handle($0) }
+        RunLoop.main.run()
+    }
     do {
         if options.device != nil, options.platform != .iOS {
             throw HostError.refused("--device runs the iOS host's app on a device: give it with --platform iOS")
@@ -201,11 +225,17 @@ func main() {
             // process.
             let host = try hosting()
             host.watch { report in CommandLoop.emit(HostReply(reload: report)) }
-            var ready = HostReply(catalog: host.catalog)
-            ready.runtime = (host as? IOSHost)?.runtime ?? (host as? SimulatorHosts)?.runtime ?? .current
-            CommandLoop.emit(ready)
-            CommandLoop.start { host.handle($0) }
-            RunLoop.main.run()
+            serve(host)
+        case "draw":
+            guard let library = options.library, let revision = options.revision else { fail("draw takes --library <file> and --revision <digest>") }
+            do {
+                serve(try SceneHost(Builder(package: options.package, product: options.product), scratch: scratch, built: (library, revision)))
+            } catch {
+                var reply = HostReply(error: "\(error)")
+                reply.fault = error as? ModuleFault
+                CommandLoop.emit(reply)
+                exit(1)
+            }
         case "export":
             emit(try loaded().module.catalog)
         case "captures":

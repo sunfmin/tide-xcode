@@ -19,7 +19,10 @@ final class CapturesTests: XCTestCase {
         private var hung = false
         private(set) var launches = 1
 
-        init(hangs: [String: Int]) {
+        private let relaunches: Bool
+
+        init(hangs: [String: Int], relaunches: Bool = true) {
+            self.relaunches = relaunches
             self.hangs = hangs
             let entry = { (id: String) -> JSONValue in
                 .object(["id": .string(id), "title": .string(id), "screen": .string("list"), "ends": .string("list"),
@@ -62,6 +65,7 @@ final class CapturesTests: XCTestCase {
 
         func relaunched() throws -> Relaunch? {
             guard hung else { return nil }
+            guard relaunches else { throw HostError.load("no launch") }
             hung = false
             launches += 1
             return .hung
@@ -93,16 +97,29 @@ final class CapturesTests: XCTestCase {
         XCTAssertTrue(log.contains { $0.hasPrefix("tide-host: session capture-list-empty-iphone-light: scenario list-empty, variant iphone-light, device iPhone: captured in ") }, said)
     }
 
-    /// A session that hangs again after its retry fails the run, and the
-    /// error names the captures that had finished.
-    func testASessionThatHangsTwiceFailsNamingTheFinishedCaptures() throws {
-        let host = Hanging(hangs: ["capture-add-item-iphone-light": 2])
-        var log: [String] = []
-        XCTAssertThrowsError(try Captures.write(host, to: scratch(), log: { log.append($0) })) { error in
-            let said = "\(error)"
-            XCTAssertTrue(said.contains("did not answer within 60 s"), said)
-            XCTAssertTrue(said.contains("after retrying it once"), said)
-            XCTAssertTrue(said.contains("2 captures finished before it: list-empty (iphone-light, iphone-dark)"), said)
+    /// A session that hangs again after its retry costs itself alone: its
+    /// scenario is named with the session's log line, every other capture
+    /// of the run written, the scenario's other variants among them.
+    func testASessionThatHangsTwiceCostsOnlyItself() throws {
+        let host = Hanging(hangs: ["capture-list-empty-iphone-light": 2])
+        let manifest = try Captures.write(host, to: scratch(), log: { _ in })
+        XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" },
+                       ["list-empty/iphone-dark", "add-item/iphone-light", "add-item/iphone-dark"])
+        XCTAssertEqual(Array(manifest.crashed.keys), ["list-empty"])
+        let why = manifest.crashed["list-empty"] ?? ""
+        for part in ["session capture-list-empty-iphone-light: scenario list-empty, variant iphone-light, device iPhone", "did not answer within 60 s", "after retrying it once"] {
+            XCTAssertTrue(why.contains(part), why)
         }
+        XCTAssertEqual(host.launches, 3)
+    }
+
+    /// A host that does not launch again keeps what it drew: the scenarios
+    /// left are named with why, and with nothing drawn the run fails.
+    func testAHostThatDoesNotLaunchAgainKeepsWhatItDrew() throws {
+        let host = Hanging(hangs: ["capture-add-item-iphone-light": 1], relaunches: false)
+        let manifest = try Captures.write(host, to: scratch(), log: { _ in })
+        XCTAssertEqual(manifest.captures.map(\.scenario), ["list-empty", "list-empty"])
+        XCTAssertTrue(manifest.crashed["add-item"]?.contains("no launch") == true, "\(manifest.crashed)")
+        XCTAssertThrowsError(try Captures.write(Hanging(hangs: ["capture-list-empty-iphone-light": 1], relaunches: false), to: scratch(), log: { _ in }))
     }
 }
