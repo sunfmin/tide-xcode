@@ -12,7 +12,7 @@ A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item and ope
 
 While there is no list to add to (loading, failed, denied) the `+` stays, disabled, with its menu command: iPadOS centres a sidebar's title in a bar without it, so the title jumped as loading ended. That title is the small one; asked for a large one, iPadOS 27.2 draws the same.
 
-The Mac detail is a grouped `Form`, its rows' values in one column, at the readable width of 560 pt; an iPad pane centres the same form at that width. Mark as done is a row of its own on iOS; on the Mac it is a button under the title's box, as a box holding only a button adds nothing.
+The Mac detail is a grouped `Form`, its rows' values in one column, at the readable width of 560 pt; an iPad pane centres the same form at that width. Mark as done is a row of its own on iOS; on the Mac it is a button under the title's box, as a box around a lone button adds nothing.
 
 ## Review
 
