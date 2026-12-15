@@ -10,7 +10,9 @@ From what Felix named and Claude knows of these apps; none was opened or measure
 
 A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item and opens it, the cursor in its title, on the Mac, iPad and iPhone alike. The opened item's title and done state apply to the list as they change. The starter has no draft, no Save and no Save command; an item left with a blank title is removed when it is closed. An empty list's state offers Add Item beside the bar's `+`.
 
-The Mac detail is a grouped `Form`, its rows' values in one column, at the readable width of 560 pt; an iPad pane centres the same form at that width.
+While there is no list to add to (loading, failed, denied) the `+` stays, disabled, with its menu command: iPadOS centres a sidebar's title in a bar without it, so the title jumped as loading ended. That title is the small one; asked for a large one, iPadOS 27.2 draws the same.
+
+The Mac detail is a grouped `Form`, its rows' values in one column, at the readable width of 560 pt; an iPad pane centres the same form at that width. Mark as done is a row of its own on iOS; on the Mac it is a button under the title's box, as a box around a lone button adds nothing.
 
 ## Review
 
