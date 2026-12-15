@@ -4,13 +4,13 @@ Accepted 2026-12-14. Claude, for Felix, from the reading-log trial of 2026-12-13
 
 ## A failure names its cause
 
-When the iOS host's app ends, its error is the crash report macOS wrote of it since its launch: the exception, the crashed thread's top frames, the report's path, and the command, scenario and variant it was drawing. When the app writes nothing within 60 s of its launch, the error names its main thread's innermost frames, sampled, and its console's last lines, each with its time; the app is then ended and launched once more, saying so on stderr. Before, it was left running until a 20-minute watchdog ended it.
+When the iOS host's app ends, its error is the crash report macOS wrote of it since its launch: the exception, the crashed thread's top frames, the report's path, and the command, scenario and variant it was drawing. When the app writes nothing within 60 s of its launch, the error names its main thread's innermost frames, sampled, and its console's last lines, each with its time; the app is then ended and launched once more, saying so on stderr.
 
 The trial's silent app waited on cfprefsd: turning on accessibility writes a preference that a loaded Mac left unanswered. Written on a thread of its own beside the library's load, every launch hung in dyld (13 of 13), so it stays on the main thread, and is not written when an earlier launch left it on.
 
 ## What is drawn
 
-A Mac capture draws its window, and its sheets, active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A prominent toolbar button's glass draws its tint. A field takes focus only when the session's presentation names it.
+A Mac capture draws its window, and its sheets, active, as a user sees it: AppKit asks the window, not SwiftUI's environment, whether to tint a prominent button. Its focus is where a window shown on screen puts it, so a sidebar's selected row draws the accent, not the grey of a list without focus. A prominent toolbar button's glass draws its tint. A field takes focus only when the session's presentation names it. The iOS host refuses the app's own (amended 2026-12-15).
 
 A session of the WebDriver endpoint draws a scenario after its steps in a window opened anew, whether it opens on it, selects it or resets it, as `captures` does: the version the owner approves in Moonlight is the frame `inspect` judges by digest. Amended 2026-12-14, Claude for Felix: a select had drawn the scenario before its steps, so no approvable version was that frame. A flow that acts steps out starts from a scenario without them.
 

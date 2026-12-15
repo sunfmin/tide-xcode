@@ -54,6 +54,12 @@ extension TideStarter {
             expect: [.items(role: "row", ids: sample.map(\.id)), .hides(StarterID.failure)]
         ),
         Scenario(
+            "new-item", "An item just added, its title still to be typed", state: AppState(list: .loaded(sample)),
+            fixtures: loadsSample,
+            steps: [.send(.add)],
+            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
+        ),
+        Scenario(
             "add-item", "Adds an item, names it, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [.send(.add), .send(.editTitle(text: added)), .send(.back)],
@@ -96,3 +102,4 @@ extension TideStarter {
 #Preview("Failure") { TideStarter.preview("list-failure") }
 #Preview("Denied") { TideStarter.preview("list-denied") }
 #Preview("Detail") { TideStarter.preview("detail") }
+#Preview("New item") { TideStarter.preview("new-item") }
