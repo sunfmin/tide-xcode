@@ -131,10 +131,7 @@ final class Canvas {
             ]
             if HostRuntime.simulated {
                 found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
-                found.append("no touch, haptics or device sensors")
-                if variant.platform == "iPad" {
-                    found.append("the Liquid Glass of a split view's sidebar is blurred less than on the screen: the content beside it shows faintly in its edge")
-                }
+                found += Evidence.simulatorLacks(variant.platform)
             }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
@@ -373,7 +370,10 @@ final class Canvas {
                     )
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
-                        id: role == "back" ? nil : ((bar || Canvas.isLargeTitle(element)) && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
+                        id: Evidence.id(
+                            id, role: role, heading: traits.contains(.header), bar: bar,
+                            parent: (element as? UIView)?.superview.map { String(describing: type(of: $0)) }
+                        ),
                         role: role, label: label, text: text,
                         value: role == "text_field" || role == "text" ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
                         frame: frame,
@@ -396,13 +396,6 @@ final class Canvas {
         Evidence.nameParts(&found, stock: stock)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0) }
         return found
-    }
-
-    /// Whether `element` is a navigation bar's large title, wherever it is
-    /// drawn: UIKit puts it in the list it scrolls with, outside the bar, in
-    /// an app linked with the iOS 27 SDK.
-    private static func isLargeTitle(_ element: NSObject) -> Bool {
-        (element as? UIView)?.superview.map { String(describing: type(of: $0)).contains("NavigationBarLargeTitleView") } == true
     }
 
     /// Whether a one-line label drawn in `view`, a menu `Picker`'s value,

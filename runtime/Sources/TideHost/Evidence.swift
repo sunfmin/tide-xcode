@@ -183,6 +183,26 @@ enum Evidence {
         role == "text_field" ? input : (role == "text" ? label : nil)
     }
 
+    /// The id a found element carries: its identifier, or
+    /// `navigation-title` for a heading's text a navigation bar draws
+    /// without one: in the `bar`, or as its large title, whose label's
+    /// `parent` is the class of the view holding it. UIKit puts that one in
+    /// the list it scrolls with, outside the bar, in an app linked with the
+    /// iOS 27 SDK. None for the system's `back`.
+    static func id(_ given: String?, role: String, heading: Bool, bar: Bool, parent: String?) -> String? {
+        if role == "back" { return nil }
+        let title = bar || parent?.contains("NavigationBarLargeTitleView") == true
+        return given ?? (title && heading && role == "text" ? "navigation-title" : nil)
+    }
+
+    /// What an iOS simulator's capture of a `platform` variant does not show
+    /// as the device would, whichever Mac runs it.
+    static func simulatorLacks(_ platform: String) -> [String] {
+        ["no touch, haptics or device sensors"] + (platform == "iPad" ? [
+            "the Liquid Glass of a split view's sidebar is blurred less than on the screen: the content beside it shows faintly in its edge"
+        ] : [])
+    }
+
     /// A split view's primary column as the `sidebar`, in the window's
     /// points: the part of `column` the window shows, when it is drawn
     /// narrower than the window; nil for a full-width or unshown column.

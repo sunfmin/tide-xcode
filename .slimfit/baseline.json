@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19290,
-      "test_lines": 11535,
-      "tests": 380,
+      "prod_lines": 19409,
+      "test_lines": 11945,
+      "tests": 390,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5011,
+      "covered_lines": 5183,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5399,
-      "test_lines": 3488,
-      "tests": 150,
+      "prod_lines": 5521,
+      "test_lines": 3771,
+      "tests": 159,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2684,
+      "covered_lines": 2769,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2896,
-      "test_lines": 666,
-      "tests": 61,
+      "prod_lines": 2905,
+      "test_lines": 763,
+      "tests": 68,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1108,
+      "covered_lines": 1144,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -264,15 +264,6 @@
       "reason": "the live account client: Sign in with Apple and the linked China login run only in a signed app against Apple's and the provider's services; the fixture client stands in at the seam the tests assert"
     },
     {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Push/Push.swift",
-      "start": 35,
-      "end": 73,
-      "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
-      "hash": "cc1e224082c548ee",
-      "reason": "the live push client: UNUserNotificationCenter authorization and APNs registration run only in a signed app; the fixture client stands in at the seam the tests assert"
-    },
-    {
       "suite": "moonbit",
       "file": "help/request.mbt",
       "start": 71,
@@ -312,33 +303,6 @@
       "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
       "hash": "1e03a8a33ebc7d78",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 628,
-      "end": 769,
-      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
-      "hash": "46e0e621016f06d3",
-      "reason": "installs and launches the real iOS host app on this Mac, in a simulator or on a device, and reads its pipes: run only with the signing credentials (IOSHostTests) or the kept simulators (SimulatorTests, TIDE_SIMULATOR_TESTS=1); the open command, the silent launch and the crash it names are tested apart"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 248,
-      "end": 375,
-      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
-      "hash": "f21fb9de87acf4d4",
-      "reason": "answers commands through the launched iOS host app and relaunches it on a reload: run only with the signing credentials, by IOSHostTests' testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands and testAnEditRelaunchesTheAppKeepingEachRunThatStillReads"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 184,
-      "end": 233,
-      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
-      "hash": "c4751ba041dbdcc9",
-      "reason": "IOSHost.launch claims an identifier and launches the real app under it: run only with the signing credentials (IOSHostTests' testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext) or the kept simulators; the claims it takes are tested in ClaimsTests and its steps modelled in models/IOSAppLifecycle.tla"
     },
     {
       "suite": "tasks",
@@ -432,20 +396,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2281,
-      "test_seconds": 1036.881
+      "uncovered_lines": 2162,
+      "test_seconds": 1153.964
     },
     "runtime": {
-      "uncovered_lines": 909,
-      "test_seconds": 211.773
+      "uncovered_lines": 863,
+      "test_seconds": 231.155
     },
     "starter": {
-      "uncovered_lines": 391,
-      "test_seconds": 5.888
+      "uncovered_lines": 360,
+      "test_seconds": 7.383
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.626
+      "test_seconds": 0.689
     }
   }
 }

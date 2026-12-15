@@ -1,0 +1,75 @@
+{
+  "tree": "30731370d2bf38aa224f1cae3b84210b0410f400+e23c2c5d1b6f2a89",
+  "picker": "grok:01a27ae6-d0a6-7b43-8a32-4f7066d8ab74:grok-4.7-build",
+  "author": "claude-code:fdf20d96-1a46-5064-b233-57a75b5b0463:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:176:61: replace == with != in Evidence.simulatorLacks",
+        "why": "The pick at UIKitCanvas.swift:135:37, where its code moved: No test reads the approximation sentences, so the sidebar-glass note can be recorded for every platform but iPad and the suite still passes.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:169:25: replace || with && in Evidence.id",
+        "why": "The pick at UIKitCanvas.swift:376:58, where its code moved: A large title is drawn outside the bar, so requiring both bar and isLargeTitle never assigns navigation-title, and the only heading assertion is skipped without TIDE_SIMULATOR_TESTS.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:170:32: replace && with || in Evidence.id",
+        "why": "The pick at UIKitCanvas.swift:376:91, where its code moved: The || then outranks the role check, so every bar element and every text header becomes navigation-title, and the default suite never lists those ids.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:170:43: replace && with || in Evidence.id",
+        "why": "The pick at UIKitCanvas.swift:376:109, where its code moved: A header trait alone selects the navigation-title id, so a section header is renamed with the large title, and the compose heading check does not run in the mutant suite.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:169:76: replace == with != in Evidence.id",
+        "why": "The pick at UIKitCanvas.swift:403:122, where its code moved: Under != true a nil superview counts as a large title and a NavigationBarLargeTitleView does not, and no unit test builds that superview.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:135:37: replace == with != in Canvas.approximations",
+        "why": "No test reads the approximation sentences, so the sidebar-glass note can be recorded for every platform but iPad and the suite still passes.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:376:109: replace && with || in Canvas.walk",
+        "why": "A header trait alone selects the navigation-title id, so a section header is renamed with the large title, and the compose heading check does not run in the mutant suite.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:376:58: replace || with && in Canvas.walk",
+        "why": "A large title is drawn outside the bar, so requiring both bar and isLargeTitle never assigns navigation-title, and the only heading assertion is skipped without TIDE_SIMULATOR_TESTS.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:376:91: replace && with || in Canvas.walk",
+        "why": "The || then outranks the role check, so every bar element and every text header becomes navigation-title, and the default suite never lists those ids.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:403:122: replace == with != in Canvas.isLargeTitle",
+        "why": "Under != true a nil superview counts as a large title and a NavigationBarLargeTitleView does not, and no unit test builds that superview.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 70
+}
