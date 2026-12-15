@@ -284,6 +284,63 @@ test "approval opens a core flow only when the owner's verified verdicts cover e
 }
 
 ///|
+test "approval takes a verdict on the variant Moonlight labels by its words and id, and on no other id" {
+  let labelled = (words : String) => {
+    let store = Store::new()
+    for s in shots {
+      store.add(
+        Visual(
+          screen=s.screen,
+          scenario=s.scenario,
+          variant="\{words} · \{s.variant}",
+        ),
+        image(s.digest),
+      )
+      |> ignore
+    }
+    store.add(Flow("edit-item"), steps(edit_flow)) |> ignore
+    store.add(Flow("complete-item"), steps(complete_flow)) |> ignore
+    store
+  }
+  assert_eq(open_flows(decide(core, facts(labelled("en light 393×852")))), [
+    "edit-item", "complete-item",
+  ])
+  // The same id at another size is a subject of its own in Moonlight, its
+  // first verdict chained to none: the latest of both decides.
+  let store = labelled("en light 393×852")
+  let resized = Visual(
+    screen="List",
+    scenario="complete-item",
+    variant="en light 402×874 · \{light}",
+  )
+  store.add(resized, image("png-done-light")) |> ignore
+  assert_eq(open_flows(decide(core, facts(store))), [
+    "edit-item", "complete-item",
+  ])
+  store.add(resized, image("png-done-light"), decision="reopen") |> ignore
+  assert_eq(reasons(decide(core, facts(store)), "complete-item"), [
+    "screen `List` in scenario `complete-item`, variant `iPhone-light-en`: the owner reopened it (#7)",
+  ])
+  // Another id, though it ends the same or begins the same, is another variant.
+  let store = Store::new()
+  for
+    variant in [
+      "en light 393×852 · big-\{light}",
+      "en light 393×852 · \{light}-accessibility3",
+    ] {
+    store.add(
+      Visual(screen="List", scenario="complete-item", variant~),
+      image("png-done-light"),
+    )
+    |> ignore
+  }
+  store.add(Flow("complete-item"), steps(complete_flow)) |> ignore
+  assert_eq(reasons(decide(core, facts(store)), "complete-item"), [
+    "screen `List` in scenario `complete-item`, variant `iPhone-light-en`: the owner has given no verdict on it",
+  ])
+}
+
+///|
 test "approval keeps a core flow closed on missing evidence: no verdict, no capture, no recorded flow, each named" {
   let store = approved()
   // Only the complete-item flow's verdicts: edit-item has none.

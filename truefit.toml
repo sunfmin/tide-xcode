@@ -122,7 +122,7 @@ check = [
 [[promise]]
 name = "owner-consent"
 says = "Only an authenticated owner action can supply human approval."
-source = "docs/adr/0005-approval.md:13"
+source = "docs/adr/0005-approval.md:15"
 check = [
     "test approval refuses a forged verdict: unsigned by the pinned key, a bad ceremony, or no key pinned",
     "test approval refuses a replayed verdict: an old approval copied after the owner reopened it counts for nothing",
