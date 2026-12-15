@@ -11,14 +11,10 @@ import SwiftUI
 /// a Mac set to Arabic.
 @MainActor
 enum AppDirection {
-    /// Whether this macOS asks there: without it a right-to-left variant's
-    /// title bar, toolbar and fields stay left to right.
-    static var available: Bool { asked.count == 2 }
-
     /// Answers `direction` from now on: each canvas says its own
     /// before it lays out or draws.
     static func use(_ direction: LayoutDirection) {
-        _ = taught
+        _ = available
         rightToLeft = direction == .rightToLeft
     }
 
@@ -34,18 +30,17 @@ enum AppDirection {
     /// Set on the main thread; text laid out off it reads it too.
     nonisolated(unsafe) private static var rightToLeft = false
 
-    /// The class methods asked: the application's default direction, which
-    /// views, controls and constraints take, and that of text naming none.
-    private static let asked: [Method] = [
-        class_getClassMethod(NSApplication.self, NSSelectorFromString("_defaultUserInterfaceLayoutDirection")),
-        class_getClassMethod(NSParagraphStyle.self, NSSelectorFromString("_defaultWritingDirection")),
-    ].compactMap { $0 }
-
-    /// Teaches them to answer `rightToLeft`, once: 1 is right to left in
-    /// `NSUserInterfaceLayoutDirection` and in `NSWritingDirection`.
-    private static let taught: Void = {
+    /// Whether this macOS asks there: without it a right-to-left variant's
+    /// title bar, toolbar and fields stay left to right. Teaches, once, the
+    /// two class methods asked to answer `rightToLeft`: the application's
+    /// default direction, which views, controls and constraints take, and
+    /// that of text naming none. 1 is right to left in both's enums.
+    static let available: Bool = {
         let answer: @convention(block) (AnyObject) -> Int = { _ in rightToLeft ? 1 : 0 }
+        let asked = [class_getClassMethod(NSApplication.self, NSSelectorFromString("_defaultUserInterfaceLayoutDirection")),
+                     class_getClassMethod(NSParagraphStyle.self, NSSelectorFromString("_defaultWritingDirection"))].compactMap { $0 }
         for method in asked { method_setImplementation(method, imp_implementationWithBlock(answer)) }
+        return asked.count == 2
     }()
 }
 #endif

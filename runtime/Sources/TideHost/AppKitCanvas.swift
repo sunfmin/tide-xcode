@@ -702,10 +702,9 @@ final class HostWindow: NSWindow {
 
     /// `NSWindow`'s own answer for the toolbar's space on `side`.
     private func space(_ side: String) -> Double {
-        typealias Answer = @convention(c) (AnyObject, Selector) -> Double
         let selector = NSSelectorFromString("_toolbar\(side)Space")
         guard let own = class_getInstanceMethod(NSWindow.self, selector) else { return 0 }
-        return unsafeBitCast(method_getImplementation(own), to: Answer.self)(self, selector)
+        return unsafeBitCast(method_getImplementation(own), to: (@convention(c) (AnyObject, Selector) -> Double).self)(self, selector)
     }
 
     /// The selectors a window answers `true` to, to draw as the active one.
