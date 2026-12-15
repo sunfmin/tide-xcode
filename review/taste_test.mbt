@@ -42,9 +42,21 @@ fn finds(
   platform~ : String = "iOS",
   appearance~ : String = "light",
   size~ : String = "390x844",
+  right_to_left~ : Bool = false,
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
-  found([capture("S", "s", elements, platform~, host~, appearance~, size~)])
+  found([
+    capture(
+      "S",
+      "s",
+      elements,
+      platform~,
+      host~,
+      appearance~,
+      size~,
+      right_to_left~,
+    ),
+  ])
   .filter(f => f.0.has_prefix("\{rule}:"))
   .map(f => f.0)
 }
@@ -787,4 +799,50 @@ test "target_size: a bar's item is measured by its hit area, when UIKit gives it
   assert_eq(finds("target_size", [bar, add], platform="iPadOS"), [
     "target_size:S/s#add",
   ])
+}
+
+///|
+test "spacing: right to left, the leading edge is the right one, and what precedes a sibling is right of it" {
+  let mirrored = elements => {
+    finds("spacing", elements, platform="macOS", right_to_left=true)
+  }
+  // Two rows of one right edge, widths 3 pt apart.
+  let a = line("a", "First", [902, 100, 105, 20])
+  let shared = line("b", "Second", [899, 136, 108, 20])
+  assert_eq(mirrored([a, shared]), [])
+  assert_eq(finds("spacing", [a, shared], platform="macOS"), ["spacing:S/s#b"])
+  // Two of one left edge, their right ones 3 pt apart.
+  let nudged = line("b", "Second", [902, 136, 108, 20])
+  assert_eq(mirrored([a, nudged]), ["spacing:S/s#b"])
+  assert_eq(finds("spacing", [a, nudged], platform="macOS"), [])
+  // Values after their labels, left of them, start wherever those end.
+  let distance = line("distance", "Strecke", [653, 124, 47, 16])
+  let km = line("km", "21,4 km", [598, 124, 47, 16])
+  let climb = line("climb", "Aufstieg", [649, 164, 51, 16])
+  let metres = line("metres", "2.200 m", [591, 164, 50, 16])
+  assert_eq(mirrored([distance, km, climb, metres]), [])
+}
+
+///|
+test "readable_width: right to left, a control row's label is at its right, its switch at its left" {
+  let row = el("detail.toggle", "toggle", [20, 465.5, 712, 44], fields={
+    "label": "Done",
+  })
+  let switch = x => {
+    el("toggle", "toggle", [x, 472, 51, 31], fields={
+      "label": "Done",
+      "part": true,
+    })
+  }
+  let mirrored = elements => {
+    finds(
+      "readable_width",
+      elements,
+      platform="iPadOS",
+      size="1032x1376",
+      right_to_left=true,
+    )
+  }
+  assert_eq(mirrored([row, switch(38)]), ["readable_width:S/s#detail.toggle"])
+  assert_eq(mirrored([row, switch(600)]), [])
 }

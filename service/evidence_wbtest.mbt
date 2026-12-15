@@ -38,6 +38,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       screen: "list",
       variant: mac.id,
       platform: "Mac",
+      right_to_left: None,
       host: "macOS",
       presentation: { focus: None, scroll: None, },
       revision: source_revision(dir),

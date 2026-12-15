@@ -94,7 +94,7 @@ public final class Session {
             sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
             width: width, height: height, scale: scale,
             session: id, scenario: scenario, screen: screen, variant: variant.id,
-            platform: variant.platform, host: Session.host.rawValue,
+            platform: variant.platform, rightToLeft: variant.layoutDirection == .rightToLeft, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(canvas.found(), png: png, scale: scale, window: canvas.size),
             approximations: Canvas.approximations(of: variant), runtime: .current,

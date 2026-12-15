@@ -41,6 +41,7 @@ pub(all) struct Capture {
   screen : String
   variant : String
   platform : String
+  right_to_left : Bool?
   host : String
   presentation : Presentation
   revision : String
