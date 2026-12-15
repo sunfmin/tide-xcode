@@ -174,7 +174,7 @@ pub impl @help.Table for Rule with fn help(self) {
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
-      "Warning, taste. Visible text that reads as developer text: lorem ipsum, a word of the tool's or a test's vocabulary (\{developer_words.join(", ")}), a generic noun and a number (`Item 1`), or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
+      "Warning, taste. Visible text that reads as developer text: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number (`Item 1`); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
 }
 

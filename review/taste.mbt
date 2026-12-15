@@ -46,15 +46,22 @@ let edge_most : Double = 4.0
 let styles_most : Int32 = 4
 
 ///|
-/// Words of a developer's, a test's or the tool's own vocabulary, which a
-/// person using the app would not write.
+/// Words and phrases nobody using an app writes, developer text wherever
+/// they stand.
+let developer_phrases : Array[String] = ["lorem", "ipsum", "foo", "on the host"]
+
+///|
+/// Words of a developer's, a test's or the tool's vocabulary that people
+/// write too ("Test the smoke alarms"): developer text only where nothing
+/// but them, `generic_nouns` and numbers is said.
 let developer_words : Array[String] = [
-  "lorem", "ipsum", "test", "dummy", "foo", "placeholder", "host", "capture", "scenario",
-  "fixture", "simulator", "debug",
+  "test", "dummy", "placeholder", "host", "capture", "scenario", "fixture", "simulator",
+  "debug",
 ]
 
 ///|
-/// Nouns that, followed by a number (`Item 1`), name a placeholder.
+/// Nouns that, followed by a number (`Item 1`) or beside one of
+/// `developer_words` (`Test item`), name a placeholder.
 let generic_nouns : Array[String] = [
   "item", "task", "row", "cell", "entry", "note", "user", "test", "title", "sample",
 ]
@@ -202,12 +209,15 @@ fn pt(value : Double) -> String {
 }
 
 ///|
-/// The words of `text`, lowercased: its runs of letters and digits.
+/// The words of `text`, lowercased: its runs of letters and digits, those of
+/// any script: from U+00C0 up, but for the symbols at U+2000 to U+2BFF.
 fn words(text : String) -> Array[String] {
   let out = []
   let buf = StringBuilder()
   for c in text {
-    if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+    if (c >= 'a' && c <= 'z') ||
+      (c >= '0' && c <= '9') ||
+      (c >= '\u{C0}' && !(c >= '\u{2000}' && c <= '\u{2BFF}')) {
       buf.write_char(c)
     } else if c >= 'A' && c <= 'Z' {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -247,17 +257,46 @@ fn identifier(text : String) -> Bool {
 }
 
 ///|
+/// The texts `text` joins: a row read as one element says its lines with a
+/// comma between ("Test item, Due today"). A comma before a lowercase letter
+/// is a sentence's own.
+fn lines(text : String) -> Array[String] {
+  let out : Array[String] = []
+  for piece in text.split(", ") {
+    let piece = piece.to_owned()
+    match (out.last(), piece.iter().head()) {
+      (Some(before), Some('a'..<='z')) =>
+        out[out.length() - 1] = "\{before}, \{piece}"
+      _ => out.push(piece)
+    }
+  }
+  out
+}
+
+///|
 /// Why `text` reads as developer text, or `None`.
 fn developer(text : String) -> String? {
   let ws = words(text)
-  for w in ws {
-    if developer_words.contains(w) {
-      return Some("the word \"\{w}\"")
+  let spaced = " \{ws.join(" ")} "
+  for phrase in developer_phrases {
+    if spaced.contains(" \{phrase} ") {
+      return Some("\"\{phrase}\"")
+    }
+  }
+  let number = (w : String) => w.iter().all(c => c >= '0' && c <= '9')
+  for line in lines(text) {
+    let said = words(line)
+    if said.iter().any(w => developer_words.contains(w)) &&
+      said
+      .iter()
+      .all(w => {
+        developer_words.contains(w) || generic_nouns.contains(w) || number(w)
+      }) {
+      return Some("nothing but \"\{said.join(" ")}\"")
     }
   }
   for i in 1..<ws.length() {
-    if generic_nouns.contains(ws[i - 1]) &&
-      ws[i].iter().all(c => c >= '0' && c <= '9') {
+    if generic_nouns.contains(ws[i - 1]) && number(ws[i]) {
       return Some("a placeholder \"\{ws[i - 1]} \{ws[i]}\"")
     }
   }
