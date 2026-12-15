@@ -63,7 +63,7 @@ public actor LivePushClient: PushClient {
 
     /// A JSON POST to `PUSH_REGISTRATION_ENDPOINT`, from the environment.
     public func upload(token: String, for account: Account) async -> Bool {
-        guard let endpoint = Configuration.value("PUSH_REGISTRATION_ENDPOINT").flatMap(URL.init(string:)) else { return false }
+        guard let endpoint = LiveConfiguration.value("PUSH_REGISTRATION_ENDPOINT").flatMap(URL.init(string:)) else { return false }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

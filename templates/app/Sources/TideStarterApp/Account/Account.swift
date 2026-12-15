@@ -56,7 +56,7 @@ public struct UnlinkedChinaLogin: ChinaLogin {
     public init() {}
 
     public func signIn() async -> SignInOutcome {
-        Configuration.value("CHINA_LOGIN_APP_ID") == nil
+        LiveConfiguration.value("CHINA_LOGIN_APP_ID") == nil
             ? .failed("China login is not configured: set CHINA_LOGIN_APP_ID and link the provider's SDK.")
             : .failed("China login is configured but no provider SDK is linked.")
     }

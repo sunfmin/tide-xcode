@@ -66,7 +66,7 @@ public struct HTTPAnalyticsSink: AnalyticsSink {
     public init(endpoint: URL) { self.endpoint = endpoint }
 
     public static func configured() -> HTTPAnalyticsSink? {
-        Configuration.value("ANALYTICS_ENDPOINT").flatMap(URL.init(string:)).map(HTTPAnalyticsSink.init(endpoint:))
+        LiveConfiguration.value("ANALYTICS_ENDPOINT").flatMap(URL.init(string:)).map(HTTPAnalyticsSink.init(endpoint:))
     }
 
     public func deliver(_ events: [SentEvent]) async throws {

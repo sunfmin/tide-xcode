@@ -364,6 +364,55 @@ async test "the QA trial's pre-flight passes a fresh project unbuilt, and names 
 }
 
 ///|
+async test "a LabelStyle and a ButtonStyle written as Apple writes them compile in the app library, of a fresh project and of an upgraded one whose own module reads the old `Configuration.value`" {
+  let exe = binary()
+  let styles =
+    #|import SwiftUI
+    #|
+    #|struct BesideItsMark: LabelStyle {
+    #|    func makeBody(configuration: Configuration) -> some View {
+    #|        HStack { configuration.icon; configuration.title }
+    #|    }
+    #|}
+    #|
+    #|struct Pressed: ButtonStyle {
+    #|    func makeBody(configuration: Configuration) -> some View {
+    #|        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+    #|    }
+    #|}
+    #|
+  @scratch.with_dir("project", async fn(scratch) {
+    let fresh = todo(exe, scratch)
+    @fs.write_text(
+      "\{fresh}/Sources/TodoApp/Styles.swift",
+      styles,
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = preflight(fresh)
+    assert_eq(code, 0, msg=out)
+    let old = "\{scratch}/MacApp"
+    let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", old])
+    let own =
+      #|import Foundation
+      #|
+      #|public struct Weather {
+      #|    let token: String?
+      #|    public init(token: String? = Configuration.value("WEATHER_TOKEN")) { self.token = token }
+      #|}
+      #|
+    @fs.write_text(
+      "\{old}/Sources/MacAppApp/Weather.swift",
+      styles + own,
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = tide(exe, ["upgrade", old])
+    assert_eq(code, 0, msg=out.stringify())
+    let (code, out) = preflight(old)
+    assert_eq(code, 0, msg=out)
+  })
+}
+
+///|
 async test "version raises the build and app version and upgrades; a conflict in an edited file blocks, and a rollback undoes it whole" {
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {

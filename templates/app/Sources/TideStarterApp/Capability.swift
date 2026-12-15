@@ -88,10 +88,16 @@ public struct CapabilityScreen: View {
 /// real credentials and endpoints stay out of the project and its fixtures
 /// (`tide-xcode help modules`). It reads the process environment, then the
 /// app's Info.plist, where a build setting can carry it.
-public enum Configuration {
+public enum LiveConfiguration {
     public static func value(_ name: String) -> String? {
         if let value = ProcessInfo.processInfo.environment[name], !value.isEmpty { return value }
         if let value = Bundle.main.object(forInfoDictionaryKey: name) as? String, !value.isEmpty { return value }
         return nil
     }
 }
+
+/// The old name of `LiveConfiguration`, for the project's own code that still
+/// calls `Configuration.value`. A constant, since a type or a typealias of
+/// this name hides the `Configuration` SwiftUI's style protocols declare.
+@available(*, deprecated, renamed: "LiveConfiguration")
+public let Configuration = LiveConfiguration.self
