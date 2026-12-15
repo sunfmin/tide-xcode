@@ -366,6 +366,15 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
+      "start": 59,
+      "end": 84,
+      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
+      "hash": "0687fd31fb95c54d",
+      "reason": "a SwiftUI body, drawn only by a host: what it shows is each module flow's semantics, asserted on every scenario by its module's tests; a fast test could run the body, not assert what it draws"
     }
   ],
   "kept_levels": [
