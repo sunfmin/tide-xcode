@@ -217,7 +217,7 @@ public struct ItemListScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        if case .loaded(let items) = list {
+        if case .loaded(let items) = list, sidebar || !items.isEmpty {
             ScrollViewReader { proxy in loaded(items).scrolls(proxy) }
         } else if sidebar {
             // The pane beside says why there are none; the sidebar stays
@@ -263,16 +263,9 @@ public struct ItemListScreen: View {
     /// Never on the Mac.
     @ViewBuilder private func stackList(_ items: [Item]) -> some View {
         #if !os(macOS)
-        List {
-            if items.isEmpty {
-                Section { ListStatus(list: list, send: send) }
-            }
-            Section {
-                ForEach(items) { item in
-                    NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
-                        .frame(minHeight: DesignTokens.Controls.minimumTarget)
-                }
-            }
+        List(items) { item in
+            NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+                .frame(minHeight: DesignTokens.Controls.minimumTarget)
         }
         .listStyle(.insetGrouped)
         #endif
@@ -289,7 +282,8 @@ struct ListStatus: View {
     var body: some View {
         switch list {
         case .loading:
-            ProgressView { Text("Loading your items…", bundle: .module) }
+            // Each line centred, where a translation or a large size wraps.
+            ProgressView { Text("Loading your items…", bundle: .module).multilineTextAlignment(.center) }
                 .semantic(StarterID.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):
@@ -314,7 +308,7 @@ struct ListStatus: View {
         }
     }
 
-    /// Shown alone in the stack, not in the list's Section: on the grouped
+    /// Shown alone in the stack, in place of the list: centred on the grouped
     /// background the list and the opened item sit on, so the screen keeps
     /// its base from state to state. A split view's pane shows it plain.
     func alone() -> some View {

@@ -170,6 +170,52 @@ final class ScenarioTests: XCTestCase {
         XCTAssertGreaterThan(try darkest(selected: false), 0.4)
     }
 
+    /// The stack shows its empty list as it shows a failure and a denial:
+    /// alone, in the middle of the screen, never a row under the title.
+    @MainActor
+    func testTheStackCentresEachStateWithNoItems() throws {
+        func ink(_ list: ListPhase) throws -> CGRect {
+            try XCTUnwrap(Self.ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
+        }
+        let denied = try ink(.denied)
+        // The renderer leaves out the button at its foot, so it sits high.
+        XCTAssertEqual(denied.midY, 200, accuracy: 30)
+        for list in [ListPhase.loaded([]), .failed(TideStarter.failure)] {
+            let shown = try ink(list)
+            XCTAssertEqual(shown.midX, denied.midX, accuracy: 4, "\(list)")
+            XCTAssertEqual(shown.midY, denied.midY, accuracy: 4, "\(list)")
+        }
+    }
+
+    /// A loading message too long for one line, as a translation is, keeps
+    /// each line centred under its spinner.
+    @MainActor
+    func testAWrappedLoadingMessageIsCentred() throws {
+        let width: CGFloat = 100
+        let status = ListStatus(list: .loading) { _ in }
+        let whole = try XCTUnwrap(Self.ink(status, width: width, height: 200))
+        // "Loading", over the longer "your items…" that ends the ink.
+        let first = try XCTUnwrap(Self.ink(status, width: width, height: 200, rows: Int(whole.maxY) - 28..<Int(whole.maxY) - 15))
+        XCTAssertLessThan(first.width, whole.width - 10, "the message wraps to a shorter first line")
+        XCTAssertEqual(first.midX, width / 2, accuracy: 2)
+    }
+
+    /// Where `view` draws anything in a frame of that size, from its top
+    /// left, looking only at `rows` of it; nil where it draws nothing.
+    @MainActor
+    private static func ink(_ view: some View, width: CGFloat, height: CGFloat, rows: Range<Int>? = nil) throws -> CGRect? {
+        let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
+        let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
+        var ink: CGRect?
+        for y in rows ?? 0..<image.pixelsHigh {
+            for x in 0..<image.pixelsWide where (image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.8 {
+                let pixel = CGRect(x: x, y: y, width: 1, height: 1)
+                ink = ink?.union(pixel) ?? pixel
+            }
+        }
+        return ink
+    }
+
     /// The untitled item opens with the cursor in its title; a titled one
     /// takes no focus.
     @MainActor
