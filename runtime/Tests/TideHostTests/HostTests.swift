@@ -631,10 +631,10 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(shot, try Data(contentsOf: URL(fileURLWithPath: capture.path)))
     }
 
-    /// A bundle whose catalog says "Cancel" in three languages.
+    /// A bundle whose catalog says "Cancel" in four languages.
     private func catalog() throws -> Bundle {
         let strings = out.appendingPathComponent("Strings.bundle")
-        for (language, cancel) in [("en", "Cancel"), ("es", "Cancelar"), ("zh-Hans", "取消")] {
+        for (language, cancel) in [("en", "Cancel"), ("es", "Cancelar"), ("zh-Hans", "取消"), ("ko", "취소")] {
             let lproj = strings.appendingPathComponent("\(language).lproj")
             try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
             try "\"Cancel\" = \"\(cancel)\";\n".write(to: lproj.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
@@ -668,23 +668,26 @@ final class HostTests: XCTestCase {
     }
 
     /// A session turned to a variant in another language has its window's
-    /// title in that one, as its content is; drawn again in the same one,
-    /// it keeps its view.
+    /// title in that one, read and drawn, as its content is; drawn again in
+    /// the same one, it keeps its view.
     func testAMacWindowsTitleFollowsItsSessionToAnotherLanguage() throws {
         titled = try catalog()
         let module = try LoadedModule(describe: describeTitled, call: { _ in strdup("{}")! }, render: renderTitled, free: { free($0) }, from: "titled")
-        let variants = ["en", "es_ES", "zh-Hans", "en", "en"].map { Variant("mac-\($0)", platform: "Mac", width: 800, height: 600, locale: $0) }
+        let variants = ["en", "es_ES", "ko", "zh-Hans", "en", "en"].map { Variant("mac-\($0)", platform: "Mac", width: 800, height: 600, locale: $0) }
         let canvas = Canvas(variants[0], whole: false)
         defer { canvas.close() }
-        var views: [NSView?] = []
+        var views: [NSView?] = [], drawn: [Data] = []
         let titles = try variants.map { variant in
             canvas.show(variant)
             try canvas.draw(module, RenderRequest(run: .null, presentation: Presentation(), variant: variant), fresh: false, of: "titled")
             views.append(canvas.window.contentView)
+            drawn.append(try canvas.png(Rect(x: 0, y: 0, width: 400, height: 50), opaque: true).png)
             return canvas.found().first { $0.id == "navigation-title" }?.text
         }
-        XCTAssertEqual(titles, ["Cancel", "Cancelar", "取消", "Cancel", "Cancel"])
-        XCTAssertTrue(views[3] === views[4])
+        XCTAssertEqual(titles, ["Cancel", "Cancelar", "취소", "取消", "Cancel", "Cancel"])
+        XCTAssertEqual(Set(drawn).count, 4, "each language's title bar is drawn in its own words")
+        XCTAssertEqual(drawn[0], drawn[4])
+        XCTAssertTrue(views[4] === views[5])
     }
 
     /// A sheet's default button, `.borderedProminent` or the default action

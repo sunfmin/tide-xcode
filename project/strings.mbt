@@ -239,6 +239,27 @@ pub fn Strings::lacks(self : Strings, locale : String, text : String) -> Bool {
 }
 
 ///|
+/// Whether `text`, drawn in `locale`, is the source language's words (or
+/// the key) of a string the catalog has in other words there, and none of
+/// the locale's own: drawn untranslated though the locale has it. The words
+/// alone cannot tell a name the user typed from the string. Never in the
+/// source language.
+pub fn Strings::passes_over(
+  self : Strings,
+  locale : String,
+  text : String,
+) -> Bool {
+  let text = text.trim().to_owned()
+  let words = self.entries.filter_map(e => {
+    guard e.translate && e.state(locale) == "translated" else { None }
+    e.words(locale).map(w => (e.words(self.source).unwrap_or(e.key), w))
+  })
+  locale != self.source &&
+  words.iter().any(w => w.0 == text) &&
+  !words.iter().any(w => w.1 == text)
+}
+
+///|
 /// A catalog key's shape: each format specifier (`%@`, `%lld`, `%1$@`) a
 /// `\u{1}`.
 fn catalog_shape(key : String) -> String {

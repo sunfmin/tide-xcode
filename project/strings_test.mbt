@@ -161,3 +161,27 @@ test "evidence: drawn text is lacked in a locale only as its source words, untra
   assert_false(strings.lacks("de", "Ada Lovelace"))
   assert_false(strings.lacks("en", "New Item"))
 }
+
+///|
+test "evidence: a locale's string is passed over only as its source words, translated otherwise there" {
+  let strings = @project.Strings::new(
+    catalog=Some(
+      catalog([
+        ("New Item", "", ""),
+        ("Save", "translated", "Sichern"),
+        ("OK", "translated", "OK"),
+        ("Draft", "needs_review", "Entwurf"),
+        ("Post", "translated", "Mail"),
+        ("Mail", "translated", "Senden"),
+      ]),
+    ),
+    sources=[],
+  )
+  assert_true(strings.passes_over("de", "Save"))
+  assert_true(strings.passes_over("de", "Post"))
+  // German of one string, English of another: it may be either.
+  for text in ["Mail", "OK", "Sichern", "New Item", "Draft", "Ada"] {
+    assert_false(strings.passes_over("de", text), msg=text)
+  }
+  assert_false(strings.passes_over("en", "Save"))
+}

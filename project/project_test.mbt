@@ -1163,6 +1163,62 @@ test "evidence: a German Mac capture of a title the catalog has only in English 
 }
 
 ///|
+test "evidence: a Korean Mac capture titled in English, its catalog holding the Korean, is a `localized` error" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "ko"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  // What the catalog's `Items` is in Korean, and whether the title is told.
+  for (korean, told) in [("항목", true), ("Items", false)] {
+    let captures = ["mac-light-en-large", "mac-light-ko-large"].map(variant => {
+      let c = host_capture(variant, "macOS")
+      // The same words beside the title may be the user's own.
+      let row = c.elements.unwrap()[1]
+      @hostwire.Capture::{
+        ..c,
+        platform: "Mac",
+        elements: Some([..c.elements.unwrap(), { ..row, id: "items.row", }]),
+      }
+    })
+    let strings = @project.Strings::new(
+      catalog=Some(
+        "{\"sourceLanguage\": \"en\", \"strings\": {\"Items\": {\"localizations\": {\"ko\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"\{korean}\"}}}}}}",
+      ),
+      sources=[],
+    )
+    let e = @review.Evidence::read(
+      @project.evidence(
+        "r1",
+        [captures_manifest("macOS", captures)],
+        variants,
+        strings~,
+      ),
+      "the evidence",
+    )
+    let found = @review.run(e.captures(), e.captures().map(c => c.id()), system).filter(f => {
+        f.finding().key().has_prefix("localized")
+      },
+    )
+    assert_eq(
+      found.map(f => (f.finding().key(), f.captures())),
+      if told {
+        [
+          (
+            "localized:list/list-loaded#navigation-title",
+            ["list/list-loaded@macOS,1440x900,light,ko,large"],
+          ),
+        ]
+      } else {
+        []
+      },
+    )
+  }
+}
+
+///|
 test "the starter's design system is the system's colors and passes its check on every platform combination" {
   let all = [
     @design.Platform::IOS,
