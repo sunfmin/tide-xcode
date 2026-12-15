@@ -111,6 +111,11 @@ struct AppRoot: View {
                 ListStatus(list: state.list, send: send)
             }
         }
+        #if os(macOS)
+        // The window's, which the Mac takes from this column: the list's
+        // name, as the opened item's is said once, in its field.
+        .navigationTitle(Text("Items", bundle: .module))
+        #endif
     }
 }
 
