@@ -176,6 +176,29 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(touched(.infinite), CGRect(x: 0, y: 0, width: 200, height: 100), "ended by the window")
     }
 
+    func testOnlyANavigationBarsOwnHeadingWithoutAnIdentifierIsTheNavigationTitle() {
+        func id(_ given: String? = nil, role: String = "text", heading: Bool = true, bar: Bool = false, in parent: String? = nil) -> String? {
+            Evidence.id(given, role: role, heading: heading, bar: bar, parent: parent)
+        }
+        let large = "_UINavigationBarLargeTitleView"
+        XCTAssertEqual(id(bar: true), "navigation-title")
+        XCTAssertEqual(id(in: large), "navigation-title", "the large title, outside the bar")
+        XCTAssertEqual(id("items.title", bar: true), "items.title")
+        XCTAssertNil(id(), "a section's header, in no view")
+        XCTAssertNil(id(in: "UIView"), "a section's header")
+        XCTAssertNil(id(heading: false, bar: true), "text in the bar that is no heading")
+        XCTAssertNil(id(heading: false, in: large))
+        XCTAssertNil(id(role: "button", bar: true), "a bar's button read as a heading")
+        XCTAssertEqual(id("items.add", role: "button", heading: false), "items.add")
+        XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
+    }
+
+    func testOnlyAnIPadsSimulatedCaptureSaysItsSidebarsGlassIsBlurredLess() {
+        func glass(_ platform: String) -> [Bool] { Evidence.simulatorLacks(platform).map { $0.contains("Liquid Glass") } }
+        XCTAssertEqual(glass("iPad"), [false, true])
+        XCTAssertEqual(glass("iPhone"), [false])
+    }
+
     func testContainersAreTheControllersViewScrollViewsThatAreNoTextViewAndCells() {
         func container(_ controllersView: Bool = false, scroll: Bool = false, text: Bool = false, cell: Bool = false) -> Bool {
             Evidence.isContainer(controllersView: controllersView, scrollView: scroll, textView: text, cell: cell)
