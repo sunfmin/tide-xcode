@@ -1,4 +1,4 @@
-# 0028 · The Mac's captures draw in a process of their own
+# 0029 · The Mac's captures draw in a process of their own
 
 Accepted 2026-12-15. Claude, for Felix, from the tea-shelf trial of 2026-12-15: the macOS host was ended by SIGTERM after 22 captures, and `evidence` discarded them all as "captured nothing". No limit of tide-xcode's ended it: the host's log names a memory guard, which ended the largest process, tide-host at 2108 MB, while the machine held 68 GB. It amends [ADR 0021](0021-captures.md) and [ADR 0023](0023-host-failure-costs-its-platforms.md).
 
