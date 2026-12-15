@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections, nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` holding a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws over a grouped Form's section, between it and the section before or its header (text \{form_inset} pt in from the section's leading edge), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` holding a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -269,8 +269,14 @@ fn Capture::stock(self : Capture, e : Element) -> Bool {
 let form_field_height : Double = 16.0
 
 ///|
-/// The gap macOS draws between a grouped Form's sections, in points.
+/// The gap macOS draws over a grouped Form's section, under the section before
+/// it or its own header, in points.
 let form_gap : Double = 10.0
+
+///|
+/// How far in from its section's leading edge macOS starts a grouped Form's
+/// header, in points.
+let form_inset : Double = 10.0
 
 ///|
 /// The gap iOS draws between a grouped List's or Form's section and the next
@@ -288,6 +294,25 @@ fn Capture::form_section(self : Capture, e : Element) -> Bool {
   e.role == "container" &&
   e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
   @tokens.mac_form_section_fill(rgb, self.variant.appearance)
+}
+
+///|
+/// Whether `header` is text over `section` where macOS places the header of
+/// a grouped Form's section. A header's second line and its Label are read
+/// as no heading, so its place tells it; a Label's icon starts a point in.
+fn Capture::form_header(
+  self : Capture,
+  header : Element,
+  section : Element,
+) -> Bool {
+  guard header.role == "text" &&
+    self.form_section(section) &&
+    header.box() is Some(h) &&
+    section.box() is Some(s) else {
+    return false
+  }
+  let rtl = self.right_to_left
+  (h.led(rtl).x - s.led(rtl).x - form_inset).abs() <= 1.0
 }
 
 ///|

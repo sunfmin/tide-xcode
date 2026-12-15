@@ -595,8 +595,8 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         (ab.x - bb.x).abs() > 0.5 &&
         (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
       let sections = k == 0 &&
-        c.form_section(a) &&
         c.form_section(b) &&
+        (c.form_section(a) || c.form_header(a, b)) &&
         (gap - form_gap).abs() <= 0.5
       let headed = k == 0 &&
         (gap - header_gap).abs() <= 0.5 &&

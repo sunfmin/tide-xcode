@@ -731,6 +731,47 @@ test "spacing: the gap macOS draws between a grouped Form's sections is the syst
 }
 
 ///|
+test "spacing: the gap macOS draws between a grouped Form's header and its section is the system's; a text over the app's own box is judged" {
+  // A header `gap` over its section, `inset` from its leading edge, in a Form
+  // filled as macOS fills it.
+  let form = (
+    gap : Double,
+    inset : Double,
+    fill : String,
+    appearance : String,
+    right_to_left : Bool,
+    platform : String,
+  ) => {
+    let x = if right_to_left { 1120.0 - inset - 38.0 } else { 600.0 + inset }
+    finds(
+      "spacing",
+      [
+        line("header", "Notes", [x, 265, 38, 16], points=13),
+        section("box", [600, 281.0 + gap, 520, 68], background=fill),
+      ],
+      platform~,
+      appearance~,
+      size="1440x900",
+      right_to_left~,
+    )
+  }
+  let judged = ["spacing:S/s#box"]
+  for right_to_left in [false, true] {
+    assert_eq(form(10, 10, "#F7F7F7", "light", right_to_left, "macOS"), [])
+    assert_eq(form(10, 10, "#252525", "dark", right_to_left, "macOS"), [])
+    // A Label's icon starts a point in.
+    assert_eq(form(10, 11, "#F7F7F7", "light", right_to_left, "macOS"), [])
+    // Over the app's own box, outside a Form: its fill, or its text flush
+    // with a box filled as a section is.
+    assert_eq(form(10, 10, "#FFF4E0", "light", right_to_left, "macOS"), judged)
+    assert_eq(form(10, 0, "#F7F7F7", "light", right_to_left, "macOS"), judged)
+    // Another gap, and iOS, which draws none.
+    assert_eq(form(13, 10, "#F7F7F7", "light", right_to_left, "macOS"), judged)
+    assert_eq(form(10, 10, "#F7F7F7", "light", right_to_left, "iOS"), judged)
+  }
+}
+
+///|
 /// What `spacing` finds in a grouped iPhone List as the iOS host reads it: a
 /// section's last row, a button filling it, the next one's header `gap` below it, its `title` a
 /// heading when `heading`, and that section's row under it.
