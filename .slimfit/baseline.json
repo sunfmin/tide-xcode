@@ -312,6 +312,15 @@
       "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
       "hash": "1e03a8a33ebc7d78",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 628,
+      "end": 769,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "installs and launches the real iOS host app on this Mac, in a simulator or on a device, and reads its pipes: run only with the signing credentials (IOSHostTests) or the kept simulators (SimulatorTests, TIDE_SIMULATOR_TESTS=1); the open command, the silent launch and the crash it names are tested apart"
     }
   ],
   "kept_levels": [
