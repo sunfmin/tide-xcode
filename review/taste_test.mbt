@@ -731,6 +731,78 @@ test "spacing: the gap macOS draws between a grouped Form's sections is the syst
 }
 
 ///|
+/// What `spacing` finds in a grouped iPhone List as the iOS host reads it: a
+/// section's last row, a button filling it, the next one's header `gap` below it, its `title` a
+/// heading when `heading`, and that section's row under it.
+fn list_finds(
+  gap : Double,
+  fill~ : String = "#FFFFFF",
+  behind~ : String = "#F2F2F7",
+  appearance~ : String = "light",
+  height~ : Double = 38.5,
+  right_to_left~ : Bool = false,
+  heading~ : Bool = true,
+  platform~ : String = "iOS",
+) -> Array[String] raise {
+  let top = 359.5 + gap
+  let title = if right_to_left { 283.5 } else { 32.0 }
+  let header = line("title", "Returned", [title, top + 10.0, 77.5, 20.5])
+  header["heading"] = Json::boolean(heading)
+  finds(
+    "spacing",
+    [
+      section("list", [0, 0, 393, 852], background=behind),
+      section("row", [16, 274.5, 361, 85], background=fill),
+      el("item", "button", [16, 274.5, 361, 85], fields={ "label": "Tent" }),
+      section("header", [16, top, 361, height], background=behind),
+      header,
+      section("next", [16, top + height, 361, 85], background=fill),
+    ],
+    size="393x852",
+    platform~,
+    appearance~,
+    right_to_left~,
+  )
+}
+
+///|
+test "spacing: the gap iOS draws before a grouped List's section header is the system's; another is judged" {
+  for right_to_left in [false, true] {
+    // At `large` and at `accessibility3`, its header taller.
+    for height in [38.5, 62.5] {
+      // As its rows' heights round.
+      for gap in [17.0, 17.5, 18.0] {
+        assert_eq(list_finds(gap, height~, right_to_left~), [])
+      }
+    }
+  }
+  assert_eq(
+    list_finds(17.5, fill="#1C1C1E", behind="#000000", appearance="dark"),
+    [],
+  )
+  assert_eq(list_finds(17.5, platform="iPadOS"), [])
+  // A section spacing the app sets; the same gap before no header; and
+  // between two scroll views on one fill, the second under a heading.
+  let judged = ["spacing:S/s#header"]
+  assert_eq(list_finds(12), judged)
+  assert_eq(list_finds(17.5, heading=false), judged)
+  assert_eq(list_finds(17.5, fill="#F2F2F7"), judged)
+  // macOS draws no such gap.
+  assert_eq(list_finds(17.5, platform="macOS"), judged)
+}
+
+///|
+test "spacing: two app views 17.5 pt apart in a stack are judged, a heading among them" {
+  let list = section("list", [0, 0, 393, 852], background="#F2F2F7")
+  let note = line("note", "Due Friday", [16, 339, 361, 20.5])
+  let title = line("title", "Returned", [16, 377, 361, 20.5])
+  let judged = ["spacing:S/s#title"]
+  assert_eq(finds("spacing", [list, note, title], size="393x852"), judged)
+  title["heading"] = true
+  assert_eq(finds("spacing", [list, note, title], size="393x852"), judged)
+}
+
+///|
 test "mac_sizing: a List row as tall as its wrapped title is no touch target; one padded to 44 pt is" {
   let row = (label : String) => {
     el("row", "button", [21, 57, 243, 64.5], fields={
