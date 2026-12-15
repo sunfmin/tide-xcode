@@ -326,6 +326,44 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
 }
 
 ///|
+/// scripts/qa-preflight.sh on the project at `dir`: its exit code and stdout.
+async fn preflight(dir : String) -> (Int32, String) {
+  let ran = @process.run(
+    "scripts/qa-preflight.sh",
+    [dir],
+    stdin=Empty,
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  (ran.exit_code, ran.stdout_text())
+}
+
+///|
+async test "the QA trial's pre-flight passes a fresh project unbuilt, and names a compile error only one platform's code holds" {
+  let exe = binary()
+  @scratch.with_dir("project", async fn(scratch) {
+    let dir = todo(exe, scratch)
+    let (code, out) = preflight(dir)
+    assert_eq(code, 0, msg=out)
+    assert_true(out.contains("preflight: iOS pass in "), msg=out)
+    assert_true(out.contains("preflight: macOS pass in "), msg=out)
+    let model = "\{dir}/Sources/TodoApp/Model.swift"
+    @fs.write_text(
+      model,
+      @fs.read_text(model) +
+      "#if os(iOS)\nfunc broken(_ b: Bool) -> Int { if b { return 1 } }\n#endif\n",
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = preflight(dir)
+    assert_eq(code, 1, msg=out)
+    assert_true(out.contains("Model.swift:"), msg=out)
+    assert_true(out.contains("error: missing return"), msg=out)
+    assert_true(out.contains("preflight: iOS fail in "), msg=out)
+    assert_true(out.contains("preflight: macOS pass in "), msg=out)
+  })
+}
+
+///|
 async test "version raises the build and app version and upgrades; a conflict in an edited file blocks, and a rollback undoes it whole" {
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
