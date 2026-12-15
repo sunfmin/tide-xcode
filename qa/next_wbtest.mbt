@@ -115,7 +115,7 @@ async test "a released version newer than the last trial's is filed as its own i
   assert_eq(args[0:3].to_owned(), ["issue", "add", "tide-xcode"])
   assert_eq(args[3], "QA trial of v0.1.17")
   assert_eq(args[4], "--body-file")
-  assert_eq(args[6:8].to_owned(), ["--goal", "11"])
+  assert_eq(args[6:9].to_owned(), ["--goal", "11", "--ahead"])
   assert_eq(added.split("\n\n").to_array().length(), 2) // one call
 }
 
