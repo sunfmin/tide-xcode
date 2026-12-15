@@ -329,6 +329,41 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(replay.scenarios.first { $0.id == "add-task" }?.ends, "list")
     }
 
+    /// An Arabic variant is drawn as on an iPad or iPhone set to Arabic: the
+    /// split view's sidebar, the navigation bar's title and item, and a
+    /// presented sheet's bar and rows are each where the English variant has
+    /// them, mirrored; the English one, drawn again after it, is as it was.
+    func testAnArabicIOSScreenItsBarsAndItsSheetAreTheEnglishOnesMirrored() throws {
+        for (device, width, scenario, ids) in [
+            ("iPad", 1032.0, "list-sidebar", ["sidebar", "All Tasks", "Settings", "tasks.add", "task-report"]),
+            ("iPad", 1032.0, "compose", ["navigation-title", "Settings", "Cancel", "Done"]),
+            ("iPhone", 393.0, "list-loaded", ["navigation-title", "Settings", "tasks.add", "task-report"]),
+            ("iPhone", 393.0, "compose", ["Cancel", "Done"]),
+        ] {
+            func drawn(_ locale: String) throws -> Capture {
+                let variant = Variant("\(device)-\(locale)", platform: device, width: width, height: device == "iPad" ? 1376 : 852, locale: locale)
+                return try Captures.capture(host, scenario, store: variant, to: out.appendingPathComponent("\(scenario)-\(variant.id).png").path)
+            }
+            let english = try drawn("en"), arabic = try drawn("ar")
+            XCTAssertEqual([english, arabic].map { $0.approximations.contains { $0.contains("a field's text starts at its left") } }, [false, true])
+            XCTAssertEqual(try drawn("en").elements, english.elements, "\(device) \(scenario): English after Arabic")
+            for id in ids {
+                func frame(_ capture: Capture) throws -> [Double] {
+                    try XCTUnwrap(capture.elements.first { [$0.id, $0.label].contains(id) }, "\(id): \(capture.elements.map { ($0.id, $0.label) })").frame
+                }
+                let en = try frame(english), ar = try frame(arabic)
+                XCTAssertEqual(ar[0] + ar[2], width - en[0], accuracy: 1.5, "\(device) \(scenario) \(id): \(ar) against \(en)")
+                XCTAssertEqual(ar[2], en[2], accuracy: 1.5, "\(device) \(scenario) \(id)")
+            }
+            // The sheet's row ends in its month, a word of another width.
+            if scenario == "compose" {
+                let en = try XCTUnwrap(english.elements.first { $0.id == "compose.due" }).frame
+                let ar = try XCTUnwrap(arabic.elements.first { $0.id == "compose.due" }).frame
+                XCTAssertEqual(ar[0], width - en[0] - en[2], accuracy: 1.5, "\(device): \(ar) against \(en)")
+            }
+        }
+    }
+
     /// A store screenshot of an iPhone display, drawn by iOS: the display's
     /// points times its scale, opaque; a Mac display's is left to the
     /// macOS host.

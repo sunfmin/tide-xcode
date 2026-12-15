@@ -487,6 +487,76 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// An Arabic variant is drawn as on a Mac set to Arabic: the sidebar,
+    /// the list's rows, the toolbar's items and title and a sheet's rows and
+    /// buttons are each where the English variant has them, mirrored. The
+    /// English one, opened first and drawn again after it, stays as it was:
+    /// neither session's direction reaches the other.
+    func testAnArabicMacWindowItsToolbarAndItsSheetAreTheEnglishOnesMirrored() throws {
+        func open(_ scenario: String, _ locale: String) throws {
+            var open = HostCommand(.open, session: locale, scenario: scenario, finished: true)
+            open.store = Variant("mac-\(locale)", platform: "Mac", width: 1024, height: 720, locale: locale)
+            ok(open)
+        }
+        func elements(_ session: String, _ scenario: String) throws -> (capture: Capture, elements: [Element]) {
+            let path = out.appendingPathComponent("\(scenario)-\(session)-\(UUID().uuidString).png").path
+            let capture = try XCTUnwrap(ok(HostCommand(.capture, session: session, path: path)).capture)
+            return (capture, capture.elements)
+        }
+        for (scenario, ids) in [("list-sidebar", ["sidebar", "tasks.draft", "tasks.add", "task-report", "Settings"]),
+                                ("compose", ["tasks.draft", "tasks.add", "task-report", "Settings", "New Task", "Due", "Cancel", "Done"])] {
+            try open(scenario, "en")
+            let before = try elements("en", scenario)
+            try open(scenario, "ar")
+            let arabic = try elements("ar", scenario), english = try elements("en", scenario)
+            XCTAssertEqual(english.capture.sha256, before.capture.sha256, "\(scenario): English after Arabic")
+            for id in ids {
+                func frame(_ elements: [Element]) throws -> [Double] {
+                    try XCTUnwrap(elements.first { [$0.id, $0.label].contains(id) }, "\(id): \(elements.map(\.id))").frame
+                }
+                let en = try frame(english.elements), ar = try frame(arabic.elements)
+                // Its text is a point wider in Arabic's font metrics.
+                XCTAssertEqual(ar[0] + ar[2], 1024 - en[0], accuracy: 1.5, "\(scenario) \(id): \(ar) against \(en)")
+                XCTAssertEqual(ar[2], en[2], accuracy: 1.5, "\(scenario) \(id)")
+            }
+            for session in ["en", "ar"] { ok(HostCommand(.close, session: session)) }
+        }
+    }
+
+    /// The window's title, drawn by AppKit, and a field's text, Arabic or
+    /// not, start at the right in an Arabic variant, at the left in an
+    /// English one.
+    func testAnArabicMacTitleAndFieldsTextStartAtTheRight() throws {
+        for locale in ["ar", "en"] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                VStack {
+                    ForEach(["Soup", "نبات"], id: \.self) { text in
+                        TextField("", text: .constant(text)).textFieldStyle(.plain).accessibilityIdentifier(text)
+                    }
+                    Spacer()
+                }
+                .navigationTitle("Tasks")
+                .toolbar { Button("Settings") {} }
+            }
+            .variant(variant)))
+            let path = out.appendingPathComponent("fields-\(locale).png")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            try canvas.png(opaque: true).png.write(to: path)
+            let pixels = try Pixels(path.path)
+            let found = canvas.found()
+            for id in ["Soup", "نبات", "navigation-title"] {
+                let frame = try XCTUnwrap(found.first { $0.id == id }, "\(found.map { $0.id ?? $0.role })").frame
+                func inked(_ x: Double) -> Bool {
+                    pixels.within(x: x, y: frame.minY + 2, width: 100, height: frame.height - 4).contains { $0.red < 0.5 }
+                }
+                XCTAssertEqual([inked(frame.minX), inked(frame.maxX - 100)], locale == "ar" ? [false, true] : [true, false], "\(locale) \(id): \(frame)")
+            }
+        }
+    }
+
     /// A session given its variant whole answers, in memory, the frame
     /// `captures` writes of that variant: what the WebDriver endpoint shows
     /// of a project's own variants is what its captures manifest names.

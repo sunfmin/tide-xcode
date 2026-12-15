@@ -90,6 +90,9 @@ final class Canvas {
             let width = variant.platform == "iPhone" ? "compact" : "regular"
             found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
+        if variant.layoutDirection == .rightToLeft {
+            found.append("the screen is laid out right to left, but a field's text starts at its left, as in a left-to-right one")
+        }
         return found
     }
 
@@ -104,7 +107,8 @@ final class Canvas {
     }()
 
     /// Sizes the window as `variant` and sets the traits it stands for:
-    /// size classes, idiom, appearance and text size. On the window, not
+    /// size classes, idiom, appearance, text size and layout direction,
+    /// which its navigation and split view bars take. On the window, not
     /// the container: a controller UIKit presents, a `.sheet`'s, inherits
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
@@ -115,6 +119,7 @@ final class Canvas {
         window.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
         window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
         window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
+        window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirection(variant.layoutDirection)
         window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
     }
 
