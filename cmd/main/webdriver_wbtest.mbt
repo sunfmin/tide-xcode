@@ -89,6 +89,11 @@ async test "webdriver draws a scenario with steps after them, as the host's capt
 }
 
 ///|
+async test "webdriver shows a project in its own variants, each drawn as the captures manifest names it" {
+  acceptance("shows a project in its own variants")
+}
+
+///|
 async test "webdriver clicks, types and scrolls the Tasks list through its own views" {
   acceptance("clicks, types and scrolls")
 }

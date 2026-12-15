@@ -50,6 +50,19 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
 }
 
 ///|
+/// Every variant the project at `dir`, of manifest `m`, is captured in by a
+/// host there is here, as its design system requires, with its display.
+async fn matrix(
+  dir : String,
+  m : @project.Manifest,
+) -> Array[(@project.Display, @hostwire.Variant)] {
+  let system = design_system(at(dir, @project.design_system_path))
+  @project.evidence_variants(m, system).filter(v => {
+    v.0.platform.unavailable() == ""
+  })
+}
+
+///|
 /// `evidence`'s drawing into `out`, empty: its answer and the hosts that
 /// captured nothing.
 async fn draw(
@@ -58,10 +71,7 @@ async fn draw(
   out : String,
 ) -> (@core.Answer, Array[String]) {
   let m = see(dir).manifest
-  let system = design_system(at(dir, @project.design_system_path))
-  let variants = @project.evidence_variants(m, system).filter(v => {
-    v.0.platform.unavailable() == ""
-  })
+  let variants = matrix(dir, m)
   let work = at(dir, @project.check_dir)
   let revision = source_revision(dir)
   let ran : Array[@core.Ran] = []
