@@ -78,6 +78,26 @@ final class ScenarioTests: XCTestCase {
     }
 
     #if os(macOS)
+    /// The Mac window is titled by its list in every scenario.
+    @MainActor
+    func testEveryScenariosWindowIsTitledByItsList() {
+        for scenario in TideStarter.scenarios {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = NSHostingView(rootView: AppRoot(state: scenario.finish.state) { _ in })
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, window.title.isEmpty {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                window.layoutIfNeeded()
+            }
+            XCTAssertEqual(window.title, String(localized: "Items", bundle: .module), scenario.id)
+        }
+    }
+
     /// A row selected in the sidebar opens in place of the one opened.
     @MainActor
     func testSelectingAnotherRowOfTheSidebarOpensItsItem() throws {
