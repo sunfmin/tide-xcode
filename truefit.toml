@@ -744,6 +744,12 @@ source = "docs/adr/0023-host-failure-costs-its-platforms.md:7"
 check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
 
 [[promise]]
+name = "evidence-pictures-of-one-revision"
+says = "Every picture in the evidence's directory is now of its evidence.json's revision: a failed host's directory holds what that run finished."
+source = "docs/adr/0023-host-failure-costs-its-platforms.md:23"
+check = ["test evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause"]
+
+[[promise]]
 name = "stopped-session-drawn-once-more"
 says = "A command the host does not answer within 60 s, or during which another process ends it, has its session drawn once more in a host launched anew."
 source = "docs/adr/0030-mac-captures-in-their-own-process.md:9"
