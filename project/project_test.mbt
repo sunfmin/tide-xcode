@@ -199,7 +199,7 @@ test "a locale added to the manifest is added to the catalog and design system, 
   // The owner's edits: a translation changed, a string of their own (in a
   // locale the manifest does not name too), a name not to translate, a token.
   let catalog = content(files, path)
-    .replace(old="\"添加\"", new="\"新增\"")
+    .replace(old="\"添加项目\"", new="\"新增项目\"")
     .replace(
       old="\"strings\": {",
       new="\"strings\" : {\"Water\": {\"localizations\": {\"zh-Hans\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"浇水\"}}, \"de\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"Gießen\"}}}}, \"Fern\": {\"shouldTranslate\": false},",
@@ -228,8 +228,8 @@ test "a locale added to the manifest is added to the catalog and design system, 
     strings.iter().find_first(s => s.0 == key).unwrap().1
   }
   assert_eq(
-    value(zh, "Add"),
-    Some({ "stringUnit": { "state": "translated", "value": "新增" } }),
+    value(zh, "Add Item"),
+    Some({ "stringUnit": { "state": "translated", "value": "新增项目" } }),
   )
   assert_eq(
     value(zh, "Water"),

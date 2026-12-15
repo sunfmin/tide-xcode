@@ -167,7 +167,7 @@ public enum TideStarter: Prototype {
                 shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access needed"))
                 shown.append(SemanticItem(StarterID.requestAccess, role: "button", label: "Allow Access"))
             case .loaded(let items):
-                shown.append(SemanticItem(StarterID.add, role: "button", label: "Add"))
+                shown.append(SemanticItem(StarterID.add, role: "button", label: "Add Item"))
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
                     shown.append(SemanticItem(StarterID.addFirst, role: "button", label: "Add Item"))

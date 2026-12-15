@@ -52,6 +52,13 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items.last, Item("item-1", "Milk"))
     }
 
+    /// One action, one name: the bar's + and the empty list's button add alike.
+    func testBothWaysToAddOnAnEmptyListHaveOneLabel() {
+        let run = TideStarter.scenarios.first { $0.id == "list-empty" }!.finish
+        let adds = TideStarter.semantics(of: run.state).filter { [StarterID.add, StarterID.addFirst].contains($0.id) }
+        XCTAssertEqual(adds.map(\.label), ["Add Item", "Add Item"])
+    }
+
     func testAddingWhileAnItemIsOpenOpensTheNewOneInItsPlace() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
         run.send(.add)
