@@ -16,8 +16,12 @@ An identical PNG says nothing about a changed action, route, intermediate state 
 
 ## One handoff per target's own host
 
-Amended 2026-12-13 under [ADR 0016](0016-target-host.md), Felix's rule that the target platform picks the host. Codex chose, for Felix, to ask for the owner's review once, after verified replay, when tide-xcode, Moonlight and trot-cli agree on each capture's target and runtime. It refreshes the existing handoff, so an older request does not read as one to approve a mobile screen. Requests kept before targets stay as history.
+Amended 2026-12-13 under [ADR 0016](0016-target-host.md), Felix's rule that the target platform picks the host. Codex chose, for Felix, to ask for the owner's review once, after verified replay, when tide-xcode, Moonlight and trot-cli agree on each capture's target and runtime. It refreshes the existing handoff; older requests stay as history.
 
-The other tools hold the same rule: [Moonlight ADR 0007](https://github.com/sunfmin/moonlight/blob/master/docs/adr/0007-platform-provenance.md) for versions and verdicts, [trot-cli ADR 0012](https://github.com/sunfmin/trot-cli/blob/main/docs/adr/0012-scene-flows-bound-to-their-target.md) for replays, both reading the target and runtime of [protocol ADR 0006](https://github.com/sunfmin/moonlight-protocol/blob/main/docs/adr/0006-target-and-runtime.md), profile 1.2.
+Moonlight's ADR 0007 and trot-cli's ADR 0012 hold the same rule ([ADR 0018](0018-target-and-runtime.md) links both).
 
 The iOS host's app on a Mac runs in compatibility mode, and by Felix's decision of 2026-12-13 it counts for iPhone and iPad here ([ADR 0017](0017-ios-host.md)). A core flow names the trot-cli flow recorded for each target, one per target sharing one script.
+
+## Required variants
+
+Amended 2026-12-15, Claude for Felix. `inspect` requires every variant the design system does; one missing closes the flow with its own host's reason. A text size other than `large` that no approvable runtime draws is listed in `text_sizes` and closes nothing: the app on a Mac draws it as Large, and Moonlight takes no approval of a simulator's. Closed, no owner action could open the flow; unlisted, the gap was silent. `review check` still requires it, drawn in simulators. A device's capture needs its verdict.

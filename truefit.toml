@@ -130,6 +130,30 @@ check = [
 ]
 
 [[promise]]
+name = "missing-variant-closes-by-its-own-host"
+says = "`inspect` requires every variant the design system does; one missing closes the flow with its own host's reason."
+source = "docs/adr/0005-approval.md:27"
+check = [
+    "test approval names each required variant no manifest holds by its own host's reason, and a conflicting variant",
+    "test inspect opens an iOS and Mac flow on each host's manifest, and keeps it closed naming the host whose manifest is missing",
+]
+
+[[promise]]
+name = "unapprovable-text-size-closes-nothing"
+says = "A text size other than `large` that no approvable runtime draws is listed in `text_sizes` and closes nothing"
+source = "docs/adr/0005-approval.md:27"
+check = [
+    "test approval lists a text size no approvable runtime draws beside the flow, never as a reason, and asks no verdict on it",
+    "test inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
+]
+
+[[promise]]
+name = "host-captures-draw-the-listed-variants"
+says = "`tide-xcode host <dir> captures` without `--variants` draws the same list on that host."
+source = "docs/adr/0028-variants-a-session-lists.md:13"
+check = ["test host captures draws the variants a session of the project lists on that host, unless it is given others"]
+
+[[promise]]
 name = "reload-without-restart"
 says = "The host never shares a Swift type with the library, so it loads each rebuild beside the last without restarting."
 source = "docs/adr/0007-native-host.md:7"
@@ -847,7 +871,7 @@ check = ["test a project's own variants replace its prototype's: each listed apa
 [[promise]]
 name = "live-text-size-not-grown-is-said"
 says = "A session in a larger one there is listed and selected, and its observation's limitations say the text did not grow"
-source = "docs/adr/0028-variants-a-session-lists.md:15"
+source = "docs/adr/0028-variants-a-session-lists.md:17"
 check = [
     "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
     "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",

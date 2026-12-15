@@ -284,3 +284,59 @@ async test "every host command line for a relative project names only absolute p
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "host captures draws the variants a session of the project lists on that host, unless it is given others" {
+  @scratch.with_dir("captures", async fn(root) {
+    let dir = "\{root}/Todo"
+    let created = handle(
+      New(dir~, options={
+        name: "Todo",
+        bundle_id: "com.example.todo",
+        summary: "",
+        platforms: ["iOS", "macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    )
+    assert_eq(created.exit_code().get(), 0)
+    let record = "\{root}/record"
+    let host = "\{root}/host"
+    @fs.write_text(host, "#!/bin/sh\nprintf '%s\\n' \"$*\" > '\{record}'\n")
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    // What the host's `captures` was started with after `args`.
+    let given = async fn(args : FixedArray[String]) -> Array[String] {
+      handle(Host(dir~, verb="captures", args~)) |> ignore
+      let words = @fs.read_text(record)
+        .trim()
+        .split(" ")
+        .map(w => w.to_owned())
+        .to_array()
+      let found = []
+      for i, word in words {
+        if word == "--variants" {
+          found.push(words[i + 1])
+        }
+      }
+      found
+    }
+    for
+      case in [
+        (([] : FixedArray[String]), @design.Platform::IOS),
+        (["--platform", "macOS"], MacOS),
+        (["--platform", "iOS", "--runtime", "mac"], IOS),
+      ] {
+      let (args, platform) = case
+      guard given(args) is [path] else {
+        fail("not one --variants after \{args.join(" ")}")
+      }
+      let drawn : Array[@hostwire.Variant] = @json.from_json(
+        @json.parse(@fs.read_text(path)),
+      )
+      assert_eq(Some(drawn), own_variants(dir, platform))
+    }
+    assert_eq(given(["--variants", "mine.json"]), ["mine.json"])
+  })
+}

@@ -455,11 +455,13 @@ pub impl ToJson for Answer with fn to_json(self) {
                 open: false,
                 why: [integration_closed],
                 environments: [],
+                text_sizes: [],
                 review: [],
               })
             o["integration"] = if i.open { "open" } else { "closed" }
             o["why"] = ToJson::to_json(i.why)
             o["environments"] = ToJson::to_json(i.environments)
+            o["text_sizes"] = ToJson::to_json(i.text_sizes)
             o["review"] = ToJson::to_json(i.review)
             Json::object(o)
           }),

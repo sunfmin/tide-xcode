@@ -56,7 +56,9 @@ async fn host_command(
 /// `host`: `verb` of the host this tide-xcode built, run on the project at
 /// `dir`, on the host of the project's first platform unless `args` names
 /// another with `--platform`, with this process's stdin, stdout and stderr;
-/// answers once it ends, with its exit code.
+/// answers once it ends, with its exit code. `captures` draws the variants a
+/// session of the project lists on that host (ADR 0028), unless `args` gives
+/// others with `--variants`.
 async fn hosted(
   dir : String,
   verb : String,
@@ -65,6 +67,18 @@ async fn hosted(
 ) -> @core.Answer {
   let m = see(dir).manifest
   let argv = host_command(tool, dir, m, verb, on=m.hosts()[0]) + args
+  if verb == "captures" && !args.contains("--variants") {
+    let on = match args.search("--platform") {
+      Some(i) => args.get(i + 1).bind(@design.Platform::parse)
+      None => Some(m.hosts()[0])
+    }
+    // A platform there is no host of is the host's to refuse.
+    if on is Some(on) && own_variants(dir, on) is Some(variants) {
+      let path = "\{at(dir, @project.check_dir)}/captures-\{on.host().name()}.variants.json"
+      put(path, ToJson::to_json(variants).stringify())
+      argv.append(["--variants", path])
+    }
+  }
   let code = @process.run(
       argv[0],
       argv[1:],

@@ -46,7 +46,8 @@ async fn integration(
     unpinned,
     signed,
     targets,
-    shots: shots(dir, targets, captures),
+    required: matrix(dir, m).map(v => v.1),
+    captured: captured(dir, targets, captures),
     ledger,
     verdicts,
   })
@@ -135,15 +136,15 @@ async fn recorded(
 }
 
 ///|
-/// The captures each host's `tide-xcode host <dir> captures` wrote into `manifests`, as
-/// one for a project targeting `targets` (`@approval.combine`), if each is
-/// of the project's sources as they are and each image is the one it names;
-/// else why they judge nothing.
-async fn shots(
+/// What each host's `tide-xcode host <dir> captures` wrote into `manifests`,
+/// by the host's name, for a project targeting `targets`, if each is of the
+/// project's sources as they are and each image is the one it names; else
+/// why they judge nothing.
+async fn captured(
   dir : String,
   targets : Array[@design.Platform],
   manifests : Array[String],
-) -> Result[@approval.Captured, String] {
+) -> Result[Map[String, @approval.Captured], String] {
   if manifests.is_empty() {
     return Err(
       "no captures named: pass `--captures` with the manifest.json each host's `tide-xcode host <dir> captures` wrote for the project, once per host",
@@ -156,18 +157,17 @@ async fn shots(
       Err(why) => return Err(why)
     }
   }
-  @approval.combine(targets, read)
+  @approval.by_host(targets, read)
 }
 
 ///|
-/// The captures `tide-xcode host <dir> captures` wrote into the manifest at `path`, the
-/// host it names, and the variants it left to another host, if they are of
-/// the project's sources as they are and each image is the one it names;
-/// else why they judge nothing.
+/// What `tide-xcode host <dir> captures` wrote into the manifest at `path`,
+/// with the host it names, if it is of the project's sources as they are and
+/// each image is the one it names; else why it judges nothing.
 async fn manifest(
   dir : String,
   path : String,
-) -> Result[(String, String?, @approval.Captured), String] {
+) -> Result[(String, @approval.Captured), String] {
   let raw = text(path)
   let m : @hostwire.CapturesManifest = @hostwire.read(raw, path) catch {
     e => return Err(e.message())
@@ -197,7 +197,16 @@ async fn manifest(
     }
     found.push(@approval.Shot::of(c))
   }
-  Ok((path, Some(m.host), { shots: found, uncovered: m.uncovered, }))
+  Ok(
+    (
+      m.host,
+      {
+        shots: found,
+        uncovered: m.uncovered,
+        crashed: m.crashed.unwrap_or({}),
+      },
+    ),
+  )
 }
 
 ///|
@@ -226,6 +235,7 @@ fn answered(d : @approval.Decision) -> @core.Integration {
     open: d.open,
     why: FixedArray::from_array(d.reasons),
     environments: FixedArray::from_array(d.environments),
+    text_sizes: FixedArray::from_array(d.text_sizes),
     review: FixedArray::from_array(
       d.review.map(r => {
         let (kind, screen, scenario, variant, flow) = match r.subject {

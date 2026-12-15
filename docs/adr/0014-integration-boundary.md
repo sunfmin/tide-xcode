@@ -16,7 +16,7 @@ A capture counts only when its manifest is of the project's sources as they are 
 
 ## Host
 
-Amended 2026-12-13 by [ADR 0016](0016-target-host.md). A capture counts only when its platform's own host drew it. A mobile capture the macOS host drew, or naming no host, is historical, even with an approved digest. An uncovered variant, a target with no variant, or a variant of an untargeted platform keeps the flow closed. Mac verdicts still hold.
+Amended 2026-12-13 by [ADR 0016](0016-target-host.md). A capture counts only when its platform's own host drew it. A mobile capture the macOS host drew, or naming no host, is historical, even with an approved digest. A missing variant [ADR 0005](0005-approval.md) requires, or a capture of an untargeted platform, keeps the flow closed. Mac verdicts still hold.
 
 Amended 2026-12-13: a core flow names a recorded flow per target, as trot-cli binds one. Its verdict counts for a target only when that flow is bound to it and was last replayed green there, on a runtime of that platform and family or, on iPhone and iPad, the iOS host's app on a Mac.
 

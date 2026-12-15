@@ -856,6 +856,9 @@ pub(all) struct Integration {
   /// Each capture that counts though no device of its family drew it, its
   /// environment and limitations named.
   environments : FixedArray[String]
+  /// Each capture or gap in a text size no runtime whose captures the owner
+  /// can approve draws (ADR 0005).
+  text_sizes : FixedArray[String]
   /// The subjects the owner is to review before it opens.
   review : FixedArray[ReviewSubject]
 }
