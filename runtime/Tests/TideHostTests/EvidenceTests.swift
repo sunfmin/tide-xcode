@@ -43,6 +43,28 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.id), ["shown"])
     }
 
+    /// A text is broken inside a word when it wraps and a word of it is wider
+    /// than its line: the trial's "La/st/do/ne", 44.5 pt wide, four lines
+    /// tall. One wrapped between its words, Chinese wrapped between its
+    /// characters, and one line too narrow for its word are not; a word set
+    /// larger than the rest counts at its own size.
+    func testATextIsBrokenInsideAWordWhenItWrapsNarrowerThanItsWidestWord() {
+        func broken(_ text: String, _ width: CGFloat, _ lines: CGFloat, large: String? = nil) -> Bool {
+            let set = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 40)])
+            if let large { set.addAttribute(.font, value: NSFont.systemFont(ofSize: 80), range: (text as NSString).range(of: large)) }
+            return Evidence.breaksAWord(set, in: CGSize(width: width, height: lines * 48))
+        }
+        XCTAssertTrue(broken("Last done", 44.5, 4))
+        XCTAssertFalse(broken("Last done", 100, 2), "Last / done")
+        XCTAssertFalse(broken("Last done", 44.5, 1), "one line, cut or scaled")
+        XCTAssertFalse(broken("Replace the water filter under the kitchen sink", 330, 3))
+        XCTAssertFalse(broken("每三个月更换一次", 45, 8), "a line may break between any two")
+        XCTAssertTrue(broken("Last done", 100, 4, large: "done"))
+        let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
+        let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
+        XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
+    }
+
     /// A bar's button in its confirmation placement is the prominent
     /// action, though iOS draws it unfilled: its label bold, semibold or
     /// heavier, as the bar draws `.confirmationAction` (measured on iOS

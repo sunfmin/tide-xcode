@@ -123,6 +123,7 @@ pub fn evidence(
           selected: e.selected,
           part: e.part,
           multiline: e.multiline,
+          truncated: e.truncated,
           hit: e.hit,
           background: e.background,
         }),

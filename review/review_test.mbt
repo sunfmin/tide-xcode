@@ -238,9 +238,23 @@ test "text scaling: text the same size at an accessibility size, or cut off, is 
   cut["truncated"] = true
   let captures = covered("S", "s", [fixed])
   // The accessibility capture keeps 17 pt: it does not scale.
-  captures[3] = capture("S", "s", [fixed, cut], text_size="accessibility3")
+  // A menu picker whose drawn value is cut, named whole, is one too.
+  let picker : Map[String, Json] = {
+    "id": "repeats",
+    "role": "picker",
+    "label": "Repeats, Every 3 months",
+    "frame": [200, 455, 156, 62],
+    "truncated": true,
+  }
+  captures[3] = capture(
+    "S",
+    "s",
+    [fixed, cut, picker],
+    text_size="accessibility3",
+  )
   assert_eq(found(captures), [
     ("truncated:S/s#caption", "warning"),
+    ("truncated:S/s#repeats", "warning"),
     ("text_scaling:S/s#title", "warning"),
   ])
 }

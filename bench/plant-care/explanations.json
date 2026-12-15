@@ -148,6 +148,26 @@
       "by": "bench"
     },
     {
+      "finding": "readable_width:add/add-sheet#add.name",
+      "reason": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column",
+      "by": "bench"
+    },
+    {
+      "finding": "readable_width:add/add-sheet#add.room",
+      "reason": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column",
+      "by": "bench"
+    },
+    {
+      "finding": "readable_width:add/add-sheet#plant.note",
+      "reason": "the iPad's Form is stretched across the sheet, its field 864 pt wide: the app's own, which bounds no column",
+      "by": "bench"
+    },
+    {
+      "finding": "readable_width:detail/detail#plant.note",
+      "reason": "the iPad's Form is stretched across the pane, its field 632 pt wide: the app's own, which bounds no column",
+      "by": "bench"
+    },
+    {
       "finding": "repeated_text:add/add-sheet#text_field",
       "reason": "one text field read twice, as a field and by its identifier",
       "by": "bench"

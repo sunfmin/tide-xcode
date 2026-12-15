@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19402,
-      "test_lines": 11826,
-      "tests": 388,
+      "prod_lines": 19290,
+      "test_lines": 11535,
+      "tests": 380,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5063,
+      "covered_lines": 5011,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5469,
-      "test_lines": 3640,
-      "tests": 155,
+      "prod_lines": 5399,
+      "test_lines": 3488,
+      "tests": 150,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2716,
+      "covered_lines": 2684,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2899,
-      "test_lines": 724,
-      "tests": 66,
+      "prod_lines": 2896,
+      "test_lines": 666,
+      "tests": 61,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1113,
+      "covered_lines": 1108,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -185,6 +185,46 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "the app template's screens, one SwiftUI view tree per screen with private builders; its churn is the template's design work, and the views are the interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/json.mbt",
+      "prod_lines": 646,
+      "commits_90d": 31,
+      "commits_total": 31,
+      "reason": "Request and Answer as JSON behind four impls, its size the commands' count. tide-cli's generated Request was weighed and does not fit this manual: host <dir> <verb> [args] collides with the verb tag and takes arguments no Arg declares, upgrade's Apply|Rollback would flatten into flags that can contradict, and six types of design and project would each need a codec"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
+      "prod_lines": 582,
+      "commits_90d": 35,
+      "commits_total": 35,
+      "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/UIKitCanvas.swift",
+      "prod_lines": 478,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "the iOS half of Canvas, the same interface as AppKitCanvas.swift's; its size and churn are UIKit's behaviours learned from captures, every helper private"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Wire.swift",
+      "prod_lines": 346,
+      "commits_90d": 16,
+      "commits_total": 16,
+      "reason": "the host's wire in one home: the commands and replies as data, bound to hostwire by fixtures, and the CommandLoop that carries them; its churn is fields added as hosts answer more"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "prod_lines": 189,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "the reference prototype's screens, one SwiftUI view each with typed inputs; its churn is each stock control the hosts' tests need drawn, and the views are the interface"
     }
   ],
   "kept_spans": [
@@ -222,26 +262,136 @@
       "function": "$s14TideStarterApp17LiveAccountClientV5chinaAcA10ChinaLogin_p_tcfC",
       "hash": "949c5443e8187be5",
       "reason": "the live account client: Sign in with Apple and the linked China login run only in a signed app against Apple's and the provider's services; the fixture client stands in at the seam the tests assert"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Push/Push.swift",
+      "start": 35,
+      "end": 73,
+      "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
+      "hash": "cc1e224082c548ee",
+      "reason": "the live push client: UNUserNotificationCenter authorization and APNs registration run only in a signed app; the fixture client stands in at the seam the tests assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "start": 71,
+      "end": 302,
+      "hash": "17dd99107638843c",
+      "reason": "tide-cli's skeleton writes this file and tests it in its own repo: the generator of a Request, which core/json.mbt's kept reason says why this manual does not use; cut or edited here, it is drift the next upgrade puts back"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/benchmark.mbt",
+      "start": 157,
+      "end": 344,
+      "hash": "23aeb1b42a64a3b9",
+      "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 21,
+      "end": 229,
+      "hash": "77d58ae2ef38fd0a",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone', 'an unavailable reviewer is refused and the change stays blocked', 'stale evidence: evidence of another revision is refused'"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/approval.mbt",
+      "start": 12,
+      "end": 206,
+      "hash": "250b84ca282b530a",
+      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones'"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Measure.swift",
+      "start": 107,
+      "end": 292,
+      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
+      "hash": "1e03a8a33ebc7d78",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 628,
+      "end": 769,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "installs and launches the real iOS host app on this Mac, in a simulator or on a device, and reads its pipes: run only with the signing credentials (IOSHostTests) or the kept simulators (SimulatorTests, TIDE_SIMULATOR_TESTS=1); the open command, the silent launch and the crash it names are tested apart"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 248,
+      "end": 375,
+      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
+      "hash": "f21fb9de87acf4d4",
+      "reason": "answers commands through the launched iOS host app and relaunches it on a reload: run only with the signing credentials, by IOSHostTests' testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands and testAnEditRelaunchesTheAppKeepingEachRunThatStillReads"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 184,
+      "end": 233,
+      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
+      "hash": "c4751ba041dbdcc9",
+      "reason": "IOSHost.launch claims an identifier and launches the real app under it: run only with the signing credentials (IOSHostTests' testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext) or the kept simulators; the claims it takes are tested in ClaimsTests and its steps modelled in models/IOSAppLifecycle.tla"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "start": 10,
+      "end": 220,
+      "function": "$s8TasksApp0A4RootV4bodyQrvg",
+      "hash": "bad431372a8bd511",
+      "reason": "the prototype's SwiftUI bodies, drawn by the real hosts, which load it as a library apart from this suite: runtime's HostTests assert what they draw (testAnArabicMacWindowItsToolbarAndItsSheetAreTheEnglishOnesMirrored, testAMacSheetIsDrawnInTheVariantsLocale)"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
+      "start": 105,
+      "end": 108,
+      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
+      "hash": "7e0eeb4443c02d13",
+      "reason": "what Xcode's #Preview draws, called by nothing else: a fast test could only run it, the scenario's state it shows being asserted by TasksTests"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
+      "start": 193,
+      "end": 195,
+      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
+      "hash": "b12dd45fd9990272",
+      "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
+      "start": 59,
+      "end": 84,
+      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
+      "hash": "0687fd31fb95c54d",
+      "reason": "a SwiftUI body, drawn only by a host: what it shows is each module flow's semantics, asserted on every scenario by its module's tests; a fast test could run the body, not assert what it draws"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Support/SupportFlow.swift",
+      "start": 84,
+      "end": 140,
+      "function": "$s14TideStarterApp11SupportFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
+      "hash": "7975a58cc139f4ce",
+      "reason": "the support form's SwiftUI body, drawn only by a host: what it shows is SupportFlow.semantics, asserted on every scenario by SupportTests; a fast test could run the body, not assert what it draws"
     }
   ],
   "kept_levels": [
     {
       "suite": "moonbit",
-      "metric": "uncovered_lines",
-      "level": 1881.0,
-      "reason": "the rise is the code the built binary runs under the tests that spawn it (webdriver endpoint, inspect/approval, release rehearse, main): bought with tide-xcode#1..#28's end-to-end features, each span kept by name in kept_spans"
-    },
-    {
-      "suite": "moonbit",
       "metric": "test_seconds",
       "level": 765.457,
       "reason": "the rise bought the end-to-end tests of the real binary: the WebdriverIO conformance and webdriver cases, swift builds of the hosts and generated projects, real xcodebuild archives; their time is the real programs they check"
-    },
-    {
-      "suite": "runtime",
-      "metric": "uncovered_lines",
-      "level": 857.0,
-      "reason": "the rise is the iOS host (ADR 0021/0022): code that runs only with the signed iOS host app or a device, its tests skipped without the development signing credentials; kept span by span"
     },
     {
       "suite": "runtime",
@@ -260,24 +410,42 @@
       "metric": "test_seconds",
       "level": 3.915,
       "reason": "the rise bought the template modules' scenario and fixture tests and every locale of its catalog checked; 6 s for the suite"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 2281.0,
+      "reason": "the rise bought commands whose code runs in the built program or a real host, which coverage does not record: live and the endpoint registry, the approval of a flow on each host's manifest, the benchmark, the reviewer pool; the largest spans are kept by name, and main's reading of its arguments is now tested in process"
+    },
+    {
+      "suite": "runtime",
+      "metric": "uncovered_lines",
+      "level": 909.0,
+      "reason": "the rise bought the iOS host on this Mac, in the kept simulators and on a device, and measure: code that runs only with the signing credentials, a simulator or real builds; the largest spans are kept by name, and the simulators' routing is now tested in process"
+    },
+    {
+      "suite": "tasks",
+      "metric": "uncovered_lines",
+      "level": 166.0,
+      "reason": "the rise bought the sidebar, the toolbar composer and the sheet the hosts' capture tests draw: SwiftUI bodies only a host runs, kept as one span"
     }
   ],
   "measured": {
     "moonbit": {
       "uncovered_lines": 2281,
-      "test_seconds": 1164.629
+      "test_seconds": 1036.881
     },
     "runtime": {
-      "uncovered_lines": 902,
-      "test_seconds": 235.574
+      "uncovered_lines": 909,
+      "test_seconds": 211.773
     },
     "starter": {
-      "uncovered_lines": 387,
-      "test_seconds": 9.13
+      "uncovered_lines": 391,
+      "test_seconds": 5.888
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.748
+      "test_seconds": 0.626
     }
   }
 }

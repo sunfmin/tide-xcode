@@ -45,6 +45,7 @@ pub(all) struct Element {
   selected : Bool
   part : Bool
   multiline : Bool
+  truncated : Bool
   hit : Array[Double]?
   background : String?
 }
