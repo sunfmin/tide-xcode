@@ -15,23 +15,63 @@ pub(all) struct Catalog {
 }
 
 ///|
-/// A variant a catalog offers: the id the host knows it by, the platform
-/// of the device it is drawn for, and how the profile writes it.
+/// A variant a catalog offers: its id, as the captures name it, the platform
+/// of the device it is drawn for, and how the profile writes it. `store` is
+/// the variant itself when the host's catalog does not declare it, being the
+/// project's own: the host is then given it whole, as captures give it.
 #derive(Eq, Debug)
 pub(all) struct Offered {
   id : String
   platform : @design.Platform
   variant : @protocol.Variant
+  store : @hostwire.Variant?
+}
+
+///|
+/// A variant as a client names it: the profile's fields, which have no text
+/// size, and beside them the `id` the endpoint lists a project's own with,
+/// which tells two of one size, appearance and locale apart. None from a
+/// client that writes the profile's fields alone.
+#derive(Eq, Debug)
+pub(all) struct Wanted {
+  id : String?
+  variant : @protocol.Variant
+}
+
+///|
+/// Whether `wanted` names this variant.
+fn Offered::is_named(self : Offered, wanted : Wanted) -> Bool {
+  self.variant == wanted.variant && wanted.id.unwrap_or(self.id) == self.id
+}
+
+///|
+/// The variant as the endpoint writes it wherever the profile has a
+/// Variant: the profile's fields, and a project's own its `id` too. One its
+/// prototype declares has the fields alone, as the shared conformance suite
+/// holds its scene's to.
+fn Offered::wire(self : Offered) -> Json {
+  guard @json.to_json(self.variant) is Object(o) else { Json::null() }
+  if self.store is Some(_) {
+    o["id"] = Json::string(self.id)
+  }
+  Json::object(o)
 }
 
 ///|
 /// The catalog the host answered, its variants only those the profile can
-/// write.
-pub fn Catalog::of(catalog : @hostwire.Catalog) -> Catalog {
+/// write; `given`, the project's own, in place of those it declares.
+pub fn Catalog::of(
+  catalog : @hostwire.Catalog,
+  given? : Array[@hostwire.Variant],
+) -> Catalog {
   {
     prototype: catalog.prototype,
     scenarios: catalog.scenarios.map(s => (s.id, s.title)),
-    variants: catalog.variants.filter_map(wire_variant),
+    variants: given
+    .unwrap_or(catalog.variants)
+    .filter_map(v => {
+      wire_variant(v).map(o => { ..o, store: given.map(_ => v), })
+    }),
   }
 }
 
@@ -51,21 +91,28 @@ pub fn Catalog::offered(
 
 ///|
 /// Every scenario of every prototype the host shows, each in the variants a
-/// session bound to `target` may show.
+/// session bound to `target` may show: the profile's ScenarioList, each
+/// variant as `wire` writes it.
 pub fn scenarios(
   catalogs : Array[Catalog],
   target~ : @protocol.Target?,
-) -> @protocol.ScenarioList {
-  let scenarios = []
-  for catalog in catalogs {
-    let variants = catalog.offered(target).map(o => o.variant)
-    for scenario in catalog.scenarios {
-      scenarios.push(
-        ({ id: scenario.0, title: scenario.1, variants, } : @protocol.Scenario),
-      )
-    }
-  }
-  { scenarios, }
+) -> Json {
+  let scenarios = catalogs
+    .iter()
+    .flat_map(catalog => {
+      let variants = Json::array(catalog.offered(target).map(Offered::wire))
+      catalog.scenarios
+      .iter()
+      .map(s => {
+        Json::object({
+          "id": Json::string(s.0),
+          "title": Json::string(s.1),
+          "variants": variants,
+        })
+      })
+    })
+    .collect()
+  { "scenarios": Json::array(scenarios) }
 }
 
 ///|
@@ -200,15 +247,15 @@ pub fn requested(
 
 ///|
 /// The host command that opens a session's scene on `scenario` after its
-/// steps, as the host's captures draw it, in the variant the host knows as
-/// `variant_id`.
-pub fn open(scenario : String, variant_id : String) -> @hostwire.Command {
+/// steps, as the host's captures draw it, in `shown`: by its id when the
+/// host declares it, else given whole.
+pub fn open(scenario : String, shown : Offered) -> @hostwire.Command {
   Open(
     scenario~,
     finished=Some(true),
-    variant=Some(variant_id),
+    variant=if shown.store is None { Some(shown.id) } else { None },
     restore=None,
-    store=None,
+    store=shown.store,
   )
 }
 
@@ -293,7 +340,8 @@ pub struct Session {
   id : String
   mut prototype : String
   mut scenario : String
-  mut variant : @protocol.Variant
+  /// The variant it is shown in.
+  mut shown : Offered
   /// The scene's bounds in points, as the host last read them: what a frame
   /// covers.
   mut bounds : @protocol.Rect
@@ -334,15 +382,20 @@ pub fn Session::new(
     (None, _) => ""
   }
   guard catalog_of(catalogs, scenario) is Some(catalog) &&
-    catalog.offered(asked.target) is [{ id: variant_id, variant, .. }, ..] else {
+    catalog.offered(asked.target) is [shown, ..] else {
     raise fail(SessionNotCreated, "no scenario \{scenario}", UnknownScenario)
   }
   let session = {
     id,
     prototype: catalog.prototype,
     scenario,
-    variant,
-    bounds: { x: 0, y: 0, width: variant.width, height: variant.height, },
+    shown,
+    bounds: {
+      x: 0,
+      y: 0,
+      width: shown.variant.width,
+      height: shown.variant.height,
+    },
     text_category: "large",
     limitations: [],
     target: asked.target,
@@ -355,7 +408,7 @@ pub fn Session::new(
     timeouts: { "script": 30000, "pageLoad": 300000, "implicit": 0 },
     subscriptions: {},
   }
-  (session, open(scenario, variant_id))
+  (session, open(scenario, shown))
 }
 
 ///|
@@ -458,7 +511,7 @@ pub fn Session::state(
     provider,
     session: self.id,
     scenario: self.scenario,
-    variant: self.variant,
+    variant: self.shown.variant,
     generation: self.generation,
     revision,
     frame: self.frame,
@@ -471,6 +524,21 @@ pub fn Session::state(
       limitations: self.limitations,
     }),
   }
+}
+
+///|
+/// `answer`, what a command or an event says of the session now, its
+/// SceneState's variant (its own, or its `state`'s) written as
+/// List Scenarios writes it: a client finds the one shown in that list.
+pub fn Session::named(self : Session, answer : Json) -> Json {
+  guard answer is Object(o) else { answer }
+  let named = o.copy()
+  if o.contains("variant") {
+    named["variant"] = self.shown.wire()
+  } else if o.get("state") is Some(state) {
+    named["state"] = self.named(state)
+  }
+  Json::object(named)
 }
 
 ///|
@@ -669,12 +737,13 @@ pub fn Session::inspection(
 }
 
 ///|
-/// What a Select's body asks: a scenario, and a variant when it names one. A
+/// What a Select's body asks: a scenario, and a variant when it names one,
+/// by its `id` too when the client hands back what the endpoint listed. A
 /// target other than the session's is refused: a session keeps its target.
 pub fn Session::selection(
   self : Session,
   body : Json,
-) -> (String, @protocol.Variant?) raise WireError {
+) -> (String, Wanted?) raise WireError {
   guard body is Object(o) && o.get("scenario") is Some(String(scenario)) else {
     raise fail(InvalidArgument, "select takes a scenario", UnknownScenario)
   }
@@ -687,17 +756,21 @@ pub fn Session::selection(
   }
   let variant = match o.get("variant") {
     Some(Null) | None => None
-    Some(v) =>
-      Some(
-        (@json.from_json(v) : @protocol.Variant) catch {
-          _ =>
-            raise fail(
-              InvalidArgument,
-              "not a variant: \{v.stringify()}",
-              UnsupportedFeature,
-            )
-        },
-      )
+    Some(v) => {
+      let variant : @protocol.Variant = @json.from_json(v) catch {
+        _ =>
+          raise fail(
+            InvalidArgument,
+            "not a variant: \{v.stringify()}",
+            UnsupportedFeature,
+          )
+      }
+      let id = match v {
+        { "id": String(id), .. } => Some(id)
+        _ => None
+      }
+      Some({ id, variant, })
+    }
   }
   (scenario, variant)
 }
@@ -711,12 +784,12 @@ pub(all) struct Selected {
   commands : Array[@hostwire.Command]
   prototype : String
   scenario : String
-  variant : @protocol.Variant
+  shown : Offered
 }
 
 ///|
-/// Plans showing `scenario` in `variant`: the current one when none is
-/// named, or the prototype's first for the session's target when the
+/// Plans showing `scenario` in the first variant `wanted` names: the current
+/// one when none is named, or the prototype's first for the session's target when the
 /// prototype changes. The scene is closed and opened anew on the scenario
 /// finished: a new view, settled and focused as a shown window is, the path
 /// the host's captures draw by, so a capture of it is theirs. A variant
@@ -726,49 +799,52 @@ pub fn Session::select(
   self : Session,
   catalogs : Array[Catalog],
   scenario : String,
-  variant : @protocol.Variant?,
+  wanted : Wanted?,
 ) -> Selected raise WireError {
   guard catalog_of(catalogs, scenario) is Some(catalog) else {
     raise fail(InvalidArgument, "no scenario \{scenario}", UnknownScenario)
   }
   let same = catalog.prototype == self.prototype
   let offered = catalog.offered(self.target)
-  let wanted = match variant {
-    Some(v) => v
-    None if same => self.variant
-    None => offered.get(0).unwrap_or(catalog.variants[0]).variant
-  }
-  guard offered.search_by(o => o.variant == wanted) is Some(found) else {
-    if self.target is Some(t) &&
-      catalog.variants.search_by(o => o.variant == wanted) is Some(other) {
-      raise mismatch(t, catalog.variants[other].platform, wanted)
+  let wanted : Wanted = match wanted {
+    Some(w) => w
+    None => {
+      let kept = if same {
+        self.shown
+      } else {
+        offered.get(0).unwrap_or(catalog.variants[0])
+      }
+      { id: Some(kept.id), variant: kept.variant, }
     }
+  }
+  guard offered.iter().find_first(o => o.is_named(wanted)) is Some(shown) else {
+    if self.target is Some(t) &&
+      catalog.variants.iter().find_first(o => o.is_named(wanted)) is Some(other) {
+      raise mismatch(t, other)
+    }
+    let id = wanted.id.map(id => " `\{id}`").unwrap_or("")
     raise fail(
       InvalidArgument,
-      "\{scenario} is offered in no variant \{@json.to_json(wanted).stringify()}",
+      "\{scenario} is offered in no variant\{id} \{@json.to_json(wanted.variant).stringify()}",
       UnsupportedFeature,
     )
   }
-  let { id: variant_id, variant, .. } = offered[found]
   {
-    commands: [Close, open(scenario, variant_id)],
+    commands: [Close, open(scenario, shown)],
     prototype: catalog.prototype,
     scenario,
-    variant,
+    shown,
   }
 }
 
 ///|
-/// A Select of `wanted`, drawn for `platform`'s device, not `target`'s:
+/// A Select of `wanted`, drawn for another device than `target`'s:
 /// `invalid argument` (`target-mismatch`), naming both.
-fn mismatch(
-  target : @protocol.Target,
-  platform : @design.Platform,
-  wanted : @protocol.Variant,
-) -> WireError {
+fn mismatch(target : @protocol.Target, wanted : Offered) -> WireError {
+  let platform = wanted.platform
   fail(
     InvalidArgument,
-    "variant \{@json.to_json(wanted).stringify()} is drawn for \{@design.a(platform.device())}, and the session is bound to \{target.platform}/\{target.device_family}: a frame drawn for one device is never a version of another's screen. Select one of its own device's variants, or start a session bound to \{platform.target().platform}/\{platform.target().device_family}",
+    "variant \{wanted.wire().stringify()} is drawn for \{@design.a(platform.device())}, and the session is bound to \{target.platform}/\{target.device_family}: a frame drawn for one device is never a version of another's screen. Select one of its own device's variants, or start a session bound to \{platform.target().platform}/\{platform.target().device_family}",
     TargetMismatch,
   )
 }
@@ -779,7 +855,7 @@ fn mismatch(
 pub fn Session::selected(self : Session, selected : Selected) -> Unit {
   self.prototype = selected.prototype
   self.scenario = selected.scenario
-  self.variant = selected.variant
+  self.shown = selected.shown
   self.generation = self.generation + 1
 }
 
@@ -799,7 +875,7 @@ pub fn Session::event(self : Session, event : String, params : Json) -> String? 
     Json::object({
       "type": "event",
       "method": Json::string(event),
-      "params": params,
+      "params": self.named(params),
     }).stringify(),
   )
 }

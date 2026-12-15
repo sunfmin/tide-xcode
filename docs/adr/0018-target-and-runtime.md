@@ -10,7 +10,7 @@ Status lists the host's runtime, as the host measured it at launch. The macOS ho
 
 A session asking `moonlight:target` opens only on a runtime that satisfies it. Otherwise it is refused `target-unavailable`, naming the runtimes there are. The owner counts the iOS host on the Mac ([ADR 0017](0017-ios-host.md)), so a session for `ios/iphone` or `ipados/ipad` opens on it when its client accepts compatibility mode for that target, and is refused, naming that opt-in, when it does not. The session's runtime is then its target's platform on a `mac` in compatibility mode, for its whole life.
 
-A session bound to a target shows only the variants of its target's device: it lists, opens and selects an iPad's for `ipados/ipad` and an iPhone's for `ios/iphone`, whatever runtime draws them, so no iPhone frame is captured or recorded as an iPad version. Select of another device's variant is refused `target-mismatch`, naming the target and the variant's device. A session bound to no target takes every variant its host draws.
+A session bound to a target shows only the variants of its target's device: it lists, opens and selects an iPad's for `ipados/ipad` and an iPhone's for `ios/iphone`, whatever runtime draws them, so no iPhone frame is captured or recorded as an iPad version. Select of another device's variant is refused `target-mismatch`, naming the target and the variant's device. A session bound to no target takes every variant its host draws. Which those are, and how each is named, is [ADR 0028](0028-variants-a-session-lists.md)'s.
 
 ## Observation
 

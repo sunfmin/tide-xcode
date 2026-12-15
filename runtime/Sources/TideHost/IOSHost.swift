@@ -92,6 +92,9 @@ public final class IOSHost: Hosting {
     /// Every open session, as it was last answered: what a relaunch opens
     /// again.
     private var sessions: [String: SessionSummary] = [:]
+    /// The variant each open session was given whole, which the catalog
+    /// need not declare (`HostCommand.store`).
+    private var stores: [String: Variant] = [:]
     private var loads = 0
     private var watcher: SourceWatcher?
 
@@ -231,6 +234,7 @@ public final class IOSHost: Hosting {
             }
             if reply.error == nil, let session = reply.session {
                 sessions[session.id] = command.command == .close ? nil : session
+                if command.command == .open || command.command == .close { stores[session.id] = command.store }
             }
         } else {
             reply = HostReply(error: "the iOS host's app is not running: its last launch failed; save a source to rebuild it")
@@ -317,6 +321,7 @@ public final class IOSHost: Hosting {
     /// run it had (`HostCommand.restore`).
     private func reopen(_ session: SessionSummary, on launched: Launched) -> ReloadReport.Outcome {
         var open = HostCommand(.open, session: session.id, scenario: session.scenario, variant: session.variant)
+        open.store = stores[session.id]
         open.restore = session.run
         let reply = launched.ask(open, doing: doing(open))
         guard reply.error == nil, let summary = reply.session else {

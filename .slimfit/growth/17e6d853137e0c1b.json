@@ -1,0 +1,10 @@
+{
+  "tree": "af8499dac2f4ba0edc22e487b7fcdab77fe15cd6+d083191a7e5d35fe",
+  "lines": 78,
+  "serves": "tide-xcode#139",
+  "considered": "evidence's matrix and the host's store variants are reused (matrix shared by evidence and webdriver, Open's store field); the profile's generated Variant, which cannot hold an id, was weighed and left as copied",
+  "reviewer": "codex:01a277d9-813d-7a33-9041-14cf6ac62e89:default",
+  "author": "claude-code:940c12fa-49d2-5f15-b410-2ae803ee9b61:opus",
+  "cut": "In webdriver/session.mbt, share one filter_map in Catalog::of over the supplied or declared variants and build the scenario list with flat_map over catalogs and map over scenarios. In runtime/Sources/TideHost/Session.swift, use whole directly in the capture height check and delete the opaque alias. In webdriver/session_test.mbt, reduce the synthetic matrix to two variants with identical profile fields and different text sizes, keeping the ID round-trip, reset, legacy fallback and mismatched-ID assertions. The acceptance case already exercises the appearance and locale matrix.",
+  "answer": "All three cuts made: one filter_map in Catalog::of, the scenario list built by flat_map and map, the opaque alias deleted, the test matrix reduced to two variants that differ in text size alone"
+}

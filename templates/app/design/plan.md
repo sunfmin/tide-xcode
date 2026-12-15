@@ -39,5 +39,5 @@ What the review changed from the first draft, kept so the next review starts fro
 - Add and Save, greyed out until typed into, are enabled at rest and say what they lack.
 - The iPad's stretched iPhone stack became a split view at regular width.
 - The Mac's stretched iOS column became a split view with a toolbar and menu commands; its detail became a plain pane, not a grouped form.
-- Adding by typing a title in the toolbar's field (the Mac) or the list's last row (iOS), and a Save, the loudest control in the Mac window, on every opened item, were a web form's: Add became a plain `+` that opens the new item with its title to type, edits apply as made, and the Mac detail became a grouped form with one value column (ADR 0028).
+- Adding by typing a title in the toolbar's field (the Mac) or the list's last row (iOS), and a Save, the loudest control in the Mac window, on every opened item, were a web form's: Add became a plain `+` that opens the new item with its title to type, edits apply as made, and the Mac detail became a grouped form with one value column (ADR 0029).
 - Developer-speak samples ("Review it on the host") became a person's to-dos.

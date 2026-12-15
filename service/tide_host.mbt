@@ -30,14 +30,15 @@ priv struct Host {
 /// Starts the host of `platform` on `prototype`'s package and product (its
 /// own defaults when not given) and waits for its first line: the catalog
 /// it built, only the variants that host draws, and the runtime it draws
-/// on. `unasked` gets each line it writes
-/// unasked.
+/// on. `own`, when given, are the variants that prototype is shown in, in
+/// place of those it declares. `unasked` gets each line it writes unasked.
 async fn Host::start(
   group : @async.TaskGroup,
   tide_host : String,
   package_dir : String?,
   product : String?,
   platform : @design.Platform,
+  own : Array[@hostwire.Variant]?,
   unasked : async (@hostwire.Reply) -> Unit,
 ) -> Host {
   let args = ["serve", "--platform", platform.host().name()]
@@ -88,8 +89,12 @@ async fn Host::start(
   })
   group.spawn_bg(() => host.read(line => said.put(line)))
   if host.ask(Catalog) is Ok(listed) {
-    for catalog in listed.catalogs.unwrap_or([]) {
-      host.catalogs.push(@webdriver.Catalog::of(catalog))
+    // The loaded prototype's first, then those linked into the host, whose
+    // variants are their own.
+    for i, catalog in listed.catalogs.unwrap_or([]) {
+      host.catalogs.push(
+        @webdriver.Catalog::of(catalog, given?=if i == 0 { own } else { None }),
+      )
     }
     host.revision = listed.revision.unwrap_or("")
   }

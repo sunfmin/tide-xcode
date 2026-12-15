@@ -219,6 +219,41 @@ const cases = [
     } finally { await opened.deleteSession() }
   }],
 
+  ["shows a project in its own variants: each listed apart, and drawn as the captures manifest names it", async (ctx) => {
+    // A project `tide-xcode new` wrote, in en and es, on the macOS host: its
+    // review matrix, as `evidence` gives it to `captures --variants`.
+    const pkg = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-project-'))
+    ctx.cleanup.push(() => rmSync(pkg, { recursive: true, force: true }))
+    cpSync('bench/habit-streaks/app', pkg, { recursive: true, filter: (path) => !path.endsWith('/.build') })
+    const matrix = ['light', 'dark'].flatMap((appearance) => ['en', 'es'].map((locale) => ({
+      id: `mac-${appearance}-${locale}-large`, platform: 'Mac', width: 1440, height: 900, dark: appearance === 'dark', textSize: 'large', locale,
+    })))
+    const out = join(pkg, 'captures')
+    writeFileSync(join(pkg, 'variants.json'), JSON.stringify(matrix))
+    execFileSync(opt('--tide-host'), ['captures', '--package', pkg, '--product', 'HabitStreaksScenes', '--variants', join(pkg, 'variants.json'), '--out', out], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
+    const scenario = 'add-habit'
+    const named = Object.fromEntries(manifest.captures.filter((c) => c.scenario === scenario).map((c) => [c.variant, `sha256:${c.sha256}`]))
+    const e = await ctx.endpoint({ pkg, product: 'HabitStreaksScenes' })
+    const b = await open(e.url, { 'moonlight:scenario': scenario, 'moonlight:target': { platform: 'macos', deviceFamily: 'mac' } })
+    try {
+      const listed = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
+      for (const s of listed) {
+        assert.deepEqual(s.variants, matrix.map((v) => ({ locale: v.locale, width: v.width, height: v.height, appearance: v.dark ? 'dark' : 'light', id: v.id })), s.id)
+      }
+      const live = {}
+      for (const v of listed.find((s) => s.id === scenario).variants) {
+        const state = await b.moonlightSelect(scenario, v)
+        assert.deepEqual(state.variant, v, 'the state names the variant as the list does')
+        const capture = await b.moonlightCapture()
+        assert.deepEqual(capture.state.variant, v)
+        live[v.id] = capture.digest
+      }
+      assert.deepEqual(live, named, 'each is the frame the captures manifest names for it')
+      assert.equal(new Set(Object.values(live)).size, matrix.length, 'no two draw alike')
+    } finally { await b.deleteSession() }
+  }],
+
   ['clicks, types and scrolls the Tasks list through its own views', async (ctx) => {
     const e = await ctx.endpoint()
     const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
