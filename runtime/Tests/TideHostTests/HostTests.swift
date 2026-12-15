@@ -381,6 +381,39 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A row's button is hit across the row where a click in the row selects
+    /// it, as a List with a selection does; in a List without one, or beside
+    /// another control in its row, at its own frame.
+    func testAMacRowsButtonIsHitAcrossTheRowItsListSelects() throws {
+        func row(_ id: String) -> some View {
+            Button {} label: { Text(id) }.buttonStyle(.plain).accessibilityIdentifier(id).tag(id)
+        }
+        func found(_ list: some View) -> [Found] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView { list } detail: { Text("Body") }.frame(width: 800, height: 600)))
+            canvas.turn()
+            return canvas.found()
+        }
+        let selecting = found(List(selection: .constant("a")) {
+            row("a")
+            row("b")
+            HStack { row("c"); row("d") }.tag("cd")
+        })
+        func named(_ id: String, _ among: [Found]) throws -> Found { try XCTUnwrap(among.first { $0.id == id }, "\(id): \(among)") }
+        let (a, b) = try (named("a", selecting), named("b", selecting))
+        for button in [a, b] {
+            let hit = try XCTUnwrap(button.hit, "\(button)")
+            XCTAssertLessThan(button.frame.height, 20)
+            XCTAssertGreaterThan(hit.height, 20)
+            XCTAssertTrue(hit.contains(button.frame), "\(hit) holds \(button.frame)")
+        }
+        XCTAssertEqual(try XCTUnwrap(a.hit).maxY, try XCTUnwrap(b.hit).minY, "row by row")
+        for id in ["c", "d"] { XCTAssertNil(try named(id, selecting).hit, "two in a row") }
+        let plain = found(List { row("a"); row("b") })
+        XCTAssertNil(try named("a", plain).hit, "a click in the row does nothing")
+    }
+
     /// A `.sheet` is drawn over the window it is presented from, as the
     /// Mac shows it, centered below the toolbar, and its elements are read
     /// with the window's, where it is drawn: never a capture of the

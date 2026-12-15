@@ -277,16 +277,26 @@ let stock_backgrounds : FixedArray[String] = [
 /// What a stock container draws beyond those colors' own values, read from
 /// the iOS 27.2 simulator and macOS 27.2.1 captures of the trials
 /// split-bill and habit-streaks, 2026-12-14: UIKit's elevated grouped
-/// backgrounds in dark (a sheet, a split view's column), and the section of
-/// a Mac grouped Form, which no AppKit color names.
+/// backgrounds in dark (a sheet, a split view's column).
 let stock_drawn : FixedArray[(@design.Platform, String, Rgb)] = [
   // systemGroupedBackground and secondarySystemGroupedBackground, elevated.
   (IOS, "dark", { r: 28, g: 28, b: 30, }),
   (IOS, "dark", { r: 44, g: 44, b: 46, }),
-  // A grouped Form's section.
-  (MacOS, "light", { r: 247, g: 247, b: 247, }),
-  (MacOS, "dark", { r: 37, g: 37, b: 37, }),
 ]
+
+///|
+/// What macOS fills a grouped Form's section with, in each appearance, read
+/// from the same captures: no AppKit color names it.
+let mac_form_section : FixedArray[(String, Rgb)] = [
+  ("light", { r: 247, g: 247, b: 247, }),
+  ("dark", { r: 37, g: 37, b: 37, }),
+]
+
+///|
+/// Whether macOS fills a grouped Form's section with `rgb` in `appearance`.
+pub fn mac_form_section_fill(rgb : Rgb, appearance : String) -> Bool {
+  mac_form_section.iter().any(s => s.0 == appearance && s.1 == rgb)
+}
 
 ///|
 /// Whether a stock container draws `rgb` on `platform` in `appearance`: a
@@ -304,5 +314,6 @@ pub fn stock_fill(
   }) ||
   stock_drawn
   .iter()
-  .any(s => s.0 == platform.host() && s.1 == appearance && s.2 == rgb)
+  .any(s => s.0 == platform.host() && s.1 == appearance && s.2 == rgb) ||
+  (platform is MacOS && mac_form_section_fill(rgb, appearance))
 }

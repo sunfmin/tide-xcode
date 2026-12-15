@@ -42,9 +42,34 @@ enum Accessibility {
     /// element (macOS 27.2).
     static func selected(_ element: NSObject) -> Bool {
         if flag(element, "Selected") == true { return true }
+        return cell(filledBy: element).map { flag($0, "Selected") == true } ?? false
+    }
+
+    /// The list cell `element` alone fills, if it does.
+    private static func cell(filledBy element: NSObject) -> NSObject? {
         guard let cell = attribute(element, "Parent") as? NSObject, string(cell, "Role") == "AXCell",
-              flag(cell, "Selected") == true else { return false }
-        return children(cell).count == 1
+              children(cell).count == 1 else { return nil }
+        return cell
+    }
+
+    /// The screen frame of the list row `element` alone fills, when a click
+    /// anywhere in that row selects it, as in a `List(selection:)`; nil in a
+    /// list that selects nothing, where a click beside `element` does
+    /// nothing. The list's delegate says which (macOS 27.2).
+    @MainActor static func selectingRow(_ element: NSObject) -> NSRect? {
+        guard let cell = cell(filledBy: element), let frame = frame(element) else { return nil }
+        var above = attribute(cell, "Parent") as? NSObject
+        while let next = above, !(next is NSTableView) { above = attribute(next, "Parent") as? NSObject }
+        guard let table = above as? NSTableView, let window = table.window else { return nil }
+        let row = table.row(at: table.convert(window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY)), from: nil))
+        guard row >= 0 else { return nil }
+        let selects: Bool
+        if let outline = table as? NSOutlineView {
+            selects = outline.item(atRow: row).flatMap { outline.delegate?.outlineView?(outline, shouldSelectItem: $0) } ?? false
+        } else {
+            selects = table.delegate?.tableView?(table, shouldSelectRow: row) ?? false
+        }
+        return selects ? window.convertToScreen(table.convert(table.rect(ofRow: row), to: nil)) : nil
     }
 
     /// Every element under `root` that carries an identifier, in reading
@@ -478,7 +503,8 @@ final class Canvas {
                     label: label ?? (mapped == "text" ? text : nil), text: text,
                     value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
-                    selected: acted && Accessibility.selected(element), part: control != nil
+                    selected: acted && Accessibility.selected(element), part: control != nil,
+                    hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil
                 ))
             }
             let stock = Canvas.stockControls.contains(role) ? element : control

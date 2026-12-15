@@ -61,7 +61,8 @@ let generic_nouns : Array[String] = [
 
 ///|
 /// A frame: x, y, width, height, in points.
-priv struct Box {
+#derive(Eq, Debug)
+struct Box {
   x : Double
   y : Double
   w : Double
@@ -74,6 +75,26 @@ fn Element::box(self : Element) -> Box? {
     (Some(x), Some(y), Some(w), Some(h)) => Some({ x, y, w, h, })
     _ => None
   }
+}
+
+///|
+/// The size of the Mac's body text, in points.
+let mac_body : Double = 13.0
+
+///|
+/// Whether `self` is a Mac List row's button whose label is too long for
+/// one line, a character set half as wide as its points, a CJK one as wide:
+/// its words, wrapped, make its height.
+fn Element::wrapped_row(self : Element) -> Bool {
+  guard self.hit is Some(_) && self.label is Some(l) && self.width is Some(w) else {
+    return false
+  }
+  let set = l
+    .iter()
+    .fold(init=0.0, (sum, c) => {
+      sum + (if c.to_int() >= 0x2E80 { mac_body } else { mac_body / 2.0 })
+    })
+  set > w
 }
 
 ///|
@@ -346,6 +367,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     for e in shown {
       if interactive_role(e.role) &&
         !e.part &&
+        !e.wrapped_row() &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,
@@ -558,8 +580,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         b.box() is Some(bb) &&
         (ab.x - bb.x).abs() > 0.5 &&
         (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      let sections = k == 0 &&
+        c.form_section(a) &&
+        c.form_section(b) &&
+        (gap - form_gap).abs() <= 0.5
       if !leading &&
         !stacked &&
+        !sections &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {

@@ -115,6 +115,7 @@ pub fn evidence(
           heading: e.heading,
           selected: e.selected,
           part: e.part,
+          hit: e.hit,
           background: e.background,
         }),
       })

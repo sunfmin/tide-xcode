@@ -41,6 +41,9 @@ pub struct Element {
   y : Double?
   width : Double?
   height : Double?
+  /// Where a click acts on it, when that is more than its frame: the row of
+  /// a Mac's List that a click selects, for the button alone in it.
+  hit : Box?
   truncated : Bool
   hidden : Bool
   enabled : Bool
@@ -180,11 +183,22 @@ let roles : Array[String] = [
 ]
 
 ///|
+/// The box `o` gives under `key` as `[x, y, width, height]`, if it does.
+fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
+  match o.items(key) {
+    [] => None
+    [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] =>
+      Some({ x, y, w, h, })
+    _ => raise @input.BadInput("\{o.at(key)} is not `[x, y, width, height]`")
+  }
+}
+
+///|
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "value", "localized", "verbatim", "points", "weight",
     "foreground", "background", "frame", "truncated", "hidden", "enabled", "prominent",
-    "heading", "selected", "part",
+    "heading", "selected", "part", "hit",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -192,14 +206,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
       "\{o.at("role")} `\{role}` is none of \{roles.iter().collect().join(", ")}",
     )
   }
-  let frame = o.items("frame")
-  let (x, y, width, height) = match frame {
-    [] => (None, None, None, None)
-    [Number(x, ..), Number(y, ..), Number(w, ..), Number(h, ..)] =>
-      (Some(x), Some(y), Some(w), Some(h))
-    _ =>
-      raise @input.BadInput("\{o.at("frame")} is not `[x, y, width, height]`")
-  }
+  let frame = box_or_none(o, "frame")
   {
     id: o.string("id"),
     role,
@@ -212,10 +219,11 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     weight: o.string_or_none("weight").unwrap_or("regular"),
     foreground: o.string_or_none("foreground"),
     background: o.string_or_none("background"),
-    x,
-    y,
-    width,
-    height,
+    x: frame.map(b => b.x),
+    y: frame.map(b => b.y),
+    width: frame.map(b => b.w),
+    height: frame.map(b => b.h),
+    hit: box_or_none(o, "hit"),
     truncated: o.flag("truncated", false),
     hidden: o.flag("hidden", false),
     enabled: o.flag("enabled", true),
@@ -367,6 +375,10 @@ pub impl ToJson for Element with fn to_json(self) {
     "y": num(self.y),
     "width": num(self.width),
     "height": num(self.height),
+    "hit": match self.hit {
+      Some(b) => Json::array([b.x, b.y, b.w, b.h].map(n => Json::number(n)))
+      None => Json::null()
+    },
     "truncated": Json::boolean(self.truncated),
     "hidden": Json::boolean(self.hidden),
     "enabled": Json::boolean(self.enabled),
@@ -425,6 +437,8 @@ pub(all) struct DrawnElement {
   selected : Bool
   /// A stock control's part, as `Element.part`.
   part : Bool
+  /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
+  hit : Array[Double]?
   background : String?
 }
 
@@ -460,6 +474,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.part {
     o["part"] = Json::boolean(true)
+  }
+  if self.hit is Some(hit) {
+    o["hit"] = Json::array(hit.map(n => Json::number(n)))
   }
   Json::object(o)
 }

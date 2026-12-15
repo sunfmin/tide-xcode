@@ -148,7 +148,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -162,7 +162,7 @@ pub impl @help.Table for Rule with fn help(self) {
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
     MacSizing =>
-      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part` not judged), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
+      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, and a List row as tall as its wrapped label, not judged), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -264,13 +264,41 @@ fn Capture::stock(self : Capture, e : Element) -> Bool {
 }
 
 ///|
-/// How tall `e` is hit, as UIKit hits it on iOS and iPadOS: across a bar's
+/// The height macOS draws the field of a grouped Form's row at, in points: a
+/// line of its body text.
+let form_field_height : Double = 16.0
+
+///|
+/// The gap macOS draws between a grouped Form's sections, in points.
+let form_gap : Double = 10.0
+
+///|
+/// Whether `e` is a section of a grouped Form as macOS fills it.
+fn Capture::form_section(self : Capture, e : Element) -> Bool {
+  self.variant.platform is MacOS &&
+  e.role == "container" &&
+  e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
+  @tokens.mac_form_section_fill(rgb, self.variant.appearance)
+}
+
+///|
+/// Whether `e` is the field of a Mac's grouped Form, no shorter than macOS
+/// draws it: its height is the Form's, not the app's.
+fn Capture::form_field(self : Capture, e : Element) -> Bool {
+  e.role == "text_field" &&
+  e.height.unwrap_or(0.0) >= form_field_height - 0.5 &&
+  parent(Array::from_fixed_array(self.elements), e) is Some(s) &&
+  self.form_section(s)
+}
+
+///|
+/// How tall `e` is hit: on macOS its `hit` area's height, as the host reads
+/// it, or its drawn one. As UIKit hits it on iOS and iPadOS: across a bar's
 /// height in a `toolbar`; a `text_field` across its list row, the innermost
 /// container holding it when that is under twice `target` tall, one row of
-/// controls. Elsewhere, and on macOS, where AppKit hits a control at its own
-/// frame, its drawn height.
+/// controls; elsewhere its drawn height.
 fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
-  let drawn = e.height.unwrap_or(1000.0)
+  let drawn = e.hit.map_or(e.height.unwrap_or(1000.0), h => h.h)
   guard !(self.variant.platform is MacOS) else { drawn }
   let among = Array::from_fixed_array(self.elements)
   let mut tall = among
@@ -401,17 +429,14 @@ pub fn run(
           id,
         )
       }
-      let tall = c.hit_height(e, system.minimum_target(c.variant.platform))
-      if interactive_role(e.role) &&
-        !e.part &&
-        (
-          e.width.unwrap_or(1000.0) < system.minimum_target(c.variant.platform) ||
-          tall < system.minimum_target(c.variant.platform)
-        ) {
+      let target = system.minimum_target(c.variant.platform)
+      let wide = e.hit.map_or(e.width.unwrap_or(1000.0), h => h.w)
+      let short = c.hit_height(e, target) < target && !c.form_field(e)
+      if interactive_role(e.role) && !e.part && (wide < target || short) {
         gather.add(
           Target.finding(
             at,
-            "`\{e.id}` is smaller than \{system.minimum_target(c.variant.platform)} pt on \{c.variant.platform.name()}",
+            "`\{e.id}` is smaller than \{target} pt on \{c.variant.platform.name()}",
             "enlarge its hit area to the platform's minimum, or explain why it may stay",
           ),
           id,

@@ -324,6 +324,8 @@ struct ItemRow: View {
             Group {
                 if item.title.isEmpty { Text("New Item", bundle: .module) } else { Text(verbatim: item.title) }
             }
+            // The Mac's sidebar sets its rows to one line.
+            .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .strikethrough(item.done)
             .foregroundStyle(item.done || item.title.isEmpty ? Color.secondary : Color.primary)
