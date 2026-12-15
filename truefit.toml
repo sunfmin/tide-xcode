@@ -864,3 +864,15 @@ check = [
     "test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it",
     "test IOSHostTests/testTextAtXXXLargeIsTheSameContentAndPendingWhereThisRuntimeDrawsItAsLarge",
 ]
+
+[[promise]]
+name = "touch-through-sheet-covers-none"
+says = "A layer of the window covers those behind it when it takes the touch at every corner of the window, so a sheet that lets touches through covers none."
+source = "docs/adr/0031-ios-elements-as-touched.md:7"
+check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
+name = "field-of-its-own-layer"
+says = "An element is a field only by a text input of its own layer"
+source = "docs/adr/0031-ios-elements-as-touched.md:9"
+check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]

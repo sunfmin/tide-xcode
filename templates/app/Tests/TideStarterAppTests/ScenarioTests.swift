@@ -71,7 +71,40 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
     }
 
+    func testOpeningAnItemTheListDoesNotHoldChangesNothing() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.open(id: "gone"))
+        XCTAssertEqual(run.state.path, [])
+    }
+
     #if os(macOS)
+    /// A row selected in the sidebar opens in place of the one opened.
+    @MainActor
+    func testSelectingAnotherRowOfTheSidebarOpensItsItem() throws {
+        var sent: [AppAction] = []
+        let items = TideStarter.sample
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(items), sidebar: true, selected: items[0].id) { sent.append($0) })
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        func wait(_ done: () -> Bool) {
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        wait { table(window.contentView)?.selectedRow ?? -1 >= 0 }
+        let rows = try XCTUnwrap(table(window.contentView))
+        rows.selectRowIndexes([rows.selectedRow + 1], byExtendingSelection: false)
+        wait { !sent.isEmpty }
+        XCTAssertEqual(sent, [.open(id: items[1].id)])
+    }
+
     /// The untitled item opens with the cursor in its title; a titled one
     /// takes no focus.
     @MainActor
@@ -136,15 +169,49 @@ final class ScenarioTests: XCTestCase {
     /// Every string of the catalog has a translation in every locale the
     /// catalog names: `tide-xcode` writes the project's locales into it.
     func testEveryStringIsTranslatedInEveryLocaleOfTheCatalog() throws {
+        XCTAssertEqual(Self.untranslated(try Self.catalog()), [])
+    }
+
+    /// The source language needs no entry, a key being its own words, but may
+    /// have one: English plural forms ask no `en` of the other strings.
+    func testPluralFormsInTheSourceLanguageAskNothingOfTheOtherStrings() throws {
+        let catalog = """
+            {"sourceLanguage": "en", "strings": {
+              "%lld days": {"localizations": {
+                "en": {"variations": {"plural": {
+                  "one": {"stringUnit": {"state": "translated", "value": "%lld day"}},
+                  "other": {"stringUnit": {"state": "translated", "value": "%lld days"}}}}},
+                "fr": {}, "ja": {}}},
+              "Add": {"localizations": {"fr": {}, "ja": {}}},
+              "Title": {"localizations": {"fr": {}}}}}
+            """
+        let object = try JSONSerialization.jsonObject(with: Data(catalog.utf8)) as! [String: Any]
+        XCTAssertEqual(Self.untranslated(object), ["Title: ja"])
+    }
+
+    /// The reason a load failed is the app's words, so it is translated too.
+    func testTheFailureReasonIsAStringOfTheCatalog() throws {
+        let strings = try Self.catalog()["strings"] as! [String: Any]
+        XCTAssertNotNil(strings[TideStarter.failure])
+    }
+
+    private static func catalog() throws -> [String: Any] {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/TideStarterApp/Localizable.xcstrings")
-        let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
-        let strings = catalog["strings"] as! [String: [String: Any]]
-        let locales = Set(strings.values.flatMap { ($0["localizations"] as? [String: Any] ?? [:]).keys })
-        for (key, entry) in strings {
-            let translated = Set((entry["localizations"] as? [String: Any] ?? [:]).keys)
-            XCTAssertEqual(translated, locales, key)
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+
+    /// Each string of `catalog` and a locale it lacks, of those any string
+    /// names, the source language aside.
+    private static func untranslated(_ catalog: [String: Any]) -> [String] {
+        let strings = (catalog["strings"] as! [String: [String: Any]]).mapValues {
+            Set(($0["localizations"] as? [String: Any] ?? [:]).keys)
         }
+        let locales = strings.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+            .subtracting([catalog["sourceLanguage"] as! String])
+        return strings.flatMap { key, translated in
+            locales.subtracting(translated).map { "\(key): \($0)" }
+        }.sorted()
     }
 }

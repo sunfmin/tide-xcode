@@ -257,7 +257,7 @@ struct ListStatus: View {
                 .semantic(StarterID.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):
-            notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(verbatim: reason),
+            notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(LocalizedStringKey(reason), bundle: .module),
                    id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
         case .denied:
             // What is accessed and why, so Allow Access says what it will

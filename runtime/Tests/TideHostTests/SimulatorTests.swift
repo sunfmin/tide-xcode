@@ -314,4 +314,93 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(prominent, [true, false], "\(variant): \(elements)")
         }
     }
+
+    /// Stock iPad controls as the rules measure them: a sheet's section
+    /// header is text though a field of the covered screen lies behind it,
+    /// its `Stepper`'s halves are parts, nothing of the covered screen is
+    /// read unless touches reach it; and a bar's stock `+`, drawn narrower than 44 pt, carries the
+    /// area UIKit gives it, one the app frames smaller none that large. A
+    /// 2026-12-15 trial had 18 warnings of these. Opt in as the tests above.
+    func testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        for (old, new) in [
+            ("            Button(\"Settings\", systemImage: \"gearshape\") { send(.openSettings) }\n", """
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Add", systemImage: "plus") { send(.openSettings) }.accessibilityIdentifier("stock")
+                        }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button { send(.openSettings) } label: { Text("OK") }.accessibilityIdentifier("words")
+                        }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button { send(.openSettings) } label: { Image(systemName: "minus").frame(width: 16, height: 16) }
+                                .buttonStyle(.plain).accessibilityLabel("Less").accessibilityIdentifier("framed")
+                        }
+
+            """),
+            // In the dark the sheet lets touches through to the screen behind.
+            ("struct TasksRoot: View {\n", "struct TasksRoot: View {\n    @Environment(\\.colorScheme) private var scheme\n"),
+            ("            #if os(macOS)\n            .frame(", """
+                        .presentationDetents(scheme == .dark ? [.medium] : [.large])
+                        .presentationBackgroundInteraction(scheme == .dark ? .enabled : .automatic)
+                        #if os(macOS)
+                        .frame(
+            """),
+            // Fields down the whole screen behind, so one lies under the header.
+            ("        screens.sheet(", """
+                    screens.overlay {
+                        VStack(spacing: 0) { ForEach(0..<40) { TextField("Behind", text: .constant("Behind \\($0)")).accessibilityIdentifier("behind-\\($0)") } }
+                            .opacity(state.sheet == .compose ? 1 : 0)
+                    }
+                    .sheet(
+            """),
+            ("                    LabeledContent {\n", """
+                                Section {
+                                    Stepper(value: .constant(3), in: 0...10) { Text("Days") }.accessibilityIdentifier("days")
+                                    TextField("Name", text: .constant("Soup")).accessibilityIdentifier("sheet.name")
+                                } header: {
+                                    Text("Monstera by the window")
+                                }
+                                LabeledContent {
+
+            """),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func elements(_ scenario: String, _ variant: String = "ipad-light") throws -> [Element] {
+            let path = scratch.appendingPathComponent("\(scenario).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: scenario, finished: true, variant: variant)).error)
+            defer { _ = hosts.handle(HostCommand(.close, session: "a")) }
+            return try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+        }
+        let sheet = try elements("compose")
+        XCTAssertEqual(sheet.filter { $0.label?.lowercased() == "monstera by the window" }.map(\.role), ["text"], "\(sheet)")
+        XCTAssertEqual(sheet.filter { $0.role == "text_field" }.map(\.id), ["sheet.name"], "only the sheet's field: \(sheet)")
+        XCTAssertFalse(sheet.contains { $0.id == "stock" }, "nothing of the covered bar: \(sheet)")
+        let halves = sheet.filter { $0.role == "button" && $0.id.hasPrefix("days") }
+        XCTAssertEqual(halves.map(\.part), [true, true], "\(sheet)")
+        let through = try elements("compose", "ipad-dark")
+        XCTAssertTrue(through.contains { $0.id == "stock" }, "a screen touches reach is read: \(through)")
+        XCTAssertEqual(through.filter { $0.label?.lowercased() == "monstera by the window" }.map(\.role), ["text"], "no field of the layer behind: \(through)")
+        let list = try elements("list-sidebar")
+        let stock = try XCTUnwrap(list.first { $0.id == "stock" }), framed = try XCTUnwrap(list.first { $0.id == "framed" })
+        XCTAssertGreaterThanOrEqual((stock.hit ?? stock.frame)[2], 44, "\(stock)")
+        XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(framed)")
+    }
 }

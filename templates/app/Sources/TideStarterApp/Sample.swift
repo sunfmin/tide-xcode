@@ -29,6 +29,6 @@ extension TideStarter {
     static let added = "Pick up the birthday cake"
     /// What the edit-item scenario renames the first item to.
     static let renamed = "Book the dentist for Tuesday morning"
-    /// What the service says when it fails.
+    /// Why a load failed: a key of the string catalog.
     static let failure = "The server didn’t answer. Check your connection and try again."
 }

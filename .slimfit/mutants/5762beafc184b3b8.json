@@ -1,0 +1,44 @@
+{
+  "tree": "d296587b6c64667a2e75de265210d8de71526903+8a84ca9e5a56c994",
+  "picker": "agy:0d9f9f88-e398-4838-b8ae-99ea532388d2:gemini-4-neon-high",
+  "author": "claude-code:d48cbd19-ee06-5649-9e43-4f9909b31152:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:292:20: replace && with || in taste [m-4f51b1632833c9ce]",
+        "why": "No taste test places a prominent button outside a toolbar or a disabled prominent button inside one on a non-modal form, so weakening `b.enabled && held(b, toolbars)` to `||` is untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Captures.swift:84:79: replace != with == in Captures.write",
+        "why": "`testAHostThatDoesNotLaunchAgainKeepsWhatItDrew` only checks `crashed[\"add-item\"]` and never asserts that already-drawn `list-empty` stays absent, so inverting `drop(while:)` to mark completed scenarios too survives.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/tide-host/main.swift:187:35: replace == with != in hosting",
+        "why": "`MacHostTests` instantiates `MacHost` directly rather than running `tide-host captures`, so inverting the `captures` dispatch to fall back to in-process `SceneHost` is likely missed by the runtime suite.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Model.swift:128:55: replace == with != in TideStarter.reduce",
+        "why": "Tests only open existing items in multi-item lists where `contains(where: { $0.id != id })` still holds, never opening a missing ID or the sole item of a one-item list.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:221:15: replace != with == in ItemListScreen.open",
+        "why": "No starter unit test exercises `ItemListScreen` sidebar selection, so inverting the guard that avoids re-opening the selected item survives.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 262
+}
