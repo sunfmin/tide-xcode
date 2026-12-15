@@ -12,6 +12,8 @@ The prototype's library is linked as before: iOS reads the executable's SDK alon
 
 Compared with the simulator's own screenshot on iOS 27.2, `drawHierarchy` draws the glass of bars and sheets as the screen does, light and dark, in either direction. On an iPad a split view's sidebar is glass over the detail column, blurred less than on the screen; each iPad capture names it among its approximations.
 
+A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's. The glass over a pane has no one value a rule could know. A row or a sidebar the app fills keeps its color, and is judged.
+
 A bar's stock button is drawn 36 pt in a 44 pt circle. The area it is touched in is read up to its far edges: read by whole points it came to 43, under the 44 a control needs. A large title over a list is drawn in the list, outside the bar, and is still read as the `navigation-title`.
 
 Every iPhone and iPad capture differs from one drawn before, so evidence approved or under review then is drawn and reviewed again.

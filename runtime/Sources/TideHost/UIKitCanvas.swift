@@ -394,7 +394,7 @@ final class Canvas {
         }
         walk(window, bar: false, within: false, stepper: false)
         Evidence.nameParts(&found, stock: stock)
-        found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0) }
+        found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
         return found
     }
 
@@ -510,16 +510,37 @@ final class Canvas {
         return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
     }
 
+    /// What each `sidebar` draws itself, in the window at scale 1 as a PNG;
+    /// nil when none is shown. UIKit draws its glass behind the column's
+    /// own view, so what no view of the app's or UIKit's fills is clear.
+    var sidebar: Data? {
+        let columns = sidebars(besides: covered())
+        guard !columns.isEmpty else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { context in
+            for column in columns {
+                let origin = column.view.convert(column.view.bounds, to: window).origin
+                context.cgContext.saveGState()
+                context.cgContext.translateBy(x: origin.x, y: origin.y)
+                column.view.layer.render(in: context.cgContext)
+                context.cgContext.restoreGState()
+            }
+        }
+    }
+
     /// The primary column of each split view drawn beside its other
-    /// columns, outside the layers `covered`, in the window's points.
-    private func sidebars(besides covered: [UIView]) -> [CGRect] {
+    /// columns, outside the layers `covered`: its view, and its frame in the
+    /// window's points.
+    private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
         func all(_ controller: UIViewController) -> [UIViewController] {
             [controller] + controller.children.flatMap(all)
         }
         return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
-            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds)
+            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds).map { (primary, $0) }
         }
     }
 
