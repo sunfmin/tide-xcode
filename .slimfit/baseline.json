@@ -217,6 +217,14 @@
       "commits_90d": 16,
       "commits_total": 16,
       "reason": "the host's wire in one home: the commands and replies as data, bound to hostwire by fixtures, and the CommandLoop that carries them; its churn is fields added as hosts answer more"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "prod_lines": 189,
+      "commits_90d": 8,
+      "commits_total": 8,
+      "reason": "the reference prototype's screens, one SwiftUI view each with typed inputs; its churn is each stock control the hosts' tests need drawn, and the views are the interface"
     }
   ],
   "kept_spans": [
