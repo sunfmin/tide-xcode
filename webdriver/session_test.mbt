@@ -896,7 +896,7 @@ test "the app a session shows: the manifest's name, the package's Git origin and
 }
 
 ///|
-test "an app with no origin names its local repository as its origin; one with no repository, its package" {
+test "an app with no origin names its local repository as its origin or its package outside one" {
   assert_eq(
     @webdriver.app(
       named=Some("Pantry"),
@@ -920,7 +920,7 @@ test "an app with no origin names its local repository as its origin; one with n
 }
 
 ///|
-test "without a package the app is the host's own reference prototype, of tide-xcode's repository" {
+test "without a package the app is the host's reference prototype of tide-xcode's repository" {
   let app = @webdriver.app(
     named=None,
     prototype="Tasks",

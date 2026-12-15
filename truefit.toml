@@ -777,3 +777,15 @@ name = "simulator-app-unsigned"
 says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
 source = "docs/adr/0025-simulator-captures.md:13"
 check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom"]
+
+[[promise]]
+name = "webdriver-names-its-app"
+says = "The endpoint serves profile 1.4, pinned at dd41745, and answers moonlight:app in every New Session"
+source = "docs/adr/0027-app-a-session-shows.md:7"
+check = ["test webdriver passes the shared Moonlight conformance suite and refuses an incompatible client"]
+
+[[promise]]
+name = "webdriver-app-origin-never-empty"
+says = "The origin is never empty, since Moonlight refuses a note on an app that names none."
+source = "docs/adr/0027-app-a-session-shows.md:9"
+check = ["test an app with no origin names its local repository as its origin or its package outside one, without a package the app is the host's reference prototype of tide-xcode's repository"]
