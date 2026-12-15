@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19409,
-      "test_lines": 11945,
-      "tests": 390,
+      "prod_lines": 19601,
+      "test_lines": 12091,
+      "tests": 393,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5183,
+      "covered_lines": 5203,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5521,
-      "test_lines": 3771,
-      "tests": 159,
+      "prod_lines": 5654,
+      "test_lines": 3905,
+      "tests": 166,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2769,
+      "covered_lines": 2853,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2905,
-      "test_lines": 763,
+      "prod_lines": 2921,
+      "test_lines": 767,
       "tests": 68,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1144,
+      "covered_lines": 1149,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -280,22 +280,6 @@
       "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there"
     },
     {
-      "suite": "moonbit",
-      "file": "service/review.mbt",
-      "start": 21,
-      "end": 229,
-      "hash": "77d58ae2ef38fd0a",
-      "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'one comparison answered badly costs that comparison alone', 'an unavailable reviewer is refused and the change stays blocked', 'stale evidence: evidence of another revision is refused'"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/approval.mbt",
-      "start": 12,
-      "end": 206,
-      "hash": "250b84ca282b530a",
-      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones'"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/Measure.swift",
       "start": 107,
@@ -396,20 +380,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2162,
-      "test_seconds": 1153.964
+      "uncovered_lines": 2223,
+      "test_seconds": 1248.78
     },
     "runtime": {
       "uncovered_lines": 863,
-      "test_seconds": 231.155
+      "test_seconds": 306.217
     },
     "starter": {
-      "uncovered_lines": 360,
-      "test_seconds": 7.383
+      "uncovered_lines": 361,
+      "test_seconds": 9.736
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.689
+      "test_seconds": 0.597
     }
   }
 }
