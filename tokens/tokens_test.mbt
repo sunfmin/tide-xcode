@@ -427,3 +427,28 @@ test "a text style token keeps the style's own weight unless it names one" {
     assert_true(swift.contains(line + "\n"), msg=line)
   }
 }
+
+///|
+test "an accent without a fill of its own fills with itself, so views that name the fill build" {
+  let s = system()
+  let colors : Map[String, Json] = {
+    "text.primary": { "light": "#1C1C1E", "dark": "#F2F2F7" },
+    "surface.base": { "light": "#FFFFFF", "dark": "#000000" },
+  }
+  s["colors"] = Json::object(colors)
+  let fill = () => {
+    @tokens.read(Json::object(s))
+    .swift()
+    .split("\n")
+    .filter(l => l.contains(" accentFill "))
+    .map(l => l.to_owned())
+    .collect()
+  }
+  assert_eq(fill(), [])
+  colors["accent"] = { "light": "#0A5FCC", "dark": "#409CFF" }
+  assert_eq(fill(), ["    public static let accentFill = accent"])
+  colors["accent.fill"] = { "light": "#0A5FCC", "dark": "#0A5FCC" }
+  assert_eq(fill(), [
+    "    public static let accentFill = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))",
+  ])
+}

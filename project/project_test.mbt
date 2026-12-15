@@ -1164,8 +1164,8 @@ test "the starter's design system is the system's colors and passes its check on
     let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
     assert_eq(ds.check().map(f => f.key()), [], msg="\{mask}")
   }
-  // Text and surfaces are the system's; the accent, the app's tint, and the
-  // text on it are the one fixed pair.
+  // Text and surfaces are the system's; the accent, the app's tint, the
+  // fill of what is prominent and the text on it are the fixed ones.
   guard @json.parse(@project.template_text(@project.design_system_path))
     is Object(o) &&
     o.get("colors") is Some(Object(colors)) else {
@@ -1181,7 +1181,7 @@ test "the starter's design system is the system's colors and passes its check on
     })
     .map(c => c.0)
     .collect()
-  assert_eq(fixed, ["text.onAccent", "accent"])
+  assert_eq(fixed, ["text.onAccent", "accent", "accent.fill"])
   let swift = @project.template_text(
     "Sources/TideStarterApp/DesignTokens.swift",
   )
@@ -1191,6 +1191,52 @@ test "the starter's design system is the system's colors and passes its check on
       "    public static let button = Font.system(.headline, weight: .semibold)\n",
     ),
   )
+}
+
+///|
+test "the starter's accent reads as text in both appearances, and white on its fill; check fails an accent that does not" {
+  let text = @project.template_text(@project.design_system_path)
+  let system = @tokens.read(@json.parse(text))
+  let value = (name : String, dark : Bool) => {
+    guard system.colors.iter().find_first(c => c.name == name) is Some(c) &&
+      (if dark { c.dark } else { c.light }) is Some(v) &&
+      v.hex() is Some(rgb) else {
+      fail("no fixed \{name}")
+    }
+    rgb
+  }
+  let reads = (a : @tokens.Rgb, b : String) => {
+    @tokens.contrast(a, @tokens.Rgb::parse(b).unwrap()) >= 4.5
+  }
+  // Black, a grouped row, and that row elevated, as in a split view's column.
+  for surface in ["#000000", "#1C1C1E", "#2C2C2E"] {
+    assert_true(reads(value("accent", true), surface), msg=surface)
+  }
+  for surface in ["#FFFFFF", "#F2F2F7"] {
+    assert_true(reads(value("accent", false), surface), msg=surface)
+  }
+  for dark in [false, true] {
+    assert_true(
+      reads(value("accent.fill", dark), value("text.onAccent", dark).hex()),
+    )
+  }
+  // One value for both appearances, dark enough for white on it or light
+  // enough for a dark row, misses as text in the other.
+  let failed = (light : String, dark : String) => {
+    guard @json.parse(text) is Object(o) &&
+      o.get("colors") is Some(Object(colors)) else {
+      fail("no colors")
+    }
+    colors["accent"] = { "light": light, "dark": dark }
+    @tokens.read(Json::object(o)).check().map(f => f.key())
+  }
+  let pairs = (appearance : String) => {
+    ["base", "grouped", "row"].map(s => {
+      "token_contrast:contrast.accent/surface.\{s}@\{appearance}"
+    })
+  }
+  assert_eq(failed("#0A5FCC", "#0A5FCC"), pairs("dark"))
+  assert_eq(failed("#409CFF", "#409CFF"), pairs("light"))
 }
 
 ///|

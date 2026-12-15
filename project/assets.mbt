@@ -1,9 +1,4 @@
 ///|
-/// The design system's token the accent color and the app icon's fill are
-/// taken from.
-pub let accent_token : String = "accent"
-
-///|
 /// The design system's token the app icon's glyph is drawn in.
 let on_accent_token : String = "text.onAccent"
 
@@ -33,7 +28,7 @@ fn color(
 /// Whether `system` declares a fixed accent color: the asset catalog carries
 /// one, and the targets name it, only then. A system tint is the default.
 pub fn has_accent(system : @tokens.DesignSystem) -> Bool {
-  color(system, accent_token).0 is Some(_)
+  color(system, @tokens.accent_token).0 is Some(_)
 }
 
 ///|
@@ -86,7 +81,9 @@ pub fn assets(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
     })
   }
   file("\{catalog_path}/Contents.json", { "info": catalog_info })
-  guard color(system, accent_token) is (Some(light), dark) else { return found }
+  guard color(system, @tokens.accent_token) is (Some(light), dark) else {
+    return found
+  }
   let colors = [catalog_color(light, dark=false)]
   if dark is Some(dark) && dark != light {
     colors.push(catalog_color(dark, dark=true))

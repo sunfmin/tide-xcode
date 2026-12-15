@@ -14,8 +14,6 @@ import {
 }
 
 // Values
-pub let accent_token : String
-
 pub fn assets(Manifest, @tokens.DesignSystem) -> Array[File]
 
 pub let check_dir : String
