@@ -303,6 +303,15 @@
       "end": 206,
       "hash": "250b84ca282b530a",
       "reason": "run through the built program by cmd/main/approval_wbtest.mbt's 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones'"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Measure.swift",
+      "start": 107,
+      "end": 292,
+      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
+      "hash": "1e03a8a33ebc7d78",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
     }
   ],
   "kept_levels": [
