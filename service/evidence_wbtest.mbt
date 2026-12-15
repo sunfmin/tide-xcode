@@ -24,6 +24,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       is Some((_, mac)) else {
       fail("no Mac variant")
     }
+    // The session of list-long the macOS host never answered.
+    let hung = "session capture-list-long-\{mac.id}: the macOS host did not answer within 60 s, after retrying it once"
     // What the macOS host writes of its one capture, at the sources' revision.
     let capture : @hostwire.Capture = {
       path: "\{root}/mac.png",
@@ -68,7 +70,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       captures: [capture],
       uncovered: [],
       failing: {},
-      crashed: None,
+      crashed: Some({ "list-long": hung }),
     }
     @fs.write_text("\{root}/mac.json", ToJson::to_json(drawn).stringify())
     // A host in the built one's place: the iOS one fails with an error, as
@@ -83,6 +85,10 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     let answer = ToJson::to_json(handle(Evidence(dir~)))
     guard answer is Object(a) &&
       a.get("captures") is Some(Number(1.0, ..)) &&
+      a.get("uncovered")
+      is Some(
+        [{ "state": "list-long", "host": "macOS", "why": String(lost), .. }],
+      ) &&
       a.get("failed") is Some([{ "platform": "iOS", "why": String(why), .. }]) &&
       a.get("evidence") is Some(String(path)) else {
       fail("no evidence: \{answer.stringify()}")
@@ -93,6 +99,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       why.contains("evidence-iOS.log"),
       msg=why,
     )
+    assert_eq(lost, hung)
     // The evidence written names it too, beside the Mac's capture.
     let written = @review.Evidence::read(
       @json.parse(@fs.read_text(path)),

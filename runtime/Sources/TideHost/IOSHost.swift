@@ -33,12 +33,16 @@ public enum Relaunch: Equatable, Sendable {
     /// The app ran but did not answer: on a loaded Mac the same session,
     /// drawn again, answers (`Captures.write` retries it once).
     case hung
+    /// Another process ended it (SIGTERM, SIGKILL): no fault of the
+    /// session's, retried as a hung one is.
+    case killed
 }
 
 extension SceneHost: Hosting {
     public var platform: HostPlatform { Session.host }
     public var catalog: Catalog { module.catalog }
-    /// The macOS host draws in its own process: nothing of it ends alone.
+    /// Drawing in this process, nothing of it ends alone (`MacHost` does
+    /// in one of its own).
     public func relaunched() throws -> Relaunch? { nil }
 }
 

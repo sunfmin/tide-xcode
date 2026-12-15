@@ -16,4 +16,4 @@ From the PlantCare trial of 2026-12-14: a refused `evidence` run had deleted the
 
 ## Amended 2026-12-14: a hung session is drawn once more
 
-From the KanjiDeck trial of 2026-12-14: one session of 192, unanswered for 60 s under load, discarded 135 s of captures; the next run passed. `captures` now ends the hung app, launches it again and draws that session once more. Unanswered again, the run fails, its error naming the captures that finished. Each session's start and end (scenario, variant, device, seconds) and each retry go to stderr, kept in `evidence`'s log.
+From the KanjiDeck trial of 2026-12-14: one session of 192, unanswered for 60 s under load, discarded 135 s of captures; the next run passed. `captures` now ends the hung app, launches it again and draws that session once more. Unanswered again, it costs itself alone ([ADR 0028](0028-mac-captures-in-their-own-process.md)). Each session's start and end (scenario, variant, device, seconds) and each retry go to stderr, kept in `evidence`'s log.
