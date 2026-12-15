@@ -63,6 +63,9 @@ struct Found {
     var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
+    /// A container that is a row of the section holding it, whose fill it
+    /// shows.
+    var row = false
     /// Where a click acts on it, as `Element.hit`.
     var hit: CGRect?
     /// A bar's button in its confirmation placement (`Evidence.confirms`).
@@ -123,9 +126,9 @@ enum Evidence {
                 // A container's own area: what no container inside it and no
                 // bar covers, each as much of it as the window shows (a
                 // scroll view runs past it). A sidebar's is its column's,
-                // the bars aside.
+                // the bars aside; a section's is its rows'.
                 let own = item.frame.intersection(scene)
-                let inside = item.role == "sidebar" ? [] : shown.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
+                let inside = item.role == "sidebar" ? [] : shown.filter { !$0.row }.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
                     planes.contains(role) && frame != own && own.contains(frame)
                 }.map(\.1)
                 background = pixels?.dominant(in: own, excluding: inside + bars)

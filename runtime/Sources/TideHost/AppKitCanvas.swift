@@ -85,11 +85,14 @@ enum Accessibility {
         return found
     }
 
+    /// The name `element` carries itself.
+    static func label(_ element: NSObject) -> String? { string(element, "Label") ?? string(element, "Title") }
+
     /// The name VoiceOver reads of `element`: its label, its title, or
     /// the text of the element titling it, as a `Picker`'s or a
     /// `TextField`'s label titles it.
     static func name(_ element: NSObject) -> String? {
-        string(element, "Label") ?? string(element, "Title") ?? (attribute(element, "TitleUIElement") as? NSObject).flatMap {
+        label(element) ?? (attribute(element, "TitleUIElement") as? NSObject).flatMap {
             string($0, "Value") ?? string($0, "Label") ?? string($0, "Title")
         }
     }
@@ -471,7 +474,7 @@ final class Canvas {
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
                 disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.selected(element),
-                label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
+                label: Accessibility.label(element), shown: shown, frame: frame
             )
         }
     }
@@ -481,7 +484,7 @@ final class Canvas {
     private static let roles: [String: String] = [
         "AXButton": "button", "AXTextField": "text_field", "AXTextArea": "text_field", "AXStaticText": "text",
         "AXHeading": "text", "AXImage": "image", "AXCheckBox": "toggle", "AXSwitch": "toggle", "AXLink": "link",
-        "AXSlider": "slider", "AXPopUpButton": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
+        "AXSlider": "slider", "AXPopUpButton": "picker", "AXDateTimeArea": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
         "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
     ]
 
@@ -489,12 +492,14 @@ final class Canvas {
     /// sheet drawn over it, framed where it is drawn, as the evidence reads
     /// it: text the toolbar holds its title, a heading; the toolbar
     /// item SwiftUI's navigation stack adds `back`; the first pane of a
-    /// split view beside another the `sidebar`.
+    /// split view beside another the `sidebar`; each row of a grouped
+    /// Form's section a `container` in the section's.
     func found() -> [Found] {
         let scene = window.frame
         var found: [Found] = []
-        // `control`: the stock control `element` is a part of, if any.
-        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, of control: NSObject? = nil) {
+        // `control`: the stock control `element` is a part of, if any;
+        // `rows`: the rows its window's Forms draw.
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
@@ -504,11 +509,13 @@ final class Canvas {
             }
             if var mapped = Canvas.roles[role], let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
-                let value = Accessibility.attribute(element, "Value") as? String
-                // A part is named as its control: a scroller, which no app
-                // names, by its role (`scroll bar`), as VoiceOver reads it.
+                let value = Canvas.date(element) ?? Accessibility.attribute(element, "Value") as? String
+                // A text is named by itself: the label titling a
+                // `LabeledContent`'s value is a text of its own. A part is
+                // named as its control: a scroller, which no app names, by
+                // its role (`scroll bar`), as VoiceOver reads it.
                 let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
-                    ?? Accessibility.name(element)
+                    ?? (mapped == "text" ? Accessibility.label(element) : Accessibility.name(element))
                 let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
                 let acted = !["text", "image", "container", "toolbar"].contains(mapped)
                 found.append(Found(
@@ -519,12 +526,18 @@ final class Canvas {
                     selected: acted && Accessibility.selected(element), part: control != nil,
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil
                 ))
+                if role == "AXGroup", let section = Accessibility.frame(element) {
+                    found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
+                }
             }
+            // One control, its arrows and its calendar the system's.
+            if role == "AXDateTimeArea" { return }
             let stock = Canvas.stockControls.contains(role) ? element : control
-            for child in children { walk(child, inScene, of: stock) }
+            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, of: stock) }
         }
-        for (_, elements, inScene) in drawnWindows {
-            for element in elements { walk(element, inScene) }
+        for (window, elements, inScene) in drawnWindows {
+            let rows = Canvas.formRows(in: window)
+            for element in elements { walk(element, inScene, rows: rows) }
         }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
@@ -535,6 +548,46 @@ final class Canvas {
             title.id = item.id ?? "navigation-title"
             return title
         }
+    }
+
+    /// The screen frames of the views SwiftUI lays over a grouped Form's
+    /// rows for their focus rings, one as wide as its section for each row,
+    /// its separator shown or not; a control's own ring is among them. The
+    /// rows are no accessibility elements (macOS 27.2).
+    private static func formRows(in window: NSWindow) -> [NSRect] {
+        guard let content = window.contentView else { return [] }
+        return views(in: content).filter { String(describing: type(of: $0)) == "_FocusRingView" && !$0.isHiddenOrHasHiddenAncestor }
+            .map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
+    }
+
+    /// Those of `rows` a Form's `section` is made of, from its top: each as
+    /// wide as it and touching the next. None for a section of one row,
+    /// which is its row.
+    private static func rows(of section: NSRect, among rows: [NSRect]) -> [NSRect] {
+        let own = rows.filter { abs($0.width - section.width) < 1 && section.insetBy(dx: -1, dy: -1).contains($0) }.sorted { $0.maxY > $1.maxY }
+        let touching = zip(own, own.dropFirst()).allSatisfy { abs($0.minY - $1.maxY) < 1 }
+        return own.count > 1 && touching ? own : []
+    }
+
+    /// Whether `child` is the text its parent `element` already is: SwiftUI
+    /// hosts a `LabeledContent`'s value in a selectable text of AppKit's,
+    /// and both are elements (macOS 27.2).
+    private static func repeats(_ child: NSObject, _ element: NSObject) -> Bool {
+        func said(_ text: NSObject) -> String? { Accessibility.string(text, "Role") == "AXStaticText" ? Accessibility.string(text, "Value") : nil }
+        return said(element).map { $0 == said(child) } ?? false
+    }
+
+    /// What a `DatePicker` shows, its date, its time or both, in its own
+    /// locale; nil for any other element.
+    private static func date(_ element: NSObject) -> String? {
+        guard let picker = element as? NSDatePickerCell else { return nil }
+        let format = DateFormatter()
+        format.locale = picker.locale ?? .current
+        format.calendar = picker.calendar ?? format.locale.calendar
+        format.timeZone = picker.timeZone ?? .current
+        format.dateStyle = picker.datePickerElements.contains(.yearMonth) ? .medium : .none
+        format.timeStyle = picker.datePickerElements.contains(.hourMinute) ? .short : .none
+        return format.string(from: picker.dateValue)
     }
 
     /// AppKit's stock controls whose parts are elements of their own (a

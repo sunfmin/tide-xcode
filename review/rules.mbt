@@ -148,7 +148,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -162,7 +162,7 @@ pub impl @help.Table for Rule with fn help(self) {
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
     MacSizing =>
-      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, and a List row as tall as its wrapped label, not judged), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
+      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, and a List row as tall as its wrapped label, not judged), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
@@ -298,9 +298,8 @@ fn Capture::form_field(self : Capture, e : Element) -> Bool {
 ///|
 /// How tall `e` is hit: its `hit` area's height, as the host reads it, or
 /// its drawn one. As UIKit hits it on iOS and iPadOS, too: across a bar's
-/// height in a `toolbar`; a `text_field` across its list row, the innermost
-/// container holding it when that is under twice `target` tall, one row of
-/// controls; elsewhere its drawn height.
+/// height in a `toolbar`; a field or a picker across its `list_row`;
+/// elsewhere its drawn height.
 fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
   let drawn = e.hit.map_or(e.height.unwrap_or(1000.0), h => h.h)
   guard !(self.variant.platform is MacOS) else { drawn }
@@ -309,13 +308,35 @@ fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
     .iter()
     .filter(t => t.role == "toolbar" && t.id != e.id && held(e, [t]))
     .fold(init=drawn, (h, t) => @cmp.maximum(h, t.height.unwrap_or(0.0)))
-  if e.role == "text_field" &&
-    parent(among, e) is Some(row) &&
-    row.height is Some(h) &&
-    h < 2.0 * target {
-    tall = @cmp.maximum(tall, h)
+  if self.list_row(e, target) is Some(row) {
+    tall = @cmp.maximum(tall, row.h)
   }
   tall
+}
+
+///|
+/// The list row of `e`, a `text_field` or a `picker` on iOS or iPadOS, whose
+/// size in a row is the system's: the innermost container holding it, when
+/// that is under twice `target` tall, one row of controls.
+fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
+  guard !(self.variant.platform is MacOS) &&
+    (e.role == "text_field" || e.role == "picker") &&
+    parent(Array::from_fixed_array(self.elements), e) is Some(row) &&
+    row.box() is Some(b) &&
+    b.h < 2.0 * target else {
+    return None
+  }
+  Some(b)
+}
+
+///|
+/// How wide `e` is hit: a picker its `list_row`'s width, a one-letter choice
+/// drawn narrow; else its `hit` area's, as the host reads it, or its own.
+fn Capture::hit_width(self : Capture, e : Element, target : Double) -> Double {
+  match self.list_row(e, target) {
+    Some(row) if e.role == "picker" => row.w
+    _ => e.hit.map_or(e.width.unwrap_or(1000.0), h => h.w)
+  }
 }
 
 ///|
@@ -434,9 +455,9 @@ pub fn run(
         )
       }
       let target = system.minimum_target(c.variant.platform)
-      let wide = e.hit.map_or(e.width.unwrap_or(1000.0), h => h.w)
+      let narrow = c.hit_width(e, target) < target
       let short = c.hit_height(e, target) < target && !c.form_field(e)
-      if interactive_role(e.role) && !e.part && (wide < target || short) {
+      if interactive_role(e.role) && !e.part && (narrow || short) {
         gather.add(
           Target.finding(
             at,

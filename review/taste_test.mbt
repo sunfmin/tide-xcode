@@ -846,3 +846,111 @@ test "readable_width: right to left, a control row's label is at its right, its 
   assert_eq(mirrored([row, switch(38)]), ["readable_width:S/s#detail.toggle"])
   assert_eq(mirrored([row, switch(600)]), [])
 }
+
+///|
+/// What the size, spacing and repeat rules find in `elements`.
+fn form_finds(
+  elements : Array[Map[String, Json]],
+  platform : String,
+) -> Array[String] raise {
+  [
+    ..finds("target_size", elements, platform~, size="1032x1376"),
+    ..finds("spacing", elements, platform~, size="1032x1376"),
+    ..finds("repeated_text", elements, platform~, size="1032x1376"),
+  ]
+}
+
+///|
+test "a Form's stock rows, as each host reads them, trip no size, spacing or repeat rule" {
+  let named = (label : String) => { "label": Json::string(label) }
+  let part = (id, frame) => {
+    el(id, "button", frame, fields={ "label": "Remaining", "part": true })
+  }
+  // An iPad's: a row each, its picker and its date 34.5 pt tall in 44.
+  let row = (id, y) => section(id, [376, y, 560, 44], background="#FFFFFF")
+  let ipad = [
+    row("row", 196),
+    line("text", "Roaster", [396, 208, 58.5, 20.5]),
+    line("text-2", "Fritz Coffee", [827, 208, 89, 20.5]),
+    row("row-2", 240),
+    el(
+      "detail.roast",
+      "picker",
+      [849.5, 245, 66.5, 34.5],
+      fields=named("Roast"),
+    ),
+    row("row-3", 284),
+    line("text-3", "Roasted On", [396, 296, 89, 20.5]),
+    el("detail.roasted", "picker", [798, 289, 118, 34.5], fields=named("Date")),
+    row("row-4", 328),
+    part("less", [822, 334, 46.5, 32]),
+    part("more", [869.5, 334, 46.5, 32]),
+    row("row-5", 372),
+    line("text-4", "Enough For", [396, 384, 87.5, 20.5]),
+    line("text-5", "12 cups", [857, 384, 59, 20.5]),
+  ]
+  assert_eq(form_finds(ipad, "iPadOS"), [])
+  // A Mac's: a section's rows, as tall as the control each holds.
+  let row = (id, y, height : Double) => section(id, [600, y, 520, height])
+  let mac = [
+    section("section", [600, 118, 520, 193]),
+    row("row", 118, 37),
+    line("text", "Roaster", [610, 128.5, 47, 16]),
+    line("text-2", "Fritz Coffee", [1038, 128.5, 72, 16]),
+    row("row-2", 155, 38),
+    line("text-3", "Roast", [610, 165.5, 35, 16]),
+    el("detail.roast", "picker", [1032, 162, 78, 24], fields=named("Roast")),
+    row("row-3", 193, 40),
+    line("text-4", "Roasted On", [610, 204, 71, 16]),
+    el("detail.roasted", "picker", [1012, 200, 98, 24], fields=named("Date")),
+    row("row-4", 233, 41),
+    line("text-5", "Remaining", [610, 244, 64, 16]),
+    line("detail.grams", "180 g", [1046, 244, 36, 16]),
+    part("more", [1090, 240, 20, 12]),
+    part("less", [1090, 252, 20, 12]),
+    row("row-5", 274, 37),
+    line("text-6", "Enough For", [610, 285, 70, 16]),
+    line("text-7", "12 cups", [1063, 285, 47, 16]),
+  ]
+  assert_eq(form_finds(mac, "macOS"), [])
+}
+
+///|
+test "a Form row's own button, stack and repeated text are judged" {
+  let button = (frame : Array[Double]) => {
+    el("go", "button", frame, fields={ "label": "Go" })
+  }
+  let row = section("row", [376, 240, 560, 44], background="#FFFFFF")
+  let framed = [row, button([856, 247, 60, 30])]
+  assert_eq(form_finds(framed, "iPadOS"), ["target_size:S/s#go"])
+  // A picker outside a row has no row to be measured by.
+  let alone = el("pick", "picker", [849.5, 245, 35.5, 34.5], fields={
+    "label": "Roast",
+  })
+  assert_eq(form_finds([alone], "iPadOS"), ["target_size:S/s#pick"])
+  assert_eq(form_finds([row, alone], "iPadOS"), [])
+  // A field the app frames narrow in its row is the app's.
+  let field = el("grams", "text_field", [849.5, 245, 35.5, 34.5], fields={
+    "label": "Grams",
+  })
+  assert_eq(form_finds([row, field], "iPadOS"), ["target_size:S/s#grams"])
+  let stack = [
+    section("section", [600, 118, 520, 108]),
+    section("row", [600, 118, 520, 71]),
+    line("first", "Washed", [610, 128, 61, 16]),
+    line("second", "Sun dried", [610, 162, 60, 16]),
+    section("row-2", [600, 189, 520, 37]),
+    line("third", "Washed", [610, 199.5, 61, 16]),
+  ]
+  assert_eq(form_finds(stack, "macOS"), [
+    "spacing:S/s#second", "repeated_text:S/s#first",
+  ])
+}
+
+///|
+test "mac_sizing: a date picker's calendar is as tall as macOS draws it" {
+  let calendar = el("day", "picker", [691, 100, 139, 148], fields={
+    "label": "Day",
+  })
+  assert_eq(finds("mac_sizing", [calendar], platform="macOS"), [])
+}

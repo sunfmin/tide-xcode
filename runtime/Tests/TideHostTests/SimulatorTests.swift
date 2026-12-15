@@ -404,6 +404,52 @@ final class SimulatorTests: XCTestCase {
         XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(framed)")
     }
 
+    /// A Form row's menu `Picker` and `DatePicker`, compact or a calendar,
+    /// are each one `picker` with the ID given them, and a button the app
+    /// frames in a row stays a `button`. Opt in as the tests above.
+    func testAnIPadFormsPickerAndDatePickerAreEachOnePickerWithItsID() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let date = "selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date"
+        try text.replacingOccurrences(of: title, with: """
+                    Picker(selection: .constant("a")) { Text("Light").tag("a") } label: { Text("Roast") }.accessibilityIdentifier("roast")
+                    DatePicker(\(date)) { Text("Roasted On") }.accessibilityIdentifier("roasted")
+                    DatePicker(\(date)) { Text("Opened") }.datePickerStyle(.graphical).disabled(true).accessibilityIdentifier("opened")
+                    HStack {
+                        Text("Act")
+                        Button {} label: { Text("Go").frame(width: 60, height: 30) }.buttonStyle(.borderless).accessibilityIdentifier("go")
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: "ipad-light")).error)
+        let path = scratch.appendingPathComponent("detail.png").path
+        let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+        let pickers = elements.filter { $0.role == "picker" }
+        XCTAssertEqual(pickers.map(\.id), ["roast", "roasted", "opened"], "\(elements)")
+        XCTAssertEqual(pickers.map(\.label), ["Roast, Light", "Date Picker", "Opened"])
+        XCTAssertEqual(pickers[1].value?.hasSuffix("2023"), true, "\(pickers[1])")
+        XCTAssertEqual(pickers.map(\.enabled), [true, true, false])
+        let buttons = elements.filter { $0.role == "button" && !$0.id.hasPrefix("detail.") }
+        XCTAssertEqual(buttons.map(\.id), ["go"], "no day or month of the calendar's")
+        XCTAssertEqual(buttons.first?.frame[3], 30)
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. Opt in
