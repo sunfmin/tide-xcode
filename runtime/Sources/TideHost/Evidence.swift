@@ -157,6 +157,24 @@ enum Evidence {
         return !frame.isNull && frame.width < window.width ? frame : nil
     }
 
+    /// The area a touch acts on a control in, `drawn` in `window` (a stock
+    /// `+`, 41.5 pt wide, touched 62): `drawn` and every whole point out from
+    /// its middle that `acts`; nil when that is not a point more than `drawn`.
+    static func touched(_ drawn: CGRect, in window: CGRect, acts: (CGPoint) -> Bool) -> CGRect? {
+        let middle = CGPoint(x: drawn.midX, y: drawn.midY)
+        func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
+            var far: CGFloat = 0
+            while true {
+                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
+                guard window.contains(next), acts(next) else { return far }
+                far += 1
+            }
+        }
+        let (left, right, up, down) = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
+        let hit = drawn.union(CGRect(x: middle.x - left, y: middle.y - up, width: left + right, height: up + down))
+        return hit.width >= drawn.width + 1 || hit.height >= drawn.height + 1 ? hit : nil
+    }
+
     /// Whether a view is a `container`, from what kind of view it is: the
     /// controller's drawn view, a scroll view that is not a text view (a
     /// text view scrolls, and is its field's), or a cell.

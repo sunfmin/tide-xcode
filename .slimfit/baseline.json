@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 18403,
-      "test_lines": 10433,
-      "tests": 349,
+      "prod_lines": 18495,
+      "test_lines": 10751,
+      "tests": 359,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4736,
+      "covered_lines": 4783,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5155,
-      "test_lines": 2932,
-      "tests": 133,
+      "prod_lines": 5222,
+      "test_lines": 3053,
+      "tests": 136,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2560,
+      "covered_lines": 2590,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2859,
-      "test_lines": 594,
-      "tests": 57,
+      "prod_lines": 2871,
+      "test_lines": 625,
+      "tests": 59,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1024,
+      "covered_lines": 1029,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -79,6 +79,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "service/host.mbt:234 allow_missing: @fs.remove raises NotFound only when a build readdir listed is gone by its removal, i.e. another host's evict removed it in between; no fast single-process test stages that race. Screens.swift:443: the iPad Form's footer condition, inside #if !os(macOS) view body, which the suite's macOS swift test never compiles; iPad render reviews see it"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 2.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test reaches neither Canvas.covered's hitTest nil check nor Canvas.walk's UIStepper flag, both UIKit glue; the opt-in SimulatorTests.testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem passes unmutated and fails on each of the two mutants (run 2026-12-15)"
     }
   ],
   "kept": [
@@ -259,20 +266,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2218,
-      "test_seconds": 1045.492
+      "uncovered_lines": 2216,
+      "test_seconds": 1042.21
     },
     "runtime": {
-      "uncovered_lines": 893,
-      "test_seconds": 194.09
+      "uncovered_lines": 896,
+      "test_seconds": 205.256
     },
     "starter": {
-      "uncovered_lines": 467,
-      "test_seconds": 4.846
+      "uncovered_lines": 468,
+      "test_seconds": 4.962
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.554
+      "test_seconds": 0.482
     }
   }
 }

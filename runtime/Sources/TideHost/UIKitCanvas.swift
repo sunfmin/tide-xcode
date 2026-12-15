@@ -386,23 +386,11 @@ final class Canvas {
     }
 
     /// Where a touch acts on a bar's button UIKit draws as a control of its
-    /// own (a stock `+`, 41.5 pt wide, touched 62), read by hit testing out
-    /// from its middle; nil when that is no more than `drawn`, or the
-    /// control is the app's own view.
+    /// own (`Evidence.touched`), read by hit testing; nil when the control is
+    /// the app's own view.
     private func touched(_ element: NSObject, drawn: CGRect) -> CGRect? {
         guard let control = element as? UIControl else { return nil }
-        let middle = CGPoint(x: drawn.midX, y: drawn.midY)
-        func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
-            var far: CGFloat = 0
-            while true {
-                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
-                guard window.bounds.contains(next), window.hitTest(next, with: nil)?.isDescendant(of: control) == true else { return far }
-                far += 1
-            }
-        }
-        let (left, right, up, down) = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
-        let hit = drawn.union(CGRect(x: middle.x - left, y: middle.y - up, width: left + right, height: up + down))
-        return hit.width >= drawn.width + 1 || hit.height >= drawn.height + 1 ? hit : nil
+        return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
     }
 
     /// The primary column of each split view drawn beside its other
