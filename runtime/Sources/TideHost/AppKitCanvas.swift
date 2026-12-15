@@ -97,6 +97,28 @@ enum Accessibility {
         }
     }
 
+    /// The font `element`'s text is drawn in: its AppKit control's, or as
+    /// the attributed text of a SwiftUI `Text`, or the attributed label of
+    /// its control, names it (macOS 27.2).
+    static func font(_ element: NSObject, text: String?) -> TextFont? {
+        let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font
+        if let own { return TextFont(name: own.fontName, points: own.pointSize) }
+        let ranged = NSSelectorFromString("accessibilityAttributedStringForRange:")
+        var said: NSAttributedString?
+        if let text, element.responds(to: ranged) {
+            typealias Ranged = @convention(c) (AnyObject, Selector, NSRange) -> NSAttributedString?
+            said = unsafeBitCast(element.method(for: ranged), to: Ranged.self)(element, ranged, NSRange(location: 0, length: (text as NSString).length))
+        }
+        if said?.length ?? 0 == 0, !(element is NSView) {
+            said = element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AXAttributedDescription")) as? NSAttributedString
+        }
+        return TextFont.least(TextFont.fonts(of: said) { attributes in
+            guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
+                  let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { return nil }
+            return (name, size)
+        })
+    }
+
     static func frame(_ element: NSObject) -> NSRect? {
         if let frame = attribute(element, "Frame") as? NSRect { return frame }
         guard let position = (attribute(element, "Position") as? NSValue)?.pointValue,
@@ -541,7 +563,8 @@ final class Canvas {
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil,
                     multiline: mapped == "text_field" && Canvas.multiline(element),
-                    hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil
+                    hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
+                    font: Accessibility.font(element, text: text)
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }

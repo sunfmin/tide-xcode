@@ -943,6 +943,9 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: false,
         hit: None,
         background: None,
+        points: None,
+        weight: None,
+        foreground: None,
       },
       {
         id: "navigation-title",
@@ -959,7 +962,10 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         multiline: false,
         truncated: false,
         hit: None,
-        background: None,
+        background: Some("#F2F2F7"),
+        points: Some(34),
+        weight: Some("bold"),
+        foreground: Some("#000000"),
       },
       {
         id: "add",
@@ -977,6 +983,9 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: true,
         hit: Some([0, 100, 393, 44]),
         background: None,
+        points: None,
+        weight: None,
+        foreground: None,
       },
       {
         id: "container",
@@ -994,6 +1003,9 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         truncated: false,
         hit: None,
         background: Some("#F2F2F7"),
+        points: None,
+        weight: None,
+        foreground: None,
       },
     ]),
     approximations: [],
@@ -1063,6 +1075,13 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     (true, false, Some(100.0), Some(44.0)),
   )
   assert_eq(read[3].background, Some("#F2F2F7"))
+  // A text's color is measured, its size and weight its view's.
+  assert_eq(
+    (read[1].foreground, read[1].background, read[1].measured),
+    (Some("#000000"), Some("#F2F2F7"), true),
+  )
+  assert_eq((read[1].points, read[1].weight), (Some(34.0), "bold"))
+  assert_eq((read[3].measured, read[3].points), (false, None))
   assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
@@ -1229,7 +1248,7 @@ test "evidence: a Korean Mac capture titled in English, its catalog holding the 
 }
 
 ///|
-test "the starter's design system is the system's colors and passes its check on every platform combination" {
+test "the starter's design system is the system's colors but its tint and quiet text, and passes its check on every platform combination" {
   let all = [
     @design.Platform::IOS,
     @design.Platform::IPadOS,
@@ -1249,8 +1268,9 @@ test "the starter's design system is the system's colors and passes its check on
     let ds = @tokens.read(@json.parse(@project.seed_design_system(m)))
     assert_eq(ds.check().map(f => f.key()), [], msg="\{mask}")
   }
-  // Text and surfaces are the system's; the accent, the app's tint, the
-  // fill of what is prominent and the text on it are the fixed ones.
+  // Text and surfaces are the system's; quiet text, which the system's grey
+  // has under 4.5:1 (ADR 0038), the accent, the app's tint, the fill of what
+  // is prominent and the text on it are the fixed ones.
   guard @json.parse(@project.template_text(@project.design_system_path))
     is Object(o) &&
     o.get("colors") is Some(Object(colors)) else {
@@ -1266,11 +1286,11 @@ test "the starter's design system is the system's colors and passes its check on
     })
     .map(c => c.0)
     .collect()
-  assert_eq(fixed, ["text.onAccent", "accent", "accent.fill"])
+  assert_eq(fixed, ["text.secondary", "text.onAccent", "accent", "accent.fill"])
   let swift = @project.template_text(
     "Sources/TideStarterApp/DesignTokens.swift",
   )
-  assert_true(swift.contains("Color(uiColor: .secondaryLabel)"))
+  assert_true(swift.contains("Color(uiColor: .label)"))
   assert_true(
     swift.contains(
       "    public static let button = Font.system(.headline, weight: .semibold)\n",

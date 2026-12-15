@@ -386,7 +386,8 @@ final class Canvas {
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
-                        )
+                        ),
+                        font: Canvas.font(of: element, input: input)
                     ))
                 }
             }
@@ -426,6 +427,19 @@ final class Canvas {
             text.addAttribute(.font, value: font, range: range)
         }
         return known ? text : nil
+    }
+
+    /// The font `element`'s text is drawn in: its field's, that of the
+    /// labels UIKit draws in it, or as its attributed label names it.
+    private static func font(of element: NSObject, input: UIView?) -> TextFont? {
+        func labels(_ view: UIView) -> [UIFont] { ((view as? UILabel)?.font).map { [$0] } ?? view.subviews.flatMap(labels) }
+        let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
+        let fonts = drawn.map { TextFont(name: $0.fontName, points: $0.pointSize) }
+        return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: element.accessibilityAttributedLabel) { tokens in
+            guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
+                  let size = tokens[NSAttributedString.Key("UIAccessibilityTokenFontSize")] as? Double else { return nil }
+            return (name, size)
+        } : fonts)
     }
 
     /// The font `name` names: the system's (`.SFUI-Semibold`) by its weight

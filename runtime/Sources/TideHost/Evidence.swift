@@ -50,8 +50,16 @@ public struct Element: Codable, Equatable {
     /// for the button alone in it, or what UIKit gives a bar's own button.
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
-    /// area it alone shows is drawn in.
+    /// area it alone shows is drawn in. With a `foreground`, what that text
+    /// is drawn on.
     public var background: String?
+    /// The size of its text in points and its weight (`semibold`), as its
+    /// view says; the smallest text's, where a control's label sets several.
+    public var points: Double?
+    public var weight: String?
+    /// The color of its text, `#RRGGBB`, read off the frame's pixels
+    /// (`Pixels.ink`); left out where they do not tell it.
+    public var foreground: String?
 }
 
 /// What a canvas found of an element before the frame's pixels are read.
@@ -82,11 +90,60 @@ struct Found {
     var hit: CGRect?
     /// A bar's button in its confirmation placement (`Evidence.confirms`).
     var confirmation = false
+    /// Its text's font, as its view says.
+    var font: TextFont?
+}
+
+/// A text's size in points and its weight as SwiftUI names it.
+struct TextFont: Equatable {
+    var points: Double
+    var weight: String
+
+    /// Of the font accessibility names `name` (`.SFNS-Semibold`,
+    /// `Georgia-Bold`): a name that says no weight is regular.
+    init(name: String, points: Double) {
+        self.points = points
+        let said = name.split(separator: "-").dropFirst().joined().lowercased()
+        // `ultralight` before `light`, `semibold` before `bold`.
+        weight = ["ultralight", "thin", "light", "medium", "semibold", "bold", "heavy", "black"].first(where: said.contains) ?? "regular"
+    }
+
+    /// The font of a label set in `fonts`: its smallest, the lightest of
+    /// two weights of that size, as the contrast it needs is the most.
+    static func least(_ fonts: [TextFont]) -> TextFont? {
+        let bold = ["bold", "heavy", "black"]
+        return fonts.min { $0.points < $1.points || ($0.points == $1.points && !bold.contains($0.weight) && bold.contains($1.weight)) }
+    }
+
+    /// The fonts of `text`, each run's as `named` reads its attributes.
+    static func fonts(of text: NSAttributedString?, named: ([NSAttributedString.Key: Any]) -> (String, Double)?) -> [TextFont] {
+        guard let text else { return [] }
+        var fonts: [TextFont] = []
+        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, _ in
+            if let (name, points) = named(attributes) { fonts.append(TextFont(name: name, points: points)) }
+        }
+        return fonts
+    }
 }
 
 enum Evidence {
     /// The roles whose `background` is read.
     static let planes: Set<String> = ["container", "sidebar"]
+
+    /// The roles whose own words alone are in their frame, and those whose
+    /// label shares it with an icon or a control.
+    static let texts: Set<String> = ["text", "text_field"]
+    static let labelled: Set<String> = ["button", "link", "toggle", "tab", "menu", "picker", "back"]
+
+    /// The color of `item`'s text and of what it is drawn on, off the
+    /// frame's pixels: nil for one that shows no words, or not all of them,
+    /// past the window's edge or under one of `bars`.
+    private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
+        let words = texts.contains(item.role) ? item.text : (labelled.contains(item.role) ? item.label : nil)
+        guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
+              !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
+        return pixels.ink(in: item.frame, excluding: parts.filter(item.frame.intersects), label: labelled.contains(item.role))
+    }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`
     /// (an iOS `Toggle`'s `UISwitch`) lying within a named
@@ -124,6 +181,7 @@ enum Evidence {
         let pixels = Pixels(png, scale: scale)
         var counts: [String: Int] = [:]
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
+        let parts = shown.filter(\.part).map(\.frame)
         return shown.map { item in
             let id: String
             if let given = item.id {
@@ -149,11 +207,13 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
+            let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background ?? ink?.on,
+                points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
     }
@@ -288,6 +348,107 @@ struct Pixels {
         return (channels.max()! - channels.min()!) / 255
     }
 
+    /// The contrast, as WCAG 2 has it, over which a pixel is ink and not
+    /// its background's dither or glass.
+    static let inked = 1.25
+    /// The most of a line of text its ink covers; text measured 0.2 to 0.46
+    /// of its box, a filled shape or a picture more.
+    static let inkedMost = 0.6
+
+    /// The color of the text drawn in `rect`, outside `excluding`, and of
+    /// what it is drawn on, the color most of `rect` shows; nil where the
+    /// pixels do not tell. The text's is the one furthest in contrast from
+    /// that, as a glyph's edges are smoothed toward it.
+    ///
+    /// A `label`'s rect holds an icon or a chevron too, and lines of other
+    /// colors: it is read line by line, each line by its runs of ink, and
+    /// the faintest run wide enough to be words is the one answered. One at
+    /// the rect's top or bottom is the control's own outline.
+    func ink(in rect: CGRect, excluding: [CGRect], label: Bool) -> (text: String, on: String)? {
+        let s = Double(scale)
+        let (x0, x1) = (max(0, Int(rect.minX * s)), min(width, Int((rect.maxX * s).rounded(.up))))
+        let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
+        guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
+        let (columns, rows) = (x1 - x0, y1 - y0)
+        let under = Pixels.luminance(ground)
+        // Each color's contrast with the ground, worked out once.
+        var known: [UInt32: Double] = [:]
+        var contrast = [Double](repeating: 1, count: columns * rows)
+        for y in 0..<rows {
+            for x in 0..<columns {
+                let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
+                if excluding.contains(where: { $0.contains(at) }) { continue }
+                let rgb = color(x0 + x, y0 + y)
+                let found = known[rgb] ?? {
+                    let own = Pixels.luminance(rgb)
+                    return (max(own, under) + 0.05) / (min(own, under) + 0.05)
+                }()
+                known[rgb] = found
+                contrast[y * columns + x] = found
+            }
+        }
+        func inked(_ x: Int, _ y: Int) -> Bool { contrast[y * columns + x] > Pixels.inked }
+        /// The strongest pixel of a part of the rect, when ink covers no
+        /// more of it than text does.
+        func strongest(_ xs: Range<Int>, _ ys: Range<Int>) -> (contrast: Double, color: UInt32)? {
+            var best = (contrast: 1.0, color: ground)
+            var count = 0
+            for y in ys {
+                for x in xs where inked(x, y) {
+                    count += 1
+                    if contrast[y * columns + x] > best.contrast { best = (contrast[y * columns + x], color(x0 + x, y0 + y)) }
+                }
+            }
+            return count > 0 && Double(count) <= Pixels.inkedMost * Double(xs.count * ys.count) ? best : nil
+        }
+        /// The runs of ink of the part of the rect, each one line: cut into
+        /// lines, each line where a gap is over 0.6 of its height, as
+        /// between words none is, or over 6 points, less than an icon stands
+        /// from its text (large words part there, to no harm), and each run
+        /// again, as an icon as tall as two lines beside it makes them one.
+        func runs(_ xs: Range<Int>, _ ys: Range<Int>) -> [(xs: Range<Int>, ys: Range<Int>)] {
+            Pixels.spans(ys, gap: 0) { y in xs.contains { inked($0, y) } }.flatMap { line in
+                Pixels.spans(xs, gap: Int(min(0.6 * Double(line.count), 6 * s))) { x in line.contains { inked(x, $0) } }.flatMap { run in
+                    run == xs && line == ys ? [(run, line)] : runs(run, line)
+                }
+            }
+        }
+        let found: (contrast: Double, color: UInt32)?
+        if label {
+            // A run twice as wide as tall is words: an icon is not.
+            found = runs(0..<columns, 0..<rows).filter {
+                $0.ys.lowerBound > 0 && $0.ys.upperBound < rows && Double($0.ys.count) >= 4 * s && $0.xs.count >= 2 * $0.ys.count
+            }.compactMap { strongest($0.xs, $0.ys) }.min { $0.contrast < $1.contrast }
+        } else {
+            found = strongest(0..<columns, 0..<rows)
+        }
+        return found.map { (String(format: "#%06X", $0.color), on) }
+    }
+
+    /// The runs of `all` that are `on`, two no more than `gap` apart one.
+    private static func spans(_ all: Range<Int>, gap: Int, on: (Int) -> Bool) -> [Range<Int>] {
+        var spans: [Range<Int>] = []
+        for i in all where on(i) {
+            if let last = spans.last, i - last.upperBound <= gap { spans[spans.count - 1] = last.lowerBound..<(i + 1) } else { spans.append(i..<(i + 1)) }
+        }
+        return spans
+    }
+
+    /// The relative luminance of `rgb`, as WCAG 2 defines it.
+    private static func luminance(_ rgb: UInt32) -> Double {
+        func linear(_ shift: UInt32) -> Double {
+            let c = Double(rgb >> shift & 0xFF) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
+    }
+
+    /// The color of the pixel at `x`, `y`.
+    private func color(_ x: Int, _ y: Int) -> UInt32 {
+        let i = (y * width + x) * 4
+        return UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2])
+    }
+
     /// Calls `each` with the color of `rect` at every point outside
     /// `excluding`, and answers how many it took. A translucent pixel counts
     /// as drawn over black: the frame's opaque parts are what a reader sees.
@@ -301,8 +462,7 @@ struct Pixels {
             while x < area.maxX {
                 let (px, py) = (Int(x * Double(scale)), Int(y * Double(scale)))
                 if px < width, py < height, !excluding.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
-                    let i = (py * width + px) * 4
-                    each(UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]))
+                    each(color(px, py))
                     total += 1
                 }
                 x += 1

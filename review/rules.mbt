@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged."
+      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -153,7 +153,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -418,6 +418,148 @@ fn Capture::hit_width(self : Capture, e : Element, target : Double) -> Double {
 }
 
 ///|
+/// How much fainter than its color a small text's smoothed edges may have it
+/// measured (a large one's strokes are wide enough to show it whole), as a share of its contrast: 0.07 for 10 pt text on macOS 27.2.
+let smoothed : Double = 0.1
+
+///|
+/// How an element's text reads against what it is drawn on.
+priv enum Legible {
+  /// It shows no text to judge: none, hidden or disabled.
+  NoText
+  /// It reaches the contrast it needs.
+  Reads
+  Faint(have~ : Double, need~ : Double)
+  /// Nothing says whether it does, and why.
+  Unsure(String)
+}
+
+///|
+/// How `e`'s text reads: a text's or a field's own, a control's its label.
+/// Text of no known size is judged only where every size answers alike.
+fn Capture::legible(self : Capture, e : Element) -> Legible {
+  let words = if interactive_role(e.role) && e.role != "text_field" {
+    e.label
+  } else {
+    e.text
+  }
+  guard !e.hidden && e.enabled && !e.part && words is Some(w) && w != "" else {
+    return NoText
+  }
+  if self.variant.platform is MacOS &&
+    e.heading &&
+    held(e, self.elements.iter().filter(s => s.role == "sidebar").collect()) {
+    return Unsure(
+      "macOS draws a sidebar's section headers, in a grey of its own below 4.5:1",
+    )
+  }
+  guard e.foreground.bind(@tokens.Rgb::parse) is Some(fg) &&
+    e.background.bind(@tokens.Rgb::parse) is Some(bg) else {
+    return Unsure(
+      "its host could not tell its text's color from the pixels (an icon's control has none)",
+    )
+  }
+  let have = @tokens.contrast(fg, bg)
+  let bold = @tokens.bold(e.weight)
+  let most = @tokens.minimum_contrast(@tokens.large_text(0.0, bold))
+  let need = match e.points {
+    Some(points) => @tokens.minimum_contrast(@tokens.large_text(points, bold))
+    None => @tokens.minimum_contrast(true)
+  }
+  let small = need > @tokens.minimum_contrast(true)
+  if have < need && small && e.measured && have >= need * (1.0 - smoothed) {
+    Unsure(
+      "measured so little under the contrast it needs that its smoothed edges may be all it lacks",
+    )
+  } else if have < need {
+    Faint(have~, need~)
+  } else if e.points is None && have < most {
+    Unsure(
+      "its host could not tell its text's size, and it reads only if it is large",
+    )
+  } else {
+    Reads
+  }
+}
+
+///|
+/// Elements a rule could not judge, so that no finding is read as a pass.
+#derive(Eq, Debug, ToJson)
+pub struct Unjudged {
+  rule : String
+  /// How many it could not judge, of how many it is for.
+  elements : Int32
+  of : Int32
+  why : String
+}
+
+///|
+/// What the rules could not judge in `captures`, each rule and reason once.
+pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
+  let mut texts = 0
+  let unsure : Map[String, Int32] = Map([])
+  let mut drawn = 0
+  let mut measured = 0
+  let sized = [TypeScale, Readable, Scaling, MacSizing].map(rule => {
+    (rule, Ref(0), Ref(0))
+  })
+  for c in captures {
+    for e in c.elements {
+      match c.legible(e) {
+        NoText => ()
+        Unsure(why) => {
+          texts += 1
+          unsure[why] = unsure.get(why).unwrap_or(0) + 1
+        }
+        _ => texts += 1
+      }
+      if e.hidden {
+        continue
+      }
+      if e.foreground is Some(_) {
+        drawn += 1
+        if e.measured {
+          measured += 1
+        }
+      }
+      guard e.text is Some(t) && t != "" else { continue }
+      for s in sized {
+        let judged = match s.0 {
+          Scaling => c.variant.platform.dynamic_type()
+          MacSizing => c.variant.platform is MacOS
+          _ => true
+        }
+        if judged {
+          s.2.val += 1
+          if e.points is None {
+            s.1.val += 1
+          }
+        }
+      }
+    }
+  }
+  let found = []
+  let add = (rule : Rule, elements : Int32, of : Int32, why : String) => {
+    if elements > 0 {
+      found.push({ rule: @help.Table::code(rule), elements, of, why, })
+    }
+  }
+  for why, n in unsure {
+    add(Contrast, n, texts, why)
+  }
+  add(
+    Token,
+    measured,
+    drawn,
+    "a text's color is measured on its pixels, near its token's and not exact",
+  )
+  for s in sized {
+    add(s.0, s.1.val, s.2.val, "its host could not tell its text's size")
+  }
+  found
+}
+
+///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 pub fn run(
@@ -435,26 +577,26 @@ pub fn run(
       }
       let at = c.at(e.id)
       // Contrast and tokens.
-      let fg = e.foreground.bind(@tokens.Rgb::parse)
-      let bg = e.background.bind(@tokens.Rgb::parse)
-      if e.text is Some(_) && e.enabled && fg is Some(fg) && bg is Some(bg) {
-        let large = @tokens.large_text(
-          e.points.unwrap_or(17.0),
-          @tokens.bold(e.weight),
+      if c.legible(e) is Faint(have~, need~) {
+        gather.add(
+          Contrast.finding(
+            at,
+            "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
+            "use a foreground and background token pair the design system checks for contrast",
+          ),
+          id,
         )
-        let need = @tokens.minimum_contrast(large)
-        let have = @tokens.contrast(fg, bg)
-        if have < need {
-          gather.add(
-            Contrast.finding(
-              at,
-              "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-              "use a foreground and background token pair the design system checks for contrast",
-            ),
-            id,
-          )
+      }
+      // A text's measured colors are near its tokens', not exact.
+      let exact = (color : String?) => {
+        if e.measured {
+          None
+        } else {
+          color.bind(@tokens.Rgb::parse)
         }
       }
+      let fg = exact(e.foreground)
+      let bg = exact(e.background)
       // A foreground is drawn over its background; a background over the
       // window, unless a stock container draws it.
       let fill = if c.stock(e) { None } else { bg }

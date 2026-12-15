@@ -929,3 +929,116 @@ test "a platform whose host failed is not covered: the evidence keeps the other 
   guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
   assert_eq(plain.get("failed"), None)
 }
+
+///|
+/// The `unjudged` of `captures`: each rule, and how many of how many.
+fn unjudged(captures : Array[Json]) -> Array[(String, Int32, Int32)] raise {
+  @review.unjudged(evidence("r1", captures).captures()).map(u => {
+    (u.rule, u.elements, u.of)
+  })
+}
+
+///|
+test "contrast: a control's label is judged as a text is, and text of unknown size only where every size answers alike" {
+  let keys = (e : Map[String, Json]) => {
+    found([capture("S", "s", [e])]).filter(f => f.0.has_prefix("contrast"))
+  }
+  let row = button("row")
+  row["points"] = 13
+  row["foreground"] = "#9B9B9B"
+  row["background"] = "#FFFFFF"
+  assert_eq(keys(row), [("contrast:S/s#row", "error")])
+  // A stock control's part is the system's.
+  row["part"] = true
+  assert_eq(keys(row), [])
+  // #8E8E93 is 3.27:1, enough for large text alone; #9B9B9B 2.78:1, for none.
+  let unsized = text("hint")
+  unsized.remove("points")
+  unsized["foreground"] = "#8E8E93"
+  assert_eq(keys(unsized), [])
+  assert_eq(
+    unjudged([capture("S", "s", [unsized])]).filter(u => u.0 == "contrast"),
+    [("contrast", 1, 1)],
+  )
+  unsized["foreground"] = "#9B9B9B"
+  assert_eq(keys(unsized), [("contrast:S/s#hint", "error")])
+}
+
+///|
+test "contrast: small text measured a tenth or less under its need is unjudged, further under an error" {
+  // On white #7C7C7C is 4.20:1, #858585 3.69:1; the need is 4.5:1.
+  let near = text("near")
+  near["foreground"] = "#7C7C7C"
+  near["measured"] = true
+  let far = near.copy()
+  far["id"] = "far"
+  far["foreground"] = "#858585"
+  let exact = near.copy()
+  exact["id"] = "exact"
+  exact["measured"] = false
+  // #9B9B9B, 2.78:1 where large text needs 3:1: its strokes are drawn whole.
+  let large = near.copy()
+  large["id"] = "large"
+  large["points"] = 20
+  large["foreground"] = "#9B9B9B"
+  let captures = [capture("S", "s", [near, far, exact, large])]
+  assert_eq(
+    found(captures).filter(f => f.0.has_prefix("contrast")).map(f => f.0),
+    ["contrast:S/s#far", "contrast:S/s#exact", "contrast:S/s#large"],
+  )
+  assert_eq(unjudged(captures).filter(u => u.0 == "contrast"), [
+    ("contrast", 1, 4),
+  ])
+}
+
+///|
+test "unjudged: what a rule lacks to judge is counted, so no finding is not read as a pass" {
+  assert_eq(unjudged([capture("S", "s", [text("title")])]), [])
+  let bare : Map[String, Json] = { "id": "bare", "role": "text", "text": "Hi" }
+  let measured = text("title")
+  measured["measured"] = true
+  measured["foreground"] = "#1D1D1F"
+  let disabled = bare.copy()
+  disabled["enabled"] = false
+  disabled["points"] = 17
+  let captures = [capture("S", "s", [measured, bare, disabled])]
+  assert_eq(unjudged(captures), [
+    ("contrast", 1, 2),
+    ("off_token", 1, 1),
+    ("type_scale", 1, 3),
+    ("readable_width", 1, 3),
+    ("text_scaling", 1, 3),
+  ])
+  // Its measured color is no token's, and is not judged as one.
+  assert_eq(found(captures).filter(f => f.0.has_prefix("off_token")), [])
+}
+
+///|
+test "contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged" {
+  let sidebar : Map[String, Json] = {
+    "id": "sidebar",
+    "role": "sidebar",
+    "frame": [0, 0, 280, 900],
+  }
+  let header = text("header")
+  header["heading"] = true
+  header["foreground"] = "#B4B4B4"
+  header["frame"] = [14, 54, 37, 14]
+  let row = header.copy()
+  row["id"] = "row"
+  row["heading"] = false
+  let outside = header.copy()
+  outside["id"] = "outside"
+  outside["frame"] = [600, 54, 37, 14]
+  let on = (platform : String) => {
+    capture("S", "s", [sidebar, header, row, outside], platform~, host=platform)
+  }
+  let keys = (platform : String) => {
+    found([on(platform)]).filter(f => f.0.has_prefix("contrast")).map(f => f.0)
+  }
+  assert_eq(keys("macOS"), ["contrast:S/s#row", "contrast:S/s#outside"])
+  assert_eq(keys("iOS"), [
+    "contrast:S/s#header", "contrast:S/s#row", "contrast:S/s#outside",
+  ])
+  assert_eq(unjudged([on("macOS")]), [("contrast", 1, 3)])
+}
