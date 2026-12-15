@@ -1,0 +1,33 @@
+{
+  "tip": "d296587b6c64667a2e75de265210d8de71526903",
+  "from": "4890b89dbae0cc160824de2f56c07d3b518bd343",
+  "pool": 34,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:282:43: replace && with || in taste [m-92ea3d39236e5492]",
+        "outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:281:61: replace == with != in taste [m-7f4f1da4ef771a67]",
+        "outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/MacHost.swift:41:23: replace == with != in MacHost.handle",
+        "outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/MacHost.swift:128:22: replace < with > in Drawing.next",
+        "outcome": "killed"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Model.swift:144:50: replace == with != in TideStarter.leave",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

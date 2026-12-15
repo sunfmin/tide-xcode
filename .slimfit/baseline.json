@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 18260,
-      "test_lines": 10018,
-      "tests": 337,
+      "prod_lines": 18403,
+      "test_lines": 10433,
+      "tests": 349,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4658,
+      "covered_lines": 4736,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4895,
-      "test_lines": 2725,
-      "tests": 126,
+      "prod_lines": 5155,
+      "test_lines": 2932,
+      "tests": 133,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2403,
+      "covered_lines": 2560,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2937,
-      "test_lines": 536,
-      "tests": 53,
+      "prod_lines": 2859,
+      "test_lines": 594,
+      "tests": 57,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 936,
+      "covered_lines": 1024,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -176,22 +176,6 @@
   "kept_spans": [
     {
       "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 146,
-      "end": 656,
-      "hash": "1ecffddbc12d193f",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (the WebdriverIO conformance suite and the webdriver cases against the real binary's endpoint)"
-    },
-    {
-      "suite": "moonbit",
-      "file": "protocol/profile.generated.mbt",
-      "start": 727,
-      "end": 906,
-      "hash": "6d1280c3148b9eb4",
-      "reason": "generated from the pinned Moonlight profile; its codecs are what the built binary's webdriver endpoint writes, asserted by the shared Moonlight conformance suite and the webdriver cases cmd/main/webdriver_wbtest.mbt runs against the real binary"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/release.mbt",
       "start": 267,
       "end": 411,
@@ -275,20 +259,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2227,
-      "test_seconds": 888.59
+      "uncovered_lines": 2218,
+      "test_seconds": 1045.492
     },
     "runtime": {
-      "uncovered_lines": 871,
-      "test_seconds": 183.727
+      "uncovered_lines": 893,
+      "test_seconds": 194.09
     },
     "starter": {
-      "uncovered_lines": 593,
-      "test_seconds": 4.936
+      "uncovered_lines": 467,
+      "test_seconds": 4.846
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.624
+      "test_seconds": 0.554
     }
   }
 }

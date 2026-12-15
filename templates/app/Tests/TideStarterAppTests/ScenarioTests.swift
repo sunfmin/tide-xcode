@@ -71,7 +71,40 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
     }
 
+    func testOpeningAnItemTheListDoesNotHoldChangesNothing() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.open(id: "gone"))
+        XCTAssertEqual(run.state.path, [])
+    }
+
     #if os(macOS)
+    /// A row selected in the sidebar opens in place of the one opened.
+    @MainActor
+    func testSelectingAnotherRowOfTheSidebarOpensItsItem() throws {
+        var sent: [AppAction] = []
+        let items = TideStarter.sample
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(items), sidebar: true, selected: items[0].id) { sent.append($0) })
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        func wait(_ done: () -> Bool) {
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        wait { table(window.contentView)?.selectedRow ?? -1 >= 0 }
+        let rows = try XCTUnwrap(table(window.contentView))
+        rows.selectRowIndexes([rows.selectedRow + 1], byExtendingSelection: false)
+        wait { !sent.isEmpty }
+        XCTAssertEqual(sent, [.open(id: items[1].id)])
+    }
+
     /// The untitled item opens with the cursor in its title; a titled one
     /// takes no focus.
     @MainActor
