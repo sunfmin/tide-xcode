@@ -513,10 +513,9 @@ test "spacing: only a sibling on its own row, ending before it, puts it after" {
   let value = line("value", "21,4 km", [355, 124, 47, 16])
   let first = line("first", "Aufstieg", [351, 164, 51, 16])
   let second = line("second", "Abstieg", [355, 204, 47, 16])
-  assert_eq(
-    finds("spacing", [label, value, first, second], platform="macOS"),
-    ["spacing:S/s#second"],
-  )
+  assert_eq(finds("spacing", [label, value, first, second], platform="macOS"), [
+    "spacing:S/s#second",
+  ])
   // A short label before a wide value on its row is still a row's start:
   // the value is after it, not it after the value.
   let short = line("short", "Ort", [300, 124, 20, 16])
