@@ -185,6 +185,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "the app template's screens, one SwiftUI view tree per screen with private builders; its churn is the template's design work, and the views are the interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "core/json.mbt",
+      "prod_lines": 646,
+      "commits_90d": 31,
+      "commits_total": 31,
+      "reason": "Request and Answer as JSON behind four impls, its size the commands' count. tide-cli's generated Request was weighed and does not fit this manual: host <dir> <verb> [args] collides with the verb tag and takes arguments no Arg declares, upgrade's Apply|Rollback would flatten into flags that can contradict, and six types of design and project would each need a codec"
     }
   ],
   "kept_spans": [
