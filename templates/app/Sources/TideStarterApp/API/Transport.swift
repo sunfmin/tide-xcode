@@ -101,7 +101,7 @@ public struct URLSessionTransport: HTTPTransport {
     let token: String?
     let session: URLSession
 
-    public init(baseURL: URL, token: String? = Configuration.value("API_TOKEN"), session: URLSession = .shared) {
+    public init(baseURL: URL, token: String? = LiveConfiguration.value("API_TOKEN"), session: URLSession = .shared) {
         self.baseURL = baseURL
         self.token = token
         self.session = session
@@ -109,7 +109,7 @@ public struct URLSessionTransport: HTTPTransport {
 
     /// The transport `API_BASE_URL` names; nil while it is not set.
     public static func configured() -> URLSessionTransport? {
-        Configuration.value("API_BASE_URL").flatMap(URL.init(string:)).map { URLSessionTransport(baseURL: $0) }
+        LiveConfiguration.value("API_BASE_URL").flatMap(URL.init(string:)).map { URLSessionTransport(baseURL: $0) }
     }
 
     public func send(_ request: APIRequest) async throws -> APIResponse {

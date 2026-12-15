@@ -50,7 +50,7 @@ public protocol SupportClient: Sendable {
 public struct LiveSupportClient: SupportClient {
     let endpoint: URL?
 
-    public init(endpoint: URL? = Configuration.value("SUPPORT_ENDPOINT").flatMap(URL.init(string:))) {
+    public init(endpoint: URL? = LiveConfiguration.value("SUPPORT_ENDPOINT").flatMap(URL.init(string:))) {
         self.endpoint = endpoint
     }
 
