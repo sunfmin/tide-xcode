@@ -46,8 +46,8 @@ pub fn evidence_variants(
 /// The evidence of `revision`, `{"kind": "tide-xcode.evidence", …}` as
 /// `review request` reads it, from the manifests the hosts' `captures`
 /// wrote in `variants`: each capture's screen, its scenario as the state,
-/// its variant's platform, size, appearance, locale and text size, the host
-/// that drew it, its image and digest, and each element the host read,
+/// its variant's platform, size, appearance, locale and text size, whether
+/// the host laid it out right to left, the host that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
 /// lacks it; and each scenario a host's drawing crashed in, uncovered with
 /// the crash; and each platform whose host `failed`, drawing none of it.
@@ -95,6 +95,7 @@ pub fn evidence(
           locale: v.locale,
           text_size: v.text_size,
         },
+        right_to_left: c.right_to_left.unwrap_or(false),
         host: c.host,
         sha256: c.sha256,
         image: if under != "" && c.path.has_prefix("\{under}/") {

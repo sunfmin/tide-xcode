@@ -1,0 +1,9 @@
+{
+  "tree": "c69dd2afa8b4b38c60f14f4ddd3a69f4743e3ae5+d1fba762150c532c",
+  "lines": 21,
+  "serves": "tide-xcode#162",
+  "considered": "A second set of right-edge comparisons in taste.mbt beside the left-edge ones, replaced by the one mirror Box::led; and a list of right-to-left languages in MoonBit, ruled out by the issue, in place of the host's field.",
+  "reviewer": "grok:01a279ba-8d3d-7c30-b3e4-94a55066a4a7:grok-4.7-build",
+  "author": "claude-code:e5e70f3f-eea0-52c5-83bb-41eb80f4d6f4:opus",
+  "as_is": "The host layout direction has to be stored on the separate Swift, hostwire, review Capture and Drawn types and read with the existing flag default; both evidence writers must omit a false value to match the documented shape; and the spacing checks already share one Box::led mirror instead of a second comparison path."
+}

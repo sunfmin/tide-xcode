@@ -171,7 +171,7 @@ pub(all) struct HostRuntime {
 ///|
 /// A frame written to a file, with everything it is evidence of
 /// (`Capture`): the one type every capture the host writes is read into.
-#derive(Eq, Debug, ToJson, FromJson)
+#derive(Eq, Debug, ToJson(fields(right_to_left(rename="rightToLeft"))), FromJson(fields(right_to_left(rename="rightToLeft"))))
 pub(all) struct Capture {
   path : String
   sha256 : String
@@ -184,6 +184,9 @@ pub(all) struct Capture {
   variant : String
   /// The variant's device.
   platform : String
+  /// Laid out right to left, as the host derives it from the variant's
+  /// locale; none in a capture recorded before captures carried it.
+  right_to_left : Bool?
   /// The host that drew it: its provenance.
   host : String
   presentation : Presentation
