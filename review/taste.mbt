@@ -598,6 +598,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         c.form_section(a) &&
         c.form_section(b) &&
         (gap - form_gap).abs() <= 0.5
+      let headed = k == 0 &&
+        (gap - header_gap).abs() <= 0.5 &&
+        c.section_header(a, b)
       let halves = k == 1 &&
         a.part &&
         b.part &&
@@ -605,6 +608,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       if !leading &&
         !stacked &&
         !sections &&
+        !headed &&
         !halves &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&

@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections, nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections, nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` holding a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -273,6 +273,11 @@ let form_field_height : Double = 16.0
 let form_gap : Double = 10.0
 
 ///|
+/// The gap iOS draws between a grouped List's or Form's section and the next
+/// one's header, in points, to half a point as the rows' heights round.
+let header_gap : Double = 17.5
+
+///|
 /// The gap iOS draws between a stock Stepper's halves, in points.
 let stepper_gap : Double = 1.0
 
@@ -283,6 +288,35 @@ fn Capture::form_section(self : Capture, e : Element) -> Bool {
   e.role == "container" &&
   e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
   @tokens.mac_form_section_fill(rgb, self.variant.appearance)
+}
+
+///|
+/// Whether `header` is the header of a grouped List's or Form's section on
+/// iOS or iPadOS, under `above`, the last row of the section before or what
+/// fills it: a cell as wide as the row, holding a heading, without the
+/// row's fill.
+fn Capture::section_header(
+  self : Capture,
+  above : Element,
+  header : Element,
+) -> Bool {
+  guard !(self.variant.platform is MacOS) &&
+    header.role == "container" &&
+    above.box() is Some(a) &&
+    header.box() is Some(h) else {
+    return false
+  }
+  (a.x - h.x).abs() <= 0.5 &&
+  (a.w - h.w).abs() <= 0.5 &&
+  self.elements
+  .iter()
+  .any(row => {
+    row.role == "container" &&
+    row.background != header.background &&
+    row.box() is Some(r) &&
+    r.same(a)
+  }) &&
+  self.elements.iter().any(e => e.heading && held(e, [header]))
 }
 
 ///|
