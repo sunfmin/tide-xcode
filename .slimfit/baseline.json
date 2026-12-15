@@ -193,6 +193,14 @@
       "commits_90d": 31,
       "commits_total": 31,
       "reason": "Request and Answer as JSON behind four impls, its size the commands' count. tide-cli's generated Request was weighed and does not fit this manual: host <dir> <verb> [args] collides with the verb tag and takes arguments no Arg declares, upgrade's Apply|Rollback would flatten into flags that can contradict, and six types of design and project would each need a codec"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
+      "prod_lines": 582,
+      "commits_90d": 35,
+      "commits_total": 35,
+      "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
     }
   ],
   "kept_spans": [
