@@ -62,11 +62,15 @@ public protocol AnalyticsSink: Sendable {
 /// The live sink: a JSON POST to `ANALYTICS_ENDPOINT`, from the environment.
 public struct HTTPAnalyticsSink: AnalyticsSink {
     let endpoint: URL
+    let session: URLSession
 
-    public init(endpoint: URL) { self.endpoint = endpoint }
+    public init(endpoint: URL, session: URLSession = .shared) {
+        self.endpoint = endpoint
+        self.session = session
+    }
 
     public static func configured() -> HTTPAnalyticsSink? {
-        LiveConfiguration.value("ANALYTICS_ENDPOINT").flatMap(URL.init(string:)).map(HTTPAnalyticsSink.init(endpoint:))
+        LiveConfiguration.value("ANALYTICS_ENDPOINT").flatMap(URL.init(string:)).map { HTTPAnalyticsSink(endpoint: $0) }
     }
 
     public func deliver(_ events: [SentEvent]) async throws {
@@ -76,7 +80,7 @@ public struct HTTPAnalyticsSink: AnalyticsSink {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         request.httpBody = try encoder.encode(events)
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (_, response) = try await session.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
             throw AnalyticsError.notDelivered
         }

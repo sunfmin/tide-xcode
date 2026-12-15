@@ -78,6 +78,71 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
     }
 
+    /// A host of one simulator that draws nothing: what each was asked, and
+    /// a refusal of the scenario `broken`
+    /// and, as every host's, of a session it does not hold.
+    private final class StillHost: SimulatorHosting {
+        let platform = HostPlatform.iOS, revision = "r1", runtime = HostRuntime.current
+        let catalog = try! JSONDecoder().decode(Catalog.self, from: Data("""
+            {"abi": 2, "prototype": "P", "screens": [], "scenarios": [], "variants": \(String(decoding: try! JSONEncoder().encode([
+                Variant("iphone", platform: "iPhone", width: 393, height: 852), Variant("ipad", platform: "iPad", width: 820, height: 1180),
+            ]), as: UTF8.self))}
+            """.utf8))
+        let device: String
+        var asked: [HostCommand.Name] = []
+        private var open: Set<String> = []
+        init(_ device: String) { self.device = device }
+        func handle(_ command: HostCommand) -> HostReply {
+            asked.append(command.command)
+            guard let session = command.session else { return HostReply() }
+            if command.command == .open, command.scenario != "broken" { open.insert(session) }
+            guard open.contains(session) else { return HostReply(error: "refused") }
+            if command.command == .close { open.remove(session) }
+            return HostReply()
+        }
+        func reload() -> ReloadReport {
+            ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
+                         error: device == "iPhone" ? "the iPhone's does not build" : nil)
+        }
+        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
+        func relaunched() throws -> Relaunch? { nil }
+        func close() {}
+    }
+
+    func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
+        var started: [String: StillHost] = [:]
+        var refused = true
+        let hosts = try SimulatorHosts { device in
+            if device == "iPad", refused { throw HostError.refused("no iPad") }
+            let host = StillHost(device)
+            started[device] = host
+            return host
+        }
+        var open = HostCommand(.open, session: "a", scenario: "s", variant: "ipad")
+        open.id = 7
+        let failed = hosts.handle(open)
+        XCTAssertEqual(failed.id, 7, "the refusal answers its command")
+        XCTAssertTrue(failed.error?.contains("no iPad") == true, "\(failed)")
+        refused = false
+        XCTAssertNotNil(hosts.handle(HostCommand(.open, session: "a", scenario: "broken", variant: "ipad")).error)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect], "an open refused keeps no session")
+        for command in [open, HostCommand(.inspect, session: "a"), HostCommand(.close, session: "a"), HostCommand(.inspect, session: "a")] {
+            _ = hosts.handle(command)
+        }
+        XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+    }
+
+    func testAReloadIsEverySimulatorsWithTheFirstError() throws {
+        let hosts = try SimulatorHosts { StillHost($0) }
+        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
+        let report = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
+        XCTAssertEqual(report.sessions.map(\.session).sorted(), ["iPad", "iPhone"])
+        XCTAssertEqual(report.buildSeconds, 4, "each simulator's build")
+        XCTAssertEqual(report.error, "the iPhone's does not build")
+    }
+
     func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {
         XCTAssertTrue(IOSHost.inSimulator("captures", asked: nil))
         for verb in ["serve", "replay", "measure", "screenshots"] { XCTAssertFalse(IOSHost.inSimulator(verb, asked: nil), verb) }
@@ -456,10 +521,62 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
+    /// cut in its middle says so, and so does a name broken inside its
+    /// words, each squeezed in a row the app sets side by side (a Form's own
+    /// row stacks the two at that size, iOS 27.2); at Large neither does, nor
+    /// at either size a long title wrapped between its words. Opt in as the
+    /// tests above.
+    func testAnIPhoneFormsCutPickerValueAndItsNameBrokenInsideAWordSaySo() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Text("Replace the water filter under the kitchen sink").font(.title2).accessibilityIdentifier("long")
+                    HStack {
+                        Text("Repeats").accessibilityIdentifier("name")
+                        Spacer()
+                        Picker(selection: .constant("a")) { Text("Every 3 months").tag("a") } label: { Text("Repeats") }
+                            .labelsHidden().accessibilityIdentifier("repeats")
+                    }
+                    Picker(selection: .constant("a")) { Text("Off").tag("a") } label: { Text("Kind") }.accessibilityIdentifier("kind")
+                    HStack {
+                        Text("Last done").accessibilityIdentifier("last")
+                        DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text("Last done") }
+                            .labelsHidden()
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func cut(_ textSize: String) throws -> [String] {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
+            return elements.filter(\.truncated).map(\.id)
+        }
+        XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
+        XCTAssertEqual(try cut("large"), [])
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
-    /// asks for, so a long name stays whole, as tall as a short one. Opt in
-    /// as the tests above.
+    /// asks for, so a long name stays whole, as tall as a short one. The
+    /// frame and the elements are of one layout: the sidebar's edge is drawn
+    /// where its element ends, left to right and right to left. Opt in as
+    /// the tests above.
     func testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
@@ -488,6 +605,23 @@ final class SimulatorTests: XCTestCase {
             return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
         }
         func sidebar(_ elements: [Element]) throws -> Element { try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)") }
+        for (locale, textSize, width) in [("en", "large", 280.0), ("en", "accessibility3", 420), ("fa", "accessibility3", 420)] {
+            for scenario in ["list-loaded", "list-empty", "new-item", "detail"] {
+                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: textSize, locale: locale)
+                let path = scratch.appendingPathComponent("edge.png").path
+                let read = try sidebar(Captures.capture(hosts, scenario, store: iPad, to: path).elements).frame
+                // A row of points near the window's foot, under every
+                // scenario's text, from the sidebar's side: the color
+                // changes most at the sidebar's edge.
+                let across = try Pixels(path).within(x: 0, y: 1300, width: 1032, height: 0.5)
+                let row = locale == "fa" ? across.reversed() : across
+                let change = zip(row, row.dropFirst()).map { max(abs($0.red - $1.red), abs($0.green - $1.green), abs($0.blue - $1.blue)) }
+                let drawn = try XCTUnwrap(change.indices.max { change[$0] < change[$1] }) + 1
+                let said = "\(scenario) \(locale) \(textSize)"
+                XCTAssertEqual(read[2], width, "read: \(said)")
+                XCTAssertEqual(Double(drawn) / 2, read[2], accuracy: 1, "drawn: \(said)")
+            }
+        }
         for dark in [false, true] {
             let loaded = try sidebar(elements("list-loaded", dark: dark)), empty = try sidebar(elements("list-empty", dark: dark))
             XCTAssertNotNil(loaded.background)

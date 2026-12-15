@@ -45,6 +45,9 @@ pub struct Element {
   /// the row of a Mac's List that a click selects, for the button alone in
   /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
+  /// Its words do not fit the width it is drawn in: cut with an ellipsis (a
+  /// menu `Picker`'s value), or broken inside a word; `false` where its host
+  /// does not read it.
   truncated : Bool
   hidden : Bool
   enabled : Bool
@@ -470,6 +473,8 @@ pub(all) struct DrawnElement {
   part : Bool
   /// A field of several lines, as `Element.multiline`.
   multiline : Bool
+  /// Cut off or broken inside a word, as `Element.truncated`.
+  truncated : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
   hit : Array[Double]?
   background : String?
@@ -477,8 +482,8 @@ pub(all) struct DrawnElement {
 
 ///|
 /// The element as the evidence writes it; what the host left out is left
-/// out, `localized` but when it is `false`, and `selected`, `part` and
-/// `multiline` but when they are `true`.
+/// out, `localized` but when it is `false`, and `selected`, `part`,
+/// `multiline` and `truncated` but when they are `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -510,6 +515,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.multiline {
     o["multiline"] = Json::boolean(true)
+  }
+  if self.truncated {
+    o["truncated"] = Json::boolean(true)
   }
   if self.hit is Some(hit) {
     o["hit"] = Json::array(hit.map(n => Json::number(n)))
