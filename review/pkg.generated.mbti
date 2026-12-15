@@ -176,6 +176,7 @@ pub struct Evidence {
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
+pub fn Evidence::keeping(Self, Map[String, String]) -> Self
 pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]

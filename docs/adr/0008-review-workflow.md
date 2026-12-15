@@ -16,4 +16,4 @@ Deterministic rules on host captures decide Errors and Warnings. A reviewer's ve
 
 The reviewer reads the request sized for an agent's context: each capture's elements and the findings on it in a file it reads, the findings counted by rule. Inline, the 176 captures of a trial app on 2026-12-14 made a request of 2.6 MB, which `claude -p` refused as about 1.14M tokens, past its limit of 1M.
 
-The scope contains each capture added since the base evidence or whose digest changed. Request and record digests are FNV-1a values. They detect changed content but do not authenticate it. A record forged with a recomputed digest is indistinguishable without a signing key, which the project does not hold.
+The scope contains each capture added since the base evidence or whose digest changed, unless its picture is the base's version ([ADR 0037](0037-one-level-is-one-version.md)). Request and record digests are FNV-1a values. They detect changed content but do not authenticate it. A record forged with a recomputed digest is indistinguishable without a signing key, which the project does not hold.

@@ -757,3 +757,81 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     )
   })
 }
+
+///|
+/// The path, and the bytes, of a frame cropped from a real capture: `one`
+/// drawn and settled are one level of 255 apart, `two` two levels.
+async fn frame(name : String) -> (String, Bytes) {
+  guard @env.current_dir() is Some(here) else { fail("no current directory") }
+  let path = "\{here}/fixtures/frame/\{name}.png"
+  (path, @fs.read_binary(path))
+}
+
+///|
+async test "a screen drawn again one colour level apart is unchanged, and two levels apart changed" {
+  let exe = binary()
+  @scratch.with_dir("review", async fn(dir) {
+    // The evidence of `revision`, one capture of each screen, its image and
+    // the image its digest is of.
+    let evidence = async fn(
+      revision : String,
+      captures : Array[(String, String, String)],
+    ) {
+      let drawn = []
+      for c in captures {
+        let (screen, image, named) = c
+        let json : Json = {
+          "screen": Json::string(screen),
+          "state": "open",
+          "variant": {
+            "platform": "iOS",
+            "size": "393x852",
+            "appearance": "light",
+            "locale": "en",
+            "text_size": "large",
+          },
+          "host": "iOS",
+          "digest": Json::string(
+            "sha256:\{@approval.sha256_hex(frame(named).1)}",
+          ),
+          "image": Json::string(frame(image).0),
+          "elements": [],
+        }
+        drawn.push(json)
+      }
+      save(dir, "\{revision}.json", {
+        "kind": "tide-xcode.evidence",
+        "version": 1,
+        "revision": Json::string(revision),
+        "captures": Json::array(drawn),
+      })
+    }
+    let base = evidence("a", [
+      ("Settled", "one-drawn", "one-drawn"),
+      ("Moved", "two-drawn", "two-drawn"),
+      // Its picture was replaced since: it is compared with nothing.
+      ("Replaced", "one-settled", "one-drawn"),
+    ])
+    let now = evidence("b", [
+      ("Settled", "one-settled", "one-settled"),
+      ("Moved", "two-settled", "two-settled"),
+      ("Replaced", "one-settled", "one-settled"),
+    ])
+    let (code, json) = tide(exe, [
+      "review",
+      "request",
+      "--evidence",
+      now,
+      "--base",
+      base,
+      "--system",
+      "\{fixtures}/design-system.json",
+      "--revision",
+      "b",
+    ])
+    assert_eq(code, 0)
+    assert_eq(field(json, "changed"), [
+      "Moved/open@iOS,393x852,light,en,large", "Replaced/open@iOS,393x852,light,en,large",
+    ])
+  })
+}

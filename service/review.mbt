@@ -37,6 +37,10 @@ async fn review_request(
     Some(path) => Some(read_evidence(path, "the base evidence"))
     None => None
   }
+  let evidence = match base {
+    Some(base) => unchanged(evidence, base)
+    None => evidence
+  }
   let critiques = match change.critiques {
     Some(path) => read(path, "the critiques", @review.critiques)
     None => []

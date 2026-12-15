@@ -171,6 +171,22 @@ pub fn Evidence::captures(self : Evidence) -> Array[Capture] {
 }
 
 ///|
+/// The evidence with each capture whose id `digests` names holding that
+/// digest, its version's, in place of its own.
+pub fn Evidence::keeping(
+  self : Evidence,
+  digests : Map[String, String],
+) -> Evidence {
+  {
+    ..self,
+    captures: self.captures.map(c => {
+      ..c,
+      digest: digests.get(c.id()).unwrap_or(c.digest),
+    }),
+  }
+}
+
+///|
 /// The roles a person acts on, each needing a name VoiceOver reads.
 let interactive : FixedArray[String] = [
   "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker", "back",
