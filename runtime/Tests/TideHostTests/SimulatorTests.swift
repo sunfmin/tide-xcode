@@ -270,4 +270,47 @@ final class SimulatorTests: XCTestCase {
             XCTAssertTrue(toggles.allSatisfy { $0.label == "Sara" }, "\(variant): its switch named as it is: \(toggles)")
         }
     }
+
+    /// A `.confirmationAction` Save, its label a `Text` as the starter's,
+    /// in a navigation bar, a split view's detail column's on iPad, is the
+    /// screen's prominent action, its `.cancellationAction` Cancel not:
+    /// SwiftUI draws a bar item's text with no `UILabel`, and a 2026-12-15
+    /// trial read the starter's Save plain. Opt in as the tests above.
+    func testABarsConfirmationIsProminentInASplitViewOnIPad() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let settings = "            Button(\"Settings\", systemImage: \"gearshape\") { send(.openSettings) }\n"
+        XCTAssertTrue(text.contains(settings))
+        try text.replacingOccurrences(of: settings, with: """
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { send(.openSettings) } label: { Text("Cancel") }.accessibilityIdentifier("cancel")
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { send(.openSettings) } label: { Text("Save") }.keyboardShortcut(.defaultAction).accessibilityIdentifier("save")
+                    }
+
+            """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (scenario, variant) in [("list-loaded", "iphone-light"), ("list-sidebar", "ipad-light")] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: scenario, finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let prominent = ["save", "cancel"].map { id in elements.first { $0.id == id }?.prominent }
+            XCTAssertEqual(prominent, [true, false], "\(variant): \(elements)")
+        }
+    }
 }

@@ -102,6 +102,71 @@ test "primary_action: a list's plain create button and its rows ask for no promi
 }
 
 ///|
+test "primary_action: a split view's sidebar rows, its toggle and its add row ask for no prominent action" {
+  // The starter's iPad list, as a 2026-12-15 trial drew it: the rows
+  // buttons, the sidebar's toggle and add row, and its draft a field.
+  let plain = (id : String, frame : Array[Double]) => {
+    let b = button(id)
+    b.remove("prominent")
+    b["frame"] = Json::array(frame.map(n => Json::number(n)))
+    b
+  }
+  let sidebar = el("sidebar", "sidebar", [0, 0, 280, 1376])
+  let rows = [
+    plain("item-first", [16, 134, 248, 64.5]),
+    plain("item-second", [16, 198.5, 248, 64.5]),
+  ]
+  let toggle = plain("ToggleSidebar", [5, 35, 52.5, 44])
+  let add = plain("items.add", [24, 360.5, 44, 44])
+  let draft = el("items.draft", "text_field", [76, 371.5, 180, 22])
+  let ipad = "1032x1376"
+  assert_eq(
+    finds("primary_action", [sidebar, ..rows, toggle, add, draft], size=ipad),
+    [],
+  )
+  assert_eq(finds("primary_action", [sidebar, toggle, add, draft], size=ipad), [])
+  // The Mac's: the draft and Add in the toolbar, its sidebar toggle over
+  // the sidebar's column.
+  let mac = [
+    el("sidebar", "sidebar", [0, 0, 280, 900]),
+    plain("item-first", [18, 56, 163, 34]),
+    el("toolbar", "toolbar", [0, 0, 1440, 52]),
+    plain("button", [240, 14, 28, 24]),
+    el("items.draft", "text_field", [288, 14, 240, 24]),
+    plain("items.add", [536, 14, 24, 24]),
+  ]
+  assert_eq(finds("primary_action", mac, platform="macOS", size="1440x900"), [])
+  // The detail beside them: its field a form, its Save the bar's
+  // confirmation, prominent, passes; drawn plain, it still warns, naming
+  // the detail's buttons alone.
+  let field = el("detail.title-field", "text_field", [396, 126.5, 520, 25])
+  let walked = plain("detail.toggle", [376, 319, 560, 44])
+  let bar = el("navigation-bar", "toolbar", [280, 32, 752, 50])
+  let save = button("detail.rename")
+  save["frame"] = [965.5, 43, 46.5, 28.5]
+  let split = [sidebar, ..rows, toggle, add, draft, bar, field, walked]
+  assert_eq(finds("primary_action", [..split, save], size=ipad), [])
+  save.remove("prominent")
+  assert_eq(finds("primary_action", [..split, save], size=ipad), [
+    "primary_action:S/s",
+  ])
+  let e = evidence("r1", [capture("S", "s", [..split, save], size=ipad)])
+  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("primary_action:"))
+    .map(f => f.message())
+  assert_eq(said, [
+    "no prominent primary action among `detail.toggle`, `detail.rename`",
+  ])
+  // Disabled at rest beside it: the detail's button warns, a sidebar row not.
+  walked["enabled"] = false
+  rows[0]["enabled"] = false
+  assert_eq(finds("primary_action", [..split, save], size=ipad), [
+    "primary_action:S/s", "primary_action:S/s#detail.toggle",
+  ])
+}
+
+///|
 test "primary_action: a picker's selected choices are no prominent actions" {
   // A new-habit form: the chosen symbol and colour
   // chips draw filled, selected; only Add is an action.
