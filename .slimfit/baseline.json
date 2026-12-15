@@ -422,6 +422,12 @@
       "metric": "uncovered_lines",
       "level": 909.0,
       "reason": "the rise bought the iOS host on this Mac, in the kept simulators and on a device, and measure: code that runs only with the signing credentials, a simulator or real builds; the largest spans are kept by name, and the simulators' routing is now tested in process"
+    },
+    {
+      "suite": "tasks",
+      "metric": "uncovered_lines",
+      "level": 166.0,
+      "reason": "the rise bought the sidebar, the toolbar composer and the sheet the hosts' capture tests draw: SwiftUI bodies only a host runs, kept as one span"
     }
   ],
   "measured": {
