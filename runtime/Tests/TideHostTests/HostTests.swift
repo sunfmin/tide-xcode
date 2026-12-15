@@ -665,6 +665,56 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// The window's title and a field's prompt, which AppKit draws, are in
+    /// the face an app running in the variant's language has: Nastaliq in
+    /// Urdu, the Arabic system face in Arabic, also once drawn again.
+    func testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage() throws {
+        for (locale, nastaliq) in [("ur", true), ("ar", false), ("ur", true)] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationStack {
+                TextField("", text: .constant(""), prompt: Text(verbatim: "باورچی خانہ"))
+                    .navigationTitle(Text(verbatim: "دیکھ بھال"))
+                    .toolbar { Button("Settings") {} }
+            }
+            .variant(variant)))
+            for _ in 0..<2 {
+                let fields = Canvas.views(in: try XCTUnwrap(canvas.window.contentView?.superview)).compactMap { $0 as? NSTextField }
+                for text in ["دیکھ بھال", "باورچی خانہ"] {
+                    let field = try XCTUnwrap(fields.first { [$0.stringValue, $0.placeholderString].contains(text) }, "\(fields)")
+                    let face = CTFontCopyPostScriptName(CTFontCreateForString(try XCTUnwrap(field.font), text as CFString, CFRange(location: 0, length: 4))) as String
+                    XCTAssertEqual(face.contains("Nastaliq"), nastaliq, "\(locale) \(text): \(face)")
+                }
+                canvas.turn()
+            }
+        }
+    }
+
+    /// AppKit's own words are in the language of the variant drawn,
+    /// whichever was drawn before it; a bundle of the app's answers as ever.
+    func testAMacWindowsSystemWordsAreInTheVariantsLanguage() throws {
+        let app = try catalog()
+        let own = app.localizedString(forKey: "Cancel", value: nil, table: nil)
+        for (locale, cancel) in [("es_ES", "Cancelar"), ("ar", "إلغاء"), ("en", "Cancel"), ("es_ES", "Cancelar")] {
+            let canvas = Canvas(Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale), whole: false)
+            defer { canvas.close() }
+            XCTAssertEqual(Bundle(for: NSView.self).localizedString(forKey: "Cancel", value: nil, table: "Common"), cancel, locale)
+            XCTAssertEqual(app.localizedString(forKey: "Cancel", value: nil, table: nil), own, locale)
+        }
+    }
+
+    /// A capture says what of its language it does not draw: nothing in the
+    /// host's own, the typeface too where the language has its own.
+    func testACaptureNamesWhatStaysInTheHostsLanguage() throws {
+        func said(_ locale: String) -> [String] { AppLanguage.approximations(of: Locale(identifier: locale)) }
+        let host = try XCTUnwrap(Locale.preferredLanguages.first)
+        XCTAssertEqual(said(host), [])
+        XCTAssertEqual(AppLanguage.hasFaceOfItsOwn(Locale(identifier: "ar")), false)
+        XCTAssertEqual(["ar", "ur"].map { said($0).filter { $0.contains("typeface") }.count }, [0, 1])
+        XCTAssertEqual(said("ur").filter { $0.contains("accessibility name") }.count, 1)
+    }
+
     /// A session given its variant whole answers, in memory, the frame
     /// `captures` writes of that variant: what the WebDriver endpoint shows
     /// of a project's own variants is what its captures manifest names.

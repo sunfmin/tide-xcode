@@ -262,24 +262,36 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// The whole path, in the kept simulators: opt in with
-    /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
-    /// simulator runtime installed (the gate's tests drive none, ADR 0002),
-    /// alone: after `HostTests` the process's `xcrun` refuses simulators.
-    /// On a shared host run it as `scripts/on-simulator.sh` says.
-    func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
+    /// Skips a test that drives the kept simulators unless it is opted in to
+    /// and `xcrun` is the system's.
+    private func optIn() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
         }
         guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
             throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
         }
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
+    }
+
+    /// The iOS host of `package`'s Tasks in the kept simulators, built under
+    /// `scratch`.
+    private func kept(_ package: URL, _ scratch: URL) throws -> SimulatorHosts {
+        try SimulatorHosts { device in
+            try IOSHost(package: package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
                         simulator: try Simulator.kept(device))
         }
+    }
+
+    /// The whole path, in the kept simulators: opt in with
+    /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
+    /// simulator runtime installed (the gate's tests drive none, ADR 0002),
+    /// alone: after `HostTests` the process's `xcrun` refuses simulators.
+    /// On a shared host run it as `scripts/on-simulator.sh` says.
+    func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
+        try optIn()
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let hosts = try kept(HostTests.package, scratch)
         defer { hosts.close() }
         let manifest = try Captures.write(hosts, to: scratch.appendingPathComponent("out"), targets: ["iOS", "iPadOS"])
         XCTAssertEqual(manifest.uncovered, [], "text grows in a simulator: iphone-xxl is drawn")
@@ -311,12 +323,7 @@ final class SimulatorTests: XCTestCase {
     /// second, unnamed toggle, on iPhone and iPad. Opt in
     /// as the test above.
     func testAFormTogglesSwitchIsAPartOfItsToggleNamedAsItIs() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -326,10 +333,7 @@ final class SimulatorTests: XCTestCase {
         try text.replacingOccurrences(of: title, with: "            Toggle(\"Sara\", isOn: .constant(true)).accessibilityIdentifier(\"share-sara\")\n")
             .write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -349,12 +353,7 @@ final class SimulatorTests: XCTestCase {
     /// SwiftUI draws a bar item's text with no `UILabel`, and a 2026-12-15
     /// trial read the starter's Save plain. Opt in as the tests above.
     func testABarsConfirmationIsProminentInASplitViewOnIPad() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -371,10 +370,7 @@ final class SimulatorTests: XCTestCase {
 
             """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(copy, scratch)
         defer { hosts.close() }
         for (scenario, variant) in [("list-loaded", "iphone-light"), ("list-sidebar", "ipad-light")] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -393,12 +389,7 @@ final class SimulatorTests: XCTestCase {
     /// area UIKit gives it, one the app frames smaller none that large. A
     /// 2026-12-15 trial had 18 warnings of these. Opt in as the tests above.
     func testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -449,10 +440,7 @@ final class SimulatorTests: XCTestCase {
         }
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(copy, scratch)
         defer { hosts.close() }
         func elements(_ scenario: String, _ variant: String = "ipad-light") throws -> [Element] {
             let path = scratch.appendingPathComponent("\(scenario).png").path
@@ -479,12 +467,7 @@ final class SimulatorTests: XCTestCase {
     /// are each one `picker` with the ID given them, and a button the app
     /// frames in a row stays a `button`. Opt in as the tests above.
     func testAnIPadFormsPickerAndDatePickerAreEachOnePickerWithItsID() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -503,10 +486,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(copy, scratch)
         defer { hosts.close() }
         XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: "ipad-light")).error)
         let path = scratch.appendingPathComponent("detail.png").path
@@ -528,12 +508,7 @@ final class SimulatorTests: XCTestCase {
     /// at either size a long title wrapped between its words. Opt in as the
     /// tests above.
     func testAnIPhoneFormsCutPickerValueAndItsNameBrokenInsideAWordSaySo() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
@@ -557,10 +532,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(copy, scratch)
         defer { hosts.close() }
         func cut(_ textSize: String) throws -> [String] {
             let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
@@ -579,12 +551,7 @@ final class SimulatorTests: XCTestCase {
     /// opened item's rows are a readable column centred beside it, not under
     /// its glass. Opt in as the tests above.
     func testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         let copy = try IOSHostTests.copy(of: starter)
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -659,12 +626,7 @@ final class SimulatorTests: XCTestCase {
     /// every one left to right, and in a session captured after another
     /// opened. Opt in as the tests above.
     func testARightToLeftIPadsSelectedRowIsFilledAsALeftToRightOnes() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         let copy = try IOSHostTests.copy(of: starter)
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -706,18 +668,10 @@ final class SimulatorTests: XCTestCase {
     /// English session beside the Arabic one is drawn as before it opened.
     /// Opt in as the tests above.
     func testAnArabicFieldsPromptStartsAtTheRightAndItsTextByItsLetters() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(HostTests.package, scratch)
         defer { hosts.close() }
         func run(_ command: HostCommand) throws -> HostReply {
             let reply = hosts.handle(command)
@@ -766,18 +720,10 @@ final class SimulatorTests: XCTestCase {
     /// leads from, holding a chevron that points at that edge and no label.
     /// Opt in as the tests above.
     func testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection() throws {
-        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
-        }
-        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
-            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
-        }
+        try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try SimulatorHosts { device in
-            try IOSHost(package: HostTests.package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
-        }
+        let hosts = try kept(HostTests.package, scratch)
         defer { hosts.close() }
         try IOSHostSetupTests.assertRecordsItsSDK(IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: true).1.executable().0, "iphonesimulator")
         for textSize in ["large", "accessibility3"] {
@@ -813,5 +759,51 @@ final class SimulatorTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// What UIKit draws and names is in the variant's language, as in an app
+    /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
+    /// button of a list with no title and a compact date picker are named in it, and the large title
+    /// is in its face, Nastaliq in Urdu, narrower than the Arabic one of the
+    /// same words. An English or Arabic session opened before is as it was
+    /// after. Opt in as the tests above.
+    func testUIKitsWordsAndFaceAreTheVariantsLanguages() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        for (from, to) in [
+            ("        .navigationTitle(\"Tasks\")\n", ""),
+            ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
+            ("            Text(item.title).font(.title2)", "            DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text(verbatim: \"x\") }.accessibilityIdentifier(\"on\")\n            Text(item.title).font(.title2)"),
+        ] {
+            XCTAssertTrue(text.contains(from), from)
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.appendingPathComponent("frames").path)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let hosts = try kept(copy, IOSHostTests.scratch)
+        defer { hosts.close() }
+        /// The frame's digest, the back button's name and the date picker's,
+        /// and the width of the title's ink in points.
+        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double) {
+            let path = out.appendingPathComponent("\(locale).png").path
+            let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
+            let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
+            let pixels = try Pixels(path)
+            let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
+                pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
+            }
+            return (capture.sha256, [capture.elements.first { $0.role == "back" }?.label, capture.elements.first { $0.id == "on" }?.label],
+                    try XCTUnwrap(inked.last) - XCTUnwrap(inked.first))
+        }
+        let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur")
+        XCTAssertEqual([english, arabic, urdu].map(\.names), [["Back", "Date Picker"], ["رجوع", "منتقي التاريخ"], ["پیچھے", "تاریخ چننے والا"]])
+        XCTAssertLessThan(urdu.title, arabic.title * 0.9, "Nastaliq")
+        XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
+        XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")
+        XCTAssertEqual(try drawn("ur").sha256, urdu.sha256, "Urdu after English")
     }
 }

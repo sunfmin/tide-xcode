@@ -1035,3 +1035,9 @@ name = "field-of-its-own-layer"
 says = "An element is a field only by a text input of its own layer"
 source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
+
+[[promise]]
+name = "typeface-given-only-where-the-language-has-its-own"
+says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
+source = "docs/adr/0038-a-captures-own-language.md:7"
+check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]

@@ -133,7 +133,8 @@ final class Canvas {
     /// The variant drawn. The window's hosting view, and each sheet's, is
     /// given its locale and layout direction: the window's title, and the
     /// window SwiftUI makes for a sheet, take the process's otherwise.
-    private var variant: Variant { didSet { window.direction = variant.layoutDirection } }
+    private var variant: Variant { didSet { window.variant = variant } }
+    private var locale: Locale { Locale(identifier: variant.locale) }
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
@@ -143,19 +144,20 @@ final class Canvas {
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
         )
-        window.direction = variant.layoutDirection
+        window.variant = variant
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         beApp()
     }
 
-    /// Makes the process the app the variant is of, its direction and its
-    /// appearance, before this canvas lays out or draws: another session's
+    /// Makes the process the app the variant is of, its direction, its
+    /// language and its appearance, before this canvas lays out or draws: another session's
     /// may be of the other. SwiftUI gives a tinted control in a split
     /// view's detail an appearance made of the app's, not the window's
     /// (macOS 27.2): a light app's spinner is black in a dark window.
     private func beApp() {
         AppDirection.use(variant.layoutDirection)
+        AppLanguage.use(locale)
         if NSApplication.shared.appearance?.name != window.appearance?.name {
             NSApplication.shared.appearance = window.appearance
         }
@@ -172,6 +174,7 @@ final class Canvas {
         ] + (HostedLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window",
                                                 "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
+            + AppLanguage.approximations(of: Locale(identifier: variant.locale))
     }
 
     /// Turns to `variant`. One in another locale or of the other appearance
@@ -233,21 +236,25 @@ final class Canvas {
     /// A turn of the run loop lets SwiftUI apply the change and run its
     /// onAppear and onChange (focus, scroll); then the frame is laid out
     /// and drawn.
-    private func settle(waiting: TimeInterval = 0) {
+    private func settle(waiting: TimeInterval = 0, faced: Bool = false) {
         beApp()
         let frame = window.contentView?.superview ?? window.contentView!
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
-        var relocalized = false
+        var relocalized = false, refaced = AppLanguage.give(frame, locale)
         for sheet in sheets {
             sheet.appearance = window.appearance
             HostWindow.drawActive(sheet)
-            if let content = sheet.contentView, HostedLocale.give(content, variant) { relocalized = true }
+            if let content = sheet.contentView {
+                if HostedLocale.give(content, variant) { relocalized = true }
+                if AppLanguage.give(content, locale) { refaced = true }
+            }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
-        // A sheet given its locale is drawn in it at the next turn.
-        if relocalized { settle() }
+        // What was given its locale or its language's face is drawn in it at
+        // the next turn, once for a face: that turn may set the font anew.
+        if relocalized || (refaced && !faced) { settle(faced: refaced) }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued
@@ -371,7 +378,7 @@ final class Canvas {
     }
 
     /// `view` and every view under it.
-    private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+    static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
     /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
     /// makes and attaches only to a window shown, which this one never is
@@ -490,6 +497,7 @@ final class Canvas {
         // The whole window, its toolbar among it: a Mac app's global
         // actions live there.
         guard window.contentView != nil else { return [] }
+        beApp()
         return drawnWindows.flatMap { _, elements, inScene in elements.flatMap { Accessibility.identified(under: $0) }.map { ($0.id, $0.element, inScene) } }.map { id, element, inScene in
             let role = Accessibility.string(element, "Role") ?? ""
             let field = role == "AXTextField" || role == "AXTextArea"
@@ -523,6 +531,7 @@ final class Canvas {
     /// split view beside another the `sidebar`; each row of a grouped
     /// Form's section a `container` in the section's.
     func found() -> [Found] {
+        beApp()
         let scene = window.frame
         var found: [Found] = []
         // `control`: the stock control `element` is a part of, if any;
@@ -800,11 +809,17 @@ final class HostWindow: NSWindow {
     @objc var hasKeyAppearance: Bool { true }
     @objc var hasMainAppearance: Bool { true }
 
-    /// The variant's, which this window alone is laid out in.
-    var direction = LayoutDirection.leftToRight
-    override func updateConstraintsIfNeeded() { AppDirection.using(direction) { super.updateConstraintsIfNeeded() } }
-    override func layoutIfNeeded() { AppDirection.using(direction) { super.layoutIfNeeded() } }
-    override func displayIfNeeded() { AppDirection.using(direction) { super.displayIfNeeded() } }
+    /// The variant whose direction and language this window alone is laid
+    /// out in.
+    var variant: Variant?
+    private var direction: LayoutDirection { variant?.layoutDirection ?? .leftToRight }
+    override func updateConstraintsIfNeeded() { asApp { super.updateConstraintsIfNeeded() } }
+    override func layoutIfNeeded() { asApp { super.layoutIfNeeded() } }
+    override func displayIfNeeded() { asApp { super.displayIfNeeded() } }
+    private func asApp(_ body: () -> Void) {
+        guard let variant else { return body() }
+        AppDirection.using(direction) { AppLanguage.using(Locale(identifier: variant.locale), body) }
+    }
 
     // The space the toolbar leaves for the window's buttons, 18 points even
     // with none. AppKit puts the leading one on the right only on a Mac set
