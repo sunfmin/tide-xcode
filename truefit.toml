@@ -935,7 +935,19 @@ check = ["test New Session answers why its host does not start, and starts anoth
 name = "ios-runtime-known-before-launch"
 says = "A test holds it to what the app measures at launch"
 source = "docs/adr/0033-host-on-use.md:17"
-check = ["test IOSHostTests/testOnlyTheSceneIsDrawnAtTheVariantsSizeByIOSOnThisMac"]
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
+
+[[promise]]
+name = "unservable-client-starts-no-host"
+says = "A client this endpoint could never serve, by its profile or its target, is refused before a host starts."
+source = "docs/adr/0033-host-on-use.md:11"
+check = ["test a client the endpoint could never serve is refused before a host starts"]
+
+[[promise]]
+name = "host-built-ahead-claims-nothing"
+says = "`tide-host build` builds what `serve` runs, launches no app and claims no identifier"
+source = "docs/adr/0033-host-on-use.md:15"
+check = ["test IOSHostTests/testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports"]
 
 [[promise]]
 name = "touch-through-sheet-covers-none"

@@ -282,10 +282,6 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(host.runtime.iOSAppOnMac, host.device == nil, "on this Mac, or the device itself")
         XCTAssertTrue(["iOS ", "iPadOS "].contains { host.runtime.system.hasPrefix($0) }, host.runtime.system)
         XCTAssertEqual(host.handle(HostCommand(.catalog)).runtime, host.runtime, "catalog answers the runtime")
-        if host.device == nil {
-            let known = try HostRuntime.iOSAppOnThisMac()
-            XCTAssertEqual([known.system, known.idiom], [host.runtime.system, host.runtime.idiom], "what `build` says of it before it runs")
-        }
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
         let iphone = capture("a", "iphone"), ipad = capture("b", "ipad")
@@ -293,6 +289,18 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(iphone.approximations.contains { $0.hasPrefix("iOS's UIKit and SwiftUI on a Mac with Apple silicon") }, host.device == nil, "\(iphone.approximations)")
         XCTAssertTrue(FileManager.default.fileExists(atPath: iphone.path), "the sandboxed app's frame is written on the Mac")
         XCTAssertEqual(iphone.revision, try SceneHost.digest(IOSHostTests.tasks!))
+    }
+
+    /// `tide-host build` on the iOS host: what the app is made of built, no
+    /// app launched or identifier claimed, and the runtime named as the app
+    /// measures it at launch.
+    func testABuildAheadClaimsNoIdentifierAndNamesTheRuntimeTheAppReports() throws {
+        let mine = { Claims.shared.all().filter { $0.value.owner == getpid() } }
+        let (before, ran) = (mine(), Command.ran.count)
+        let known = try IOSHost.prepare(package: IOSHostTests.tasks!, product: "TasksScenes", scratch: IOSHostTests.scratch.appendingPathComponent("ahead"))
+        XCTAssertEqual(mine(), before)
+        XCTAssertFalse(Command.ran.dropFirst(ran).contains { $0.first == "open" }, "no app launched")
+        XCTAssertEqual([known.system, known.idiom, "\(known.iOSAppOnMac)"], [host.runtime.system, host.runtime.idiom, "\(host.runtime.iOSAppOnMac)"])
     }
 
     /// `tide-host captures` and `replay` on the iOS host: every iPhone and

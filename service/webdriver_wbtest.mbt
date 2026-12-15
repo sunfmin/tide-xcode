@@ -77,6 +77,31 @@ async fn Served::open(self : Served) -> String {
 }
 
 ///|
+async test "a client the endpoint could never serve is refused before a host starts" {
+  with_endpoint(served => {
+    for
+      asked in (
+        [
+          { "moonlight:profile": "9.0" },
+          {
+            "moonlight:target": { "platform": "ios", "deviceFamily": "iphone" },
+          },
+        ] : Array[Json]) {
+      let refused = try
+        served.provider.new_session({ "capabilities": { "alwaysMatch": asked } })
+      catch {
+        @webdriver.WireError(SessionNotCreated, _, _) => true
+        e => fail("not a refusal: \{e}")
+      } noraise {
+        _ => false
+      }
+      assert_true(refused, msg=asked.stringify())
+    }
+    assert_eq(served.log(), [])
+  })
+}
+
+///|
 async test "a host starts with the first session, whoever asks meanwhile waiting for it, and ends once none has needed it for the grace" {
   with_endpoint(served => {
     let { provider, .. } = served
