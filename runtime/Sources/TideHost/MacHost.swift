@@ -6,7 +6,7 @@ import TideScene
 /// `captures` runs on: what ends or hangs the drawing costs a session, not
 /// the run. This process builds the prototype's library once and loads
 /// none of it, so each launch draws the same build
-/// (docs/adr/0029-mac-captures-in-their-own-process.md).
+/// (docs/adr/0030-mac-captures-in-their-own-process.md).
 @MainActor
 public final class MacHost: Hosting {
     public let platform = HostPlatform.macOS
