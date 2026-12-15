@@ -129,6 +129,13 @@ test "check: a new project's sources use no string its catalog lacks" {
     })
     .map(f => (f.path, f.content))
   assert_true(sources.length() > 5)
+  // The app target writes no words: its bundle has no catalog, so a menu
+  // command's would stay English in every locale and go unchecked here.
+  for f in files {
+    if f.path.has_prefix("App/") && f.path.has_suffix(".swift") {
+      assert_false(f.content.contains("Button(\""), msg=f.path)
+    }
+  }
   let strings = @project.Strings::new(catalog~, sources~)
   assert_eq(strings.missing(Array::from_fixed_array(m.locales)), [])
 }

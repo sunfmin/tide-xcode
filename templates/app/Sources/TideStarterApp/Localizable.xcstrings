@@ -81,6 +81,16 @@
         }
       }
     },
+    "Item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目"
+          }
+        }
+      }
+    },
     "Items": {
       "localizations": {
         "zh-Hans": {
@@ -97,6 +107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在载入你的项目…"
+          }
+        }
+      }
+    },
+    "Mark as Done or Not Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为完成或未完成"
           }
         }
       }
