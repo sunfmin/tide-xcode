@@ -93,7 +93,7 @@ final class Canvas {
             found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
         if variant.layoutDirection == .rightToLeft, !AppDirection.available {
-            found.append("an empty field's prompt starts at its left, as in a left-to-right screen: this iOS does not ask for the app's direction where the host answers it")
+            found.append("an empty field's prompt and the navigation bar's back button may be laid out left to right: this iOS does not ask for the app's direction where the host answers it")
         }
         return found
     }
