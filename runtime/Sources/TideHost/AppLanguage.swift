@@ -41,7 +41,7 @@ enum AppLanguage {
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"
     #else
-    private static let faceLeft = "a formatted date SwiftUI draws is in the typeface of the host's language, not the variant's; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
+    private static let faceLeft = "a formatted date SwiftUI draws, and a toolbar button's text, may be in the typeface of the host's language, not the variant's; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
     #endif
 
     /// Set on the main thread; a word looked up off it reads it too.

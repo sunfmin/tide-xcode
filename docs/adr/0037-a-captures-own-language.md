@@ -16,4 +16,4 @@ macOS and iOS 27.2, 2026-12-16, a probe launched in Urdu: iOS draws a large titl
 
 ## Limits
 
-Each capture lists what stays. A formatted date SwiftUI draws is in the process's typeface; on iOS a title's Nastaliq is of another cut than the app's; a symbol's own accessibility name is in the host's language.
+Each capture lists what stays. A formatted date SwiftUI draws is in the process's typeface, and so may be an iOS toolbar button's text; on iOS a title's Nastaliq is of another cut than the app's; a symbol's own accessibility name is in the host's language.
