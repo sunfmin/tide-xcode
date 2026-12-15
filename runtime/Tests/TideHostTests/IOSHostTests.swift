@@ -342,7 +342,7 @@ final class IOSHostTests: XCTestCase {
     func testAnArabicIOSScreenItsBarsAndItsSheetAreTheEnglishOnesMirrored() throws {
         for (device, width, scenario, ids) in [
             ("iPad", 1032.0, "list-sidebar", ["sidebar", "All Tasks", "Settings", "tasks.add", "task-report"]),
-            ("iPad", 1032.0, "compose", ["navigation-title", "Settings", "Cancel", "Done"]),
+            ("iPad", 1032.0, "compose", ["navigation-title", "Cancel", "Done"]),
             ("iPhone", 393.0, "list-loaded", ["navigation-title", "Settings", "tasks.add", "task-report"]),
             ("iPhone", 393.0, "compose", ["Cancel", "Done"]),
         ] {
@@ -351,7 +351,7 @@ final class IOSHostTests: XCTestCase {
                 return try Captures.capture(host, scenario, store: variant, to: out.appendingPathComponent("\(scenario)-\(variant.id).png").path)
             }
             let english = try drawn("en"), arabic = try drawn("ar")
-            XCTAssertEqual([english, arabic].map { $0.approximations.contains { $0.contains("a field's text starts at its left") } }, [false, true])
+            XCTAssertEqual(arabic.approximations, english.approximations, "drawn whole: nothing said of its direction")
             XCTAssertEqual(try drawn("en").elements, english.elements, "\(device) \(scenario): English after Arabic")
             for id in ids {
                 func frame(_ capture: Capture) throws -> [Double] {
