@@ -131,6 +131,37 @@ struct AppRoot: View {
     }
 }
 
+#if os(macOS)
+extension TideStarter {
+    /// The menu bar: what the toolbar and the item offer, with their
+    /// shortcuts, disabled where they do not apply rather than hidden. Its
+    /// words are the package's catalog's, as the window's are: the app
+    /// target's bundle has none, so words written there stay English.
+    @MainActor @CommandsBuilder
+    public static func commands(_ state: AppState, send: @escaping (AppAction) -> Void) -> some Commands {
+        let opened = state.path.last.map { route in
+            switch route { case .detail(let id): id }
+        }
+        CommandGroup(replacing: .newItem) {
+            Button { send(.add) } label: { Text("Add Item", bundle: .module) }
+                .keyboardShortcut("n")
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button { send(.rename) } label: { Text("Save", bundle: .module) }
+                .keyboardShortcut("s")
+                .disabled(opened == nil)
+        }
+        CommandMenu(Text("Item", bundle: .module)) {
+            Button { if let id = opened { send(.toggle(id: id)) } } label: {
+                Text("Mark as Done or Not Done", bundle: .module)
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+            .disabled(opened == nil)
+        }
+    }
+}
+#endif
+
 /// The list: its typed inputs are the list's phase, the draft, which field
 /// lacks its input, whether it is a split view's sidebar, and the item
 /// opened beside it there.
