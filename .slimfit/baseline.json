@@ -201,6 +201,14 @@
       "commits_90d": 35,
       "commits_total": 35,
       "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/UIKitCanvas.swift",
+      "prod_lines": 478,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "the iOS half of Canvas, the same interface as AppKitCanvas.swift's; its size and churn are UIKit's behaviours learned from captures, every helper private"
     }
   ],
   "kept_spans": [
