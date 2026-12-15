@@ -6,7 +6,7 @@ Accepted 2026-12-15. On Moonlight's 现场 each scene of a trial app in English 
 
 When `--package` is a project, its sessions list, open and select the variants `evidence` draws on that host: each display its platforms require, in each appearance, locale and text size its design system requires. The host is given each whole, as `captures --variants` gives it, so a capture in a session is the frame the captures manifest names for that variant when both are drawn on one runtime. A package that is no project, a project that declares no platform of that host, and the conformance scene keep the variants their prototype declares.
 
-Every variant the endpoint writes, in the list, a state, a capture or an event, carries an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`. The profile has readers pass over a field they do not know. A Select that hands a listed variant back names it exactly. One with the profile's fields alone gets the first variant they fit, the base text size.
+Each of a project's variants carries, in the list, a state, a capture or an event, an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`. The profile has readers pass over a field they do not know; a variant a prototype declares has the profile's fields alone, as the shared conformance suite compares its scene's exactly. A Select that hands a listed variant back names it exactly. One with the profile's fields alone gets the first variant they fit, the base text size.
 
 Writing the text size into `locale` was not chosen: a client compares locales. A field of the profile's own takes the id's place once it has one.
 

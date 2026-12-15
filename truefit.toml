@@ -809,8 +809,8 @@ check = [
 ]
 
 [[promise]]
-name = "every-written-variant-carries-its-id"
-says = "Every variant the endpoint writes, in the list, a state, a capture or an event, carries an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`."
+name = "project-variant-carries-its-id"
+says = "Each of a project's variants carries, in the list, a state, a capture or an event, an `id` beside the profile's fields: the id the captures name it by, such as `iphone-6.3-light-es-accessibility3`."
 source = "docs/adr/0028-variants-a-session-lists.md:9"
 check = ["test a project's own variants replace its prototype's: each listed apart by its id, selected by it, and drawn as captures draw it"]
 

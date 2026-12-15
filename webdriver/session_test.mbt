@@ -137,11 +137,11 @@ fn error_of(f : () -> Unit raise @webdriver.WireError) -> Json {
 }
 
 ///|
-/// The scenarios List Scenarios answers, each with its variants' ids.
+/// The scenarios List Scenarios answers, each with its variants as written.
 fn listed(
   catalogs : Array[@webdriver.Catalog],
   target : @protocol.Target?,
-) -> Array[(String, Array[String])] {
+) -> Array[(String, Array[Json])] {
   guard @webdriver.scenarios(catalogs, target~)
     is { "scenarios": Array(scenarios), .. } else {
     abort("no scenarios")
@@ -150,13 +150,7 @@ fn listed(
     guard s is { "id": String(id), "variants": Array(variants), .. } else {
       abort("no scenario")
     }
-    (
-      id,
-      variants.map(v => {
-        guard v is { "id": String(id), .. } else { abort("no variant id") }
-        id
-      }),
-    )
+    (id, variants)
   })
 }
 
@@ -206,10 +200,12 @@ test "a catalog keeps the variants the profile writes, and a scenario finds its 
     Some("Notes"),
   )
   assert_eq(@webdriver.catalog_of(catalogs, "nowhere"), None)
+  // A variant the prototype declares has the profile's fields alone.
+  let both = [@json.to_json(light), @json.to_json(dark)]
   assert_eq(listed(catalogs, None), [
-    ("list-two", ["mac-light", "mac-dark"]),
-    ("empty", ["mac-light", "mac-dark"]),
-    ("notes", ["notes-light"]),
+    ("list-two", both),
+    ("empty", both),
+    ("notes", [both[0]]),
   ])
 }
 
@@ -864,16 +860,16 @@ test "a session bound to a target lists, opens and selects only its device's var
   let listed = (target : @protocol.Target?) => {
     listed(ios_catalogs, target).map(s => s.1)
   }
-  let pad_ids = ["ipad-light"]
-  let phone_ids = ["iphone-light", "iphone-dark"]
-  assert_eq(listed(Some(ipad)), [pad_ids, pad_ids])
-  assert_eq(listed(Some(iphone)), [phone_ids, phone_ids])
+  let pads = [@json.to_json(pad_light)]
+  let phones = [@json.to_json(phone_light), @json.to_json(phone_dark)]
+  assert_eq(listed(Some(ipad)), [pads, pads])
+  assert_eq(listed(Some(iphone)), [phones, phones])
   // A target's `accept` does not change its device.
   assert_eq(listed(Some({ ..ipad, accept: Some([Device, Compatibility]), })), [
-    pad_ids, pad_ids,
+    pads, pads,
   ])
   // A session bound to none lists every variant the host draws.
-  assert_eq(listed(None)[0], [..phone_ids, ..pad_ids])
+  assert_eq(listed(None)[0], [..phones, ..pads])
   // Opened in its device's first variant, not the catalog's.
   let (pad, open) = bound(Some(ipad))
   assert_eq(pad.shown.variant, pad_light)
@@ -1018,7 +1014,16 @@ test "a project's own variants replace its prototype's: each listed apart by its
   }
   let catalogs = [@webdriver.Catalog::of(host, given=own)]
   assert_eq(listed(catalogs, Some(@design.Platform::IOS.target())), [
-    ("list", own.map(v => v.id)),
+    (
+      "list",
+      own.map(v => {
+        "locale": "es",
+        "width": 393,
+        "height": 852,
+        "appearance": "light",
+        "id": Json::string(v.id),
+      }),
+    ),
   ])
   let (session, open) = @webdriver.Session::new(
     "s",

@@ -29,7 +29,7 @@ pub(all) struct Offered {
 
 ///|
 /// A variant as a client names it: the profile's fields, which have no text
-/// size, and beside them the `id` the endpoint lists every variant with,
+/// size, and beside them the `id` the endpoint lists a project's own with,
 /// which tells two of one size, appearance and locale apart. None from a
 /// client that writes the profile's fields alone.
 #derive(Eq, Debug)
@@ -46,10 +46,14 @@ fn Offered::is_named(self : Offered, wanted : Wanted) -> Bool {
 
 ///|
 /// The variant as the endpoint writes it wherever the profile has a
-/// Variant: the profile's fields and its `id`.
+/// Variant: the profile's fields, and a project's own its `id` too. One its
+/// prototype declares has the fields alone, as the shared conformance suite
+/// holds its scene's to.
 fn Offered::wire(self : Offered) -> Json {
   guard @json.to_json(self.variant) is Object(o) else { Json::null() }
-  o["id"] = Json::string(self.id)
+  if self.store is Some(_) {
+    o["id"] = Json::string(self.id)
+  }
   Json::object(o)
 }
 
@@ -88,7 +92,7 @@ pub fn Catalog::offered(
 ///|
 /// Every scenario of every prototype the host shows, each in the variants a
 /// session bound to `target` may show: the profile's ScenarioList, each
-/// variant with its `id`.
+/// variant as `wire` writes it.
 pub fn scenarios(
   catalogs : Array[Catalog],
   target~ : @protocol.Target?,
@@ -524,7 +528,7 @@ pub fn Session::state(
 
 ///|
 /// `answer`, what a command or an event says of the session now, its
-/// SceneState's variant (its own, or its `state`'s) written with its `id` as
+/// SceneState's variant (its own, or its `state`'s) written as
 /// List Scenarios writes it: a client finds the one shown in that list.
 pub fn Session::named(self : Session, answer : Json) -> Json {
   guard answer is Object(o) else { answer }
