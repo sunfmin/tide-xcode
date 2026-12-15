@@ -54,17 +54,16 @@ extension TideStarter {
             expect: [.items(role: "row", ids: sample.map(\.id)), .hides(StarterID.failure)]
         ),
         Scenario(
-            "add-item", "Adds an item", state: AppState(list: .loaded(sample)),
+            "add-item", "Adds an item, names it, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
-            steps: [.send(.edit(text: added)), .send(.add)],
-            expect: [.items(role: "row", ids: sample.map(\.id) + ["item-1"])]
+            steps: [.send(.add), .send(.editTitle(text: added)), .send(.back)],
+            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id) + ["item-1"])]
         ),
         Scenario(
             "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [
-                .send(.open(id: "item-first")), .send(.editTitle(text: renamed)),
-                .send(.rename), .send(.back),
+                .send(.open(id: "item-first")), .send(.editTitle(text: renamed)), .send(.back),
             ],
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
         ),
@@ -76,7 +75,7 @@ extension TideStarter {
         ),
         Scenario(
             "detail", "An item opened",
-            state: AppState(path: [.detail("item-first")], list: .loaded(sample), titleDraft: sample[0].title),
+            state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
             fixtures: loadsSample,
             expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
         ),

@@ -966,14 +966,16 @@ async test "measure times the budget on a fresh generated app with its samples a
     assert_eq(edits.length(), 3, msg=out.stringify())
     // The detail screen sleeps 250 ms each time it is drawn.
     let screens = "\{dir}/Sources/MacApp/Screens.swift"
-    @fs.write_text(
-      screens,
-      @fs.read_text(screens).replace(
-        old="        content\n            .toolbar {\n",
-        new="        let _ = usleep(250_000)\n        content\n            .toolbar {\n",
-      ),
-      create_mode=CreateOrTruncate,
+    let drawn = @fs.read_text(screens)
+    let slow = drawn.replace(
+      old="        GeometryReader { pane in\n            Form {\n",
+      new="        GeometryReader { pane in\n            let _ = usleep(250_000)\n            Form {\n",
     )
+    assert_true(
+      slow != drawn,
+      msg="the template's detail screen changed: slow it where it is drawn now",
+    )
+    @fs.write_text(screens, slow, create_mode=CreateOrTruncate)
     let (code, out) = tide(exe, ["measure", dir, "--samples", "3"])
     assert_eq((code, field(out, "status")), (20, "over_budget"))
     guard field(out, "over") is Array(over) else { fail("no over") }

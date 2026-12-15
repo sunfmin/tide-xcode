@@ -516,6 +516,18 @@ check = [
 ]
 
 [[promise]]
+name = "starter-adds-with-plus"
+says = "A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item and opens it"
+source = "docs/adr/0029-add-opens-edits-apply.md:11"
+check = ["test webdriver adds with the app template's +, which opens the new item; its title applies as typed"]
+
+[[promise]]
+name = "review-asks-only-modal-forms"
+says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field` and neither a `sidebar` nor a `back`."
+source = "docs/adr/0029-add-opens-edits-apply.md:17"
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it"]
+
+[[promise]]
 name = "target-picks-host"
 says = "A size, name, label, phase, setting, slow result or available host never moves a variant."
 source = "docs/adr/0016-target-host.md:7"
