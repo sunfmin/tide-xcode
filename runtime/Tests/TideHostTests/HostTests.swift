@@ -1140,6 +1140,14 @@ struct Pixels {
         }
         return found
     }
+
+    /// Whether `other` is the same frame: Liquid Glass settles by a level
+    /// or two of 255 in the first second its window shows (ADR 0036), so
+    /// two frames of one screen may have two digests. A selected row's grey
+    /// is over 100 from its accent.
+    func same(as other: Pixels) -> Bool {
+        bytes.count == other.bytes.count && zip(bytes, other.bytes).allSatisfy { abs(Int($0) - Int($1)) <= 3 }
+    }
 }
 
 /// A library whose one screen's title is `titled`'s "Cancel".

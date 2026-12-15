@@ -162,13 +162,16 @@ enum Evidence {
 
     /// The area a touch acts on a control in, `drawn` in `window` (a stock
     /// `+`, 41.5 pt wide, touched 62): `drawn` and every whole point out from
-    /// its middle that `acts`; nil when that is not a point more than `drawn`.
+    /// its middle that `acts` up to its end, which an area's far edges leave
+    /// out (a 44 pt circle of glass is 44 wide); nil when that is not a
+    /// point more than `drawn`.
     static func touched(_ drawn: CGRect, in window: CGRect, acts: (CGPoint) -> Bool) -> CGRect? {
         let middle = CGPoint(x: drawn.midX, y: drawn.midY)
         func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
             var far: CGFloat = 0
             while true {
-                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
+                let end = far + 1 - 0.01
+                let next = CGPoint(x: middle.x + dx * end, y: middle.y + dy * end)
                 guard window.contains(next), acts(next) else { return far }
                 far += 1
             }

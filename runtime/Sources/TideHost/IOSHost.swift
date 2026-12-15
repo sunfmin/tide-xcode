@@ -147,15 +147,32 @@ public final class IOSHost: Hosting {
     /// What builds the prototype's library and the iOS host's app for iOS,
     /// or for its simulator, each where every host of the package finds it
     /// built.
-    private static func builders(_ package: URL, _ product: String, _ arguments: [String], forSimulator: Bool) throws -> (Builder, AppBuild) {
+    static func builders(_ package: URL, _ product: String, _ arguments: [String], forSimulator: Bool) throws -> (Builder, AppBuild) {
         let platform = forSimulator ? "iphonesimulator" : "iphoneos"
-        let sdk = try Command.run(["xcrun", "--sdk", platform, "--show-sdk-path"], forSimulator: forSimulator).output.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ios = ["--triple", forSimulator ? "arm64-apple-ios17.0-simulator" : "arm64-apple-ios17.0", "--sdk", sdk]
+        func sdk(_ shown: String) throws -> String {
+            try Command.run(["xcrun", "--sdk", platform, shown], forSimulator: forSimulator).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let version = try sdk("--show-sdk-version")
+        let ios = ["--triple", "arm64-apple-ios\(minimumOS)" + (forSimulator ? "-simulator" : ""), "--sdk", try sdk("--show-sdk-path")]
         let kind = forSimulator ? "ios-simulator" : "ios"
         return (Builder(package: package, product: product, arguments: iOSScratch(arguments, package, kind: kind) + ios, forSimulator: forSimulator),
                 AppBuild(Builder(package: runtimePackage, product: "tide-ios-host",
-                                 arguments: ["--scratch-path", runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios,
-                                 forSimulator: forSimulator)))
+                                 arguments: ["--scratch-path", runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios
+                                     + linked(kind, with: version),
+                                 forSimulator: forSimulator), sdk: version))
+    }
+
+    /// The oldest iOS the iOS host's app runs on.
+    private static let minimumOS = "17.0"
+
+    /// The `swift build` arguments that link the app recording `sdk`, the
+    /// version it is built with, as Xcode links one: SwiftPM records
+    /// `minimumOS`, and iOS draws such an app in the design before Liquid
+    /// Glass (docs/adr/0036-ios-host-linked-with-its-sdk.md). Not in
+    /// Package.swift: a manifest does not tell iOS from its simulator.
+    /// `platform` is as the linker names it.
+    private static func linked(_ platform: String, with sdk: String) -> [String] {
+        ["-platform_version", platform, minimumOS, sdk].flatMap { ["-Xlinker", $0] }
     }
 
     /// Builds what a host of `product` on this Mac would launch, and
@@ -458,7 +475,7 @@ public final class IOSHost: Hosting {
             "CFBundleShortVersionString": "1.0",
             "CFBundleVersion": "1",
             "CFBundleSupportedPlatforms": ["iPhoneOS"],
-            "MinimumOSVersion": "17.0",
+            "MinimumOSVersion": minimumOS,
             "UIDeviceFamily": [1, 2],
             "LSRequiresIPhoneOS": true,
             "UILaunchScreen": [String: Any](),
@@ -474,12 +491,14 @@ public final class IOSHost: Hosting {
 @MainActor
 final class AppBuild {
     let builder: Builder
+    /// The version of the SDK it is linked with, which iOS draws it by.
+    private let sdk: String
     private var built: (digest: String, file: URL)?
 
-    init(_ builder: Builder) { self.builder = builder }
+    init(_ builder: Builder, sdk: String) { (self.builder, self.sdk) = (builder, sdk) }
 
-    /// The digest of the runtime it was last built from.
-    var digest: String? { built?.digest }
+    /// What it was last built from: the runtime's digest and the SDK.
+    var digest: String? { built.map { "\($0.digest) \(sdk)" } }
 
     /// The executable, and the seconds its build took now: none when the
     /// runtime is as it was built.

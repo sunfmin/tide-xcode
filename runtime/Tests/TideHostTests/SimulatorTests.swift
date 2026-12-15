@@ -155,7 +155,7 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertFalse("\(error)".contains("would use a simulator"), "\(error)")
             }
         }
-        XCTAssertEqual(Array(Command.ran.dropFirst(before)), [["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"]],
+        XCTAssertEqual(Array(Command.ran.dropFirst(before)), ["--show-sdk-version", "--show-sdk-path"].map { ["xcrun", "--sdk", "iphonesimulator", $0] },
                        "no signing, and the console's session is not read")
     }
 
@@ -222,6 +222,7 @@ final class SimulatorTests: XCTestCase {
         let base = try XCTUnwrap(drawn["list-loaded/iphone-light"]), large = try XCTUnwrap(drawn["list-loaded/iphone-xxl"])
         XCTAssertNotEqual(base.sha256, large.sha256)
         XCTAssertEqual(base.runtime?.simulator, true)
+        XCTAssertEqual(drawn["compose/iphone-light"]?.elements.filter(\.heading).map(\.id), ["navigation-title"], "drawn in its Form, outside the bar")
         XCTAssertEqual(base.runtime?.idiom, "phone")
         XCTAssertEqual(drawn["list-loaded/ipad-light"]?.runtime?.idiom, "pad", "an iPad variant draws in the iPad's simulator")
         // A sheet takes the variant's locale and text size with nothing
@@ -233,8 +234,9 @@ final class SimulatorTests: XCTestCase {
         // iOS (27.2) reads a Form's `LabeledContent` made with a `label:`
         // closure, as this row is, as two elements, its label, then its
         // value; only one made with a title, `LabeledContent("Due") { … }`,
-        // is read whole, "Due, January".
-        XCTAssertEqual([sheet, sheetES].map { $0.map(\.label) }, [["Due", "January"], ["Vence", "enero"]])
+        // is read whole, "Due, January". A value alone in its row starts
+        // with a capital in an app linked with the iOS 27 SDK.
+        XCTAssertEqual([sheet, sheetES].map { $0.map(\.label) }, [["Due", "January"], ["Vence", "Enero"]])
         let due = try XCTUnwrap(sheet.first { $0.id == "compose.due" }), dueES = try XCTUnwrap(sheetES.first { $0.id == "compose.due" })
         XCTAssertGreaterThan(dueES.frame[3], due.frame[3] * 1.5, "the sheet's due month at accessibility3: \(dueES.frame) against \(due.frame)")
     }
@@ -537,14 +539,14 @@ final class SimulatorTests: XCTestCase {
             command.store = Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale)
             _ = try run(command)
         }
-        /// The frame's digest, and whether the field's first 60 points and
+        /// The frame, and whether the field's first 60 points and
         /// its last 60 hold ink, inside its border.
-        func drawn(_ session: String) throws -> (sha256: String, ink: [Bool]) {
+        func drawn(_ session: String) throws -> (pixels: Pixels, ink: [Bool]) {
             let path = scratch.appendingPathComponent("\(session).png").path
             let capture = try XCTUnwrap(try run(HostCommand(.capture, session: session, path: path)).capture)
             let frame = try XCTUnwrap(capture.elements.first { $0.id == "tasks.draft" }, "\(capture.elements)").frame
             let pixels = try Pixels(path)
-            return (capture.sha256, [frame[0] + 4, frame[0] + frame[2] - 64].map { x in
+            return (pixels, [frame[0] + 4, frame[0] + frame[2] - 64].map { x in
                 pixels.within(x: x, y: frame[1] + 8, width: 60, height: frame[3] - 16).contains { max($0.red, $0.green, $0.blue) < 0.85 }
             })
         }
@@ -554,7 +556,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(english.ink, left, "English prompt")
         try open("ar")
         XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt")
-        XCTAssertEqual(try drawn("en").sha256, english.sha256, "English with an Arabic session open")
+        XCTAssertTrue(try drawn("en").pixels.same(as: english.pixels), "English with an Arabic session open")
         for session in ["ar", "en"] {
             for (text, side) in [("Soup", left), ("شوربة", right)] {
                 _ = try run(HostCommand(.clear, session: session, target: "tasks.draft"))
@@ -568,12 +570,12 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
     }
 
-    /// An opened task's back button is drawn as in an app launched in
-    /// Hebrew, measured in a probe (iOS 27.2): its chevron outermost at the
-    /// right, as far from the edge as the English one is from the left, the
-    /// label inside it. Its ink is read, as its frame is the English one
-    /// mirrored with the chevron at either side. Opt in as the tests above.
-    func testAnArabicBackButtonsChevronIsOutermostAtTheRight() throws {
+    /// An opened task's back button is the one an app Xcode builds draws,
+    /// measured in a probe linked with the SDK and launched in English and
+    /// in Hebrew (iOS 27.2): a 44 pt circle of glass, 16 pt from the edge it
+    /// leads from, holding a chevron that points at that edge and no label.
+    /// Opt in as the tests above.
+    func testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
         }
@@ -587,25 +589,38 @@ final class SimulatorTests: XCTestCase {
                         simulator: try Simulator.kept(device))
         }
         defer { hosts.close() }
+        try IOSHostSetupTests.assertRecordsItsSDK(IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: true).1.executable().0, "iphonesimulator")
         for textSize in ["large", "accessibility3"] {
             for dark in [false, true] {
-                /// How far from the edge the bar starts at each point column
-                /// of the button's outer 28 that holds ink is: its chevron's.
-                func chevron(_ locale: String) throws -> [Int] {
+                /// The rows that hold the chevron's ink at each point column
+                /// from the edge the bar leads from, outermost first.
+                func chevron(_ locale: String) throws -> [(column: Int, rows: [Int])] {
+                    let arabic = locale == "ar"
                     let variant = Variant("iphone-\(locale)-\(textSize)-\(dark)", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: textSize, locale: locale)
                     let path = scratch.appendingPathComponent("\(variant.id).png").path
                     let elements = try Captures.capture(hosts, "detail", store: variant, to: path).elements
                     let back = try XCTUnwrap(elements.first { $0.role == "back" }, "\(elements)").frame
+                    XCTAssertEqual([back[0], back[2], back[3]], [arabic ? 333 : 16, 44, 44], variant.id)
                     let pixels = try Pixels(path)
-                    let columns = (0..<28).map { offset in
-                        pixels.within(x: locale == "ar" ? 392 - Double(offset) : Double(offset), y: back[1], width: 1, height: back[3])
+                    /// How far the point is from the bar's own color.
+                    func ink(_ column: Int, _ row: Int) throws -> Double {
+                        func at(_ column: Int) throws -> Pixels.RGB {
+                            try XCTUnwrap(pixels.within(x: Double(arabic ? 392 - column : column), y: back[1] + Double(row), width: 1, height: 1).first)
+                        }
+                        let (drawn, bar) = (try at(column), try at(1))
+                        return max(abs(drawn.red - bar.red), abs(drawn.green - bar.green), abs(drawn.blue - bar.blue))
                     }
-                    let bar = try XCTUnwrap(columns[0].first)
-                    return columns.indices.filter { columns[$0].contains { max(abs($0.red - bar.red), abs($0.green - bar.green), abs($0.blue - bar.blue)) > 0.3 } }
+                    // The glass: its rim crosses the circle's middle row.
+                    XCTAssertGreaterThan(try (14..<19).map { try ink($0, 22) }.max() ?? 0, 0.02, variant.id)
+                    return try (0..<80).map { column in (column, try (0..<44).filter { try ink(column, $0) > 0.5 }) }.filter { !$0.rows.isEmpty }
                 }
                 let english = try chevron("en"), arabic = try chevron("ar")
-                XCTAssertGreaterThan(try XCTUnwrap(english.first), 4, "\(textSize) dark \(dark): \(english)")
-                XCTAssertEqual(arabic, english, "\(textSize) dark \(dark)")
+                for (locale, drawn) in [("en", english), ("ar", arabic)] {
+                    let said = "\(locale) \(textSize) dark \(dark): \(drawn)"
+                    let tip = try XCTUnwrap(drawn.first, said), end = try XCTUnwrap(drawn.last, said)
+                    XCTAssertTrue(tip.column > 20 && end.column < 56, "inside the circle, no label: \(said)")
+                    XCTAssertLessThan(tip.rows.last! - tip.rows[0], end.rows.last! - end.rows[0], "its tip outermost: \(said)")
+                }
             }
         }
     }
