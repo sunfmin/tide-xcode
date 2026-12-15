@@ -201,6 +201,7 @@ final class SimulatorTests: XCTestCase {
     /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
     /// simulator runtime installed (the gate's tests drive none, ADR 0002),
     /// alone: after `HostTests` the process's `xcrun` refuses simulators.
+    /// On a shared host run it as `scripts/on-simulator.sh` says.
     func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
