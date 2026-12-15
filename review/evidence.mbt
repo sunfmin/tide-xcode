@@ -41,8 +41,9 @@ pub struct Element {
   y : Double?
   width : Double?
   height : Double?
-  /// Where a click acts on it, when that is more than its frame: the row of
-  /// a Mac's List that a click selects, for the button alone in it.
+  /// Where a click or touch acts on it, when that is more than its frame:
+  /// the row of a Mac's List that a click selects, for the button alone in
+  /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
   truncated : Bool
   hidden : Bool

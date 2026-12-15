@@ -139,7 +139,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Contrast =>
       "Error. Visible, enabled text whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged."
     Label =>
-      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
+      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
       "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
@@ -148,7 +148,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -170,7 +170,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's sections, nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -273,6 +273,10 @@ let form_field_height : Double = 16.0
 let form_gap : Double = 10.0
 
 ///|
+/// The gap iOS draws between a stock Stepper's halves, in points.
+let stepper_gap : Double = 1.0
+
+///|
 /// Whether `e` is a section of a grouped Form as macOS fills it.
 fn Capture::form_section(self : Capture, e : Element) -> Bool {
   self.variant.platform is MacOS &&
@@ -292,8 +296,8 @@ fn Capture::form_field(self : Capture, e : Element) -> Bool {
 }
 
 ///|
-/// How tall `e` is hit: on macOS its `hit` area's height, as the host reads
-/// it, or its drawn one. As UIKit hits it on iOS and iPadOS: across a bar's
+/// How tall `e` is hit: its `hit` area's height, as the host reads it, or
+/// its drawn one. As UIKit hits it on iOS and iPadOS, too: across a bar's
 /// height in a `toolbar`; a `text_field` across its list row, the innermost
 /// container holding it when that is under twice `target` tall, one row of
 /// controls; elsewhere its drawn height.

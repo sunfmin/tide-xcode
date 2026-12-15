@@ -734,3 +734,50 @@ test "mac_sizing: a List row as tall as its wrapped title is no touch target; on
   button.remove("hit")
   assert_eq(finds("mac_sizing", [button], platform="macOS"), judged)
 }
+
+///|
+test "spacing: the gap iOS draws between a stock Stepper's halves is the system's; one the app sets is judged" {
+  let row = el("row", "container", [64, 147, 904, 44])
+  let half = (id, x, part : Bool) => {
+    el(id, "button", [x, 153, 46.5, 32], fields={
+      "label": Json::string(id),
+      "part": Json::boolean(part),
+    })
+  }
+  let less = half("less", 854, true)
+  assert_eq(
+    finds("spacing", [row, less, half("more", 901.5, true)], platform="iPadOS"),
+    [],
+  )
+  // As wide a gap as the app's own two buttons leave, or a gap the app sets
+  // between two steppers.
+  let judged = ["spacing:S/s#more"]
+  assert_eq(
+    finds(
+      "spacing",
+      [row, half("less", 854, false), half("more", 901.5, false)],
+      platform="iPadOS",
+    ),
+    judged,
+  )
+  assert_eq(
+    finds("spacing", [row, less, half("more", 905.5, true)], platform="iPadOS"),
+    judged,
+  )
+}
+
+///|
+test "target_size: a bar's item is measured by its hit area, when UIKit gives it more than its frame" {
+  let bar = el("navigation-bar", "toolbar", [-100, 32, 380, 107.5])
+  // A stock `+` in an iPad's sidebar bar.
+  let add = el("add", "button", [230.5, 35, 41.5, 44], fields={
+    "label": "Add",
+    "hit": [229, 35, 44, 44],
+  })
+  assert_eq(finds("target_size", [bar, add], platform="iPadOS"), [])
+  // One the app frames smaller is hit in no more than that.
+  add["hit"] = [229, 35, 30, 44]
+  assert_eq(finds("target_size", [bar, add], platform="iPadOS"), [
+    "target_size:S/s#add",
+  ])
+}

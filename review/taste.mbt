@@ -584,9 +584,14 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         c.form_section(a) &&
         c.form_section(b) &&
         (gap - form_gap).abs() <= 0.5
+      let halves = k == 1 &&
+        a.part &&
+        b.part &&
+        (gap - stepper_gap).abs() <= 0.5
       if !leading &&
         !stacked &&
         !sections &&
+        !halves &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {
