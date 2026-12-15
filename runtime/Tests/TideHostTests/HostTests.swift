@@ -261,6 +261,126 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// A tinted glass narrower than it is tall is filled with corners no
+    /// rounder than half its width, however large its corner radius: a
+    /// 20×60 pt glass of radius 100 is a capsule standing up, its straight
+    /// sides filled from 10 pt above its bottom.
+    func testAMacCaptureRoundsANarrowTintedGlassByHalfItsWidth() throws {
+        guard #available(macOS 26, *) else { throw XCTSkip("glass is macOS 26's") }
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let glass = NSGlassEffectView(frame: NSRect(x: 100, y: 100, width: 20, height: 60))
+        glass.cornerRadius = 100
+        glass.tintColor = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+        root.addSubview(glass)
+        canvas.place(root)
+        let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+        let shape = glass.convert(glass.bounds, to: frame)
+        let (png, _, _) = try canvas.png()
+        let image = try XCTUnwrap(NSBitmapImageRep(data: png))
+        // A point of the frame, from its bottom left: the tint there or not.
+        func tinted(_ x: Double, _ y: Double) -> Bool {
+            guard let c = image.colorAt(x: Int(x * 2), y: image.pixelsHigh - Int(y * 2))?.usingColorSpace(.sRGB) else { return false }
+            return c.alphaComponent > 0.9 && c.redComponent - c.blueComponent > 0.5
+        }
+        XCTAssertTrue(tinted(shape.midX, shape.midY), "the glass at \(shape) is not tinted")
+        XCTAssertTrue(tinted(shape.minX + 1, shape.minY + 8), "the glass at \(shape) is rounder than half its width")
+        XCTAssertFalse(tinted(shape.minX + 0.5, shape.minY + 0.5), "the glass at \(shape) has a square corner")
+    }
+
+    /// `tide-host` records the SDK it was built with, as an app Xcode builds
+    /// does (ADR 0024): its toolbar lays out as the same app's run normally.
+    func testTheMacHostRecordsTheSDKItWasBuiltWith() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let shown = try Command.run(["xcrun", "vtool", "-show-build", binary.path]).output
+        let sdk = try Command.run(["xcrun", "--sdk", "macosx", "--show-sdk-version"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let recorded = shown.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix("sdk ") }
+        XCTAssertEqual(recorded, "sdk \(sdk)", "tide-host's build version: \(shown)")
+    }
+
+    /// A split view's sidebar is drawn as a focused window shows it, light
+    /// or dark: its glass over the window's background, its rows and its
+    /// toggle over that in the window's appearance, never the black
+    /// `cacheDisplay` leaves where the window server composites the glass
+    /// (macOS 26 and later, the host built with that SDK).
+    func testAMacCaptureDrawsTheSidebarsGlassAndItsRows() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List { Text("Soup") }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sidebar-\(dark).png")
+            try Session.write(png, to: path)
+            let pixels = try Pixels(path.path)
+            func background(_ pixel: Pixels.RGB) -> Bool { dark ? max(pixel.red, pixel.green, pixel.blue) < 0.3 : min(pixel.red, pixel.green, pixel.blue) > 0.8 }
+            func ink(_ pixel: Pixels.RGB) -> Bool { dark ? min(pixel.red, pixel.green, pixel.blue) > 0.6 : max(pixel.red, pixel.green, pixel.blue) < 0.4 }
+            func within(_ frame: CGRect) -> [Pixels.RGB] { pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height) }
+            let sidebar = try XCTUnwrap(found.first { $0.role == "sidebar" }, "\(found.map(\.role))")
+            let pane = within(CGRect(x: 4, y: sidebar.frame.height - 60, width: sidebar.frame.width - 8, height: 40))
+            XCTAssertTrue(pane.allSatisfy(background), "dark \(dark): the sidebar's glass below its rows: \(Array(Set(pane.map { "\($0.red) \($0.green) \($0.blue)" })).prefix(4))")
+            for (name, element) in [("row", found.first { $0.text == "Soup" }), ("toggle", found.first { $0.label == "Hide Sidebar" })] {
+                let drawn = within(try XCTUnwrap(element, "no \(name): \(found.map { $0.label ?? $0.text ?? $0.role })").frame)
+                XCTAssertTrue(drawn.contains(where: ink) && drawn.contains(where: background), "dark \(dark): the \(name) drawn over the glass at \(element!.frame)")
+            }
+        }
+    }
+
+    /// A sidebar's rows are drawn as the window server paints their
+    /// vibrancy, light or dark: the selected row of a list without focus
+    /// (a detail's field holds it) in the unemphasised grey, its label
+    /// readable over it; a `.secondary` symbol and line in the secondary
+    /// grey, never left out or drawn in the label's color. The selected
+    /// row's button is recorded selected, as its cell is.
+    func testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne() throws {
+        for dark in [false, true] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: NavigationSplitView {
+                List(selection: .constant("a")) {
+                    Button {} label: {
+                        HStack { Image(systemName: "map"); VStack(alignment: .leading) { Text("Lake loop"); Text("7 km").foregroundStyle(.secondary) } }
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("row-a").tag("a")
+                    Button {} label: {
+                        HStack { Image(systemName: "map").foregroundStyle(.secondary); Text("9 km").foregroundStyle(.secondary) }
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("row-b").tag("b")
+                }
+            } detail: {
+                Text("Body")
+            }.frame(width: 800, height: 600)))
+            canvas.window.makeFirstResponder(nil)
+            canvas.turn()
+            let found = canvas.found()
+            let path = out.appendingPathComponent("rows-\(dark).png")
+            try Session.write(try canvas.png(opaque: true).png, to: path)
+            let pixels = try Pixels(path.path)
+            func gray(_ frame: CGRect) -> [Double] {
+                pixels.within(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height).map { ($0.red + $0.green + $0.blue) / 3 }
+            }
+            let (selected, other) = try (XCTUnwrap(found.first { $0.id == "row-a" }, "\(found)"), XCTUnwrap(found.first { $0.id == "row-b" }))
+            XCTAssertTrue(selected.selected, "dark \(dark): the selected row's button: \(selected)")
+            XCTAssertFalse(other.selected)
+            // Right of the row's text: the selection's fill alone.
+            let fill = gray(CGRect(x: selected.frame.maxX - 6, y: selected.frame.midY - 2, width: 4, height: 4))
+            let grey = dark ? 0.15...0.4 : 0.8...0.97
+            XCTAssertTrue(fill.allSatisfy(grey.contains), "dark \(dark): the unemphasised selection at \(selected.frame): \(Set(fill))")
+            let label = gray(selected.frame)
+            XCTAssertTrue(label.contains { dark ? $0 > 0.85 : $0 < 0.25 }, "dark \(dark): no label over the selection at \(selected.frame)")
+            // The secondary row: its symbol, first, and its line, all in
+            // the secondary grey.
+            let symbol = gray(CGRect(x: other.frame.minX, y: other.frame.minY, width: 22, height: other.frame.height))
+            let secondary = dark ? 0.3...0.6 : 0.45...0.75
+            XCTAssertTrue(symbol.contains(where: secondary.contains), "dark \(dark): the secondary symbol at \(other.frame) is not drawn: \(Set(symbol))")
+            let line = gray(other.frame)
+            XCTAssertFalse(line.contains { dark ? $0 > 0.75 : $0 < 0.35 }, "dark \(dark): the secondary row at \(other.frame) draws in the label's color")
+        }
+    }
+
     /// A `.sheet` is drawn over the window it is presented from, as the
     /// Mac shows it, centered below the toolbar, and its elements are read
     /// with the window's, where it is drawn: never a capture of the
@@ -292,6 +412,94 @@ final class HostTests: XCTestCase {
         let reading = try XCTUnwrap(canvas.readings().first { $0.id == "sheet.name" })
         XCTAssertEqual(reading.frame, field.frame)
         XCTAssertNotNil(canvas.editor(for: reading.element), "the sheet's field is edited through its window's field editor")
+    }
+
+    /// A `.sheet` is drawn in the variant's locale, as on a Mac set to it,
+    /// though the app passes nothing into it: SwiftUI gives the window it
+    /// makes for a sheet the process's locale, not the presenting view's,
+    /// so the host gives that window's hosting view the variant's: its
+    /// dates and the app's own catalog strings (`Text(_, bundle: .module)`,
+    /// the due row's label) are the variant's language's. In turn, so a
+    /// locale drawn first never stays.
+    func testAMacSheetIsDrawnInTheVariantsLocale() throws {
+        for (locale, month, label) in [("es", "enero", "Vence"), ("en", "January", "Due"), ("zh-Hans", "一月", "截止"), ("es", "enero", "Vence")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 1024, height: 720, locale: locale)
+            let capture = try Captures.capture(host, "compose", store: variant, to: out.appendingPathComponent("\(locale).png").path)
+            let due = try XCTUnwrap(capture.elements.first { $0.id == "compose.due" }, "\(capture.elements.map { $0.id })")
+            XCTAssertEqual(due.text?.lowercased(), month.lowercased(), locale)
+            let texts = capture.elements.compactMap(\.text)
+            XCTAssertTrue(texts.contains(label), "\(locale): the due row's label, from the app's catalog, is \(label): \(texts)")
+        }
+    }
+
+    /// A sheet's catalog strings are the variant's language's, and so are
+    /// the window's under it: the host leaves the process's locale, by
+    /// which the window's resolve, as it is: making it the variant's drew
+    /// a zh-Hans window's catalog strings in English (macOS 27.2).
+    func testAMacSheetsCatalogStringsAreTheVariantsLanguageAndTheWindowsStayIt() throws {
+        let strings = out.appendingPathComponent("Strings.bundle")
+        for (language, cancel) in [("en", "Cancel"), ("es", "Cancelar"), ("zh-Hans", "取消")] {
+            let lproj = strings.appendingPathComponent("\(language).lproj")
+            try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
+            try "\"Cancel\" = \"\(cancel)\";\n".write(to: lproj.appendingPathComponent("Localizable.strings"), atomically: true, encoding: .utf8)
+        }
+        let bundle = try XCTUnwrap(Bundle(url: strings))
+        for (locale, cancel) in [("es_ES", "Cancelar"), ("zh-Hans", "取消")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Text("Cancel", bundle: bundle).accessibilityIdentifier("window.cancel")
+                .sheet(isPresented: .constant(true)) {
+                    Text("Cancel", bundle: bundle).accessibilityIdentifier("sheet.cancel").frame(width: 400, height: 300)
+                }
+                .variant(variant)))
+            let found = canvas.found()
+            XCTAssertEqual(["window.cancel", "sheet.cancel"].map { id in found.first { $0.id == id }.flatMap { $0.text ?? $0.label } }, [cancel, cancel],
+                           "\(locale): \(found.map { "\($0.id ?? $0.role)" })")
+        }
+    }
+
+    /// A sheet's default button, `.borderedProminent` or the default action
+    /// alone, is drawn filled with the accent, as a sheet of a focused
+    /// window shows it on the Mac, and read `prominent`; its Cancel beside
+    /// it is not (ADR 0021). SwiftUI makes the sheet's window, which
+    /// draws inactive unless the host makes it answer as the key window.
+    func testAMacCaptureFillsASheetsDefaultButtonWithTheAccent() throws {
+        for (dark, styled) in [(false, true), (true, true), (false, false)] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: dark), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Color.gray.frame(width: 800, height: 600).sheet(isPresented: .constant(true)) {
+                Form { TextField("Name", text: .constant("Read")) }
+                    .formStyle(.grouped)
+                    .frame(width: 440)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancel") {} }
+                        ToolbarItem(placement: .confirmationAction) {
+                            if styled {
+                                Button("Add") {}.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                            } else {
+                                Button("Add") {}.keyboardShortcut(.defaultAction)
+                            }
+                        }
+                    }
+            }))
+            let found = canvas.found()
+            let (png, _, _) = try canvas.png(opaque: true)
+            let path = out.appendingPathComponent("sheet-default-\(dark)-\(styled).png")
+            try Session.write(png, to: path)
+            let elements = Evidence.elements(found, png: png, scale: 2, window: canvas.size)
+            func button(_ label: String) throws -> Element {
+                try XCTUnwrap(elements.first { $0.role == "button" && $0.label == label }, "\(elements.map { $0.label ?? $0.role })")
+            }
+            let (add, cancel) = try (button("Add"), button("Cancel"))
+            let at = "dark \(dark), .borderedProminent \(styled)"
+            XCTAssertTrue(add.prominent, "\(at): Add at \(add.frame) is drawn plain, as Cancel")
+            XCTAssertFalse(cancel.prominent, "\(at): Cancel at \(cancel.frame) is drawn prominent")
+            let f = add.frame
+            let inside = try Pixels(path.path).within(x: f[0] + 3, y: f[1] + 3, width: f[2] - 6, height: f[3] - 6)
+            let accent = inside.filter { $0.blue - $0.red > 0.4 }.count
+            XCTAssertGreaterThan(Double(accent) / Double(max(1, inside.count)), 0.5, "\(at): Add at \(f) is filled with the accent")
+        }
     }
 
     /// What is presented over the window that the host does not draw (an
@@ -345,6 +553,20 @@ final class HostTests: XCTestCase {
         let bar = try XCTUnwrap(found.first { $0.role == "toolbar" })
         XCTAssertLessThan(add.frame.height, 44, "the toolbar's control, not its slot: \(add.frame) in \(bar.frame)")
         XCTAssertTrue(bar.frame.contains(add.frame), "\(add.frame) in \(bar.frame)")
+    }
+
+    /// A Stepper's arrows are read enabled exactly when they are: the
+    /// increment below its upper bound, the decrement above its lower one,
+    /// at the middle, the minimum and the maximum of its range.
+    func testAMacSteppersArrowsAreEnabledWithinItsRange() throws {
+        for (value, increment, decrement) in [(4, true, true), (1, true, false), (7, false, true)] {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 500, height: 300), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Form { Stepper("Days: \(value)", value: .constant(value), in: 1...7) }))
+            let arrows = canvas.found().filter { $0.part && $0.label == "Days: \(value)" }.sorted { $0.frame.minY < $1.frame.minY }
+            XCTAssertEqual(arrows.count, 2, "the arrows at \(value) of 1…7: \(arrows)")
+            XCTAssertEqual(arrows.map(\.enabled), [increment, decrement], "increment, decrement at \(value) of 1…7: \(arrows)")
+        }
     }
 
     /// A capture's undrawn presentations fail its scenario in the manifest,

@@ -30,6 +30,18 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 # standins = ["<directory>"]
 
 [[promise]]
+name = "mac-host-draws-as-its-tests"
+says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
+
+[[promise]]
+name = "mac-host-paints-sidebar-vibrancy"
+says = "A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
+check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
@@ -126,19 +138,19 @@ check = ["test HostTests/testAReloadKeepsEverySessionsRunWhenTheStateStillReads"
 [[promise]]
 name = "no-desktop-input-or-capture"
 says = "The host captures only its own windows and synthesizes no input events."
-source = "docs/adr/0007-native-host.md:17"
+source = "docs/adr/0007-native-host.md:23"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
 
 [[promise]]
 name = "no-listener-no-simulator"
 says = "It listens on no socket: clients use the stdio interface of `tide-host serve`. Every program it starts goes through one function, which refuses simulator commands."
-source = "docs/adr/0007-native-host.md:17"
+source = "docs/adr/0007-native-host.md:23"
 check = ["test HostTests/testTheHostNeitherDrivesTheDesktopNorListens, HostTests/testNoSimulatorIsUsedOrEvenStartable"]
 
 [[promise]]
 name = "upgrade-keeps-edits"
 says = "An upgrade never overwrites a file edited since tide-xcode wrote it, nor one it did not write."
-source = "docs/adr/0009-generated-project.md:11"
+source = "docs/adr/0009-generated-project.md:13"
 check = [
     "test an upgrade after a manifest change rewrites what it owns and keeps every local edit",
     "test a hand-edited file the build writes otherwise is a conflict: kept, offered beside, resolved by the owner",
@@ -149,7 +161,7 @@ check = [
 [[promise]]
 name = "failed-upgrade-recovers"
 says = "A failed upgrade puts back everything it wrote."
-source = "docs/adr/0009-generated-project.md:15"
+source = "docs/adr/0009-generated-project.md:17"
 check = [
     "test an upgrade that cannot write puts back everything it wrote",
     "test rollback puts back the last upgrade: replaced files, created ones and the ledger",
@@ -158,7 +170,7 @@ check = [
 [[promise]]
 name = "generated-flows-closed-no-simulator"
 says = "A new app starts on fixtures, and `inspect` answers every core flow's integration closed until a verified owner approval exists."
-source = "docs/adr/0009-generated-project.md:19"
+source = "docs/adr/0009-generated-project.md:21"
 check = ["test new writes a project that inspects current, with its core flows closed, and a rerun writes nothing"]
 
 [[promise]]
@@ -238,10 +250,12 @@ check = [
 
 [[promise]]
 name = "host-cache-shared"
-says = "A build is removed only when no process holds its `.use` and its last use is a day or more ago: one tide-xcode never removes a host another runs, and the cache holds at most the digests used in the last day."
+says = "A build is removed only when no process holds its `.use`, and then when its last use is a day or more ago or three builds no process holds were used later: one tide-xcode never removes a host another runs, and the cache holds the digests in use and at most the three last used of the rest."
 source = "docs/adr/0019-host-in-tide-xcode.md:27"
 check = [
     "test ensure leaves a digest another process holds, and removes it once unheld and unused past the bound",
+    "test ensure keeps only the newest unheld builds used within the bound, and every held one",
+    "test ensure prunes when its build is already there, as a second run's is",
 ]
 
 [[promise]]
@@ -269,9 +283,9 @@ check = ["test no request can reach App Store Connect: no package imports a netw
 
 [[promise]]
 name = "one-effect-package"
-says = "Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async`, holds the server and the host child."
+says = "Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async` (and `scratch`), holds the server and the host child."
 source = "docs/adr/0011-webdriver-endpoint.md:11"
-check = ["test one effect package: only service and the binary import moonbitlang/core/async outside their tests"]
+check = ["test effect packages: only service, scratch and the binary import moonbitlang/core/async outside their tests"]
 
 [[promise]]
 name = "endpoint-on-loopback"
@@ -451,7 +465,7 @@ check = [
 
 [[promise]]
 name = "module-document-refused-before-writing"
-says = "A document it cannot read is refused before anything is written."
+says = "a document it cannot read is refused before anything is written."
 source = "docs/adr/0013-capability-modules.md:15"
 check = [
     "test an OpenAPI document that does not read is refused naming where; a valid edit regenerates the client",
@@ -538,13 +552,13 @@ check = ["test the endpoint offers a variant of a platform whose host is driven 
 [[promise]]
 name = "mac-host-draws-macos-alone"
 says = "This host draws macOS alone: every session, render, capture and screenshot refuses an iPhone or iPad variant with the remedy."
-source = "docs/adr/0007-native-host.md:21"
+source = "docs/adr/0007-native-host.md:27"
 check = ["test HostTests/testTheMacHostDrawsNoMobileVariantAndNamesWhatItLeavesOut"]
 
 [[promise]]
 name = "runs-partitioned-by-host"
 says = "Every run over a project's scenes is partitioned by the hosts its platforms need: `release screenshots`, `upgrade --replay` and `measure` run each host apart, and `webdriver --platform` serves one host's variants."
-source = "docs/adr/0016-target-host.md:17"
+source = "docs/adr/0016-target-host.md:19"
 check = [
     "test every run over a project's scenes is partitioned by the hosts its platforms need, each on its own host",
     "test a change replayed on two hosts names the host of each difference; on one, as before",
@@ -554,7 +568,7 @@ check = [
 [[promise]]
 name = "screenshot-own-host"
 says = "A screenshot counts only when its record names its own host."
-source = "docs/adr/0016-target-host.md:17"
+source = "docs/adr/0016-target-host.md:19"
 check = ["test a screenshot missing, of a size App Store Connect does not take, with alpha, or drawn by another platform's host blocks; none taken yet is pending"]
 
 [[promise]]
@@ -587,11 +601,11 @@ check = ["test webdriver passes the shared Moonlight conformance suite and refus
 
 [[promise]]
 name = "only-ios-host-counts-for-mobile"
-says = "A simulator, a virtual machine or the macOS host never counts."
-source = "docs/adr/0017-ios-host.md:29"
+says = "A virtual machine, a simulator of another family or the macOS host never counts."
+source = "docs/adr/0017-ios-host.md:27"
 check = [
-    "test an iPhone or iPad screen counts from a device of its family or the iOS host's app on a Mac, never from another platform",
-    "test inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
+    "test an iPhone or iPad screen counts from a device or a simulator of its family or the iOS host's app on a Mac, never from another platform",
+    "test inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy",
 ]
 
 [[promise]]
@@ -612,7 +626,7 @@ check = ["test IOSHostSetupTests/testASilentAppIsNamedByWhereItsMainThreadIs"]
 [[promise]]
 name = "unscaled-text-size-left-uncovered"
 says = "The iOS host's app on the Mac draws every text size as Large, so it leaves the largest uncovered, saying why, rather than draw it no larger."
-source = "docs/adr/0021-captures.md:15"
+source = "docs/adr/0021-captures.md:17"
 check = ["test IOSHostTests/testCapturesAndTheReplayRunOnTheIOSHostThroughItsCommands"]
 
 [[promise]]
@@ -624,7 +638,7 @@ check = ["test HostTests/testTwoSessionsKeepTheirOwnNavigationFocusAndWindow"]
 [[promise]]
 name = "hostwire-one-reader"
 says = "MoonBit reads them only through the `hostwire` package."
-source = "docs/adr/0007-native-host.md:11"
+source = "docs/adr/0007-native-host.md:13"
 check = [
     "test no package but hostwire reads a field of what the host writes",
     "test every hostwire.Command has its fixture, and each reads back as the host wrote it",
@@ -674,6 +688,14 @@ why_forever = true
 check = [
     "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
     "test doctor names a locked session or none of this user on the console, with the fix",
+]
+
+[[promise]]
+name = "ios-launch-ignores-earlier-windows"
+says = "tide-host launches the app with `-ApplePersistenceIgnoreState YES`, which asks nothing; a silent launch held at an alert names it, with the way out."
+source = "docs/adr/0022-ios-host-lifecycle.md:19"
+check = [
+    "test IOSHostSetupTests/testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed",
 ]
 
 [[promise]]
@@ -743,3 +765,15 @@ left = "r.state.left"
 open = "r.state.open"
 app = "r.state.app"
 claim = "r.state.claim"
+
+[[promise]]
+name = "captures-in-kept-simulators"
+says = "`captures`, which `evidence` runs, draws iPhone and iPad variants in the kept simulators, `tide-xcode iPhone` and `tide-xcode iPad`: made once on the newest iOS runtime installed, booted on first use, never shut down."
+source = "docs/adr/0025-simulator-captures.md:7"
+check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened"]
+
+[[promise]]
+name = "simulator-app-unsigned"
+says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
+source = "docs/adr/0025-simulator-captures.md:13"
+check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom"]

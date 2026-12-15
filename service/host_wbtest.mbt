@@ -11,26 +11,32 @@ fn tiny(said : String) -> Array[(String, String)] {
 
 ///|
 async test "ensure builds a digest once, stamps it, and removes a digest no process uses" {
-  let root = @fs.tmpdir(prefix="tide-xcode-hostbuild")
-  @fs.mkdir("\{root}/old", recursive=true)
-  @fs.write_text("\{root}/old/stamp", "gone\n")
-  let first = ensure_files(tiny("one"), "d1", tool="tide-xcode/test", root~)
-  assert_eq(first.build, { tool: "tide-xcode/test", digest: "d1", })
-  let ran = @process.run(first.exe, [], stdout=Collect)
-  assert_eq(ran.stdout_text().trim(), "one")
-  assert_true(@fs.exists("\{root}/d1/stamp"))
-  assert_false(@fs.exists("\{root}/old"))
-  // Stamped: the same digest is not built again, whatever the files say.
-  let again = ensure_files(tiny("two"), "d1", tool="tide-xcode/test", root~)
-  assert_eq(again.exe, first.exe)
-  let ran = @process.run(again.exe, [], stdout=Collect)
-  assert_eq(ran.stdout_text().trim(), "one")
-  // A build without its stamp, as an interrupted one leaves, is redone.
-  @fs.remove("\{root}/d1/stamp")
-  let redone = ensure_files(tiny("three"), "d1", tool="tide-xcode/test", root~)
-  let ran = @process.run(redone.exe, [], stdout=Collect)
-  assert_eq(ran.stdout_text().trim(), "three")
-  @fs.remove(root, recursive=true)
+  @scratch.with_dir("hostbuild", async fn(root) {
+    @fs.mkdir("\{root}/old", recursive=true)
+    @fs.write_text("\{root}/old/stamp", "gone\n")
+    let first = ensure_files(tiny("one"), "d1", tool="tide-xcode/test", root~)
+    assert_eq(first.build, { tool: "tide-xcode/test", digest: "d1", })
+    let ran = @process.run(first.exe, [], stdout=Collect)
+    assert_eq(ran.stdout_text().trim(), "one")
+    assert_true(@fs.exists("\{root}/d1/stamp"))
+    assert_false(@fs.exists("\{root}/old"))
+    // Stamped: the same digest is not built again, whatever the files say.
+    let again = ensure_files(tiny("two"), "d1", tool="tide-xcode/test", root~)
+    assert_eq(again.exe, first.exe)
+    let ran = @process.run(again.exe, [], stdout=Collect)
+    assert_eq(ran.stdout_text().trim(), "one")
+    // A build without its stamp, as an interrupted one leaves, is redone.
+    @fs.remove("\{root}/d1/stamp")
+    let redone = ensure_files(
+      tiny("three"),
+      "d1",
+      tool="tide-xcode/test",
+      root~,
+    )
+    let ran = @process.run(redone.exe, [], stdout=Collect)
+    assert_eq(ran.stdout_text().trim(), "three")
+    @fs.remove(root, recursive=true)
+  })
 }
 
 ///|
@@ -58,48 +64,106 @@ async fn holding(path : String, marker : String) -> String {
 
 ///|
 async test "ensure leaves a digest another process holds, and removes it once unheld and unused past the bound" {
-  let root = @fs.tmpdir(prefix="tide-xcode-hostbuild")
-  let first = ensure_files(tiny("one"), "d1", tool="t", root~)
-  // This process holds d1; a test stands for another, so it lets go of it.
-  in_use.get("\{root}/d1.use").unwrap().close()
-  in_use.remove("\{root}/d1.use")
-  // Another tide-xcode runs d1's host: it holds d1, last used long ago.
-  let pid = holding("\{root}/d1.use", "\{root}/held")
-  @fs.write_text("\{root}/d1.use", "0\n")
-  let _ = ensure_files(tiny("two"), "d2", tool="t", root~, unused_ms=0)
-  let ran = @process.run(first.exe, [], stdout=Collect)
-  assert_eq(ran.stdout_text().trim(), "one")
-  // Unheld but used within the bound: kept.
-  @process.run("kill", [pid]) |> ignore
-  @async.sleep(200)
-  @fs.write_text("\{root}/d1.use", "\{@env.now()}\n")
-  let _ = ensure_files(tiny("three"), "d3", tool="t", root~)
-  assert_true(@fs.exists(first.exe))
-  // Unheld and unused past the bound: removed. d2, held by this process,
-  // stays whatever its age.
-  @fs.write_text("\{root}/d1.use", "0\n")
-  let _ = ensure_files(tiny("four"), "d4", tool="t", root~, unused_ms=0)
-  assert_false(@fs.exists("\{root}/d1"))
-  assert_true(@fs.exists("\{root}/d2/stamp"))
-  @fs.remove(root, recursive=true)
+  @scratch.with_dir("hostbuild", async fn(root) {
+    let first = ensure_files(tiny("one"), "d1", tool="t", root~)
+    // This process holds d1; a test stands for another, so it lets go of it.
+    in_use.get("\{root}/d1.use").unwrap().close()
+    in_use.remove("\{root}/d1.use")
+    // Another tide-xcode runs d1's host: it holds d1, last used long ago.
+    let pid = holding("\{root}/d1.use", "\{root}/held")
+    @fs.write_text("\{root}/d1.use", "0\n")
+    let _ = ensure_files(tiny("two"), "d2", tool="t", root~, unused_ms=0)
+    let ran = @process.run(first.exe, [], stdout=Collect)
+    assert_eq(ran.stdout_text().trim(), "one")
+    // Unheld but used within the bound: kept.
+    @process.run("kill", [pid]) |> ignore
+    @async.sleep(200)
+    @fs.write_text("\{root}/d1.use", "\{@env.now()}\n")
+    let _ = ensure_files(tiny("three"), "d3", tool="t", root~)
+    assert_true(@fs.exists(first.exe))
+    // Unheld and unused past the bound: removed. d2, held by this process,
+    // stays whatever its age.
+    @fs.write_text("\{root}/d1.use", "0\n")
+    let _ = ensure_files(tiny("four"), "d4", tool="t", root~, unused_ms=0)
+    assert_false(@fs.exists("\{root}/d1"))
+    assert_true(@fs.exists("\{root}/d2/stamp"))
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
+async test "ensure keeps only the newest unheld builds used within the bound, and every held one" {
+  @scratch.with_dir("hostbuild", async fn(root) {
+    // Six builds of other runtimes, as other worktrees leave: all used
+    // within the day, each later than the one before, none built.
+    let now = @env.now()
+    for i in 0..<6 {
+      @fs.mkdir("\{root}/old\{i}", recursive=true)
+      @fs.write_text("\{root}/old\{i}/stamp", "gone\n")
+      @fs.write_text(
+        "\{root}/old\{i}.use",
+        "\{now - 60_000UL + i.to_uint64()}\n",
+      )
+    }
+    // The oldest is another tide-xcode's, running its host.
+    let pid = holding("\{root}/old0.use", "\{root}/held")
+    let _ = ensure_files(tiny("one"), "d1", tool="t", root~)
+    @process.run("kill", [pid]) |> ignore
+    let left = @fs.readdir(root)
+      .filter(n => !n.has_suffix(".lock") && !n.has_suffix(".use"))
+      .filter(n => n != "held")
+    left.sort()
+    // Held: old0 and d1. Unheld: the newest kept_unheld, old3..old5.
+    assert_eq(left, ["d1", "old0", "old3", "old4", "old5"])
+    assert_eq(kept_unheld, 3)
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
+async test "ensure prunes when its build is already there, as a second run's is" {
+  @scratch.with_dir("hostbuild", async fn(root) {
+    // d1 built by an earlier run: stamped, its executable there.
+    @fs.mkdir("\{root}/d1", recursive=true)
+    @fs.write_text("\{root}/d1/tide-host", "")
+    @fs.write_text("\{root}/d1/stamp", "\{root}/d1/tide-host\n")
+    // Six builds of other runtimes, used within the day, none running.
+    let now = @env.now()
+    for i in 0..<6 {
+      @fs.mkdir("\{root}/old\{i}", recursive=true)
+      @fs.write_text(
+        "\{root}/old\{i}.use",
+        "\{now - 60_000UL + i.to_uint64()}\n",
+      )
+    }
+    let host = ensure_files(tiny("one"), "d1", tool="t", root~)
+    assert_eq(host.exe, "\{root}/d1/tide-host")
+    let left = @fs.readdir(root).filter(n => {
+      !n.has_suffix(".lock") && !n.has_suffix(".use")
+    })
+    left.sort()
+    assert_eq(left, ["d1", "old3", "old4", "old5"])
+    @fs.remove(root, recursive=true)
+  })
 }
 
 ///|
 async test "ensure refuses a runtime that does not build, naming its log" {
-  let root = @fs.tmpdir(prefix="tide-xcode-hostbuild")
-  let broken = tiny("x")
-  broken[1] = ("Sources/tide-host/main.swift", "this is not swift\n")
-  let said = try {
-    let _ = ensure_files(broken, "bad", tool="t", root~)
-    "built"
-  } catch {
-    NotBuilt(why) => why
-    e => e.to_string()
-  }
-  assert_true(said.contains("\{root}/bad/build.log"), msg=said)
-  assert_true(said.contains("error:"), msg=said)
-  assert_false(@fs.exists("\{root}/bad/stamp"))
-  @fs.remove(root, recursive=true)
+  @scratch.with_dir("hostbuild", async fn(root) {
+    let broken = tiny("x")
+    broken[1] = ("Sources/tide-host/main.swift", "this is not swift\n")
+    let said = try {
+      let _ = ensure_files(broken, "bad", tool="t", root~)
+      "built"
+    } catch {
+      NotBuilt(why) => why
+      e => e.to_string()
+    }
+    assert_true(said.contains("\{root}/bad/build.log"), msg=said)
+    assert_true(said.contains("error:"), msg=said)
+    assert_false(@fs.exists("\{root}/bad/stamp"))
+    @fs.remove(root, recursive=true)
+  })
 }
 
 ///|
@@ -131,91 +195,92 @@ fn relative_to(here : String, to : String) -> String {
 
 ///|
 async test "every host command line for a relative project names only absolute paths" {
-  let root = @fs.tmpdir(prefix="tide-xcode-relative")
-  let project = "\{root}/Todo"
-  let created = handle(
-    New(dir=project, options={
-      name: "Todo",
-      bundle_id: "com.example.todo",
-      summary: "",
-      platforms: ["iOS", "macOS"],
-      locales: ["en"],
-      editions: ["main"],
-    }),
-  )
-  assert_true(
-    created.exit_code().get() == 0,
-    msg=ToJson::to_json(created).stringify(),
-  )
-  // A recorder in the built host's place: each command line it is started
-  // with, one per line, then it fails, as a host that drew nothing does.
-  let record = "\{root}/record"
-  let host = "\{root}/host"
-  @fs.write_text(
-    host,
-    "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '\{record}'\nexit 1\n",
-  )
-  @process.run("chmod", ["+x", host]) |> ignore
-  let dir = relative_to(@env.current_dir().unwrap(), project)
-  assert_false(dir.has_prefix("/"))
-  stand_in(host)
-  defer stand_down()
-  let requests : Array[@core.Request] = [
-    Host(dir~, verb="captures", args=[]),
-    Evidence(dir~),
-    Measure(dir~, samples=1),
-    Upgrade(dir~, verb=Apply(dry_run=false, resolved=[], replay=true)),
-    Version(dir~, bump=Some(Patch), to=None, dry_run=false, replay=true),
-    Release(verb=Screenshots, dir~),
-    Webdriver(
-      port=0,
-      tide_host="",
-      package_dir=Some(dir),
-      product=None,
-      idle=0,
-      platform=IOS,
-    ),
-  ]
-  for request in requests {
-    handle(request) |> ignore
-  }
-  let lines = @fs.read_text(record).trim().split("\n").to_array()
-  let verbs = lines.map(l => l.split(" ").next().unwrap().to_owned())
-  for verb in ["captures", "measure", "replay", "screenshots", "serve"] {
-    assert_true(
-      verbs.contains(verb),
-      msg="no `\{verb}` in \{lines.join(" | ")}",
+  @scratch.with_dir("relative", async fn(root) {
+    let project = "\{root}/Todo"
+    let created = handle(
+      New(dir=project, options={
+        name: "Todo",
+        bundle_id: "com.example.todo",
+        summary: "",
+        platforms: ["iOS", "macOS"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
     )
-  }
-  // `evidence` starts its host with the variants it draws.
-  assert_true(
-    lines.any(l => l.has_prefix("captures ") && l.contains("--variants")),
-    msg="no evidence `captures` in \{lines.join(" | ")}",
-  )
-  // Every word naming the project, and every shot a screenshots plan
-  // names, is an absolute path.
-  let named = []
-  for line in lines {
-    let words = line.split(" ").map(w => w.to_owned()).to_array()
-    for i, word in words {
-      if word.contains("tide-xcode-relative") {
-        named.push(word)
-      }
-      if word == "--plan" {
-        guard @json.parse(@fs.read_text(words[i + 1])) is Object(plan) &&
-          plan.get("shots") is Some(Array(shots)) else {
-          fail("no shots in the plan \{words[i + 1]}")
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    // A recorder in the built host's place: each command line it is started
+    // with, one per line, then it fails, as a host that drew nothing does.
+    let record = "\{root}/record"
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '\{record}'\nexit 1\n",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    let dir = relative_to(@env.current_dir().unwrap(), project)
+    assert_false(dir.has_prefix("/"))
+    stand_in(host)
+    defer stand_down()
+    let requests : Array[@core.Request] = [
+      Host(dir~, verb="captures", args=[]),
+      Evidence(dir~),
+      Measure(dir~, samples=1),
+      Upgrade(dir~, verb=Apply(dry_run=false, resolved=[], replay=true)),
+      Version(dir~, bump=Some(Patch), to=None, dry_run=false, replay=true),
+      Release(verb=Screenshots, dir~),
+      Webdriver(
+        port=0,
+        tide_host="",
+        package_dir=Some(dir),
+        product=None,
+        idle=0,
+        platform=IOS,
+      ),
+    ]
+    for request in requests {
+      handle(request) |> ignore
+    }
+    let lines = @fs.read_text(record).trim().split("\n").to_array()
+    let verbs = lines.map(l => l.split(" ").next().unwrap().to_owned())
+    for verb in ["captures", "measure", "replay", "screenshots", "serve"] {
+      assert_true(
+        verbs.contains(verb),
+        msg="no `\{verb}` in \{lines.join(" | ")}",
+      )
+    }
+    // `evidence` starts its host with the variants it draws.
+    assert_true(
+      lines.any(l => l.has_prefix("captures ") && l.contains("--variants")),
+      msg="no evidence `captures` in \{lines.join(" | ")}",
+    )
+    // Every word naming the project, and every shot a screenshots plan
+    // names, is an absolute path.
+    let named = []
+    for line in lines {
+      let words = line.split(" ").map(w => w.to_owned()).to_array()
+      for i, word in words {
+        if word.contains("tide-xcode-relative") {
+          named.push(word)
         }
-        for shot in shots {
-          guard shot is Object(s) && s.get("path") is Some(String(path)) else {
-            fail("a shot without a path")
+        if word == "--plan" {
+          guard @json.parse(@fs.read_text(words[i + 1])) is Object(plan) &&
+            plan.get("shots") is Some(Array(shots)) else {
+            fail("no shots in the plan \{words[i + 1]}")
           }
-          named.push(path)
+          for shot in shots {
+            guard shot is Object(s) && s.get("path") is Some(String(path)) else {
+              fail("a shot without a path")
+            }
+            named.push(path)
+          }
         }
       }
     }
-  }
-  assert_true(named.length() > lines.length(), msg=named.join(" "))
-  assert_eq(named.filter(p => !p.has_prefix("/")), [])
-  @fs.remove(root, recursive=true)
+    assert_true(named.length() > lines.length(), msg=named.join(" "))
+    assert_eq(named.filter(p => !p.has_prefix("/")), [])
+    @fs.remove(root, recursive=true)
+  })
 }

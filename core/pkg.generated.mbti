@@ -26,6 +26,8 @@ pub fn[T : @json.ToJson] optional_json(T?) -> @json.Json
 
 pub let reviewer_limit : Int32
 
+pub let reviewer_pool : Int32
+
 pub let reviewer_variable : String
 
 // Errors
@@ -43,7 +45,7 @@ pub(all) enum Answer {
   Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], untranslated~ : FixedArray[@project.Untranslated], integration~ : FixedArray[Integration])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
-  Built(steps~ : FixedArray[Ran], warnings~ : FixedArray[@project.Hazard], strings~ : FixedArray[@project.MissingString])
+  Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString])
   Captured(evidence~ : String, revision~ : String, captures~ : Int32, failing~ : FixedArray[String], uncovered~ : FixedArray[@review.Uncovered], failed~ : FixedArray[@review.Failed], steps~ : FixedArray[Ran])
   Measured(report~ : String, over~ : FixedArray[String], blocked~ : Bool)
   Ready(signing~ : FixedArray[@project.Signing], gaps~ : FixedArray[@project.Gap], blocked~ : Bool)
@@ -59,6 +61,7 @@ pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::drawn(String, Array[@project.Screenshot], failing~ : Array[String], gaps~ : Array[@project.Gap], steps~ : Array[Ran]) -> Self
 pub fn Answer::exit_code(Self) -> ExitCode
 pub fn Answer::input(@input.InputError) -> Self
+pub fn Answer::keeping(Self, String, String, Int64) -> Self
 pub fn Answer::measured(@json.Json, Array[String]) -> Self
 pub fn Answer::module_document(Array[String]) -> Self
 pub fn Answer::module_fault(String, String) -> Self?

@@ -43,6 +43,41 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.id), ["shown"])
     }
 
+    /// A bar's button in its confirmation placement is the prominent
+    /// action, though iOS draws it unfilled: its label bold, semibold or
+    /// heavier, as the bar draws `.confirmationAction` (measured on iOS
+    /// 27.2: Done semibold, 0.3, Cancel beside it medium, 0.23). A button
+    /// off the bar, or one with no label (an icon), is not.
+    func testABarsButtonDrawnSemiboldIsTheProminentConfirmation() throws {
+        XCTAssertTrue(Evidence.confirms(bar: true, role: "button", weights: [0.3]))
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "button", weights: [0.23]), "Cancel")
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "button", weights: []), "an icon")
+        XCTAssertFalse(Evidence.confirms(bar: false, role: "button", weights: [0.4]), "a bold button in the content")
+        XCTAssertFalse(Evidence.confirms(bar: true, role: "text", weights: [0.4]), "the bar's title")
+        let found = [
+            Found(id: "save", role: "button", frame: CGRect(x: 0, y: 0, width: 1, height: 1), confirmation: true),
+            Found(id: "cancel", role: "button", frame: CGRect(x: 1, y: 0, width: 1, height: 1)),
+        ]
+        let elements = Evidence.elements(found, png: try EvidenceTests.png([0xFFFFFF, 0xFFFFFF]), scale: 1,
+                                         window: CGSize(width: 2, height: 1))
+        XCTAssertEqual(elements.map(\.prominent), [true, false])
+    }
+
+    /// A selected button drawn filled, as an iPad sidebar draws its opened
+    /// List row in the accent, is chosen, not the prominent action; one
+    /// not selected, drawn as filled, is. Its value is carried as found.
+    func testASelectedRowDrawnFilledIsNoProminentAction() throws {
+        let found = [
+            Found(id: "opened", role: "button", value: "Done", frame: CGRect(x: 0, y: 0, width: 1, height: 1), selected: true),
+            Found(id: "action", role: "button", frame: CGRect(x: 1, y: 0, width: 1, height: 1)),
+        ]
+        let elements = Evidence.elements(found, png: try EvidenceTests.png([0x007AFF, 0x007AFF]), scale: 1,
+                                         window: CGSize(width: 2, height: 1))
+        XCTAssertEqual(elements.map(\.prominent), [false, true])
+        XCTAssertEqual(elements.map(\.selected), [true, false])
+        XCTAssertEqual(elements.map(\.value), ["Done", nil])
+    }
+
     /// When two colors cover as much of an area, the background is the
     /// lower `#RRGGBB` of the two, the same whichever is drawn first.
     func testATieOfColorsAnswersTheLowerOne() throws {
@@ -84,6 +119,35 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.text(role: "text_field", input: nil, label: "Name"))
         XCTAssertEqual(Evidence.text(role: "text", input: "typed", label: "Hello"), "Hello")
         XCTAssertNil(Evidence.text(role: "button", input: "typed", label: "OK"))
+    }
+
+    /// An unnamed stock control within a named control of its role is that
+    /// control's part, named as it is, by the smallest such control that is
+    /// no part itself; a named one, one of another role and one no control
+    /// holds keep what they are.
+    func testAnUnnamedStockControlIsAPartOfTheSmallestNamedControlHoldingIt() {
+        func rect(_ x: Double, _ width: Double) -> CGRect { CGRect(x: x, y: 0, width: width, height: 10) }
+        var found = [
+            Found(id: nil, role: "toggle", label: "Settings", frame: rect(0, 400)),
+            Found(id: nil, role: "toggle", label: "Sara", frame: rect(0, 200)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(150, 40)),
+            Found(id: nil, role: "toggle", label: "Own", frame: rect(100, 40)),
+            Found(id: nil, role: "toggle", label: "Elsewhere", frame: rect(500, 100)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(550, 40)),
+            Found(id: nil, role: "slider", label: nil, frame: rect(10, 40)),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(900, 40)),
+        ]
+        Evidence.nameParts(&found, stock: [2, 3, 5, 6, 7])
+        XCTAssertEqual(found.map(\.label), ["Settings", "Sara", "Sara", "Own", "Elsewhere", "Elsewhere", nil, nil])
+        XCTAssertEqual(found.map(\.part), [false, false, true, false, false, true, false, false])
+        // A part lends no name: a switch within one is left unnamed.
+        var nested = [
+            Found(id: nil, role: "toggle", label: "Row", frame: rect(0, 200), part: true),
+            Found(id: nil, role: "toggle", label: nil, frame: rect(150, 40)),
+        ]
+        Evidence.nameParts(&nested, stock: [1])
+        XCTAssertEqual(nested.map(\.label), ["Row", nil])
+        XCTAssertEqual(nested.map(\.part), [true, false])
     }
 
     func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
@@ -140,5 +204,17 @@ final class MacCanvasSidebarTests: XCTestCase {
     func testASplitGroupsFirstPaneIsASidebarOnlyBesideASplitter() {
         XCTAssertEqual(sidebars([.group, .splitter, .group]).map(\.width), [200])
         XCTAssertEqual(sidebars([.group, .group]), [])
+    }
+}
+
+/// What a Mac capture says it leaves out of a sheet's locale.
+@MainActor
+final class MacCanvasApproximationTests: XCTestCase {
+    /// This macOS's SwiftUI has the hosting view's environment override (a
+    /// sheet is drawn in the variant's locale, HostTests), so a Mac
+    /// capture does not say its sheets are drawn in the host's.
+    func testAMacCaptureDoesNotSayItsSheetsAreInTheHostsLocaleWhereTheyAreNot() {
+        let variant = Variant("mac-es", platform: "Mac", width: 800, height: 600, locale: "es_ES")
+        XCTAssertFalse(Canvas.approximations(of: variant).contains { $0.hasPrefix("a sheet is drawn in the host's locale") }, "\(Canvas.approximations(of: variant))")
     }
 }

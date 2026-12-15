@@ -1,0 +1,111 @@
+{
+  "kind": "tide-xcode.design-system",
+  "version": 1,
+  "platforms": [
+    "macOS"
+  ],
+  "variants": {
+    "locales": [
+      "en",
+      "de"
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "text_sizes": [
+      "large",
+      "accessibility3"
+    ]
+  },
+  "colors": {
+    "text.primary": {
+      "light": "label",
+      "dark": "label"
+    },
+    "text.secondary": {
+      "light": "secondaryLabel",
+      "dark": "secondaryLabel"
+    },
+    "text.onAccent": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
+    "surface.base": {
+      "light": "systemBackground",
+      "dark": "systemBackground"
+    },
+    "accent": {
+      "light": "#1E6F38",
+      "dark": "#237A3E"
+    },
+    "status.expired": {
+      "light": "#C4161C",
+      "dark": "#FF6B6B"
+    },
+    "status.soon": {
+      "light": "#A84A00",
+      "dark": "#FFB347"
+    }
+  },
+  "contrast": [
+    {
+      "foreground": "text.primary",
+      "background": "surface.base",
+      "text": "body"
+    },
+    {
+      "foreground": "text.secondary",
+      "background": "surface.base",
+      "text": "button"
+    },
+    {
+      "foreground": "text.onAccent",
+      "background": "accent",
+      "text": "button"
+    },
+    {
+      "foreground": "status.expired",
+      "background": "surface.base",
+      "text": "status"
+    },
+    {
+      "foreground": "status.soon",
+      "background": "surface.base",
+      "text": "status"
+    }
+  ],
+  "typography": {
+    "title": {
+      "style": "title",
+      "weight": "bold"
+    },
+    "body": {
+      "style": "body"
+    },
+    "status": {
+      "style": "subheadline"
+    },
+    "caption": {
+      "style": "caption"
+    },
+    "button": {
+      "style": "headline"
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "s": 8,
+    "m": 16,
+    "l": 24
+  },
+  "controls": {
+    "minimum_target": 44,
+    "mac_control_size": "regular"
+  },
+  "motion": {
+    "standard": {
+      "duration_ms": 250
+    }
+  }
+}

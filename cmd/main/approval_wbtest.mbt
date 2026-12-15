@@ -192,6 +192,7 @@ async fn capture(
     ("mac-dark", b"PNG dark", "Mac"),
   ],
   uncovered~ : Array[Json] = [],
+  runtimes~ : Map[String, Json] = {},
 ) -> String {
   let captures = []
   for variant in variants {
@@ -215,7 +216,11 @@ async fn capture(
       "semantics": [],
       "approximations": ToJson::to_json(approximations),
     }
-    if runtime is Some(r) {
+    let drew = match runtimes.get(variant.0) {
+      Some(r) => Some(r)
+      None => runtime
+    }
+    if drew is Some(r) {
       c["runtime"] = r
     }
     captures.push(Json::object(c))
@@ -383,262 +388,274 @@ async fn integration(
 ///|
 async test "inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones" {
   let exe = binary()
-  let root = scratch()
-  let dir = todo(exe, root)
-  let owner = passkey(root, "owner")
-  let agent = passkey(root, "agent")
-  // A second core flow, which the owner has not reviewed: it stays closed
-  // whatever happens to the first, and the first opens without it.
-  redeclare(dir, "core_flows", [
-    {
-      "id": "complete-item",
-      "summary": "Open an item, mark it done, and return to the list.",
-      "scenarios": ["complete-item"],
-    },
-    { "id": "add-item", "summary": "Add an item.", "scenarios": ["add-item"] },
-  ])
-  // A Mac app: the macOS host's captures are all its evidence.
-  redeclare(dir, "platforms", ["macOS"])
-  record_flow(dir)
-  let captures = capture(dir, "\{root}/captures")
-  let v : Verdicts = { root, rows: [], last: Map([]), }
-  v.sign(owner, visual("mac-light"), {
-    "version": 1,
-    "digest": Json::string(@approval.sha256_hex(b"PNG light")),
-  })
-  v.sign(owner, visual("mac-dark"), {
-    "version": 2,
-    "digest": Json::string(@approval.sha256_hex(b"PNG dark")),
-  })
-  v.sign(owner, flow_subject, flow_covers(dir))
-  // No key pinned: nothing verifies.
-  let now = integration(exe, dir, v.file(), captures)
-  guard now.get("complete-item") is Some(("closed", why, 3)) else {
-    fail("open without a pinned key: \{now.keys().collect().join(", ")}")
-  }
-  assert_true(why[0].contains("no owner key is pinned"), msg=why[0])
-  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
-  let now = integration(exe, dir, v.file(), captures)
-  assert_eq(now.get("complete-item"), Some(("open", [], 0)))
-  guard now.get("add-item") is Some(("closed", why, 1)) else {
-    fail("add-item open: \{now.keys().collect().join(", ")}")
-  }
-  assert_eq(why, [
-    "scenario `add-item` has no capture: run `tide-xcode host <dir> captures` on the project",
-    "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json with trot-cli bound to macos/mac (`trot-cli explore begin --target macos/mac`), and name it in the core flow's `flows`",
-  ])
-  // No captures named: insufficient.
-  let (_, out) = tide(exe, ["inspect", dir, "--verdicts", v.file()])
-  assert_true(
-    out.stringify().contains("no captures named"),
-    msg=out.stringify(),
-  )
-  // Forged: an approval another key signed, chained as the owner's would be.
-  let kept = v.rows.copy()
-  let last = Map::from_iter(v.last.iter())
-  v.sign(agent, flow_subject, flow_covers(dir))
-  assert_eq(
-    integration(exe, dir, v.file(), captures).get("complete-item"),
-    Some(
-      (
-        "closed",
-        [
-          "flow `complete-item`: its latest verdict (#4) is not signed by the pinned owner key",
-        ],
-        1,
+  @scratch.with_dir("project", async fn(root) {
+    let dir = todo(exe, root)
+    let owner = passkey(root, "owner")
+    let agent = passkey(root, "agent")
+    // A second core flow, which the owner has not reviewed: it stays closed
+    // whatever happens to the first, and the first opens without it.
+    redeclare(dir, "core_flows", [
+      {
+        "id": "complete-item",
+        "summary": "Open an item, mark it done, and return to the list.",
+        "scenarios": ["complete-item"],
+      },
+      { "id": "add-item", "summary": "Add an item.", "scenarios": ["add-item"] },
+    ])
+    // A Mac app: the macOS host's captures are all its evidence.
+    redeclare(dir, "platforms", ["macOS"])
+    record_flow(dir)
+    let captures = capture(dir, "\{root}/captures")
+    let v : Verdicts = { root, rows: [], last: Map([]), }
+    v.sign(owner, visual("mac-light"), {
+      "version": 1,
+      "digest": Json::string(@approval.sha256_hex(b"PNG light")),
+    })
+    v.sign(owner, visual("mac-dark"), {
+      "version": 2,
+      "digest": Json::string(@approval.sha256_hex(b"PNG dark")),
+    })
+    v.sign(owner, flow_subject, flow_covers(dir))
+    // No key pinned: nothing verifies.
+    let now = integration(exe, dir, v.file(), captures)
+    guard now.get("complete-item") is Some(("closed", why, 3)) else {
+      fail("open without a pinned key: \{now.keys().collect().join(", ")}")
+    }
+    assert_true(why[0].contains("no owner key is pinned"), msg=why[0])
+    redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+    let now = integration(exe, dir, v.file(), captures)
+    assert_eq(now.get("complete-item"), Some(("open", [], 0)))
+    guard now.get("add-item") is Some(("closed", why, 1)) else {
+      fail("add-item open: \{now.keys().collect().join(", ")}")
+    }
+    assert_eq(why, [
+      "scenario `add-item` has no capture: run `tide-xcode host <dir> captures` on the project",
+      "flow `add-item`, for macos/mac, is not recorded: record qa/flows/add-item/flow.json with trot-cli bound to macos/mac (`trot-cli explore begin --target macos/mac`), and name it in the core flow's `flows`",
+    ])
+    // No captures named: insufficient.
+    let (_, out) = tide(exe, ["inspect", dir, "--verdicts", v.file()])
+    assert_true(
+      out.stringify().contains("no captures named"),
+      msg=out.stringify(),
+    )
+    // Forged: an approval another key signed, chained as the owner's would be.
+    let kept = v.rows.copy()
+    let last = Map::from_iter(v.last.iter())
+    v.sign(agent, flow_subject, flow_covers(dir))
+    assert_eq(
+      integration(exe, dir, v.file(), captures).get("complete-item"),
+      Some(
+        (
+          "closed",
+          [
+            "flow `complete-item`: its latest verdict (#4) is not signed by the pinned owner key",
+          ],
+          1,
+        ),
       ),
-    ),
-  )
-  // The owner's own approval, as it was, opens it again.
-  let v : Verdicts = { root, rows: kept, last, }
-  let file = v.file()
-  assert_eq(
-    integration(exe, dir, file, captures).get("complete-item"),
-    Some(("open", [], 0)),
-  )
-  // An unrelated source change: the old captures are stale, and the new
-  // ones, the same PNGs, keep every decision.
-  @fs.write_text(
-    "\{dir}/Sources/TodoApp/Unrelated.swift",
-    "let unrelated = 1\n",
-    create_mode=CreateOrTruncate,
-  )
-  guard integration(exe, dir, file, captures).get("complete-item")
-    is Some(("closed", [stale], 0)) else {
-    fail("stale captures judged")
-  }
-  assert_true(
-    stale.contains("run `tide-xcode host <dir> captures` again"),
-    msg=stale,
-  )
-  let again = capture(dir, "\{root}/captures-3")
-  assert_eq(
-    integration(exe, dir, file, again).get("complete-item"),
-    Some(("open", [], 0)),
-  )
-  // An edited image under an unchanged manifest judges nothing.
-  @fs.write_binary(
-    "\{root}/captures-3/complete-item/mac-dark.png",
-    b"edited",
-    create_mode=CreateOrTruncate,
-  )
-  guard integration(exe, dir, file, again).get("complete-item")
-    is Some(("closed", [edited], 0)) else {
-    fail("an edited image judged")
-  }
-  assert_true(edited.contains("is not the one its capture names"), msg=edited)
-  // The app targets iOS too: its Mac approvals hold, and the iPhone variant
-  // the macOS host left uncovered keeps the flow closed, with the remedy.
-  redeclare(dir, "platforms", ["iOS", "macOS"])
-  let mixed = capture(dir, "\{root}/captures-4", uncovered=[
-    {
-      "variant": "iphone-light",
-      "platform": "iPhone",
-      "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
-    },
-  ])
-  assert_eq(
-    integration(exe, dir, file, mixed).get("complete-item"),
-    Some(
-      (
-        "closed",
-        [
-          "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
-          // The Mac's recorded flow judges no iPhone.
-           "flow `complete-item`, for ios/iphone: it is bound to macos/mac, not ios/iphone: name the flow recorded for ios/iphone in the core flow's `flows`",
-        ],
-        0,
+    )
+    // The owner's own approval, as it was, opens it again.
+    let v : Verdicts = { root, rows: kept, last, }
+    let file = v.file()
+    assert_eq(
+      integration(exe, dir, file, captures).get("complete-item"),
+      Some(("open", [], 0)),
+    )
+    // An unrelated source change: the old captures are stale, and the new
+    // ones, the same PNGs, keep every decision.
+    @fs.write_text(
+      "\{dir}/Sources/TodoApp/Unrelated.swift",
+      "let unrelated = 1\n",
+      create_mode=CreateOrTruncate,
+    )
+    guard integration(exe, dir, file, captures).get("complete-item")
+      is Some(("closed", [stale], 0)) else {
+      fail("stale captures judged")
+    }
+    assert_true(
+      stale.contains("run `tide-xcode host <dir> captures` again"),
+      msg=stale,
+    )
+    let again = capture(dir, "\{root}/captures-3")
+    assert_eq(
+      integration(exe, dir, file, again).get("complete-item"),
+      Some(("open", [], 0)),
+    )
+    // An edited image under an unchanged manifest judges nothing.
+    @fs.write_binary(
+      "\{root}/captures-3/complete-item/mac-dark.png",
+      b"edited",
+      create_mode=CreateOrTruncate,
+    )
+    guard integration(exe, dir, file, again).get("complete-item")
+      is Some(("closed", [edited], 0)) else {
+      fail("an edited image judged")
+    }
+    assert_true(edited.contains("is not the one its capture names"), msg=edited)
+    // The app targets iOS too: its Mac approvals hold, and the iPhone variant
+    // the macOS host left uncovered keeps the flow closed, with the remedy.
+    redeclare(dir, "platforms", ["iOS", "macOS"])
+    let mixed = capture(dir, "\{root}/captures-4", uncovered=[
+      {
+        "variant": "iphone-light",
+        "platform": "iPhone",
+        "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+      },
+    ])
+    assert_eq(
+      integration(exe, dir, file, mixed).get("complete-item"),
+      Some(
+        (
+          "closed",
+          [
+            "scenario `complete-item` has no capture in variant `iphone-light`: variant iphone-light is an iPhone screen, and only an iOS host renders iOS: pass the iOS host's manifest too, `--captures` once per host",
+            // The Mac's recorded flow judges no iPhone.
+             "flow `complete-item`, for ios/iphone: it is bound to macos/mac, not ios/iphone: name the flow recorded for ios/iphone in the core flow's `flows`",
+          ],
+          0,
+        ),
       ),
-    ),
-  )
-  // A recorded flow whose script is gone is judged on nothing, and says so.
-  @fs.remove("\{dir}/e2e/complete-item.spec.ts")
-  guard integration(exe, dir, file, captures).get("complete-item")
-    is Some(("closed", why, _)) else {
-    fail("a flow without its script judged")
-  }
-  assert_true(
-    why
-    .iter()
-    .any(w => {
-      w.contains(
-        "names the script `e2e/complete-item.spec.ts`, which is missing",
-      )
-    }),
-    msg=why.join("; "),
-  )
+    )
+    // A recorded flow whose script is gone is judged on nothing, and says so.
+    @fs.remove("\{dir}/e2e/complete-item.spec.ts")
+    guard integration(exe, dir, file, captures).get("complete-item")
+      is Some(("closed", why, _)) else {
+      fail("a flow without its script judged")
+    }
+    assert_true(
+      why
+      .iter()
+      .any(w => {
+        w.contains(
+          "names the script `e2e/complete-item.spec.ts`, which is missing",
+        )
+      }),
+      msg=why.join("; "),
+    )
+  })
 }
 
 ///|
 async test "inspect opens an iOS and Mac flow on each host's manifest, and keeps it closed naming the host whose manifest is missing" {
   let exe = binary()
-  let root = scratch()
-  let dir = todo(exe, root)
-  let owner = passkey(root, "owner")
-  redeclare(dir, "platforms", ["iOS", "macOS"])
-  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
-  name_flows(dir, { "ios/iphone": "complete-item-iphone" })
-  record_flow(dir)
-  record_flow(dir, name="complete-item-iphone", target=Some(("ios", "iphone")))
-  let mac = capture(dir, "\{root}/mac", uncovered=[
-    {
-      "variant": "iphone-light",
-      "platform": "iPhone",
-      "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
-    },
-  ])
-  let ios = capture(
-    dir,
-    "\{root}/ios",
-    host="iOS",
-    variants=[("iphone-light", b"PNG iphone", "iPhone")],
-    uncovered=["mac-light", "mac-dark"].map(v => {
-      "variant": Json::string(v),
-      "platform": "Mac",
-      "reason": "variant \{v} is a Mac screen, and only a macOS host renders macOS",
-    }),
-  )
-  let v : Verdicts = { root, rows: [], last: Map([]), }
-  for
-    shot in [
-      ("mac-light", b"PNG light"),
-      ("mac-dark", b"PNG dark"),
-      ("iphone-light", b"PNG iphone"),
-    ] {
-    v.sign(owner, visual(shot.0), {
-      "version": 1,
-      "digest": Json::string(@approval.sha256_hex(shot.1)),
-    })
-  }
-  v.sign(owner, flow_subject, flow_covers(dir))
-  v.sign(
-    owner,
-    flow_of("complete-item-iphone"),
-    flow_covers(dir, name="complete-item-iphone"),
-  )
-  let file = v.file()
-  // Each capture approved on its own host, each host's manifest named: open.
-  assert_eq(
-    integration(exe, dir, file, mac, more=[ios]).get("complete-item"),
-    Some(("open", [], 0)),
-  )
-  assert_eq(
-    integration(exe, dir, file, ios, more=[mac]).get("complete-item"),
-    Some(("open", [], 0)),
-  )
-  // Either dropped: closed, naming the host whose manifest is missing.
-  guard integration(exe, dir, file, mac).get("complete-item")
-    is Some(("closed", [why], 0)) else {
-    fail("open without the iOS host's manifest")
-  }
-  assert_true(
-    why.contains("`iphone-light`") &&
-    why.contains("pass the iOS host's manifest too"),
-    msg=why,
-  )
-  guard integration(exe, dir, file, ios).get("complete-item")
-    is Some(("closed", why, 0)) else {
-    fail("open without the macOS host's manifest")
-  }
-  assert_eq(why.length(), 2)
-  assert_true(
-    why.iter().all(w => w.contains("pass the macOS host's manifest too")),
-    msg=why.join("; "),
-  )
-  // The macOS host's twice: refused, naming both hosts.
-  guard integration(exe, dir, file, mac, more=[mac]).get("complete-item")
-    is Some(("closed", [twice], 0)) else {
-    fail("two macOS manifests judged")
-  }
-  assert_true(
-    twice.contains("two manifests of the macOS host") &&
-    twice.contains("none of the iOS host's"),
-    msg=twice,
-  )
-  // A manifest that names no host is none a host wrote: refused.
-  let bare = "\{root}/bare.json"
-  guard @json.parse(@fs.read_text(ios)) is Object(o) else { fail("no ios") }
-  o.remove("host")
-  @fs.write_text(
-    bare,
-    Json::object(o).stringify(),
-    create_mode=CreateOrTruncate,
-  )
-  guard integration(exe, dir, file, mac, more=[bare]).get("complete-item")
-    is Some(("closed", [hostless], 0)) else {
-    fail("a manifest naming no host judged")
-  }
-  assert_true(
-    hostless.contains("bare.json is not what this tide-xcode's host writes") &&
-    hostless.contains("host"),
-    msg=hostless,
-  )
+  @scratch.with_dir("project", async fn(root) {
+    let dir = todo(exe, root)
+    let owner = passkey(root, "owner")
+    redeclare(dir, "platforms", ["iOS", "macOS"])
+    redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+    name_flows(dir, { "ios/iphone": "complete-item-iphone" })
+    record_flow(dir)
+    record_flow(
+      dir,
+      name="complete-item-iphone",
+      target=Some(("ios", "iphone")),
+    )
+    let mac = capture(dir, "\{root}/mac", uncovered=[
+      {
+        "variant": "iphone-light",
+        "platform": "iPhone",
+        "reason": "variant iphone-light is an iPhone screen, and only an iOS host renders iOS",
+      },
+    ])
+    let ios = capture(
+      dir,
+      "\{root}/ios",
+      host="iOS",
+      variants=[("iphone-light", b"PNG iphone", "iPhone")],
+      uncovered=["mac-light", "mac-dark"].map(v => {
+        "variant": Json::string(v),
+        "platform": "Mac",
+        "reason": "variant \{v} is a Mac screen, and only a macOS host renders macOS",
+      }),
+    )
+    let v : Verdicts = { root, rows: [], last: Map([]), }
+    for
+      shot in [
+        ("mac-light", b"PNG light"),
+        ("mac-dark", b"PNG dark"),
+        ("iphone-light", b"PNG iphone"),
+      ] {
+      v.sign(owner, visual(shot.0), {
+        "version": 1,
+        "digest": Json::string(@approval.sha256_hex(shot.1)),
+      })
+    }
+    v.sign(owner, flow_subject, flow_covers(dir))
+    v.sign(
+      owner,
+      flow_of("complete-item-iphone"),
+      flow_covers(dir, name="complete-item-iphone"),
+    )
+    let file = v.file()
+    // Each capture approved on its own host, each host's manifest named: open.
+    assert_eq(
+      integration(exe, dir, file, mac, more=[ios]).get("complete-item"),
+      Some(("open", [], 0)),
+    )
+    assert_eq(
+      integration(exe, dir, file, ios, more=[mac]).get("complete-item"),
+      Some(("open", [], 0)),
+    )
+    // Either dropped: closed, naming the host whose manifest is missing.
+    guard integration(exe, dir, file, mac).get("complete-item")
+      is Some(("closed", [why], 0)) else {
+      fail("open without the iOS host's manifest")
+    }
+    assert_true(
+      why.contains("`iphone-light`") &&
+      why.contains("pass the iOS host's manifest too"),
+      msg=why,
+    )
+    guard integration(exe, dir, file, ios).get("complete-item")
+      is Some(("closed", why, 0)) else {
+      fail("open without the macOS host's manifest")
+    }
+    assert_eq(why.length(), 2)
+    assert_true(
+      why.iter().all(w => w.contains("pass the macOS host's manifest too")),
+      msg=why.join("; "),
+    )
+    // The macOS host's twice: refused, naming both hosts.
+    guard integration(exe, dir, file, mac, more=[mac]).get("complete-item")
+      is Some(("closed", [twice], 0)) else {
+      fail("two macOS manifests judged")
+    }
+    assert_true(
+      twice.contains("two manifests of the macOS host") &&
+      twice.contains("none of the iOS host's"),
+      msg=twice,
+    )
+    // A manifest that names no host is none a host wrote: refused.
+    let bare = "\{root}/bare.json"
+    guard @json.parse(@fs.read_text(ios)) is Object(o) else { fail("no ios") }
+    o.remove("host")
+    @fs.write_text(
+      bare,
+      Json::object(o).stringify(),
+      create_mode=CreateOrTruncate,
+    )
+    guard integration(exe, dir, file, mac, more=[bare]).get("complete-item")
+      is Some(("closed", [hostless], 0)) else {
+      fail("a manifest naming no host judged")
+    }
+    assert_true(
+      hostless.contains("bare.json is not what this tide-xcode's host writes") &&
+      hostless.contains("host"),
+      msg=hostless,
+    )
+  })
 }
 
 ///|
-/// A runtime as a host measures it at launch (`HostRuntime`).
-fn measured(system : String, idiom : String, on_mac : Bool) -> Json {
-  {
+/// A runtime as a host measures it at launch (`HostRuntime`), in a
+/// simulator with `simulator`.
+fn measured(
+  system : String,
+  idiom : String,
+  on_mac : Bool,
+  simulator~ : Bool = false,
+) -> Json {
+  let m : Map[String, Json] = {
     "pid": 1,
     "system": Json::string(system),
     "model": "Mac17,14",
@@ -649,114 +666,165 @@ fn measured(system : String, idiom : String, on_mac : Bool) -> Json {
     "screenHeight": 982,
     "textScales": false,
   }
+  if simulator {
+    m["simulator"] = true
+    m["textScales"] = true
+  }
+  Json::object(m)
 }
 
 ///|
-async test "inspect counts the iOS host's app on a Mac for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
+async test "inspect counts the iOS host's app on a Mac and a simulator of each family for iPhone and iPad, naming its environment, and keeps an iPhone capture the macOS host drew closed with the remedy" {
   let exe = binary()
-  let root = scratch()
-  let dir = todo(exe, root)
-  let owner = passkey(root, "owner")
-  redeclare(dir, "platforms", ["iOS", "iPadOS"])
-  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
-  name_flows(dir, {
-    "ios/iphone": "complete-item-iphone",
-    "ipados/ipad": "complete-item-ipad",
-  })
-  // Each replayed green by the iOS host's app on the Mac.
-  let compatibility : Json = {
-    "platform": "ipados",
-    "deviceFamily": "mac",
-    "environment": "compatibility",
-    "osVersion": "27.2",
-  }
-  record_flow(
-    dir,
-    name="complete-item-iphone",
-    target=Some(("ios", "iphone")),
-    runtime=Some(compatibility),
-  )
-  record_flow(
-    dir,
-    name="complete-item-ipad",
-    target=Some(("ipados", "ipad")),
-    runtime=Some(compatibility),
-  )
-  let ios = capture(
-    dir,
-    "\{root}/ios",
-    host="iOS",
-    runtime=Some(measured("iPadOS 27.2", "pad", true)),
-    approximations=["a safe area", "a software keyboard"],
-    variants=[
-      ("iphone-light", b"PNG iphone", "iPhone"),
-      ("ipad-light", b"PNG ipad", "iPad"),
-    ],
-  )
-  let v : Verdicts = { root, rows: [], last: Map([]), }
-  for shot in [("iphone-light", b"PNG iphone"), ("ipad-light", b"PNG ipad")] {
-    v.sign(owner, visual(shot.0), {
-      "version": 1,
-      "digest": Json::string(@approval.sha256_hex(shot.1)),
+  @scratch.with_dir("project", async fn(root) {
+    let dir = todo(exe, root)
+    let owner = passkey(root, "owner")
+    redeclare(dir, "platforms", ["iOS", "iPadOS"])
+    redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+    name_flows(dir, {
+      "ios/iphone": "complete-item-iphone",
+      "ipados/ipad": "complete-item-ipad",
     })
-  }
-  for name in ["complete-item-iphone", "complete-item-ipad"] {
-    v.sign(owner, flow_of(name), flow_covers(dir, name~))
-  }
-  let file = v.file()
-  let flow = (captures : String) => {
-    let (code, out) = tide(exe, [
-      "inspect", dir, "--verdicts", file, "--captures", captures,
-    ])
-    guard code == 0 &&
-      field(out, "core_flows") is Array(flows) &&
-      flows.iter().find_first(f => field(f, "id") is String("complete-item"))
-      is Some(f) else {
-      fail("inspect exited \{code}: \{out.stringify()}")
+    // Each replayed green by the iOS host's app on the Mac.
+    let compatibility : Json = {
+      "platform": "ipados",
+      "deviceFamily": "mac",
+      "environment": "compatibility",
+      "osVersion": "27.2",
     }
-    f
-  }
-  // The iOS host's app on a Mac, in compatibility mode: it counts for both,
-  // each capture's environment and what it does not show named.
-  let counted = flow(ios)
-  assert_eq(field(counted, "integration"), Json::string("open"))
-  guard field(counted, "environments") is Array(named) && named.length() == 2 else {
-    fail("no environments: \{counted.stringify()}")
-  }
-  for e in named {
-    guard e is String(e) else { fail("not text") }
-    assert_true(
-      e.contains("drawn by ipados on a mac (compatibility, 27.2)") &&
-      e.contains("a safe area; a software keyboard"),
-      msg=e,
+    record_flow(
+      dir,
+      name="complete-item-iphone",
+      target=Some(("ios", "iphone")),
+      runtime=Some(compatibility),
     )
-  }
-  // An iPhone capture the macOS host drew, approved digest and all: closed,
-  // naming the iOS host as the remedy.
-  let appkit = capture(
-    dir,
-    "\{root}/appkit",
-    host="macOS",
-    runtime=Some(measured("macOS 27.2", "mac", false)),
-    variants=[
-      ("iphone-light", b"PNG iphone", "iPhone"),
-      ("ipad-light", b"PNG ipad", "iPad"),
-    ],
-  )
-  let refused = flow(appkit)
-  assert_eq(field(refused, "integration"), Json::string("closed"))
-  guard field(refused, "why") is Array(why) && why.length() == 2 else {
-    fail("not closed on both: \{refused.stringify()}")
-  }
-  for w in why {
-    guard w is String(w) else { fail("not text") }
-    assert_true(
-      w.contains("the macOS host drew") &&
-      w.contains("historical") &&
-      w.contains("`tide-xcode host <dir> captures --platform iOS`"),
-      msg=w,
+    record_flow(
+      dir,
+      name="complete-item-ipad",
+      target=Some(("ipados", "ipad")),
+      runtime=Some(compatibility),
     )
-  }
+    let ios = capture(
+      dir,
+      "\{root}/ios",
+      host="iOS",
+      runtime=Some(measured("iPadOS 27.2", "pad", true)),
+      approximations=["a safe area", "a software keyboard"],
+      variants=[
+        ("iphone-light", b"PNG iphone", "iPhone"),
+        ("ipad-light", b"PNG ipad", "iPad"),
+      ],
+    )
+    let v : Verdicts = { root, rows: [], last: Map([]), }
+    for shot in [("iphone-light", b"PNG iphone"), ("ipad-light", b"PNG ipad")] {
+      v.sign(owner, visual(shot.0), {
+        "version": 1,
+        "digest": Json::string(@approval.sha256_hex(shot.1)),
+      })
+    }
+    for name in ["complete-item-iphone", "complete-item-ipad"] {
+      v.sign(owner, flow_of(name), flow_covers(dir, name~))
+    }
+    let file = v.file()
+    let flow = (captures : String) => {
+      let (code, out) = tide(exe, [
+        "inspect", dir, "--verdicts", file, "--captures", captures,
+      ])
+      guard code == 0 &&
+        field(out, "core_flows") is Array(flows) &&
+        flows.iter().find_first(f => field(f, "id") is String("complete-item"))
+        is Some(f) else {
+        fail("inspect exited \{code}: \{out.stringify()}")
+      }
+      f
+    }
+    // The iOS host's app on a Mac, in compatibility mode: it counts for both,
+    // each capture's environment and what it does not show named.
+    let counted = flow(ios)
+    assert_eq(field(counted, "integration"), Json::string("open"))
+    guard field(counted, "environments") is Array(named) && named.length() == 2 else {
+      fail("no environments: \{counted.stringify()}")
+    }
+    for e in named {
+      guard e is String(e) else { fail("not text") }
+      assert_true(
+        e.contains("drawn by ipados on a mac (compatibility, 27.2)") &&
+        e.contains("a safe area; a software keyboard"),
+        msg=e,
+      )
+    }
+    // Each drawn in a simulator of its family (ADR 0017, 2026-12-14): it
+    // counts, `inspect` naming the simulator that drew it.
+    let simulated = capture(
+      dir,
+      "\{root}/simulators",
+      host="iOS",
+      approximations=["no touch, haptics or device sensors"],
+      runtimes={
+        "iphone-light": measured("iOS 27.2", "phone", false, simulator=true),
+        "ipad-light": measured("iPadOS 27.2", "pad", false, simulator=true),
+      },
+      variants=[
+        ("iphone-light", b"PNG iphone", "iPhone"),
+        ("ipad-light", b"PNG ipad", "iPad"),
+      ],
+    )
+    let in_simulators = flow(simulated)
+    assert_eq(field(in_simulators, "integration"), Json::string("open"))
+    guard field(in_simulators, "environments") is Array(named) &&
+      named.map(e => e.stringify()).join("\n") is listed &&
+      named.length() == 2 else {
+      fail("no environments: \{in_simulators.stringify()}")
+    }
+    assert_true(
+      listed.contains("drawn by ios on an iphone (simulator, 27.2)") &&
+      listed.contains("drawn by ipados on an ipad (simulator, 27.2)"),
+      msg=listed,
+    )
+    // An iPad screen drawn in the iPhone's simulator is no iPad's evidence.
+    let crossed = capture(
+      dir,
+      "\{root}/crossed",
+      host="iOS",
+      runtime=Some(measured("iOS 27.2", "phone", false, simulator=true)),
+      variants=[
+        ("iphone-light", b"PNG iphone", "iPhone"),
+        ("ipad-light", b"PNG ipad", "iPad"),
+      ],
+    )
+    let wrong = flow(crossed)
+    assert_eq(field(wrong, "integration"), Json::string("closed"))
+    assert_true(
+      field(wrong, "why").stringify().contains("which no iPadOS target accepts"),
+      msg=wrong.stringify(),
+    )
+    // An iPhone capture the macOS host drew, approved digest and all: closed,
+    // naming the iOS host as the remedy.
+    let appkit = capture(
+      dir,
+      "\{root}/appkit",
+      host="macOS",
+      runtime=Some(measured("macOS 27.2", "mac", false)),
+      variants=[
+        ("iphone-light", b"PNG iphone", "iPhone"),
+        ("ipad-light", b"PNG ipad", "iPad"),
+      ],
+    )
+    let refused = flow(appkit)
+    assert_eq(field(refused, "integration"), Json::string("closed"))
+    guard field(refused, "why") is Array(why) && why.length() == 2 else {
+      fail("not closed on both: \{refused.stringify()}")
+    }
+    for w in why {
+      guard w is String(w) else { fail("not text") }
+      assert_true(
+        w.contains("the macOS host drew") &&
+        w.contains("historical") &&
+        w.contains("`tide-xcode host <dir> captures --platform iOS`"),
+        msg=w,
+      )
+    }
+  })
 }
 
 ///|
@@ -783,98 +851,99 @@ async fn name_flows(dir : String, flows : Map[String, Json]) -> Unit {
 ///|
 async test "inspect opens a core flow over iPhone and Mac only with a verdict and a green replay on each target's flow, and keeps it closed on a flow bound to no target or another" {
   let exe = binary()
-  let root = scratch()
-  let dir = todo(exe, root)
-  let owner = passkey(root, "owner")
-  redeclare(dir, "platforms", ["iOS", "macOS"])
-  redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
-  name_flows(dir, {
-    "ios/iphone": "complete-item-iphone",
-    "macos/mac": "complete-item-mac",
-  })
-  let iphone = () => {
-    record_flow(
-      dir,
-      name="complete-item-iphone",
-      target=Some(("ios", "iphone")),
-    )
-  }
-  iphone()
-  record_flow(dir, name="complete-item-mac")
-  let mac = capture(dir, "\{root}/mac")
-  let ios = capture(dir, "\{root}/ios", host="iOS", variants=[
-    ("iphone-light", b"PNG iphone", "iPhone"),
-  ])
-  let v : Verdicts = { root, rows: [], last: Map([]), }
-  for
-    shot in [
-      ("mac-light", b"PNG light"),
-      ("mac-dark", b"PNG dark"),
-      ("iphone-light", b"PNG iphone"),
-    ] {
-    v.sign(owner, visual(shot.0), {
-      "version": 1,
-      "digest": Json::string(@approval.sha256_hex(shot.1)),
+  @scratch.with_dir("project", async fn(root) {
+    let dir = todo(exe, root)
+    let owner = passkey(root, "owner")
+    redeclare(dir, "platforms", ["iOS", "macOS"])
+    redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+    name_flows(dir, {
+      "ios/iphone": "complete-item-iphone",
+      "macos/mac": "complete-item-mac",
     })
-  }
-  v.sign(
-    owner,
-    flow_of("complete-item-mac"),
-    flow_covers(dir, name="complete-item-mac"),
-  )
-  let judged = () => {
-    integration(exe, dir, v.file(), mac, more=[ios]).get("complete-item")
-  }
-  // The Mac's flow approved, the iPhone's not: closed, naming it.
-  guard judged() is Some(("closed", [why], 1)) else {
-    fail("open without the iPhone flow's verdict")
-  }
-  assert_eq(
-    why, "flow `complete-item-iphone`: the owner has given no verdict on it",
-  )
-  v.sign(
-    owner,
-    flow_of("complete-item-iphone"),
-    flow_covers(dir, name="complete-item-iphone"),
-  )
-  assert_eq(judged(), Some(("open", [], 0)))
-  // Its verdict stands, but its last replay is not green or none, or the
-  // flow names no target or another: closed, each naming why.
-  for
-    case in [
-      (
-        Some(("ios", "iphone")),
-        Some("setup-failed"),
-        "its last replay is setup-failed, not green",
-      ),
-      (Some(("ios", "iphone")), None, "it has never been replayed"),
-      (None, Some("green"), "it is bound to no target"),
-      (
-        Some(("ipados", "ipad")),
-        Some("green"),
-        "it is bound to ipados/ipad, not ios/iphone",
-      ),
-    ] {
-    let (target, verdict, expected) = case
-    record_flow(dir, name="complete-item-iphone", target~, verdict~)
-    guard judged() is Some(("closed", [why], 0)) else {
-      fail("open: \{expected}")
+    let iphone = () => {
+      record_flow(
+        dir,
+        name="complete-item-iphone",
+        target=Some(("ios", "iphone")),
+      )
+    }
+    iphone()
+    record_flow(dir, name="complete-item-mac")
+    let mac = capture(dir, "\{root}/mac")
+    let ios = capture(dir, "\{root}/ios", host="iOS", variants=[
+      ("iphone-light", b"PNG iphone", "iPhone"),
+    ])
+    let v : Verdicts = { root, rows: [], last: Map([]), }
+    for
+      shot in [
+        ("mac-light", b"PNG light"),
+        ("mac-dark", b"PNG dark"),
+        ("iphone-light", b"PNG iphone"),
+      ] {
+      v.sign(owner, visual(shot.0), {
+        "version": 1,
+        "digest": Json::string(@approval.sha256_hex(shot.1)),
+      })
+    }
+    v.sign(
+      owner,
+      flow_of("complete-item-mac"),
+      flow_covers(dir, name="complete-item-mac"),
+    )
+    let judged = () => {
+      integration(exe, dir, v.file(), mac, more=[ios]).get("complete-item")
+    }
+    // The Mac's flow approved, the iPhone's not: closed, naming it.
+    guard judged() is Some(("closed", [why], 1)) else {
+      fail("open without the iPhone flow's verdict")
+    }
+    assert_eq(
+      why, "flow `complete-item-iphone`: the owner has given no verdict on it",
+    )
+    v.sign(
+      owner,
+      flow_of("complete-item-iphone"),
+      flow_covers(dir, name="complete-item-iphone"),
+    )
+    assert_eq(judged(), Some(("open", [], 0)))
+    // Its verdict stands, but its last replay is not green or none, or the
+    // flow names no target or another: closed, each naming why.
+    for
+      case in [
+        (
+          Some(("ios", "iphone")),
+          Some("setup-failed"),
+          "its last replay is setup-failed, not green",
+        ),
+        (Some(("ios", "iphone")), None, "it has never been replayed"),
+        (None, Some("green"), "it is bound to no target"),
+        (
+          Some(("ipados", "ipad")),
+          Some("green"),
+          "it is bound to ipados/ipad, not ios/iphone",
+        ),
+      ] {
+      let (target, verdict, expected) = case
+      record_flow(dir, name="complete-item-iphone", target~, verdict~)
+      guard judged() is Some(("closed", [why], 0)) else {
+        fail("open: \{expected}")
+      }
+      assert_true(
+        why.contains("flow `complete-item-iphone`, for ios/iphone") &&
+        why.contains(expected),
+        msg=why,
+      )
+    }
+    // A core flow naming no flow for the iPhone falls back to its own id,
+    // the Mac's flow here: closed.
+    name_flows(dir, { "macos/mac": "complete-item-mac" })
+    iphone()
+    guard judged() is Some(("closed", [fallback], 1)) else {
+      fail("open without the iPhone's flow named")
     }
     assert_true(
-      why.contains("flow `complete-item-iphone`, for ios/iphone") &&
-      why.contains(expected),
-      msg=why,
+      fallback.contains("flow `complete-item`, for ios/iphone, is not recorded"),
+      msg=fallback,
     )
-  }
-  // A core flow naming no flow for the iPhone falls back to its own id,
-  // the Mac's flow here: closed.
-  name_flows(dir, { "macos/mac": "complete-item-mac" })
-  iphone()
-  guard judged() is Some(("closed", [fallback], 1)) else {
-    fail("open without the iPhone's flow named")
-  }
-  assert_true(
-    fallback.contains("flow `complete-item`, for ios/iphone, is not recorded"),
-    msg=fallback,
-  )
+  })
 }

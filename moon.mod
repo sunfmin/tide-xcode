@@ -1,5 +1,7 @@
 name = "tide-xcode"
 
+description = "Generates and upgrades SwiftUI apps, their screens designed and reviewed first"
+
 version = "0.1.0"
 
 readme = "README.md"

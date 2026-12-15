@@ -82,7 +82,7 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 ///|
 /// What the reviewer is told, before the request's data.
 pub let instructions : String =
-  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, and its `elements`) against the `guidance` entries, the `findings` the tool already made, and the platform's conventions.
+  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`.
   #|
   #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
   #|

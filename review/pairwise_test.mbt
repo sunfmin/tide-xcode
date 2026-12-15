@@ -147,33 +147,40 @@ test "a record missing a comparison in either order is incomplete" {
 }
 
 ///|
-test "a preference that answers another comparison, or no side, is refused" {
+test "a preference is its comparison's whatever id it echoes, and refused without a side" {
   let asked = changed().comparisons()
   let answer = (comparison : String, preferred : String) => {
-    try {
-      @review.Preference::read(
-        {
-          "kind": "tide-xcode.preference",
-          "version": 1,
-          "comparison": Json::string(comparison),
-          "preferred": Json::string(preferred),
-          "reason": "close",
-        },
-        asked[0],
-      )
-      |> ignore
-      ""
-    } catch {
+    @review.Preference::read(
+      {
+        "kind": "tide-xcode.preference",
+        "version": 1,
+        "comparison": Json::string(comparison),
+        "preferred": Json::string(preferred),
+        "reason": "close",
+      },
+      asked[0],
+    ).comparison catch {
       @input.BadInput(m) => m
       _ => "other"
     }
   }
-  assert_true(
-    answer(asked[1].digest(), "first").contains("not \{asked[0].digest()}"),
-  )
+  let own = asked[0].digest()
+  assert_eq(answer(asked[1].digest(), "first"), own)
+  assert_eq(answer("fnv1a64:0000000000000000", "second"), own)
   assert_true(
     answer(asked[0].digest(), "neither").contains("a choice even when close"),
   )
+  // An answer that names no comparison is its comparison's too.
+  let bare = @review.Preference::read(
+    {
+      "kind": "tide-xcode.preference",
+      "version": 1,
+      "preferred": "first",
+      "reason": "close",
+    },
+    asked[0],
+  )
+  assert_eq(bare.comparison, asked[0].digest())
 }
 
 ///|
@@ -294,4 +301,16 @@ test "the rubric asks the platform's yes/no questions of the reviewer" {
     fail("no instructions")
   }
   assert_true(i.contains("`rubric`"))
+}
+
+///|
+test "progress says how many comparisons are answered and how long the rest take at the pace so far" {
+  assert_eq(
+    @review.progress(4, 128, 22000L),
+    "review run: compared 4 of 128 in 22 s, about 682 s left",
+  )
+  assert_eq(
+    @review.progress(128, 128, 90500L),
+    "review run: compared 128 of 128 in 90 s, about 0 s left",
+  )
 }

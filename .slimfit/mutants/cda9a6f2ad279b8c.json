@@ -1,0 +1,16 @@
+{
+  "tree": "1d51af8bfe59d84d20a76a2260fe8fb35b4dbffb+d1fba762150c532c",
+  "picker": "codex:01a2729f-802b-7463-9699-f89a7fcca075:default",
+  "author": "claude-code:b5813d47-0853-5b63-a67d-037948e51c40:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/SheetLocale.swift:17:44: replace != with == in SheetLocale.available",
+        "why": "With both accessors present, captures can still localize correctly while the manifest incorrectly warns that sheets use the host locale.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 40
+}

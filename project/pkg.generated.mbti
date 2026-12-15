@@ -36,7 +36,7 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
-pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed]) -> @json.Json raise @input.InputError
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed], under? : String) -> @json.Json raise @input.InputError
 
 pub let evidence_dir : String
 
@@ -47,8 +47,6 @@ pub fn files(Manifest, @tokens.DesignSystem, docs? : Map[String, String], own? :
 pub let fixtures : Array[String]
 
 pub fn has_accent(@tokens.DesignSystem) -> Bool
-
-pub fn hazards(Array[@design.Platform], Array[(String, String)]) -> Array[Hazard]
 
 pub fn host(String, @json.Json, String, Manifest, String, on~ : @design.Platform, extra? : Array[String]) -> Array[String]
 
@@ -223,14 +221,6 @@ pub(all) struct Gap {
   fix : String
 }
 pub impl @json.ToJson for Gap
-
-#derive(Eq, @debug.Debug, @json.ToJson)
-pub(all) struct Hazard {
-  file : String
-  line : Int32
-  warning : String
-  fix : String
-}
 
 #derive(Eq, @debug.Debug)
 type Ledger

@@ -123,6 +123,7 @@ struct SupportScreen: View {
                 TextField(text: Binding(get: { state.draft }, set: { send(.edit($0)) }), axis: .vertical) {
                     Text("Your message", bundle: .module)
                 }
+                .accessibilityLabel(Text("Your message", bundle: .module))
                 .lineLimit(4...)
                 .textFieldStyle(.roundedBorder)
                 .padding(DesignTokens.Spacing.m)

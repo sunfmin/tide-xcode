@@ -36,6 +36,17 @@ enum Accessibility {
         (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
     }
 
+    /// Whether `element` is drawn as chosen: its own selection, or that of
+    /// the list cell it alone fills. A sidebar's selected row carries its
+    /// selection on its cell, never on the button that is the cell's one
+    /// element (macOS 27.2).
+    static func selected(_ element: NSObject) -> Bool {
+        if flag(element, "Selected") == true { return true }
+        guard let cell = attribute(element, "Parent") as? NSObject, string(cell, "Role") == "AXCell",
+              flag(cell, "Selected") == true else { return false }
+        return children(cell).count == 1
+    }
+
     /// Every element under `root` that carries an identifier, in reading
     /// order, with the element's screen frame.
     static func identified(under root: NSObject) -> [(id: String, element: NSObject)] {
@@ -90,9 +101,13 @@ final class Canvas {
     /// The points the bars take, which a `whole` window draws its view that
     /// much shorter by: measured on each draw.
     private var bars: Double = 0
+    /// The variant's locale, which each sheet's hosting view is given: the
+    /// window SwiftUI makes for a sheet takes the process's otherwise.
+    private var locale: String
 
     init(_ variant: Variant, whole: Bool) {
         self.whole = whole
+        locale = variant.locale
         window = HostWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false
@@ -108,11 +123,13 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "the window's title is resolved by AppKit in the host's language, not the variant's locale",
             "a focused field draws its caret but no focus ring",
+            "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, symbols and selection through their vibrancy's color matrix over that background; a toolbar item over it, its symbol in the label color without its glass platter",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
-        ]
+        ] + (SheetLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window"])
     }
 
     func show(_ variant: Variant) {
+        locale = variant.locale
         window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
     }
@@ -133,6 +150,7 @@ final class Canvas {
     }
 
     private func drawOnce(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool) throws -> NSView {
+        locale = request.variant.locale
         var drawing = request
         drawing.variant.height -= bars
         let drawn = try module.render(drawing, into: fresh ? nil : view)
@@ -165,10 +183,15 @@ final class Canvas {
         RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(waiting))
         frame.layoutSubtreeIfNeeded()
         frame.display()
+        var relocalized = false
         for sheet in sheets {
             sheet.appearance = window.appearance
+            HostWindow.drawActive(sheet)
+            if let content = sheet.contentView, SheetLocale.give(content, locale) { relocalized = true }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
+        // A sheet given its locale is drawn in it at the next turn.
+        if relocalized { settle() }
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued
@@ -192,7 +215,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         frame.cacheDisplay(in: bounds, to: drawn)
-        if #available(macOS 26, *) { tintGlass(of: frame, in: bounds, into: drawn) }
+        if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
         drawSheets(in: bounds, into: drawn)
         var bitmap = drawn
         if opaque {
@@ -212,31 +235,74 @@ final class Canvas {
         return (png, bitmap.pixelsWide, bitmap.pixelsHigh)
     }
 
-    /// Fills each glass AppKit tints (a `.borderedProminent` toolbar
-    /// button's) with its tint, its content over it, as a focused window
-    /// does: the window server composites the tint, `cacheDisplay` not.
+    /// Fills each glass the window server composites and `cacheDisplay`
+    /// leaves out, its content over it, as a focused window shows it: a
+    /// split view column's (the sidebar's), which `cacheDisplay` leaves
+    /// black, with the window's background it shows through; then one AppKit
+    /// tints (a `.borderedProminent` toolbar button's) with its tint.
     @available(macOS 26, *)
-    private func tintGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
-        func glasses(_ view: NSView) -> [NSGlassEffectView] {
-            [view as? NSGlassEffectView].compactMap { $0 } + view.subviews.flatMap(glasses)
-        }
+    private func fillGlass(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        let views = Canvas.views(in: frame).filter { !$0.isHiddenOrHasHiddenAncestor }
+        let shown = views.compactMap { $0 as? NSGlassEffectView }
+        let columns = shown.filter { $0.superview?.superview is NSSplitView }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSRect(origin: .zero, size: bounds.size).clip()
         // Frame points: the bitmap starts at `bounds`.
         NSGraphicsContext.current?.cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-        for glass in glasses(frame) where glass.tintColor != nil && !glass.isHiddenOrHasHiddenAncestor {
+        func draw(_ view: NSView, _ rect: NSRect) {
+            guard let drawn = view.bitmapImageRepForCachingDisplay(in: rect) else { return }
+            view.cacheDisplay(in: rect, to: drawn)
+            drawn.draw(in: view.convert(rect, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+        for glass in columns + shown.filter({ $0.tintColor != nil }) {
             let shape = glass.convert(glass.bounds, to: frame)
             let radius = min(glass.cornerRadius, shape.height / 2, shape.width / 2)
-            glass.effectiveAppearance.performAsCurrentDrawingAppearance { glass.tintColor?.setFill() }
+            glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
-            guard let content = glass.contentView,
-                  let label = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { continue }
-            content.cacheDisplay(in: content.bounds, to: label)
-            label.draw(in: content.convert(content.bounds, to: frame), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            guard let content = glass.contentView else { continue }
+            // Its vibrant layers, a mask each that the window server paints
+            // through: drawn here by `Vibrancy`, left out of the views'
+            // drawing. A selection's fill first, over the glass; the views;
+            // then their text and symbols, over what is drawn under them.
+            let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
+            NSGraphicsContext.current?.cgContext.flush()
+            for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
+            Vibrancy.hiding(vibrant) {
+                draw(content, content.bounds)
+                // A scroll view's document is drawn by itself, where the
+                // scroll view shows it: `cacheDisplay` of a column's content
+                // leaves out its list's rows (macOS 27.2).
+                for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
+                    draw(document, document.visibleRect)
+                }
+            }
+            NSGraphicsContext.current?.cgContext.flush()
+            for layer in vibrant where !layer.fill { layer.paint(into: bitmap, covering: bounds) }
+        }
+        // A toolbar item over a column, its symbol alone, in the label
+        // color: drawn there as a vibrant mask, white, which the window
+        // server tints.
+        let covered = columns.map { $0.convert($0.bounds, to: frame) }
+        for viewer in views where String(describing: type(of: viewer)) == "NSToolbarItemViewer"
+            && covered.contains(where: { $0.intersects(viewer.convert(viewer.bounds, to: frame)) }) {
+            guard let mask = viewer.bitmapImageRepForCachingDisplay(in: viewer.bounds) else { continue }
+            viewer.cacheDisplay(in: viewer.bounds, to: mask)
+            let symbol = NSImage(size: viewer.bounds.size, flipped: false) { rect in
+                mask.draw(in: rect)
+                NSColor.labelColor.set()
+                rect.fill(using: .sourceAtop)
+                return true
+            }
+            window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                symbol.draw(in: viewer.convert(viewer.bounds, to: frame))
+            }
         }
     }
+
+    /// `view` and every view under it.
+    private static func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
     /// Every window presented over this one: a `.sheet`'s, a window SwiftUI
     /// makes and attaches only to a window shown, which this one never is
@@ -366,7 +432,7 @@ final class Canvas {
             return Reading(
                 id: id, element: element, button: role == "AXButton", field: field,
                 secure: Accessibility.string(element, "Subrole") == "AXSecureTextField",
-                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.flag(element, "Selected") == true,
+                disabled: Accessibility.flag(element, "Enabled") == false, selected: Accessibility.selected(element),
                 label: Accessibility.string(element, "Label") ?? Accessibility.string(element, "Title"), shown: shown, frame: frame
             )
         }
@@ -409,9 +475,10 @@ final class Canvas {
                 let acted = !["text", "image", "container", "toolbar"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
-                    label: label ?? (mapped == "text" ? text : nil), text: text, frame: frame,
-                    enabled: !acted || Accessibility.flag(element, "Enabled") != false, heading: role == "AXHeading",
-                    part: control != nil
+                    label: label ?? (mapped == "text" ? text : nil), text: text,
+                    value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
+                    enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
+                    selected: acted && Accessibility.selected(element), part: control != nil
                 ))
             }
             let stock = Canvas.stockControls.contains(role) ? element : control
@@ -435,6 +502,20 @@ final class Canvas {
     /// stepper's arrows, a scroller's arrows and pages): each part is read
     /// as its control's, named as it is.
     private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
+
+    /// Whether `element`, a part of `control` if it is one, is enabled. A
+    /// stepper's arrow carries no `AXEnabled` of its own (AppKit's
+    /// `NSAccessibilityStepperArrowButton`, on macOS 27.2): it is enabled
+    /// when its stepper is and the stepper's value is short of the bound
+    /// the arrow moves it toward.
+    private static func enabled(_ element: NSObject, of control: NSObject?) -> Bool {
+        let toward = ["AXIncrementArrow": "MaxValue", "AXDecrementArrow": "MinValue"]
+        guard let control, let bound = Accessibility.string(element, "Subrole").flatMap({ toward[$0] }),
+              let value = (Accessibility.attribute(control, "Value") as? NSNumber)?.doubleValue,
+              let limit = (Accessibility.attribute(control, bound) as? NSNumber)?.doubleValue
+        else { return Accessibility.flag(element, "Enabled") != false }
+        return Accessibility.flag(control, "Enabled") != false && (bound == "MaxValue" ? value < limit : value > limit)
+    }
 
     /// The toolbar item `element` is the viewer of, if it is one.
     private static func toolbarItem(_ element: NSObject) -> NSToolbarItem? {
@@ -572,6 +653,42 @@ final class HostWindow: NSWindow {
     // toolbar and every tinted control inactive unless they answer true.
     @objc var hasKeyAppearance: Bool { true }
     @objc var hasMainAppearance: Bool { true }
+
+    /// The selectors a window answers `true` to, to draw as the active one.
+    private static let active = ["isKeyWindow", "isMainWindow", "canBecomeKeyWindow", "hasKeyAppearance", "hasMainAppearance"]
+    /// The windows `drawActive` made draw as the active one, and the classes
+    /// it taught to.
+    private static let drawnActive = NSHashTable<NSWindow>.weakObjects()
+    private static var taught: Set<ObjectIdentifier> = []
+
+    /// Makes a window SwiftUI made (a sheet's) draw as the active one, as a
+    /// host window does: a sheet of a focused window is key on the Mac, and
+    /// SwiftUI draws its default and `.borderedProminent` buttons filled with
+    /// the accent only then, grey like Cancel otherwise (ADR 0021). Its
+    /// class is SwiftUI's, which no runtime subclass may stand in for (Swift's
+    /// casts refuse one), so the class itself is taught `active`, once: true
+    /// for a window marked here, its own answer for any other. The window is
+    /// then told it became key, which SwiftUI redraws on.
+    static func drawActive(_ window: NSWindow) {
+        guard !drawnActive.contains(window), let base = object_getClass(window) else { return }
+        if !taught.contains(ObjectIdentifier(base)) {
+            taught.insert(ObjectIdentifier(base))
+            typealias Answer = @convention(c) (AnyObject, Selector) -> Bool
+            for name in active {
+                let selector = NSSelectorFromString(name)
+                let own: Answer? = class_respondsToSelector(base, selector)
+                    ? unsafeBitCast(class_getMethodImplementation(base, selector), to: Answer.self) : nil
+                let answer: @convention(block) (AnyObject) -> Bool = { window in
+                    (window as? NSWindow).map(drawnActive.contains) == true || own?(window, selector) == true
+                }
+                class_replaceMethod(base, selector, imp_implementationWithBlock(answer), "B@:")
+            }
+        }
+        drawnActive.add(window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        window.contentView?.needsDisplay = true
+    }
 
     /// Gives the window the first responder AppKit gives a window it
     /// orders in, unless the view already took focus. Never ordered in,

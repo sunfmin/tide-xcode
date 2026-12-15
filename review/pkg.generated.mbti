@@ -37,6 +37,8 @@ pub let instructions : String
 
 pub let preference_kind : String
 
+pub fn progress(Int32, Int32, Int64) -> String
+
 pub let record_kind : String
 
 pub fn recurring(Array[Critique]) -> Array[Recurring]
@@ -44,6 +46,8 @@ pub fn recurring(Array[Critique]) -> Array[Recurring]
 pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique]) -> Request
 
 pub let request_kind : String
+
+pub let reviewer_budget : Int32
 
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
 
@@ -114,11 +118,13 @@ pub(all) struct DrawnElement {
   role : String
   label : String?
   text : String?
+  value : String?
   localized : Bool
   frame : Array[Double]
   enabled : Bool
   prominent : Bool
   heading : Bool
+  selected : Bool
   part : Bool
   background : String?
 }
@@ -129,6 +135,7 @@ pub struct Element {
   role : String
   text : String?
   label : String?
+  value : String?
   localized : Bool
   verbatim : Bool
   points : Double?
@@ -144,6 +151,7 @@ pub struct Element {
   enabled : Bool
   prominent : Bool
   heading : Bool
+  selected : Bool
   part : Bool
 }
 pub impl @json.ToJson for Element
@@ -158,7 +166,7 @@ pub struct Evidence {
 }
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
-pub fn Evidence::read(@json.Json, String) -> Self raise @input.InputError
+pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]
 
@@ -370,6 +378,13 @@ pub struct Verdict {
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
 pub fn Verdict::request(Self) -> String
 pub impl @json.ToJson for Verdict
+
+pub struct VerdictRequest {
+  text : String
+  details : Array[(String, String)]
+}
+pub fn VerdictRequest::new(@json.Json, String) -> Self
+pub fn VerdictRequest::size(Self) -> String
 
 #derive(Eq, @debug.Debug)
 type Warned

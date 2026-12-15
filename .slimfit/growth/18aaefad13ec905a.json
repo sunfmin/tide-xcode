@@ -1,0 +1,10 @@
+{
+  "tree": "0d76f7b39975e39a4f0c1697fd61784492e8918c+b6fbde727f996d95",
+  "lines": 132,
+  "serves": "tide-xcode#98",
+  "considered": "review/pairwise.mbt comparisons(), which also derives what a reviewer reads from the request JSON (kept apart: it builds one document per pair); the request's own ToJson (left whole, as comparisons and the digest read it); service ask() and its tmpdir (now shared by the run)",
+  "reviewer": "codex:01a272c8-9c2a-7242-aa6a-94f40e28a7d1:default",
+  "author": "claude-code:7d51419f-9a09-511f-9fdf-eb7bd6a69f8e:opus",
+  "cut": "In review/verdict_request.mbt, use the standard UTF-8 encoder’s byte length and delete utf8_bytes. In service/service.mbt, share the best-effort stderr writer between request and run, and keep the verdict detail files and uniquely named stdin files for concurrent reviewer calls in one run-scoped temporary directory. In cmd/main/review_wbtest.mbt, check the quoted stdout on the existing garbage-response call and delete the second invocation.",
+  "answer": "Made all four cuts: @utf8.encode replaces utf8_bytes; one async say() serves review request and review run; one run-scoped tmpdir holds the detail files, verdict.json and one stdin file per comparison digest; the garbage check moved into the existing loop. 76 tests pass."
+}

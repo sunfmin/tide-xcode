@@ -931,10 +931,12 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "toolbar",
         label: None,
         text: None,
+        value: None,
         frame: [0, 0, 393, 96],
         enabled: true,
         prominent: false,
         heading: false,
+        selected: false,
         part: false,
         background: None,
       },
@@ -943,10 +945,12 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "text",
         label: Some("Items"),
         text: Some("Items"),
+        value: None,
         frame: [16, 52, 87, 41],
         enabled: true,
         prominent: false,
         heading: true,
+        selected: false,
         part: false,
         background: None,
       },
@@ -955,10 +959,12 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "button",
         label: Some("Add"),
         text: None,
+        value: Some("Empty"),
         frame: [344, 100, 33, 44],
         enabled: false,
         prominent: true,
         heading: false,
+        selected: false,
         part: false,
         background: None,
       },
@@ -967,10 +973,12 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "container",
         label: None,
         text: None,
+        value: None,
         frame: [0, 0, 393, 852],
         enabled: true,
         prominent: false,
         heading: false,
+        selected: false,
         part: false,
         background: Some("#F2F2F7"),
       },
@@ -1042,6 +1050,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     (true, false, Some(100.0), Some(44.0)),
   )
   assert_eq(read[3].background, Some("#F2F2F7"))
+  assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
   let bare = @hostwire.Capture::{
     ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
     elements: None,
@@ -1179,41 +1188,70 @@ test "the starter's design system is the system's colors and passes its check on
 }
 
 ///|
-test "a Stepper inside a Form is a hazard on iOS and iPadOS, named before any host runs" {
-  let sheet =
-    #|struct AddSheet: View {
-    #|    @State var count = 1
-    #|    var body: some View {
-    #|        NavigationStack {
-    #|            Form {
-    #|                Section("Water") {
-    #|                    Stepper("Every \(count) days", value: $count, in: 1...30)
-    #|                }
-    #|            }
-    #|            // Stepper in a comment is not read.
-    #|        }
-    #|    }
-    #|}
-    #|struct Outside: View {
-    #|    @State var n = 0
-    #|    var body: some View { VStack { Stepper("n", value: $n) } }
-    #|}
-    #|struct FormStyleOnly: View {
-    #|    var body: some View { Text("Form").formStyle(.grouped) }
-    #|}
-    #|struct OneLine: View {
-    #|    @State var n = 0
-    #|    var body: some View { Form { Stepper("n", value: $n) } }
-    #|}
-  let files = [("Sources/Plants/Screens.swift", sheet)]
-  let found = @project.hazards([IOS], files)
-  assert_eq(found.map(h => (h.file, h.line)), [
-    ("Sources/Plants/Screens.swift", 7),
-    ("Sources/Plants/Screens.swift", 23),
-  ])
-  assert_true(found[0].warning.contains("ADR 0021"), msg=found[0].warning)
-  assert_true(found[0].fix.contains("buttons"), msg=found[0].fix)
-  assert_eq(@project.hazards([IPadOS, MacOS], files).length(), 2)
-  // A Mac's host draws it.
-  assert_eq(@project.hazards([MacOS], files), [])
+test "evidence: an image under the evidence's directory is named relative to it, and a copy reads its own" {
+  let variants = @project.evidence_variants(manifest(), system())
+  let inside = {
+    ..host_capture("mac-light-en-large", "macOS"),
+    path: "/p/.build/tide/evidence/macOS/list.png",
+  }
+  let strings = @project.Strings::new(catalog=None, sources=[])
+  let json = @project.evidence(
+    "r1",
+    [captures_manifest("macOS", [inside])],
+    variants,
+    strings~,
+    under="/p/.build/tide/evidence",
+  )
+  guard json is Object({ "captures": [{ "image": String(image), .. }], .. }) else {
+    fail("no image: \{json.stringify()}")
+  }
+  assert_eq(image, "macOS/list.png")
+  // `cp -R` of the directory to `/kept`: its file reads its own images.
+  let kept = @review.Evidence::read(json, "the base evidence", at="/kept")
+  assert_eq(kept.captures().map(c => c.image), [Some("/kept/macOS/list.png")])
+  // An image outside it stays as the host named it.
+  let outside = @project.evidence(
+    "r1",
+    [captures_manifest("macOS", [host_capture("mac-light-en-large", "macOS")])],
+    variants,
+    strings~,
+    under="/p/.build/tide/evidence",
+  )
+  let read = @review.Evidence::read(outside, "the evidence", at="/kept")
+  assert_eq(read.captures().map(c => c.image), [Some("/tmp/x.png")])
+}
+
+///|
+test "a project with no Mac target runs its tests under Mac Catalyst, with iOS's SDK; one with a Mac target, swift test" {
+  let checks = platforms => {
+    let m = @project.Manifest::new(
+      name="Todo",
+      bundle_id="com.example.todo",
+      summary="",
+      platforms~,
+      locales=["en"],
+      editions=["main"],
+    )
+    @project.checks("dir", m)[0].join(" ")
+  }
+  let catalyst = "xcodebuild test -workspace dir/.swiftpm/xcode/package.xcworkspace -scheme Todo-Package -destination platform=macOS,variant=Mac Catalyst -derivedDataPath dir/.build/tide/DerivedData"
+  assert_eq(checks([@design.Platform::IOS]), catalyst)
+  assert_eq(checks([IPadOS]), catalyst)
+  assert_eq(checks([IOS, IPadOS]), catalyst)
+  assert_eq(checks([MacOS]), "swift test --package-path dir")
+  assert_eq(checks([IOS, IPadOS, MacOS]), "swift test --package-path dir")
+}
+
+///|
+test "the package's own workspace, the one Xcode writes, is the project's and kept in git" {
+  let files = @project.files(manifest(), system())
+  let path = ".swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata"
+  guard files.iter().find_first(f => f.path == path) is Some(workspace) else {
+    fail("no \{path}")
+  }
+  assert_true(workspace.content.contains("location = \"self:\""))
+  guard files.iter().find_first(f => f.path == ".gitignore") is Some(ignore) else {
+    fail("no .gitignore")
+  }
+  assert_true(ignore.content.contains("!\{path}"), msg=ignore.content)
 }

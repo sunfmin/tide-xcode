@@ -5,7 +5,8 @@ import UIKit
 
 /// What draws a session in the iOS host's app: a UIKit window of its own in
 /// the app's window scene, the production view in a `UIHostingController`
-/// under a container that sets the variant's traits. Its accessibility
+/// under a container, in a window that sets the variant's traits: a sheet
+/// UIKit presents in it takes them too. Its accessibility
 /// elements are read in process; its fields are edited through UIKit's own
 /// text input. Nothing here imitates iOS: it is iOS's runtime, on the Mac
 /// (docs/adr/0017-ios-host.md).
@@ -70,11 +71,16 @@ final class Canvas {
                 "no touch, haptics or device sensors",
             ]
         } else {
-            // On the device: its screen, safe area and keyboard are its own.
+            // On the device or in a simulator of it: its screen and safe
+            // area are its own.
             let screen = Canvas.scene?.screen.bounds.size ?? .zero
             found = screen == CGSize(width: variant.width, height: variant.height) ? [] : [
                 "the window is the variant's size in points (\(Int(variant.width))×\(Int(variant.height))) on this \(device)'s screen of \(Int(screen.width))×\(Int(screen.height)), at its origin"
             ]
+            if HostRuntime.simulated {
+                found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
+                found.append("no touch, haptics or device sensors")
+            }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
@@ -98,15 +104,17 @@ final class Canvas {
     }()
 
     /// Sizes the window as `variant` and sets the traits it stands for:
-    /// size classes, idiom, appearance and text size.
+    /// size classes, idiom, appearance and text size. On the window, not
+    /// the container: a controller UIKit presents, a `.sheet`'s, inherits
+    /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
         let phone = variant.platform == "iPhone"
-        container.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
-        container.traitOverrides.verticalSizeClass = .regular
-        container.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
-        container.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
-        container.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
+        window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
+        window.traitOverrides.verticalSizeClass = .regular
+        window.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
+        window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
+        window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
         window.overrideUserInterfaceStyle = variant.dark ? .dark : .light
     }
 
@@ -192,8 +200,9 @@ final class Canvas {
 
     /// What is presented that `png` does not draw: none is named, as UIKit
     /// presents a sheet, a popover and an alert in the session's own
-    /// window, which `png` draws whole. Not yet measured: the reference
-    /// prototype the iOS host's tests run presents nothing.
+    /// window, which `png` draws whole: the reference prototype's compose
+    /// sheet is drawn and read in the kept simulator (`SimulatorTests`); a
+    /// popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
     /// The scene's size in points.
@@ -229,6 +238,8 @@ final class Canvas {
     /// and as `container`s the drawn view, its scroll views and their cells.
     func found() -> [Found] {
         var found: [Found] = []
+        // The found elements that are stock UIKit controls, by index.
+        var stock: [Int] = []
         var visited = Set<ObjectIdentifier>()
         let fields = textInputs()
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
@@ -266,19 +277,37 @@ final class Canvas {
                     let text = Evidence.text(
                         role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
                     )
+                    if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
                         id: role == "back" ? nil : (bar && role == "text" && traits.contains(.header) ? id ?? "navigation-title" : id),
-                        role: role, label: label, text: text, frame: frame,
-                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header)
+                        role: role, label: label, text: text,
+                        value: role == "text_field" || role == "text" ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
+                        frame: frame,
+                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
+                        selected: traits.contains(.selected),
+                        confirmation: Evidence.confirms(bar: bar, role: role, weights: (element as? UIView).map(Canvas.labelWeights) ?? [])
                     ))
                 }
             }
             for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement) }
         }
         walk(window, bar: false, within: false)
+        Evidence.nameParts(&found, stock: stock)
         found += sidebars().map { Found(id: nil, role: "sidebar", frame: $0) }
         return found
     }
+
+    /// The weight (`UIFont.Weight`) of each label drawn in `view`.
+    private static func labelWeights(_ view: UIView) -> [Double] {
+        let own = (view as? UILabel).flatMap { label in
+            (label.font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
+        }
+        return (own.map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
+    }
+
+    /// The UIKit controls SwiftUI draws inside a control's own element: a
+    /// `Toggle`'s switch beside the label of its `Form` row.
+    private static let stockControls: [AnyClass] = [UISwitch.self]
 
     /// The primary column of each split view drawn beside its other
     /// columns, in the window's points.
@@ -411,6 +440,21 @@ final class Canvas {
 }
 
 extension HostRuntime {
+    /// Whether the app runs in an iOS simulator.
+    static var simulated: Bool {
+        #if targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The hardware's model identifier: in a simulator, the device's it
+    /// simulates (`iPhone18,3`), as its `hw.machine` is the Mac's `arm64`.
+    static var model: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Sysctl.string("hw.machine")
+    }
+
     /// The device, or the Mac, the iOS host's app runs on, read from UIKit
     /// once its window scene is set.
     @MainActor static func measure() -> HostRuntime {
@@ -424,8 +468,8 @@ extension HostRuntime {
         default: idiom = "\(device.userInterfaceIdiom.rawValue)"
         }
         return HostRuntime(
-            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: Sysctl.string("hw.machine"),
-            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, idiom: idiom,
+            pid: getpid(), system: "\(device.systemName) \(device.systemVersion)", model: model,
+            iOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac, simulator: simulated, idiom: idiom,
             screenScale: Double(screen?.scale ?? 0), screenWidth: Double(screen?.bounds.width ?? 0), screenHeight: Double(screen?.bounds.height ?? 0),
             textScales: Canvas.textScales
         )

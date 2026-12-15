@@ -12,6 +12,13 @@ pub let reviewer_variable : String = "TIDE_XCODE_REVIEWER"
 pub let reviewer_limit : Int32 = 900
 
 ///|
+/// How many reviewers `review run` keeps running at once: the verdict and the
+/// comparisons share them. A base review of 64 changed captures, 128
+/// comparisons of about 11 s each after a verdict of about 150 s, was on course
+/// for 24 min one at a time; at 16 the comparisons end inside the verdict.
+pub let reviewer_pool : Int32 = 16
+
+///|
 /// A command, as data: what the binary parsed.
 #derive(Eq, Debug)
 pub(all) enum Request {
@@ -464,14 +471,9 @@ pub(all) enum Answer {
     removed~ : FixedArray[String],
     kept~ : FixedArray[String],
   )
-  /// `check`'s answer: each check run, in order, all passed; what in the
-  /// sources its platforms' hosts are known not to draw; and each string
-  /// the sources use that a locale lacks.
-  Built(
-    steps~ : FixedArray[Ran],
-    warnings~ : FixedArray[@project.Hazard],
-    strings~ : FixedArray[@project.MissingString],
-  )
+  /// `check`'s answer: each check run, in order, all passed; and each
+  /// string the sources use that a locale lacks.
+  Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString])
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, those a host did not draw with why, the platforms whose host
@@ -899,4 +901,41 @@ pub fn Answer::module_fault(said : String, dir : String) -> Answer? {
       )
     },
   )
+}
+
+///|
+/// `self`, a refusal of `evidence`, saying the evidence before it is kept
+/// at `path`: of `revision`, written `seconds` after the Unix epoch. Any
+/// other answer is `self`.
+pub fn Answer::keeping(
+  self : Answer,
+  path : String,
+  revision : String,
+  seconds : Int64,
+) -> Answer {
+  guard self is Refused(error~, faults~) else { return self }
+  let kept = "; the previous evidence, of revision `\{revision}` written \{utc(seconds)}, is kept at \{path}"
+  Refused(
+    error=error + kept,
+    faults=faults.map(f => { ..f, message: f.message + kept, }),
+  )
+}
+
+///|
+/// `seconds` after the Unix epoch, `YYYY-MM-DD HH:MM UTC` (proleptic
+/// Gregorian, Hinnant's days-to-civil).
+fn utc(seconds : Int64) -> String {
+  let days = (if seconds >= 0L { seconds } else { seconds - 86399L }) / 86400L
+  let of_day = seconds - days * 86400L
+  let z = days + 719468L
+  let era = (if z >= 0L { z } else { z - 146096L }) / 146097L
+  let doe = z - era * 146097L
+  let yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
+  let doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+  let mp = (5L * doy + 2L) / 153L
+  let day = doy - (153L * mp + 2L) / 5L + 1L
+  let month = if mp < 10L { mp + 3L } else { mp - 9L }
+  let year = yoe + era * 400L + (if month <= 2L { 1L } else { 0L })
+  let two = (n : Int64) => if n < 10L { "0\{n}" } else { "\{n}" }
+  "\{year}-\{two(month)}-\{two(day)} \{two(of_day / 3600L)}:\{two(of_day % 3600L / 60L)} UTC"
 }

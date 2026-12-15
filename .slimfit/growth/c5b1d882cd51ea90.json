@@ -1,0 +1,10 @@
+{
+  "tree": "ad7192b88585cccf6ba78df04b2a0ba7bfd7812c+d1fba762150c532c",
+  "lines": 557,
+  "serves": "tide-xcode#96: a fixed benchmark of three frozen apps measures every version and files regressions via the [idle] tasks line; measured: a benchmark run 300-329 s for the three apps (pantry check 18-23 s + evidence macOS 34-39 s, plant-care check 14-20 s + evidence iOS 105-113 s, habit-streaks check 26-27 s + evidence iOS 34-49 s and macOS 32-50 s), up to 614 s when every app is measured twice; the whole idle line 680-845 s",
+  "considered": "a shell script with jq instead of a MoonBit executable (no tests under slimfit); review's Evidence reader and Capture::id, now reused for capture ids; deduplicating the apps' TideScene copies",
+  "reviewer": "codex:01a272c8-04f2-7ab2-bae0-57624b4775f7:default",
+  "author": "claude-code:5ffc3aad-5c04-564b-9b2d-228312e15fe6:opus",
+  "cut": "In `bench/{pantry,plant-care,habit-streaks}/app/Sources/TideScene/`, store one frozen copy of the byte-identical Swift files and keep Plant Care’s `Variant.swift` override. In `cmd/benchmark/main.mbt`, assemble each scratch app with those exact files before timing so its ledger still matches, and reuse review’s capture-ID formatter in `capture_id`. In `bench/bench.mbt`, use JSON object patterns in `strings`, `evidence_seconds`, and `Row::read` to collapse nested field lookups while keeping their current fallbacks.",
+  "answer": "Done: capture_id and its JSON walk replaced by review.Evidence::read and Capture::id; object patterns in strings, evidence_seconds and Row::read (-63 lines). Not done: the TideScene dedup, as each app stays a whole project frozen as its trial wrote it (git archive), which the upgrade under test rewrites anyway, and assembling it would add runner code to save Swift data no suite counts"
+}

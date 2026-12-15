@@ -1,7 +1,13 @@
 # This repo's documents, each under its kind (`docfit check --help`).
+# A QA trial's log is its record: data, as docs/qa/trials.jsonl is
+# (docs/qa/trial.md).
+# The benchmark's apps are its data, frozen (bench/README.md).
+ignore = ["docs/qa/v*.md", "bench/*/app/**"]
 [documents]
 "README.md" = "readme"
 "skills/tide-xcode/*.md" = "skill"
 "GLOSSARY.md" = "glossary"
 "docs/adr/*.md" = "adr"
 "templates/app/design/plan.md" = "product"
+"bench/README.md" = "readme"
+"docs/qa/trial.md" = "skill"

@@ -5,16 +5,37 @@
 # default) examines every capture and raises one review item; `warning`
 # raises a warning instead; `partial` examines the first capture alone;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
+# A verdict request whose capture's detail file is missing exits 4.
 # A comparison it answers with the capture shown first, whatever the order:
-# a tie, as a judge led by position makes.
+# a tie, as a judge led by position makes, echoing REVIEWER_ECHO as its
+# `comparison` when set (a slip of the reviewer's: an id it saw first). A
+# comparison whose text holds REVIEWER_BAD it answers with no JSON: every
+# time, or when REVIEWER_ONCE names a directory, the first time alone.
+# REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
+# model would.
 set -eu
 request=$(cat)
+sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
     *'"kind":"tide-xcode.comparison"'*)
-        printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The first reads more calmly."}\n' "$digest"
+        case ${REVIEWER_BAD:-} in
+            ?*) case $request in
+                *"$REVIEWER_BAD"*)
+                    marker=${REVIEWER_ONCE:-}/$(printf '%s' "$digest" | tr -d :)
+                    if [ -z "${REVIEWER_ONCE:-}" ] || mkdir "$marker" 2>/dev/null; then
+                        echo "First, I think. The ring reads better."
+                        exit 0
+                    fi ;;
+                esac ;;
+        esac
+        printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"
         exit 0 ;;
 esac
+# Each capture's detail file is there to Read while the reviewer runs.
+for detail in $(printf '%s' "$request" | grep -o '"detail":"[^"]*"' | sed 's/"detail":"\(.*\)"/\1/'); do
+    [ -s "$detail" ] || { echo "reviewer: no detail file $detail" >&2; exit 4; }
+done
 captures=$(printf '%s' "$request" | grep -o '"capture":"[^"]*"' | sed 's/"capture"://')
 first=$(printf '%s\n' "$captures" | sed -n 1p)
 examined=$(printf '%s\n' "$captures" | paste -s -d, -)

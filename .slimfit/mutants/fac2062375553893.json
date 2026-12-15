@@ -1,0 +1,16 @@
+{
+  "tree": "d3a32bb80f400b112b23bd0b45709363fa4212ae+d1fba762150c532c",
+  "picker": "codex:01a273de-705a-7963-8d3a-b4173dd0cfbe:default",
+  "author": "claude-code:a527f325-fbf9-5589-8c3b-788b16fa5589:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:122:38: replace == with != in Evidence.elements",
+        "why": "The new assertions cover toolbar confirmation, leaving room for the pixel fallback to skip a filled button or mark a saturated non-button prominent.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 60
+}

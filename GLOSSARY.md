@@ -13,7 +13,7 @@
 - A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state in one variant, its image digest and its elements.
 - The **scope** of a change is the captures added or whose digest changed since the base evidence, the evidence last reviewed.
-- A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**.
+- A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. The reviewer reads it as a **verdict request**: each capture's elements and the findings on it in a **detail** file, the findings counted by rule, sized for an agent's context.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **comparison** asks the reviewer which of a changed capture and its **approved** one, the base's of its id, is better, in one order. Both orders agreeing settle it better or worse; disagreeing, a **tie** the owner decides. A **critique** is the owner's one-line reason for rejecting or commenting on a capture, kept with it and recalled for captures alike.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
@@ -21,10 +21,11 @@
 - The **host build** is the host tide-xcode built from the runtime it carries, named by its version and the runtime's digest; each record a host writes names it in `host_build`.
 - A **target** is the platform and device family a session, flow or capture is for: `ios/iphone`, `ipados/ipad` or `macos/mac`, as the Moonlight profile 1.3 names them. Only a runtime of that platform on a device of that family serves it, or, where its client accepts compatibility mode, the iOS host's app on a Mac.
 - **Compatibility mode** is an iOS app running on a Mac, as the iOS host's app runs there. It serves no iPhone or iPad target.
+- A **kept simulator** is the iOS simulator of one device class, `tide-xcode iPhone` or `tide-xcode iPad`, that the iOS host's captures draw in: made once, left booted between runs, its app installed again only when what it was built from changed. Its captures count for its own family's screens (ADR 0017).
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
-- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, every other platform's captures kept.
+- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, every other platform's captures kept, and its own captures of the run before kept on disk. A run no host draws in keeps the evidence before it whole.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.
@@ -44,3 +45,4 @@
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
 - A **replay** runs every scenario of a project through each host its platforms need and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.
+- A **scratch directory** is a directory of its own in the system's temporary directory that a test, or a command for as long as it runs, makes and removes when it ends, whether it passes or fails (`@scratch.with_dir`, scratch/scratch.mbt); `gate.sh` fails on one left after the tests.

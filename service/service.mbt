@@ -107,7 +107,17 @@ async fn answer(
     Version(dir~, bump~, to~, dry_run~, replay~) =>
       version(dir, bump~, to~, dry_run~, replay~, tool=provider)
     Add(dir~, capability~) => add(dir, capability)
-    Review(Ask(change)) => Asked(review_request(change).0)
+    Review(Ask(change)) => {
+      let request = review_request(change).0
+      // Sized under a stand-in directory: `review run`'s own differs only in
+      // the length of its path, in each capture's `detail`.
+      let sized = @review.VerdictRequest::new(
+        ToJson::to_json(request),
+        "/tmp/tide-xcode-verdict",
+      )
+      say("review request: \{sized.size()}")
+      Asked(request)
+    }
     Review(Run(request~)) => Recorded(run_reviewer(request))
     Review(Check(change, record~, explanations~)) => {
       let (request, system, base) = review_request(change)
@@ -188,6 +198,13 @@ async fn design_system(path : String) -> @tokens.DesignSystem {
 }
 
 ///|
+/// The evidence file at `path`, its images read against its directory:
+/// a copy of the evidence names the images copied with it.
+async fn read_evidence(path : String, what : String) -> @review.Evidence {
+  read(path, what, json => @review.Evidence::read(json, what, at=parent(path)))
+}
+
+///|
 /// The review request of `change`, with the design system and the base
 /// evidence it was made from. Refused when the design system has errors or
 /// the evidence is of another revision.
@@ -199,9 +216,7 @@ async fn review_request(
   if !errors.is_empty() {
     raise Stop(@core.Answer::design_system(errors))
   }
-  let evidence = read(change.evidence, "the evidence", json => {
-    @review.Evidence::read(json, "the evidence")
-  })
+  let evidence = read_evidence(change.evidence, "the evidence")
   if evidence.revision() != change.revision {
     raise Stop(
       @core.Answer::refuse(
@@ -212,12 +227,7 @@ async fn review_request(
     )
   }
   let base = match change.base {
-    Some(path) =>
-      Some(
-        read(path, "the base evidence", json => {
-          @review.Evidence::read(json, "the base evidence")
-        }),
-      )
+    Some(path) => Some(read_evidence(path, "the base evidence"))
     None => None
   }
   let critiques = match change.critiques {
@@ -244,13 +254,22 @@ fn unavailable(why : String) -> Stop {
 }
 
 ///|
-/// Starts `reviewer`, fresh, with `text` alone on stdin, and answers what it
-/// printed: refused as unavailable when it fails, overruns or prints no
-/// UTF-8.
-async fn ask(reviewer : String, text : String) -> String {
-  let dir = @fs.tmpdir(prefix="tide-xcode-review")
-  let input = "\{dir}/request.json"
-  defer (@fs.remove(dir, recursive=true, allow_missing=true) catch { _ => () })
+/// `line` on stderr, a progress line: one that cannot be written is lost.
+async fn say(line : String) -> Unit {
+  @stdio.stderr.text.write(line + "\n") catch {
+    _ => ()
+  }
+}
+
+///|
+/// Starts `reviewer`, fresh, with `text` alone on stdin, written first to
+/// `input`, and answers what it printed on stdout and on stderr: refused as
+/// unavailable when it fails, overruns or prints no UTF-8.
+async fn ask(
+  reviewer : String,
+  text : String,
+  input~ : String,
+) -> (String, String) {
   @fs.write_text(input, text)
   let ran = @async.with_timeout_opt(@core.reviewer_limit * 1000, () => {
     @process.run(
@@ -269,22 +288,47 @@ async fn ask(reviewer : String, text : String) -> String {
       "the reviewer `\{reviewer}` answered nothing within \{@core.reviewer_limit} s",
     )
   }
+  let err = ran.stderr_text() catch { _ => "" }
   if ran.exit_code != 0 {
-    let err = ran.stderr_text() catch { _ => "" }
     raise unavailable(
       "the reviewer `\{reviewer}` exited \{ran.exit_code}: \{err.trim()}",
     )
   }
-  ran.stdout_text() catch {
+  let out = ran.stdout_text() catch {
     _ => raise unavailable("the reviewer `\{reviewer}` answered no UTF-8")
   }
+  (out, err)
 }
 
 ///|
-/// Starts the reviewer on the request at `path`, given nothing but the
-/// request on stdin, then once more, fresh, on each comparison of a changed
-/// capture with its approved one, in each order; answers the record of its
-/// verdict and preferences.
+/// What a reviewer printed, as an error that its answer does not read
+/// quotes it: the head of its stdout and of its stderr.
+fn said(out : String, err : String) -> String {
+  let head = (text : String) => {
+    let text = text.trim().to_owned()
+    if text == "" {
+      "nothing"
+    } else if text.length() <= said_limit {
+      "«\{text}»"
+    } else {
+      "«\{text.clamped_view(start=0, end=said_limit)}…» (\{text.length()} characters)"
+    }
+  }
+  "it printed \{head(out)} on stdout and \{head(err)} on stderr"
+}
+
+///|
+/// The characters of a reviewer's stdout, and of its stderr, `said` quotes.
+let said_limit : Int32 = 400
+
+///|
+/// Starts the reviewer on the request at `path`, given nothing but its
+/// verdict request on stdin, the detail files in a directory of their own, and once more, fresh, on each comparison of a changed
+/// capture with its approved one, in each order: all of them at once, at
+/// most `@core.reviewer_pool` running, each comparison answered said on
+/// stderr with how many are left. Answers the record of its verdict and
+/// preferences: a comparison answered no preference twice is left out of it,
+/// any other refusal stops the rest.
 async fn run_reviewer(path : String) -> @review.Record {
   let request_text = text(path)
   let (request, digest, revision) = try {
@@ -298,31 +342,87 @@ async fn run_reviewer(path : String) -> @review.Record {
     reviewer != "" else {
     raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
   }
-  let out = ask(reviewer, request_text)
-  let verdict = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-    e =>
-      raise unavailable(
-        "the reviewer `\{reviewer}` answered no verdict: \{e.message()}",
-      )
-  }
-  if verdict.request() != digest {
-    raise unavailable(
-      "the reviewer `\{reviewer}` answered request \{verdict.request()}, not \{digest}",
+  let asked = @review.comparisons(request)
+  // What each reviewer reads, its stdin and the verdict's detail files, for
+  // as long as the run lasts.
+  @scratch.with_dir("review", async fn(dir) {
+    let verdict_request = @review.VerdictRequest::new(request, dir)
+    for detail in verdict_request.details {
+      @fs.write_text(detail.0, detail.1)
+    }
+    let start = @async.now()
+    say(
+      "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
     )
-  }
-  let preferences = []
-  for asked in @review.comparisons(request) {
-    let out = ask(reviewer, asked.text())
-    preferences.push(
-      @review.Preference::read(@input.parse(out, "the preference"), asked) catch {
-        e =>
-          raise unavailable(
-            "the reviewer `\{reviewer}` answered no preference on comparison \{asked.digest()}: \{e.message()}",
+    say("review run: \{verdict_request.size()}")
+    let mut compared = 0
+    // An answer that does not read is asked once more, fresh; a second one
+    // leaves that comparison unanswered, for `review check` to name, and the
+    // verdict and every other comparison stand.
+    let compare = async fn(c : @review.Comparison) -> @review.Preference? {
+      let attempt = async fn() -> Result[@review.Preference, String] {
+        let name = c.digest().replace_all(old=":", new="-")
+        let (out, err) = ask(reviewer, c.text(), input="\{dir}/\{name}.json")
+        Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
+          e => Err("\{e.message()}; \{said(out, err)}")
+        }
+      }
+      let answer = match attempt() {
+        Err(first) => {
+          say(
+            "review run: the reviewer answered no preference on comparison \{c.digest()}, asking once more: \{first}",
           )
-      },
+          attempt()
+        }
+        ok => ok
+      }
+      compared += 1
+      say(@review.progress(compared, asked.length(), @async.now() - start))
+      match answer {
+        Ok(preference) => Some(preference)
+        Err(why) => {
+          say(
+            "review run: left comparison \{c.digest()} unanswered, after a second answer that is no preference: \{why}",
+          )
+          None
+        }
+      }
+    }
+    let verdict : Ref[@review.Verdict?] = { val: None, }
+    let mut preferences = []
+    @async.with_task_group(group => {
+      group.spawn_bg(() => {
+        let (out, err) = ask(
+          reviewer,
+          verdict_request.text,
+          input="\{dir}/verdict.json",
+        )
+        let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+          e =>
+            raise unavailable(
+              "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
+            )
+        }
+        if answer.request() != digest {
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+          )
+        }
+        verdict.val = Some(answer)
+      })
+      preferences = @async.all(
+        asked.map(c => () => compare(c)),
+        max_concurrency=@core.reviewer_pool - 1,
+      ).filter_map(p => p)
+    })
+    @review.Record::new(
+      digest,
+      revision,
+      reviewer,
+      verdict.val.unwrap(),
+      preferences~,
     )
-  }
-  @review.Record::new(digest, revision, reviewer, verdict, preferences~)
+  })
 }
 
 ///|

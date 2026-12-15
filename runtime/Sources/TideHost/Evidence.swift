@@ -16,17 +16,25 @@ public struct Element: Codable, Equatable {
     public var label: String?
     /// What text shows, or a field holds.
     public var text: String?
+    /// Its accessibility value, as VoiceOver reads it after the label (a
+    /// row's "Done"); a field's is its `text`, a text's none.
+    public var value: String?
     /// `[x, y, width, height]` in the window's points from its top left.
     public var frame: [Double]
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
-    /// `.borderedProminent` and the default action are.
+    /// `.borderedProminent` and the default action are, or, on iOS, a
+    /// bar's button in its confirmation placement; never a `selected` one,
+    /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
     /// Read as a heading: the accessibility header trait, or the title the
     /// system's bar draws.
     public var heading: Bool
+    /// A choice drawn as chosen, the accessibility selected trait (a
+    /// picker's chip, a segment): its state, not an action.
+    public var selected: Bool
     /// A part the system draws of a stock control (a stepper's arrow, a
-    /// scroller's), named as its control is: sized by the system, never by
+    /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
     /// the app.
     public var part: Bool
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
@@ -41,17 +49,51 @@ struct Found {
     var role: String
     var label: String?
     var text: String?
+    /// Its accessibility value, as `Element.value`.
+    var value: String?
     /// In the window's points from its top left.
     var frame: CGRect
     var enabled = true
     var heading = false
+    /// Drawn as chosen, as `Element.selected`.
+    var selected = false
     /// A stock control's part, as `Element.part`.
     var part = false
+    /// A bar's button in its confirmation placement (`Evidence.confirms`).
+    var confirmation = false
 }
 
 enum Evidence {
     /// The roles whose `background` is read.
     static let planes: Set<String> = ["container", "sidebar"]
+
+    /// Reads each unnamed stock control of `found` at the indexes `stock`
+    /// (an iOS `Toggle`'s `UISwitch`) lying within a named
+    /// element of its role as that element's `part`, named as it is: as
+    /// VoiceOver reads the row, once, by its label: a 2026-12-14 QA trial saw the switch read as a second, unnamed toggle.
+    static func nameParts(_ found: inout [Found], stock: [Int]) {
+        for index in stock where found[index].label == nil {
+            let part = found[index]
+            let control = found.filter {
+                !$0.part && $0.label != nil && $0.role == part.role && $0.frame.contains(part.frame)
+            }.min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+            guard let control else { continue }
+            found[index].part = true
+            found[index].label = control.label
+        }
+    }
+
+    /// Whether a found element is a bar's button in its confirmation
+    /// placement, the form's prominent action though iOS draws it
+    /// unfilled: its label's `weights` (`UIFont.Weight`) semibold or
+    /// heavier, as the bar draws `.confirmationAction` and no other.
+    static func confirms(bar: Bool, role: String, weights: [Double]) -> Bool {
+        bar && role == "button" && weights.contains { $0 >= semibold }
+    }
+
+    /// `UIFont.Weight.semibold`, 0.3, as a font's traits read it back
+    /// (0.30000001).
+    static let semibold = 0.299
 
     /// The elements of a frame: each found one shown in the window, named,
     /// its prominence and background read from `png`, drawn at `scale`.
@@ -82,15 +124,15 @@ enum Evidence {
                 }.map(\.1)
                 background = pixels?.dominant(in: own, excluding: inside + bars)
             }
-            var prominent = false
-            if item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
+            var prominent = item.confirmation && !item.selected
+            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
             let f = item.frame
             return Element(
-                id: id, role: item.role, label: item.label, text: item.text,
+                id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 },
-                enabled: item.enabled, prominent: prominent, heading: item.heading, part: item.part, background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, background: background
             )
         }
     }

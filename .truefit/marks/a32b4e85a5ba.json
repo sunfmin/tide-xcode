@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The alert holds the app in its run loop before any scene connects, no one answers it, and the app is ended silent again: from the first such end, every launch on that Mac hung (trial of 2026-12-14, recipe-box and plant-care, unlocked: `sample` of the app showed `-[NSAlert runModal]` under `promptToIgnorePersistentStateWithCrashHistory:`; launched with the argument, the same app named its runtime at once).",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:17"
+}

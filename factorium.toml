@@ -23,19 +23,36 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # model` and its traces, once truefit.toml declares a `[[model]]`, which
 # gate.sh then leaves to it. Name its script here once the tool has one.
 
-# What finds debt, not regressions: each fit, and tide-cli for the tool's
+# What finds debt and regressions: each fit, and tide-cli for the tool's
 # drift from its rules, files its tasks as issues here. The daemon's PATH has
 # no moon: slimfit's moonbit suite builds and tests with the one
-# scripts/moon-path names.
+# scripts/moon-path names. The step measures the benchmark's apps with the
+# tip's release build, once a version (bench/README.md); its `next` files
+# that version's regressions against the one before. Timed 2026-12-14 from
+# a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
+# 300 s of it), the tasks line 353 s, 680 s in all; an app measured twice
+# (a step slower) adds its own time, all three about 300 s more. The limit
+# is the hold bound. Every 4 hours: the benchmark measures a version
+# once, so a run with no new version costs its build and the tasks line.
+# scripts/qa-trial-next.sh, last, is the fallback of the [cut]'s last step
+# (below): it files "QA trial of v<X>" for the version installed, when the
+# cut's did not; it answers no task.
 [idle]
-tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all"
-every = 86400
-limit = 600
+steps = [". scripts/moon-path && moon build --target native --release && moon run --target native --release cmd/benchmark -- run"]
+tasks = ". scripts/moon-path && tide-cli --version && slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && tide-cli next --all && moon run --target native --release cmd/benchmark -- next && scripts/qa-trial-next.sh"
+every = 14400
+limit = 1800
 
 # A release: packaging/release.sh builds tide-xcode for macOS arm64 and runs the
 # tap's release workflow, which signs, notarizes and publishes the formula
 # (`tide-cli help gate`). factorium cuts one when the checkout is idle.
+# scripts/qa-trial-next.sh, last, files "QA trial of v<X>" as an issue of
+# its own, ready at once, for the version just published, unless a trial is
+# open: on the cut, not on the [idle] poll, which on a busy host waits up to
+# every + tasks_bound (~28 h). It names the version, as factorium installs
+# the formula only after the steps; a tracker that refuses does not turn the
+# cut red. Its worker follows docs/qa/trial.md.
 [cut]
-steps = ["packaging/release.sh cut $FACTORIUM_VERSION"]
+steps = ["packaging/release.sh cut $FACTORIUM_VERSION", "scripts/qa-trial-next.sh --cut $FACTORIUM_VERSION"]
 formula = "sunfmin/tap/tide-xcode"
 limit = 2700

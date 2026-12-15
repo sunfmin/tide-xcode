@@ -9,3 +9,11 @@ Accepted 2026-12-14. Claude, for Felix, from the recipe-box trial of 2026-12-14:
 ## Consequences
 
 A review of the Mac's screens no longer waits on the iOS host.
+
+## Amended 2026-12-14: a failed run keeps the last good evidence
+
+From the PlantCare trial of 2026-12-14: a refused `evidence` run had deleted the 56 iOS captures of the run before it. `evidence` now sets the evidence it finds aside, beside it as evidence.kept, and draws into an empty directory. Refused, for whatever reason, it puts the evidence before it back whole, byte for byte, and its refusal names that evidence's revision and time; written, it keeps each failed host's captures of the run before it in its directory, which the new evidence.json does not name. A run stopped part-way leaves the set-aside evidence, which the next run puts back first.
+
+## Amended 2026-12-14: a hung session is drawn once more
+
+From the KanjiDeck trial of 2026-12-14: one session of 192, unanswered for 60 s under load, discarded 135 s of captures; the next run passed. `captures` now ends the hung app, launches it again and draws that session once more. Unanswered again, the run fails, its error naming the captures that finished. Each session's start and end (scenario, variant, device, seconds) and each retry go to stderr, kept in `evidence`'s log.

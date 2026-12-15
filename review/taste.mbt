@@ -16,12 +16,19 @@ let ios_target : Double = 44.0
 let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
 
 ///|
-/// The widest a Mac text field reads well, in points, and as a share of
-/// the window's width.
+/// The widest a text field reads well in a wide window, in points, and as a
+/// share of the window's width: also the farthest a control row's label and
+/// its control (an iOS Toggle's switch) sit apart.
 let field_most : Double = 600.0
 
 ///|
 let field_share : Double = 0.8
+
+///|
+/// The narrowest iPad window drawn at regular width, in points: half of a
+/// 13-inch iPad in landscape (678) is regular, half of an 11-inch one (590)
+/// compact. Narrower, an iPad draws the phone's stack, judged as a phone's.
+let regular_least : Double = 640.0
 
 ///|
 /// The most characters a line of text holds and still reads well.
@@ -255,13 +262,18 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // The app's buttons: a stock control's part (a stepper's arrow) is no
   // action of the app's.
   let buttons = shown.filter(e => e.role == "button" && !e.part)
-  let prominent = buttons.filter(e => e.prominent)
-  if !buttons.is_empty() && prominent.is_empty() {
+  // A choice drawn as chosen (a picker's chip) is its state, not an action.
+  let prominent = buttons.filter(e => e.prominent && !e.selected)
+  // Only a form asks for a prominent action, its confirmation: a list's or
+  // a browse screen's create button is a plain bar or toolbar `+`
+  // (AD-173), as the platform draws it.
+  let asks = shown.any(e => e.role == "text_field")
+  if asks && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
       screen,
       "no prominent primary action among \{names(buttons)}",
-      "draw the screen's main action prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
+      "draw the form's confirmation prominent (`.borderedProminent`, or the toolbar's confirmation placement)",
     )
   }
   if prominent.length() > most_prominent {
@@ -273,7 +285,8 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     )
   }
   for b in buttons {
-    if !b.enabled && (b.prominent || prominent.is_empty()) {
+    if !b.enabled &&
+      ((b.prominent && !b.selected) || (asks && prominent.is_empty())) {
       add(
         Primary,
         c.at(b.id),
@@ -324,6 +337,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         )
       }
     }
+  }
+  // A wide window's fields and control rows at a readable width: the Mac's,
+  // and an iPad's at regular width, where a phone's Form stretched across
+  // the pane makes one field a bar and parts a label from its switch.
+  let wide = mac ||
+    (c.variant.platform is IPadOS && win is Some(wb) && wb.w >= regular_least)
+  if wide {
     let limit = match win {
       Some(wb) => @cmp.minimum(field_most, wb.w * field_share)
       None => field_most
@@ -336,8 +356,28 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         Readable,
         c.at(e.id),
         "`\{e.id}` is \{pt(w)} pt wide",
-        "size the field to what it holds (`.frame(maxWidth:)`), leaving the window's width to the content",
+        "size the field to what it holds (`.frame(maxWidth:)`), or keep the form at a readable width, leaving the window's width to the content",
       )
+    }
+    // A control row: a control holding its stock part (a Toggle's switch),
+    // its label on the row's leading edge.
+    for e in shown {
+      guard interactive_role(e.role) && !e.part && e.box() is Some(row) else {
+        continue
+      }
+      for p in shown {
+        guard p.part && p.box() is Some(pb) && pb.within(row) else { continue }
+        let apart = pb.x - row.x
+        if apart > limit {
+          add(
+            Readable,
+            c.at(e.id),
+            "`\{e.id}`'s label and its control are \{pt(apart)} pt apart",
+            "keep the form at a readable width (a column of about \{pt(field_most)} pt), so each label sits by its control",
+          )
+          break
+        }
+      }
     }
   }
   for e in shown {
@@ -367,6 +407,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
     let around = parent(filled, e)
     inset &&
+    !c.stock(e) &&
     (match around {
       Some(a) => a.background != e.background
       None => true
@@ -418,8 +459,24 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   let scale = system.spacing.iter().map(m => m.value).collect()
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
+  let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
   let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
   let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
+  // A sibling placed after another on its row (a LabeledContent's value
+  // after its label) has its edge from what precedes it: only the edges
+  // rows start at are leading edges.
+  let follows = placed.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+        continue
+      }
+      if ab.y < bb.y + bb.h && bb.y < ab.y + ab.h && bb.x + bb.w <= ab.x + 0.5 {
+        return true
+      }
+    }
+    false
+  })
   for i, a in placed {
     guard a.box() is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
@@ -439,7 +496,15 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         after = Some((b, right))
       }
       let edge = (ab.x - bb.x).abs()
-      if j > i && edge >= edge_least && edge <= edge_most {
+      // Two centred on one axis are aligned by their centres, as
+      // ContentUnavailableView stacks its title and its action.
+      let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      if j > i &&
+        !centred &&
+        !follows[i] &&
+        !follows[j] &&
+        edge >= edge_least &&
+        edge <= edge_most {
         add(
           Spacing,
           c.at(b.id),
@@ -449,9 +514,27 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       }
     }
     guard !scale.is_empty() else { continue }
-    for next in [below, after] {
+    for k, next in [below, after] {
       guard next is Some((b, gap)) else { continue }
-      if gap > 0.5 &&
+      // Text stacked closer than the least step is the text's own leading,
+      // as the system lays it out (ContentUnavailableView's title over its
+      // description, a label over its secondary line): no step sets it.
+      let leading = k == 0 &&
+        a.role == "text" &&
+        b.role == "text" &&
+        gap < least - 0.5
+      // Under text, centred on its axis by its centre, not its edge: a
+      // stack the system centres (ContentUnavailableView's title over its
+      // description over its actions), spaced by the platform's own metrics
+      // (the Mac's 6 and 18 pt).
+      let stacked = k == 0 &&
+        a.role == "text" &&
+        b.box() is Some(bb) &&
+        (ab.x - bb.x).abs() > 0.5 &&
+        (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      if !leading &&
+        !stacked &&
+        gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {
         add(

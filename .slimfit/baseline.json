@@ -1,39 +1,39 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 22180,
-      "test_lines": 8055,
-      "tests": 263,
+      "prod_lines": 18234,
+      "test_lines": 9883,
+      "tests": 328,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 4200,
+      "covered_lines": 4647,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 4197,
-      "test_lines": 1587,
-      "tests": 75,
+      "prod_lines": 4895,
+      "test_lines": 2725,
+      "tests": 126,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 1834,
+      "covered_lines": 2403,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2913,
-      "test_lines": 449,
-      "tests": 50,
+      "prod_lines": 2937,
+      "test_lines": 536,
+      "tests": 53,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 909,
+      "covered_lines": 936,
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 424,
+      "prod_lines": 483,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
       "test_seconds": 0.462,
-      "covered_lines": 101,
+      "covered_lines": 104,
       "uncovered_lines": 122
     }
   },
@@ -58,6 +58,27 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "these picks sit in UIKitCanvas.swift, compiled only for iOS (#if os(iOS)): no macOS test builds them, and only the signed IOSHostTests reach them; tide-xcode#68 gives their text, sidebar and container decisions a fast seam"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS); the runtime suite runs swift test on macOS, so no test it runs can reach Canvas.walk's cell check (the survivor 'replace || with && in Canvas.walk'); Evidence.isContainer's cell flag is tested in EvidenceTests"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "service/host.mbt:234 allow_missing: @fs.remove raises NotFound only when a build readdir listed is gone by its removal, i.e. another host's evict removed it in between; no fast single-process test stages that race. Screens.swift:443: the iPad Form's footer condition, inside #if !os(macOS) view body, which the suite's macOS swift test never compiles; iPad render reviews see it"
+    },
+    {
+      "suite": "starter",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "service/host.mbt:234 allow_missing: @fs.remove raises NotFound only when a build readdir listed is gone by its removal, i.e. another host's evict removed it in between; no fast single-process test stages that race. Screens.swift:443: the iPad Form's footer condition, inside #if !os(macOS) view body, which the suite's macOS swift test never compiles; iPad render reviews see it"
     }
   ],
   "kept": [
@@ -163,27 +184,11 @@
     },
     {
       "suite": "moonbit",
-      "file": "cmd/main/main.mbt",
-      "start": 768,
-      "end": 1098,
-      "hash": "5565e77772ac50d0",
-      "reason": "the binary's main, its request parsing and exit: run through the built program by cmd/main/main_wbtest.mbt and every cmd/main test that runs `tide` on the real binary and asserts its answer and exit code"
-    },
-    {
-      "suite": "moonbit",
       "file": "protocol/profile.generated.mbt",
       "start": 727,
       "end": 906,
       "hash": "6d1280c3148b9eb4",
       "reason": "generated from the pinned Moonlight profile; its codecs are what the built binary's webdriver endpoint writes, asserted by the shared Moonlight conformance suite and the webdriver cases cmd/main/webdriver_wbtest.mbt runs against the real binary"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/approval.mbt",
-      "start": 12,
-      "end": 198,
-      "hash": "7a51a3cc01e099e6",
-      "reason": "run through the built program by cmd/main/approval_wbtest.mbt's inspect tests (signed, forged, stale verdicts; each host's manifest; per-target flows), which assert what it opens and keeps closed"
     },
     {
       "suite": "moonbit",
@@ -195,75 +200,12 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/Measure.swift",
-      "start": 107,
-      "end": 288,
-      "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
-      "hash": "dd274a47d9b1efbd",
-      "reason": "measures the real hosts: builds the package, launches the macOS or the signed iOS host, cold starts and an edit loop of real reloads; only the real host and toolchain can run it, so a fast test could only call it, not assert its timings"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 424,
-      "end": 633,
-      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
-      "hash": "a58901c966d2cd5b",
-      "reason": "a device's devicectl staging and the launched iOS app's lifecycle: runs only against a real device or the signed iOS host app (IOSHostTests, skipped without the development signing credentials)"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 165,
-      "end": 309,
-      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
-      "hash": "128c6a6c835198a5",
-      "reason": "the iOS host's handle, reload and relaunch run only with the signed iOS host app running (IOSHostTests assert them, skipped without the development signing credentials); no fast test reaches a running app"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Signing.swift",
       "start": 47,
       "end": 161,
       "function": "$s8TideHost18DevelopmentSigningC_6device8profiles7scratchACSDyS2SG_SSyKXKSay10Foundation3URLVGAJtKcfcSbSSXEfU_SSyKXEfu_",
       "hash": "dd8d58100461515b",
       "reason": "imports the development p12 into a keychain and finds its identity with security(1): runs only with the real signing credentials (IOSHostSetupTests, which assert the refusal without them)"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
-      "start": 9,
-      "end": 189,
-      "function": "$s8TasksApp0A4RootV4bodyQrvg",
-      "hash": "bfb6139f502f4d92",
-      "reason": "a SwiftUI view body: drawn by the hosts the runtime tests run (HostTests' captures and inspections assert what it shows); a fast test could only call body, not assert what it draws"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
-      "start": 100,
-      "end": 103,
-      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
-      "hash": "7e0eeb4443c02d13",
-      "reason": "what Xcode's #Preview draws: an opaque view, run by Xcode's canvas; a fast test could only call it"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
-      "start": 179,
-      "end": 181,
-      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
-      "hash": "b12dd45fd9990272",
-      "reason": "the prototype's root view, an opaque SwiftUI view that the host draws (HostTests assert its captures); a fast test could only call it"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 22,
-      "end": 425,
-      "function": "$s14TideStarterApp0C4RootV4bodyQrvg",
-      "hash": "a06b4a09387ed792",
-      "reason": "the app template's SwiftUI view bodies: drawn by the hosts (the webdriver and captures tests drive and capture them); a fast test could only call body, not assert what it draws"
     },
     {
       "suite": "starter",
@@ -333,20 +275,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 1881,
-      "test_seconds": 765.457
+      "uncovered_lines": 2227,
+      "test_seconds": 934.301
     },
     "runtime": {
-      "uncovered_lines": 857,
-      "test_seconds": 119.788
+      "uncovered_lines": 871,
+      "test_seconds": 155.522
     },
     "starter": {
-      "uncovered_lines": 609,
-      "test_seconds": 3.915
+      "uncovered_lines": 593,
+      "test_seconds": 3.821
     },
     "tasks": {
-      "uncovered_lines": 135,
-      "test_seconds": 0.627
+      "uncovered_lines": 166,
+      "test_seconds": 0.587
     }
   }
 }

@@ -1,0 +1,13 @@
+# 0024 · The macOS host is linked with the SDK it is built with
+
+Accepted 2026-12-14. Claude, for Felix, from the recipe-box trial of 2026-12-14: in every Mac capture the toolbar's New Recipe button stood mid-bar, beside the centred Favourite, where the same app run normally has it at the trailing edge. It amends [ADR 0007](0007-native-host.md).
+
+## Decision
+
+SwiftPM's link records the deployment target, macOS 14, as the SDK of every executable, and SwiftUI drew the host's windows as a macOS 14 app's: a toolbar without its flexible spaces. The runtime's package links `tide-host` recording the SDK the build compiles against, as an app Xcode builds is, so the host's windows are laid out and styled as that SDK's apps get them, Liquid Glass from macOS 26.
+
+The window server composites the glass, and `cacheDisplay` leaves it out. The capture draws it in its place: a tinted glass's tint; a sidebar's glass as the window's background, its rows over it, and the toolbar items over it. A row's vibrant layers (its text, its symbols, an unemphasised selection) are each a mask the window server paints through, with the color its filter's matrix makes of what lies under it; the capture reads that matrix from the layer and paints the same. Each of these is named among the capture's approximations.
+
+## Consequences
+
+The host's tests and its captures draw the same windows; before, only the tests drew glass. A new macOS that changes how glass or vibrancy is drawn can turn a capture wrong where its tests still pass: the sidebar test in light and dark is the check.

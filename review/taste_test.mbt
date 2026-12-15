@@ -34,14 +34,17 @@ fn line(
 }
 
 ///|
-/// The keys `rule` finds in one capture of `elements` on `platform`.
+/// The keys `rule` finds in one capture of `elements` on `platform`, in
+/// `appearance`.
 fn finds(
   rule : String,
   elements : Array[Map[String, Json]],
   platform~ : String = "iOS",
+  appearance~ : String = "light",
+  size~ : String = "390x844",
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
-  found([capture("S", "s", elements, platform~, host~)])
+  found([capture("S", "s", elements, platform~, host~, appearance~, size~)])
   .filter(f => f.0.has_prefix("\{rule}:"))
   .map(f => f.0)
 }
@@ -59,11 +62,14 @@ test "repeated_text: a title and a field saying one thing trip it; different tex
 }
 
 ///|
-test "primary_action: none prominent, too many, or one disabled at rest trips it" {
+test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
+  let name = el("name", "text_field", [16, 120, 358, 44], fields={
+    "label": "Name",
+  })
   let save = button("save")
   save.remove("prominent")
-  assert_eq(finds("primary_action", [save]), ["primary_action:S/s"])
-  assert_eq(finds("primary_action", [button("save")]), [])
+  assert_eq(finds("primary_action", [name, save]), ["primary_action:S/s"])
+  assert_eq(finds("primary_action", [name, button("save")]), [])
   let three = [button("a"), button("b"), button("c")]
   assert_eq(finds("primary_action", three), ["primary_action:S/s"])
   assert_eq(finds("primary_action", [button("a"), button("b")]), [])
@@ -75,6 +81,50 @@ test "primary_action: none prominent, too many, or one disabled at rest trips it
   secondary.remove("prominent")
   secondary["enabled"] = false
   assert_eq(finds("primary_action", [button("save"), secondary]), [])
+}
+
+///|
+test "primary_action: a list's plain create button and its rows ask for no prominent action" {
+  // A list: its create button a plain `+` in the bar, its
+  // rows buttons; the native pattern, as Reminders and Notes draw it.
+  let bar = el("navigation-bar", "toolbar", [0, 54, 393, 96])
+  let add = button("compose")
+  add.remove("prominent")
+  add["frame"] = [343, 54, 42, 44]
+  let row = button("row.check")
+  row.remove("prominent")
+  row["frame"] = [16, 189, 361, 66]
+  assert_eq(finds("primary_action", [bar, row, add]), [])
+  assert_eq(finds("primary_action", [bar, row, add], platform="macOS"), [])
+  // Nor does a disabled plain button there stand for a missing primary.
+  row["enabled"] = false
+  assert_eq(finds("primary_action", [bar, row, add]), [])
+}
+
+///|
+test "primary_action: a picker's selected choices are no prominent actions" {
+  // A new-habit form: the chosen symbol and colour
+  // chips draw filled, selected; only Add is an action.
+  let name = el("name", "text_field", [16, 120, 358, 44], fields={
+    "label": "Name",
+  })
+  let chip = (id : String) => {
+    let c = button(id)
+    c["selected"] = true
+    c
+  }
+  let chips = [chip("form.symbol.book.fill"), chip("form.color.coral")]
+  assert_eq(
+    finds("primary_action", [name, ..chips, button("form.save"), button("x")]),
+    [],
+  )
+  // A selected choice is no primary either: a form with nothing else
+  // prominent still asks for its confirmation.
+  let save = button("form.save")
+  save.remove("prominent")
+  assert_eq(finds("primary_action", [name, ..chips, save]), [
+    "primary_action:S/s",
+  ])
 }
 
 ///|
@@ -146,19 +196,125 @@ test "readable_width: a Mac field over the readable width, or a line over 80 cha
 }
 
 ///|
+test "readable_width: a phone Form stretched across a regular-width iPad pane trips it; one at a readable width does not" {
+  // KanjiDeck's detail on the 13-inch iPad (QA v0.1.22, docs/qa): the field 672
+  // pt wide, the Toggle's switch 643 pt from its row's leading edge.
+  let stretched = [
+    el("detail.title-field", "text_field", [320, 397.5, 672, 22], fields={
+      "label": "意味",
+      "text": "mountain",
+    }),
+    el("detail.toggle", "toggle", [300, 465.5, 712, 44], fields={
+      "label": "覚えた",
+    }),
+    el("toggle", "toggle", [943, 472, 51, 31], fields={
+      "label": "覚えた",
+      "part": true,
+    }),
+  ]
+  assert_eq(
+    finds("readable_width", stretched, platform="iPadOS", size="1032x1376"),
+    [
+      "readable_width:S/s#detail.title-field", "readable_width:S/s#detail.toggle",
+    ],
+  )
+  // The same in a 560 pt column centred in the pane.
+  let column = [
+    el("detail.title-field", "text_field", [416, 397.5, 520, 22], fields={
+      "label": "意味",
+      "text": "mountain",
+    }),
+    el("detail.toggle", "toggle", [396, 465.5, 560, 44], fields={
+      "label": "覚えた",
+    }),
+    el("toggle", "toggle", [889, 472, 51, 31], fields={
+      "label": "覚えた",
+      "part": true,
+    }),
+  ]
+  assert_eq(
+    finds("readable_width", column, platform="iPadOS", size="1032x1376"),
+    [],
+  )
+  // A compact-width iPad window draws the phone's stack, not judged so.
+  assert_eq(
+    finds("readable_width", stretched, platform="iPadOS", size="600x1376"),
+    [],
+  )
+}
+
+///|
 test "card: a card in a card trips it, one card on iOS does not, any card on the Mac does" {
   let page = el("page", "container", [0, 0, 390, 844], fields={
     "background": "#F2F2F7",
   })
   let outer = el("outer", "container", [16, 100, 358, 300], fields={
-    "background": "#FFFFFF",
+    "background": "#FFF4E0",
   })
   let inner = el("inner", "container", [32, 120, 326, 100], fields={
-    "background": "#F2F2F7",
+    "background": "#EADBC0",
   })
   assert_eq(finds("card", [page, outer, inner]), ["card:S/s#inner"])
   assert_eq(finds("card", [page, outer]), [])
   assert_eq(finds("card", [page, outer], platform="macOS"), ["card:S/s#outer"])
+}
+
+///|
+test "card: the system's grouped sections, in a split view's columns, a sheet or a Mac form, are no cards" {
+  // An iPad detail's middle column, inset-grouped: the column the grouped
+  // background, its rows the grouped sections, in light and in dark, where
+  // the rows of a column beside the sidebar are elevated.
+  let window = (bg : String) => {
+    el("window", "container", [0, 0, 390, 844], fields={
+      "background": Json::string(bg),
+    })
+  }
+  let column = (bg : String) => {
+    el("column", "container", [100, 0, 190, 844], fields={
+      "background": Json::string(bg),
+    })
+  }
+  let row = (bg : String) => {
+    el("row", "container", [108, 100, 174, 44], fields={
+      "background": Json::string(bg),
+    })
+  }
+  assert_eq(
+    finds("card", [window("#BDBDC3"), column("#F2F2F7"), row("#FFFFFF")]),
+    [],
+  )
+  assert_eq(
+    finds(
+      "card",
+      [window("#000000"), column("#000000"), row("#1C1C1E")],
+      appearance="dark",
+    ),
+    [],
+  )
+  assert_eq(
+    finds(
+      "card",
+      [window("#000000"), column("#1C1C1E"), row("#2C2C2E")],
+      appearance="dark",
+    ),
+    [],
+  )
+  // A Mac sheet's grouped Form: its sections are the system's.
+  let sheet = el("sheet", "container", [100, 52, 190, 400], fields={
+    "background": "#FFFFFF",
+  })
+  let section = el("section", "container", [120, 100, 150, 36], fields={
+    "background": "#F7F7F7",
+  })
+  assert_eq(
+    finds("card", [window("#FFFFFF"), sheet, section], platform="macOS"),
+    [],
+  )
+  // An app's own card in a column is still one.
+  assert_eq(
+    finds("card", [window("#BDBDC3"), column("#FFF4E0"), row("#EADBC0")]),
+    ["card:S/s#row"],
+  )
 }
 
 ///|
@@ -186,6 +342,36 @@ test "spacing: a gap off the scale, or edges 1 to 4 pt apart, trips it" {
   // A gap wider than the scale's largest step is a flexible space.
   let far = line("b", "Second", [16, 300, 200, 20])
   assert_eq(finds("spacing", [a, far]), [])
+}
+
+///|
+test "spacing: text stacked closer than the scale's least step is the system's, not judged" {
+  // ContentUnavailableView's title over its description, a label over its
+  // secondary line: 3 pt, the text's own leading, which no step sets.
+  let title = line("title", "No Items Yet", [16, 100, 200, 20])
+  let description = line("description", "Add the first one.", [16, 123, 200, 20])
+  assert_eq(finds("spacing", [title, description]), [])
+  // A control that close to text is the app's, and judged.
+  let field = el("field", "text_field", [16, 123, 200, 44], fields={
+    "label": "Title",
+  })
+  assert_eq(finds("spacing", [title, field]), ["spacing:S/s#field"])
+}
+
+///|
+test "target_size: a control in a bar is measured by the bar's height, its hit area" {
+  let bar = el("navigation-bar", "toolbar", [0, 54.5, 393, 44])
+  let save = el("save", "button", [330.5, 62.5, 46.5, 28.5], fields={
+    "label": "Save",
+  })
+  assert_eq(finds("target_size", [bar, save]), [])
+  // Outside a bar, its drawn frame is its hit area.
+  assert_eq(finds("target_size", [save]), ["target_size:S/s#save"])
+  // A bar does not widen it.
+  let narrow = el("narrow", "button", [330.5, 62.5, 30, 28.5], fields={
+    "label": "Edit",
+  })
+  assert_eq(finds("target_size", [bar, narrow]), ["target_size:S/s#narrow"])
 }
 
 ///|
@@ -245,4 +431,76 @@ test "a stock control's part, sized by the system and no action of the app's, tr
   // Nor is it an action of the app's, in the content or out of it.
   assert_eq(finds("mac_toolbar", [page], platform="macOS"), [])
   assert_eq(finds("primary_action", [page], platform="macOS"), [])
+}
+
+///|
+test "spacing: centred siblings' leading edges are not judged as near-aligned" {
+  // ContentUnavailableView's title over its button, both centred, at an
+  // accessibility text size: their leading edges 3.5 pt apart.
+  let title = line("title", "Couldn’t Load Items", [87.5, 244.5, 218.5, 197.5])
+  let retry = el("retry", "button", [91, 679.5, 211.5, 78], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, retry]), [])
+  // Leading edges 3 pt apart, centres apart: meant as one edge.
+  let nudged = el("retry", "button", [91, 679.5, 160, 78], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, nudged]), ["spacing:S/s#retry"])
+}
+
+///|
+test "target_size: a field in a list row is measured by the row's height, its hit area" {
+  let row = el("row", "container", [16, 349.5, 361, 66])
+  let field = el("draft", "text_field", [88, 371.5, 269, 22], fields={
+    "label": "New item",
+  })
+  assert_eq(finds("target_size", [row, field]), [])
+  // Outside a row, on the screen itself, the field is its own hit area.
+  let screen = el("screen", "container", [0, 0, 393, 852])
+  assert_eq(finds("target_size", [screen, field]), ["target_size:S/s#draft"])
+  // A row lends its height to a field, not to a button drawn small in it.
+  let button = el("more", "button", [330, 371.5, 22, 22], fields={
+    "label": "More",
+  })
+  assert_eq(finds("target_size", [row, button]), ["target_size:S/s#more"])
+}
+
+///|
+test "spacing: a centred stack's gaps are the system's on the Mac, not judged" {
+  // ContentUnavailableView on macOS: its title (with its symbol), 6 pt to
+  // its description, 18 pt to its action, all centred on one axis.
+  let title = line("title", "Couldn’t Load Hikes", [786.5, 394, 147, 80])
+  let failure = line("failure", "The server didn’t answer.", [
+    690.5, 480, 339, 39,
+  ])
+  let retry = el("retry", "button", [820, 537, 81, 24], fields={
+    "label": "Try Again",
+  })
+  assert_eq(finds("spacing", [title, failure, retry], platform="macOS"), [])
+  // A gap the app sets off the scale between leading-aligned siblings
+  // still trips it on the Mac.
+  let label = line("label", "Notes", [300, 124, 120, 16])
+  let note = el("note", "button", [300, 158, 120, 24], fields={
+    "label": "Add Note",
+  })
+  assert_eq(finds("spacing", [label, note], platform="macOS"), [
+    "spacing:S/s#note",
+  ])
+}
+
+///|
+test "spacing: a value placed after its label on its row has no leading edge to align" {
+  // Two LabeledContent rows the Mac lays out: each value 8 pt after its
+  // label, the values' edges 4 pt apart only by the labels' widths.
+  let distance = line("distance", "Strecke", [300, 124, 47, 16])
+  let km = line("km", "21,4 km", [355, 124, 47, 16])
+  let climb = line("climb", "Aufstieg", [300, 164, 51, 16])
+  let metres = line("metres", "2.200 m", [359, 164, 50, 16])
+  assert_eq(finds("spacing", [distance, km, climb, metres], platform="macOS"), [])
+  // Two rows that start 4 pt apart are still judged.
+  let nudged = line("climb", "Aufstieg", [304, 164, 51, 16])
+  assert_eq(finds("spacing", [distance, nudged], platform="macOS"), [
+    "spacing:S/s#climb",
+  ])
 }

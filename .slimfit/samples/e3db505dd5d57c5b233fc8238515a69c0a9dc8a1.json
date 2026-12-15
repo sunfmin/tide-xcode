@@ -1,0 +1,31 @@
+{
+  "tip": "e3db505dd5d57c5b233fc8238515a69c0a9dc8a1",
+  "from": "6cc9ef144a80a7cfde0a41cdac98de08f747fd70",
+  "pool": 24,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/host.mbt:225:8: replace now >= last && now - last >= unused_ms with true in evict [m-03426dc9543189ca]",
+        "outcome": "killed"
+      },
+      {
+        "name": "service/host.mbt:226:67: replace true with false in evict [m-c5afcee43a8ba24a]",
+        "outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:345:54: replace && with || in taste [m-bc5f30a24259cc54]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "review/taste.mbt:369:45: replace && with || in taste [m-fef89e67c109ef5c]",
+        "outcome": "unviable"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:455:29: replace - with + in ItemDetailScreen.margin",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

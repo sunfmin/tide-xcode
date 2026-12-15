@@ -1,0 +1,7 @@
+{
+  "tree": "061bc061131bb8b121f4c7c911cf3fd784c6a5fd+d1fba762150c532c",
+  "picker": "codex:01a2736e-c42f-7482-b129-63c88d9ddc77:default",
+  "author": "claude-code:01fd9a2d-40f5-5b9e-bc5c-81a63d5eec7f:opus",
+  "none": "Slimfit lists no candidates for the evidence path change, and the new test checks that a relative image path resolves from the evidence file’s directory.",
+  "added_lines": 1
+}

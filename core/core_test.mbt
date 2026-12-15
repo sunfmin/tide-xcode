@@ -1,5 +1,3 @@
-// tide-cli skeleton 23, ba4bde32c9a7910d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 /// `value` written as JSON, then read back.
 fn[T : ToJson + @json.FromJson] round_trip(value : T) -> T raise {
@@ -68,4 +66,26 @@ test "an optional field is its value or null, never MoonBit's array" {
   let unset = Shape::Add(text="t", id=None)
   assert_eq(ToJson::to_json(unset).stringify(), "{\"text\":\"t\",\"id\":null}")
   assert_eq(round_trip(unset), unset)
+}
+
+///|
+test "a refused evidence run names the evidence it keeps, with its revision and UTC time" {
+  let refused = @core.Answer::refuse(
+    BuildFailed,
+    "the iOS host captured nothing",
+    "fix",
+  )
+  let kept = refused.keeping("/p/evidence", "r1", 1797223800L)
+  let note = "; the previous evidence, of revision `r1` written 2026-12-14 04:50 UTC, is kept at /p/evidence"
+  guard kept is Refused(error~, faults~) else { fail("not refused") }
+  assert_eq(error, "the iOS host captured nothing\{note}")
+  assert_eq(faults[0].message, "the iOS host captured nothing\{note}")
+  assert_eq(kept.exit_code().get(), refused.exit_code().get())
+  guard @core.Answer::refuse(BuildFailed, "x", "y").keeping(
+      "p", "r", 951782400L,
+    )
+    is Refused(error~, ..) else {
+    fail("not refused")
+  }
+  assert_true(error.contains("2000-02-29 00:00 UTC"), msg=error)
 }

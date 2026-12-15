@@ -1,0 +1,91 @@
+{
+  "kind": "tide-xcode.explanations",
+  "version": 1,
+  "explanations": [
+    {
+      "finding": "mac_sizing:add/add-blank#text_field-2",
+      "reason": "the app sized a Mac control to iOS's 44 pt, as the habit-streaks trial judged its own",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/list-loaded",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/recovered",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "primary_action:list/used-up",
+      "reason": "the screen has no prominent primary action: the app's choice, the rule's intent",
+      "by": "bench"
+    },
+    {
+      "finding": "repeated_text:detail/add-item#text",
+      "reason": "the same words shown twice on the screen",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:add/add-blank#text-7",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:add/add-blank#text-8",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:add/add-blank#text-9",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/list-denied#pantry.denied",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/list-denied#pantry.request-access",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/list-loaded#text-5",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/recovered#text-5",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/used-up#pantry.undo",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "spacing:list/used-up#text-5",
+      "reason": "a gap the app's own stack sets off the scale",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:add/add-blank#tab",
+      "reason": "a segment of a stock Picker, sized by the system",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:add/add-blank#tab-2",
+      "reason": "a segment of a stock Picker, sized by the system",
+      "by": "bench"
+    },
+    {
+      "finding": "target_size:add/add-blank#tab-3",
+      "reason": "a segment of a stock Picker, sized by the system",
+      "by": "bench"
+    }
+  ]
+}

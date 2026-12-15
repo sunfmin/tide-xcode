@@ -32,10 +32,13 @@ public enum Captures {
     /// is neither drawn nor owed: a project without iPadOS gets no iPad
     /// capture. A scenario whose drawing ends the host's app costs only
     /// itself: it is named in `crashed`, the app launched again, and the
-    /// rest drawn.
+    /// rest drawn. A session the app does not answer is drawn once more in
+    /// the app launched anew; when it goes unanswered again, the error names
+    /// the captures that finished before it. `log` is told each session's
+    /// start and end, and each retry: tide-xcode keeps it in the run's log.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
-                             targets: Set<String>? = nil) throws -> Manifest {
+                             targets: Set<String>? = nil, log: (String) -> Void = Captures.stderr) throws -> Manifest {
         let catalog = host.catalog
         let listed = host.handle(HostCommand(.catalog))
         let declared = { (device: String) -> Bool in
@@ -56,15 +59,33 @@ public enum Captures {
         let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
         var crashed: [String: String] = [:]
-        for scenario in catalog.scenarios {
+        scenarios: for scenario in catalog.scenarios {
             for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-                do {
-                    captures.append(try capture(host, scenario.id, variant: given == nil ? variant.id : nil, store: given == nil ? nil : variant, to: path))
-                } catch {
-                    guard try host.relaunched() else { throw error }
-                    crashed[scenario.id] = "\(error)"
-                    break
+                let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
+                let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
+                var retried = false
+                while true {
+                    log("\(said): opening")
+                    let start = Monotonic.now()
+                    do {
+                        let taken = try capture(host, scenario.id, variant: named, store: store, to: path)
+                        captures.append(taken)
+                        log("\(said): captured in \(seconds(since: start)) s\(taken.runtime.map { " on \($0.model)\($0.simulator == true ? " (simulator)" : "")" } ?? "")")
+                        break
+                    } catch {
+                        log("\(said): failed after \(seconds(since: start)) s: \(error)")
+                        switch try host.relaunched() {
+                        case .hung? where !retried:
+                            retried = true
+                            log("\(said): the app did not answer; launched it again, retrying it once")
+                        case .ended?:
+                            crashed[scenario.id] = "\(error)"
+                            continue scenarios
+                        default:
+                            throw HostError.refused("\(error)\(retried ? ", after retrying it once" : ""). \(finished(captures))")
+                        }
+                    }
                 }
             }
         }
@@ -79,7 +100,7 @@ public enum Captures {
     /// opened, captured and closed through `host`'s commands.
     @MainActor
     static func capture(_ host: any Hosting, _ scenario: String, variant: String? = nil, store: Variant? = nil, scale: Int? = nil, to path: String) throws -> Capture {
-        let session = "capture-\(scenario)-\(store?.id ?? variant ?? "")"
+        let session = session(scenario, variant, store)
         var open = HostCommand(.open, session: session, scenario: scenario, finished: true, variant: variant)
         open.store = store
         var shot = HostCommand(.capture, session: session, path: path)
@@ -89,6 +110,35 @@ public enum Captures {
         _ = host.handle(HostCommand(.close, session: session))
         guard let capture = taken.capture else { throw HostError.refused(taken.error ?? "\(session) captured nothing") }
         return capture
+    }
+
+    /// The session `capture` draws `scenario` in.
+    static func session(_ scenario: String, _ variant: String?, _ store: Variant?) -> String {
+        "capture-\(scenario)-\(store?.id ?? variant ?? "")"
+    }
+
+    /// Seconds since `start`, to a tenth.
+    static func seconds(since start: UInt64) -> String {
+        String(format: "%.1f", Monotonic.since(start) / 1000)
+    }
+
+    /// The captures written before a failure, by scenario: what a run that
+    /// stops lost and what it had drawn.
+    static func finished(_ captures: [Capture]) -> String {
+        var order: [String] = []
+        var variants: [String: [String]] = [:]
+        for capture in captures {
+            if variants[capture.scenario] == nil { order.append(capture.scenario) }
+            variants[capture.scenario, default: []].append(capture.variant)
+        }
+        let each = order.map { "\($0) (\(variants[$0]!.joined(separator: ", ")))" }
+        return "\(captures.count) captures finished before it\(each.isEmpty ? "" : ": " + each.joined(separator: "; "))"
+    }
+
+    /// Where `write` tells what it draws by default: stderr, which
+    /// tide-xcode keeps in the run's log.
+    public static func stderr(_ line: String) {
+        FileHandle.standardError.write(Data((line + "\n").utf8))
     }
 
     /// Why `variant` is left to a runtime where text grows.

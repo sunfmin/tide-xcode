@@ -1,0 +1,42 @@
+{
+  "tree": "b5c5ce3aa07a97934b12016bf036724986217bb1+bada2d32b96f87c9",
+  "picker": "codex:01a27225-4fee-78d1-a474-e7cbebbcab42:default",
+  "author": "claude-code:9be9ac21-69fa-5812-8f30-d4cf5f8f5dac:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "design/design.mbt:426:44: replace false with true in host_runtime [m-b863d691e703682d]",
+        "why": "The added cases cover an explicit simulator flag and compatibility mode, leaving room for an older physical-device record with no flag to be mislabeled.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/IOSHost.swift:113:37: replace == with != in IOSHost.init",
+        "why": "An unlocked simulator run can pass even if initialization wrongly applies the Mac console check to simulators.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Simulator.swift:96:125: replace == with != in Simulator.install",
+        "why": "The tests check the build key in the bundle, but do not assert that a matching installed app is reused or that a changed build is reinstalled.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Wire.swift:394:34: replace >= with <= in CommandLoop.simulatorStdio",
+        "why": "Reversing the input descriptor check breaks the simulator command pipe, which the opt-in capture test is the only shown test to exercise.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/tide-host/main.swift:195:61: replace || with && in main",
+        "why": "The runtime-selection tests call the helper directly and may miss the CLI accepting a runtime override on macOS or alongside a physical device.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 333
+}

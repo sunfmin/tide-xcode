@@ -31,6 +31,16 @@
         }
       }
     },
+    "Add Item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加项目"
+          }
+        }
+      }
+    },
     "Add the first thing you want to get done.": {
       "localizations": {
         "zh-Hans": {
@@ -61,6 +71,16 @@
         }
       }
     },
+    "Allow access to your items so the app can show your to-dos and save the ones you add.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问你的项目，以便此应用显示你的待办事项并保存你新增的事项。"
+          }
+        }
+      }
+    },
     "Couldn’t Load Items": {
       "localizations": {
         "zh-Hans": {
@@ -81,6 +101,16 @@
         }
       }
     },
+    "Item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目"
+          }
+        }
+      }
+    },
     "Items": {
       "localizations": {
         "zh-Hans": {
@@ -97,6 +127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在载入你的项目…"
+          }
+        }
+      }
+    },
+    "Mark as Done or Not Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标记为完成或未完成"
           }
         }
       }
@@ -177,16 +217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择一个项目来重命名或标记为完成。"
-          }
-        }
-      }
-    },
-    "This app needs access to your items.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此应用需要访问你的项目。"
           }
         }
       }

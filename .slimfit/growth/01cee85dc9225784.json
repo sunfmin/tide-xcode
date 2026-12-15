@@ -1,0 +1,10 @@
+{
+  "tree": "97b061787458d400387b4055ad02bb458f06182a+d1fba762150c532c",
+  "lines": 34,
+  "serves": "tide-xcode#88",
+  "considered": "Reusing an existing Tasks screen for the sheet (none presents one; a sheet scenario is what the iOS and Mac host tests need); a separate fixture package (a second iOS build per run); the Mac process-locale mechanism, deleted after it broke the window's catalog strings; the new simulator check folded into the existing kept-simulator captures test, sharing its hosts",
+  "reviewer": "codex:01a27289-06d9-76a0-8789-1e12e3e9ae86:default",
+  "author": "claude-code:cd9eb986-cd40-5584-84a3-d987c41b3f94:opus",
+  "cut": "In Tasks.swift and Screens.swift, keep the existing sheet state encoding and use a Boolean binding with `.sheet(isPresented:)` so `Sheet` can drop `Identifiable` and `id`. Inline the single-use `ComposeSheet` and its fixed date in the presentation closure, keeping the same form, Cancel action, and macOS sizing.",
+  "answer": "Done: Sheet drops Identifiable and id, the sheet is presented by a Boolean binding, ComposeSheet and its date are inline in the closure; the rest is the scenario, the trait move and its test"
+}

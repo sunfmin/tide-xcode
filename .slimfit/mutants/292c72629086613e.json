@@ -1,0 +1,36 @@
+{
+  "tree": "5f4225715138b95ff0738ccb44ca182086e5deb0+d1fba762150c532c",
+  "picker": "codex:01a27300-cb31-7da0-813d-bce62b2ce531:default",
+  "author": "claude-code:6ac76f1e-77c2-54ee-b3c3-2a1bec0e7f68:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:306:21: replace c.stock(e) with false in run [m-79c0d99cbc5c5654]",
+        "why": "The token-rule fixtures may also pass ordinary color matching, while the Mac grouped-form fixture checks only for card findings.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:61:53: replace == with != in Evidence.nameParts",
+        "why": "The fixture gives the toggle row a label but never exercises a stock switch that already has its own label.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:64:69: replace && with || in Evidence.nameParts",
+        "why": "A single toggle row provides no competing named element that could lend its label to a switch outside its frame.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:65:54: replace < with > in Evidence.nameParts",
+        "why": "The fixture has no nested same-role controls with different labels to distinguish the smallest containing frame from the largest.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 92
+}

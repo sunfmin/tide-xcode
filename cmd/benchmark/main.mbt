@@ -1,0 +1,52 @@
+///|
+/// How to run it: its verbs and flags.
+let usage : String =
+  #|usage: bench run|next [--record <dir>] [--tool <tide-xcode>] [--fixtures <dir>]
+  #|
+  #|Measures tide-xcode on the frozen projects of bench/ and files its regressions (bench/README.md).
+  #|
+  #|  run   Measures each project once at the tool's version: `--tool`, the tide-xcode it runs
+  #|        (default _build/native/release/build/cmd/main/main.exe), its row appended to the record.
+  #|        A version at a commit the record holds a row of for every project is measured no more: it answers
+  #|        `{"skipped": "<version>"}`.
+  #|  next  Prints the regressions of each project's latest row against the one before, as the
+  #|        idle tasks line reads them: `{"by": "tide-xcode bench", "tasks": [...]}`.
+  #|
+  #|  --record    Where the record and the last version's captures are kept
+  #|              (default $XDG_STATE_HOME/tide-xcode/bench, ~/.local/state when unset).
+  #|  --fixtures  The directory of the projects (default bench).
+
+///|
+/// The flags given, by name, and the verb.
+fn parse(argv : Array[String]) -> (String, Map[String, String])? {
+  guard argv is [verb, .. rest] && (verb == "run" || verb == "next") else {
+    return None
+  }
+  let flags = Map([])
+  for i = 0; i < rest.length(); i = i + 2 {
+    guard i + 1 < rest.length() &&
+      ["--record", "--tool", "--fixtures"].contains(rest[i]) else {
+      return None
+    }
+    flags[rest[i].strip_prefix("--").unwrap().to_owned()] = rest[i + 1]
+  }
+  Some((verb, flags))
+}
+
+///|
+async fn main {
+  let argv = @env.args()[1:].to_owned()
+  guard parse(argv) is Some((verb, flags)) else {
+    println(usage)
+    if !(argv is ["--help" | "-h" | "help", ..]) {
+      @env.exit(2)
+    }
+    return
+  }
+  let answer = if verb == "run" {
+    @service.benchmark(flags)
+  } else {
+    @service.benchmark_tasks(flags)
+  }
+  println(answer.stringify())
+}

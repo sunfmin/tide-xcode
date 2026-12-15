@@ -1,12 +1,43 @@
 import SwiftUI
 import TideScene
 
-/// The app's root: the list, with what the user opened pushed on top.
+/// The app's root: the list, with what the user opened pushed on top, and
+/// what a sheet presents over it.
 struct TasksRoot: View {
     let state: TasksState
     let send: (TasksAction) -> Void
 
     var body: some View {
+        // A new task, its due day (mid-January 2027 in every time zone) in
+        // the locale's words and its row's label from the app's own catalog,
+        // as the app passes nothing into the sheet.
+        screens.sheet(isPresented: Binding(get: { state.sheet == .compose }, set: { if !$0 { send(.dismiss) } })) {
+            NavigationStack {
+                Form {
+                    LabeledContent {
+                        Text(Date(timeIntervalSince1970: 1_800_000_000), format: .dateTime.month(.wide)).semantic(TasksID.due)
+                    } label: {
+                        Text("Due", bundle: .module)
+                    }
+                }
+                .formStyle(.grouped)
+                .navigationTitle("New Task")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { send(.dismiss) } }
+                    // As the starter's Save: no style but its placement on iOS.
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { send(.dismiss) } label: { Text("Done") }.keyboardShortcut(.defaultAction)
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(width: 400, height: 240)
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var screens: some View {
         if state.sidebar {
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 List { Label("All Tasks", systemImage: "tray") }

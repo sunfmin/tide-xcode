@@ -22,7 +22,7 @@ pub(all) enum Rule {
   Token
   /// The same visible text more than once on a screen.
   Repeated
-  /// No prominent primary action, too many, or one disabled at rest.
+  /// A form with no prominent action, too many, or one disabled at rest.
   Primary
   /// A Mac window stacking levels in one full-width column, no sidebar.
   MacNavigation
@@ -94,7 +94,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     ImageLabel => ["AD-083", "AD-084"]
     Token => ["AD-021", "AD-022", "AD-159", "AD-182"]
     Repeated => ["AD-143", "AD-144"]
-    Primary => ["AD-196", "AD-145"]
+    Primary => ["AD-196", "AD-145", "AD-173"]
     MacNavigation => ["AD-166", "AD-176"]
     MacToolbar => ["AD-166", "AD-173"]
     MacSizing => ["AD-175"]
@@ -139,7 +139,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Contrast =>
       "Error. Visible, enabled text whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged."
     Label =>
-      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow, a scroller's) carries its control's name: unnamed, its control is."
+      "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
       "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it). Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
@@ -148,15 +148,15 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height; a `text_field` in a list row (its innermost `container`, under twice the target tall), by the row's. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
-      "Warning, taste. A capture with buttons but none `prominent`, or more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a screen with no prominent action (AD-196, AD-145)."
+      "Warning, taste. A form (a capture holding a `text_field`) with buttons but none `prominent`, its confirmation; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on such a form with no prominent action. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence, and a choice drawn `selected` (a picker's chip) counts as no action (AD-196, AD-145, AD-173)."
     MacNavigation =>
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>
@@ -164,13 +164,13 @@ pub impl @help.Table for Rule with fn help(self) {
     MacSizing =>
       "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part` not judged), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
-      "Warning, taste. A macOS `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
+      "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
-      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need (AD-170, AD-161, AD-150)."
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns) makes no card (AD-170, AD-161, AD-150)."
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis or either is placed after a sibling on its row (a LabeledContent's value after its label). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -254,6 +254,39 @@ fn Gather::found(self : Gather) -> Array[Found] {
 ///|
 
 ///|
+/// Whether `e` is a stock container filled with the system's own color (a
+/// List's or a Form's grouped background or section, a sidebar, a split
+/// view's column): a fill the app did not choose.
+fn Capture::stock(self : Capture, e : Element) -> Bool {
+  grouping(e.role) &&
+  e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
+  @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
+}
+
+///|
+/// How tall `e` is hit, as UIKit hits it on iOS and iPadOS: across a bar's
+/// height in a `toolbar`; a `text_field` across its list row, the innermost
+/// container holding it when that is under twice `target` tall, one row of
+/// controls. Elsewhere, and on macOS, where AppKit hits a control at its own
+/// frame, its drawn height.
+fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
+  let drawn = e.height.unwrap_or(1000.0)
+  guard !(self.variant.platform is MacOS) else { drawn }
+  let among = Array::from_fixed_array(self.elements)
+  let mut tall = among
+    .iter()
+    .filter(t => t.role == "toolbar" && t.id != e.id && held(e, [t]))
+    .fold(init=drawn, (h, t) => @cmp.maximum(h, t.height.unwrap_or(0.0)))
+  if e.role == "text_field" &&
+    parent(among, e) is Some(row) &&
+    row.height is Some(h) &&
+    h < 2.0 * target {
+    tall = @cmp.maximum(tall, h)
+  }
+  tall
+}
+
+///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 pub fn run(
@@ -292,8 +325,9 @@ pub fn run(
         }
       }
       // A foreground is drawn over its background; a background over the
-      // window.
-      for drawn in [(fg, bg), (bg, None)] {
+      // window, unless a stock container draws it.
+      let fill = if c.stock(e) { None } else { bg }
+      for drawn in [(fg, bg), (fill, None)] {
         if drawn.0 is Some(rgb) &&
           system.token_of(
             rgb,
@@ -367,11 +401,12 @@ pub fn run(
           id,
         )
       }
+      let tall = c.hit_height(e, system.minimum_target(c.variant.platform))
       if interactive_role(e.role) &&
         !e.part &&
         (
           e.width.unwrap_or(1000.0) < system.minimum_target(c.variant.platform) ||
-          e.height.unwrap_or(1000.0) < system.minimum_target(c.variant.platform)
+          tall < system.minimum_target(c.variant.platform)
         ) {
         gather.add(
           Target.finding(

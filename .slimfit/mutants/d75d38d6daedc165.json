@@ -1,0 +1,42 @@
+{
+  "tree": "9848e171b93662bf2ed7a4538777d9e3de99c9d4+d1fba762150c532c",
+  "picker": "codex:01a27185-5606-7e83-9611-9ad10bdab62e:default",
+  "author": "claude-code:ff737fb7-2e9b-5794-b24c-c5a0db75bc63:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/project.mbt:161:6: replace @fs.exists(at(dir, @project.strings_dir(m))) with true in strings [m-ee3a738c70db385e]",
+        "why": "The filesystem test creates the app sources directory, leaving the behavior when that directory is missing unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:256:64: replace || with && in catalog_shape [m-fe6a8951c50caaf8]",
+        "why": "The interpolation fixtures use unnumbered specifiers, so they can pass even if a positional specifier such as %1$@ stops matching.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:204:23: replace !m.at.contains(at) with true in Strings::missing [m-ba57cab5253c520a]",
+        "why": "The repeated-key fixture places each use on a different line, so it would miss duplicate locations when two calls use the same key on one line.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:216:80: replace / with * in Canvas.tintGlass",
+        "why": "The toolbar test samples the fill beside the label on a wide button, leaving the corner-radius cap for narrow platters unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:242:86: replace || with && in Canvas.walk",
+        "why": "The predicate test supplies the cell flag directly, so it can pass even if the UIKit caller stops recognizing table and collection cells.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 419
+}

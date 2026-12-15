@@ -3,6 +3,7 @@
 // child are here too, and what they serve is the pure webdriver package's.
 import {
   "tide-xcode/approval",
+  "tide-xcode/bench",
   "tide-xcode/core",
   "tide-xcode/design",
   "tide-xcode/help",
@@ -11,6 +12,7 @@ import {
   "tide-xcode/project",
   "tide-xcode/protocol",
   "tide-xcode/review",
+  "tide-xcode/scratch",
   "tide-xcode/tokens",
   "tide-xcode/webdriver",
   "tide-xcode/hostbuild",

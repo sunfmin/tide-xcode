@@ -1,0 +1,10 @@
+{
+  "tree": "5a5efd7735f8f512c305e1b2260d54007cb3101a+b9a2e7e72c520b5a",
+  "lines": 72,
+  "serves": "tide-xcode#84",
+  "considered": "drawing into a fresh dir and renaming (breaks the absolute image paths the host writes into evidence.json); dropping the UTC formatter (the issue asks the refusal to name the kept evidence's time, and no date formatter exists in moonbitlang/core or the repo); dropping the per-host keep (the issue asks it per platform, with #74)",
+  "reviewer": "codex:01a271ff-e908-7da3-83fa-9913fb29a4bb:default",
+  "author": "claude-code:5927ceaf-6dec-520b-82ad-404227e9498d:opus",
+  "cut": "In service/evidence_wbtest.mbt, extend the existing partial-host-failure test to cover byte-for-byte rollback, the refusal’s revision and UTC time, and retention of failed-host captures on a later partial success. Reuse its project, capture manifest, and host stub, and delete the duplicate setup. In core/core_test.mbt, compare kept.exit_code() directly with refused.exit_code() instead of constructing another refusal.",
+  "answer": "Done both: the new test is folded into the existing partial-failure test, sharing its project, manifest and host stub; the core test compares kept.exit_code() with refused.exit_code()."
+}

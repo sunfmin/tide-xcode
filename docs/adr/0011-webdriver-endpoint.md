@@ -4,11 +4,11 @@ Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint:
 
 ## Placement
 
-`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. It starts `tide-host serve` as its child and drives it over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It follows that capability's rules where they apply. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
+`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. It starts `tide-host serve` as its child and drives it over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
 
 ## Boundary
 
-Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async`, holds the server and the host child.
+Webdriver decides, service serves: `webdriver` is pure; `service`, the one package importing `moonbitlang/core/async` (and `scratch`), holds the server and the host child.
 
 ## Sessions
 

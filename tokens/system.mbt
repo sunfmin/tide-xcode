@@ -264,3 +264,45 @@ pub fn system_color_of(
   })
   .map(c => c.name)
 }
+
+///|
+/// The system background colors a stock container fills itself with: a
+/// List's or a Form's grouped background and its sections, a sidebar, a
+/// sheet, a split view's columns.
+let stock_backgrounds : FixedArray[String] = [
+  "systemBackground", "systemGroupedBackground", "secondarySystemGroupedBackground",
+]
+
+///|
+/// What a stock container draws beyond those colors' own values, read from
+/// the iOS 27.2 simulator and macOS 27.2.1 captures of the trials
+/// split-bill and habit-streaks, 2026-12-14: UIKit's elevated grouped
+/// backgrounds in dark (a sheet, a split view's column), and the section of
+/// a Mac grouped Form, which no AppKit color names.
+let stock_drawn : FixedArray[(@design.Platform, String, Rgb)] = [
+  // systemGroupedBackground and secondarySystemGroupedBackground, elevated.
+  (IOS, "dark", { r: 28, g: 28, b: 30, }),
+  (IOS, "dark", { r: 44, g: 44, b: 46, }),
+  // A grouped Form's section.
+  (MacOS, "light", { r: 247, g: 247, b: 247, }),
+  (MacOS, "dark", { r: 37, g: 37, b: 37, }),
+]
+
+///|
+/// Whether a stock container draws `rgb` on `platform` in `appearance`: a
+/// fill the app did not choose, so no finding of tokens or of cards.
+pub fn stock_fill(
+  rgb : Rgb,
+  platform : @design.Platform,
+  appearance : String,
+) -> Bool {
+  system_colors
+  .iter()
+  .any(c => {
+    stock_backgrounds.contains(c.name) &&
+    drawn(rgb, c.on(platform, appearance), appearance, None)
+  }) ||
+  stock_drawn
+  .iter()
+  .any(s => s.0 == platform.host() && s.1 == appearance && s.2 == rgb)
+}

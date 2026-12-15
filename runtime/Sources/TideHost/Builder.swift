@@ -10,11 +10,14 @@ public struct Builder {
     /// What every `swift build` of it takes besides, such as a scratch path
     /// and an edition's compilation condition.
     public var arguments: [String]
+    /// Whether it builds for the simulator the iOS host's captures draw in.
+    public var forSimulator: Bool
 
-    public init(package: URL, product: String, arguments: [String] = []) {
+    public init(package: URL, product: String, arguments: [String] = [], forSimulator: Bool = false) {
         self.package = package.standardizedFileURL
         self.product = product
         self.arguments = arguments
+        self.forSimulator = forSimulator
     }
 
     /// The directories a change to the prototype is saved in.
@@ -32,7 +35,7 @@ public struct Builder {
     /// Builds the product; answers where `file`, named as the product
     /// builds it, is put, and the build's seconds.
     func build(_ file: String) throws -> (URL, Double) {
-        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments)
+        let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments, forSimulator: forSimulator)
         guard built.status == 0 else {
             let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }
             throw HostError.build("`swift build --product \(product)` failed: \((errors.isEmpty ? built.output.split(separator: "\n").suffix(10) : errors.prefix(10)).joined(separator: "\n"))")
@@ -51,7 +54,7 @@ extension Builder {
     func binPath() throws -> URL {
         let key = [package.path] + arguments
         if let known = Builder.binPaths[key] { return known }
-        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true)
+        let asked = try Command.run(["swift", "build", "--package-path", package.path, "--show-bin-path"] + arguments, apart: true, forSimulator: forSimulator)
         guard asked.status == 0, let line = asked.output.split(separator: "\n").last else {
             throw HostError.build("`swift build --show-bin-path` failed: \(asked.errors)\(asked.output)")
         }

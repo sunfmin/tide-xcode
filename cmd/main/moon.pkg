@@ -16,6 +16,7 @@ import {
 import {
   "tide-xcode/approval",
   "tide-xcode/hostbuild",
+  "tide-xcode/scratch",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
