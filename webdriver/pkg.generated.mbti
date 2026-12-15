@@ -59,7 +59,7 @@ pub fn reference(String) -> @json.Json
 
 pub fn refused(@hostwire.HostFault) -> WireError
 
-pub fn registered(String) -> @protocol.Registration?
+pub fn registered(String) -> Announced?
 
 pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, app~ : @protocol.App?, package_dir~ : String?, started~ : String) -> @protocol.Registration
 
@@ -85,8 +85,6 @@ pub fn serving(String, provider~ : String, host~ : String, prototypes~ : Array[S
 
 pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireError
 
-pub fn standing(@protocol.Registration, package_dir~ : String, host~ : @design.Platform, provider~ : String) -> Standing
-
 pub fn status(String, @protocol.Runtime) -> @json.Json
 
 pub fn steps(@json.Json) -> Array[Step] raise WireError
@@ -107,6 +105,14 @@ pub fn WireError::status(Self) -> Int32
 pub fn WireError::value(Self) -> @json.Json
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Announced {
+  it : @protocol.Registration
+  pool : @design.Pool
+}
+pub fn Announced::standing(Self, package_dir~ : String, host~ : @design.Platform, pool~ : @design.Pool, provider~ : String) -> Standing
+pub impl @json.ToJson for Announced
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Catalog {
   prototype : String

@@ -70,7 +70,7 @@ pub(all) enum Request {
   Release(verb~ : ReleaseVerb, dir~ : String)
   /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
   /// (0 takes a free one) with `tide_host serve` on the prototype's package
-  /// and product, on the host of `platform`; a session unused for `idle`
+  /// and product, on the host of `platform`, its identifier of `pool`; a session unused for `idle`
   /// seconds ends (0: never).
   Webdriver(
     port~ : Int32,
@@ -79,6 +79,7 @@ pub(all) enum Request {
     product~ : String?,
     idle~ : Int32,
     platform~ : @design.Platform,
+    pool~ : @design.Pool,
   )
   /// `tide-xcode live <dir>`: serves the project on each host its platforms
   /// need, on an endpoint that runs or one it starts; with `unbind`, its app

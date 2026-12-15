@@ -32,7 +32,13 @@ priv struct Host {
 /// `verb` of the host `options` name, on their prototype's package and
 /// product (its own defaults when not given).
 fn host_args(options : WebdriverOptions, verb : String) -> Array[String] {
-  let args = [verb, "--platform", options.platform.host().name()]
+  let args = [
+    verb,
+    "--platform",
+    options.platform.host().name(),
+    "--pool",
+    @help.Table::code(options.pool),
+  ]
   if options.package_dir is Some(dir) {
     args.push("--package")
     args.push(dir)

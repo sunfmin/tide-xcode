@@ -15,6 +15,7 @@ struct LiveWorld {
 let live_host : String =
   #|#!/bin/sh
   #|[ "$1" = build ] || { : >"$(dirname "$0")/ran"; exit 1; }
+  #|echo "$*" >>"$(dirname "$0")/built"
   #|shown='"catalogs":[{"abi":2,"prototype":"LivePad","screens":[],"variants":[],"scenarios":[]}],'
   #|runtime='"system":"macOS 27.2","model":"Mac","iOSAppOnMac":false,"idiom":"mac"'
   #|case "$*" in *'--platform iOS'*)
@@ -124,6 +125,17 @@ async test "live starts a project's hosts, each registered and the iOS one signe
       let urls = each(said, "url")
       assert_true(urls[0] != urls[1])
       assert_eq(world.registered().length(), 2)
+      // Each registered as of the pool for people (ADR 0034).
+      for name in world.registered() {
+        let file = "\{world.root}/state/moonlight-protocol/providers/\{name}"
+        assert_eq(field(@json.parse(@fs.read_text(file)), "pool"), "live")
+      }
+      // What each host is built for, and will run as.
+      let built = @fs.read_text("\{world.root}/bin/built")
+      assert_true(
+        built.contains("build --platform iOS --pool live "),
+        msg=built,
+      )
       // Registered, and no session: neither runs its host (ADR 0033).
       assert_false(@fs.exists("\{world.root}/bin/ran"))
 
