@@ -98,6 +98,16 @@ fn Element::wrapped_row(self : Element) -> Bool {
 }
 
 ///|
+/// The smallest box holding `self` and `other`.
+fn Box::union(self : Box, other : Box) -> Box {
+  let x = @cmp.minimum(self.x, other.x)
+  let y = @cmp.minimum(self.y, other.y)
+  let w = @cmp.maximum(self.x + self.w, other.x + other.w) - x
+  let h = @cmp.maximum(self.y + self.h, other.y + other.h) - y
+  { x, y, w, h, }
+}
+
+///|
 /// Whether `self` lies within `other`, to half a point.
 fn Box::within(self : Box, other : Box) -> Bool {
   self.x >= other.x - 0.5 &&
@@ -596,9 +606,15 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         (ab.x - bb.x).abs() > 0.5 &&
         (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
       let sections = k == 0 &&
-        c.form_section(b) &&
-        (c.form_section(a) || c.form_header(a, b)) &&
-        (gap - form_gap).abs() <= 0.5
+        (
+          (
+            c.form_section(a) &&
+            c.form_section(b) &&
+            (gap - form_gap).abs() <= 0.5
+          ) ||
+          c.form_row(a, b, placed) ||
+          c.form_row(b, a, placed)
+        )
       let headed = k == 0 &&
         (gap - header_gap).abs() <= 0.5 &&
         c.section_header(a, b)

@@ -772,6 +772,84 @@ test "spacing: the gap macOS draws between a grouped Form's header and its secti
 }
 
 ///|
+test "spacing: the gap macOS draws under a grouped Form's section to its footer is the system's; a text under the app's own box is judged" {
+  // A footer `gap` under its section, `inset` from its leading edge.
+  let form = (
+    gap : Double,
+    inset : Double,
+    fill : String,
+    right_to_left : Bool,
+    platform : String,
+  ) => {
+    let x = if right_to_left { 680.0 - inset - 24.0 } else { 20.0 + inset }
+    finds(
+      "spacing",
+      [
+        section("box", [20, 660, 660, 36], background=fill),
+        line("footer", "Foot", [x, 696.0 + gap, 24, 14], points=11),
+      ],
+      platform~,
+      size="700x800",
+      right_to_left~,
+    )
+  }
+  let judged = ["spacing:S/s#footer"]
+  for right_to_left in [false, true] {
+    assert_eq(form(10, 10, "#F7F7F7", right_to_left, "macOS"), [])
+    // Under the app's own box, outside a Form: its fill, or its text flush
+    // with a box filled as a section is.
+    assert_eq(form(10, 10, "#FFF4E0", right_to_left, "macOS"), judged)
+    assert_eq(form(10, 0, "#F7F7F7", right_to_left, "macOS"), judged)
+    // Another gap, and iOS, which draws none.
+    assert_eq(form(13, 10, "#F7F7F7", right_to_left, "macOS"), judged)
+    assert_eq(form(10, 10, "#F7F7F7", right_to_left, "iOS"), judged)
+  }
+}
+
+///|
+test "spacing: the gaps macOS draws over a grouped Form's section from a header's text and button are the system's; another row's are judged" {
+  // A header's text centred on its taller button, the row `gap` over the
+  // section, as the Mac host reads it; beside the Form, another column's
+  // text, lower than the row.
+  let form = (gap : Double, fill : String, right_to_left : Bool) => {
+    let (text, add) = if right_to_left { (630.0, 30.0) } else { (30.0, 621.0) }
+    let top = 406.0 - gap
+    finds(
+      "spacing",
+      [
+        line("header", "Seeds", [text, top + 4.0, 40, 16], points=13),
+        el("add", "button", [add, top, 49, 24], fields={ "label": "Add" }),
+        section("box", [20, 430, 660, 36], background=fill),
+        line("beside", "Elsewhere", [800, top + 10.0, 80, 16], points=13),
+      ],
+      platform="macOS",
+      size="1440x900",
+      right_to_left~,
+    )
+  }
+  let judged = ["spacing:S/s#box"]
+  for right_to_left in [false, true] {
+    assert_eq(form(10, "#F7F7F7", right_to_left), [])
+    assert_eq(form(13, "#F7F7F7", right_to_left), judged)
+    assert_eq(form(10, "#FFF4E0", right_to_left), judged)
+  }
+  // A header of a button alone, at the trailing edge.
+  let alone = (x : Double) => {
+    finds(
+      "spacing",
+      [
+        el("add", "button", [x, 396, 49, 24], fields={ "label": "Add" }),
+        section("box", [20, 430, 660, 36]),
+      ],
+      platform="macOS",
+      size="700x800",
+    )
+  }
+  assert_eq(alone(621), [])
+  assert_eq(alone(500), judged)
+}
+
+///|
 /// What `spacing` finds in a grouped iPhone List as the iOS host reads it: a
 /// section's last row, a button filling it, the next one's header `gap` below it, its `title` a
 /// heading when `heading`, and that section's row under it.
