@@ -28,8 +28,9 @@ public struct Element: Codable, Equatable {
     /// bar's button in its confirmation placement; never a `selected` one,
     /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
-    /// Read as a heading: the accessibility header trait, or the title the
-    /// system's bar draws.
+    /// Read as a heading: the accessibility header trait, which on iOS the
+    /// `container` of a List's or Form's section header has too, or the
+    /// title the system's bar draws.
     public var heading: Bool
     /// A choice drawn as chosen, the accessibility selected trait (a
     /// picker's chip, a segment): its state, not an action.

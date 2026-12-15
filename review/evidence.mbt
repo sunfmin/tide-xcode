@@ -57,7 +57,8 @@ pub struct Element {
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
   /// default action, on iOS and iPadOS the bar's confirmation placement).
   prominent : Bool
-  /// Read as a heading (the accessibility header trait).
+  /// Read as a heading (the accessibility header trait), as text or, on iOS,
+  /// as the `container` of a List's or Form's section header.
   heading : Bool
   /// A choice drawn as chosen (the accessibility selected trait): a
   /// picker's chip, a segment; its state, not an action.

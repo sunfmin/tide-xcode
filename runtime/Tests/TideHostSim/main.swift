@@ -165,7 +165,7 @@ MainActor.assumeIsolated { simulate(seed) }
 /// Runs the seed, saying each step, then the verdict.
 @MainActor
 func simulate(_ seed: UInt64) {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-sim-\(getpid())-\(seed)")
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-sim-\(UUID().uuidString)")
     let world = World(directory)
     var random = Random(state: seed)
     let encoder = JSONEncoder()
