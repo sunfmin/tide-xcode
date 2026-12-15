@@ -267,13 +267,19 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // Only a modal form (a sheet, an editor that can be cancelled) asks for a
   // prominent action, its confirmation: a list's or a browse screen's
   // create button is a plain bar or toolbar `+` (AD-173), as the platform
-  // draws it. A form beside a split view's sidebar, or pushed under a back
-  // button, is the item opened, whose edits apply as they are made: it asks
-  // for none, and a prominent button in its bar is a Save it does not need.
-  let form = shown.any(e => e.role == "text_field")
-  let modal = !shown.any(e => e.role == "sidebar" || e.role == "back")
-  let asks = form && modal
-  if asks && !buttons.is_empty() && prominent.is_empty() {
+  // draws it. A field in a bar or the sidebar (the toolbar's draft, the
+  // sidebar's add row) adds to the list, no form; the sidebar's buttons (its
+  // rows, its toggle) navigate, and are no candidate for a confirmation. A
+  // form beside a split view's sidebar, or pushed under a back button, is
+  // the item opened, whose edits apply as they are made: it asks for none,
+  // and a prominent button in its bar is a Save it does not need.
+  let sidebars = shown.filter(e => e.role == "sidebar")
+  let toolbars = shown.filter(e => e.role == "toolbar")
+  let form = shown.any(e => {
+    e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
+  })
+  let modal = sidebars.is_empty() && !shown.any(e => e.role == "back")
+  if form && modal && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
       screen,
@@ -283,7 +289,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   if form && !modal {
     for b in prominent {
-      if b.enabled && parent(shown, b) is Some(bar) && bar.role == "toolbar" {
+      if b.enabled && held(b, toolbars) {
         add(
           Primary,
           c.at(b.id),
@@ -303,7 +309,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   for b in buttons {
     if !b.enabled &&
-      ((b.prominent && !b.selected) || (form && prominent.is_empty())) {
+      (
+        (b.prominent && !b.selected) ||
+        (form && prominent.is_empty() && !held(b, sidebars))
+      ) {
       add(
         Primary,
         c.at(b.id),

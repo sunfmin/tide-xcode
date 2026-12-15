@@ -200,9 +200,9 @@ final class Canvas {
 
     /// What is presented that `png` does not draw: none is named, as UIKit
     /// presents a sheet, a popover and an alert in the session's own
-    /// window, which `png` draws whole: the reference prototype's compose
-    /// sheet is drawn and read in the kept simulator (`SimulatorTests`); a
-    /// popover and an alert are not yet measured.
+    /// window, which `png` draws whole: a sheet is drawn and read on the
+    /// iOS host (`IOSHostTests`) and in the kept simulator
+    /// (`SimulatorTests`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
     /// The scene's size in points.
@@ -241,6 +241,9 @@ final class Canvas {
         // The found elements that are stock UIKit controls, by index.
         var stock: [Int] = []
         var visited = Set<ObjectIdentifier>()
+        // The navigation bars' items SwiftUI draws, each its frame and the
+        // weights of its text: their accessibility elements are no views.
+        var barItems: [(frame: CGRect, weights: [Double])] = []
         let fields = textInputs()
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
         // An element under an accessibility element is none of its own, as
@@ -251,6 +254,10 @@ final class Canvas {
             var bar = bar
             let id = Canvas.identifier(element)
             if let view = element as? UIView {
+                if let navigation = view as? UINavigationBar {
+                    barItems += (navigation.items ?? []).flatMap { ($0.leadingItemGroups + $0.trailingItemGroups).flatMap(\.barButtonItems) }
+                        .compactMap { item in item.customView.map { (box($0), Canvas.textWeights(of: item)) } }
+                }
                 if view is UINavigationBar || view is UIToolbar {
                     found.append(Found(id: view is UINavigationBar ? "navigation-bar" : nil, role: "toolbar", frame: box(view)))
                     bar = true
@@ -285,7 +292,11 @@ final class Canvas {
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
-                        confirmation: Evidence.confirms(bar: bar, role: role, weights: (element as? UIView).map(Canvas.labelWeights) ?? [])
+                        confirmation: Evidence.confirms(
+                            bar: bar, role: role,
+                            weights: (element as? UIView).map(Canvas.labelWeights)
+                                ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
+                        )
                     ))
                 }
             }
@@ -299,10 +310,28 @@ final class Canvas {
 
     /// The weight (`UIFont.Weight`) of each label drawn in `view`.
     private static func labelWeights(_ view: UIView) -> [Double] {
-        let own = (view as? UILabel).flatMap { label in
-            (label.font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
+        (weight((view as? UILabel)?.font).map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
+    }
+
+    /// The weight of each font of the text a bar item SwiftUI hosts draws
+    /// with no `UILabel`: the attributed text its `platformItem` holds
+    /// (iOS 27.2), read by reflection. None when it holds none.
+    private static func textWeights(of item: UIBarButtonItem) -> [Double] {
+        func text(_ value: Any, depth: Int) -> NSAttributedString? {
+            value as? NSAttributedString
+                ?? (depth > 0 ? Mirror(reflecting: value).children.lazy.compactMap { text($0.value, depth: depth - 1) }.first : nil)
         }
-        return (own.map { [$0] } ?? []) + view.subviews.flatMap(labelWeights)
+        let platform = sequence(first: Mirror(reflecting: item), next: \.superclassMirror).lazy
+            .compactMap { $0.children.first { $0.label == "platformItem" } }.first
+        guard let drawn = platform.flatMap({ text($0.value, depth: 3) }) else { return [] }
+        var weights: [Double] = []
+        drawn.enumerateAttribute(.font, in: NSRange(location: 0, length: drawn.length)) { font, _, _ in weights += weight(font).map { [$0] } ?? [] }
+        return weights
+    }
+
+    /// A font's weight (`UIFont.Weight`), as its traits read it back.
+    private static func weight(_ font: Any?) -> Double? {
+        ((font as? UIFont)?.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? Double
     }
 
     /// The UIKit controls SwiftUI draws inside a control's own element: a

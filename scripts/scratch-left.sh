@@ -1,5 +1,5 @@
 #!/bin/sh
-# tide-cli skeleton 25, fd4ec66fa87a252a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# tide-cli skeleton 25, 9ec3264f47cb8f4d: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The scratch directories the tests leave (scratch/scratch.mbt makes and
 # removes each one): gate.sh lists them before the tests and checks after.
 #
@@ -7,6 +7,10 @@
 #                                   with scratch.mbt's prefix, one a line
 #   scratch-left.sh check <before>  fails naming each entry not in <before>
 #                                   whose maker has ended
+#   scratch-left.sh sweep           removes each entry whose maker has ended,
+#                                   naming it on stderr: what a run ended by
+#                                   a signal (its limit) left, as no defer
+#                                   of its tests ran
 #
 # An entry's name is <prefix><name>.<pid>.<random>, the pid its maker's: one
 # whose maker still runs is another run's, in progress (a gate beside this
@@ -18,17 +22,26 @@ prefix=$(sed -n 's/^pub let prefix : String = "\(.*\)"$/\1/p' scratch/scratch.mb
     echo "scratch-left: no prefix in scratch/scratch.mbt" >&2
     exit 1
 }
+# A glob, not find: find fails, naming it, on an entry another run removes
+# while it reads /tmp (24 of 300 runs beside a loop making and removing one
+# entry, on 2026-12-15; this list, 0 of 300); a glob only names what it
+# read, and -O asks each now.
 list() {
-    find /tmp/ -maxdepth 1 -user "$(id -u)" -name "$prefix*" | sort
+    for path in /tmp/"$prefix"*; do
+        if [ -O "$path" ]; then echo "$path"; fi
+    done | sort
 }
-# The paths read, each whose maker (the pid in its name) has ended.
+# The paths read, each whose maker (the pid in its name) has ended and
+# that is still there: asked after the maker, as a maker ending between
+# the list and this (another gate's test) has removed its own by then.
 ended() {
     while IFS= read -r path; do
-        pid=$(basename "$path" | awk -F. 'NF >= 3 { print $(NF - 1) }')
-        case "$pid" in
-        '' | *[!0-9]*) echo "$path" ;;
-        *) kill -0 "$pid" 2>/dev/null || echo "$path" ;;
-        esac
+        pid=${path%.*} && pid=${pid##*.}
+        if [ -n "${pid##*[!0-9]*}" ]; then
+            kill -0 "$pid" 2>/dev/null || [ ! -e "$path" ] || echo "$path"
+        else
+            echo "$path"
+        fi
     done
 }
 case "${1:-}" in
@@ -41,8 +54,14 @@ check)
         exit 1
     }
     ;;
+sweep)
+    list | ended | while IFS= read -r path; do
+        echo "scratch-left: removing $path, its maker ended" >&2
+        rm -rf "$path"
+    done
+    ;;
 *)
-    echo "usage: scratch-left.sh list | check <before>" >&2
+    echo "usage: scratch-left.sh list | check <before> | sweep" >&2
     exit 2
     ;;
 esac

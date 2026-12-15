@@ -504,6 +504,42 @@ final class IOSHostTests: XCTestCase {
         }
     }
 
+    /// A `.sheet` is drawn into the capture of the window it is presented
+    /// over, on iPad inset from both its sides and on iPhone across its
+    /// width, and its elements are read with the window's, where it is
+    /// drawn: UIKit presents it in the session's own window, which `png`
+    /// draws whole.
+    func testAPresentedSheetIsDrawnIntoAnIPadAndAnIPhoneCaptureWithItsElements() throws {
+        let undo = try detail(drawing: """
+                    Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)
+                        .sheet(isPresented: .constant(true)) {
+                            VStack(spacing: 0) {
+                                Color(red: 1, green: 0, blue: 0).frame(height: 200)
+                                TextField("Name", text: .constant("Soup")).accessibilityIdentifier("sheet.name")
+                                Spacer()
+                            }
+                        }
+
+        """)
+        defer { undo() }
+        for (session, variant) in [("a", "ipad-light"), ("b", "iphone-light")] {
+            ok(HostCommand(.open, session: session, scenario: "detail", finished: true, variant: variant))
+            let captured = capture(session, variant)
+            XCTAssertNil(captured.undrawn, "\(variant): \(captured.undrawn ?? [])")
+            let field = try XCTUnwrap(captured.elements.first { $0.id == "sheet.name" }, "\(variant): \(captured.elements.map(\.id))")
+            XCTAssertEqual(field.text, "Soup", variant)
+            let (x, y, width) = (field.frame[0], field.frame[1], field.frame[2])
+            XCTAssertGreaterThan(y, 100, "\(variant): the field below the sheet's red: \(field.frame)")
+            let pixels = try Pixels(captured.path)
+            let red = pixels.within(x: x + width / 2 - 20, y: y - 120, width: 40, height: 40)
+            XCTAssertTrue(red.allSatisfy { $0.red > 0.9 && $0.green < 0.2 && $0.blue < 0.2 }, "\(variant): the sheet's red above its field at \(field.frame)")
+            if variant == "ipad-light" {
+                XCTAssertGreaterThan(x, 0, "inset from the window's left edge: \(field.frame)")
+                XCTAssertEqual(x + width / 2, 410, accuracy: 1, "centered in the 820-point window: \(field.frame)")
+            }
+        }
+    }
+
     /// A scene that crashes the app: the error names the crash macOS
     /// reported, its exception and frames, and the scenario and variant
     /// being drawn, never only the console's last warning.
