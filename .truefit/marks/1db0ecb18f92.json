@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A picture counts only while its SHA-256 is the one its record names; one missing, replaced or unreadable leaves the judgement to the digests.",
+  "source": "docs/adr/0037-one-level-is-one-version.md:9"
+}

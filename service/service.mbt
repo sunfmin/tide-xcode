@@ -99,7 +99,8 @@ async fn answer(
       }
     }
     New(dir~, options~) => create(dir, options)
-    Inspect(dir~, verdicts~, captures~) => inspect(dir, verdicts~, captures~)
+    Inspect(dir~, verdicts~, captures~, approved~) =>
+      inspect(dir, verdicts~, captures~, approved~)
     Upgrade(dir~, verb=Apply(dry_run~, resolved~, replay~)) =>
       apply(
         dir,
@@ -247,6 +248,10 @@ async fn review_request(
   let base = match change.base {
     Some(path) => Some(read_evidence(path, "the base evidence"))
     None => None
+  }
+  let evidence = match base {
+    Some(base) => unchanged(evidence, base)
+    None => evidence
   }
   let critiques = match change.critiques {
     Some(path) => read(path, "the critiques", @review.critiques)
@@ -461,8 +466,8 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
   }
   match request {
     New(dir~, options~) => New(dir=resolve(dir), options~)
-    Inspect(dir~, verdicts~, captures~) =>
-      Inspect(dir=resolve(dir), verdicts~, captures~)
+    Inspect(dir~, verdicts~, captures~, approved~) =>
+      Inspect(dir=resolve(dir), verdicts~, captures~, approved~)
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~) => Check(dir=resolve(dir))
     Evidence(dir~) => Evidence(dir=resolve(dir))

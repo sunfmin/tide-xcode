@@ -389,10 +389,14 @@ async fn integration(
   verdicts : String,
   captures : String,
   more~ : Array[String] = [],
+  approved~ : Array[String] = [],
 ) -> Map[String, (String, Array[String], Int32)] {
   let args = ["inspect", dir, "--verdicts", verdicts, "--captures", captures]
   for m in more {
     args.append(["--captures", m])
+  }
+  for png in approved {
+    args.append(["--approved", png])
   }
   let (code, out) = tide(exe, args)
   guard code == 0 && field(out, "core_flows") is Array(flows) else {
@@ -560,6 +564,64 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
         )
       }),
       msg=why.join("; "),
+    )
+  })
+}
+
+///|
+async test "inspect keeps an approval of a capture drawn again one colour level apart, given the approved picture, and not two" {
+  let exe = binary()
+  @scratch.with_dir("project", async fn(root) {
+    let dir = todo(exe, root)
+    require_locales(dir, ["en"])
+    let owner = passkey(root, "owner")
+    redeclare(dir, "platforms", ["macOS"])
+    redeclare(dir, "owner_key", Json::string(@base64.encode(owner.der)))
+    record_flow(dir)
+    // What `inspect` answers once the light capture approved as `drawn` is
+    // drawn as `now`, given the pictures `approved`.
+    let judged = async fn(
+      drawn : String,
+      now : String,
+      approved : Array[String],
+    ) {
+      let v : Verdicts = { root, rows: [], last: Map([]), }
+      for
+        shot in [
+          ("mac-light-en-large", frame(drawn).1, 7),
+          ("mac-dark-en-large", b"PNG dark", 8),
+        ] {
+        v.sign(owner, visual(shot.0), {
+          "version": Json::number(shot.2.to_double()),
+          "digest": Json::string(@approval.sha256_hex(shot.1)),
+        })
+      }
+      v.sign(owner, flow_subject, flow_covers(dir))
+      let captures = capture(dir, "\{root}/captures", variants=[
+        ("mac-light-en-large", frame(now).1, "Mac"),
+        ("mac-dark-en-large", b"PNG dark", "Mac"),
+      ])
+      integration(exe, dir, v.file(), captures, approved~).get("complete-item")
+    }
+    let one = frame("one-drawn").0
+    let two = frame("two-drawn").0
+    assert_eq(
+      judged("one-drawn", "one-settled", [two, one]),
+      Some(("open", [], 0)),
+    )
+    // Without the approved picture, the reason says how to pass it.
+    guard judged("one-drawn", "one-settled", [two])
+      is Some(("closed", [why], 1)) else {
+      fail("judged without the approved picture")
+    }
+    assert_true(why.contains("`moonlight image 7 --out <png>`"), msg=why)
+    guard judged("two-drawn", "two-settled", [two])
+      is Some(("closed", [why], 1)) else {
+      fail("two levels apart judged one version")
+    }
+    assert_true(
+      why.has_suffix("its image changed since the owner approved it (#1)"),
+      msg=why,
     )
   })
 }

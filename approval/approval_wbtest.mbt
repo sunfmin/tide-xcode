@@ -148,6 +148,7 @@ fn shot(
     runtime: None,
     limitations: [],
     digest,
+    image: "",
   }
 }
 
@@ -257,6 +258,7 @@ fn facts(
     captured: Ok(
       Map([(targets[0].host().name(), { shots, uncovered: [], crashed: {}, })]),
     ),
+    compared: Map([]),
     ledger: Map([
       ("edit-item", Ok(on(edit, targets[0]))),
       ("complete-item", Ok(on(complete_flow, targets[0]))),
@@ -391,7 +393,7 @@ test "approval refuses stale evidence: a changed image reopens only its variant'
   let decisions = decide(core, facts(approved(), shots=changed))
   assert_eq(open_flows(decisions), ["complete-item"])
   assert_eq(reasons(decisions, "edit-item"), [
-    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: its image changed since the owner approved it (#2)",
+    "screen `Editor` in scenario `edit-item`, variant `iPhone-dark-en`: its image changed since the owner approved it (#2), or the same screen was drawn one colour level apart: `moonlight image 1 --out <png>`, then pass it as `--approved` to tell",
   ])
   assert_eq(decisions[0].review, [
     {

@@ -168,6 +168,25 @@ pub fn Evidence::captures(self : Evidence) -> Array[Capture] {
 }
 
 ///|
+/// The evidence with each capture `ids` names holding the digest `base` has
+/// for it: drawn anew, and still the version of `base`.
+pub fn Evidence::keeping(
+  self : Evidence,
+  base : Evidence,
+  ids : Array[String],
+) -> Evidence {
+  {
+    ..self,
+    captures: self.captures.map(c => {
+      match base.captures.iter().find_first(b => b.id() == c.id()) {
+        Some(b) if ids.contains(c.id()) => { ..c, digest: b.digest, }
+        _ => c
+      }
+    }),
+  }
+}
+
+///|
 /// The roles a person acts on, each needing a name VoiceOver reads.
 let interactive : FixedArray[String] = [
   "button", "link", "toggle", "text_field", "slider", "tab", "menu", "picker", "back",

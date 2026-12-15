@@ -2,12 +2,15 @@
 /// Each core flow's integration, judged from the owner's verdicts that
 /// `moonlight verdicts` answered into `verdicts`, the captures each host's
 /// `tide-xcode host <dir> captures` wrote at `captures`, and the project's trot-cli ledger
-/// (ADR 0005). Without `verdicts`, none: `inspect` answers each closed.
+/// (ADR 0005). `approved` names the PNGs of approved versions, as `moonlight
+/// image` writes them, which a capture of another digest is compared with
+/// (ADR 0037). Without `verdicts`, none: `inspect` answers each closed.
 async fn integration(
   dir : String,
   m : @project.Manifest,
   verdicts~ : String?,
   captures~ : Array[String],
+  approved~ : Array[String],
 ) -> Array[@approval.Decision] {
   guard verdicts is Some(path) else { return [] }
   let verdicts = read(path, "the verdicts", json => {
@@ -41,13 +44,39 @@ async fn integration(
     }
   }
   let targets = Array::from_fixed_array(m.platforms)
+  let captured = captured(dir, targets, captures)
+  let pictures : Array[Picture] = []
+  for path in approved {
+    let bytes = @fs.read_binary(path) catch {
+      e =>
+        raise Stop(
+          @core.Answer::refuse(
+            Unreadable,
+            "cannot read `\{path}`: \{e}",
+            "write the approved version there with `moonlight image <version> --out \{path}`",
+          ),
+        )
+    }
+    pictures.push({ sha256: @approval.sha256_hex(bytes), path, })
+  }
+  let compared = Map([])
+  for pair in @approval.redrawn(m.name, verdicts, captured) {
+    let (digest, shot) = pair
+    if pictures.iter().find_first(p => p.sha256 == digest) is Some(picture) {
+      compared[(digest, shot.digest)] = same_version(picture, {
+        sha256: shot.digest,
+        path: shot.image,
+      })
+    }
+  }
   @approval.decide(m.core_flows, {
     project: m.name,
     unpinned,
     signed,
     targets,
     required: matrix(dir, m).map(v => v.1),
-    captured: captured(dir, targets, captures),
+    captured,
+    compared,
     ledger,
     verdicts,
   })
@@ -195,7 +224,7 @@ async fn manifest(
     if @approval.sha256_hex(bytes) != c.sha256 {
       return Err("the image \{image} is not the one its capture names")
     }
-    found.push(@approval.Shot::of(c))
+    found.push(@approval.Shot::of(c, image~))
   }
   Ok(
     (
