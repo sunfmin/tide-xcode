@@ -40,22 +40,39 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.world.pending, [])
     }
 
-    func testABlankDraftAddsNothing() {
+    /// Add asks for nothing first: it adds an untitled item and opens it,
+    /// and what is typed is its title at once, with no Save.
+    func testAddingOpensAnUntitledItemWhoseTitleAppliesAsTyped() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.edit(text: "   "))
         run.send(.add)
-        XCTAssertEqual(run.state.items, TideStarter.sample)
+        XCTAssertEqual(run.state.path, [.detail("item-1")])
+        XCTAssertEqual(run.state.items, TideStarter.sample + [Item("item-1", "")])
+        run.send(.editTitle(text: "Milk"))
+        XCTAssertEqual(run.state.items.last, Item("item-1", "Milk"))
     }
 
-    /// Add stays enabled at rest: a blank one says, beside the field, what
-    /// it lacks, until the user types.
-    func testABlankAddSaysWhatItLacksUntilTheUserTypes() {
+    func testAddingWhileAnItemIsOpenOpensTheNewOneInItsPlace() {
+        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+        run.send(.add)
+        XCTAssertEqual(run.state.path, [.detail("item-1")])
+    }
+
+    /// An item left with a blank title goes, as a list app drops a new row
+    /// left empty; one with a title stays.
+    func testAnItemLeftUntitledGoes() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         run.send(.add)
-        XCTAssertEqual(run.state.missing, StarterID.draft)
-        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.missing })
-        run.send(.edit(text: "W"))
-        XCTAssertNil(run.state.missing)
+        run.send(.editTitle(text: "  "))
+        run.send(.back)
+        XCTAssertEqual(run.state.items, TideStarter.sample)
+        run.send(.add)
+        run.send(.open(id: "item-first"))
+        XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
+    }
+
+    func testTheAddedScenarioNamesItsItem() {
+        let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
+        XCTAssertEqual(run.state.items.last, Item("item-1", TideStarter.added))
     }
 
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
@@ -63,21 +80,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
         XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
         XCTAssertEqual(run.state.items.first?.done, false)
-    }
-
-    func testOpeningAnItemStartsItsTitleAsTheDraft() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.open(id: "item-second"))
-        XCTAssertEqual(run.state.titleDraft, TideStarter.sample[1].title)
-        XCTAssertTrue(TideStarter.semantics(of: run.state).contains { $0.id == StarterID.titleField })
-    }
-
-    func testABlankTitleKeepsTheOldOne() {
-        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.editTitle(text: "  "))
-        run.send(.rename)
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-        XCTAssertEqual(run.state.missing, StarterID.titleField)
     }
 
     func testTheAppLaunchesOnTheFixtures() {

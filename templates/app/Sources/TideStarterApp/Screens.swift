@@ -5,7 +5,9 @@ import TideScene
 // iPhone, and an iPad's compact width, one navigation stack over one grouped
 // background, a large title on the list alone; on the Mac and an iPad's
 // regular width a split view, the items in the sidebar and the opened one
-// beside them. The Mac adds and saves in the toolbar and the menu bar.
+// beside them. A plain + in the list's bar (the Mac's toolbar) adds an
+// item, opens it and puts the cursor in its title; an edit applies as it is
+// typed, with no Save, as Notes and Reminders keep theirs.
 
 /// The app's root: the list, with what the user opened beside it on the
 /// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
@@ -46,12 +48,12 @@ struct AppRoot: View {
                 send(.open(id: id))
             }
         })) {
-            ItemListScreen(list: state.list, draft: state.draft, missing: state.missing, send: send)
+            ItemListScreen(list: state.list, send: send)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .detail(let id):
                         if let item = state.items.first(where: { $0.id == id }) {
-                            ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+                            ItemDetailScreen(item: item, send: send)
                         }
                     }
                 }
@@ -72,10 +74,7 @@ struct AppRoot: View {
 
     private var sidebar: some View {
         let width = Self.sidebarWidth(typeSize)
-        return ItemListScreen(
-            list: state.list, draft: state.draft, missing: state.missing, sidebar: true, selected: opened?.id,
-            send: send
-        )
+        return ItemListScreen(list: state.list, sidebar: true, selected: opened?.id, send: send)
         .navigationSplitViewColumnWidth(min: width.min, ideal: width.ideal, max: width.max)
     }
 
@@ -96,7 +95,7 @@ struct AppRoot: View {
     private var pane: some View {
         Group {
             if let item = opened {
-                ItemDetailScreen(item: item, titleDraft: state.titleDraft, missing: state.missing, send: send)
+                ItemDetailScreen(item: item, send: send)
             } else if !state.items.isEmpty {
                 ContentUnavailableView {
                     Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
@@ -109,43 +108,40 @@ struct AppRoot: View {
                 ListStatus(list: state.list, send: send)
             }
         }
-        #if os(macOS)
-        .toolbar {
-            if case .loaded = state.list {
-                ToolbarItem(placement: .navigation) {
-                    ItemComposer(draft: state.draft, missing: state.missing, send: send)
-                }
-            }
-        }
-        #endif
     }
 }
 
-/// The list: its typed inputs are the list's phase, the draft, which field
-/// lacks its input, whether it is a split view's sidebar, and the item
-/// opened beside it there.
+/// The list: its typed inputs are the list's phase, whether it is a split
+/// view's sidebar, and the item opened beside it there.
 public struct ItemListScreen: View {
     let list: ListPhase
-    let draft: String
-    let missing: String?
     let sidebar: Bool
     let selected: String?
     let send: (AppAction) -> Void
 
-    public init(
-        list: ListPhase, draft: String, missing: String? = nil, sidebar: Bool = false, selected: String? = nil,
-        send: @escaping (AppAction) -> Void
-    ) {
+    public init(list: ListPhase, sidebar: Bool = false, selected: String? = nil, send: @escaping (AppAction) -> Void) {
         self.list = list
-        self.draft = draft
-        self.missing = missing
         self.sidebar = sidebar
         self.selected = selected
         self.send = send
     }
 
     public var body: some View {
-        content.navigationTitle(Text("Items", bundle: .module))
+        content
+            .navigationTitle(Text("Items", bundle: .module))
+            .toolbar {
+                // Add: a plain +, the list's own bar's (the Mac's toolbar,
+                // over the sidebar), in view however long the list.
+                if case .loaded = list {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { send(.add) } label: {
+                            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
+                        }
+                        .help(Text("Add Item", bundle: .module))
+                        .semantic(StarterID.add)
+                    }
+                }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -168,35 +164,28 @@ public struct ItemListScreen: View {
         if sidebar { sidebarList(items) } else { stackList(items) }
     }
 
-    /// The sidebar: the items, each opening beside it. On the Mac adding
-    /// is the toolbar's, as every global action is; on an iPad the row
-    /// after the items adds one, as on the iPhone.
+    /// The sidebar: the items, each opening beside it.
     private func sidebarList(_ items: [Item]) -> some View {
         List(selection: Binding(get: { selected }, set: { id in
             if let id { open(id) } else if selected != nil { send(.back) }
         })) {
-            Section {
-                ForEach(items) { item in
-                    // Pressed as a button, as assistive clients and
-                    // recorded flows press it; selected as a row.
-                    Button { open(item.id) } label: { ItemRow(item: item) }
-                        .buttonStyle(.plain)
-                        .tag(item.id)
-                }
-                composer
-            } footer: { lacking }
+            ForEach(items) { item in
+                // Pressed as a button, as assistive clients and recorded
+                // flows press it; selected as a row.
+                Button { open(item.id) } label: { ItemRow(item: item) }
+                    .buttonStyle(.plain)
+                    .tag(item.id)
+            }
         }
     }
 
     /// Opens `id` beside the list, in place of the one opened.
     private func open(_ id: String) {
-        guard id != selected else { return }
-        if selected != nil { send(.back) }
-        send(.open(id: id))
+        if id != selected { send(.open(id: id)) }
     }
 
-    /// The stack's list: the items, then the row that adds one, in one
-    /// grouped list on one background. Never on the Mac.
+    /// The stack's list: the items, in one grouped list on one background.
+    /// Never on the Mac.
     @ViewBuilder private func stackList(_ items: [Item]) -> some View {
         #if !os(macOS)
         List {
@@ -208,32 +197,16 @@ public struct ItemListScreen: View {
                     NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
                         .frame(minHeight: DesignTokens.Controls.minimumTarget)
                 }
-                composer
-            } footer: { lacking }
+            }
         }
         .listStyle(.insetGrouped)
-        #endif
-    }
-
-    /// The row that adds an item, and what it lacks: the iPhone's and the
-    /// iPad's; the Mac's is in the toolbar.
-    @ViewBuilder private var composer: some View {
-        #if !os(macOS)
-        ItemComposer(draft: draft, missing: missing, send: send)
-        #endif
-    }
-
-    @ViewBuilder private var lacking: some View {
-        #if !os(macOS)
-        if missing == StarterID.draft {
-            Text("Type a title first.", bundle: .module).semantic(StarterID.missing)
-        }
         #endif
     }
 }
 
 /// Why the list shows no items: loading, failed, denied, or none yet, each
-/// with its one action. Nothing while it has items.
+/// with its one action (none yet: Add Item, beside the bar's +). Nothing
+/// while it has items.
 struct ListStatus: View {
     let list: ListPhase
     let send: (AppAction) -> Void
@@ -258,6 +231,8 @@ struct ListStatus: View {
                 Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
             } description: {
                 Text("Add the first thing you want to get done.", bundle: .module)
+            } actions: {
+                action(Text("Add Item", bundle: .module), StarterID.addFirst, .add)
             }
         case .loaded:
             EmptyView()
@@ -285,28 +260,36 @@ struct ListStatus: View {
         } description: {
             description.semantic(id)
         } actions: {
-            Button { send(button.2) } label: { button.0 }
-                .buttonStyle(.borderedProminent)
-                #if !os(macOS)
-                // 44 pt and more to tap: a regular one is 28.
-                .controlSize(.large)
-                #endif
-                .semantic(button.1)
+            action(button.0, button.1, button.2)
         }
+    }
+
+    /// A state's one action, prominent.
+    private func action(_ label: Text, _ id: String, _ sent: AppAction) -> some View {
+        Button { send(sent) } label: { label }
+            .buttonStyle(.borderedProminent)
+            #if !os(macOS)
+            // 44 pt and more to tap: a regular one is 28.
+            .controlSize(.large)
+            #endif
+            .semantic(id)
     }
 }
 
-/// One item as a row: its check, then its title, wrapped.
+/// One item as a row: its check, then its title, wrapped; "New Item",
+/// quiet, while its title is still to be typed.
 struct ItemRow: View {
     let item: Item
 
     var body: some View {
         Label {
             // A long title wraps, as people write them: never cut.
-            Text(verbatim: item.title)
-                .fixedSize(horizontal: false, vertical: true)
-                .strikethrough(item.done)
-                .foregroundStyle(item.done ? Color.secondary : Color.primary)
+            Group {
+                if item.title.isEmpty { Text("New Item", bundle: .module) } else { Text(verbatim: item.title) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .strikethrough(item.done)
+            .foregroundStyle(item.done || item.title.isEmpty ? Color.secondary : Color.primary)
         } icon: {
             // The one bold mark: a done item's check, in the accent.
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
@@ -318,101 +301,50 @@ struct ItemRow: View {
     }
 }
 
-/// What adds an item: its button and the field its title is typed in.
-/// On iOS a row of the list, the button leading in the accent; on the Mac
-/// in the toolbar, the field as wide as a title needs, never the window's.
-struct ItemComposer: View {
-    let draft: String
-    let missing: String?
-    let send: (AppAction) -> Void
-
-    var body: some View {
-        HStack(spacing: DesignTokens.Spacing.s) {
-            #if os(macOS)
-            field.textFieldStyle(.roundedBorder).frame(width: 240)
-            add.help(Text("Add the item", bundle: .module))
-            #else
-            add.buttonStyle(.borderless)
-            field
-            #endif
-        }
-    }
-
-    /// Add: a plain plus in the Mac toolbar, the accent's filled plus
-    /// leading the iPhone's row.
-    private var add: some View {
-        Button { send(.add) } label: {
-            #if os(macOS)
-            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus") }
-            #else
-            Label { Text("Add", bundle: .module) } icon: { Image(systemName: "plus.circle.fill") }
-                .labelStyle(.iconOnly)
-                .font(.title2)
-                .foregroundStyle(DesignTokens.Colors.accent)
-                // The hit area is the label's: framed here, not around the
-                // button, it is the target, not the symbol.
-                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
-                .contentShape(Rectangle())
-            #endif
-        }
-        .semantic(StarterID.add)
-    }
-
-    /// The draft's field. On the Mac, where the toolbar has no room below
-    /// it, a blank Add is answered in the field's own prompt.
-    /// The prompt is no name: iOS shows it only while the field is empty
-    /// and VoiceOver reads it as the value, so the field is labelled.
-    private var field: some View {
-        TextField(text: Binding(get: { draft }, set: { send(.edit(text: $0)) })) {
-            missing == StarterID.draft ? Text("Type a title first.", bundle: .module) : Text("New item", bundle: .module)
-        }
-        .accessibilityLabel(Text("New item", bundle: .module))
-        .focusable(StarterID.draft)
-        .onSubmit { send(.add) }
-    }
-}
-
-/// One item, opened: its typed inputs are the item, the title being typed
-/// for it, and which field lacks its input. The title is said once, in its
-/// own field; Save is the toolbar's.
+/// One item, opened: its typed input is the item. Its title is said once,
+/// in its own field, and applies as it is typed: a selected item is no
+/// modal, so there is no Save. An untitled one, just added, opens with the
+/// cursor in its title.
 public struct ItemDetailScreen: View {
     let item: Item
-    let titleDraft: String
-    let missing: String?
     let send: (AppAction) -> Void
+    @FocusState private var naming: Bool
 
-    public init(item: Item, titleDraft: String, missing: String? = nil, send: @escaping (AppAction) -> Void) {
+    public init(item: Item, send: @escaping (AppAction) -> Void) {
         self.item = item
-        self.titleDraft = titleDraft
-        self.missing = missing
         self.send = send
     }
 
+    /// A grouped form, on the Mac as on an iPad: a row's label sits by its
+    /// value, the values in one column. In a pane wider than the readable
+    /// width its sections are a centred column of that width, the pane's
+    /// background around them, so a field is no pane-wide bar.
     public var body: some View {
-        content
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { send(.rename) } label: { Text("Save", bundle: .module) }
-                        #if os(macOS)
-                        .buttonStyle(.borderedProminent)
-                        #endif
-                        .keyboardShortcut(.defaultAction)
-                        .semantic(StarterID.rename)
-                }
+        GeometryReader { pane in
+            Form {
+                Section { titleField }
+                Section { toggle }
             }
+            .formStyle(.grouped)
+            .contentMargins(.horizontal, Self.margin(pane.size.width), for: .scrollContent)
+        }
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     private var titleField: some View {
-        TextField(text: Binding(get: { titleDraft }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
+        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
             Text("Title", bundle: .module)
         }
+        #if !os(macOS)
+        .font(.title3.weight(.semibold))
+        #endif
         .accessibilityLabel(Text("Title", bundle: .module))
         .focusable(StarterID.titleField)
-        .onSubmit { send(.rename) }
-    }
-
-    private var lacking: some View {
-        Text("A title can’t be empty.", bundle: .module).semantic(StarterID.missing)
+        .focused($naming)
+        .task(id: item.id) { if item.title.isEmpty { naming = true } }
+        .onSubmit { naming = false }
     }
 
     private var toggle: some View {
@@ -427,59 +359,12 @@ public struct ItemDetailScreen: View {
         .semantic(StarterID.toggle)
     }
 
-    #if os(macOS)
-    /// A plain pane, no cards: the title as the pane's heading, on a field's
-    /// faint fill at the pane's readable width, so it reads as what Save
-    /// saves; then what is done to it.
-    private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.l) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) {
-                    titleField
-                        .textFieldStyle(.plain)
-                        .font(.title2.weight(.semibold))
-                        .padding(.horizontal, DesignTokens.Spacing.s)
-                        .padding(.vertical, DesignTokens.Spacing.xs)
-                        .background(.quinary, in: RoundedRectangle(cornerRadius: 6))
-                        // The text, not its fill, on the pane's leading edge.
-                        .padding(.horizontal, -DesignTokens.Spacing.s)
-                    if missing == StarterID.titleField { lacking.foregroundStyle(.secondary) }
-                }
-                toggle.controlSize(.large)
-            }
-            .padding(20)
-            .frame(maxWidth: Self.readable, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-    #else
-    /// A grouped Form; on a regular-width iPad pane, its sections in a
-    /// centred column of the readable width, the pane's background around
-    /// them, so a field is no pane-wide bar and a row's label sits by its
-    /// control.
-    private var content: some View {
-        GeometryReader { pane in
-            Form {
-                Section {
-                    titleField.font(.title3.weight(.semibold))
-                } footer: {
-                    if missing == StarterID.titleField { lacking }
-                }
-                Section { toggle }
-            }
-            .contentMargins(.horizontal, Self.margin(pane.size.width), for: .scrollContent)
-        }
-        .navigationBarTitleDisplayMode(.inline)
-    }
-    #endif
-
     /// The widest the item's column reads well, in points: the Mac pane's,
     /// and a regular-width iPad's.
     static let readable: CGFloat = 560
 
-    /// The margin that centres the readable column in an iPad pane `width`
-    /// wide; none, the system's inset kept, where the column would fill it.
-    /// Outside the iOS branch, so the host's tests reach it.
+    /// The margin that centres the readable column in a pane `width` wide;
+    /// none, the system's inset kept, where the column would fill it.
     static func margin(_ width: CGFloat) -> CGFloat? {
         let margin = (width - readable) / 2
         return margin > 20 ? margin : nil

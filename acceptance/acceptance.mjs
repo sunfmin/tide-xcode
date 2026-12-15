@@ -509,8 +509,8 @@ const cases = [
     const b = await open(e.url)
     try {
       const own = {
-        'list-loaded': ['items.draft', 'items.add', 'item-first', 'item-second', 'item-third'],
-        detail: ['detail.title-field', 'detail.rename', 'detail.toggle'],
+        'list-loaded': ['items.add', 'item-first', 'item-second', 'item-third'],
+        detail: ['detail.title-field', 'detail.toggle'],
       }
       // The protocol's conformance scene, served beside it, has its twin on purpose.
       const scenarios = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
@@ -527,7 +527,22 @@ const cases = [
         const value = (sid) => drawn.find((c) => c.semanticId === sid)?.value
         if (id === 'list-loaded') assert.deepEqual(['item-first', 'item-second'].map(value), ['Not done', 'Done'])
         if (id === 'detail') assert.equal(value('detail.toggle'), 'Not done')
+        // Add asks for no title first: no list screen draws a field.
+        if (id.startsWith('list-')) assert.deepEqual(drawn.filter((c) => c.traits.includes('textField')).map((c) => c.semanticId), [], `${id}: no field on the list`)
       }
+    } finally { await b.deleteSession() }
+  }],
+
+  ["adds with the app template's +, which opens the new item; its title reaches the list as typed, with no Save", async (ctx) => {
+    const e = await ctx.endpoint({ pkg: resolve('templates/app'), product: 'TideStarterScenes' })
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    try {
+      await b.elementClick(await find(b, 'items.add'))
+      const field = await control(b, 'detail.title-field')
+      assert.ok(field?.traits.includes('textField'), 'the + opened the new item, its title a field')
+      await b.elementSendKeys(await find(b, 'detail.title-field'), 'Water plants')
+      const drawn = (await b.moonlightInspect()).controls
+      assert.ok(drawn.some((c) => c.semanticId === 'item-1' && c.label?.includes('Water plants')), `the row reads the title: ${JSON.stringify(drawn.map((c) => [c.semanticId, c.label]))}`)
     } finally { await b.deleteSession() }
   }],
 

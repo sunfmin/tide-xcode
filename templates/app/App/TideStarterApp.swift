@@ -16,15 +16,11 @@ struct TideStarterMain: App {
         #if os(macOS)
         // The menu bar: what the toolbar and the item offer, with their
         // shortcuts, disabled where they do not apply rather than hidden.
+        // No Save: an edit applies as it is typed.
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Add Item") { store.send(.add) }
                     .keyboardShortcut("n")
-            }
-            CommandGroup(replacing: .saveItem) {
-                Button("Save") { store.send(.rename) }
-                    .keyboardShortcut("s")
-                    .disabled(opened == nil)
             }
             CommandMenu("Item") {
                 Button("Mark as Done or Not Done") { if let id = opened { store.send(.toggle(id: id)) } }

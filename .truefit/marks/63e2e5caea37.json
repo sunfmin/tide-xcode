@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Cancel and a prominent Add or Done appear only on a sheet or an editor that can be cancelled.",
+  "source": "docs/adr/0027-add-opens-edits-apply.md:7",
+  "why": "a description of Apple's apps and of the trial, not a promise of the tool"
+}

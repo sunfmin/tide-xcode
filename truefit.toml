@@ -777,3 +777,15 @@ name = "simulator-app-unsigned"
 says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
 source = "docs/adr/0025-simulator-captures.md:13"
 check = ["test SimulatorTests/testTheSimulatorsAppIsTheBundleItselfUnsignedForTheSimulatorNamingWhatItWasBuiltFrom"]
+
+[[promise]]
+name = "starter-adds-with-plus"
+says = "A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item, opens it and focuses its title, on the Mac, iPad and iPhone alike."
+source = "docs/adr/0027-add-opens-edits-apply.md:11"
+check = ["test webdriver adds with the app template's +, which opens the new item; its title reaches the list as typed"]
+
+[[promise]]
+name = "review-asks-only-modal-forms"
+says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field` and neither a `sidebar` nor a `back`."
+source = "docs/adr/0027-add-opens-edits-apply.md:17"
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it"]

@@ -1,16 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "A title can’t be empty.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标题不能为空。"
-          }
-        }
-      }
-    },
     "Access Needed": {
       "localizations": {
         "zh-Hans": {
@@ -31,22 +21,22 @@
         }
       }
     },
+    "Add Item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加项目"
+          }
+        }
+      }
+    },
     "Add the first thing you want to get done.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "添加你想完成的第一件事。"
-          }
-        }
-      }
-    },
-    "Add the item": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加此项目"
           }
         }
       }
@@ -131,7 +121,7 @@
         }
       }
     },
-    "New item": {
+    "New Item": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -171,16 +161,6 @@
         }
       }
     },
-    "Save": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存"
-          }
-        }
-      }
-    },
     "Select an item to rename it or mark it done.": {
       "localizations": {
         "zh-Hans": {
@@ -207,16 +187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试"
-          }
-        }
-      }
-    },
-    "Type a title first.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先输入标题。"
           }
         }
       }

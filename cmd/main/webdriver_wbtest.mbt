@@ -84,6 +84,11 @@ async test "webdriver drives the app template's own controls, each by its own se
 }
 
 ///|
+async test "webdriver adds with the app template's +, which opens the new item; its title reaches the list as typed" {
+  acceptance("adds with the app template's +")
+}
+
+///|
 async test "webdriver draws a scenario with steps after them, as the host's captures do" {
   acceptance("draws a scenario with steps after them")
 }
