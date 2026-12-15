@@ -136,15 +136,49 @@ final class ScenarioTests: XCTestCase {
     /// Every string of the catalog has a translation in every locale the
     /// catalog names: `tide-xcode` writes the project's locales into it.
     func testEveryStringIsTranslatedInEveryLocaleOfTheCatalog() throws {
+        XCTAssertEqual(Self.untranslated(try Self.catalog()), [])
+    }
+
+    /// The source language needs no entry, a key being its own words, but may
+    /// have one: English plural forms ask no `en` of the other strings.
+    func testPluralFormsInTheSourceLanguageAskNothingOfTheOtherStrings() throws {
+        let catalog = """
+            {"sourceLanguage": "en", "strings": {
+              "%lld days": {"localizations": {
+                "en": {"variations": {"plural": {
+                  "one": {"stringUnit": {"state": "translated", "value": "%lld day"}},
+                  "other": {"stringUnit": {"state": "translated", "value": "%lld days"}}}}},
+                "fr": {}, "ja": {}}},
+              "Add": {"localizations": {"fr": {}, "ja": {}}},
+              "Title": {"localizations": {"fr": {}}}}}
+            """
+        let object = try JSONSerialization.jsonObject(with: Data(catalog.utf8)) as! [String: Any]
+        XCTAssertEqual(Self.untranslated(object), ["Title: ja"])
+    }
+
+    /// The reason a load failed is the app's words, so it is translated too.
+    func testTheFailureReasonIsAStringOfTheCatalog() throws {
+        let strings = try Self.catalog()["strings"] as! [String: Any]
+        XCTAssertNotNil(strings[TideStarter.failure])
+    }
+
+    private static func catalog() throws -> [String: Any] {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/TideStarterApp/Localizable.xcstrings")
-        let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
-        let strings = catalog["strings"] as! [String: [String: Any]]
-        let locales = Set(strings.values.flatMap { ($0["localizations"] as? [String: Any] ?? [:]).keys })
-        for (key, entry) in strings {
-            let translated = Set((entry["localizations"] as? [String: Any] ?? [:]).keys)
-            XCTAssertEqual(translated, locales, key)
+        return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    }
+
+    /// Each string of `catalog` and a locale it lacks, of those any string
+    /// names, the source language aside.
+    private static func untranslated(_ catalog: [String: Any]) -> [String] {
+        let strings = (catalog["strings"] as! [String: [String: Any]]).mapValues {
+            Set(($0["localizations"] as? [String: Any] ?? [:]).keys)
         }
+        let locales = strings.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+            .subtracting([catalog["sourceLanguage"] as! String])
+        return strings.flatMap { key, translated in
+            locales.subtracting(translated).map { "\(key): \($0)" }
+        }.sorted()
     }
 }
