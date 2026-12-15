@@ -1,4 +1,4 @@
-# 0036 · A capture is of an app in its variant's language
+# 0037 · A capture is of an app in its variant's language
 
 Accepted 2026-12-16. Claude, for Felix, from the upkeep trial of 0.1.47: an Urdu capture drew its titles and picker values in the Arabic system face and its back button as "Back", as the host's process is English. It amends [ADR 0021](0021-captures.md).
 
@@ -12,8 +12,8 @@ Launched with `-AppleLanguages`, a process would be exact. But `serve` holds ses
 
 ## Measured
 
-macOS and iOS 27.2, 2026-12-16, a probe launched in Urdu: iOS draws a large title, a back label, a picker's and a date picker's value in Nastaliq, and says "پیچھے" where the previous title has no room. The Mac draws a window's title and a field's prompt in it.
+macOS and iOS 27.2, 2026-12-16, a probe launched in Urdu: iOS draws a large title, a picker's and a date picker's value in Nastaliq, and names the back button "پیچھے". The Mac draws a window's title and a field's prompt in it.
 
 ## Limits
 
-Each capture lists what stays. A formatted date SwiftUI draws is in the process's typeface, and so is an iOS bar button's text: in Nastaliq UIKit finds it not to fit and hides it; on iOS a title's Nastaliq is of another cut than the app's; a symbol's own accessibility name is in the host's language.
+Each capture lists what stays. A formatted date SwiftUI draws is in the process's typeface; on iOS a title's Nastaliq is of another cut than the app's; a symbol's own accessibility name is in the host's language.

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import ImageIO
 
@@ -41,6 +42,9 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
+    /// Its words do not fit its width: a menu `Picker`'s value cut with an
+    /// ellipsis, or a text broken inside a word. Read on iOS alone.
+    public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
     /// for the button alone in it, or what UIKit gives a bar's own button.
@@ -69,6 +73,8 @@ struct Found {
     var part = false
     /// A field of several lines, as `Element.multiline`.
     var multiline = false
+    /// Cut off or broken inside a word, as `Element.truncated`.
+    var truncated = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
     var row = false
@@ -147,9 +153,28 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, hit: item.hit.map(points), background: background
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background
             )
         }
+    }
+
+    /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken
+    /// inside a word ("La/st/do/ne"): it takes more than a line, and a piece
+    /// of it no line may break inside is wider than the line. The pieces are
+    /// Unicode's: a word, a Chinese character, a hyphenated word's halves. One
+    /// line too narrow is cut or scaled, not broken, and is not judged.
+    static func breaksAWord(_ text: NSAttributedString, in size: CGSize) -> Bool {
+        var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
+        _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), &ascent, &descent, nil)
+        guard size.height > 1.5 * (ascent + descent) else { return false }
+        let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
+        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
+            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
+            let piece = CTLineCreateWithAttributedString(text.attributedSubstring(from: NSRange(location: range.location, length: range.length)))
+            let width = CTLineGetTypographicBounds(piece, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(piece)
+            if width > size.width + 1 { return true }
+        }
+        return false
     }
 
     /// The text a found element carries: a text field's is its input's, a
@@ -168,13 +193,16 @@ enum Evidence {
 
     /// The area a touch acts on a control in, `drawn` in `window` (a stock
     /// `+`, 41.5 pt wide, touched 62): `drawn` and every whole point out from
-    /// its middle that `acts`; nil when that is not a point more than `drawn`.
+    /// its middle that `acts` up to its end, which an area's far edges leave
+    /// out (a 44 pt circle of glass is 44 wide); nil when that is not a
+    /// point more than `drawn`.
     static func touched(_ drawn: CGRect, in window: CGRect, acts: (CGPoint) -> Bool) -> CGRect? {
         let middle = CGPoint(x: drawn.midX, y: drawn.midY)
         func reach(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat {
             var far: CGFloat = 0
             while true {
-                let next = CGPoint(x: middle.x + dx * (far + 1), y: middle.y + dy * (far + 1))
+                let end = far + 1 - 0.01
+                let next = CGPoint(x: middle.x + dx * end, y: middle.y + dy * end)
                 guard window.contains(next), acts(next) else { return far }
                 far += 1
             }

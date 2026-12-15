@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Accepted 2026-12-16, Claude for Felix: every iPhone and iPad capture had drawn the design before Liquid Glass, a back button with a label in a 44 pt bar, where the app Xcode builds draws a circle of glass in a 54 pt one.",
+  "source": "docs/adr/0036-ios-host-linked-with-its-sdk.md:3"
+}

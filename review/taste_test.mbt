@@ -505,7 +505,7 @@ test "sample_content: developer text trips it; what a person would write does no
   for
     said in [
       "Review it on the host", "Item 1", "Lorem ipsum dolor", "items.add", "itemFirst",
-      "Test",
+      "Test", "test test", "Test – 1", "Test item", "test 1", "Test item, Due in 31 days · Whole house",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
@@ -514,7 +514,9 @@ test "sample_content: developer text trips it; what a person would write does no
   }
   for
     said in [
-      "Buy oat milk", "Call the dentist at 9", "Pick up the contest form",
+      "Buy oat milk", "Call the dentist at 9", "Pick up the contest form", "Test the smoke alarms, Due in 31 days · Whole house",
+      "Host dinner on Friday", "Capture, edit and share", "دھوئیں کا الارم test کریں",
+      "Sample item",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),

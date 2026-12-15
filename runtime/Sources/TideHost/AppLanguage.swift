@@ -32,7 +32,7 @@ enum AppLanguage {
         let host = Locale.preferredLanguages.first.map { Locale.Language(identifier: $0).languageCode }
         if locale.language.languageCode != host {
             found.append(wordsAvailable
-                ? "an accessibility name the system gives a symbol, such as that of a back button with no text, is in the host's language, not the variant's"
+                ? "an accessibility name the system gives a symbol, such as that of a button of an icon alone, is in the host's language, not the variant's"
                 : "the system's own words, such as a back button's \"Back\", are in the host's language, not the variant's: this system looks none up in another")
         }
         return found
@@ -41,7 +41,7 @@ enum AppLanguage {
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"
     #else
-    private static let faceLeft = "a formatted date SwiftUI draws is in the typeface of the host's language, not the variant's; a bar button's text, the back button's among it, is too; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
+    private static let faceLeft = "a formatted date SwiftUI draws is in the typeface of the host's language, not the variant's; a bar's title and a picker's value are in the style of the variant's language, and may be of another cut than an app set to it shows"
     #endif
 
     /// Set on the main thread; a word looked up off it reads it too.
@@ -109,30 +109,9 @@ enum AppLanguage {
         return changed
     }
     #else
-    /// Gives `window` the face of `locale`'s language, which all in it takes
-    /// but a bar button's text.
+    /// Gives what `window` draws the face of `locale`'s language.
     static func give(_ window: UIWindow, _ locale: Locale) {
-        _ = barButtonsKept
         window.traitOverrides.typesettingLanguage = hasFaceOfItsOwn(locale) ? locale.language : nil
     }
-
-    /// Teaches a bar's button, once, to keep the face of the process's
-    /// language in a window given another: with the window's, UIKit
-    /// (iOS 27.2) finds its text not to fit and hides it, leaving a back
-    /// button its chevron alone, where an app in Urdu shows the words.
-    private static let barButtonsKept: Void = {
-        let selector = #selector(UIView.didMoveToSuperview)
-        guard let button = NSClassFromString("_UIModernBarButton"), let method = class_getInstanceMethod(button, selector) else { return }
-        let own = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (UIView, Selector) -> Void).self)
-        let answer: @convention(block) (UIView) -> Void = { view in
-            MainActor.assumeIsolated {
-                if view.traitCollection.typesettingLanguage != nil, let mine = Locale.preferredLanguages.first {
-                    view.traitOverrides.typesettingLanguage = Locale.Language(identifier: mine)
-                }
-            }
-            own(view, selector)
-        }
-        class_replaceMethod(button, selector, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
-    }()
     #endif
 }

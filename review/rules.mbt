@@ -144,7 +144,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Error. Visible text the evidence marks `localized: false`: the locale's strings lack it (`check` names each such key and where the sources use it), or it is a title (`navigation-title`) drawn in the source language though the locale's strings have it. Text marked `verbatim` (a name, a number the user typed) is not judged, nor is text that reads the same in two locales (AD-097, AD-122)."
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
-    Truncated => "Warning. Text the host marks `truncated` (AD-074, AD-124)."
+    Truncated =>
+      "Warning. An element the host marks `truncated`: its words do not fit the width it is drawn in. On iOS and iPadOS two things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`), and a text broken inside a word (`La/st/do/ne`), as one wrapped between its words is not. No other cut is marked (an app's own `lineLimit`, a bar's title, a button's label), and nothing on macOS: look at the image for those (AD-074, AD-124)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
@@ -174,7 +175,7 @@ pub impl @help.Table for Rule with fn help(self) {
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
-      "Warning, taste. Visible text that reads as developer text: lorem ipsum, a word of the tool's or a test's vocabulary (\{developer_words.join(", ")}), a generic noun and a number (`Item 1`), or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
+      "Warning, taste. Visible text that reads as developer text: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number (`Item 1`); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
 }
 
@@ -525,8 +526,8 @@ pub fn run(
         gather.add(
           Truncated.finding(
             at,
-            "`\{e.id}` is cut off",
-            "let it wrap or grow at large text sizes, or explain why it may stay",
+            "`\{e.id}` does not fit its width: it is cut off, or broken inside a word",
+            "give it the width it needs at large text sizes (in a Form row, its name over its control), or explain why it may stay",
           ),
           id,
         )

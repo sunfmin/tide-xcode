@@ -1,0 +1,23 @@
+# 0036 · The iOS host's app is linked with the SDK it is built with
+
+Accepted 2026-12-16, Claude for Felix: every iPhone and iPad capture had drawn the design before Liquid Glass, a back button with a label in a 44 pt bar, where the app Xcode builds draws a circle of glass in a 54 pt one. It amends [ADR 0017](0017-ios-host.md), as [ADR 0024](0024-mac-host-linked-with-its-sdk.md) did for the Mac.
+
+## Decision
+
+iOS picks the design it draws an app in by the SDK its executable records, and SwiftPM records the deployment target, iOS 17. The iOS host's app is linked recording the SDK it is built with, for the simulator and for iOS, on the Mac or a device. `IOSHost` passes it to the linker as it builds the app: Package.swift cannot tell iOS from its simulator. A simulator installs the app again when that SDK changes.
+
+The prototype's library is linked as before: iOS reads the executable's SDK alone.
+
+## What it changes
+
+Compared with the simulator's own screenshot on iOS 27.2, `drawHierarchy` draws the glass of bars and sheets as the screen does, light and dark, in either direction. On an iPad a split view's sidebar is glass over the detail column, blurred less than on the screen; each iPad capture names it among its approximations.
+
+A bar's stock button is drawn 36 pt in a 44 pt circle. The area it is touched in is read up to its far edges: read by whole points it came to 43, under the 44 a control needs. A large title over a list is drawn in the list, outside the bar, and is still read as the `navigation-title`.
+
+Every iPhone and iPad capture differs from one drawn before, so evidence approved or under review then is drawn and reviewed again.
+
+## Limits
+
+The render server settles glass by one level of 255, two where a sidebar's glass lies over a list on the Mac, up to a second after its window shows, and nothing in the app tells when. Of 64 captures of 16 screens, one differed from its repeats, by that level in a few pixels, so its digest did too. Waiting for it would double a run's time.
+
+The app on the Mac is linked so too; what it draws was not compared with a screen.

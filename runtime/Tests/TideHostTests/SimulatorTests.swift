@@ -1,6 +1,5 @@
-import AppKit
+import Foundation
 import TideScene
-import Vision
 import XCTest
 
 @testable import TideHost
@@ -77,6 +76,71 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(device(store), "iPad", "a store screenshot's display")
         XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a": "iPad"]), "iPad")
         XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
+    }
+
+    /// A host of one simulator that draws nothing: what each was asked, and
+    /// a refusal of the scenario `broken`
+    /// and, as every host's, of a session it does not hold.
+    private final class StillHost: SimulatorHosting {
+        let platform = HostPlatform.iOS, revision = "r1", runtime = HostRuntime.current
+        let catalog = try! JSONDecoder().decode(Catalog.self, from: Data("""
+            {"abi": 2, "prototype": "P", "screens": [], "scenarios": [], "variants": \(String(decoding: try! JSONEncoder().encode([
+                Variant("iphone", platform: "iPhone", width: 393, height: 852), Variant("ipad", platform: "iPad", width: 820, height: 1180),
+            ]), as: UTF8.self))}
+            """.utf8))
+        let device: String
+        var asked: [HostCommand.Name] = []
+        private var open: Set<String> = []
+        init(_ device: String) { self.device = device }
+        func handle(_ command: HostCommand) -> HostReply {
+            asked.append(command.command)
+            guard let session = command.session else { return HostReply() }
+            if command.command == .open, command.scenario != "broken" { open.insert(session) }
+            guard open.contains(session) else { return HostReply(error: "refused") }
+            if command.command == .close { open.remove(session) }
+            return HostReply()
+        }
+        func reload() -> ReloadReport {
+            ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
+                         error: device == "iPhone" ? "the iPhone's does not build" : nil)
+        }
+        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
+        func relaunched() throws -> Relaunch? { nil }
+        func close() {}
+    }
+
+    func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
+        var started: [String: StillHost] = [:]
+        var refused = true
+        let hosts = try SimulatorHosts { device in
+            if device == "iPad", refused { throw HostError.refused("no iPad") }
+            let host = StillHost(device)
+            started[device] = host
+            return host
+        }
+        var open = HostCommand(.open, session: "a", scenario: "s", variant: "ipad")
+        open.id = 7
+        let failed = hosts.handle(open)
+        XCTAssertEqual(failed.id, 7, "the refusal answers its command")
+        XCTAssertTrue(failed.error?.contains("no iPad") == true, "\(failed)")
+        refused = false
+        XCTAssertNotNil(hosts.handle(HostCommand(.open, session: "a", scenario: "broken", variant: "ipad")).error)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect], "an open refused keeps no session")
+        for command in [open, HostCommand(.inspect, session: "a"), HostCommand(.close, session: "a"), HostCommand(.inspect, session: "a")] {
+            _ = hosts.handle(command)
+        }
+        XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+    }
+
+    func testAReloadIsEverySimulatorsWithTheFirstError() throws {
+        let hosts = try SimulatorHosts { StillHost($0) }
+        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
+        let report = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
+        XCTAssertEqual(report.sessions.map(\.session).sorted(), ["iPad", "iPhone"])
+        XCTAssertEqual(report.buildSeconds, 4, "each simulator's build")
+        XCTAssertEqual(report.error, "the iPhone's does not build")
     }
 
     func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {
@@ -156,7 +220,7 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertFalse("\(error)".contains("would use a simulator"), "\(error)")
             }
         }
-        XCTAssertEqual(Array(Command.ran.dropFirst(before)), [["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"]],
+        XCTAssertEqual(Array(Command.ran.dropFirst(before)), ["--show-sdk-version", "--show-sdk-path"].map { ["xcrun", "--sdk", "iphonesimulator", $0] },
                        "no signing, and the console's session is not read")
     }
 
@@ -235,6 +299,7 @@ final class SimulatorTests: XCTestCase {
         let base = try XCTUnwrap(drawn["list-loaded/iphone-light"]), large = try XCTUnwrap(drawn["list-loaded/iphone-xxl"])
         XCTAssertNotEqual(base.sha256, large.sha256)
         XCTAssertEqual(base.runtime?.simulator, true)
+        XCTAssertEqual(drawn["compose/iphone-light"]?.elements.filter(\.heading).map(\.id), ["navigation-title"], "drawn in its Form, outside the bar")
         XCTAssertEqual(base.runtime?.idiom, "phone")
         XCTAssertEqual(drawn["list-loaded/ipad-light"]?.runtime?.idiom, "pad", "an iPad variant draws in the iPad's simulator")
         // A sheet takes the variant's locale and text size with nothing
@@ -246,8 +311,9 @@ final class SimulatorTests: XCTestCase {
         // iOS (27.2) reads a Form's `LabeledContent` made with a `label:`
         // closure, as this row is, as two elements, its label, then its
         // value; only one made with a title, `LabeledContent("Due") { … }`,
-        // is read whole, "Due, January".
-        XCTAssertEqual([sheet, sheetES].map { $0.map(\.label) }, [["Due", "January"], ["Vence", "enero"]])
+        // is read whole, "Due, January". A value alone in its row starts
+        // with a capital in an app linked with the iOS 27 SDK.
+        XCTAssertEqual([sheet, sheetES].map { $0.map(\.label) }, [["Due", "January"], ["Vence", "Enero"]])
         let due = try XCTUnwrap(sheet.first { $0.id == "compose.due" }), dueES = try XCTUnwrap(sheetES.first { $0.id == "compose.due" })
         XCTAssertGreaterThan(dueES.frame[3], due.frame[3] * 1.5, "the sheet's due month at accessibility3: \(dueES.frame) against \(due.frame)")
     }
@@ -435,10 +501,54 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
+    /// cut in its middle says so, and so does a name broken inside its
+    /// words, each squeezed in a row the app sets side by side (a Form's own
+    /// row stacks the two at that size, iOS 27.2); at Large neither does, nor
+    /// at either size a long title wrapped between its words. Opt in as the
+    /// tests above.
+    func testAnIPhoneFormsCutPickerValueAndItsNameBrokenInsideAWordSaySo() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Text("Replace the water filter under the kitchen sink").font(.title2).accessibilityIdentifier("long")
+                    HStack {
+                        Text("Repeats").accessibilityIdentifier("name")
+                        Spacer()
+                        Picker(selection: .constant("a")) { Text("Every 3 months").tag("a") } label: { Text("Repeats") }
+                            .labelsHidden().accessibilityIdentifier("repeats")
+                    }
+                    Picker(selection: .constant("a")) { Text("Off").tag("a") } label: { Text("Kind") }.accessibilityIdentifier("kind")
+                    HStack {
+                        Text("Last done").accessibilityIdentifier("last")
+                        DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text("Last done") }
+                            .labelsHidden()
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func cut(_ textSize: String) throws -> [String] {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
+            return elements.filter(\.truncated).map(\.id)
+        }
+        XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
+        XCTAssertEqual(try cut("large"), [])
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
-    /// asks for, so a long name stays whole, as tall as a short one. Opt in
-    /// as the tests above.
+    /// asks for, so a long name stays whole, as tall as a short one. The
+    /// frame and the elements are of one layout: the sidebar's edge is drawn
+    /// where its element ends, left to right and right to left. Opt in as
+    /// the tests above.
     func testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -462,6 +572,23 @@ final class SimulatorTests: XCTestCase {
             return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
         }
         func sidebar(_ elements: [Element]) throws -> Element { try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)") }
+        for (locale, textSize, width) in [("en", "large", 280.0), ("en", "accessibility3", 420), ("fa", "accessibility3", 420)] {
+            for scenario in ["list-loaded", "list-empty", "new-item", "detail"] {
+                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: textSize, locale: locale)
+                let path = scratch.appendingPathComponent("edge.png").path
+                let read = try sidebar(Captures.capture(hosts, scenario, store: iPad, to: path).elements).frame
+                // A row of points near the window's foot, under every
+                // scenario's text, from the sidebar's side: the color
+                // changes most at the sidebar's edge.
+                let across = try Pixels(path).within(x: 0, y: 1300, width: 1032, height: 0.5)
+                let row = locale == "fa" ? across.reversed() : across
+                let change = zip(row, row.dropFirst()).map { max(abs($0.red - $1.red), abs($0.green - $1.green), abs($0.blue - $1.blue)) }
+                let drawn = try XCTUnwrap(change.indices.max { change[$0] < change[$1] }) + 1
+                let said = "\(scenario) \(locale) \(textSize)"
+                XCTAssertEqual(read[2], width, "read: \(said)")
+                XCTAssertEqual(Double(drawn) / 2, read[2], accuracy: 1, "drawn: \(said)")
+            }
+        }
         for dark in [false, true] {
             let loaded = try sidebar(elements("list-loaded", dark: dark)), empty = try sidebar(elements("list-empty", dark: dark))
             XCTAssertNotNil(loaded.background)
@@ -545,14 +672,14 @@ final class SimulatorTests: XCTestCase {
             command.store = Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale)
             _ = try run(command)
         }
-        /// The frame's digest, and whether the field's first 60 points and
+        /// The frame, and whether the field's first 60 points and
         /// its last 60 hold ink, inside its border.
-        func drawn(_ session: String) throws -> (sha256: String, ink: [Bool]) {
+        func drawn(_ session: String) throws -> (pixels: Pixels, ink: [Bool]) {
             let path = scratch.appendingPathComponent("\(session).png").path
             let capture = try XCTUnwrap(try run(HostCommand(.capture, session: session, path: path)).capture)
             let frame = try XCTUnwrap(capture.elements.first { $0.id == "tasks.draft" }, "\(capture.elements)").frame
             let pixels = try Pixels(path)
-            return (capture.sha256, [frame[0] + 4, frame[0] + frame[2] - 64].map { x in
+            return (pixels, [frame[0] + 4, frame[0] + frame[2] - 64].map { x in
                 pixels.within(x: x, y: frame[1] + 8, width: 60, height: frame[3] - 16).contains { max($0.red, $0.green, $0.blue) < 0.85 }
             })
         }
@@ -562,7 +689,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(english.ink, left, "English prompt")
         try open("ar")
         XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt")
-        XCTAssertEqual(try drawn("en").sha256, english.sha256, "English with an Arabic session open")
+        XCTAssertTrue(try drawn("en").pixels.same(as: english.pixels), "English with an Arabic session open")
         for session in ["ar", "en"] {
             for (text, side) in [("Soup", left), ("شوربة", right)] {
                 _ = try run(HostCommand(.clear, session: session, target: "tasks.draft"))
@@ -576,47 +703,59 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
     }
 
-    /// An opened task's back button is drawn as in an app launched in
-    /// Hebrew, measured in a probe (iOS 27.2): its chevron outermost at the
-    /// right, as far from the edge as the English one is from the left, the
-    /// label inside it. Its ink is read, as its frame is the English one
-    /// mirrored with the chevron at either side. Opt in as the tests above.
-    func testAnArabicBackButtonsChevronIsOutermostAtTheRight() throws {
+    /// An opened task's back button is the one an app Xcode builds draws,
+    /// measured in a probe linked with the SDK and launched in English and
+    /// in Hebrew (iOS 27.2): a 44 pt circle of glass, 16 pt from the edge it
+    /// leads from, holding a chevron that points at that edge and no label.
+    /// Opt in as the tests above.
+    func testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection() throws {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let hosts = try kept(HostTests.package, scratch)
         defer { hosts.close() }
+        try IOSHostSetupTests.assertRecordsItsSDK(IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: true).1.executable().0, "iphonesimulator")
         for textSize in ["large", "accessibility3"] {
             for dark in [false, true] {
-                /// How far from the edge the bar starts at each point column
-                /// of the button's outer 28 that holds ink is: its chevron's.
-                func chevron(_ locale: String) throws -> [Int] {
+                /// The rows that hold the chevron's ink at each point column
+                /// from the edge the bar leads from, outermost first.
+                func chevron(_ locale: String) throws -> [(column: Int, rows: [Int])] {
+                    let arabic = locale == "ar"
                     let variant = Variant("iphone-\(locale)-\(textSize)-\(dark)", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: textSize, locale: locale)
                     let path = scratch.appendingPathComponent("\(variant.id).png").path
                     let elements = try Captures.capture(hosts, "detail", store: variant, to: path).elements
                     let back = try XCTUnwrap(elements.first { $0.role == "back" }, "\(elements)").frame
+                    XCTAssertEqual([back[0], back[2], back[3]], [arabic ? 333 : 16, 44, 44], variant.id)
                     let pixels = try Pixels(path)
-                    let columns = (0..<28).map { offset in
-                        pixels.within(x: locale == "ar" ? 392 - Double(offset) : Double(offset), y: back[1], width: 1, height: back[3])
+                    /// How far the point is from the bar's own color.
+                    func ink(_ column: Int, _ row: Int) throws -> Double {
+                        func at(_ column: Int) throws -> Pixels.RGB {
+                            try XCTUnwrap(pixels.within(x: Double(arabic ? 392 - column : column), y: back[1] + Double(row), width: 1, height: 1).first)
+                        }
+                        let (drawn, bar) = (try at(column), try at(1))
+                        return max(abs(drawn.red - bar.red), abs(drawn.green - bar.green), abs(drawn.blue - bar.blue))
                     }
-                    let bar = try XCTUnwrap(columns[0].first)
-                    return columns.indices.filter { columns[$0].contains { max(abs($0.red - bar.red), abs($0.green - bar.green), abs($0.blue - bar.blue)) > 0.3 } }
+                    // The glass: its rim crosses the circle's middle row.
+                    XCTAssertGreaterThan(try (14..<19).map { try ink($0, 22) }.max() ?? 0, 0.02, variant.id)
+                    return try (0..<80).map { column in (column, try (0..<44).filter { try ink(column, $0) > 0.5 }) }.filter { !$0.rows.isEmpty }
                 }
                 let english = try chevron("en"), arabic = try chevron("ar")
-                XCTAssertGreaterThan(try XCTUnwrap(english.first), 4, "\(textSize) dark \(dark): \(english)")
-                XCTAssertEqual(arabic, english, "\(textSize) dark \(dark)")
+                for (locale, drawn) in [("en", english), ("ar", arabic)] {
+                    let said = "\(locale) \(textSize) dark \(dark): \(drawn)"
+                    let tip = try XCTUnwrap(drawn.first, said), end = try XCTUnwrap(drawn.last, said)
+                    XCTAssertTrue(tip.column > 20 && end.column < 56, "inside the circle, no label: \(said)")
+                    XCTAssertLessThan(tip.rows.last! - tip.rows[0], end.rows.last! - end.rows[0], "its tip outermost: \(said)")
+                }
             }
         }
     }
 
     /// What UIKit draws and names is in the variant's language, as in an app
     /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
-    /// button with no room for the list's title says "Back" in it, a compact
-    /// date picker is named in it, and the large title is in its face,
-    /// Nastaliq in Urdu, narrower than the Arabic one of the same words. An
-    /// English or Arabic session opened before is as it was after. Opt in as
-    /// the tests above.
+    /// button of a list with no title and a compact date picker are named in it, and the large title
+    /// is in its face, Nastaliq in Urdu, narrower than the Arabic one of the
+    /// same words. An English or Arabic session opened before is as it was
+    /// after. Opt in as the tests above.
     func testUIKitsWordsAndFaceAreTheVariantsLanguages() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -624,7 +763,7 @@ final class SimulatorTests: XCTestCase {
         let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
         var text = try String(contentsOf: screens, encoding: .utf8)
         for (from, to) in [
-            ("        .navigationTitle(\"Tasks\")\n", "        .navigationTitle(Text(verbatim: \"Every task there is to do in the house\"))\n"),
+            ("        .navigationTitle(\"Tasks\")\n", ""),
             ("        .navigationTitle(item.title)\n", "        .navigationTitle(Text(verbatim: \"دیکھ بھال\")).navigationBarTitleDisplayMode(.large)\n"),
             ("            Text(item.title).font(.title2)", "            DatePicker(selection: .constant(Date(timeIntervalSince1970: 1_700_000_000)), displayedComponents: .date) { Text(verbatim: \"x\") }.accessibilityIdentifier(\"on\")\n            Text(item.title).font(.title2)"),
         ] {
@@ -636,35 +775,21 @@ final class SimulatorTests: XCTestCase {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let hosts = try kept(copy, IOSHostTests.scratch)
         defer { hosts.close() }
-        /// The frame's digest, the date picker's name, the words read in the
-        /// bar's drawing, whether its back button draws any beside its
-        /// chevron, in the outer 28 points, and the width of the title's ink in points.
-        func drawn(_ locale: String) throws -> (sha256: String, picker: String?, bar: String, label: Bool, title: Double) {
+        /// The frame's digest, the back button's name and the date picker's,
+        /// and the width of the title's ink in points.
+        func drawn(_ locale: String) throws -> (sha256: String, names: [String?], title: Double) {
             let path = out.appendingPathComponent("\(locale).png").path
             let capture = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path)
-            let back = try XCTUnwrap(capture.elements.first { $0.role == "back" }, "\(capture.elements)").frame
             let title = try XCTUnwrap(capture.elements.first { $0.id == "navigation-title" }, "\(capture.elements)").frame
             let pixels = try Pixels(path)
             let inked = stride(from: 0.0, to: 393, by: 1).filter { x in
                 pixels.within(x: x, y: title[1], width: 1, height: title[3]).contains { max($0.red, $0.green, $0.blue) < 0.4 }
             }
-            let label = pixels.within(x: locale == "en" ? 28 : 265, y: back[1], width: 100, height: back[3]).contains { $0.blue - $0.red > 0.3 }
-            let image = try XCTUnwrap(NSImage(contentsOfFile: path)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
-            let read = VNRecognizeTextRequest()
-            read.recognitionLanguages = [locale == "en" ? "en-US" : "ar-SA"]
-            read.usesLanguageCorrection = false
-            let bar = try XCTUnwrap(image.cropping(to: CGRect(x: 0, y: (back[1] - 4) * 2, width: 786, height: (back[3] + 8) * 2)))
-            try VNImageRequestHandler(cgImage: bar).perform([read])
-            return (capture.sha256, capture.elements.first { $0.id == "on" }?.label,
-                    (read.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " "), label,
+            return (capture.sha256, [capture.elements.first { $0.role == "back" }?.label, capture.elements.first { $0.id == "on" }?.label],
                     try XCTUnwrap(inked.last) - XCTUnwrap(inked.first))
         }
         let english = try drawn("en"), arabic = try drawn("ar"), urdu = try drawn("ur")
-        XCTAssertEqual([english, arabic, urdu].map(\.picker), ["Date Picker", "منتقي التاريخ", "تاریخ چننے والا"])
-        XCTAssertEqual([english, arabic, urdu].map(\.label), [true, true, true], "the back button's words are drawn")
-        XCTAssertTrue(english.bar.contains("Back"), english.bar)
-        XCTAssertTrue(arabic.bar.contains("رجوع"), arabic.bar)
-        XCTAssertFalse(urdu.bar.contains("Back"), urdu.bar)
+        XCTAssertEqual([english, arabic, urdu].map(\.names), [["Back", "Date Picker"], ["رجوع", "منتقي التاريخ"], ["پیچھے", "تاریخ چننے والا"]])
         XCTAssertLessThan(urdu.title, arabic.title * 0.9, "Nastaliq")
         XCTAssertEqual(try drawn("ar").sha256, arabic.sha256, "Arabic after Urdu")
         XCTAssertEqual(try drawn("en").sha256, english.sha256, "English after Urdu")

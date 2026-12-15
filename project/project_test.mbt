@@ -940,6 +940,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         selected: false,
         part: false,
         multiline: false,
+        truncated: false,
         hit: None,
         background: None,
       },
@@ -956,6 +957,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         selected: false,
         part: false,
         multiline: false,
+        truncated: false,
         hit: None,
         background: None,
       },
@@ -972,6 +974,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         selected: false,
         part: false,
         multiline: true,
+        truncated: true,
         hit: Some([0, 100, 393, 44]),
         background: None,
       },
@@ -988,6 +991,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         selected: false,
         part: false,
         multiline: false,
+        truncated: false,
         hit: None,
         background: Some("#F2F2F7"),
       },
@@ -1063,6 +1067,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
   assert_eq((read[2].multiline, read[0].multiline), (true, false))
+  assert_eq((read[2].truncated, read[0].truncated), (true, false))
   // Each capture's direction is its host's word, none read as left to right.
   let mirrored = @project.evidence(
     "r1",

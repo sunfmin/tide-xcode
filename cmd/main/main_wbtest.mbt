@@ -138,3 +138,110 @@ async test "a command there is not is refused: usage, exit 2" {
 test "the manual is whole" {
   @help.check(manual())
 }
+
+///|
+/// What `argv` asks, as `main` reads it: its `Request`, or the refusal.
+fn asked(argv : Array[String]) -> Result[@core.Request, String] {
+  match manual().parse(argv, env=Map([])) {
+    Run(command, args) => request(command, args)
+    Refused(why) => Err(why)
+    Answer(_) => Err("an answer, not a request")
+  }
+}
+
+///|
+test "each command's arguments are the request they name" {
+  let change : @core.Change = {
+    evidence: "e",
+    base: None,
+    system: "s",
+    revision: "r",
+    critiques: None,
+  }
+  let review = ["--evidence", "e", "--system", "s", "--revision", "r"]
+  let cases : Array[(Array[String], @core.Request)] = [
+    (
+      [
+        "new", "d", "--name", "N", "--bundle-id", "b.n", "--platforms", "ios, macos,",
+      ],
+      New(dir="d", options={
+        name: "N",
+        bundle_id: "b.n",
+        summary: "",
+        platforms: ["ios", "macos"],
+        locales: ["en"],
+        editions: ["main"],
+      }),
+    ),
+    (
+      ["upgrade", "d", "--resolved", "a", "--resolved", "b", "--replay"],
+      Upgrade(
+        dir="d",
+        verb=Apply(dry_run=false, resolved=["a", "b"], replay=true),
+      ),
+    ),
+    (["upgrade", "d", "--rollback"], Upgrade(dir="d", verb=Rollback)),
+    (
+      ["version", "d", "--bump", "minor", "--dry-run"],
+      Version(dir="d", bump=Some(Minor), to=None, dry_run=true, replay=false),
+    ),
+    (
+      ["guidance", "--platform", "macos", "--id", "a", "--id", "b"],
+      Guidance(
+        platform=Some(MacOS),
+        kind=None,
+        how=None,
+        group=None,
+        topic=None,
+        ids=["a", "b"],
+      ),
+    ),
+    (["review", "request", ..review], Review(Ask(change))),
+    (
+      ["review", "check", ..review, "--record", "k", "--base", "o"],
+      Review(
+        Check(
+          { ..change, base: Some("o"), },
+          record=Some("k"),
+          explanations=None,
+        ),
+      ),
+    ),
+    (
+      ["webdriver", "--platform", "ios", "--pool", "live", "--port", "65535"],
+      Webdriver(
+        port=65535,
+        tide_host="",
+        package_dir=None,
+        product=None,
+        idle=600,
+        platform=IOS,
+        pool=Live,
+      ),
+    ),
+  ]
+  for c in cases {
+    assert_eq(asked(c.0), Ok(c.1))
+  }
+}
+
+///|
+test "arguments that contradict or lack each other are refused, saying which" {
+  let cases : Array[(Array[String], String)] = [
+    (["new", "d", "--name", "N"], "--bundle-id"),
+    (["version", "d", "--bump", "minor", "--to", "2.0"], "not both"),
+    (["version", "d", "--replay", "--dry-run"], "give one"),
+    (["upgrade", "d", "--replay", "--dry-run"], "give one"),
+    (["upgrade", "d", "--rollback", "--dry-run"], "`upgrade --rollback`"),
+    (["upgrade", "d", "--rollback", "--resolved", "a"], "`upgrade --rollback`"),
+    (["measure", "d", "--samples", "0"], "positive number"),
+    (["review", "run"], "--request"),
+    (["review", "check", "--evidence", "e"], "`review check`"),
+    (["webdriver", "--port", "65536"], "--port"),
+    (["webdriver", "--idle", "soon"], "--idle"),
+  ]
+  for c in cases {
+    guard asked(c.0) is Err(why) else { fail("not refused: \{c.0.join(" ")}") }
+    assert_true(why.contains(c.1), msg=why)
+  }
+}

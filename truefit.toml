@@ -42,6 +42,12 @@ source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
 check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
 
 [[promise]]
+name = "ios-host-linked-with-its-sdk"
+says = "The iOS host's app is linked recording the SDK it is built with, for the simulator and for iOS, on the Mac or a device."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"
+check = ["test IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS, SimulatorTests/testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"
@@ -804,7 +810,7 @@ name = "ios-app-lifecycle"
 spec = "models/IOSAppLifecycle.tla"
 config = "models/IOSAppLifecycle.cfg"
 limit = 120
-commit = "7d759f2a8c532607b91343acb2b0bf5c99e93e55"
+commit = "dd9695e4dd699a0478b37d69dcdd28d567d08782"
 covers = [
     { action = "Take", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::take" },
     { action = "OpenStart", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
