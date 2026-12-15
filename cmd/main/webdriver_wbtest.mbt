@@ -30,8 +30,9 @@ async fn tide_host() -> String {
 /// name holds `only`, against this binary's `webdriver` and the Tasks
 /// prototype: fails with what they printed unless every one passes. The
 /// pinned client is installed first unless the lock it was installed from is
-/// the lock now (`npm ci`, scripts off).
+/// the lock now (`npm ci`, scripts off). Nothing runs when `mutated`.
 async fn acceptance(only : String) -> Unit {
+  guard !mutated() else { return }
   one_at_a_time.acquire()
   defer one_at_a_time.release()
   let exe = binary()

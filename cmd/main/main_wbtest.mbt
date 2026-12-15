@@ -1,4 +1,14 @@
 ///|
+/// Whether a mutant is what runs (`slimfit help mutants-scope`, "A test kept
+/// out of mutant runs"): a test that builds the host or a generated project
+/// with swift and takes near 30 s or more alone, and the webdriver
+/// acceptance, return at once then, so a range's mutants fit factorium's
+/// hold bound. What only they would catch wants a fast test beside them.
+fn mutated() -> Bool {
+  @env.get_env_var("SLIMFIT_MUTANT") is Some(_)
+}
+
+///|
 /// The binary built for native: the path of its executable.
 async fn binary() -> String {
   let built = @process.run(
