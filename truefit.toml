@@ -860,6 +860,8 @@ source = "docs/adr/0028-variants-a-session-lists.md:7"
 check = [
     "test webdriver shows a project in its own variants, each drawn as the captures manifest names it",
     "test HostTests/testAShotOfAVariantGivenWholeIsItsCapturesFrame",
+    "test a live session draws every scenario of the app template as the host's captures do",
+    "test IOSHostTests/testASessionsFirstFrameDrawsASelectedSidebarRowAsEveryLaterOneDoes",
 ]
 
 [[promise]]

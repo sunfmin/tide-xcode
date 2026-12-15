@@ -572,6 +572,27 @@ const cases = [
     } finally { await b.deleteSession() }
   }],
 
+  ["draws every scenario of the app template as the host's captures do", async (ctx) => {
+    // A Mac toolbar's symbol is drawn otherwise before its window's elements
+    // are read than after: a session has read them, so a capture must have.
+    const out = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-captures-'))
+    ctx.cleanup.push(() => rmSync(out, { recursive: true, force: true }))
+    const app = { pkg: resolve('templates/app'), product: 'TideStarterScenes' }
+    execFileSync(opt('--tide-host'), ['captures', '--package', app.pkg, '--product', app.product, '--targets', 'macOS', '--out', out], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const { captures } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
+    const named = Object.fromEntries(captures.filter((c) => c.variant === 'mac-light').map((c) => [c.scenario, `sha256:${c.sha256}`]))
+    const e = await ctx.endpoint(app)
+    const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
+    try {
+      const shown = {}
+      for (const scenario of Object.keys(named)) {
+        await b.moonlightSelect(scenario)
+        shown[scenario] = (await b.moonlightCapture()).digest
+      }
+      assert.deepEqual(shown, named, 'each is the frame the captures manifest names')
+    } finally { await b.deleteSession() }
+  }],
+
   ["adds with the app template's +, which opens the new item; its title applies as typed, with no Save", async (ctx) => {
     const e = await ctx.endpoint({ pkg: resolve('templates/app'), product: 'TideStarterScenes' })
     const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
