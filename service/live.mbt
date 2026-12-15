@@ -2,10 +2,6 @@
 // its platforms need, by an endpoint that runs already or a child of its own.
 
 ///|
-/// SIGTERM's number on macOS.
-let sigterm : Int32 = 15
-
-///|
 /// How long an endpoint asked to stop may take, ending its sessions and its
 /// host, in milliseconds.
 let stop_ms : Int32 = 20_000
@@ -45,9 +41,7 @@ async fn live(
     let endpoints = @async.all(
       hosts.map(host => {
         () => {
-          endpoint(group, project, m, host, found, tool~, started=p => {
-            children.push(p)
-          }) catch {
+          endpoint(group, project, m, host, found, children, tool~) catch {
             HostFailed(why) => @core.LiveEndpoint::Failed(why~)
             e => Failed(why=e.to_string())
           }
@@ -61,21 +55,16 @@ async fn live(
         @core.LivePlatform::{ platform, endpoint: endpoints[at], }
       }),
     )
-    let started = endpoints.filter_map(e => {
-      if e is Started(url~, ..) {
-        Some(url)
-      } else {
-        None
+    let started = []
+    let failed = []
+    for endpoint in endpoints {
+      match endpoint {
+        Served(reused=false, url~, ..) => started.push(url)
+        Served(..) => ()
+        Failed(why~) => failed.push(why)
       }
-    })
+    }
     if started.is_empty() {
-      let failed = endpoints.filter_map(e => {
-        if e is Failed(why~) {
-          Some(why)
-        } else {
-          None
-        }
-      })
       answer = Some(
         if failed.is_empty() {
           served
@@ -108,21 +97,21 @@ async fn live(
 
 ///|
 /// The endpoint of `project` on `host`: one `found` running, or one started
-/// in `group` and handed to `started`, once any other version's has stopped.
+/// in `group` and added to `children`, once any other version's has stopped.
 async fn endpoint(
   group : @async.TaskGroup,
   project : String,
   m : @project.Manifest,
   host : @design.Platform,
   found : Array[@protocol.Registration],
+  children : Array[@process.Process],
   tool~ : String,
-  started~ : (@process.Process) -> Unit,
 ) -> @core.LiveEndpoint {
   let standing = r => {
     @webdriver.standing(r, package_dir=project, host~, provider=tool)
   }
   if found.iter().find_first(r => standing(r) is Reuse) is Some(r) {
-    return Reused(url=r.url, pid=r.pid)
+    return Served(reused=true, url=r.url, pid=r.pid)
   }
   for r in found {
     if standing(r) is Replace {
@@ -159,8 +148,8 @@ async fn endpoint(
   let said = @json.parse(line) catch { _ => Json::null() }
   match said {
     { "serving": String(url), .. } => {
-      started(child)
-      Started(url~, pid=child.pid)
+      children.push(child)
+      Served(reused=false, url~, pid=child.pid)
     }
     { "error": String(why), .. } => raise HostFailed(why)
     _ =>
@@ -175,7 +164,8 @@ async fn endpoint(
 /// process is gone, its host and what the host held with it.
 async fn stop(r : @protocol.Registration) -> Unit {
   say("live: replacing \{r.provider} at \{r.url}, pid \{r.pid}")
-  kill(r.pid, sigterm) |> ignore
+  // SIGTERM.
+  kill(r.pid, 15) |> ignore
   let gone = @async.with_timeout_opt(stop_ms, () => {
     while runs(r.pid) {
       @async.sleep(50)

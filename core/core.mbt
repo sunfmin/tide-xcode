@@ -217,10 +217,9 @@ pub(all) struct LivePlatform {
 /// The endpoint of a platform's host, as `live` found or made it.
 #derive(Eq, Debug)
 pub(all) enum LiveEndpoint {
+  /// It serves: `reused` when it ran already and is left running, else
   /// `live` started it, and ends it.
-  Started(url~ : String, pid~ : Int32)
-  /// It ran already, and is left running.
-  Reused(url~ : String, pid~ : Int32)
+  Served(reused~ : Bool, url~ : String, pid~ : Int32)
   /// It did not start, and why: its platforms are not served.
   Failed(why~ : String)
 }

@@ -383,17 +383,14 @@ pub impl @json.FromJson for Fault with fn from_json(json, path) {
 ///|
 pub impl ToJson for LivePlatform with fn to_json(self) {
   let platform = Json::string(@help.Table::code(self.platform))
-  let served = (status : String, url : String, pid : Int32) => {
-    Json::object({
-      "platform": platform,
-      "status": Json::string(status),
-      "url": Json::string(url),
-      "pid": ToJson::to_json(pid),
-    })
-  }
   match self.endpoint {
-    Started(url~, pid~) => served("started", url, pid)
-    Reused(url~, pid~) => served("reused", url, pid)
+    Served(reused~, url~, pid~) =>
+      {
+        "platform": platform,
+        "status": Json::string(if reused { "reused" } else { "started" }),
+        "url": Json::string(url),
+        "pid": ToJson::to_json(pid),
+      }
     Failed(why~) =>
       { "platform": platform, "status": "failed", "why": Json::string(why) }
   }

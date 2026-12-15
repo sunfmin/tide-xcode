@@ -135,8 +135,7 @@ pub(all) struct Integration {
 
 #derive(Eq, @debug.Debug)
 pub(all) enum LiveEndpoint {
-  Started(url~ : String, pid~ : Int32)
-  Reused(url~ : String, pid~ : Int32)
+  Served(reused~ : Bool, url~ : String, pid~ : Int32)
   Failed(why~ : String)
 }
 
