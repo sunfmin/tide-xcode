@@ -569,3 +569,30 @@ test "spacing: a value placed after its label on its row has no leading edge to 
     "spacing:S/s#climb",
   ])
 }
+
+///|
+test "spacing: only a sibling on its own row, ending before it, puts it after" {
+  // A row below sits right of the label above it, yet starts its own
+  // leading edge: two such rows 4 pt apart are judged.
+  let label = line("label", "Strecke", [300, 124, 47, 16])
+  let value = line("value", "21,4 km", [355, 124, 47, 16])
+  let first = line("first", "Aufstieg", [351, 164, 51, 16])
+  let second = line("second", "Abstieg", [355, 204, 47, 16])
+  assert_eq(finds("spacing", [label, value, first, second], platform="macOS"), [
+    "spacing:S/s#second",
+  ])
+  // A short label before a wide value on its row is still a row's start:
+  // the value is after it, not it after the value.
+  let short = line("short", "Ort", [300, 124, 20, 16])
+  let wide = line("wide", "Garmisch", [328, 124, 60, 16])
+  let nudged = line("nudged", "Aufstieg", [304, 164, 51, 16])
+  assert_eq(finds("spacing", [short, wide, nudged], platform="macOS"), [
+    "spacing:S/s#nudged",
+  ])
+  // A value touching its label is still after it.
+  let a = line("a", "Strecke", [300, 124, 47, 16])
+  let b = line("b", "21,4 km", [347, 124, 47, 16])
+  let c = line("c", "Aufstieg", [300, 164, 51, 16])
+  let d = line("d", "2.200 m", [351, 164, 47, 16])
+  assert_eq(finds("spacing", [a, b, c, d], platform="macOS"), [])
+}

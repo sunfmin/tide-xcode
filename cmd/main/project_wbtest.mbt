@@ -286,6 +286,7 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
 
 ///|
 async test "check runs a fresh project's checks green, timing each; a broken Swift file is build_failed with its error and log" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
@@ -467,6 +468,7 @@ async test "readiness answers each target's signing and every gap: blocked until
 
 ///|
 async test "rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Mac"
@@ -686,6 +688,7 @@ fn gaps_of(out : Json, prefix : String) -> Array[(String, String)] {
 
 ///|
 async test "release screenshots draws each display on its own platform's host, the Mac's by the macOS host, and stops without the iOS host's credentials; an undeclared scenario is refused" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
@@ -811,6 +814,7 @@ async test "release screenshots draws each display on its own platform's host, t
 
 ///|
 async test "release screenshots names a scenario whose expectations fail once, however many editions draw it" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/Todo"
@@ -853,6 +857,7 @@ async test "release screenshots names a scenario whose expectations fail once, h
 
 ///|
 async test "a replay around a version that keeps every scenario passes; a template change that breaks one names it and blocks, and a rollback is the way back" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
@@ -906,6 +911,7 @@ async test "a replay around a version that keeps every scenario passes; a templa
 
 ///|
 async test "measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
@@ -986,6 +992,7 @@ async test "new writes no host into a project: it carries TideScene alone" {
 
 ///|
 async test "a project the previous release generated measures and replays on this tide-xcode's own host without an upgrade; upgrade retires its host files and rollback brings them back" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = "\{scratch}/MacApp"
@@ -1028,6 +1035,7 @@ async test "a project the previous release generated measures and replays on thi
 
 ///|
 async test "a project whose scenes library speaks module ABI 1 is refused outdated_runtime naming upgrade" {
+  guard !mutated() else { return }
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = mac(exe, scratch)
