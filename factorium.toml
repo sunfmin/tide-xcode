@@ -28,7 +28,8 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # no moon: slimfit's moonbit suite builds and tests with the one
 # scripts/moon-path names. As the tasks line ends, red or by its limit too, it
 # removes the scratch directories in /tmp its killed tests left (slimfit's
-# mutants are such runs), naming them on stderr alone. The step measures the benchmark's apps with the
+# mutants are such runs), naming them on stderr alone.
+# The step measures the benchmark's apps with the
 # tip's release build, once a version (bench/README.md); its `next` files
 # that version's regressions against the one before. Timed 2026-12-14 from
 # a cold _build at load 28-37% (start-end): the step 327 s (the benchmark
