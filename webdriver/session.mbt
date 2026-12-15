@@ -28,10 +28,9 @@ pub(all) struct Offered {
 }
 
 ///|
-/// A variant as a client names it: the profile's fields, which have no text
-/// size, and beside them the `id` the endpoint lists a project's own with,
-/// which tells two of one size, appearance and locale apart. None from a
-/// client that writes the profile's fields alone.
+/// A variant as a client names it: the profile's fields, and beside them the
+/// `id` the endpoint lists a project's own with. None from a client that
+/// writes the profile's fields alone.
 #derive(Eq, Debug)
 pub(all) struct Wanted {
   id : String?
@@ -39,9 +38,15 @@ pub(all) struct Wanted {
 }
 
 ///|
-/// Whether `wanted` names this variant.
+/// Whether `wanted` names this variant: by every field, its text size and
+/// its id only where `wanted` says one.
 fn Offered::is_named(self : Offered, wanted : Wanted) -> Bool {
-  self.variant == wanted.variant && wanted.id.unwrap_or(self.id) == self.id
+  let text_category = match wanted.variant.text_category {
+    None => self.variant.text_category
+    said => said
+  }
+  self.variant == { ..wanted.variant, text_category, } &&
+  wanted.id.unwrap_or(self.id) == self.id
 }
 
 ///|
@@ -59,7 +64,8 @@ fn Offered::wire(self : Offered) -> Json {
 
 ///|
 /// The catalog the host answered, its variants only those the profile can
-/// write; `given`, the project's own, in place of those it declares.
+/// write; `given`, the project's own, in place of those it declares. Only
+/// the project's own say their text size (ADR 0028).
 pub fn Catalog::of(
   catalog : @hostwire.Catalog,
   given? : Array[@hostwire.Variant],
@@ -70,7 +76,11 @@ pub fn Catalog::of(
     variants: given
     .unwrap_or(catalog.variants)
     .filter_map(v => {
-      wire_variant(v).map(o => { ..o, store: given.map(_ => v), })
+      wire_variant(v).map(o => {
+        ..o,
+        variant: { ..o.variant, text_category: given.map(_ => v.text_size), },
+        store: given.map(_ => v),
+      })
     }),
   }
 }

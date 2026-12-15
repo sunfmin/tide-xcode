@@ -253,8 +253,9 @@ pub fn scroll_action(
 
 ///|
 /// A variant of the host's catalog as the profile writes it, with the id
-/// it is known by and its device's platform; none for a variant no host
-/// here renders.
+/// it is known by and its device's platform, its text size left unsaid as
+/// for one a prototype declares (`Catalog::of` says a project's own); none
+/// for a variant no host here renders.
 pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
   // Only a variant of a platform whose host this tide-xcode drives: the
   // endpoint offers no session another host owes (ADR 0002).
@@ -274,8 +275,6 @@ pub fn wire_variant(variant : @hostwire.Variant) -> Offered? {
       } else {
         Light
       },
-      // Two of a project's that differ in text size are told apart by the
-      // `id` beside the fields (ADR 0028).
       text_category: None,
     },
     store: None,
