@@ -1,6 +1,6 @@
 # 0027 · The starter adds with a plain + and applies edits as they are made
 
-Accepted 2026-12-15. Felix, in the QA trial of 0.1.27 (TrailLog, tide-xcode#133): the starter's Mac toolbar added through a text field, and a filled Save, the window's loudest control, sat on every opened item, though nothing modal was open; the iPad's detail carried Save too. That is a web form's add and save, not Apple's. Claude, for him, measured it against Apple's library apps and decided this. It changes the starter of [ADR 0015](0015-recordable-starter.md) and how review reads a form's confirmation.
+Accepted 2026-12-15. Felix, reviewing the captures of the QA trial of 0.1.27 (TrailLog, `.build/tide/evidence/macOS/detail/mac-light-de-large.png`), 2026-12-15: the starter's Mac toolbar added through a text field, and a filled Save, the window's loudest control, sat on every opened item, though nothing modal was open; the iPad's detail carried Save too. That is a web form's add and save, not Apple's. Claude, for him, measured it against Apple's library apps and decided this. It changes the starter of [ADR 0015](0015-recordable-starter.md) and how review reads a form's confirmation.
 
 ## Measured against
 
