@@ -214,6 +214,8 @@ public struct ItemListScreen: View {
                     .tag(item.id)
             }
         }
+        // The selected row's fill, under its white text.
+        .tint(DesignTokens.Colors.accentFill)
     }
 
     /// Opens `id` beside the list, in place of the one opened.
@@ -305,6 +307,7 @@ struct ListStatus: View {
     private func action(_ label: Text, _ id: String, _ sent: AppAction) -> some View {
         Button { send(sent) } label: { label }
             .buttonStyle(.borderedProminent)
+            .tint(DesignTokens.Colors.accentFill)
             #if !os(macOS)
             // 44 pt and more to tap: a regular one is 28.
             .controlSize(.large)

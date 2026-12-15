@@ -12,12 +12,18 @@
     "text.secondary": { "light": "secondaryLabel", "dark": "secondaryLabel" },
     "text.onAccent": { "light": "#FFFFFF", "dark": "#FFFFFF" },
     "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
-    "accent": { "light": "#0A5FCC", "dark": "#0A5FCC" }
+    "surface.grouped": { "light": "systemGroupedBackground", "dark": "systemGroupedBackground" },
+    "surface.row": { "light": "secondarySystemGroupedBackground", "dark": "secondarySystemGroupedBackground" },
+    "accent": { "light": "#0A5FCC", "dark": "#409CFF" },
+    "accent.fill": { "light": "#0A5FCC", "dark": "#0A5FCC" }
   },
   "contrast": [
     { "foreground": "text.primary", "background": "surface.base", "text": "body" },
     { "foreground": "text.secondary", "background": "surface.base", "text": "button" },
-    { "foreground": "text.onAccent", "background": "accent", "text": "button" }
+    { "foreground": "accent", "background": "surface.base", "text": "body" },
+    { "foreground": "accent", "background": "surface.grouped", "text": "body" },
+    { "foreground": "accent", "background": "surface.row", "text": "body" },
+    { "foreground": "text.onAccent", "background": "accent.fill", "text": "body" }
   ],
   "typography": {
     "title": { "style": "largeTitle", "weight": "bold" },

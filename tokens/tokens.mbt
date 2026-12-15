@@ -169,6 +169,17 @@ fn ColorToken::value(self : ColorToken, appearance : String) -> ColorValue? {
 }
 
 ///|
+/// The color token of the app's tint: its interactive text and symbols, the
+/// asset catalog's accent color and the app icon's fill.
+pub let accent_token : String = "accent"
+
+///|
+/// The color token under white text: a prominent button's fill, a selected
+/// row's. The accent itself when the system declares none, so a project
+/// older than the token builds with the views that name it.
+let accent_fill_token : String = "accent.fill"
+
+///|
 /// A type token: a text style, or a custom size relative to one.
 #derive(Eq, Debug)
 pub struct TypeToken {

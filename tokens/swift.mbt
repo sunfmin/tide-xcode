@@ -36,6 +36,12 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   // Fixed colors are the same on every platform; the rest, one block for
   // UIKit and one for AppKit.
   let (uikit, appkit) : (Array[String], Array[String]) = ([], [])
+  let declares = (name : String) => self.colors.iter().any(c => c.name == name)
+  if declares(accent_token) && !declares(accent_fill_token) {
+    line(
+      "    public static let \{swift_name(accent_fill_token)} = \{swift_name(accent_token)}",
+    )
+  }
   for c in self.colors {
     let name = swift_name(c.name)
     guard (c.light, c.dark) is (Some(light), Some(dark)) else { continue }
