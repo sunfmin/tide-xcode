@@ -7,6 +7,23 @@ import XCTest
 
 @testable import TideHost
 
+/// A prototype of one screen, linked into the test: a spinner in a split
+/// view's detail, under the tint an app gives its root.
+private enum Waiting: Prototype {
+    struct State: Codable, Equatable {}
+    enum Action: Codable, Equatable { case none }
+    struct Fixtures: Codable, Equatable {}
+    static let name = "Waiting"
+    static let scenarios = [Scenario<Waiting>("waiting", "Waiting", state: State(), fixtures: Fixtures())]
+    static let variants = [false, true].map { Variant($0 ? "dark" : "light", platform: "Mac", width: 800, height: 600, dark: $0) }
+    static func screen(of state: State) -> String { "waiting" }
+    static func semantics(of state: State) -> [SemanticItem] { [] }
+    static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, Fixtures>) {}
+    static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
+        NavigationSplitView { Text("Side") } detail: { ProgressView() }.tint(.red)
+    }
+}
+
 /// The host on the reference prototype, Examples/Tasks, built once for the
 /// whole case. Every program the host starts runs with a stand-in `xcrun`
 /// and `simctl` first on PATH, which record any use of a simulator.
@@ -401,6 +418,48 @@ final class HostTests: XCTestCase {
             let line = gray(other.frame)
             XCTAssertFalse(line.contains { dark ? $0 > 0.75 : $0 < 0.35 }, "dark \(dark): the secondary row at \(other.frame) draws in the label's color")
         }
+    }
+
+    /// A tinted spinner in a split view's detail is lighter than a dark
+    /// window and darker than a light one, as in an app of that
+    /// appearance: beside a session of the other, and once its session is
+    /// switched to the other.
+    func testAMacCaptureDrawsATintedSpinnerInItsWindowsAppearance() throws {
+        let module = try LoadedModule(
+            describe: { Module<Waiting>.describe() }, call: { Module<Waiting>.call($0) },
+            render: { Module<Waiting>.render($0, $1) },
+            free: { free($0) }, from: "Waiting"
+        )
+        let run = try XCTUnwrap(module.ask(ModuleRequest(.start, scenario: "waiting")).run)
+        func draw(_ canvas: TideHost.Canvas, _ variant: Variant) throws {
+            try canvas.draw(module, RenderRequest(run: run, presentation: Presentation(), variant: variant), fresh: false, of: "waiting")
+        }
+        /// The spinner's furthest grey from the window's, less the window's.
+        func contrast(_ canvas: TideHost.Canvas) throws -> Double {
+            let frame = try XCTUnwrap(canvas.window.contentView?.superview)
+            func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+            let spinner = try XCTUnwrap(views(frame).first { $0 is NSProgressIndicator })
+            let shape = spinner.convert(spinner.bounds, to: frame)
+            let path = out.appendingPathComponent("spinner.png")
+            try Session.write(try canvas.png(opaque: true).png, to: path)
+            let gray = try Pixels(path.path).within(x: shape.minX, y: frame.bounds.height - shape.maxY, width: shape.width, height: shape.height)
+                .map { ($0.red + $0.green + $0.blue) / 3 }
+            // Its corner, first, is the window: no spoke reaches it.
+            return try XCTUnwrap(gray.map { $0 - gray[0] }.max { abs($0) < abs($1) })
+        }
+        let (light, dark) = (Waiting.variants[0], Waiting.variants[1])
+        let (first, second) = (TideHost.Canvas(light, whole: false), TideHost.Canvas(dark, whole: false))
+        defer { first.close(); second.close() }
+        try draw(first, light)
+        try draw(second, dark)
+        XCTAssertLessThan(try contrast(first), -0.3, "light, beside a dark session")
+        XCTAssertGreaterThan(try contrast(second), 0.3, "dark, beside a light session")
+        first.show(dark)
+        try draw(first, dark)
+        second.show(light)
+        try draw(second, light)
+        XCTAssertGreaterThan(try contrast(first), 0.3, "switched to dark")
+        XCTAssertLessThan(try contrast(second), -0.3, "switched to light")
     }
 
     /// A row's button is hit across the row where a click in the row selects
