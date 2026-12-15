@@ -51,7 +51,8 @@ public struct Element: Codable, Equatable {
     /// for the button alone in it, or what UIKit gives a bar's own button.
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
-    /// area it alone shows is drawn in.
+    /// area it alone shows is drawn in; none where that is the Liquid Glass
+    /// of an iPad's sidebar, with nothing drawn on it.
     public var background: String?
 }
 
@@ -119,10 +120,14 @@ enum Evidence {
 
     /// The elements of a frame: each found one shown in the window, named,
     /// its prominence and background read from `png`, drawn at `scale`.
-    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize) -> [Element] {
+    /// `sidebar` is the window at scale 1 with what a sidebar over glass
+    /// draws itself and nothing else: where it is clear, the glass shows.
+    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         let shown = found.filter { !$0.frame.intersection(scene).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
         let pixels = Pixels(png, scale: scale)
+        let onGlass = sidebar.flatMap { Pixels($0, scale: 1) }
+        let columns = shown.filter { $0.role == "sidebar" }.map(\.frame)
         var counts: [String: Int] = [:]
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
         return shown.map { item in
@@ -144,7 +149,8 @@ enum Evidence {
                 let inside = item.role == "sidebar" ? [] : shown.filter { !$0.row }.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
                     planes.contains(role) && frame != own && own.contains(frame)
                 }.map(\.1)
-                background = pixels?.dominant(in: own, excluding: inside + bars)
+                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: inside + bars) == true
+                if !glass { background = pixels?.dominant(in: own, excluding: inside + bars) }
             }
             var prominent = item.confirmation && !item.selected
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
@@ -281,7 +287,7 @@ struct Pixels {
     /// `bucket`, the winning bucket answers its commonest exact color.
     func dominant(in rect: CGRect, excluding: [CGRect]) -> String? {
         var counts: [UInt32: Int] = [:]
-        _ = sample(rect, excluding: excluding) { counts[$0, default: 0] += 1 }
+        _ = sample(rect, excluding: excluding) { counts[$0 & 0xFFFFFF, default: 0] += 1 }
         var buckets: [UInt32: Int] = [:]
         for (rgb, n) in counts { buckets[Pixels.bucket(rgb), default: 0] += n }
         func most<K: Comparable>(_ tally: [K: Int]) -> K? {
@@ -294,6 +300,13 @@ struct Pixels {
     /// `rgb` with each channel to within 4 levels: a dither's neighbours
     /// share one.
     static func bucket(_ rgb: UInt32) -> UInt32 { rgb & 0xFCFCFC }
+
+    /// Whether nothing is drawn in most of `rect` outside `excluding`.
+    func clear(in rect: CGRect, excluding: [CGRect]) -> Bool {
+        var clear = 0
+        let total = sample(rect, excluding: excluding) { if $0 >> 24 == 0 { clear += 1 } }
+        return clear * 2 > total
+    }
 
     /// The share of `rect`'s pixels that are saturated; nil when none is in
     /// the frame.
@@ -310,7 +323,7 @@ struct Pixels {
     }
 
     /// Calls `each` with the color of `rect` at every point outside
-    /// `excluding`, and answers how many it took. A translucent pixel counts
+    /// `excluding`, its alpha in the top byte, and answers how many it took. A translucent pixel counts
     /// as drawn over black: the frame's opaque parts are what a reader sees.
     private func sample(_ rect: CGRect, excluding: [CGRect], _ each: (UInt32) -> Void) -> Int {
         let area = rect.intersection(CGRect(x: 0, y: 0, width: Double(width / scale), height: Double(height / scale)))
@@ -323,7 +336,7 @@ struct Pixels {
                 let (px, py) = (Int(x * Double(scale)), Int(y * Double(scale)))
                 if px < width, py < height, !excluding.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
                     let i = (py * width + px) * 4
-                    each(UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]))
+                    each(UInt32(bytes[i + 3]) << 24 | UInt32(bytes[i]) << 16 | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]))
                     total += 1
                 }
                 x += 1
