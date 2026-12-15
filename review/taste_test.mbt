@@ -110,6 +110,13 @@ test "primary_action: the item opened beside a sidebar or under a back button as
     ),
     ["primary_action:S/s#save"],
   )
+  // Prominent in the content, outside the bar, it confirms no edits.
+  let act = button("act")
+  act["frame"] = [320, 300, 120, 44]
+  assert_eq(
+    finds("primary_action", [bar, sidebar, name, toggle, act], platform="macOS"),
+    [],
+  )
   // The same form with neither, a sheet's, still asks for its confirmation.
   assert_eq(finds("primary_action", [bar, name, toggle]), ["primary_action:S/s"])
   assert_eq(finds("primary_action", [bar, name, toggle, save]), [])

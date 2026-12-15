@@ -119,6 +119,7 @@ final class CapturesTests: XCTestCase {
         let host = Hanging(hangs: ["capture-add-item-iphone-light": 1], relaunches: false)
         let manifest = try Captures.write(host, to: scratch(), log: { _ in })
         XCTAssertEqual(manifest.captures.map(\.scenario), ["list-empty", "list-empty"])
+        XCTAssertEqual(Array(manifest.crashed.keys), ["add-item"], "the scenario drawn whole is owed nothing")
         XCTAssertTrue(manifest.crashed["add-item"]?.contains("no launch") == true, "\(manifest.crashed)")
         XCTAssertThrowsError(try Captures.write(Hanging(hangs: ["capture-list-empty-iphone-light": 1], relaunches: false), to: scratch(), log: { _ in }))
     }

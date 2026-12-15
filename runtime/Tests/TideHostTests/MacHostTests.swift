@@ -56,4 +56,32 @@ final class MacHostTests: XCTestCase {
         XCTAssertTrue(manifest.crashed[scenarios[0]]?.contains("did not answer within 15 s") == true, said)
         XCTAssertTrue(said.contains("ended by signal 15"), said)
     }
+
+    /// `tide-host captures`, as tide-xcode runs it, draws in a `tide-host
+    /// draw` of its own: that process ended mid-run costs no capture.
+    func testTheCapturesCommandOutlivesItsDrawingProcess() throws {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-mac-captures-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: out) }
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let variants = out.appendingPathComponent("variants.json")
+        try JSONEncoder().encode([Variant("mac-light", platform: "Mac", width: 800, height: 600)]).write(to: variants)
+        let process = Process()
+        process.executableURL = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        process.arguments = ["captures", "--package", HostTests.package.path, "--product", "TasksScenes", "--variants", variants.path, "--out", out.path]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        func drawn() -> Bool {
+            FileManager.default.enumerator(at: out, includingPropertiesForKeys: nil)?.contains { ($0 as? URL)?.pathExtension == "png" } == true
+        }
+        while process.isRunning, !drawn() { usleep(20_000) }
+        let drawing = try Command.run(["pgrep", "-P", "\(process.processIdentifier)", "-f", "tide-host draw"]).output
+        let pid = try XCTUnwrap(Int32(drawing.trimmingCharacters(in: .whitespacesAndNewlines)), "no process of its own draws: \(drawing)")
+        kill(pid, SIGTERM)
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        let manifest = try JSONDecoder().decode(Captures.Manifest.self, from: Data(contentsOf: out.appendingPathComponent("manifest.json")))
+        XCTAssertGreaterThan(manifest.captures.count, 1)
+        XCTAssertEqual(manifest.crashed, [:])
+    }
 }
