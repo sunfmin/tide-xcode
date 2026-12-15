@@ -24,6 +24,11 @@ public enum ListPhase: Codable, Equatable, Sendable {
     case failed(String)
     /// The user has not allowed the app to read their items.
     case denied
+
+    /// Whether there is a list, empty or not, to add an item to.
+    var isLoaded: Bool {
+        if case .loaded = self { true } else { false }
+    }
 }
 
 /// Where the user is: the list, then what they opened on top of it.
@@ -115,7 +120,7 @@ public enum TideStarter: Prototype {
         case .loaded(outcome: .denied):
             state.list = .denied
         case .add:
-            guard case .loaded = state.list else { return }
+            guard state.list.isLoaded else { return }
             leave(&state)
             let id = world.makeID("item")
             state.list = .loaded(state.items + [Item(id, "")])
@@ -156,7 +161,10 @@ public enum TideStarter: Prototype {
                 SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
             ]
         case nil:
-            var shown = [SemanticItem(StarterID.title, role: "title", label: "Items")]
+            var shown = [
+                SemanticItem(StarterID.title, role: "title", label: "Items"),
+                SemanticItem(StarterID.add, role: "button", label: "Add Item"),
+            ]
             switch state.list {
             case .loading:
                 shown.append(SemanticItem(StarterID.loading, role: "banner", label: "Loading your items…"))
@@ -167,7 +175,6 @@ public enum TideStarter: Prototype {
                 shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access needed"))
                 shown.append(SemanticItem(StarterID.requestAccess, role: "button", label: "Allow Access"))
             case .loaded(let items):
-                shown.append(SemanticItem(StarterID.add, role: "button", label: "Add Item"))
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
                     shown.append(SemanticItem(StarterID.addFirst, role: "button", label: "Add Item"))

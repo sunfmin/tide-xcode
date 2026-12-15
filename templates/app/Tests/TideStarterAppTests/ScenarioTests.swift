@@ -85,9 +85,12 @@ final class ScenarioTests: XCTestCase {
     }
 
     #if os(macOS)
-    /// The Mac window is titled by its list in every scenario.
+    /// The Mac window is titled by its list in every scenario, and its
+    /// toolbar holds the same items, the + among them: none comes or goes
+    /// as loading ends.
     @MainActor
-    func testEveryScenariosWindowIsTitledByItsList() {
+    func testEveryScenariosWindowIsTitledByItsListUnderOneToolbar() {
+        var toolbars: [String: Int] = [:]
         for scenario in TideStarter.scenarios {
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
@@ -97,12 +100,15 @@ final class ScenarioTests: XCTestCase {
             defer { window.close() }
             window.contentView = NSHostingView(rootView: AppRoot(state: scenario.finish.state) { _ in })
             let end = Date().addingTimeInterval(5)
-            while Date() < end, window.title.isEmpty {
+            while Date() < end, window.title.isEmpty || window.toolbar == nil {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
                 window.layoutIfNeeded()
             }
             XCTAssertEqual(window.title, String(localized: "Items", bundle: .module), scenario.id)
+            toolbars[scenario.id] = window.toolbar?.items.count
         }
+        XCTAssertEqual(toolbars.count, TideStarter.scenarios.count)
+        XCTAssertEqual(Set(toolbars.values).count, 1, "\(toolbars)")
     }
 
     /// A row selected in the sidebar opens in place of the one opened.

@@ -161,6 +161,7 @@ extension TideStarter {
         CommandGroup(replacing: .newItem) {
             Button { send(.add) } label: { Text("Add Item", bundle: .module) }
                 .keyboardShortcut("n")
+                .disabled(!state.list.isLoaded)
         }
         CommandMenu(Text("Item", bundle: .module)) {
             Button { if let id = opened { send(.toggle(id: id)) } } label: {
@@ -193,25 +194,27 @@ public struct ItemListScreen: View {
             .navigationTitle(Text("Items", bundle: .module))
             .toolbar {
                 // Add: a plain +, the list's own bar's (the Mac's toolbar,
-                // over the sidebar), in view however long the list.
-                if case .loaded = list {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { send(.add) } label: {
-                            Label { Text("Add Item", bundle: .module) } icon: { Image(systemName: "plus") }
-                                #if !os(macOS)
-                                // The bar gives a lone symbol 42 pt to tap:
-                                // framed here, the label is the target.
-                                .labelStyle(.iconOnly)
-                                .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
-                                .contentShape(Rectangle())
-                                #endif
-                        }
-                        #if !os(macOS)
-                        .buttonStyle(.borderless)
-                        #endif
-                        .help(Text("Add Item", bundle: .module))
-                        .semantic(StarterID.add)
+                // over the sidebar), in view however long the list. Disabled
+                // where there is no list to add to, never gone: an iPad's
+                // sidebar centres its title in a bar without it, so the
+                // title would jump as loading ends.
+                ToolbarItem(placement: .primaryAction) {
+                    Button { send(.add) } label: {
+                        Label { Text("Add Item", bundle: .module) } icon: { Image(systemName: "plus") }
+                            #if !os(macOS)
+                            // The bar gives a lone symbol 42 pt to tap:
+                            // framed here, the label is the target.
+                            .labelStyle(.iconOnly)
+                            .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
+                            .contentShape(Rectangle())
+                            #endif
                     }
+                    #if !os(macOS)
+                    .buttonStyle(.borderless)
+                    #endif
+                    .help(Text("Add Item", bundle: .module))
+                    .disabled(!list.isLoaded)
+                    .semantic(StarterID.add)
                 }
             }
     }
@@ -407,8 +410,16 @@ public struct ItemDetailScreen: View {
     public var body: some View {
         GeometryReader { pane in
             Form {
+                #if os(macOS)
+                // The action under the title's box, as System Settings has
+                // its own: a button alone in a box is a bar of nothing.
+                Section { titleField } footer: {
+                    toggle.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                #else
                 Section { titleField }
                 Section { toggle }
+                #endif
             }
             .formStyle(.grouped)
             #if os(macOS)
