@@ -573,8 +573,10 @@ final class SimulatorTests: XCTestCase {
 
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
-    /// asks for, so a long name stays whole, as tall as a short one. Opt in
-    /// as the tests above.
+    /// asks for, so a long name stays whole, as tall as a short one. The
+    /// frame and the elements are of one layout: the sidebar's edge is drawn
+    /// where its element ends, left to right and right to left. Opt in as
+    /// the tests above.
     func testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
@@ -603,6 +605,23 @@ final class SimulatorTests: XCTestCase {
             return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
         }
         func sidebar(_ elements: [Element]) throws -> Element { try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)") }
+        for (locale, textSize, width) in [("en", "large", 280.0), ("en", "accessibility3", 420), ("fa", "accessibility3", 420)] {
+            for scenario in ["list-loaded", "list-empty", "new-item", "detail"] {
+                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: textSize, locale: locale)
+                let path = scratch.appendingPathComponent("edge.png").path
+                let read = try sidebar(Captures.capture(hosts, scenario, store: iPad, to: path).elements).frame
+                // A row of points near the window's foot, under every
+                // scenario's text, from the sidebar's side: the color
+                // changes most at the sidebar's edge.
+                let across = try Pixels(path).within(x: 0, y: 1300, width: 1032, height: 0.5)
+                let row = locale == "fa" ? across.reversed() : across
+                let change = zip(row, row.dropFirst()).map { max(abs($0.red - $1.red), abs($0.green - $1.green), abs($0.blue - $1.blue)) }
+                let drawn = try XCTUnwrap(change.indices.max { change[$0] < change[$1] }) + 1
+                let said = "\(scenario) \(locale) \(textSize)"
+                XCTAssertEqual(read[2], width, "read: \(said)")
+                XCTAssertEqual(Double(drawn) / 2, read[2], accuracy: 1, "drawn: \(said)")
+            }
+        }
         for dark in [false, true] {
             let loaded = try sidebar(elements("list-loaded", dark: dark)), empty = try sidebar(elements("list-empty", dark: dark))
             XCTAssertNotNil(loaded.background)
