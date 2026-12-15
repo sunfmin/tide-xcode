@@ -6,11 +6,15 @@ import TideScene
 /// `tide-host`: the macOS host of a prototype's scenes. Every subcommand
 /// prints JSON on stdout; `serve` one reply per command line.
 let usage = """
-    usage: tide-host <serve|export|captures|draw|screenshots|replay|measure> [--package <dir>] [--product <name>]
+    usage: tide-host <build|serve|export|captures|draw|screenshots|replay|measure> [--package <dir>] [--product <name>]
            [--out <path>] [--plan <file>] [--variants <file>] [--define <condition>] [--scratch-path <dir>] [--samples <n>]
            [--platform <macOS|iOS>] [--runtime <mac|simulator>] [--device <udid>[@<ssh host>]] [--host-build <json>]
            [--targets <iOS,iPadOS,macOS>]
 
+      build     builds what `serve` runs on the same arguments, so the next
+                starts at once, and prints one reply: the runtime it will
+                draw on and, on the macOS host, its catalogs. It runs no
+                app and holds no identifier of the iOS host's
       serve     reads one command per line on stdin (HostCommand), answers one
                 reply per line; reloads on every saved source
       export    prints the catalog: every scenario, generated from Swift
@@ -167,12 +171,15 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// This run's directory, removed however the process exits: `serve` leaves
+/// by `exit`, at the end of its input, which runs no `defer`.
+let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
+
 @MainActor
 func main() {
     let options: Options
     do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
-    let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
-    defer { try? FileManager.default.removeItem(at: scratch) }
+    atexit { try? FileManager.default.removeItem(at: scratch) }
     /// The prototype, built and loaded: what every command but `measure` runs on.
     func loaded() throws -> SceneHost {
         try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
@@ -220,6 +227,18 @@ func main() {
             throw HostError.refused("--runtime picks where the iOS host's app runs on this Mac: give it with --platform iOS and no --device")
         }
         switch options.command {
+        case "build":
+            guard options.device == nil, options.runtime != "simulator" else {
+                throw HostError.refused("build prepares the hosts that run on this Mac: give it no --device and no --runtime simulator")
+            }
+            switch options.platform {
+            case .macOS:
+                CommandLoop.emit(try loaded().handle(HostCommand(.catalog)))
+            case .iOS:
+                var reply = HostReply()
+                reply.runtime = try IOSHost.prepare(package: options.package, product: options.product, arguments: options.arguments, scratch: scratch.appendingPathComponent("ios"))
+                CommandLoop.emit(reply)
+            }
         case "serve":
             // The iOS host's app ends with its input, which ends with this
             // process.

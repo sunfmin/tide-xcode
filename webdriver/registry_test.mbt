@@ -12,7 +12,7 @@ fn ios_endpoint(provider : String) -> @protocol.Registration {
       environment: Compatibility,
       os_version: "27.2",
     },
-    app={ project: "Todo", origin: "file:///p/Todo", root: "", },
+    app=Some({ project: "Todo", origin: "file:///p/Todo", root: "", }),
     package_dir=Some("/p/Todo"),
     started="2026-12-15T08:00:00Z",
   )

@@ -182,6 +182,28 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(inside.contains { max($0.red, $0.green, $0.blue) < 0.35 }, "no dark label")
     }
 
+    /// `build` answers what `serve` will show and on what runtime, then ends;
+    /// neither it nor a `serve` whose input ended leaves its directory.
+    func testBuildNamesWhatServeShowsAndNeitherLeavesItsDirectoryBehind() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        for verb in ["build", "serve"] {
+            let process = Process()
+            process.executableURL = binary
+            process.arguments = [verb, "--package", HostTests.package.path, "--product", "TasksScenes"]
+            let stdout = Pipe()
+            (process.standardInput, process.standardOutput) = (FileHandle.nullDevice, stdout)
+            try process.run()
+            let said = stdout.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let reply = try JSONDecoder().decode(HostReply.self, from: said)
+            XCTAssertEqual(reply.catalog?.prototype, "Tasks")
+            XCTAssertEqual(reply.runtime?.system, HostRuntime.current.system)
+            if verb == "build" { XCTAssertEqual(reply.catalogs?.map(\.prototype), host.catalogs.map(\.prototype)) }
+            let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(process.processIdentifier)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.path), "\(verb) left \(scratch.path)")
+        }
+    }
+
     /// `captures --variants`: the variants given are drawn in place of the
     /// catalog's, those of this host's platform alone, the rest named
     /// uncovered (tide-xcode's `evidence` gives the design system's).

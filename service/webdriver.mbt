@@ -35,24 +35,75 @@ priv struct Scene {
 }
 
 ///|
+/// How long the host runs on with no session, in milliseconds: a client that
+/// ends one session and opens the next, as a page loaded again does, finds
+/// it running (ADR 0033).
+let grace_ms : Int64 = 10_000L
+
+///|
+/// The endpoint as served. Its host runs only while a session needs it
+/// (ADR 0033): started by the first New Session, ended once none has been
+/// left for the grace.
 priv struct Provider {
   options : WebdriverOptions
+  /// The variants its project is shown in, in place of its prototype's.
+  own : Array[@hostwire.Variant]?
+  /// What a host it starts runs in.
+  group : @async.TaskGroup
   mut host : Host?
+  /// Held while the host starts or ends.
+  hosting : @async.Mutex
+  /// The New Sessions being answered, which need the host before their
+  /// session is in `scenes`.
+  mut opening : Int32
+  /// When a session last ended, or a New Session was last answered.
+  mut left : Int64
   mut url : String
   scenes : Map[String, Scene]
   /// The prototype's revision: how many builds of different sources it has
   /// shown, from 1.
-  mut revision : @webdriver.Revision
-  /// The app every session shows (`moonlight:app`), known once the host
-  /// has said which prototype it loaded.
-  mut app : @protocol.App
+  revision : @webdriver.Revision
+  /// The runtime the host draws on: as its build names it, then as each host
+  /// started measured it.
+  mut runtime : @protocol.Runtime
+  /// The app every session shows (`moonlight:app`); none while only a
+  /// prototype no host has loaded yet can name it.
+  mut app : @protocol.App?
   subscriptions : Ref[Int32]
+}
+
+///|
+/// The endpoint of `options` before it listens, no host running: its host
+/// will draw on `runtime`, and its sessions show `app`, when known.
+fn Provider::new(
+  options : WebdriverOptions,
+  own : Array[@hostwire.Variant]?,
+  group : @async.TaskGroup,
+  runtime : @protocol.Runtime,
+  app : @protocol.App?,
+) -> Provider {
+  {
+    options,
+    own,
+    group,
+    host: None,
+    hosting: @async.Mutex(),
+    opening: 0,
+    left: @async.now(),
+    url: "",
+    scenes: {},
+    revision: @webdriver.Revision::new(),
+    runtime,
+    app,
+    subscriptions: Ref(0),
+  }
 }
 
 ///|
 /// Serves the Moonlight profile on 127.0.0.1 until stdin closes: announces
 /// `{"serving": url, …}` through `announce` once it listens, and answers what
-/// it stopped. The host child is started first and ended last.
+/// it stopped. What its host runs is built first; the host itself starts with
+/// the first session.
 async fn webdriver(
   options : WebdriverOptions,
   announce : async (Json) -> Unit,
@@ -61,41 +112,19 @@ async fn webdriver(
     Some(dir) => own_variants(dir, options.platform)
     None => None
   }
-  let provider : Provider = {
-    options,
-    host: None,
-    url: "",
-    scenes: {},
-    revision: @webdriver.Revision::new(""),
-    app: { project: "", origin: "", root: "", },
-    subscriptions: Ref(0),
+  let (runtime, prototypes) = built_host(options) catch {
+    e =>
+      return @core.Answer::refuse(
+        NoHost,
+        "the host did not build: \{host_failure(e)}",
+        "check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`); without `--tide-host`, tide-xcode builds the host itself (ADR 0019)",
+      )
   }
+  let app = shown_app(options.package_dir, prototypes.get(0))
   let mut served = 0
-  let mut refused = None
+  let mut answer = None
   @async.with_task_group(group => {
-    let host = Host::start(
-      group,
-      options.tide_host,
-      options.package_dir,
-      options.product,
-      options.platform,
-      own,
-      line => provider.unasked(line),
-    ) catch {
-      e => {
-        refused = Some(
-          @core.Answer::refuse(
-            NoHost,
-            "\{options.tide_host} serve did not start: \{host_failure(e)}",
-            "check `--package` and `--product`, and for the iOS host its signing credentials (`rolesmith env apple-dev-signing -- …`); without `--tide-host`, tide-xcode builds the host itself (ADR 0019)",
-          ),
-        )
-        return
-      }
-    }
-    provider.host = Some(host)
-    provider.revision = @webdriver.Revision::new(host.revision)
-    provider.app = shown_app(options.package_dir, host.catalogs)
+    let provider = Provider::new(options, own, group, runtime, app)
     // Loopback alone: the endpoint is reached from another machine only
     // through a forward the owner sets up (Rex), never by listening wider.
     let server = @http.Server(
@@ -103,19 +132,18 @@ async fn webdriver(
       reuse_addr=true,
     ) catch {
       e => {
-        refused = Some(
+        answer = Some(
           @core.Answer::refuse(
             ListenFailed,
             "could not listen on 127.0.0.1:\{options.port}: \{e}",
             "pass another `--port`, or 0 for a free one",
           ),
         )
-        host.stop()
         return
       }
     }
     provider.url = "http://\{server.local_addr()}"
-    group.spawn_bg(no_wait=true, () => {
+    let serving = group.spawn(no_wait=true, () => {
       server.run_forever(
         (request, conn) => {
           served = served + 1
@@ -124,9 +152,7 @@ async fn webdriver(
         allow_failure=true,
       )
     })
-    if options.idle > 0 {
-      group.spawn_bg(no_wait=true, () => provider.expire())
-    }
+    group.spawn_bg(no_wait=true, () => provider.tend())
     // It is registered once it listens, so whoever reads its line or its
     // file can connect, and until whoever started it closes its stdin.
     provider.registered(() => {
@@ -135,7 +161,7 @@ async fn webdriver(
           provider.url,
           provider=options.provider,
           host=options.platform.host().name(),
-          catalogs=host.catalogs,
+          prototypes~,
         ),
       )
       let _ = @stdio.stdin.drop_all() catch { _ => 0L }
@@ -144,12 +170,12 @@ async fn webdriver(
       provider.end(id)
     }
     server.close()
-    host.stop()
+    // A New Session still starting the host gives up, and none follows it.
+    serving.cancel()
+    provider.rest()
+    answer = Some(Stopped(url=provider.url, requests=served))
   })
-  match refused {
-    Some(answer) => answer
-    None => Stopped(url=provider.url, requests=served)
-  }
+  answer.unwrap()
 }
 
 ///|
@@ -180,8 +206,62 @@ fn host_failure(e : Error) -> String {
 }
 
 ///|
-fn Provider::host(self : Provider) -> Host {
-  self.host.unwrap()
+/// The host a session is shown by: none runs once the session has ended,
+/// which a command that outlasted it finds.
+fn Provider::host(self : Provider) -> Host raise @webdriver.WireError {
+  guard self.host is Some(host) else {
+    raise @webdriver.WireError(
+      InvalidSessionId,
+      "the session has ended, and its host",
+      None,
+    )
+  }
+  host
+}
+
+///|
+/// The host, started now unless one runs: those who ask meanwhile wait for
+/// it. One that does not start is `session not created`, saying why, as the
+/// iOS host's refusal names who holds its identifiers.
+async fn Provider::hosted(self : Provider) -> Host {
+  self.hosting.acquire()
+  defer self.hosting.release()
+  if self.host is Some(host) && !host.ended {
+    return host
+  }
+  let host = Host::start(self.group, self.options, self.own, line => {
+    self.unasked(line)
+  }) catch {
+    e => raise @webdriver.WireError(SessionNotCreated, host_failure(e), None)
+  }
+  self.revision.built(host.revision)
+  self.runtime = host.runtime
+  if self.app is None {
+    self.app = shown_app(
+      self.options.package_dir,
+      host.catalogs.get(0).map(c => c.prototype),
+    )
+  }
+  self.host = Some(host)
+  host
+}
+
+///|
+/// Whether no session is open, nor being opened.
+fn Provider::unused(self : Provider) -> Bool {
+  self.scenes.is_empty() && self.opening == 0
+}
+
+///|
+/// Ends the host, unless none runs or a session needs it, and waits until it
+/// is gone: a New Session meanwhile starts the next.
+async fn Provider::rest(self : Provider) -> Unit {
+  self.hosting.acquire()
+  defer self.hosting.release()
+  if self.host is Some(host) && self.unused() {
+    host.stop()
+    self.host = None
+  }
 }
 
 ///|
@@ -244,10 +324,7 @@ async fn Provider::answer(
 ) -> (Json, Double) {
   match routed.command {
     Status =>
-      return (
-        @webdriver.status(self.options.provider, self.host().runtime),
-        0.0,
-      )
+      return (@webdriver.status(self.options.provider, self.runtime), 0.0)
     NewSession => return (self.new_session(body), 0.0)
     Unsupported(name) =>
       raise @webdriver.fail(
@@ -370,13 +447,21 @@ async fn Provider::answer(
 
 ///|
 /// New Session: the session `@webdriver.Session::new` makes, its scene
-/// opened in the host. Its id is random: holding it is what lets a client
-/// drive the session.
+/// opened in the host, which it starts when none runs. Its id is random:
+/// holding it is what lets a client drive the session.
 async fn Provider::new_session(self : Provider, body : Json) -> Json {
-  let asked = @webdriver.requested(body, self.host().runtime)
+  // What no host here would serve is refused before one starts.
+  @webdriver.requested(body, self.runtime) |> ignore
+  self.opening = self.opening + 1
+  defer {
+    self.opening = self.opening - 1
+    self.left = @async.now()
+  }
+  let host = self.hosted()
+  let asked = @webdriver.requested(body, host.runtime)
   let id = random_id()
-  let (session, open) = @webdriver.Session::new(id, asked, self.host().catalogs)
-  if self.host().ask(open, session=id) is Err(fault) {
+  let (session, open) = @webdriver.Session::new(id, asked, host.catalogs)
+  if host.ask(open, session=id) is Err(fault) {
     raise @webdriver.WireError(SessionNotCreated, fault.error, None)
   }
   let scene : Scene = {
@@ -387,38 +472,45 @@ async fn Provider::new_session(self : Provider, body : Json) -> Json {
     sending: @async.Mutex(),
   }
   self.scenes[id] = scene
-  look(scene, command => self.host().ask(command, session=id))
+  look(scene, command => host.ask(command, session=id))
   session.created(
     asked,
     provider=self.options.provider,
-    app=self.app,
+    app=self.app.unwrap(),
     idle=self.options.idle,
     url=self.url,
   )
 }
 
 ///|
-/// Ends a session: its scene closed in the host, its sockets closed.
+/// Ends a session: its scene closed in the host, if that still answers, and
+/// its sockets.
 async fn Provider::end(self : Provider, id : String) -> Unit {
   guard self.scenes.get(id) is Some(scene) else { return }
   self.scenes.remove(id)
-  let _ = self.host().ask(Close, session=id)
+  self.left = @async.now()
+  (self.host().ask(Close, session=id) |> ignore) catch {
+    _ => ()
+  }
   for socket in scene.sockets {
     socket.close()
   }
 }
 
 ///|
-/// Ends each session unused for longer than its lifetime, every second.
-async fn Provider::expire(self : Provider) -> Unit {
+/// Every second, ends each session unused for longer than its lifetime (0:
+/// none), then the host once no session has needed it for `grace` ms.
+async fn Provider::tend(self : Provider, grace~ : Int64 = grace_ms) -> Unit {
   let limit = self.options.idle.to_int64() * 1000L
   for ;; {
     @async.sleep(1000)
-    let now = @async.now()
     for id, scene in self.scenes {
-      if now - scene.used > limit {
+      if limit > 0L && @async.now() - scene.used > limit {
         self.end(id)
       }
+    }
+    if self.unused() && @async.now() - self.left >= grace {
+      self.rest()
     }
   }
 }
@@ -689,13 +781,14 @@ async fn random_id() -> String {
 
 ///|
 /// The app the prototype at `package_dir` is (`@webdriver.app`): the name
-/// its `tide-xcode.json` gives, when it has one that reads, else the first
-/// prototype the host loaded (`catalogs`); and the Git root and origin of
-/// the package, none outside a repository or without a remote.
+/// its `tide-xcode.json` gives, when it has one that reads, else the
+/// `prototype` the host loads; none while neither is known. With it the Git
+/// root and origin of the package, none outside a repository or without a
+/// remote.
 async fn shown_app(
   package_dir : String?,
-  catalogs : Array[@webdriver.Catalog],
-) -> @protocol.App {
+  prototype : String?,
+) -> @protocol.App? {
   let (named, root) = match package_dir {
     Some(dir) =>
       (
@@ -704,16 +797,21 @@ async fn shown_app(
       )
     None => (None, "")
   }
-  @webdriver.app(
-    named~,
-    prototype=catalogs.get(0).map(c => c.prototype).unwrap_or(""),
-    dir=package_dir,
-    root~,
-    remote=if root == "" {
-      ""
-    } else {
-      git_says(root, ["remote", "get-url", "origin"])
-    },
+  if named is None && prototype is None {
+    return None
+  }
+  Some(
+    @webdriver.app(
+      named~,
+      prototype=prototype.unwrap_or(""),
+      dir=package_dir,
+      root~,
+      remote=if root == "" {
+        ""
+      } else {
+        git_says(root, ["remote", "get-url", "origin"])
+      },
+    ),
   )
 }
 

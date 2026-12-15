@@ -21,6 +21,9 @@ final class IOSHostSetupTests: XCTestCase {
             XCTAssertTrue(said.contains("rolesmith env apple-dev-signing"), said)
             XCTAssertTrue(said.contains("No other host stands in for iOS"), said)
         }
+        XCTAssertThrowsError(try IOSHost.prepare(package: HostTests.package, product: "TasksScenes", scratch: scratch, environment: [:]), "a build ahead is refused as the host is") { error in
+            XCTAssertTrue("\(error)".contains("rolesmith env apple-dev-signing"), "\(error)")
+        }
         XCTAssertEqual(Array(Command.ran.dropFirst(before)), [], "nothing built, signed or launched")
     }
 
@@ -279,6 +282,10 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(host.runtime.iOSAppOnMac, host.device == nil, "on this Mac, or the device itself")
         XCTAssertTrue(["iOS ", "iPadOS "].contains { host.runtime.system.hasPrefix($0) }, host.runtime.system)
         XCTAssertEqual(host.handle(HostCommand(.catalog)).runtime, host.runtime, "catalog answers the runtime")
+        if host.device == nil {
+            let known = try HostRuntime.iOSAppOnThisMac()
+            XCTAssertEqual([known.system, known.idiom], [host.runtime.system, host.runtime.idiom], "what `build` says of it before it runs")
+        }
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "ipad-light"))
         let iphone = capture("a", "iphone"), ipad = capture("b", "ipad")

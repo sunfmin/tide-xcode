@@ -9,21 +9,20 @@ struct LiveWorld {
 }
 
 ///|
-/// The stand-in `tide-host`: the first lines `tide-host serve` writes on the
-/// platform it is started for, then nothing until its stdin closes. As the
-/// real one, the iOS host refuses without its signing credentials.
+/// The stand-in `tide-host`: what `tide-host build` answers on the platform it
+/// is started for. As the real one, the iOS host refuses without its signing
+/// credentials. A host asked to run leaves the file `ran` beside it.
 let live_host : String =
   #|#!/bin/sh
+  #|[ "$1" = build ] || { : >"$(dirname "$0")/ran"; exit 1; }
+  #|shown='"catalogs":[{"abi":2,"prototype":"LivePad","screens":[],"variants":[],"scenarios":[]}],'
   #|runtime='"system":"macOS 27.2","model":"Mac","iOSAppOnMac":false,"idiom":"mac"'
   #|case "$*" in *'--platform iOS'*)
   #|  [ "${APPLE_DEV_P12_B64:-}" = from-optokens ] || { echo 'error: APPLE_DEV_P12_B64 is not set'; exit 1; }
+  #|  shown=
   #|  runtime='"system":"iPadOS 27.2","model":"iPad","iOSAppOnMac":true,"idiom":"pad"';;
   #|esac
-  #|catalog='{"abi":2,"prototype":"LivePad","screens":[],"variants":[],"scenarios":[]}'
-  #|echo "{\"ms\":0,\"catalog\":$catalog,\"runtime\":{\"pid\":1,$runtime,\"screenScale\":2,\"screenWidth\":1,\"screenHeight\":1,\"textScales\":false}}"
-  #|read -r asked
-  #|echo "{\"id\":1,\"ms\":0,\"catalogs\":[$catalog],\"revision\":\"r\"}"
-  #|while read -r asked; do :; done
+  #|echo "{\"ms\":0,$shown\"runtime\":{\"pid\":1,$runtime,\"screenScale\":2,\"screenWidth\":1,\"screenHeight\":1,\"textScales\":false}}"
 
 ///|
 /// Runs `f` in a world of its own.
@@ -125,6 +124,8 @@ async test "live starts a project's hosts, each registered and the iOS one signe
       let urls = each(said, "url")
       assert_true(urls[0] != urls[1])
       assert_eq(world.registered().length(), 2)
+      // Registered, and no session: neither runs its host (ADR 0033).
+      assert_false(@fs.exists("\{world.root}/bin/ran"))
 
       let (code, again) = tide(
         world.exe,

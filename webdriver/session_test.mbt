@@ -746,7 +746,8 @@ test "the host's reply is its frame or its fault, and Open names scenario and va
 ///|
 test "a session id is its random bytes in hex, and a revision counts builds of other sources" {
   assert_eq(@webdriver.hex(b"\x00\x0f\xa5\xff"), "000fa5ff")
-  let revision = @webdriver.Revision::new("d1")
+  let revision = @webdriver.Revision::new()
+  revision.built("d1")
   revision.built("d1")
   assert_eq(revision.count, 1)
   revision.built("d2")
@@ -759,12 +760,9 @@ test "Status and the serving line name the provider, the profile and what the ho
   assert_eq(o.get("moonlight:provider"), Some(Json::string("p")))
   assert_eq(o.get("moonlight:runtimes"), Some([@json.to_json(mac)]))
   assert_eq(
-    @webdriver.serving(
-      "http://127.0.0.1:9",
-      provider="p",
-      host="macOS",
-      catalogs~,
-    ),
+    @webdriver.serving("http://127.0.0.1:9", provider="p", host="macOS", prototypes=[
+      "Tasks", "Notes",
+    ]),
     {
       "serving": "http://127.0.0.1:9",
       "provider": "p",
