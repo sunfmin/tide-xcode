@@ -507,6 +507,51 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(long.frame[3], short.frame[3], "Huehuetenango on one line: \(long) against \(short)")
     }
 
+    /// The starter's opened iPad row keeps the accent of a list with focus
+    /// in a right-to-left session drawn after a left-to-right one, as in
+    /// every one left to right, and in a session captured after another
+    /// opened. Opt in as the tests above.
+    func testARightToLeftIPadsSelectedRowIsFilledAsALeftToRightOnes() throws {
+        guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
+            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+        }
+        guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
+            throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
+        }
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        func fill(_ elements: [Element]) throws -> String? {
+            let row = try XCTUnwrap(elements.first { $0.id == "item-first" }, "\(elements)")
+            return elements.first { $0.role == "container" && $0.frame == row.frame }?.background
+        }
+        for textSize in ["large", "accessibility3"] {
+            for dark in [false, true] {
+                for locale in ["en", "fa"] {
+                    let variant = Variant("ipad-\(locale)-\(textSize)-\(dark)", platform: "iPad", width: 1032, height: 1376, dark: dark, textSize: textSize, locale: locale)
+                    let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                    XCTAssertEqual(try fill(elements), "#0A5FCC", variant.id)
+                }
+            }
+        }
+        for locale in ["en", "fa"] {
+            var open = HostCommand(.open, session: locale, scenario: "detail", finished: true)
+            open.store = Variant("ipad-\(locale)", platform: "iPad", width: 1032, height: 1376, locale: locale)
+            XCTAssertNil(hosts.handle(open).error)
+        }
+        for locale in ["en", "fa", "en"] {
+            let path = scratch.appendingPathComponent("open-\(locale).png").path
+            let capture = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: locale, path: path)).capture)
+            XCTAssertEqual(try fill(capture.elements), "#0A5FCC", "\(locale), both open")
+        }
+    }
+
     /// A field is drawn as in an app launched in the variant's language,
     /// measured in a probe launched with `-AppleLanguages (ar)` (iOS 27.2):
     /// the prompt of an empty one starts at the right in Arabic, and typed

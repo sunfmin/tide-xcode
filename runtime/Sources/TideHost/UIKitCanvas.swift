@@ -45,7 +45,7 @@ final class Canvas {
     }
 
     let window: UIWindow
-    private let container = UIViewController()
+    private let container = Container()
     private var controller: UIViewController?
     /// The shown variant's, answered before the window lays out or draws.
     private var direction = LayoutDirection.leftToRight
@@ -70,6 +70,35 @@ final class Canvas {
         method_setImplementation(method, imp_implementationWithBlock(answer))
         return .weakObjects()
     }()
+
+    /// Under the session's window, what UIKit asks which of its views to
+    /// focus: a list's selected row, as the user who opened it left it.
+    /// Unasked, UIKit chooses for itself: right to left (iOS 27.2) the
+    /// opened item's field over the list, and then focuses neither.
+    private final class Container: UIViewController {
+        override var preferredFocusEnvironments: [any UIFocusEnvironment] {
+            func selected(_ view: UIView) -> UIView? {
+                let list = view as? UICollectionView
+                return list?.indexPathsForSelectedItems?.lazy.compactMap { list?.cellForItem(at: $0) }.first
+                    ?? view.subviews.lazy.compactMap(selected).first
+            }
+            return selected(view).map { [$0] } ?? super.preferredFocusEnvironments
+        }
+    }
+
+    /// Gives the window's list the focus UIKit would in its own time, when
+    /// the session focuses no field: a list without it fills its selected
+    /// row grey, not in the tint. The windows share their scene's one focus,
+    /// so a session drawn later takes it, and a capture asks again.
+    private func focusList() {
+        guard Canvas.unfocused.contains(window), let system = UIFocusSystem.focusSystem(for: window) else { return }
+        if (system.focusedItem as? UIView)?.window !== window {
+            // UIKit hears no request of a window while another has focus.
+            if system.focusedItem != nil { window.makeKey() }
+            system.requestFocusUpdate(to: window)
+        }
+        system.updateFocusIfNeeded()
+    }
 
     /// `whole` is the macOS host's: an iOS window has no bars of its own.
     init(_ variant: Variant, whole: Bool) {
@@ -189,6 +218,7 @@ final class Canvas {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
         window.layoutIfNeeded()
+        focusList()
     }
 
     /// One turn of the run loop, waiting a few milliseconds for work queued
@@ -204,6 +234,7 @@ final class Canvas {
         let whole = window.bounds
         let bounds = rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).intersection(whole) } ?? whole
         AppDirection.use(direction)
+        focusList()
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
         format.scale = CGFloat(scale)
@@ -274,6 +305,7 @@ final class Canvas {
     /// A screen a sheet covers is none of it: no touch and no VoiceOver
     /// reaches it, and its own scenario captures it.
     func found() -> [Found] {
+        focusList()
         var found: [Found] = []
         // The found elements that are stock UIKit controls, by index.
         var stock: [Int] = []

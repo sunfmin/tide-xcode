@@ -1,0 +1,9 @@
+{
+  "tree": "af436f8d02993f8311be2bee7e9f8829fa26ee6b+d1fba762150c532c",
+  "lines": 21,
+  "serves": "tide-xcode#181",
+  "considered": "Extending the existing refusal (unfocused) to canBecomeFocused alone: tried, SwiftUI's VerticalTextView was still chosen and the rows stayed grey. Making the window key before drawing: tried, no list then got focus. The simulator tests' shared opt-in guard and host setup, copied in each test of the file, left as its siblings have it.",
+  "reviewer": "grok:01a27aa3-c803-7a92-9538-7dc3e6cba0d3:grok-4.7-build",
+  "author": "claude-code:3294c88f-b204-5cb1-a874-f41c3000f6b6:opus",
+  "as_is": "Container.preferredFocusEnvironments is the walk that names the selected cell UIKit will not choose in right-to-left, and focusList is the separate request that makes this window key and takes back the scene's one focus; settle, the bitmap draw, and found each read appearance on their own, so each call stays, and the test's opt-in, variant sweep, and two-session captures are the pins for that while the ADR lines only replace wording."
+}
