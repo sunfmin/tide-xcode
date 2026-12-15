@@ -80,6 +80,10 @@ pub(all) enum Request {
     idle~ : Int32,
     platform~ : @design.Platform,
   )
+  /// `tide-xcode live <dir>`: serves the project on each host its platforms
+  /// need, on an endpoint that runs or one it starts; with `unbind`, its app
+  /// kept out of Factorium first.
+  Live(dir~ : String, unbind~ : Bool)
   /// `tide-xcode add <dir> <module>`.
   Add(dir~ : String, capability~ : @project.Module)
 }
@@ -202,6 +206,26 @@ pub(all) struct Finding {
 }
 
 ///|
+/// One platform of a project `live` serves.
+#derive(Eq, Debug)
+pub(all) struct LivePlatform {
+  platform : @design.Platform
+  endpoint : LiveEndpoint
+}
+
+///|
+/// The endpoint of a platform's host, as `live` found or made it.
+#derive(Eq, Debug)
+pub(all) enum LiveEndpoint {
+  /// `live` started it, and ends it.
+  Started(url~ : String, pid~ : Int32)
+  /// It ran already, and is left running.
+  Reused(url~ : String, pid~ : Int32)
+  /// It did not start, and why: its platforms are not served.
+  Failed(why~ : String)
+}
+
+///|
 /// Why `tide-xcode` refused a command.
 #derive(Eq, Debug)
 pub(all) enum Refusal {
@@ -254,6 +278,8 @@ pub(all) enum Refusal {
   /// The project's scenes library speaks a module ABI newer than the host
   /// reads: a newer tide-xcode last wrote its TideScene.
   OutdatedTool
+  /// Moonlight did not unbind the app, so nothing was served.
+  UnbindFailed
 }
 
 ///|
@@ -283,6 +309,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     ModuleDocument,
     OutdatedRuntime,
     OutdatedTool,
+    UnbindFailed,
   ]
 }
 
@@ -312,6 +339,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     ModuleDocument => "module_document"
     OutdatedRuntime => "outdated_runtime"
     OutdatedTool => "outdated_tool"
+    UnbindFailed => "unbind_failed"
   }
 }
 
@@ -364,6 +392,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The project's scenes library speaks a module ABI older than the host this tide-xcode built reads (its TideScene predates it; ADR 0019): run `tide-xcode upgrade <dir>`, which brings TideScene current."
     OutdatedTool =>
       "The project's scenes library speaks a module ABI newer than the host this tide-xcode built reads (a newer tide-xcode wrote its TideScene; ADR 0019): upgrade tide-xcode, then run the command again."
+    UnbindFailed =>
+      "`live --unbind` could not have Moonlight keep the app out of Factorium, so it served nothing: the message says what `moonlight unbind` answered."
   }
 }
 
@@ -523,6 +553,12 @@ pub(all) enum Answer {
   /// `webdriver`'s answer once its stdin closed: where it served and how many
   /// requests it answered.
   Stopped(url~ : String, requests~ : Int32)
+  /// Where `live` serves the project at `project` (its real path), each of
+  /// its platforms: said once all are up, and its answer when it started
+  /// none.
+  Live(project~ : String, platforms~ : FixedArray[LivePlatform])
+  /// `live`'s answer once it stopped: the endpoints it had started.
+  LiveStopped(stopped~ : FixedArray[String])
   /// `host`'s answer, once the host it ran ended: its command line and its
   /// exit code, which the binary exits with.
   Hosted(argv~ : FixedArray[String], code~ : Int32)
@@ -594,6 +630,7 @@ pub fn Refusal::exit_code(
     ModuleDocument => ExitCode::new(23)
     OutdatedRuntime => ExitCode::new(24)
     OutdatedTool => ExitCode::new(25)
+    UnbindFailed => ExitCode::new(26)
   }
 }
 
@@ -922,9 +959,16 @@ pub fn Answer::keeping(
 }
 
 ///|
-/// `seconds` after the Unix epoch, `YYYY-MM-DD HH:MM UTC` (proleptic
-/// Gregorian, Hinnant's days-to-civil).
+/// `seconds` after the Unix epoch, `YYYY-MM-DD HH:MM UTC`.
 fn utc(seconds : Int64) -> String {
+  let at = rfc3339(seconds)
+  "\{at.clamped_view(end=10)} \{at.clamped_view(start=11, end=16)} UTC"
+}
+
+///|
+/// `seconds` after the Unix epoch, `YYYY-MM-DDTHH:MM:SSZ` (proleptic
+/// Gregorian, Hinnant's days-to-civil).
+pub fn rfc3339(seconds : Int64) -> String {
   let days = (if seconds >= 0L { seconds } else { seconds - 86399L }) / 86400L
   let of_day = seconds - days * 86400L
   let z = days + 719468L
@@ -937,5 +981,5 @@ fn utc(seconds : Int64) -> String {
   let month = if mp < 10L { mp + 3L } else { mp - 9L }
   let year = yoe + era * 400L + (if month <= 2L { 1L } else { 0L })
   let two = (n : Int64) => if n < 10L { "0\{n}" } else { "\{n}" }
-  "\{year}-\{two(month)}-\{two(day)} \{two(of_day / 3600L)}:\{two(of_day % 3600L / 60L)} UTC"
+  "\{year}-\{two(month)}-\{two(day)}T\{two(of_day / 3600L)}:\{two(of_day % 3600L / 60L)}:\{two(of_day % 60L)}Z"
 }

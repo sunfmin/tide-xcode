@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Felix decided that tide-xcode registers its endpoints and offers one command per project, and that Moonlight only reads.",
+  "source": "docs/adr/0031-live.md:5",
+  "why": "who decided the split between the tools; what tide-xcode does of it is promised below"
+}

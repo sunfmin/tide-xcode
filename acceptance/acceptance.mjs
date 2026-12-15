@@ -27,11 +27,16 @@ const SEMANTIC = profile.locatorStrategies[0].name
 const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
 
+// The registry of every endpoint started here: their own, so no Moonlight on
+// this Mac shows a test's endpoint or registers its app in Factorium.
+const stateHome = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-state-'))
+process.on('exit', () => rmSync(stateHome, { recursive: true, force: true }))
+
 // The endpoint, started as its help says: its first line is where it serves.
 async function endpoint({ idle = 600, pkg = opt('--package'), product = 'TasksScenes', env = {} } = {}) {
   const child = spawn(opt('--binary'), [
     'webdriver', '--tide-host', opt('--tide-host'), '--package', pkg, '--product', product, '--idle', String(idle),
-  ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } })
+  ], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, XDG_STATE_HOME: stateHome, ...env } })
   const out = []
   const err = []
   const lines = createInterface({ input: child.stdout })
@@ -127,8 +132,11 @@ const cases = [
     const failed = []
     for (const [name, run] of conformance) {
       // No `start`: a case that needs a second reference provider beside this
-      // one skips itself, as against the suite's own --provider.
-      const c = { url: e.url, opened: [] }
+      // one skips itself, as against the suite's own --provider. `command`
+      // starts another endpoint, which registers itself and is stopped by
+      // SIGTERM.
+      const command = [opt('--binary'), 'webdriver', '--tide-host', opt('--tide-host'), '--package', opt('--package'), '--product', 'TasksScenes']
+      const c = { url: e.url, opened: [], command: `exec ${command.map((a) => `'${a}'`).join(' ')}` }
       try { await run(c) } catch (error) { if (!error.skip) failed.push(`${name}: ${String(error.message).split('\n')[0]}`) }
       for (const b of c.opened) await b.deleteSession().catch(() => {})
     }

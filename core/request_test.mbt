@@ -23,6 +23,7 @@ test "every request reads back from its JSON" {
     Review(Check(change, record=Some("r.json"), explanations=None)),
     Check(dir="Todo"),
     Evidence(dir="Todo"),
+    Live(dir="Todo", unbind=true),
     Measure(dir="Todo", samples=5),
     Release(verb=Rehearse, dir="Todo"),
     Version(dir="Todo", bump=Some(Minor), to=None, dry_run=true, replay=false),

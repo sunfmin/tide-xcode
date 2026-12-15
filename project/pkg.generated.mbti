@@ -251,6 +251,7 @@ pub fn Manifest::new(name~ : String, bundle_id~ : String, summary~ : String, pla
 pub fn Manifest::next(Self, bump~ : Bump?, to~ : String?) -> Result[Self, String]
 pub fn Manifest::problems(Self) -> Array[String]
 pub fn Manifest::read(@json.Json) -> Self raise @input.InputError
+pub fn Manifest::scenes(Self) -> String
 pub fn Manifest::text(Self) -> String
 pub impl @json.ToJson for Manifest
 
