@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import TideScene
 import XCTest
 
@@ -69,6 +70,31 @@ final class ScenarioTests: XCTestCase {
         run.send(.open(id: "item-first"))
         XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
     }
+
+    #if os(macOS)
+    /// The untitled item opens with the cursor in its title; a titled one
+    /// takes no focus.
+    @MainActor
+    func testOnlyAnUntitledItemOpensWithTheCursorInItsTitle() {
+        func editing(_ item: Item) -> Bool {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: ItemDetailScreen(item: item) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let end = Date().addingTimeInterval(item.title.isEmpty ? 5 : 0.5)
+            while Date() < end, !(window.firstResponder is NSTextView) {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+            return window.firstResponder is NSTextView
+        }
+        XCTAssertTrue(editing(Item("item-1", "")))
+        XCTAssertFalse(editing(TideStarter.sample[0]))
+    }
+    #endif
 
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
