@@ -110,3 +110,28 @@ test "live reuses its own version's endpoint of the project and host, replaces a
     Reuse,
   )
 }
+
+///|
+test "a project's endpoint registers the runtimes of the platforms it declares alone" {
+  let measured : @protocol.Runtime = {
+    platform: "ipados",
+    device_family: "mac",
+    environment: Compatibility,
+    os_version: "27.2",
+  }
+  let registered = (declared : Array[@design.Platform]) => {
+    @webdriver.registration(
+      "http://127.0.0.1:52001",
+      pid=42,
+      provider="tide-xcode/2",
+      measured~,
+      declared~,
+      app=None,
+      package_dir=Some("/p/Todo"),
+      started="2026-12-15T08:00:00Z",
+    ).runtimes.map(r => r.platform)
+  }
+  assert_eq(registered([IPadOS, MacOS]), ["ipados"])
+  assert_eq(registered([IOS, MacOS]), ["ios"])
+  assert_eq(registered([IOS, IPadOS, MacOS]), ["ipados", "ios"])
+}

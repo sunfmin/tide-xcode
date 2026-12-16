@@ -18,28 +18,41 @@ pub fn target(json : Json) -> @protocol.Target raise WireError {
 }
 
 ///|
-/// The runtimes a host measured as `measured` serves, it first: itself, and
-/// for the iOS host's app on a Mac, that app as each platform the iOS host
-/// renders, iPadOS and iOS, both in compatibility mode on the Mac (ADR 0018).
-pub fn runtimes(measured : @protocol.Runtime) -> Array[@protocol.Runtime] {
-  guard measured.environment is Compatibility else { return [measured] }
-  let others = ["ipados", "ios"]
-    .filter(p => p != measured.platform)
-    .map(p => { ..measured, platform: p, })
-  [measured, ..others]
+/// The runtimes a host measured as `measured` serves, in this order:
+/// itself, and for the iOS host's app on a Mac, that app as each platform
+/// the iOS host renders, iPadOS and iOS, both in compatibility mode on the
+/// Mac (ADR 0018); of those, only the platforms a project `declared`, every
+/// one for a package that is no project (ADR 0032).
+pub fn runtimes(
+  measured : @protocol.Runtime,
+  declared? : Array[@design.Platform],
+) -> Array[@protocol.Runtime] {
+  let rendered = if measured.environment is Compatibility {
+    let others = ["ipados", "ios"]
+      .filter(p => p != measured.platform)
+      .map(p => { ..measured, platform: p, })
+    [measured, ..others]
+  } else {
+    [measured]
+  }
+  guard declared is Some(platforms) else { return rendered }
+  let codes = platforms.map(p => @help.Table::code(p))
+  rendered.filter(r => codes.contains(r.platform))
 }
 
 ///|
 /// The runtime that serves a session bound to `target` on a host measured as
-/// `measured`: the first of its runtimes that satisfies it, the measured one
-/// for a session bound to none. A target none satisfies is refused
-/// `session not created` (`target-unavailable`), naming the runtimes there
-/// are and the opt-in a compatibility mode needs.
+/// `measured`, for a project that `declared` its platforms: the first of its
+/// runtimes that satisfies it, the measured one for a session bound to none.
+/// A target none satisfies is refused `session not created`
+/// (`target-unavailable`), naming the runtimes there are, the platforms the
+/// project declares and the opt-in a compatibility mode needs.
 pub fn bind(
   measured : @protocol.Runtime,
   target : @protocol.Target?,
+  declared? : Array[@design.Platform],
 ) -> @protocol.Runtime raise WireError {
-  let served = runtimes(measured)
+  let served = runtimes(measured, declared?)
   guard target is Some(t) else { return measured }
   for r in served {
     if r.satisfies(t) {
@@ -52,10 +65,19 @@ pub fn bind(
     Simulator | VirtualMachine => ", which stands in for no device"
     Device => ""
   }
-  let names = served.map(@design.runtime_name).join(" or ")
+  let project = match declared {
+    Some(platforms) =>
+      " Its project declares \{platforms.map(p => p.name()).join(" and ")}, and is served on those alone."
+    None => ""
+  }
+  let names = if served.is_empty() {
+    "nothing its project declares"
+  } else {
+    served.map(@design.runtime_name).join(" or ")
+  }
   raise WireError(
     SessionNotCreated,
-    "no runtime here serves \{t.platform} on \{@design.a(t.device_family)}: this provider runs \{names}\{why}. A target is served by a device of its family, or by its platform's compatibility mode where the client accepts compatibility for it; no simulator or other host stands in",
+    "no runtime here serves \{t.platform} on \{@design.a(t.device_family)}: this provider runs \{names}\{why}. A target is served by a device of its family, or by its platform's compatibility mode where the client accepts compatibility for it; no simulator or other host stands in.\{project}",
     Some({
       reason: TargetUnavailable,
       matches: None,

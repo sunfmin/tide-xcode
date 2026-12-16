@@ -50,6 +50,7 @@ async fn Provider::register(self : Provider) -> String? {
     pid=getpid(),
     provider=self.options.provider,
     measured=self.runtime,
+    declared?=self.declared,
     app=self.app,
     package_dir=match self.options.package_dir {
       Some(dir) => Some(@fs.realpath(dir))
