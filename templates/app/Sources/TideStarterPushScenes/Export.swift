@@ -13,7 +13,7 @@ public func call(_ request: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>
 
 @_cdecl("tide_render")
 public func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
-    MainActor.assumeIsolated { Module<PushFlow>.render(view, request) }
+    MainActor.assumeIsolated { Module<PushFlow>.render(view, request, stacked: true) }
 }
 
 @_cdecl("tide_free")

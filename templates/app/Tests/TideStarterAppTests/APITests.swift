@@ -5,7 +5,9 @@ import XCTest
 
 final class APITests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(APIFlow.self, module: "api")
+        assertCapability(APIFlow.self, module: "api", sentences: [
+            APIID.loading: nil, APIID.cancelled: APIID.load, APIID.denied: nil, APIID.failure: APIID.retry,
+        ])
     }
 
     func testTheGeneratedClientMakesTheDocumentsRequests() async throws {

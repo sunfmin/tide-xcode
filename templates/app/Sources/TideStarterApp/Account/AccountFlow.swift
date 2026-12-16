@@ -58,8 +58,8 @@ public enum AccountFlow: Prototype {
     public static func semantics(of state: State) -> [SemanticItem] {
         var shown = [SemanticItem(AccountID.title, role: "title", label: "Account")]
         let signIn = [
-            SemanticItem(AccountID.apple, role: "button", label: "Sign in with Apple"),
-            SemanticItem(AccountID.china, role: "button", label: "Sign in with China Login"),
+            SemanticItem(AccountID.apple, role: "choice", label: "Sign in with Apple"),
+            SemanticItem(AccountID.china, role: "choice", label: "Sign in with China Login"),
         ]
         switch state.phase {
         case .signedOut:
@@ -84,7 +84,7 @@ public enum AccountFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "person.crop.circle") { id in
             switch id {
             case AccountID.apple: send(.signIn(.apple))
             case AccountID.china: send(.signIn(.china))

@@ -18,6 +18,9 @@ public enum AnalyticsFlow: Prototype {
     public enum Action: Codable, Equatable {
         case track(AnalyticsEvent)
         case flush
+        /// Opens the app's privacy choices: the app's shell does, as they are
+        /// the consent module's screen.
+        case openPrivacyChoices
         case answered(batch: [SentEvent], delivered: Bool)
     }
 
@@ -36,6 +39,8 @@ public enum AnalyticsFlow: Prototype {
         case .answered(let batch, let delivered):
             state.failed = !delivered
             if delivered { state.delivered += batch } else { state.queue.putBack(batch) }
+        case .openPrivacyChoices:
+            break
         }
     }
 
@@ -49,6 +54,7 @@ public enum AnalyticsFlow: Prototype {
         }
         if state.queue.dropped > 0 {
             shown.append(SemanticItem(AnalyticsID.dropped, role: "banner", label: "Collection is off until you allow it."))
+            shown.append(SemanticItem(AnalyticsID.privacyChoices, role: "button", label: "Privacy Choices"))
         }
         shown += state.delivered.enumerated().map { SemanticItem("\(AnalyticsID.sent).\($0.offset)", role: "row", label: $0.element.name) }
         shown.append(SemanticItem(AnalyticsID.flush, role: "button", label: "Send Now"))
@@ -57,8 +63,12 @@ public enum AnalyticsFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
-            if id == AnalyticsID.flush { send(.flush) }
+        CapabilityScreen(semantics(of: state), symbol: "chart.bar") { id in
+            switch id {
+            case AnalyticsID.flush: send(.flush)
+            case AnalyticsID.privacyChoices: send(.openPrivacyChoices)
+            default: break
+            }
         }
     }
 
@@ -99,6 +109,7 @@ public enum AnalyticsID {
     public static let waiting = "analytics.waiting"
     public static let failure = "analytics.failure"
     public static let dropped = "analytics.dropped"
+    public static let privacyChoices = "analytics.privacy-choices"
     public static let sent = "analytics.sent"
     public static let flush = "analytics.flush"
 }

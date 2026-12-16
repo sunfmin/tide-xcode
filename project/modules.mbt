@@ -152,13 +152,13 @@ pub impl @help.Table for Module with fn help(self) {
     Account =>
       "Sign in with Apple and a China-market login (the owner links its SDK) behind one `AccountClient`, each with cancelled and denied fixtures. An app offering a third-party login offers Sign in with Apple beside it."
     Purchase =>
-      "StoreKit 2: products, a purchase carrying the account's token, restore, and the entitlement each leaves (active, expired, revoked, pending under Ask to Buy). `StoreKit/Products.storekit` declares the products; its tests run the live client against it in a macOS test host, no real purchase made."
+      "StoreKit 2: products, a purchase carrying the account's token, restore, and the entitlement each leaves (active, expired, revoked, pending under Ask to Buy). `StoreKit/Products.storekit` declares the products; its tests run the live client against it in a macOS test host, no real purchase made. Signed out, it offers Sign In: the app's shell opens the account screen on the flow's `signIn`."
     Analytics =>
-      "Typed events generated from `analytics/tracking-plan.json`, each queued only while consent permits analytics and sent in batches; a failed batch waits for the next. First-party analytics only: tracking across other companies' apps needs App Tracking Transparency, which this module does not do."
+      "Typed events generated from `analytics/tracking-plan.json`, each queued only while consent permits analytics and sent in batches; a failed batch waits for the next. First-party analytics only: tracking across other companies' apps needs App Tracking Transparency, which this module does not do. While collection is off it offers Privacy Choices: the app's shell opens them on the flow's `openPrivacyChoices`."
     Support =>
       "A message to support, its draft kept until sent, with app and system versions attached only while consent permits diagnostics."
     Push =>
-      "Remote notifications asked for only with the user's consent and an account: the app's own question first, then the system's prompt, then APNs registration and the token uploaded for the account. A refusal offers the app's notification settings: the app's shell opens them, by `LivePushClient.openSettings()`, on the flow's `openSettings`."
+      "Remote notifications asked for only with the user's consent and an account: the app's own question first, then the system's prompt, then APNs registration and the token uploaded for the account. A refusal offers the app's notification settings: the app's shell opens them, by `LivePushClient.openSettings()`, on the flow's `openSettings`. Without consent or an account it offers the screen that gives it, which the shell opens on `openPrivacyChoices` and `signIn`."
   }
 }
 

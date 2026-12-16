@@ -5,10 +5,28 @@ import XCTest
 
 /// What every capability module's flow holds to (`tide-xcode help modules`):
 /// each scenario meets its expectations, and one runs on each fixture,
-/// `<module>-<fixture>`.
-func assertCapability<P: Prototype>(_ flow: P.Type, module: String, file: StaticString = #filePath, line: UInt = #line) {
+/// `<module>-<fixture>`. `sentences` names each banner its states show and
+/// the button that does what it tells the person to do, nil where it tells
+/// them nothing to do: a state that says what to do offers it.
+func assertCapability<P: Prototype>(
+    _ flow: P.Type, module: String, sentences: [String: String?], file: StaticString = #filePath, line: UInt = #line
+) {
     for scenario in P.scenarios {
         XCTAssertEqual(scenario.failures(), [], scenario.id, file: file, line: line)
+        var run = scenario.start
+        for step in [.advance(0)] + scenario.steps {
+            run.take(step)
+            let items = P.semantics(of: run.state)
+            XCTAssertEqual(items.filter { $0.role == "title" }.count, 1, scenario.id, file: file, line: line)
+            for banner in items where banner.role == "banner" {
+                guard let button = sentences[banner.id] else {
+                    XCTFail("\(scenario.id): “\(banner.label)” (\(banner.id)) is in no `sentences`", file: file, line: line)
+                    continue
+                }
+                let offered = button == nil || items.contains { $0.id == button && ["button", "choice"].contains($0.role) }
+                XCTAssertTrue(offered, "\(scenario.id): “\(banner.label)” offers no \(button ?? "")", file: file, line: line)
+            }
+        }
     }
     let ids = Set(P.scenarios.map(\.id))
     XCTAssertEqual(ids.count, P.scenarios.count, "scenario IDs repeat", file: file, line: line)

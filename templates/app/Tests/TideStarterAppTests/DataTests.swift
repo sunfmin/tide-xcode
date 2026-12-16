@@ -5,7 +5,9 @@ import XCTest
 
 final class DataTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(DataFlow.self, module: "data")
+        assertCapability(DataFlow.self, module: "data", sentences: [
+            DataID.ready: nil, DataID.migrated: nil, DataID.readOnly: nil, DataID.recovered: DataID.retry,
+        ])
     }
 
     func open(_ text: String?, writable: Bool = true, migrations: [Schema.Migration] = Schema.migrations) throws -> (OpenOutcome, MemoryStorage) {
