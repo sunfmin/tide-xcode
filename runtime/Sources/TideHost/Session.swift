@@ -99,6 +99,7 @@ public final class Session {
     /// height) times `scale` and drawn in its appearance.
     func capture(as path: URL, revision: String, scale: Int = 2) throws -> (capture: Capture, png: Data) {
         try Session.admit(variant)
+        let mapless = canvas.settleMaps()
         // Read before the frame is drawn: the first reading of a window's
         // elements changes what it draws, a selected row's fill on iOS and
         // a toolbar's symbol on the Mac, and a live session has read them.
@@ -120,8 +121,8 @@ public final class Session {
             platform: variant.platform, rightToLeft: variant.layoutDirection == .rightToLeft, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar, pictures: canvas.pictures),
-            approximations: Canvas.approximations(of: variant), runtime: .current,
-            undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond
+            approximations: Canvas.approximations(of: variant) + (mapless ? ["a live map is drawn without its tiles, a blank or a bare grid: none came within \(Int(LiveMap.bound)) s"] : []), runtime: .current,
+            undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond, mapless: mapless ? true : nil
         )
         return (capture, png)
     }

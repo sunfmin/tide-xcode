@@ -59,6 +59,7 @@ pub(all) struct Capture {
   runtime : HostRuntime?
   undrawn : Array[String]?
   beyond : Beyond?
+  mapless : Bool?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)

@@ -214,6 +214,9 @@ pub(all) struct Capture {
   /// How much of the screen's content is scrolled out of the frame; none
   /// when the frame holds it all.
   beyond : Beyond?
+  /// True when a map the screen draws live got no tiles in time; none when
+  /// each did.
+  mapless : Bool?
 }
 
 ///|

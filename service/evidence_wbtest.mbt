@@ -73,6 +73,7 @@ async fn todo(
     runtime: None,
     undrawn: None,
     beyond: Some({ above: 0, below: 812, }),
+    mapless: Some(true),
   }
   let drawn : @hostwire.CapturesManifest = {
     host_build: None,
@@ -128,6 +129,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       fail("no capture runs past: \{answer.stringify()}")
     }
     assert_true(past.has_prefix("macOS,"), msg=past)
+    // As is its live map, which got no tiles.
+    assert_eq(a.get("mapless"), a.get("beyond"))
     // The evidence written names it too, beside the Mac's capture.
     let written = @review.Evidence::read(
       @json.parse(@fs.read_text(path)),

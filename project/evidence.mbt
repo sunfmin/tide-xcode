@@ -114,6 +114,7 @@ pub fn evidence(
           above: b.above.to_double(),
           below: b.below.to_double(),
         }),
+        mapless: c.mapless.unwrap_or(false),
         elements: elements.map(e => {
           id: e.id,
           role: e.role,

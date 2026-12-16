@@ -90,7 +90,7 @@ pub(all) struct Beyond {
 /// A state whose screen holds more than its capture shows, and the variants
 /// it does in, each as its capture's id writes it.
 #derive(Eq, Debug, ToJson)
-pub(all) struct RunsPast {
+pub(all) struct StateVariants {
   state : String
   variants : FixedArray[String]
 }
@@ -114,6 +114,9 @@ pub struct Capture {
   /// its image nor its elements. None when it shows all, and in evidence
   /// written before its host said so.
   beyond : Beyond?
+  /// A map its screen draws live got no tiles: a blank or a bare grid
+  /// stands in its place, which is the capture's lack and not the app's.
+  mapless : Bool
   elements : FixedArray[Element]
 }
 
@@ -213,10 +216,25 @@ pub fn Evidence::historical(self : Evidence) -> Array[(String, String)] {
 ///|
 /// Each state whose screen runs past its capture, with the variants it does
 /// in, in the captures' order.
-pub fn Evidence::beyond(self : Evidence) -> Array[RunsPast] {
+pub fn Evidence::beyond(self : Evidence) -> Array[StateVariants] {
+  self.states_where(c => c.beyond is Some(_))
+}
+
+///|
+/// Each state a capture of which shows no tiles of its live map, with the
+/// variants it does not in, in the captures' order.
+pub fn Evidence::mapless(self : Evidence) -> Array[StateVariants] {
+  self.states_where(c => c.mapless)
+}
+
+///|
+fn Evidence::states_where(
+  self : Evidence,
+  holds : (Capture) -> Bool,
+) -> Array[StateVariants] {
   let found : Map[String, Array[String]] = Map([])
   for c in self.captures {
-    if c.beyond is Some(_) {
+    if holds(c) {
       found.get_or_init(c.state, () => []).push(c.variant.label())
     }
   }
@@ -349,7 +367,7 @@ fn platform(
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
-    "beyond",
+    "beyond", "mapless",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -383,6 +401,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       }
       None => None
     },
+    mapless: o.flag("mapless", false),
     elements: FixedArray::from_array(
       o
       .items("elements")
@@ -519,17 +538,22 @@ let elements_field : String = "elements"
 
 ///|
 /// Writes into a capture's JSON what its host says of its layout only when
-/// it holds: right to left, and what the screen holds beyond it.
+/// it holds: right to left, what the screen holds beyond it, and a live map
+/// without its tiles.
 fn write_layout(
   capture : Map[String, Json],
   right_to_left : Bool,
   beyond : Beyond?,
+  mapless : Bool,
 ) -> Unit {
   if right_to_left {
     capture["right_to_left"] = Json::boolean(true)
   }
   if beyond is Some(beyond) {
     capture["beyond"] = ToJson::to_json(beyond)
+  }
+  if mapless {
+    capture["mapless"] = Json::boolean(true)
   }
 }
 
@@ -551,7 +575,7 @@ pub impl ToJson for Capture with fn to_json(self) {
     },
     "elements": ToJson::to_json(self.elements),
   }
-  write_layout(capture, self.right_to_left, self.beyond)
+  write_layout(capture, self.right_to_left, self.beyond, self.mapless)
   Json::object(capture)
 }
 
@@ -651,8 +675,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 ///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, whether it is laid out right to left, the host that drew it, its
-/// image and that image's SHA-256, what its screen holds beyond it, and each
-/// element the host read.
+/// image and that image's SHA-256, what its screen holds beyond it, whether a
+/// live map lacks its tiles, and each element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -663,6 +687,7 @@ pub(all) struct Drawn {
   sha256 : String
   image : String
   beyond : Beyond?
+  mapless : Bool
   elements : Array[DrawnElement]
 }
 
@@ -688,7 +713,7 @@ pub fn drawn(
       "image": Json::string(c.image),
       "elements": Json::array(c.elements.map(e => e.to_json())),
     }
-    write_layout(capture, c.right_to_left, c.beyond)
+    write_layout(capture, c.right_to_left, c.beyond, c.mapless)
     Json::object(capture)
   })
   let json : Map[String, Json] = {

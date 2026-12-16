@@ -1045,12 +1045,15 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
 }
 
 ///|
-test "a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer" {
+test "a capture whose screen runs past it, or whose live map has no tiles, says so, the evidence names its state and variants, and the review request carries it to the reviewer" {
   let long = (text_size : String, below : Double) => {
     guard capture("Jar", "detail", [button("save")], text_size~) is Object(o) else {
       fail("no capture")
     }
     o["beyond"] = { "above": 0, "below": Json::number(below) }
+    if below > 100 {
+      o["mapless"] = true
+    }
     Json::object(o)
   }
   let read = evidence("r1", [
@@ -1071,6 +1074,10 @@ test "a capture whose screen runs past it says how far, the evidence names its s
       ],
     },
   ])
+  // A live map without its tiles is named the same way.
+  assert_eq(read.mapless(), [
+    { state: "detail", variants: ["iOS,390x844,light,en,accessibility3"], },
+  ])
   // The reviewer's own copy, its elements moved out, keeps it.
   let request = ToJson::to_json(
     @review.request(read, None, system(), @design.catalog()),
@@ -1078,7 +1085,11 @@ test "a capture whose screen runs past it says how far, the evidence names its s
   let asked = @review.VerdictRequest::new(request, "/d")
   guard @input.parse(asked.text, "the verdict request")
     is {
-      "scope": [_, { "beyond": beyond, .. }, Object(whole)],
+      "scope": [
+        Object(mapped),
+        { "beyond": beyond, "mapless": True, .. },
+        Object(whole),
+      ],
       "instructions": String(told),
       ..
     } else {
@@ -1086,7 +1097,8 @@ test "a capture whose screen runs past it says how far, the evidence names its s
   }
   assert_eq(beyond, { "above": 0, "below": 812 })
   assert_eq(whole.get("beyond"), None)
-  assert_true(told.contains("`beyond`"), msg=told)
+  assert_eq(mapped.get("mapless"), None)
+  assert_true(told.contains("`beyond`") && told.contains("`mapless`"), msg=told)
 }
 
 ///|

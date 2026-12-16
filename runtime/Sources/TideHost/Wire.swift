@@ -312,6 +312,9 @@ public struct Capture: Codable, Equatable {
     /// How much of the screen's content is scrolled out of the frame, which
     /// is one screen of it. None when the frame holds it all.
     public var beyond: Beyond?
+    /// True when a map the screen draws live got no tiles in time: the frame
+    /// shows a blank or a bare grid in its place. None otherwise.
+    public var mapless: Bool?
 }
 
 /// The height of a scroll container's content its frame does not show, in
@@ -487,8 +490,14 @@ public enum CommandLoop {
         }
     }
 
-    private static func answerLine(_ line: String, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
-        DispatchQueue.main.sync {
+    /// Answers `line` on the main run loop, returning once it is answered.
+    /// Never in a block of the main queue: the turns of the run loop a
+    /// command takes would then leave that queue waiting, and a live map's
+    /// tiles come on it (docs/adr/0056-a-live-map-is-waited-for.md).
+    static func answerLine(_ line: String, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
+        let answered = DispatchSemaphore(value: 0)
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            defer { answered.signal() }
             MainActor.assumeIsolated {
                 guard let command = try? JSONDecoder().decode(HostCommand.self, from: Data(line.utf8)) else {
                     let names = HostCommand.Name.allCases.map(\.rawValue).joined(separator: ", ")
@@ -497,6 +506,8 @@ public enum CommandLoop {
                 emit(answer(command))
             }
         }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+        answered.wait()
     }
 
     /// Writes `value` as one line of JSON on stdout.
