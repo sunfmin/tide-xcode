@@ -701,12 +701,60 @@ test "type_scale: an iOS section's header is the heading of its own rows, not of
 }
 
 ///|
+test "type_scale: the header macOS draws over a grouped Form's section is its section's heading; a page's is the screen's" {
+  // An inspector beside a board (macOS 27.2, 1440 pt wide).
+  let header = line(
+    "header",
+    "Row 3, Block 2",
+    [1140, 62, 80, 14],
+    points=11.0,
+    weight="semibold",
+  )
+  header["heading"] = true
+  let section = el("section", "container", [1130, 82, 300, 117], fields={
+    "background": "#F8F8F8",
+  })
+  let row = el("row", "container", [1130, 82, 300, 39], fields={
+    "background": "#F8F8F8",
+  })
+  let label = line("label", "Pattern", [1140, 92, 45, 16], points=13.0)
+  let last = line("last", "Sewn", [1140, 169, 34, 16], points=13.0)
+  let board = line("board", "Winter Quilt", [300, 100, 200, 26], points=22.0)
+  let form = [section, row, header, label, last, board]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="1440x900")
+  }
+  assert_eq(scale(form), [])
+  // The 6 pt to it are macOS's too; the app's own box is judged.
+  let gaps = (box : Map[String, Json]) => {
+    finds("spacing", [header, box], platform="macOS", size="1440x900")
+  }
+  assert_eq(gaps(section), [])
+  let card = el("card", "container", [1130, 82, 300, 117], fields={
+    "background": "#FFF4E0",
+  })
+  assert_eq(gaps(card), ["spacing:S/s#card"])
+  // A row the app draws larger than the system does, or a header smaller.
+  last["points"] = 15.0
+  assert_eq(scale(form), ["type_scale:S/s#header"])
+  last["points"] = 13.0
+  header["points"] = 10.0
+  assert_eq(scale(form), ["type_scale:S/s#header"])
+  header["points"] = 11.0
+  // Over no section, or under one, it is the screen's heading.
+  assert_eq(scale([header, label, last]), ["type_scale:S/s#header"])
+  header["frame"] = [1140, 209, 80, 14]
+  assert_eq(scale(form), ["type_scale:S/s#header"])
+}
+
+///|
 test "sample_content: developer text trips it; what a person would write does not" {
   for
     said in [
       "Review it on the host", "Item 1", "Lorem ipsum dolor", "items.add", "itemFirst",
       "Test", "test test", "Test – 1", "Test item", "test 1", "Test item, Due in 31 days · Whole house",
-      "Row 7", "Row 7, Widest", "Widest, Row 7, Decrement",
+      "Row 7", "Row 7, Widest", "Widest, Row 7, Decrement", "Row 1", "Cell 3", "Cell 3, Block 2",
+      "Row 1, Item 2", "Row 1, Due in 2 days",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
@@ -717,7 +765,8 @@ test "sample_content: developer text trips it; what a person would write does no
     said in [
       "Buy oat milk", "Call the dentist at 9", "Pick up the contest form", "Test the smoke alarms, Due in 31 days · Whole house",
       "Host dinner on Friday", "Capture, edit and share", "دھوئیں کا الارم test کریں",
-      "Sample item", "Widest Row, 7 dots", "Widest Row, 7 dots, Decrement",
+      "Sample item", "Widest Row, 7 dots", "Widest Row, 7 dots, Decrement", "Row 3, Block 2",
+      "Row 3, Block 2, Churn Dash", "Seat 4, Row 12",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
