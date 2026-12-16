@@ -536,6 +536,122 @@ test "readable_width: a Mac field over the readable width, or a line over 80 cha
 }
 
 ///|
+/// A Mac window's `Table`, a `heading` beside it: its header and two rows of
+/// three cells, each saying what `said` holds for it, the second row drawn in
+/// `fill`.
+fn table(
+  said : Array[String],
+  fill~ : String = "#F4F5F5",
+  part~ : Bool = true,
+) -> Array[Map[String, Json]] {
+  let box = (id, frame, fill : String) => {
+    el(id, "container", frame, fields={
+      "background": Json::string(fill),
+      "part": Json::boolean(part),
+    })
+  }
+  let elements = [
+    el("window", "container", [0, 0, 1440, 900], fields={
+      "background": "#FFFFFF",
+    }),
+    line("heading", "Nights", [20, 660, 80, 16], points=13),
+    el("table", "container", [0, 708, 1440, 192], fields={
+      "background": "#FFFFFF",
+    }),
+    box("header", [0, 708, 1440, 28], "#FFFFFF"),
+  ]
+  for i, text in said {
+    let x = 16.0 + (i % 3).to_double() * 257.0
+    let y = 741.0 + (i / 3).to_double() * 24.0
+    elements.push(
+      box("cell-\{i}", [x, y, 240, 24], if i < 3 { "#FFFFFF" } else { fill }),
+    )
+    elements.push(line("text-\{i}", text, [x, y + 4, 60, 16], points=13))
+  }
+  elements
+}
+
+///|
+/// Every key the rules find in a Mac window of `elements`, but the coverage
+/// of its variants.
+fn mac_window(elements : Array[Map[String, Json]]) -> Array[String] raise {
+  found([
+    capture("S", "s", elements, platform="macOS", host="macOS", size="1440x900"),
+  ])
+  .map(f => f.0)
+  .filter(key => !key.has_prefix("coverage"))
+}
+
+///|
+test "a Mac Table's rows trip no rule, alternating or selected, its cells' values equal" {
+  let said = ["Biella", "0 m", "14 km", "Fanes", "0 m", "14 km"]
+  for fill in ["#F4F5F5", "#841D41", "#DCDCDC"] {
+    assert_eq(mac_window(table(said, fill~)), [], msg=fill)
+  }
+  // Its host reads the Table's own fill between its cells: a row's, or one
+  // the app gives it.
+  let filled = (fill : String) => {
+    let elements = table(said)
+    elements[2]["background"] = Json::string(fill)
+    mac_window(elements)
+  }
+  assert_eq(filled("#F4F5F5"), [])
+  assert_eq(filled("#FFF4E0"), ["off_token:S/s#table", "backgrounds:S/s"])
+  // The same boxes drawn by the app.
+  let own = mac_window(table(said, part=false))
+  for
+    key in [
+      "card:S/s#cell-3", "off_token:S/s#cell-3", "spacing:S/s#cell-1", "repeated_text:S/s#text-1",
+    ] {
+    assert_true(own.contains(key), msg="\{key} in \{own.join(", ")}")
+  }
+  // A Table of one column runs from side to side.
+  let wide = (part : Bool) => {
+    let elements = table([])
+    elements.push(
+      el("cell", "container", [0, 741, 1440, 24], fields={
+        "background": "#F4F5F5",
+        "part": Json::boolean(part),
+      }),
+    )
+    mac_window(elements).contains("backgrounds:S/s")
+  }
+  assert_eq((wide(true), wide(false)), (false, true))
+}
+
+///|
+test "a card the app draws beside a Mac Table, and what it draws in a cell, are still judged" {
+  let said = ["Biella", "0 m", "14 km", "Fanes", "0 m", "14 km"]
+  let finds = (more : Array[Map[String, Json]]) => {
+    mac_window([..table(said), ..more])
+  }
+  let card = el("card", "container", [20, 100, 400, 200], fields={
+    "background": "#FFF4E0",
+  })
+  assert_eq(finds([card]), ["off_token:S/s#card", "card:S/s#card"])
+  // In the second row's first cell, whose fill is the system's.
+  let chip = el("chip", "container", [100, 767, 60, 20], fields={
+    "background": "#FFF4E0",
+  })
+  let found = finds([chip])
+  assert_true(found.contains("card:S/s#chip"), msg=found.join(", "))
+  let faint = line("faint", "Closed", [100, 769, 60, 16], points=13)
+  faint["foreground"] = "#B0B0B0"
+  faint["background"] = "#F4F5F5"
+  faint["measured"] = true
+  let found = finds([faint])
+  assert_true(found.contains("contrast:S/s#faint"), msg=found.join(", "))
+  let small = el("go", "button", [100, 769, 18, 16], fields={ "label": "Go" })
+  let found = finds([small])
+  assert_true(found.contains("target_size:S/s#go"), msg=found.join(", "))
+  // A heading may name the row it opens; one cell says a thing once.
+  let again = line("again", "Fanes", [20, 400, 60, 16], points=13)
+  assert_eq(finds([again]), [])
+  again["frame"] = [100, 769, 60, 16]
+  assert_true(finds([again]).contains("repeated_text:S/s#text-3"))
+}
+
+///|
 test "readable_width: a phone Form stretched across a regular-width iPad pane trips it; one at a readable width does not" {
   // KanjiDeck's detail on the 13-inch iPad (QA v0.1.22, docs/qa): the field 672
   // pt wide, the Toggle's switch 643 pt from its row's leading edge.

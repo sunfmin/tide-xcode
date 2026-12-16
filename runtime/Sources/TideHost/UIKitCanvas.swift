@@ -591,10 +591,15 @@ final class Canvas {
 
     /// Where a touch acts on a bar's button UIKit draws as a control of its
     /// own (`Evidence.touched`), read by hit testing; nil when the control is
-    /// the app's own view.
+    /// the app's own view. A disabled one takes no touch: it has the area it
+    /// would take enabled, where the touch falls to a view it is in.
     private func touched(_ element: NSObject, drawn: CGRect) -> CGRect? {
         guard let control = element as? UIControl else { return nil }
-        return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
+        return Evidence.touched(drawn, in: window.bounds) { point in
+            guard let hit = window.hitTest(point, with: nil) else { return false }
+            return hit.isDescendant(of: control)
+                || !control.isEnabled && control.isDescendant(of: hit) && control.point(inside: control.convert(point, from: window), with: nil)
+        }
     }
 
     /// The columns UIKit draws over glass, each `sidebar` and an inspector,
@@ -671,11 +676,24 @@ final class Canvas {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs. False when it took no activation.
+    /// action runs, or with none its list selects the row it is in, as a
+    /// touch there does. False when neither took it.
     func press(_ element: NSObject) -> Bool {
         if element.accessibilityActivate() { return true }
-        guard let control = element as? UIControl else { return false }
+        guard let control = element as? UIControl else { return select(rowOf: element) }
         control.sendActions(for: .touchUpInside)
+        return true
+    }
+
+    /// Selects the list row `element` is drawn in through the list's
+    /// delegate, which UIKit asks and tells of a touch; false in none a
+    /// touch selects.
+    private func select(rowOf element: NSObject) -> Bool {
+        guard let list = ground(of: element) as? UICollectionView, let frame = frame(of: element),
+              let row = list.indexPathForItem(at: list.convert(CGPoint(x: frame.midX, y: frame.midY), from: window)),
+              list.allowsSelection, list.delegate?.collectionView?(list, shouldSelectItemAt: row) != false else { return false }
+        list.selectItem(at: row, animated: false, scrollPosition: [])
+        list.delegate?.collectionView?(list, didSelectItemAt: row)
         return true
     }
 

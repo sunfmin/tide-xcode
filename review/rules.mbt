@@ -153,9 +153,9 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar or inspector, nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar or inspector, nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
-      "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field (AD-143, AD-144)."
+      "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field; and a Mac `Table`'s values, which may be equal in two rows or name what a title does: what a cell (a `container` that is a `part`) holds is compared within that cell alone (AD-143, AD-144)."
     Primary =>
       "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none. A modal form (a sheet, an editor that can be cancelled: no `sidebar` and no `back` in the capture, and on macOS and iPadOS a field outside the window's inspector, the window-high `container` on its trailing edge, which an iPad at compact width presents as a sheet) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar, under a back button or in a Mac's or an iPad's inspector, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, unless it navigates: the sidebar's, a `toolbar`'s before its `navigation-title` (a calendar's arrows), or content before the window-high column that holds every field (a calendar's days beside an inspector), disabled where there is nowhere to go (AD-174). A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action, nor does a button for the colors of a picture it shows (a `Canvas`, an image), read `prominent` only where the rest of it is drawn filled, nor does a `toggle`, a mark drawn filled once it is on (a row's check, a `Button` with `.accessibilityAddTraits(.isToggle)`) (AD-196, AD-145, AD-173)."
     MacNavigation =>
@@ -167,11 +167,11 @@ pub impl @help.Table for Rule with fn help(self) {
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
-      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns) makes no card (AD-170, AD-161, AD-150)."
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns, a Mac `Table`'s rows) makes no card; what the app fills in a Table's cell does (AD-170, AD-161, AD-150)."
     Backgrounds =>
-      "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
+      "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars and a Mac `Table`'s rows, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer, \{form_inspector_gap} to its header in an inspector (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), or between a section's footer (a `container` as wide as the row it starts under, and not filled as it is) and the next section, nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label) (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer, \{form_inspector_gap} to its header in an inspector (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), or between a section's footer (a `container` as wide as the row it starts under, and not filled as it is) and the next section, nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label), nor any gap or edge of a Mac `Table`'s cell or header (a `container` that is a `part`), though what the app puts in one cell is spaced as anywhere (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector: at that size or larger it is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
     Sample =>
@@ -257,11 +257,33 @@ fn Gather::found(self : Gather) -> Array[Found] {
 ///|
 /// Whether `e` is a stock container filled with the system's own color (a
 /// List's or a Form's grouped background or section, a sidebar, a split
-/// view's column): a fill the app did not choose.
+/// view's column), or with a Table's rows': a fill the app did not choose.
 fn Capture::stock(self : Capture, e : Element) -> Bool {
-  grouping(e.role) &&
-  e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
-  @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
+  self.table_fill(e) ||
+  (
+    grouping(e.role) &&
+    e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
+    @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
+  )
+}
+
+///|
+/// Whether `e` shows the fill of a Mac `Table`'s rows, alternating or
+/// selected: one of its cells, or the Table around one that is filled alike,
+/// as its host reads it between them.
+fn Capture::table_fill(self : Capture, e : Element) -> Bool {
+  e.table_part() ||
+  (
+    e.role == "container" &&
+    self.elements
+    .iter()
+    .any(cell => {
+      cell.table_part() &&
+      cell.background == e.background &&
+      self.around(cell) is Some(table) &&
+      table.id == e.id
+    })
+  )
 }
 
 ///|
@@ -733,6 +755,7 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
     for e in c.elements {
       if e.role == "container" &&
         !e.hidden &&
+        !e.table_part() &&
         e.box() is Some(_) &&
         !held(e, system) &&
         !glass.any(g => g.id == e.id) {

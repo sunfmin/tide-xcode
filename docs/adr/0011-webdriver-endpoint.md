@@ -4,7 +4,7 @@ Accepted 2026-12-13. Claude for Felix, recorded on the first Moonlight endpoint:
 
 ## Placement
 
-`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. [While a session needs it](0033-host-on-use.md), its child `tide-host serve` runs, driven over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so the endpoint does not use tide-cli's `serve` capability. It prints `{"serving": url}` once it listens, logs one JSON line per request on stderr, and refuses a port it cannot take.
+`tide-xcode webdriver` serves the [Moonlight profile](https://github.com/sunfmin/moonlight-protocol) from MoonBit. [While a session needs it](0033-host-on-use.md), its child `tide-host serve` runs, driven over stdio, so the host keeps listening on no socket. The wire is the profile's, not `handle`'s: WebDriver fixes its paths, so it does not use tide-cli's `serve` capability. It logs each request on stderr, and refuses a taken port.
 
 ## Boundary
 
@@ -16,7 +16,7 @@ It listens on 127.0.0.1 alone; a forward the owner sets up, such as Rex, is the 
 
 ## Input and identity
 
-Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor. No global event is posted. An element handle names its control by semantic ID and by which of that ID's controls it is, never by position, so a handle survives a reorder within its generation and an action record survives a translation. Secure text never leaves the provider: an action typed into a secure field is recorded redacted.
+Input reaches a session only through its own views: a press is the control's accessibility action, or else its list selecting its row, and typing goes through the session window's field editor. A press neither takes is refused. No global event is posted. An element handle names its control by semantic ID and by which of that ID's controls it is, never by position, so a handle survives a reorder within its generation and an action record survives a translation. Secure text never leaves the provider: an action typed into a secure field is recorded redacted.
 
 ## Frames
 

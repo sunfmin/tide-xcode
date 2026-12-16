@@ -415,17 +415,21 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let sidebars = shown.filter(e => e.role == "sidebar")
   let toolbars = shown.filter(e => e.role == "toolbar")
   let titled = (e : Element) => e.id == "navigation-title"
-  // The same text twice.
-  let said : Array[(String, Array[Element])] = []
+  let cells = shown.filter(Element::table_part)
+  // The same text twice. A Table's cells hold its rows' values, which may be
+  // equal, or what another text names: each cell's are compared among
+  // themselves.
+  let said : Array[(String, String?, Array[Element])] = []
   for e in shown {
     guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
       continue
     }
     let t = t.trim().to_owned()
     guard t != "" else { continue }
-    match said.search_by(s => s.0 == t) {
-      Some(i) => said[i].1.push(e)
-      None => said.push((t, [e]))
+    let cell = cells.iter().find_first(c => held(e, [c])).map(c => c.id)
+    match said.search_by(s => s.0 == t && s.1 == cell) {
+      Some(i) => said[i].2.push(e)
+      None => said.push((t, cell, [e]))
     }
   }
   for s in said {
@@ -434,16 +438,16 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     // that edits that name does. A text saying it again still repeats it.
     // The window is named by its sidebar's selected row too, as in Notes and
     // Mail: the one row that reads the same.
-    let rows = s.1.filter(e => e.role == "text" && held(e, sidebars))
+    let rows = s.2.filter(e => e.role == "text" && held(e, sidebars))
     let named = (e : Element) => {
       titled(e) || (rows.length() == 1 && e.id == rows[0].id)
     }
     let repeats = if mac &&
-      s.1.iter().any(titled) &&
-      s.1.iter().all(e => named(e) || e.role == "text_field") {
-      s.1.filter(e => !named(e))
+      s.2.iter().any(titled) &&
+      s.2.iter().all(e => named(e) || e.role == "text_field") {
+      s.2.filter(e => !named(e))
     } else {
-      s.1
+      s.2
     }
     if repeats.length() > 1 {
       add(
@@ -683,7 +687,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   if win is Some(wb) {
     let planes : Array[(String, Element)] = []
     for e in filled {
-      guard e.box() is Some(b) && e.background is Some(bg) else { continue }
+      guard !c.table_fill(e) && e.box() is Some(b) && e.background is Some(bg) else {
+        continue
+      }
       if b.x <= 0.5 && b.w >= wb.w - 1.0 && !planes.iter().any(p => p.0 == bg) {
         planes.push((bg, e))
       }
@@ -698,7 +704,8 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
   }
   // Spacing and edges, among siblings the app places: the system's bars,
-  // what they hold and the back button are its own.
+  // what they hold and the back button are its own, and so is where a Table
+  // puts its cells, each the parent of what the app draws in it.
   let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
   let chrome = (e : Element) => {
     bars.iter().any(t => t.id == e.id) || e.role == "back" || held(e, bars)
@@ -706,10 +713,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let scale = system.spacing.iter().map(m => m.value).collect()
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
   let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
-  let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
+  let boxes = shown.filter(e => e.box() is Some(_) && !chrome(e))
+  let placed = boxes.filter(e => !e.table_part())
   // What the window's edge cuts is no sibling of what it shows whole: a
   // scrolled list's gaps are not judged from it.
-  let parent_of = placed.map(e => parent(placed, e, window=None).map(p => p.id))
+  let parent_of = placed.map(e => parent(boxes, e, window=None).map(p => p.id))
   // A sibling placed after another on its row (a LabeledContent's value
   // after its label) has its edge from what precedes it: only the edges
   // rows start at are leading edges.

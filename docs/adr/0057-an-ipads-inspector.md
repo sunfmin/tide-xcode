@@ -1,4 +1,4 @@
-# 0056 · An iPad's inspector is read as its sidebar is
+# 0057 · An iPad's inspector is read as its sidebar is
 
 Accepted 2026-12-17, Claude for Felix, after a trial kept an opened item's form in SwiftUI's `.inspector` on an iPad at regular width: the rules held the form modal, and its glass, its sections and a gap iOS draws were 36 warnings the app could not correct. It extends [ADR 0029](0029-add-opens-edits-apply.md) and [ADR 0036](0036-ios-host-linked-with-its-sdk.md).
 

@@ -42,7 +42,8 @@ public struct Element: Codable, Equatable {
     public var selected: Bool
     /// A part the system draws of a stock control (a stepper's arrow or half, a
     /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
-    /// the app.
+    /// the app. Of a `container`, a cell or the header of a Mac's `Table`,
+    /// laid out and filled by the system; what it holds is the app's.
     public var part: Bool
     /// A Mac's field that holds several lines (a `TextField` of a vertical
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
@@ -261,7 +262,8 @@ enum Evidence {
         let faded = bars.map { bar in
             bar.union(CGRect(x: bar.minX, y: bar.midY < scene.midY ? scene.minY : scene.maxY, width: bar.width, height: 0))
         }
-        let parts = shown.filter(\.part).map { $0.shown($0.frame) }
+        // A Table's cell holds words, and is none of a control's drawing.
+        let parts = shown.filter { $0.part && !planes.contains($0.role) }.map { $0.shown($0.frame) }
         return shown.map { item in
             let id: String
             if let given = item.id {

@@ -80,7 +80,7 @@ check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground,
 [[promise]]
 name = "ipad-inspector-glass-is-no-background"
 says = "The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged."
-source = "docs/adr/0056-an-ipads-inspector.md:9"
+source = "docs/adr/0057-an-ipads-inspector.md:9"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
 
 [[promise]]
@@ -428,9 +428,15 @@ check = ["test webdriver keeps the owner session and an agent session apart, web
 
 [[promise]]
 name = "input-through-own-views"
-says = "Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor."
+says = "Input reaches a session only through its own views: a press is the control's accessibility action, or else its list selecting its row, and typing goes through the session window's field editor."
 source = "docs/adr/0011-webdriver-endpoint.md:19"
-check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged"]
+check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged, HostTests/testAPressSelectsTheRowOfASelectableListAndOpensItsDetail"]
+
+[[promise]]
+name = "press-taken-or-refused"
+says = "A press neither takes is refused."
+source = "docs/adr/0011-webdriver-endpoint.md:19"
+check = ["test HostTests/testAPressNothingTakesIsRefused"]
 
 [[promise]]
 name = "no-global-input-event"
@@ -645,7 +651,7 @@ check = ["test primary_action: the item opened beside a sidebar or under a back 
 [[promise]]
 name = "ios-footer-gap-is-the-systems"
 says = "A footer is the cell that starts where a row as wide ends and is not filled as it is."
-source = "docs/adr/0056-an-ipads-inspector.md:13"
+source = "docs/adr/0057-an-ipads-inspector.md:13"
 check = ["test spacing: the gap iOS draws from a grouped Form's section's footer to the next section is the system's; another is judged"]
 
 [[promise]]
@@ -1121,6 +1127,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture"]
 
 [[promise]]
+name = "disabled-bar-button-has-its-enabled-area"
+says = "Disabled, it takes no touch, and carries the area it has enabled."
+source = "docs/adr/0031-ios-elements-as-touched.md:11"
+check = ["test SimulatorTests/testABarsStockButtonHasItsHitAreaWhileDisabled"]
+
+[[promise]]
 name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
@@ -1353,3 +1365,15 @@ name = "a-window-change-renames-mac-captures"
 says = "A capture's id holds its size, so a changed `window` makes every Mac capture new to the review."
 source = "docs/adr/0055-a-macs-capture-is-its-opening-window.md:25"
 check = ["test evidence: a German Mac capture of a title the catalog has only in English is a `localized` error"]
+
+[[promise]]
+name = "a-tables-cells-are-the-systems"
+says = "The macOS host marks each cell of a SwiftUI `Table`, and its header, as a `part`"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test HostTests/testAMacTablesCellsAreTheSystemsAndWhatTheAppDrawsInThemIsNot"]
+
+[[promise]]
+name = "a-tables-rows-are-unjudged-what-they-hold-is-not"
+says = "What the app draws in a cell is judged as anywhere"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test a Mac Table's rows trip no rule, alternating or selected, its cells' values equal", "test a card the app draws beside a Mac Table, and what it draws in a cell, are still judged"]

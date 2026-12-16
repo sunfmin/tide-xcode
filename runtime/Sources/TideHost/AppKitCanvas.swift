@@ -58,10 +58,16 @@ enum Accessibility {
     /// list that selects nothing, where a click beside `element` does
     /// nothing. The list's delegate says which (macOS 27.2).
     @MainActor static func selectingRow(_ element: NSObject) -> NSRect? {
-        guard let cell = cell(filledBy: element), let frame = frame(element) else { return nil }
-        var above = attribute(cell, "Parent") as? NSObject
+        guard cell(filledBy: element) != nil, let (table, row) = row(selectedAt: element), let window = table.window else { return nil }
+        return window.convertToScreen(table.convert(table.rect(ofRow: row), to: nil))
+    }
+
+    /// The list row `element` is drawn in, when its list lets a click
+    /// select it.
+    @MainActor private static func row(selectedAt element: NSObject) -> (table: NSTableView, row: Int)? {
+        var above = attribute(element, "Parent") as? NSObject
         while let next = above, !(next is NSTableView) { above = attribute(next, "Parent") as? NSObject }
-        guard let table = above as? NSTableView, let window = table.window else { return nil }
+        guard let table = above as? NSTableView, let window = table.window, let frame = frame(element) else { return nil }
         let row = table.row(at: table.convert(window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY)), from: nil))
         guard row >= 0 else { return nil }
         let selects: Bool
@@ -70,7 +76,15 @@ enum Accessibility {
         } else {
             selects = table.delegate?.tableView?(table, shouldSelectRow: row) ?? false
         }
-        return selects ? window.convertToScreen(table.convert(table.rect(ofRow: row), to: nil)) : nil
+        return selects ? (table, row) : nil
+    }
+
+    /// Selects the list row `element` is drawn in, it alone, as a click on
+    /// it does; false in none a click selects.
+    @MainActor static func select(rowOf element: NSObject) -> Bool {
+        guard let (table, row) = row(selectedAt: element) else { return false }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        return table.selectedRowIndexes == [row]
     }
 
     /// Every element under `root` that carries an identifier, in reading
@@ -128,14 +142,12 @@ enum Accessibility {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs.
-    static func press(_ element: NSObject) {
+    /// action runs. False when it has none.
+    static func press(_ element: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
-        if element.responds(to: selector) {
-            _ = element.perform(selector)
-        } else {
-            element.accessibilityPerformAction(.press)
-        }
+        guard element.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(element.method(for: selector), to: Press.self)(element, selector)
     }
 }
 
@@ -600,7 +612,7 @@ final class Canvas {
                     label: label ?? (mapped == "text" ? text : nil), text: text,
                     value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
-                    selected: acted && Accessibility.selected(element), part: control != nil,
+                    selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
@@ -732,6 +744,16 @@ final class Canvas {
     /// as its control's, named as it is.
     private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
 
+    /// Whether `element` is what a SwiftUI `Table` lays out itself: its
+    /// header, or the view AppKit's table hosts a cell's content in, the one
+    /// child of its `AXCell`. A `List` hosts its rows so too, but their
+    /// elements are its cells' own, with no group between (macOS 27.2).
+    private static func ofTable(_ element: NSObject) -> Bool {
+        if element is NSTableHeaderView { return true }
+        return element is NSView && Accessibility.string(element, "Subrole") == "AXHostingView"
+            && (Accessibility.attribute(element, "Parent") as? NSObject).flatMap { Accessibility.string($0, "Role") } == "AXCell"
+    }
+
     /// Whether `element`, a part of `control` if it is one, is enabled. A
     /// stepper's arrow carries no `AXEnabled` of its own (AppKit's
     /// `NSAccessibilityStepperArrowButton`, on macOS 27.2): it is enabled
@@ -771,10 +793,12 @@ final class Canvas {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs.
+    /// action runs, or with none its list selects the row it is in, as a
+    /// click there does. False when neither took it. A toolbar's item runs
+    /// its action and answers that it did not (macOS 27.2).
     func press(_ element: NSObject) -> Bool {
-        Accessibility.press(element)
-        return true
+        Accessibility.press(element) || Accessibility.select(rowOf: element)
+            || Canvas.toolbarItem(element) != nil && Accessibility.string(element, "Role") != "AXStaticText"
     }
 
     /// The field drawn at `element`, made first responder, edited through
