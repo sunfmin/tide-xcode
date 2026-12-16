@@ -153,7 +153,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` wholly under a bar or between it and the window's edge, where iOS fades what scrolls there and the host reads no `background` (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits (AD-177); a `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field (AD-143, AD-144)."
     Primary =>
@@ -676,7 +676,7 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
     Token,
     faded,
     planes,
-    "a container's fill is not read where a bar covers or fades all of it",
+    "a container's fill is not read where less than 3 points of it are left in the open, as where a bar covers or fades the rest",
   )
   for
     s in [

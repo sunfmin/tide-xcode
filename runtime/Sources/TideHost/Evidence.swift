@@ -54,8 +54,8 @@ public struct Element: Codable, Equatable {
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
-    /// of an iPad's sidebar, with nothing drawn on it, or where a bar
-    /// covers or fades all of it. With a `foreground`,
+    /// of an iPad's sidebar, with nothing drawn on it, or where too little
+    /// is left of that area (`Evidence.open`). With a `foreground`,
     /// what that text is drawn on.
     public var background: String?
     /// The size of its text in points and its weight (`semibold`), as its
@@ -226,8 +226,9 @@ enum Evidence {
                 let inside = item.role == "sidebar" ? [] : shown.filter { !$0.row }.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
                     planes.contains(role) && frame != own && own.contains(frame)
                 }.map(\.1)
-                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: inside + faded) == true
-                if !glass { background = pixels?.dominant(in: own, excluding: inside + faded) }
+                let covered = inside + faded
+                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
+                if !glass, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
             }
             var prominent = item.confirmation && !item.selected
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
@@ -241,6 +242,23 @@ enum Evidence {
                 enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
+        }
+    }
+
+    /// The least a fill is read from, in points each way: a separator and
+    /// its smoothed edge are 2 at most, a pixel each at scale 1.
+    static let leastFill: CGFloat = 3
+
+    /// Whether `area` has a square of `leastFill` outside every one of
+    /// `covered`. One that has can be slid left and up until it meets the
+    /// area's edge or a covered one's, so only those places are tried.
+    static func open(_ area: CGRect, outside covered: [CGRect]) -> Bool {
+        let (lefts, tops) = ([area.minX] + covered.map(\.maxX), [area.minY] + covered.map(\.maxY))
+        return lefts.contains { x in
+            tops.contains { y in
+                let square = CGRect(x: x, y: y, width: leastFill, height: leastFill)
+                return area.contains(square) && !covered.contains(where: square.intersects)
+            }
         }
     }
 
