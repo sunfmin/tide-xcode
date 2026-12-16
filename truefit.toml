@@ -1115,6 +1115,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture"]
 
 [[promise]]
+name = "disabled-bar-button-has-its-enabled-area"
+says = "Disabled, it takes no touch, and carries the area it has enabled."
+source = "docs/adr/0031-ios-elements-as-touched.md:11"
+check = ["test SimulatorTests/testABarsStockButtonHasItsHitAreaWhileDisabled"]
+
+[[promise]]
 name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
@@ -1351,5 +1357,17 @@ check = ["test evidence: a German Mac capture of a title the catalog has only in
 [[promise]]
 name = "a-live-map-is-waited-for"
 says = "A capture whose screen draws a live `Map` waits until the map's own picture holds a map and has stayed the same for 0.6 s, for at most 5 s."
-source = "docs/adr/0056-a-live-map-is-waited-for.md:7"
+source = "docs/adr/0057-a-live-map-is-waited-for.md:7"
 check = ["test LiveMapTests/testAMapIsWaitedForUntilItsPictureHoldsAMapAndStaysTheSame, LiveMapTests/testAMapWithoutTilesIsNamedAtTheBound"]
+
+[[promise]]
+name = "a-tables-cells-are-the-systems"
+says = "The macOS host marks each cell of a SwiftUI `Table`, and its header, as a `part`"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test HostTests/testAMacTablesCellsAreTheSystemsAndWhatTheAppDrawsInThemIsNot"]
+
+[[promise]]
+name = "a-tables-rows-are-unjudged-what-they-hold-is-not"
+says = "What the app draws in a cell is judged as anywhere"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test a Mac Table's rows trip no rule, alternating or selected, its cells' values equal", "test a card the app draws beside a Mac Table, and what it draws in a cell, are still judged"]

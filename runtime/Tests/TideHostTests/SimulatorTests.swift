@@ -583,6 +583,51 @@ final class SimulatorTests: XCTestCase {
         XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(framed)")
     }
 
+    /// A bar's stock `+`, drawn narrower than 44 pt, carries the area UIKit
+    /// gives it whether it is enabled or not, on iPhone and iPad; a small
+    /// button the app draws itself carries none that large. Opt in as the
+    /// tests above.
+    func testABarsStockButtonHasItsHitAreaWhileDisabled() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        for (old, new) in [
+            ("            Button(\"Settings\", systemImage: \"gearshape\") { send(.openSettings) }\n", """
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Add", systemImage: "plus") { send(.openSettings) }.disabled(scheme == .dark).accessibilityIdentifier("stock")
+                        }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button { send(.openSettings) } label: { Image(systemName: "minus").frame(width: 16, height: 16) }
+                                .buttonStyle(.plain).accessibilityLabel("Less").accessibilityIdentifier("framed")
+                        }
+
+            """),
+            // Disabled in the dark.
+            ("public struct TaskListScreen: View {\n", "public struct TaskListScreen: View {\n    @Environment(\\.colorScheme) private var scheme\n"),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 393, 852), ("iPad", 1032, 1376)] as [(String, Double, Double)] {
+            let areas = try [false, true].map { dark in
+                let variant = Variant("\(platform)-\(dark ? "dark" : "light")", platform: platform, width: width, height: height, dark: dark)
+                let elements = try Captures.capture(hosts, "list-loaded", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                let stock = try XCTUnwrap(elements.first { $0.id == "stock" }), framed = try XCTUnwrap(elements.first { $0.id == "framed" })
+                XCTAssertEqual(stock.enabled, !dark, "\(platform): \(stock)")
+                XCTAssertLessThan((framed.hit ?? framed.frame)[2], 44, "\(variant.id): \(framed)")
+                return stock.hit ?? stock.frame
+            }
+            XCTAssertGreaterThanOrEqual(min(areas[0][2], areas[0][3]), 44, "\(platform), enabled: \(areas)")
+            XCTAssertEqual(areas[1], areas[0], "\(platform): disabled as enabled")
+        }
+    }
+
     /// A Form row's menu `Picker` and `DatePicker`, compact or a calendar,
     /// are each one `picker` with the ID given them, and a button the app
     /// frames in a row stays a `button`. Opt in as the tests above.

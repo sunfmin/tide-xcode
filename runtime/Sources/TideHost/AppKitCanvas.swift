@@ -651,7 +651,7 @@ final class Canvas {
                     label: label ?? (mapped == "text" ? text : nil), text: text,
                     value: mapped == "text" || mapped == "text_field" ? nil : value.flatMap { $0.isEmpty ? nil : $0 }, frame: frame,
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
-                    selected: acted && Accessibility.selected(element), part: control != nil,
+                    selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
@@ -782,6 +782,16 @@ final class Canvas {
     /// stepper's arrows, a scroller's arrows and pages): each part is read
     /// as its control's, named as it is.
     private static let stockControls: Set<String> = ["AXIncrementor", "AXScrollBar"]
+
+    /// Whether `element` is what a SwiftUI `Table` lays out itself: its
+    /// header, or the view AppKit's table hosts a cell's content in, the one
+    /// child of its `AXCell`. A `List` hosts its rows so too, but their
+    /// elements are its cells' own, with no group between (macOS 27.2).
+    private static func ofTable(_ element: NSObject) -> Bool {
+        if element is NSTableHeaderView { return true }
+        return element is NSView && Accessibility.string(element, "Subrole") == "AXHostingView"
+            && (Accessibility.attribute(element, "Parent") as? NSObject).flatMap { Accessibility.string($0, "Role") } == "AXCell"
+    }
 
     /// Whether `element`, a part of `control` if it is one, is enabled. A
     /// stepper's arrow carries no `AXEnabled` of its own (AppKit's

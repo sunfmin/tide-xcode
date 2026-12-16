@@ -610,10 +610,15 @@ final class Canvas {
 
     /// Where a touch acts on a bar's button UIKit draws as a control of its
     /// own (`Evidence.touched`), read by hit testing; nil when the control is
-    /// the app's own view.
+    /// the app's own view. A disabled one takes no touch: it has the area it
+    /// would take enabled, where the touch falls to a view it is in.
     private func touched(_ element: NSObject, drawn: CGRect) -> CGRect? {
         guard let control = element as? UIControl else { return nil }
-        return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
+        return Evidence.touched(drawn, in: window.bounds) { point in
+            guard let hit = window.hitTest(point, with: nil) else { return false }
+            return hit.isDescendant(of: control)
+                || !control.isEnabled && control.isDescendant(of: hit) && control.point(inside: control.convert(point, from: window), with: nil)
+        }
     }
 
     /// What each `sidebar` draws itself, in the window at scale 1 as a PNG;

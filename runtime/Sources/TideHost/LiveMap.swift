@@ -3,7 +3,7 @@ import Foundation
 /// A `Map` a screen draws live. Its tiles come a second or so after the
 /// screen is laid out, its labels after them, and until then it draws a
 /// blank or a bare grid: a capture waits for them, within a bound, and says
-/// when none came (docs/adr/0056-a-live-map-is-waited-for.md).
+/// when none came (docs/adr/0057-a-live-map-is-waited-for.md).
 @MainActor
 enum LiveMap {
     /// The longest a capture waits, in seconds: the slowest map measured, on
