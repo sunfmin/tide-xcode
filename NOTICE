@@ -75,6 +75,16 @@ macos-golden-gate-design
   Taken: the window is the container; no cards in it.
 
 
+The list of services a kept simulator runs without
+(runtime/Sources/TideHost/Simulator.swift, Simulator.unused) draws on:
+
+simslim
+  https://github.com/MobAI-App/simslim (commit 0605624)
+  Licence: MIT License
+  Copyright (c) 2026 Interlap
+  Taken: labels of launchd services its list turns off. No code.
+
+
 MIT License text, for the works above under it:
 
   Permission is hereby granted, free of charge, to any person obtaining a
