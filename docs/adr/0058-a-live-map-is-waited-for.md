@@ -11,7 +11,7 @@ A screen with no map waits for nothing.
 Two faults of the hosts kept the tiles away, and are mended:
 
 - A command was answered in a block of the main queue, which no turn of the run loop drains from inside one. MapKit draws through that queue, so on iOS a map stood still however long a command waited. Commands now run on the run loop.
-- A Mac's map, its window never on screen, drops its tiles after 5 s unless told to go on.
+- A Mac's map, its window never on screen, drops its tiles after 5 s unless told to go on. It is told as it is drawn, captured or not, so a live session's map stays drawn: in `serve`, `shot` held 138729 colours at 2 s and 1497, an empty box, at 10 s; now 141069 at both.
 
 A Mac's marker is drawn by the host: `cacheDisplay` leaves its balloon out.
 
@@ -37,4 +37,4 @@ One color fills 76 % or more of a blank or a grid, and at most 34 % of a city's 
 
 ## Limits
 
-Two runs place some labels otherwise: at most 0.8 % of an iPad's pixels differ visibly, 2.2 % of a Mac's, none of an iPhone's. Labels and roads are Apple's and change with the day. A map of open water reads as `mapless`. Without the network each capture of a map takes the 5 s. A live session is not waited for. On a Mac the shell of a custom `Annotation` is read as a container, and may draw a warning.
+Two runs place some labels otherwise: at most 0.8 % of an iPad's pixels differ visibly, 2.2 % of a Mac's, none of an iPhone's. Labels and roads are Apple's and change with the day. A map of open water reads as `mapless`. Without the network each capture of a map takes the 5 s. A live session is not waited for. A live Mac session with a map costs, idle, 4 % of a core and 5 % of the GPU while it is open, where one whose map had dropped its tiles cost 0.2 % and 0.2 %. On a Mac the shell of a custom `Annotation` is read as a container, and may draw a warning.
