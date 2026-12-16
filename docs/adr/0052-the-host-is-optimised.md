@@ -19,6 +19,8 @@ On one project, 16 scenarios, its own build warm, each before and after twice in
 
 The elements of all 224 captures are the same. So are the Mac's pictures; the few of the iPhone and iPad that differ, by 2 levels of 255 or less, do so between two runs of one build too.
 
+Sampled again, reading the elements took 18 % of the iOS host's main thread and 13 % of the Mac's, less than drawing the PNG, 26 and 35 %. So the loops stay as they are: an element's pixels are read once for each question asked of them.
+
 ## What `measure` times
 
 `measure` keeps its budget, [ADR 0002](0002-scenes.md)'s targets, and stores no baseline, so none is reset. What it times changes: less of the host, so more of the project. That project's PNG export had a p95 of 676 ms, over its 500 ms, for the host's loops alone, and has 99 ms now. Times from before and after do not compare: a report's `host_build` tells them apart.
