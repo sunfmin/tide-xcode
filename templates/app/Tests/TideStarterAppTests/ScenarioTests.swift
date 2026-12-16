@@ -243,10 +243,15 @@ final class ScenarioTests: XCTestCase {
         var spaced = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
         spaced.send(.editTitle(text: "  "))
         let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) } + [("spaced", spaced.state)]
-        let opened = ["detail": TideStarter.sample[0].title, "new-item": newItem, "spaced": newItem]
         var toolbars: [String: Int] = [:]
         for (id, state) in shown {
-            let title = opened[id] ?? String(localized: "Items", bundle: .module)
+            // Derived from what the scenario ends on, not from its id: one
+            // an app adds that ends on an opened item is held to its title.
+            let opened: Item? = {
+                guard case .detail(let id)? = state.path.last else { return nil }
+                return state.items.first { $0.id == id }
+            }()
+            let title = opened.map { $0.isBlank ? newItem : $0.title } ?? String(localized: "Items", bundle: .module)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false
