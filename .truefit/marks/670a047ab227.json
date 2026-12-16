@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "On iOS and iPadOS an element whose words do not fit its width is `truncated`. One mark and one rule serve every case, as each is corrected by width:",
+  "source": "docs/adr/0044-words-that-do-not-fit.md:7"
+}

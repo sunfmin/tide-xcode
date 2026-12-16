@@ -1173,3 +1173,9 @@ name = "every-platform-named-is-whole"
 says = "Naming every platform the project targets leaves none out, and is the whole evidence."
 source = "docs/adr/0042-partial-evidence.md:11"
 check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
+
+[[promise]]
+name = "words-that-do-not-fit-are-truncated"
+says = "On iOS and iPadOS an element whose words do not fit its width is `truncated`."
+source = "docs/adr/0044-words-that-do-not-fit.md:7"
+check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]
