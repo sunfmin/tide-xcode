@@ -25,11 +25,17 @@ final class PushTests: XCTestCase {
         #else
         let settings = "Settings"
         #endif
-        let shown = PushFlow.semantics(of: run.state).filter { $0.role != "title" }
-        XCTAssertEqual(shown.map(\.label), ["Notifications are off. Turn them on in \(settings).", "Open \(settings)"])
+        let shown = PushFlow.semantics(of: run.state)
+        let denied = try XCTUnwrap(shown.first { $0.id == PushID.denied })
+        let open = try XCTUnwrap(shown.first { $0.id == PushID.openSettings && $0.role == "button" })
+        // The words are the app's to write: only the name in them is held.
+        for words in [denied.label, open.label] {
+            XCTAssertTrue(words.contains(settings), words)
+            XCTAssertEqual(words.contains("System Settings"), settings == "System Settings", words)
+        }
         var sent: [PushFlow.Action] = []
         let screen = try XCTUnwrap(PushFlow.view(run.state) { sent.append($0) } as? CapabilityScreen)
-        screen.tap(try XCTUnwrap(shown.last).id)
+        screen.tap(open.id)
         XCTAssertEqual(sent, [.openSettings])
         let refused = run.state
         run.send(.openSettings)

@@ -48,7 +48,9 @@ final class ScenarioTests: XCTestCase {
         let settings = "Settings"
         #endif
         XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open \(settings)"])
-        XCTAssertTrue(TideStarter.denial.hasSuffix(" Turn it on in \(settings)."), TideStarter.denial)
+        // The sentence is the app's to write: only the name in it is held.
+        XCTAssertTrue(TideStarter.denial.contains(settings), TideStarter.denial)
+        XCTAssertEqual(TideStarter.denial.contains("System Settings"), settings == "System Settings", TideStarter.denial)
     }
 
     /// Add asks for nothing first: it adds an untitled item and opens it,
