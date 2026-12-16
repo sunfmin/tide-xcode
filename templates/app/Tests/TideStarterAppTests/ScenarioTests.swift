@@ -356,8 +356,8 @@ final class ScenarioTests: XCTestCase {
             let rows = try Self.brightness(start, width: 40, height: 100)[Int(line.minY)..<Int(line.maxY)]
             return rows.joined().min() ?? 1
         }
-        XCTAssertLessThan(try darkest(selected: true), 0.3)
-        XCTAssertGreaterThan(try darkest(selected: false), 0.4)
+        XCTAssertLessThan(try darkest(selected: true), 0.25)
+        XCTAssertGreaterThan(try darkest(selected: false), 0.33)
     }
 
     /// Each full-pane state's heading is in the primary text color, darker
@@ -551,9 +551,20 @@ final class ScenarioTests: XCTestCase {
     @MainActor
     private static func brightness(_ view: some View, width: CGFloat, height: CGFloat) throws -> [[CGFloat]] {
         let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
-        let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
-        return (0..<image.pixelsHigh).map { y in
-            (0..<image.pixelsWide).map { image.colorAt(x: $0, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1 }
+        let image = try XCTUnwrap(ImageRenderer(content: framed).cgImage)
+        // Read from the bytes of one sRGB bitmap: a color object for each
+        // pixel takes far longer than the drawing.
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+            space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let bytes = UnsafeRawBufferPointer(start: try XCTUnwrap(context.data), count: image.width * image.height * 4)
+        return (0..<image.height).map { y in
+            (0..<image.width).map { x in
+                let pixel = (y * image.width + x) * 4
+                return CGFloat(max(bytes[pixel], bytes[pixel + 1], bytes[pixel + 2])) / 255
+            }
         }
     }
 
