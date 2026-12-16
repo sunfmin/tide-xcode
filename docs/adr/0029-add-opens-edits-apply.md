@@ -16,7 +16,7 @@ The Mac detail is a grouped `Form`, its rows' values in one column, at the reada
 
 ## Review
 
-`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac a field outside the window's inspector, its window-high trailing column. A form beside a sidebar, under a back button or in that inspector is the item opened, and a prominent button in its bar is itself the finding.
+`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac or an iPad a field outside the window's inspector, its window-high trailing column. At compact width iPadOS presents an inspector as a sheet, and its form is asked as a sheet's. A form beside a sidebar, under a back button or in that inspector is the item opened, and a prominent button in its bar is itself the finding.
 
 ## Limits
 
