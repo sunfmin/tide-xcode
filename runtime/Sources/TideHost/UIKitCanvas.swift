@@ -610,19 +610,18 @@ final class Canvas {
         format.scale = 1
         format.opaque = false
         let drawn = UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { context in
-            for column in columns {
-                let origin = column.view.convert(column.view.bounds, to: window).origin
+            func render(_ view: UIView) {
+                let origin = view.convert(view.bounds, to: window).origin
                 context.cgContext.saveGState()
                 context.cgContext.translateBy(x: origin.x, y: origin.y)
-                column.view.layer.render(in: context.cgContext)
+                view.layer.render(in: context.cgContext)
                 context.cgContext.restoreGState()
+            }
+            for column in columns {
+                render(column.view)
                 for cell in Canvas.stockSections(under: column.view) {
                     context.cgContext.clear(cell.convert(cell.bounds, to: window))
-                    let content = cell.contentView.convert(cell.contentView.bounds, to: window).origin
-                    context.cgContext.saveGState()
-                    context.cgContext.translateBy(x: content.x, y: content.y)
-                    cell.contentView.layer.render(in: context.cgContext)
-                    context.cgContext.restoreGState()
+                    render(cell.contentView)
                 }
             }
         }

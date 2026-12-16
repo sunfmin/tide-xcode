@@ -186,9 +186,10 @@ fn window(variant : Variant) -> Box? {
 
 ///|
 /// The columns that part the window, each a `container` from its head to its
-/// foot: an inspector, a split view's.
-fn Capture::columns(self : Capture) -> Array[Element] {
+/// foot: an inspector, a split view's; or the one on its `trailing` edge.
+fn Capture::columns(self : Capture, trailing~ : Bool = false) -> Array[Element] {
   guard window(self.variant) is Some(wb) else { return [] }
+  let edge = if self.right_to_left { 0.0 } else { wb.w }
   self.elements
   .iter()
   .filter(e => {
@@ -196,25 +197,24 @@ fn Capture::columns(self : Capture) -> Array[Element] {
     !e.hidden &&
     e.box() is Some(b) &&
     b.h >= wb.h - 0.5 &&
-    b.w < wb.w - 0.5
+    b.w < wb.w - 0.5 &&
+    (
+      !trailing ||
+      (b.led(self.right_to_left) is { x, w, .. } && x + w >= edge - 0.5)
+    )
   })
   .collect()
 }
 
 ///|
-/// The inspector of a Mac's or an iPad's window: the column on its trailing
-/// edge. At compact width iPadOS presents one as a sheet, which is none.
+/// The inspector of a Mac's or an iPad's window, its trailing column. At
+/// compact width iPadOS presents one as a sheet, which is none.
 fn Capture::inspectors(self : Capture) -> Array[Element] {
-  guard !(self.variant.platform is IOS) && window(self.variant) is Some(wb) else {
-    return []
+  if self.variant.platform is IOS {
+    []
+  } else {
+    self.columns(trailing=true)
   }
-  let edge = wb.led(self.right_to_left)
-  self
-  .columns()
-  .filter(e => {
-    e.box().map(b => b.led(self.right_to_left)) is Some(b) &&
-    b.x + b.w >= edge.x + edge.w - 0.5
-  })
 }
 
 ///|

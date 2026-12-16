@@ -247,9 +247,8 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
 ///|
 /// A day opened in an iPad's inspector as the iOS host reads it (iPadOS
 /// 27.2, 1032 pt wide): the glass and a stock Form's sections on it have no
-/// `background`, the footer `gap` over the next section.
-fn ipad_inspector(gap~ : Double = 17.5) -> Array[Map[String, Json]] {
-  let next = 415.5 + gap
+/// `background`, the footer 17.5 pt over the next section.
+fn ipad_inspector() -> Array[Map[String, Json]] {
   [
     section("window", [0, 0, 1032, 1376], background="#FFFFFF"),
     el("item-biella", "button", [24, 1010, 654, 52], fields={
@@ -263,7 +262,7 @@ fn ipad_inspector(gap~ : Double = 17.5) -> Array[Map[String, Json]] {
     el("via-row", "container", [718, 317.5, 298, 52]),
     el("footer", "container", [718, 369.5, 298, 46]),
     line("note", "The highest pass.", [718, 369.5, 298, 46]),
-    el("climb-row", "container", [718, next, 298, 52]),
+    el("climb-row", "container", [718, 433, 298, 52]),
     el("content-bar", "toolbar", [0, 32, 1032, 54]),
     el("inspector-bar", "toolbar", [702, 32, 330, 54]),
   ]

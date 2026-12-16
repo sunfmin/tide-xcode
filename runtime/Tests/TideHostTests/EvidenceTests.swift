@@ -113,11 +113,10 @@ final class EvidenceTests: XCTestCase {
             let glass = drawn.map { Glass(columns: [CGRect(x: 0, y: 0, width: 18, height: 3)], drawn: $0) }
             return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 24, height: 3), glass: glass).map(\.background)
         }
-        func backgrounds(_ drawn: Data?) -> [String?] { backgrounds(drawn, of: found) }
         // The column is clear in 3 of its 6 squares: not most of it.
-        XCTAssertEqual(backgrounds(drawn), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
-        XCTAssertEqual(backgrounds(nil), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
-        XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3)), [nil, "#CC3366", "#FFFFFF", nil])
+        XCTAssertEqual(backgrounds(drawn, of: found), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
+        XCTAssertEqual(backgrounds(nil, of: found), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
+        XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3), of: found), [nil, "#CC3366", "#FFFFFF", nil])
         // An inspector's column is a `container`.
         var inspector = found
         inspector[3] = plane("column", "container", 0, 6)
