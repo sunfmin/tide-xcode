@@ -344,6 +344,14 @@
       "end": 261,
       "hash": "7907378b69fe3655",
       "reason": "run through the built program by cmd/main/live_wbtest.mbt: 'live starts a project's hosts...', 'live replaces another version's endpoint...' and 'live --unbind has Moonlight unbind the app before it serves...' assert what is started, reused, replaced and refused"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/benchmark.mbt",
+      "start": 159,
+      "end": 346,
+      "hash": "23aeb1b42a64a3b9",
+      "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there. Kept before at 157-344; two lines above moved it"
     }
   ],
   "kept_levels": [
