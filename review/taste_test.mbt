@@ -105,6 +105,30 @@ test "repeated_text: a Mac window's title may name what its field edits; an iPad
 }
 
 ///|
+test "repeated_text: a Mac window's title may name its sidebar's selected row; a heading, or two rows, may not" {
+  let sidebar = el("sidebar", "sidebar", [0, 0, 210, 900])
+  let row = (id, y) => line(id, "December 2026", [21, y, 127, 16])
+  let title = line("navigation-title", "December 2026", [294, 0, 1098, 52])
+  let repeats = (elements : Array[Map[String, Json]], platform) => {
+    finds("repeated_text", [sidebar, ..elements], platform~, size="1440x900")
+  }
+  let selected = row("row", 60)
+  assert_eq(repeats([selected, title], "macOS"), [])
+  assert_eq(repeats([selected, title], "iPadOS"), ["repeated_text:S/s#row"])
+  // The field that edits the name the row and the title show.
+  let field = el("field", "text_field", [600, 120, 520, 24], fields={
+    "text": "December 2026",
+    "label": "Title",
+  })
+  assert_eq(repeats([selected, title, field], "macOS"), [])
+  let judged = ["repeated_text:S/s#row"]
+  let heading = line("heading", "December 2026", [600, 80, 200, 22])
+  assert_eq(repeats([selected, title, heading], "macOS"), judged)
+  assert_eq(repeats([selected, heading], "macOS"), judged)
+  assert_eq(repeats([selected, row("again", 92), title], "macOS"), judged)
+}
+
+///|
 test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",
@@ -237,6 +261,64 @@ test "primary_action: a split view's sidebar rows, its toggle and its add row as
   assert_eq(finds("primary_action", [..split, save], size=ipad), [
     "primary_action:S/s#detail.toggle",
   ])
+}
+
+///|
+test "primary_action: a calendar beside an inspector's form, and what stands before the window's title, may be disabled" {
+  let off = (id : String, frame : Array[Double]) => {
+    let b = button(id)
+    b.remove("prominent")
+    b["enabled"] = false
+    b["frame"] = Json::array(frame.map(n => Json::number(n)))
+    b
+  }
+  // A month and the day opened in the Mac's inspector, macOS 27.2.
+  let split = [
+    el("window", "container", [0, 0, 1440, 900]),
+    el("sidebar", "sidebar", [0, 0, 210, 900]),
+    el("month", "container", [210, 52, 890, 848]),
+    el("inspector", "container", [1100, 0, 340, 900]),
+    el("section", "container", [1110, 352, 320, 36]),
+    el("detail.title-field", "text_field", [1164, 362, 256, 16]),
+    el("toolbar", "toolbar", [0, 0, 1440, 52]),
+    line("navigation-title", "New Kolam", [294, 0, 1098, 52]),
+  ]
+  let judged = (more : Array[Map[String, Json]]) => {
+    finds(
+      "primary_action",
+      [..split, ..more],
+      platform="macOS",
+      size="1440x900",
+    )
+  }
+  let day = off("day.12-31", [720, 659, 115, 134])
+  let next = off("month.next", [259, 14, 27, 24])
+  assert_eq(judged([day, next]), [])
+  // The form's own, in its bar or its column, under its sections.
+  let save = off("save", [1402, 14, 24, 24])
+  let delete = off("delete", [1120, 630, 104, 24])
+  assert_eq(judged([day, next, save, delete]), [
+    "primary_action:S/s#save", "primary_action:S/s#delete",
+  ])
+  // A field beside the calendar makes the form the calendar's too.
+  let note = el("note", "text_field", [475, 820, 256, 16])
+  assert_eq(judged([note, day]), ["primary_action:S/s#day.12-31"])
+  // Right to left, the window is mirrored.
+  let mirrored = [..split, day, next, save].map(e => {
+    guard e["frame"] is [Number(x, ..), y, Number(w, ..), h] else { return e }
+    e["frame"] = [Json::number(1440.0 - x - w), y, Json::number(w), h]
+    e
+  })
+  assert_eq(
+    finds(
+      "primary_action",
+      mirrored,
+      platform="macOS",
+      size="1440x900",
+      right_to_left=true,
+    ),
+    ["primary_action:S/s#save"],
+  )
 }
 
 ///|
@@ -624,6 +706,7 @@ test "sample_content: developer text trips it; what a person would write does no
     said in [
       "Review it on the host", "Item 1", "Lorem ipsum dolor", "items.add", "itemFirst",
       "Test", "test test", "Test – 1", "Test item", "test 1", "Test item, Due in 31 days · Whole house",
+      "Row 7", "Row 7, Widest", "Widest, Row 7, Decrement",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
@@ -634,7 +717,7 @@ test "sample_content: developer text trips it; what a person would write does no
     said in [
       "Buy oat milk", "Call the dentist at 9", "Pick up the contest form", "Test the smoke alarms, Due in 31 days · Whole house",
       "Host dinner on Friday", "Capture, edit and share", "دھوئیں کا الارم test کریں",
-      "Sample item",
+      "Sample item", "Widest Row, 7 dots", "Widest Row, 7 dots, Decrement",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),

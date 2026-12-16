@@ -330,10 +330,10 @@ fn developer(text : String) -> String? {
       }) {
       return Some("nothing but \"\{said.join(" ")}\"")
     }
-  }
-  for i in 1..<ws.length() {
-    if generic_nouns.contains(ws[i - 1]) && number(ws[i]) {
-      return Some("a placeholder \"\{ws[i - 1]} \{ws[i]}\"")
+    for i in 1..<said.length() {
+      if generic_nouns.contains(said[i - 1]) && number(said[i]) {
+        return Some("a placeholder \"\{said[i - 1]} \{said[i]}\"")
+      }
     }
   }
   if identifier(text.trim().to_owned()) {
@@ -354,6 +354,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let add = (rule : Rule, at : String, message : String, fix : String) => {
     gather.add(rule.finding(at, message, fix), id)
   }
+  let sidebars = shown.filter(e => e.role == "sidebar")
+  let toolbars = shown.filter(e => e.role == "toolbar")
+  let titled = (e : Element) => e.id == "navigation-title"
   // The same text twice.
   let said : Array[(String, Array[Element])] = []
   for e in shown {
@@ -371,10 +374,16 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     // A Mac window's title is the system's, read in the Window menu, Mission
     // Control and the Dock: it names the item opened (AD-177), as the field
     // that edits that name does. A text saying it again still repeats it.
-    let titled = (e : Element) => e.id == "navigation-title"
+    // The window is named by its sidebar's selected row too, as in Notes and
+    // Mail: the one row that reads the same.
+    let rows = s.1.filter(e => e.role == "text" && held(e, sidebars))
+    let named = (e : Element) => {
+      titled(e) || (rows.length() == 1 && e.id == rows[0].id)
+    }
     let repeats = if mac &&
-      s.1.iter().all(e => titled(e) || e.role == "text_field") {
-      s.1.filter(e => !titled(e))
+      s.1.iter().any(titled) &&
+      s.1.iter().all(e => named(e) || e.role == "text_field") {
+      s.1.filter(e => !named(e))
     } else {
       s.1
     }
@@ -402,11 +411,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // form beside a split view's sidebar, or pushed under a back button, is
   // the item opened, whose edits apply as they are made: it asks for none,
   // and a prominent button in its bar is a Save it does not need.
-  let sidebars = shown.filter(e => e.role == "sidebar")
-  let toolbars = shown.filter(e => e.role == "toolbar")
-  let form = shown.any(e => {
+  let fields = shown.filter(e => {
     e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
   })
+  let form = !fields.is_empty()
   let modal = sidebars.is_empty() && !shown.any(e => e.role == "back")
   if form && modal && !buttons.is_empty() && prominent.is_empty() {
     add(
@@ -436,11 +444,36 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       "keep one prominent action, two at most; draw the rest as secondary",
     )
   }
+  // Whether `a` ends before `b` starts, as the window reads.
+  let before = (a : Element, b : Element) => {
+    led(a) is Some(ab) && led(b) is Some(bb) && ab.x + ab.w <= bb.x + 0.5
+  }
+  // The columns that part the window, each from its head to its foot: an
+  // inspector, a split view's.
+  let columns = shown.filter(e => {
+    e.role == "container" &&
+    win is Some(wb) &&
+    e.box() is Some(b) &&
+    b.h >= wb.h - 0.5 &&
+    b.w < wb.w - 0.5
+  })
+  // A button that navigates has nowhere to go when disabled, and is no
+  // form's main action (AD-174): the sidebar's, a bar's before its title (a
+  // calendar's arrows), and the content's before the column that holds the
+  // form (its days).
+  let navigates = (b : Element) => {
+    held(b, sidebars) ||
+    (if held(b, toolbars) {
+      shown.any(t => titled(t) && held(t, toolbars) && before(b, t))
+    } else {
+      fields.iter().all(f => columns.any(p => held(f, [p]) && before(b, p)))
+    })
+  }
   for b in buttons {
     if !b.enabled &&
       (
         (b.prominent && !b.selected) ||
-        (form && prominent.is_empty() && !held(b, sidebars))
+        (form && prominent.is_empty() && !navigates(b))
       ) {
       add(
         Primary,
@@ -463,7 +496,6 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         )
       }
     }
-    let toolbars = shown.filter(e => e.role == "toolbar")
     if !buttons.is_empty() && !buttons.iter().any(e => held(e, toolbars)) {
       add(
         MacToolbar,
