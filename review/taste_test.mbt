@@ -1659,6 +1659,41 @@ test "target_size: a Form DatePicker iOS puts under its label is the row's; a pi
 }
 
 ///|
+test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; a push button or field framed 44 pt is sized to a touch target" {
+  let sized = (role, w : Double, h : Double, prominent : Bool) => {
+    el("day", role, [643, 93, w, h], fields={
+      "label": "December 1, no kolam",
+      "points": 13.0,
+      "prominent": Json::boolean(prominent),
+    })
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  let judged = ["mac_sizing:S/s#day"]
+  // A month's days, each a plain button around its picture, and a red one,
+  // which the host reads as prominent.
+  assert_eq(found(sized("button", 116, 135, false)), [])
+  assert_eq(found(sized("button", 116, 135, true)), [])
+  // A push button whose label is framed 44 pt, as macOS draws it: plain,
+  // bordered, prominent, and at `.extraLarge`, the tallest, however wide.
+  assert_eq(found(sized("button", 120, 44, false)), judged)
+  assert_eq(found(sized("button", 79, 52, false)), judged)
+  assert_eq(found(sized("button", 79, 52, true)), judged)
+  assert_eq(found(sized("button", 400, 64, false)), judged)
+  // The bound, each way.
+  assert_eq(found(sized("button", 66, 66, false)), [])
+  assert_eq(found(sized("button", 66, 65.5, false)), judged)
+  assert_eq(found(sized("button", 65.5, 66, false)), judged)
+  // A List row's padding is no picture.
+  let row = sized("button", 243, 80, false)
+  row["hit"] = [0, 52, 280, 90]
+  assert_eq(found(row), judged)
+  // Tall alone is no tile, and only a button is one.
+  assert_eq(found(sized("button", 64, 135, false)), judged)
+  assert_eq(found(sized("text_field", 116, 135, false)), judged)
+  assert_eq(found(sized("menu", 116, 135, false)), judged)
+}
+
+///|
 test "mac_sizing: a date picker's calendar is as tall as macOS draws it" {
   let calendar = el("day", "picker", [691, 100, 139, 148], fields={
     "label": "Day",
