@@ -22,10 +22,11 @@ final class SimulatorTests: XCTestCase {
             "iOS-27-2": [("iPhone 17", "OTHER", "iPhone-17"), ("tide-xcode iPhone-2", "UNLIKE", "iPhone-Duo"), ("tide-xcode iPhone", "NEW", "iPhone-17")],
             "watchOS-12-0": [],
         ])
-        let found = try Simulator.find("iPhone", in: devices)
-        XCTAssertEqual(found.simulators, [Simulator(udid: "NEW", family: "iPhone"), nil], "a second of another model or runtime would draw otherwise")
-        XCTAssertEqual([found.model?.runtime, found.model?.type], ["iOS-27-2", "iPhone-17"])
-        XCTAssertTrue(try Simulator.find("iPad", in: devices).simulators.isEmpty, "none made yet: `kept` makes it")
+        XCTAssertEqual(try Simulator.find("iPhone", 0, in: devices).0, Simulator(udid: "NEW", family: "iPhone"))
+        let second = try Simulator.find("iPhone", 1, in: devices)
+        XCTAssertNil(second.0, "a second of another model or runtime would draw otherwise")
+        XCTAssertEqual([second.model?.runtime, second.model?.type], ["iOS-27-2", "iPhone-17"])
+        XCTAssertNil(try Simulator.find("iPad", 0, in: devices).0, "none made yet: `kept` makes it")
         XCTAssertEqual(Simulator.names("iPad"), ["tide-xcode iPad", "tide-xcode iPad-2"])
     }
 
@@ -361,6 +362,9 @@ final class SimulatorTests: XCTestCase {
         defer { hosts.close() }
         let manifest = try Captures.write(hosts, to: scratch.appendingPathComponent("out"), targets: ["iOS", "iPadOS"])
         XCTAssertEqual(manifest.uncovered, [], "text grows in a simulator: iphone-xxl is drawn")
+        let ran = Command.ran.count
+        for device in ["iPhone", "iPad"] { _ = try Simulator.kept(device) }
+        XCTAssertFalse(Command.ran.dropFirst(ran).contains { $0.contains("shutdown") }, "a service the simulator turns back on itself would restart it at every run")
         let drawn = Dictionary(manifest.captures.map { ($0.scenario + "/" + $0.variant, $0) }) { a, _ in a }
         let base = try XCTUnwrap(drawn["list-loaded/iphone-light"]), large = try XCTUnwrap(drawn["list-loaded/iphone-xxl"])
         XCTAssertNotEqual(base.sha256, large.sha256)

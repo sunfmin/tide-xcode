@@ -77,22 +77,20 @@ public struct Simulator: Equatable, Sendable {
     /// there is none: the first of the newest runtime, the others as the
     /// first is, so a capture is the same drawn in any.
     private static func made(_ family: String, _ number: Int) throws -> Simulator {
-        let found = try find(family, in: Data(try simctl(["list", "-j", "devices", "available"]).utf8))
-        if number < found.simulators.count, let simulator = found.simulators[number] { return simulator }
-        var model = found.model
-        if model == nil { model = try newest(family, in: Data(try simctl(["list", "-j", "runtimes", "available"]).utf8)) }
-        guard let (runtime, type) = model else {
+        let (found, model) = try find(family, number, in: Data(try simctl(["list", "-j", "devices", "available"]).utf8))
+        if let found { return found }
+        guard let (runtime, type) = try model ?? newest(family, in: Data(try simctl(["list", "-j", "runtimes", "available"]).utf8)) else {
             throw HostError.refused("no iOS simulator runtime with an \(family) is installed: install one in Xcode › Settings › Components, or capture on the iOS host's app on the Mac (`--runtime mac`)")
         }
         let udid = try simctl(["create", names(family)[number], type, runtime]).trimmingCharacters(in: .whitespacesAndNewlines)
         return Simulator(udid: udid, family: family)
     }
 
-    /// The kept simulators of `family` that `simctl list -j devices` lists,
-    /// by their place in `names`: the first on the newest runtime that
-    /// holds one, with the runtime and device type it is of, and the others
-    /// of that same model. None and no model when there is no first.
-    static func find(_ family: String, in listed: Data) throws -> (simulators: [Simulator?], model: (runtime: String, type: String)?) {
+    /// The kept simulator of `family` at `number` of its `names` that
+    /// `simctl list -j devices` lists, and the model, runtime and device
+    /// type, each is of: that of the first on the newest runtime that holds
+    /// one. No model when there is no first.
+    static func find(_ family: String, _ number: Int, in listed: Data) throws -> (Simulator?, model: (runtime: String, type: String)?) {
         struct Listed: Decodable {
             struct Device: Decodable { var name: String; var udid: String; var deviceTypeIdentifier: String }
             var devices: [String: [Device]]
@@ -100,12 +98,10 @@ public struct Simulator: Equatable, Sendable {
         let devices = try JSONDecoder().decode(Listed.self, from: listed).devices
         for runtime in devices.keys.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
             guard let there = devices[runtime], let first = there.first(where: { $0.name == name(family) }) else { continue }
-            let simulators = names(family).map { name in
-                there.first { $0.name == name && $0.deviceTypeIdentifier == first.deviceTypeIdentifier }.map { Simulator(udid: $0.udid, family: family) }
-            }
-            return (simulators, (runtime, first.deviceTypeIdentifier))
+            let found = there.first { $0.name == names(family)[number] && $0.deviceTypeIdentifier == first.deviceTypeIdentifier }
+            return (found.map { Simulator(udid: $0.udid, family: family) }, (runtime, first.deviceTypeIdentifier))
         }
-        return ([], nil)
+        return (nil, nil)
     }
 
     /// The newest iOS runtime `simctl list -j runtimes` lists, with the
@@ -199,11 +195,10 @@ extension Simulator {
     /// capture needs them: the home screen's widgets (`chronod`) and
     /// posters, Siri, sync, stores, health and the like. One whose clients
     /// ask again without end stays on, as `sleepd` does, or its client is
-    /// off too (docs/adr/0043-trimmed-simulators.md).
+    /// off too; so does one iOS turns on at each boot (docs/adr/0043-trimmed-simulators.md).
     static let unused = """
         accessibility.axassetsd
         activityawardsd
-        addressbooksyncd
         amsaccountsd
         amsengagementd
         ap.adprivacyd
@@ -216,7 +211,6 @@ extension Simulator {
         assistant_service
         AuthenticationServicesCore.AuthenticationServicesAgent
         avatarsd
-        brook.brookcompaniond
         businessservicesd
         calaccessd
         carkitd
@@ -224,13 +218,11 @@ extension Simulator {
         cksharingmanagementd
         ClipServices.clipserviced
         cmfsyncagent
-        companionappd
         corespeechd
         dataaccess.dataaccessd
         devicecheckd
         diagnosticextensionsd
         email.maild
-        eventkitsyncd
         familycircled
         fileindexerd
         financed
@@ -262,7 +254,6 @@ extension Simulator {
         nanotimekitcompaniond
         navd
         newsd
-        NPKCompanionAgent
         parsec-fbf
         parsecd
         passd

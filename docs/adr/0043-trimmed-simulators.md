@@ -4,13 +4,13 @@ Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws picture
 
 ## Decision
 
-A kept simulator runs without the 93 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it; one taken off the list comes back on the same way. So the list reaches each simulator at its next run and never under another run.
+A kept simulator runs without the 88 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it; one taken off the list comes back on the same way. So the list reaches each simulator at its next run and never under another run.
 
 There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds. The host's `ios-simulator` resource may have two slots.
 
 ## What may be off
 
-A service whose clients retry without end costs more than it saves. `sleepd` stays on, as SpringBoard retries it; `MapKit.SnapshotService` stays on, as it draws an app's map pictures. The widgets' retries ended with `chronod`, which runs them. With 17 more off, `identityservicesd` and `callservicesd` among them, the boot never finished. `simctl boot --disabledJob` turned nothing off on iOS 27.2.
+A service whose clients retry without end costs more than it saves. `sleepd` stays on, as SpringBoard retries it; `MapKit.SnapshotService` stays on, as it draws an app's map pictures. Five that sync a paired watch, `companionappd` among them, stay on, as an iPhone turns them on at each boot: listed, they would restart it at every run. The widgets' retries ended with `chronod`, which runs them. With 17 more off, `identityservicesd` and `callservicesd` among them, the boot never finished. `simctl boot --disabledJob` turned nothing off on iOS 27.2.
 
 ## Measured
 
@@ -23,7 +23,7 @@ On the Studio, iOS 27.2, 120 s after a restart. Boot is a restart, the runtime's
 | iPad, stock | 211 | 10.5 GB | 2.3 % | 3.2 s | |
 | iPad, trimmed | 98 | 3.4 GB | 1.1 % | 1.9 s | |
 
-Two runs, trimmed: 452 and 453 s in turn, 220 and 226 s at once, the host at load 28 to 38. A run mostly waits on its screens, so the CPU is not the limit. Two stock pairs were as fast, at 42 GB against 14.
+Two runs, trimmed: 452 and 453 s in turn, 220 and 226 s at once, the host at load 28 to 38; 238 and 230 s at once in the kept ones. A run mostly waits on its screens, so the CPU is not the limit. Two stock pairs were as fast, at 42 GB against 14.
 
 ## The same pictures
 
