@@ -1,0 +1,10 @@
+{
+  "tree": "bb97f712ce1b8cd797f4ce851deecd4628773898+d1fba762150c532c",
+  "lines": 75,
+  "serves": "tide-xcode#292",
+  "considered": "Naming the inspector's fills by value in tokens' stock_drawn (they differ by width and excuse the app's own fill); the sidebar's glass reading, the Mac's inspector filter and section_header were reused",
+  "reviewer": "codex:01a27ff1-c17c-7393-af6a-98f5fb00226b:default",
+  "author": "claude-code:98023745-4cae-57b3-8072-69ef3d0d8e25:opus",
+  "cut": "In review/taste.mbt, fold inspector selection into Capture::columns with a trailing-only filter so the window and element bounds are read once per pass. In runtime/Sources/TideHost/UIKitCanvas.swift, use one local renderer for both the column view and the stock cell’s contentView to share coordinate conversion and graphics-state handling. In review/taste_test.mbt, remove the unused gap parameter from ipad_inspector and keep gap variation in the dedicated spacing test. In runtime/Tests/TideHostTests/EvidenceTests.swift, drop the backgrounds forwarding overload and pass the fixture directly.",
+  "answer": "Made all four: columns(trailing~), one local renderer, no gap parameter, no forwarding overload"
+}

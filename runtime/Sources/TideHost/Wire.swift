@@ -493,7 +493,7 @@ public enum CommandLoop {
     /// Answers `line` on the main run loop, returning once it is answered.
     /// Never in a block of the main queue: the turns of the run loop a
     /// command takes would then leave that queue waiting, and a live map's
-    /// tiles come on it (docs/adr/0057-a-live-map-is-waited-for.md).
+    /// tiles come on it (docs/adr/0058-a-live-map-is-waited-for.md).
     static func answerLine(_ line: String, _ answer: @escaping @MainActor (HostCommand) -> HostReply) {
         let answered = DispatchSemaphore(value: 0)
         CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {

@@ -78,6 +78,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
+name = "ipad-inspector-glass-is-no-background"
+says = "The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged."
+source = "docs/adr/0057-an-ipads-inspector.md:9"
+check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
+
+[[promise]]
 name = "a-pane-under-the-sidebar-has-its-own-fill"
 says = "A pane's container that runs under the glass has the color it shows beside it."
 source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
@@ -638,9 +644,15 @@ check = ["test webdriver adds with the app template's +, which opens the new ite
 
 [[promise]]
 name = "review-asks-only-modal-forms"
-says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac a field outside the window's inspector, its window-high trailing column."
+says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac or an iPad a field outside the window's inspector, its window-high trailing column."
 source = "docs/adr/0029-add-opens-edits-apply.md:19"
-check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does"]
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
+
+[[promise]]
+name = "ios-footer-gap-is-the-systems"
+says = "A footer is the cell that starts where a row as wide ends and is not filled as it is."
+source = "docs/adr/0057-an-ipads-inspector.md:13"
+check = ["test spacing: the gap iOS draws from a grouped Form's section's footer to the next section is the system's; another is judged"]
 
 [[promise]]
 name = "target-picks-host"
@@ -1357,7 +1369,7 @@ check = ["test evidence: a German Mac capture of a title the catalog has only in
 [[promise]]
 name = "a-live-map-is-waited-for"
 says = "A capture whose screen draws a live `Map` waits until the map's own picture holds a map and has stayed the same for 0.6 s, for at most 5 s."
-source = "docs/adr/0057-a-live-map-is-waited-for.md:7"
+source = "docs/adr/0058-a-live-map-is-waited-for.md:7"
 check = ["test LiveMapTests/testAMapIsWaitedForUntilItsPictureHoldsAMapAndStaysTheSame, LiveMapTests/testAMapWithoutTilesIsNamedAtTheBound"]
 
 [[promise]]

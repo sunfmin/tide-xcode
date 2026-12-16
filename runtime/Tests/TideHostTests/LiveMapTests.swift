@@ -7,7 +7,7 @@ import TideScene
 import XCTest
 
 /// A live map is waited for, and said to be missing when it does not come
-/// (docs/adr/0057-a-live-map-is-waited-for.md). None of these needs the
+/// (docs/adr/0058-a-live-map-is-waited-for.md). None of these needs the
 /// network.
 @MainActor
 final class LiveMapTests: XCTestCase {

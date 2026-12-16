@@ -1,4 +1,4 @@
-# 0057 · A live map is waited for, and named when it does not come
+# 0058 · A live map is waited for, and named when it does not come
 
 Accepted 2026-12-17, Claude for Felix: an app whose main screen is a map was captured as an empty box, and nothing said it was the capture. It amends [ADR 0021](0021-captures.md) and the last line of [ADR 0043](0043-trimmed-simulators.md).
 
