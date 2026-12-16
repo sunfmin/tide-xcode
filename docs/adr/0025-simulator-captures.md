@@ -1,6 +1,6 @@
 # 0025 · iPhone and iPad captures draw in kept simulators
 
-Accepted 2026-12-14. Felix, 05:30 JST: what captures need of a simulator is only that the app runs and is screenshotted, and they must work while the Mac's session is locked, where the iOS host's app on the Mac gets no scene. Claude built it for him. It amends [ADR 0017](0017-ios-host.md)'s "a simulator never counts" and [ADR 0002](0002-scenes.md)'s "no simulator", for captures alone. Amended 2026-12-16 by [ADR 0043](0043-trimmed-simulators.md): there are two of each, with the services no capture needs off.
+Accepted 2026-12-14. Felix, 05:30 JST: what captures need of a simulator is only that the app runs and is screenshotted, and they must work while the Mac's session is locked, where the iOS host's app on the Mac was thought to get no scene (it does: [ADR 0022](0022-ios-host-lifecycle.md)). Claude built it for him. It amends [ADR 0017](0017-ios-host.md)'s "a simulator never counts" and [ADR 0002](0002-scenes.md)'s "no simulator", for captures alone. Amended 2026-12-16 by [ADR 0043](0043-trimmed-simulators.md): there are two of each, with the services no capture needs off.
 
 ## Decision
 

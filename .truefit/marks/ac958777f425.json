@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "An iOS app launched with no session of this user on the console never gets a scene.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:13",
+  "why": "a measurement, or the reason for a decision or refusal registered as its own promise"
+}
