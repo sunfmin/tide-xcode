@@ -191,20 +191,15 @@ test "primary_action: the item opened beside a sidebar or under a back button as
 
 ///|
 test "primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does" {
-  let framed = (id : String, frame : Array[Double]) => {
-    let b = button(id)
-    b.remove("prominent")
-    b["frame"] = Json::array(frame.map(n => Json::number(n)))
-    b
-  }
   // A chart's lane and the dish opened beside it, macOS 27.2.
+  let inspector = el("inspector", "container", [1120, 0, 320, 900])
   let opened = [
     el("window", "container", [0, 0, 1440, 900]),
     el("chart", "container", [0, 52, 1120, 848]),
-    framed("item-soup", [20, 113, 1073, 42]),
-    el("inspector", "container", [1120, 0, 320, 900]),
+    el("item-soup", "button", [20, 113, 1073, 42]),
+    inspector,
     el("detail.title-field", "text_field", [1140, 157, 280, 16]),
-    framed("detail.delete", [1326, 402, 94, 24]),
+    el("detail.delete", "button", [1326, 402, 94, 24]),
     el("toolbar", "toolbar", [0, 0, 1440, 52]),
   ]
   let judged = (
@@ -232,18 +227,6 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
   let asked = ["primary_action:S/s"]
   let name = el("name", "text_field", [560, 120, 320, 22])
   assert_eq(judged([..opened, name], "macOS", false), asked)
-  // A column that does not end the window, or not as high as it, is none.
-  let moved = (frame : Array[Double]) => {
-    opened.map(e => {
-      if e.get("id") == Some("inspector") {
-        el("inspector", "container", frame)
-      } else {
-        e
-      }
-    })
-  }
-  assert_eq(judged(moved([1110, 0, 320, 900]), "macOS", false), asked)
-  assert_eq(judged(moved([1120, 52, 320, 848]), "macOS", false), asked)
   // Right to left, the trailing column is the left one.
   assert_eq(judged(opened, "macOS", true), asked)
   let mirrored = opened.map(e => {
@@ -253,6 +236,11 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
     m
   })
   assert_eq(judged(mirrored, "macOS", true), [])
+  // A column that does not end the window, or not as high as it, is none.
+  inspector["frame"] = [1110, 0, 320, 900]
+  assert_eq(judged(opened, "macOS", false), asked)
+  inspector["frame"] = [1120, 52, 320, 848]
+  assert_eq(judged(opened, "macOS", false), asked)
 }
 
 ///|
@@ -1918,7 +1906,6 @@ test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; 
   assert_eq(found(sized("button", 65.5, 66, false)), judged)
   // A lane of a chart, two lines tall, wider than a form's column; a push
   // button stretched across that column is judged.
-  assert_eq(found(sized("button", 1400, 50, false)), [])
   assert_eq(found(sized("button", 601, 50, false)), [])
   assert_eq(found(sized("button", 600, 50, false)), judged)
   assert_eq(found(sized("text_field", 1400, 50, false)), judged)

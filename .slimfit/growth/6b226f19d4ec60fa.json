@@ -1,0 +1,10 @@
+{
+  "tree": "c3fedebe42e1e1c0ec77093ef30a39a96a8381d9+2d50e20ae51c99ee",
+  "lines": 11,
+  "serves": "tide-xcode#286",
+  "considered": "The columns the disabled-button check already finds, moved up and reused for the inspector; Element::tile, widened and renamed rather than a second predicate beside it; field_most, reused as the bound; a role of its own for the inspector from the host, not needed",
+  "reviewer": "codex:01a27f8f-5295-7fd2-9233-15166f13de10:default",
+  "author": "claude-code:ae5f2072-3051-5808-83e6-a8fa41bebf0f:opus",
+  "cut": "In review/taste_test.mbt, use the existing el helper for both plain buttons, keep a reference to the inspector and change its frame directly for the two invalid-column cases after the mirroring assertions, and drop the 1400-point button assertion since the 601-point button already covers the wide-button exemption.",
+  "answer": "All three cuts made"
+}
