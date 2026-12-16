@@ -446,8 +446,10 @@ struct ListStatus: View {
         switch list {
         case .loading:
             // Each line centred, where a translation or a large size wraps, in
-            // the app's quiet grey: the system's is too faint to read.
+            // the app's quiet grey: the system's is too faint to read. The
+            // spinner too, as nobody presses it: iOS's takes the tint.
             ProgressView { loading.multilineTextAlignment(.center).foregroundStyle(DesignTokens.Colors.textSecondary) }
+                .tint(DesignTokens.Colors.textSecondary)
                 .semantic(StarterID.loading)
                 // A margin, as ContentUnavailableView gives the other states.
                 .padding(.horizontal, DesignTokens.Spacing.m)
