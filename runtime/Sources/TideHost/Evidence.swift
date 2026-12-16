@@ -254,7 +254,7 @@ enum Evidence {
     /// The text a found element carries: a text field's is its input's, a
     /// `text`'s or a `progress`'s its `label`, and no other role carries any.
     static func text(role: String, input: String?, label: String?) -> String? {
-        role == "text_field" ? input : (role == "text" || role == "progress" ? label : nil)
+        role == "text_field" ? input : (texts.contains(role) ? label : nil)
     }
 
     /// What a `progress`'s `label` says but its `indicator`'s own words: iOS

@@ -584,8 +584,7 @@ final class Canvas {
                 // its role (`scroll bar`), as VoiceOver reads it.
                 let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
                     ?? (mapped == "text" ? Accessibility.label(element) : Accessibility.name(element))
-                let text = mapped == "progress" ? label
-                    : mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
+                let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? value ?? label : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
@@ -608,7 +607,11 @@ final class Canvas {
             for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, of: stock) }
         }
         for (window, elements, inScene) in drawnWindows {
-            let rows = Canvas.formRows(in: window)
+            // SwiftUI lays a view over each of a grouped Form's rows for its
+            // focus ring, as wide as its section, its separator shown or not;
+            // a control's own ring is among them. The rows are no
+            // accessibility elements (macOS 27.2).
+            let rows = Canvas.shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
             let indicators = Canvas.shown(in: window) { $0 is NSProgressIndicator }
             for element in elements { walk(element, inScene, rows: rows, indicators: indicators) }
         }
@@ -621,14 +624,6 @@ final class Canvas {
             title.id = item.id ?? "navigation-title"
             return title
         }
-    }
-
-    /// The screen frames of the views SwiftUI lays over a grouped Form's
-    /// rows for their focus rings, one as wide as its section for each row,
-    /// its separator shown or not; a control's own ring is among them. The
-    /// rows are no accessibility elements (macOS 27.2).
-    private static func formRows(in window: NSWindow) -> [NSRect] {
-        shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
     }
 
     /// The screen frames of the views shown in `window` that are `wanted`.
