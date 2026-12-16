@@ -50,10 +50,11 @@ pub(all) enum Request {
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
   /// `tide-xcode check <dir>`: runs the project's checks.
   Check(dir~ : String)
-  /// `tide-xcode evidence <dir>`: captures the project's screens in every
-  /// variant its design system requires, on each host its platforms need,
-  /// and writes the evidence `review request` reads.
-  Evidence(dir~ : String)
+  /// `tide-xcode evidence <dir> [--platform <platform>]…`: captures the
+  /// project's screens in every variant its design system requires, on each
+  /// host its platforms need, and writes the evidence `review request` reads;
+  /// of `platforms` alone when any is named.
+  Evidence(dir~ : String, platforms~ : FixedArray[@design.Platform])
   /// `tide-xcode measure <dir>`: times the ADR 0002 budget on the project's
   /// scenes, `samples` of each warm measure.
   Measure(dir~ : String, samples~ : Int32)
@@ -513,7 +514,8 @@ pub(all) enum Answer {
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, those whose screen runs past their captures and where, those
   /// a host did not draw with why, the platforms whose host
-  /// drew nothing with why, and each host run.
+  /// drew nothing with why, those partial evidence left out, and each host
+  /// run.
   Captured(
     evidence~ : String,
     revision~ : String,
@@ -522,6 +524,7 @@ pub(all) enum Answer {
     beyond~ : FixedArray[@review.RunsPast],
     uncovered~ : FixedArray[@review.Uncovered],
     failed~ : FixedArray[@review.Failed],
+    left_out~ : FixedArray[@design.Platform],
     steps~ : FixedArray[Ran],
   )
   /// `measure`'s answer: the host's report, its JSON text (`moon prove`

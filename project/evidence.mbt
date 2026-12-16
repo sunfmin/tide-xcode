@@ -4,6 +4,11 @@
 pub let evidence_dir : String = ".build/tide/evidence"
 
 ///|
+/// Where `evidence --platform` writes partial evidence, laid out as
+/// `evidence_dir` is: apart, so the last whole evidence stays.
+pub let partial_evidence_dir : String = ".build/tide/evidence.partial"
+
+///|
 /// Every variant `m`'s screens are captured in for review, each with the
 /// display it is drawn on: each display its platforms require, in each
 /// appearance, locale and text size `system` requires, crossed, the text
@@ -50,7 +55,8 @@ pub fn evidence_variants(
 /// the host laid it out right to left, the host that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
 /// lacks it, or, the window's or bar's title, has it in other words; and each scenario a host's drawing crashed in, uncovered with
-/// the crash; and each platform whose host `failed`, drawing none of it.
+/// the crash; each platform whose host `failed`, drawing none of it; and
+/// each the run `left_out`.
 /// An image under `under`, the directory the evidence is written into, is
 /// named relative to it, so a copy of that directory names its own images.
 /// A capture of a variant `variants` does not name, or with no elements, is
@@ -61,6 +67,7 @@ pub fn evidence(
   variants : Array[(Display, @hostwire.Variant)],
   strings~ : Strings,
   failed~ : Array[@review.Failed] = [],
+  left_out~ : FixedArray[@design.Platform] = [],
   under~ : String = "",
 ) -> Json raise @input.InputError {
   let drawn : Array[@review.Drawn] = []
@@ -137,5 +144,5 @@ pub fn evidence(
       })
     }
   }
-  @review.drawn(revision, drawn, uncovered~, failed~)
+  @review.drawn(revision, drawn, uncovered~, failed~, left_out~)
 }

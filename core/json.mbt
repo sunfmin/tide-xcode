@@ -65,7 +65,12 @@ pub impl ToJson for Request with fn to_json(self) {
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
     Check(dir~) => { "command": "check", "dir": Json::string(dir) }
-    Evidence(dir~) => { "command": "evidence", "dir": Json::string(dir) }
+    Evidence(dir~, platforms~) =>
+      {
+        "command": "evidence",
+        "dir": Json::string(dir),
+        "platforms": ToJson::to_json(platforms.map(p => @help.Table::code(p))),
+      }
     Measure(dir~, samples~) =>
       {
         "command": "measure",
@@ -280,7 +285,22 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
     ("check", _) => Check(dir=field(object, "dir", path))
-    ("evidence", _) => Evidence(dir=field(object, "dir", path))
+    ("evidence", _) => {
+      let codes : Array[Json] = @json.from_json(
+        object.get("platforms").unwrap_or(Json::array([])),
+        path~,
+      )
+      let platforms = []
+      for code in codes {
+        if coded(@design.Platform::all(), Some(code), path) is Some(p) {
+          platforms.push(p)
+        }
+      }
+      Evidence(
+        dir=field(object, "dir", path),
+        platforms=FixedArray::from_array(platforms),
+      )
+    }
     ("measure", _) =>
       Measure(
         dir=field(object, "dir", path),
@@ -538,9 +558,10 @@ pub impl ToJson for Answer with fn to_json(self) {
       beyond~,
       uncovered~,
       failed~,
+      left_out~,
       steps~,
-    ) =>
-      {
+    ) => {
+      let json : Map[String, Json] = {
         "evidence": Json::string(evidence),
         "revision": Json::string(revision),
         "captures": Json::number(captures.to_double()),
@@ -550,6 +571,11 @@ pub impl ToJson for Answer with fn to_json(self) {
         "failed": ToJson::to_json(failed),
         "steps": ToJson::to_json(steps),
       }
+      if left_out.length() > 0 {
+        json["left_out"] = @review.platform_names(left_out)
+      }
+      Json::object(json)
+    }
     Measured(report~, over~, blocked~) =>
       {
         "status": Json::string(
