@@ -347,7 +347,7 @@ final class Canvas {
         let indicators = Canvas.indicators(in: window).map { (view: $0, frame: box($0)) }
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
-        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool) {
+        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, scrolls: [ObjectIdentifier]) {
             guard visited.insert(ObjectIdentifier(element)).inserted else { return }
             if let view = element as? UIView, view.alpha < 0.01 { return }
             var bar = bar
@@ -440,13 +440,14 @@ final class Canvas {
                         ),
                         font: Canvas.font(of: element, said: said, input: prompt ?? input),
                         indicator: indicator?.frame,
-                        words: shown
+                        words: shown, scrolls: scrolls
                     ))
                 }
             }
-            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper) }
+            let inner = element is UIScrollView ? scrolls + [ObjectIdentifier(element)] : scrolls
+            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper, scrolls: inner) }
         }
-        walk(window, bar: false, within: false, stepper: false)
+        walk(window, bar: false, within: false, stepper: false, scrolls: [])
         Evidence.nameParts(&found, stock: stock)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
         return found

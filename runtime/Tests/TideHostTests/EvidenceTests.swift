@@ -232,6 +232,26 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.elements([over], png: picture, scale: 1, window: CGSize(width: 5, height: 1))[0].foreground, "over a picture")
     }
 
+    /// What scrolls under words that do not scroll with it is not told, as
+    /// the pixels there are theirs; the words over it are, and so is a row
+    /// with a button of its own on it, or one the words are beside.
+    func testTextScrolledUnderAnothersWordsCarriesNoColor() throws {
+        let png = try EvidenceTests.png(width: 40, height: 20, red: CGRect(x: 10, y: 8, width: 8, height: 2))
+        let (list, inner) = (NSObject(), NSObject())
+        let (scroll, nested) = ([ObjectIdentifier(list)], [ObjectIdentifier(list), ObjectIdentifier(inner)])
+        let row = Found(id: "row", role: "text", text: "Milk", frame: CGRect(x: 0, y: 4, width: 40, height: 12), scrolls: scroll)
+        func inks(_ scrolls: [ObjectIdentifier], role: String = "text", at y: Double = 4) -> [String?] {
+            let over = Found(id: "over", role: role, label: "Gone", text: "Gone", frame: CGRect(x: 5, y: y, width: 20, height: 10), scrolls: scrolls)
+            return Evidence.elements([row, over], png: png, scale: 1, window: CGSize(width: 40, height: 20)).map(\.foreground)
+        }
+        XCTAssertEqual(inks([]), [nil, "#FF0000"], "a bar over the list")
+        XCTAssertEqual(inks([ObjectIdentifier(inner)]), [nil, "#FF0000"], "words of another list")
+        XCTAssertEqual(inks(scroll), ["#FF0000", "#FF0000"], "on the row")
+        XCTAssertEqual(inks(nested), ["#FF0000", "#FF0000"], "on the row, scrolled in it")
+        XCTAssertEqual(inks([], role: "container")[0], "#FF0000", "a container around it")
+        XCTAssertEqual(inks([], at: 16)[0], "#FF0000", "under it")
+    }
+
     /// A container's fill is read where no bar's scroll edge effect fades
     /// it, from the bar to the window's nearer edge: none of one wholly
     /// there, its own of one that comes out of it or lies in the open.
@@ -535,6 +555,34 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertGreaterThan(contrast(icon), 10, "\(String(describing: icon))")
         let alone = try elements(Button {} label: { Image(systemName: "plus") }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")))
         XCTAssertNil(alone.first { $0.role == "button" }?.foreground, "an icon has no words: \(alone)")
+    }
+
+    /// A list's rows run on behind a bar the app insets at its foot: one
+    /// behind its words carries no color, which would be the bar's (its
+    /// hairline read as faint words, 1.25:1), so none is a `contrast` error,
+    /// wherever the list stops; the bar's words and the rows above carry theirs.
+    func testARowBehindAnInsetBarCarriesNoColor() throws {
+        for foot in stride(from: 0.0, to: 64, by: 8) {
+            let drawn = try elements(List(0..<30, id: \.self) { row in
+                Button {} label: { Text(verbatim: Array(repeating: "Row \(row), a line of its own long enough to pass the bar", count: 5).joined(separator: "\n")) }
+                    .buttonStyle(.plain).accessibilityIdentifier("row-\(row)")
+            }.safeAreaInset(edge: .bottom) {
+                let shape = RoundedRectangle(cornerRadius: 8)
+                Text(verbatim: "Item Deleted").accessibilityIdentifier("bar")
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                    .background(.white, in: shape).overlay { shape.strokeBorder(Color(white: 0.88), lineWidth: 1) }
+                    .frame(width: 200).frame(maxWidth: .infinity).padding(.bottom, foot)
+            }, height: 400)
+            let bar = try XCTUnwrap(drawn.first { $0.id == "bar" })
+            XCTAssertGreaterThan(contrast(bar), 10, "\(foot): \(bar)")
+            let rows = drawn.filter { $0.id.hasPrefix("row-") }
+            let behind = rows.filter { $0.frame[1] + $0.frame[3] > bar.frame[1] && $0.frame[1] < bar.frame[1] + bar.frame[3] }
+            let above = rows.filter { $0.frame[1] >= 0 && $0.frame[1] + $0.frame[3] < bar.frame[1] - 16 }
+            XCTAssertFalse(behind.isEmpty, "\(foot): \(drawn)")
+            for row in behind { XCTAssertNil(row.foreground, "\(foot): \(row)") }
+            XCTAssertGreaterThan(above.count, 1, "\(foot)")
+            for row in above { XCTAssertGreaterThan(contrast(row), 10, "\(foot): \(row)") }
+        }
     }
 
     /// A button that is a picture has no text color and is not prominent; a

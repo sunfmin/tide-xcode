@@ -401,6 +401,36 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(loading.maxX, failed.maxX, accuracy: 8)
     }
 
+    /// More rows than the Mac's sidebar holds, and a deletion: the bar stands
+    /// over the list, which fills the rest of the column to its foot, so no
+    /// row is drawn behind the bar and no control is at the window's foot.
+    @MainActor
+    func testTheMacsUndoBarStandsOverTheSidebarsListNotAtItsFoot() throws {
+        func list(undoable: Bool) throws -> (top: CGFloat, foot: CGFloat, inset: CGFloat) {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            let items = (0..<40).map { Item("item-\($0)", "Item \($0)") }
+            window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(items), sidebar: true, undoable: undoable) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let view = try XCTUnwrap(window.contentView)
+            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, scroll(view) == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            view.layoutSubtreeIfNeeded()
+            let found = try XCTUnwrap(scroll(view))
+            let frame = found.convert(found.bounds, to: nil)
+            return (view.bounds.height - frame.maxY, frame.minY, found.contentInsets.bottom)
+        }
+        let (plain, offered) = (try list(undoable: false), try list(undoable: true))
+        XCTAssertGreaterThanOrEqual(offered.top - plain.top, 32, "the bar is over the list")
+        XCTAssertEqual(offered.foot, plain.foot, "the list reaches as far down as with no bar")
+        XCTAssertEqual(offered.inset, plain.inset, "nothing stands over the list's foot")
+    }
+
     /// The sidebar, and a row of the stack, is the bar's own color, or
     /// nearly: an edge all round it shows the undo bar as one, in both
     /// appearances.
@@ -418,12 +448,14 @@ final class ScenarioTests: XCTestCase {
             defer { window.close() }
             let view = try XCTUnwrap(window.contentView)
             // What is beside the bar, the bar's edge, and the bar inside
-            // it, along a line through the bar's middle.
+            // it, along a line through the bar, at the Mac's sidebar's top and
+            // the stack's foot.
             func brightness() throws -> (beside: CGFloat, edge: CGFloat, bar: CGFloat) {
                 let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: image)
                 let scale = CGFloat(image.pixelsWide) / view.bounds.width
-                let y = image.pixelsHigh - Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
+                let inset = Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
+                let y = sidebar ? inset : image.pixelsHigh - inset
                 func at(_ x: CGFloat) throws -> CGFloat {
                     try XCTUnwrap(image.colorAt(x: Int(x * scale), y: y)?.usingColorSpace(.sRGB)).brightnessComponent
                 }
