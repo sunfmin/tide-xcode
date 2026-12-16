@@ -602,12 +602,20 @@ struct TickableRow: View {
 
 /// One item, opened: its typed input is the item. Its title is said once,
 /// in its own field, beside the Mac window's title, and applies as it is
-/// typed: a selected item is no modal, so there is no Save. An untitled
-/// one, just added, opens with the cursor in its title.
+/// typed: a selected item is no modal, so there is no Save. On the iPhone
+/// and iPad the bar says it in the field's place, once that has scrolled
+/// away. An untitled one, just added, opens with the cursor in its title.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
     @FocusState private var naming: Bool
+    #if !os(macOS)
+    /// Where the title's field is by the bar: gone until it appears, as it
+    /// does not in a form opened scrolled past it.
+    @State private var titlePlace = TitlePlace.gone
+
+    private enum TitlePlace { case below, reached, gone }
+    #endif
 
     public init(item: Item, send: @escaping (AppAction) -> Void) {
         self.item = item
@@ -632,7 +640,7 @@ public struct ItemDetailScreen: View {
                     }
                 }
                 #else
-                Section { titleField }
+                Section { titleField(under: pane.frame(in: .global).minY) }
                 Section { toggle }
                 #endif
             }
@@ -644,9 +652,11 @@ public struct ItemDetailScreen: View {
             // glass: past what it covers, the safe area's insets.
             .contentMargins(.leading, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.leading }, for: .scrollContent)
             .contentMargins(.trailing, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.trailing }, for: .scrollContent)
+            .hardTopEdge(titlePlace != .below)
             #endif
         }
         #if !os(macOS)
+        .navigationTitle(titlePlace == .gone ? name(item) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .primaryAction) { delete } }
         #endif
@@ -673,8 +683,24 @@ public struct ItemDetailScreen: View {
         .semantic(StarterID.delete)
     }
 
+    #if !os(macOS)
+    /// The title's field, which says where it is by the bar, whose lower edge
+    /// is at `bar`. A List drops a row scrolled far off, which then reports
+    /// no place, only that it disappeared.
+    private func titleField(under bar: CGFloat) -> some View {
+        titleField
+            .onGeometryChange(for: TitlePlace.self) {
+                let field = $0.frame(in: .global)
+                return field.maxY <= bar ? .gone : field.minY <= bar ? .reached : .below
+            } action: { titlePlace = $0 }
+            .onAppear { titlePlace = .below }
+            .onDisappear { titlePlace = .gone }
+    }
+    #endif
+
     private var titleField: some View {
-        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), axis: .vertical) {
+        // The prompt: the Mac's field, empty, has no edge to show where to type.
+        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), prompt: Text("New Item", bundle: .module), axis: .vertical) {
             Text("Title", bundle: .module)
         }
         #if !os(macOS)
@@ -694,6 +720,7 @@ public struct ItemDetailScreen: View {
             } icon: {
                 Image(systemName: item.done ? "arrow.uturn.backward.circle" : "checkmark.circle")
             }
+            .labelStyle(WrappingLabelStyle())
         }
         .accessibilityValue(doneness(item))
         .semantic(StarterID.toggle)
@@ -711,8 +738,37 @@ public struct ItemDetailScreen: View {
     }
 }
 
-/// What `item` is called, on its row and as the Mac window's title: its
-/// title, or "New Item" while that is blank.
+/// A Form row's label, as `TickableRow` lays out its own: at the
+/// accessibility sizes the symbol stands above the words, which the system
+/// would wrap back under it, their lines starting at two edges.
+struct WrappingLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
+    }
+}
+
+#if !os(macOS)
+extension View {
+    /// Rows end at the bar rather than fade under it, where iOS draws its
+    /// bars in glass: through the back button they would be read. Only once
+    /// `scrolled`: at rest it would draw the bar as a band of its own.
+    @ViewBuilder fileprivate func hardTopEdge(_ scrolled: Bool) -> some View {
+        if #available(iOS 26.0, *) { scrollEdgeEffectStyle(scrolled ? .hard : .automatic, for: .top) } else { self }
+    }
+}
+#endif
+
+/// What `item` is called, on its row, as the Mac window's title and in the
+/// iPhone's bar: its title, or "New Item" while that is blank.
 func name(_ item: Item) -> Text {
     item.isBlank ? Text("New Item", bundle: .module) : Text(verbatim: item.title)
 }
