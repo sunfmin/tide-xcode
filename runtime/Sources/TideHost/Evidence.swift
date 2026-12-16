@@ -532,13 +532,12 @@ struct Pixels {
         let glyphs = Pixels.spans(0..<drawn.columns, gap: 0) { x in (0..<drawn.rows).contains { inked(x, $0) } }.map { xs in
             (xs: xs, ys: Pixels.spans(0..<drawn.rows, gap: 0) { y in xs.contains { inked($0, y) } })
         }
-        return zip(glyphs, zip(glyphs.dropFirst(), glyphs.dropFirst(2))).contains { first, rest in
-            let dots = [first, rest.0, rest.1]
-            guard let dot = first.ys.first, dot.count * 4 <= drawn.rows else { return false }
-            return dots.allSatisfy {
+        return glyphs.indices.dropLast(2).contains { i in
+            guard let dot = glyphs[i].ys.first, dot.count * 4 <= drawn.rows else { return false }
+            return glyphs[i...i + 2].allSatisfy {
                 $0.ys.count == 1 && alike($0.ys[0].lowerBound, dot.lowerBound) && alike($0.ys[0].upperBound, dot.upperBound)
                     && abs($0.xs.count - dot.count) <= 2
-            } && alike(dots[1].xs.lowerBound - dots[0].xs.lowerBound, dots[2].xs.lowerBound - dots[1].xs.lowerBound)
+            } && alike(glyphs[i + 1].xs.lowerBound - glyphs[i].xs.lowerBound, glyphs[i + 2].xs.lowerBound - glyphs[i + 1].xs.lowerBound)
         }
     }
 

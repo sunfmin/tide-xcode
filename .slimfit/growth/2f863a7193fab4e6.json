@@ -1,0 +1,10 @@
+{
+  "tree": "cbaa9ba480869360efb880a9d5cdefb815158e03+a32062196b75ec4f",
+  "lines": 35,
+  "serves": "tide-xcode#248",
+  "considered": "Canvas.cut (the menu Picker's check) reads a UILabel, and SwiftUI's text has none; Evidence.breaksAWord's measuring is now shared (line), and Pixels.ink's contrast grid is now shared (contrasts) rather than written again",
+  "reviewer": "codex:01a27e56-206d-77e1-b855-80de4fb49e3b:default",
+  "author": "claude-code:5233a630-d34e-57c3-a405-ff498e4272f2:opus",
+  "cut": "In Evidence.swift, scan consecutive three-glyph slices by index to remove the nested zip and per-candidate array while keeping every dot check. In UIKitCanvas.swift, inline the single-use heldToALine helper in the existing UITextView branch and keep both inset adjustments. Workspace access was unavailable, so these cuts are based on the supplied diff.",
+  "answer": "Made the first cut: the glyphs are scanned by index. Kept heldToALine: inlined, its inset arithmetic would stand inside a nested conditional argument, and the reason one-line fields are left out would lose its place."
+}
