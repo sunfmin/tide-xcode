@@ -196,6 +196,7 @@ async fn draw(
     revision~,
     captures=written.captures().length(),
     failing=FixedArray::from_array(failing),
+    beyond=FixedArray::from_array(written.beyond()),
     uncovered=FixedArray::from_array(written.uncovered()),
     failed=written.failed,
     steps=FixedArray::from_array(ran),

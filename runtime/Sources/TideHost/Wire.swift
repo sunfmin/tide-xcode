@@ -266,6 +266,24 @@ public struct Capture: Codable, Equatable {
     /// and no other presentation. A capture naming any fails its scenario
     /// (`Captures.failing`). None when it shows all.
     public var undrawn: [String]?
+    /// How much of the screen's content is scrolled out of the frame, which
+    /// is one screen of it. None when the frame holds it all.
+    public var beyond: Beyond?
+}
+
+/// The height of a scroll container's content its frame does not show, in
+/// points: above what it shows, and below.
+public struct Beyond: Codable, Equatable {
+    public var above: Int
+    public var below: Int
+
+    /// Of the containers a frame shows, what the one that leaves out most
+    /// does; nil when each shows all, to within a point.
+    init?(_ containers: [(above: CGFloat, below: CGFloat)]) {
+        let left = containers.map { (above: max($0.above, 0), below: max($0.below, 0)) }
+        guard let most = left.max(by: { $0.above + $0.below < $1.above + $1.below }), most.above + most.below >= 1 else { return nil }
+        (above, below) = (Int(most.above.rounded()), Int(most.below.rounded()))
+    }
 }
 
 /// One control of a session's frame, as its production views draw it: read

@@ -543,6 +543,77 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try cut("large"), [])
     }
 
+    /// A Form taller than an iPhone's screen at accessibility3 says what its
+    /// capture leaves out, and at Large, where it fits, nothing; a scenario
+    /// scrolled to its last row draws the rest, where a menu `Picker`'s cut
+    /// value says so. Opt in as the tests above.
+    func testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        func edit(_ file: String, _ edits: [(String, String)]) throws {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            var text = try String(contentsOf: url, encoding: .utf8)
+            for (old, new) in edits {
+                XCTAssertTrue(text.contains(old), old)
+                text = text.replacingOccurrences(of: old, with: new)
+            }
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        try edit("Screens.swift", [
+            ("        Form {\n            Text(item.title)", "        ScrollViewReader { proxy in Form {\n            Text(item.title)"),
+            ("                .semantic(TasksID.delete)\n        }\n        .formStyle(.grouped)\n", """
+                            .semantic(TasksID.delete)
+                        ForEach(0..<15) { Text("Filter \\($0)") }
+                        Section("Details") {
+                            HStack {
+                                Text("Repeats")
+                                Spacer()
+                                Picker(selection: .constant("a")) { Text("Every 3 months").tag("a") } label: { Text("Repeats") }
+                                    .labelsHidden().accessibilityIdentifier("repeats")
+                            }
+                            TextField("Notes", text: .constant("One\\nTwo\\nThree"), axis: .vertical).semantic("notes")
+                        }
+                    }
+                    .scrolls(proxy)
+                    .formStyle(.grouped) }
+
+            """),
+        ])
+        try edit("Tasks.swift", [("                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n", """
+                            SemanticItem(TasksID.delete, role: "button", label: "Delete"),
+                            SemanticItem("notes", role: "field", label: "Notes"),
+
+            """)])
+        try edit("Scenarios.swift", [("        Scenario(\n            \"complete-task\",", """
+                    Scenario(
+                        "detail-end", "A task opened, its end", state: TasksState(path: [.detail("task-groceries")], list: .loaded(sample)),
+                        fixtures: loadsSample, scroll: "notes"
+                    ),
+                    Scenario(
+                        "complete-task",
+            """)])
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func drawn(_ scenario: String, _ textSize: String) throws -> Capture {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            return try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(textSize).png").path)
+        }
+        XCTAssertNil(try drawn("settings", "large").beyond, "it fits")
+        let top = try drawn("detail", "accessibility3"), end = try drawn("detail-end", "accessibility3")
+        let left = try XCTUnwrap(top.beyond), rest = try XCTUnwrap(end.beyond)
+        XCTAssertEqual(left.above, 0)
+        XCTAssertGreaterThan(left.below, 100)
+        XCTAssertFalse(top.elements.contains { $0.id == "repeats" }, "\(top.elements)")
+        XCTAssertEqual(rest.below, 0, "\(rest)")
+        XCTAssertGreaterThan(rest.above, 100)
+        XCTAssertEqual(end.elements.filter(\.truncated).map(\.id), ["repeats"], "\(end.elements)")
+        XCTAssertEqual(Captures.failing(hosts.catalog, [end]), [:])
+        let notes = try XCTUnwrap(end.elements.first { $0.id == "notes" }).frame
+        XCTAssertLessThan(notes[1] + notes[3], 874, "its elements are read where its frame draws them")
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. The

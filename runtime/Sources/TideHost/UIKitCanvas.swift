@@ -579,6 +579,20 @@ final class Canvas {
         return true
     }
 
+    /// What the screen's scroll views leave out of the frame: never a text
+    /// view's lines, a picker's wheel or a screen a sheet covers.
+    var beyond: Beyond? {
+        let covered = self.covered()
+        func all(_ view: UIView) -> [UIScrollView] {
+            if view.isHidden || view is UITextView || view is UIDatePicker || view is UIPickerView || covered.contains(view) { return [] }
+            return ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+        }
+        return Beyond(all(window).map { scroll in
+            let inset = scroll.adjustedContentInset
+            return (scroll.contentOffset.y + inset.top, scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height)
+        })
+    }
+
     /// Every scroll view of the window: its content and the part shown.
     func scrollAreas() -> [ScrollArea] {
         func all(_ view: UIView) -> [UIScrollView] {

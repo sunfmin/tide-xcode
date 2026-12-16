@@ -70,6 +70,29 @@ pub struct Element {
 }
 
 ///|
+/// The height of a screen's content its capture does not show, in points:
+/// above what it shows, and below.
+#derive(Eq, Debug)
+pub(all) struct Beyond {
+  above : Double
+  below : Double
+}
+
+///|
+pub impl ToJson for Beyond with fn to_json(self) {
+  { "above": Json::number(self.above), "below": Json::number(self.below) }
+}
+
+///|
+/// A state whose screen holds more than its capture shows, and the variants
+/// it does in, each as its capture's id writes it.
+#derive(Eq, Debug, ToJson)
+pub(all) struct RunsPast {
+  state : String
+  variants : FixedArray[String]
+}
+
+///|
 /// One capture: a screen in a state, rendered in a variant, its image's
 /// digest and the elements read from it.
 #derive(Eq, Debug)
@@ -84,6 +107,10 @@ pub struct Capture {
   host : String?
   digest : String
   image : String?
+  /// What its screen holds out of the capture, scrolled away: in neither
+  /// its image nor its elements. None when it shows all, and in evidence
+  /// written before its host said so.
+  beyond : Beyond?
   elements : FixedArray[Element]
 }
 
@@ -156,6 +183,22 @@ pub fn Evidence::uncovered(self : Evidence) -> Array[Uncovered] {
 /// The evidence's historical captures: each id, and why it is no evidence.
 pub fn Evidence::historical(self : Evidence) -> Array[(String, String)] {
   Array::from_fixed_array(self.historical)
+}
+
+///|
+/// Each state whose screen runs past its capture, with the variants it does
+/// in, in the captures' order.
+pub fn Evidence::beyond(self : Evidence) -> Array[RunsPast] {
+  let found : Map[String, Array[String]] = Map([])
+  for c in self.captures {
+    if c.beyond is Some(_) {
+      found.get_or_init(c.state, () => []).push(c.variant.label())
+    }
+  }
+  found
+  .iter()
+  .map(f => { state: f.0, variants: FixedArray::from_array(f.1), })
+  .collect()
 }
 
 ///|
@@ -278,6 +321,7 @@ fn platform(o : @input.Obj) -> @design.Platform raise @input.InputError {
 fn capture(json : Json, path : String) -> Capture raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "screen", "state", "variant", "host", "digest", "image", "elements", "right_to_left",
+    "beyond",
   ])
   let v = match o.get("variant") {
     Some(v) =>
@@ -301,6 +345,16 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
     host: o.string_or_none("host"),
     digest: o.string("digest"),
     image: o.string_or_none("image"),
+    beyond: match o.get("beyond") {
+      Some(b) => {
+        let b = @input.Obj::new(b, o.at("beyond"), ["above", "below"])
+        Some({
+          above: b.number_or_none("above").unwrap_or(0),
+          below: b.number_or_none("below").unwrap_or(0),
+        })
+      }
+      None => None
+    },
     elements: FixedArray::from_array(
       o
       .items("elements")
@@ -446,6 +500,9 @@ pub impl ToJson for Capture with fn to_json(self) {
   if self.right_to_left {
     capture["right_to_left"] = Json::boolean(true)
   }
+  if self.beyond is Some(beyond) {
+    capture["beyond"] = ToJson::to_json(beyond)
+  }
   Json::object(capture)
 }
 
@@ -528,7 +585,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
 ///|
 /// One capture as a host drew it, for `drawn`: its screen and state, its
 /// variant, whether it is laid out right to left, the host that drew it, its
-/// image and that image's SHA-256, and each element the host read.
+/// image and that image's SHA-256, what its screen holds beyond it, and each
+/// element the host read.
 #derive(Eq, Debug)
 pub(all) struct Drawn {
   screen : String
@@ -538,6 +596,7 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
+  beyond : Beyond?
   elements : Array[DrawnElement]
 }
 
@@ -564,6 +623,9 @@ pub fn drawn(
     }
     if c.right_to_left {
       capture["right_to_left"] = Json::boolean(true)
+    }
+    if c.beyond is Some(beyond) {
+      capture["beyond"] = ToJson::to_json(beyond)
     }
     Json::object(capture)
   })

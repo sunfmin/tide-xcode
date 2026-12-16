@@ -511,13 +511,15 @@ pub(all) enum Answer {
   Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString])
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
-  /// not hold, those a host did not draw with why, the platforms whose host
+  /// not hold, those whose screen runs past their captures and where, those
+  /// a host did not draw with why, the platforms whose host
   /// drew nothing with why, and each host run.
   Captured(
     evidence~ : String,
     revision~ : String,
     captures~ : Int32,
     failing~ : FixedArray[String],
+    beyond~ : FixedArray[@review.RunsPast],
     uncovered~ : FixedArray[@review.Uncovered],
     failed~ : FixedArray[@review.Failed],
     steps~ : FixedArray[Ran],

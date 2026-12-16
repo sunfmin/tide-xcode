@@ -59,9 +59,12 @@ public final class Session {
     }
 
     /// Draws the run with `module`, until the frame is complete. A new
-    /// library draws into a new view: `fresh` after a reload.
+    /// library draws into a new view: `fresh` after a reload. A view
+    /// scrolled to an item scrolls again once its rows are laid out
+    /// (`scrolls(_:)`), so it is settled before its frame or elements are read.
     func draw(_ module: LoadedModule, fresh: Bool = false) throws {
         try canvas.draw(module, RenderRequest(run: run, presentation: presentation, variant: variant), fresh: fresh, of: scenario)
+        if presentation.scroll != nil { _ = settledControls() }
     }
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,
@@ -83,7 +86,7 @@ public final class Session {
         // Read before the frame is drawn: the first reading of a window's
         // elements changes what it draws, a selected row's fill on iOS and
         // a toolbar's symbol on the Mac, and a live session has read them.
-        let found = canvas.found()
+        let found = canvas.found(), beyond = canvas.beyond
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {
@@ -102,7 +105,7 @@ public final class Session {
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar),
             approximations: Canvas.approximations(of: variant), runtime: .current,
-            undrawn: undrawn.isEmpty ? nil : undrawn
+            undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond
         )
         return (capture, png)
     }

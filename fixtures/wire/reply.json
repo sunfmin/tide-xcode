@@ -19,6 +19,10 @@
     "approximations" : [
       "text drawn at the Mac's text size"
     ],
+    "beyond" : {
+      "above" : 12,
+      "below" : 640
+    },
     "elements" : [
       {
         "enabled" : true,
@@ -155,6 +159,7 @@
         ],
         "id" : "list-two",
         "screen" : "list",
+        "scroll" : "task-1",
         "steps" : [
           {
             "send" : {
@@ -221,6 +226,7 @@
           ],
           "id" : "list-two",
           "screen" : "list",
+          "scroll" : "task-1",
           "steps" : [
             {
               "send" : {
