@@ -1115,6 +1115,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture"]
 
 [[promise]]
+name = "disabled-bar-button-has-its-enabled-area"
+says = "Disabled, it takes no touch, and carries the area it has enabled."
+source = "docs/adr/0031-ios-elements-as-touched.md:11"
+check = ["test SimulatorTests/testABarsStockButtonHasItsHitAreaWhileDisabled"]
+
+[[promise]]
 name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
