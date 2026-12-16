@@ -153,7 +153,8 @@ final class EvidenceTests: XCTestCase {
 
     /// A text is told only where the window shows it whole: not one past
     /// its edge, nor one under a bar; one in the bar is. A stock control's
-    /// part has none, nor an empty field, whose placeholder is drawn.
+    /// part has none, nor an empty field, but the prompt its host reads
+    /// where it is drawn, the field's border aside.
     func testOnlyTextShownWholeCarriesItsColor() throws {
         // A red run on white, in the middle of the frame.
         let png = try EvidenceTests.png(width: 40, height: 20, red: CGRect(x: 10, y: 8, width: 8, height: 2))
@@ -167,7 +168,13 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(ink([Found(id: "t", role: "text", text: "Hi", frame: whole.offsetBy(dx: 0, dy: -6))]), "past the top")
         XCTAssertNil(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 6))]), "under a bar")
         XCTAssertEqual(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 20))]), "#FF0000", "in the bar")
-        XCTAssertNil(ink([Found(id: "t", role: "text_field", text: "", frame: whole)]), "a placeholder")
+        XCTAssertNil(ink([Found(id: "t", role: "text_field", text: "", frame: whole)]), "a prompt no host reads")
+        let prompt = Found(id: "t", role: "text_field", text: "", prompt: "Name", frame: whole)
+        XCTAssertEqual(ink([prompt]), "#FF0000")
+        var bordered = prompt
+        bordered.words = CGRect(x: 20, y: 4, width: 5, height: 10)
+        XCTAssertNil(ink([bordered]), "ink beside the prompt is none of it")
+        XCTAssertEqual(Evidence.elements([prompt], png: png, scale: 1, window: window)[0].prompt, "Name")
         XCTAssertNil(ink([Found(id: "t", role: "button", label: "Hi", frame: whole, part: true)]), "a part")
         let picture = try EvidenceTests.png([0x000000, 0x3060A0, 0x90C040, 0xF0E0D0, 0xFFFFFF])
         let over = Found(id: "t", role: "text", text: "Hi", frame: CGRect(x: 0, y: 0, width: 5, height: 1))

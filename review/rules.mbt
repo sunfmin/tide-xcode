@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`."
+      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -157,7 +157,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits (AD-177); a `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field (AD-143, AD-144)."
     Primary =>
-      "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none. A modal form (no `sidebar` and no `back` in the capture: a sheet, an editor that can be cancelled) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar or under a back button, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, its sidebar's aside. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action (AD-196, AD-145, AD-173)."
+      "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none. A modal form (no `sidebar` and no `back` in the capture: a sheet, an editor that can be cancelled) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar or under a back button, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, its sidebar's aside. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action, nor does a `toggle`, a mark drawn filled once it is on (a row's check, a `Button` with `.accessibilityAddTraits(.isToggle)`) (AD-196, AD-145, AD-173)."
     MacNavigation =>
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>
@@ -550,11 +550,20 @@ priv enum Legible {
 }
 
 ///|
-/// How `e`'s text reads: a text's or a field's own, a control's its label.
+/// Whether what `self` shows is its prompt: a field with no text.
+fn Element::shows_prompt(self : Element) -> Bool {
+  self.prompt is Some(_) && self.text.unwrap_or("") == ""
+}
+
+///|
+/// How `e`'s text reads: a text's or a field's own, an empty field's its
+/// prompt, a control's its label.
 /// Text of no known size is judged only where every size answers alike.
 fn Capture::legible(self : Capture, e : Element) -> Legible {
   let words = if interactive_role(e.role) && e.role != "text_field" {
     e.label
+  } else if e.shows_prompt() {
+    e.prompt
   } else {
     e.text
   }
@@ -731,6 +740,8 @@ pub fn run(
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
             if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
+            } else if e.shows_prompt() {
+              "iOS draws an empty field's prompt in a grey of its own: give it a color token that reads, as the starter's title does, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`"
             } else {
               "use a foreground and background token pair the design system checks for contrast"
             },

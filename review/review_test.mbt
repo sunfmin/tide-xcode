@@ -1087,6 +1087,40 @@ test "contrast: small text measured a tenth or less under its need is unjudged, 
 }
 
 ///|
+test "contrast: an empty field is judged by its prompt, one whose color is not told is unjudged" {
+  // As the iOS host reads a stock prompt in light.
+  let empty : Map[String, Json] = {
+    "id": "title",
+    "role": "text_field",
+    "label": "Title",
+    "text": "",
+    "prompt": "New Item",
+    "points": 17,
+    "foreground": "#C5C5C8",
+    "background": "#FFFFFF",
+    "measured": true,
+  }
+  let keys = (e : Map[String, Json]) => {
+    found([capture("S", "s", [e])])
+    .filter(f => f.0.has_prefix("contrast"))
+    .map(f => f.0)
+  }
+  let counted = (e : Map[String, Json]) => {
+    unjudged([capture("S", "s", [e])]).filter(u => u.0 == "contrast")
+  }
+  assert_eq(keys(empty), ["contrast:S/s#title"])
+  let reads = empty.copy()
+  reads["foreground"] = "#5C5C61"
+  assert_eq((keys(reads), counted(reads)), ([], []))
+  let untold = empty.copy()
+  untold.remove("foreground")
+  assert_eq((keys(untold), counted(untold)), ([], [("contrast", 1, 1)]))
+  // With no prompt an empty field shows nothing to judge.
+  untold.remove("prompt")
+  assert_eq((keys(untold), counted(untold)), ([], []))
+}
+
+///|
 test "unjudged: what a rule lacks to judge is counted, so no finding is not read as a pass" {
   assert_eq(unjudged([capture("S", "s", [text("title")])]), [])
   let bare : Map[String, Json] = { "id": "bare", "role": "text", "text": "Hi" }
