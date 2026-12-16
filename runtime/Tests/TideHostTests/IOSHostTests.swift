@@ -517,6 +517,24 @@ final class IOSHostTests: XCTestCase {
         XCTAssertEqual(host.handle(wheel("b", x: 5000, y: 5000, dy: 10)).refusal, .missingTarget)
     }
 
+    /// A row only its list's selection opens: its title takes no press. One
+    /// the list does not let select, and a text, refuse theirs.
+    func testAPressSelectsTheRowOfASelectableListAndOneNothingTakesIsRefused() throws {
+        ok(HostCommand(.open, session: "a", scenario: "list-selection", variant: "ipad-light"))
+        let before = try Pixels(capture("a", "before").path)
+        for id in ["task-report", "task-groceries"] {
+            let pressed = ok(HostCommand(.press, session: "a", target: id))
+            XCTAssertEqual(pressed.actions, [.object(["open": .object(["id": .string(id)])])])
+            XCTAssertEqual(pressed.session?.screen, "detail")
+            XCTAssertTrue(pressed.changed!.contains("detail.title"))
+            let drawn = try Pixels(capture("a", id).path)
+            XCTAssertEqual(controls("a").filter { $0.role == "row" && drawn.refills($0, since: before) }.map(\.id), [id], "its row alone is drawn selected")
+        }
+        for id in ["task-dentist", "detail.title"] {
+            XCTAssertEqual(host.handle(HostCommand(.press, session: "a", target: id)).refusal, .notInteractable, id)
+        }
+    }
+
     func testTwoSessionsAreIsolatedAndAScenarioResetsOne() throws {
         ok(HostCommand(.open, session: "a", scenario: "list-loaded", variant: "iphone-light"))
         ok(HostCommand(.open, session: "b", scenario: "list-loaded", variant: "iphone-light"))

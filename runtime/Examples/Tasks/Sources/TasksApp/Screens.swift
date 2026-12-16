@@ -38,7 +38,14 @@ struct TasksRoot: View {
 
     @ViewBuilder
     private var screens: some View {
-        if state.sidebar {
+        if state.selects {
+            NavigationSplitView(columnVisibility: .constant(.all)) {
+                sidebar
+            } detail: {
+                if let selected { TaskDetailScreen(item: selected, send: send) } else { Text("No Task Selected") }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else if state.sidebar {
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 List { Label("All Tasks", systemImage: "tray") }
                     .navigationTitle("Lists")
@@ -57,6 +64,25 @@ struct TasksRoot: View {
             .navigationSplitViewStyle(.balanced)
         } else {
             stack
+        }
+    }
+
+    /// The task opened, if one is.
+    private var selected: TaskItem? {
+        guard case .detail(let id)? = state.path.last else { return nil }
+        return state.items.first { $0.id == id }
+    }
+
+    /// The tasks as a sidebar's rows, which only selecting opens: a row's
+    /// title is plain text, beside a button of its own.
+    private var sidebar: some View {
+        List(state.items, selection: Binding(get: { selected?.id }, set: { if let id = $0 { send(.open(id: id)) } })) { item in
+            HStack {
+                Text(item.title).semantic(item.id)
+                Button(item.done ? "Reopen" : "Finish") { send(.toggle(id: item.id)) }.buttonStyle(.borderless)
+            }
+            // A task done is no longer one to select.
+            .selectionDisabled(item.done)
         }
     }
 

@@ -38,6 +38,12 @@ extension Tasks {
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
         ),
         Scenario(
+            "list-selection", "Three tasks, the selected one opened beside them",
+            state: TasksState(list: .loaded(sample), sidebar: true, selects: true),
+            fixtures: loadsSample,
+            expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
+        ),
+        Scenario(
             "list-empty", "No tasks yet", state: TasksState(list: .loaded([])),
             fixtures: TasksFixtures(loads: [.items([])]),
             expect: [.shows(TasksID.empty), .items(role: "row", ids: [])]

@@ -422,9 +422,15 @@ check = ["test webdriver keeps the owner session and an agent session apart, web
 
 [[promise]]
 name = "input-through-own-views"
-says = "Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor."
+says = "Input reaches a session only through its own views: a press is the control's accessibility action, or else its list selecting its row, and typing goes through the session window's field editor."
 source = "docs/adr/0011-webdriver-endpoint.md:19"
-check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged"]
+check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged, HostTests/testAPressSelectsTheRowOfASelectableListAndOpensItsDetail"]
+
+[[promise]]
+name = "press-taken-or-refused"
+says = "A press neither takes is refused."
+source = "docs/adr/0011-webdriver-endpoint.md:19"
+check = ["test HostTests/testAPressNothingTakesIsRefused"]
 
 [[promise]]
 name = "no-global-input-event"
