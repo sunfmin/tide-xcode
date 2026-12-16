@@ -95,20 +95,26 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
         Locale(identifier: locale).language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
     }
 
+    /// The calendar its locale counts in, which the system writes an app's
+    /// dates in: Buddhist years in Thai, Persian ones in Persian. SwiftUI
+    /// takes it from `\.calendar`, not from `\.locale`. Derived here alone.
+    public var calendar: Calendar { Locale(identifier: locale).calendar }
+
     public var dynamicTypeSize: DynamicTypeSize {
         DynamicTypeSize.allCases.first { "\($0)" == textSize } ?? .large
     }
 }
 
 extension View {
-    /// This view as `variant` asks: its size, appearance, text size, locale
-    /// and layout direction.
+    /// This view as `variant` asks: its size, appearance, text size, locale,
+    /// calendar and layout direction.
     public func variant(_ variant: Variant) -> some View {
         self
             .frame(width: variant.width, height: variant.height)
             .environment(\.colorScheme, variant.dark ? .dark : .light)
             .environment(\.dynamicTypeSize, variant.dynamicTypeSize)
             .environment(\.locale, Locale(identifier: variant.locale))
+            .environment(\.calendar, variant.calendar)
             .environment(\.layoutDirection, variant.layoutDirection)
             .activeWindow()
     }

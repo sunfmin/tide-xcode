@@ -597,6 +597,45 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A date is in the calendar of the variant's locale, as on a Mac set to
+    /// it: a `Text` the app formats and a `DatePicker`, in the window and in
+    /// its sheet. A calendar the app sets itself stays.
+    func testAMacWindowsAndItsSheetsDatesAreInTheVariantsCalendar() throws {
+        struct Dates: View {
+            let id: String
+            private let day = Date(timeIntervalSince1970: 1_796_774_400) // 2026-12-09
+            var body: some View {
+                Text(day, format: .dateTime.day().month().year()).accessibilityIdentifier("\(id).text")
+                DatePicker("On", selection: .constant(day), displayedComponents: .date).accessibilityIdentifier("\(id).picker")
+            }
+        }
+        for (locale, year) in [("th", "2569"), ("fa", "۱۴۰۵"), ("en", "2026"), ("th", "2569")] {
+            let variant = Variant("mac-\(locale)", platform: "Mac", width: 800, height: 600, locale: locale)
+            let canvas = Canvas(variant, whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: VStack {
+                Dates(id: "window")
+                Dates(id: "own").environment(\.calendar, Calendar(identifier: .hebrew))
+            }
+            .sheet(isPresented: .constant(true)) { VStack { Dates(id: "sheet") }.frame(width: 400, height: 300) }
+            .environment(\.timeZone, .gmt)
+            .variant(variant)))
+            let found = canvas.found()
+            func said(_ id: String) throws -> String {
+                let one = try XCTUnwrap(found.first { $0.id == id }, "\(id): \(found.map { $0.id ?? $0.role })")
+                return try XCTUnwrap(one.role == "picker" ? one.value : one.text, "\(one)")
+            }
+            for id in ["window.text", "window.picker", "sheet.text", "sheet.picker"] {
+                let date = try said(id)
+                XCTAssertTrue(date.contains(year), "\(locale) \(id): \(date)")
+            }
+            for id in ["own.text", "own.picker"] {
+                let own = try said(id)
+                XCTAssertTrue(["5787", "۵۷۸۷"].contains { own.contains($0) }, "\(locale) \(id): \(own)")
+            }
+        }
+    }
+
     /// An Arabic variant is drawn as on a Mac set to Arabic: the sidebar,
     /// the list's rows, the toolbar's items and title and a sheet's rows and
     /// buttons are each where the English variant has them, mirrored. The
