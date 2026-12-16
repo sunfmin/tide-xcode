@@ -501,6 +501,49 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// A `ProgressView` and a `Gauge` are each one `progress`, on iPhone and
+    /// iPad: the app's message its text, without the words UIKit gives the
+    /// indicator, in the font and the color it is drawn in, never the
+    /// indicator's; how far it is its value, none for a spinner's. Opt in as
+    /// the tests above.
+    func testAProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    ProgressView { Text("Loading your items…").font(.caption).foregroundStyle(Color(.sRGB, red: 0.1, green: 0.1, blue: 0.9)) }
+                        .accessibilityIdentifier("spinner")
+                    ProgressView(value: 1, total: 4) { Text("Copying") }.tint(.red).accessibilityIdentifier("bar")
+                    ProgressView().accessibilityIdentifier("bare")
+                    Gauge(value: 15, in: 10...20) { Text("Water") }.accessibilityIdentifier("gauge")
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let all = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let elements = all.filter { $0.role == "progress" }
+            XCTAssertEqual(elements.map(\.id), ["spinner", "bar", "bare", "gauge"], "\(variant): \(all)")
+            XCTAssertEqual(elements.map(\.text), ["Loading your items…", "Copying", nil, "Water"], variant)
+            XCTAssertEqual(elements.map(\.value), [nil, "25%", nil, "50%"], variant)
+            let spinner = try XCTUnwrap(elements.first), bar = try XCTUnwrap(elements.dropFirst().first)
+            XCTAssertEqual(spinner.points, 12, "\(variant): the caption's")
+            let drawn = try XCTUnwrap(spinner.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, variant)
+            XCTAssertGreaterThan(Double(drawn & 0xFF), Double(drawn >> 16 & 0xFF) + 100, "\(variant): the text's blue, not the spinner's grey: \(spinner)")
+            let label = try XCTUnwrap(bar.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, variant)
+            XCTAssertEqual(Double(label >> 16 & 0xFF), Double(label & 0xFF), accuracy: 12, "\(variant): the label's grey, not the bar's red: \(bar)")
+            XCTAssertNil(elements.last?.foreground, variant)
+        }
+    }
+
     /// A Form section's header is a `container` read as a heading, whatever
     /// it holds, a `Label` or a text, on iPhone and iPad; its footer and its
     /// rows are none. Opt in as the tests above.
@@ -571,6 +614,77 @@ final class SimulatorTests: XCTestCase {
         }
         XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
         XCTAssertEqual(try cut("large"), [])
+    }
+
+    /// A Form taller than an iPhone's screen at accessibility3 says what its
+    /// capture leaves out, and at Large, where it fits, nothing; a scenario
+    /// scrolled to its last row draws the rest, where a menu `Picker`'s cut
+    /// value says so. Opt in as the tests above.
+    func testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        func edit(_ file: String, _ edits: [(String, String)]) throws {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            var text = try String(contentsOf: url, encoding: .utf8)
+            for (old, new) in edits {
+                XCTAssertTrue(text.contains(old), old)
+                text = text.replacingOccurrences(of: old, with: new)
+            }
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        try edit("Screens.swift", [
+            ("        Form {\n            Text(item.title)", "        ScrollViewReader { proxy in Form {\n            Text(item.title)"),
+            ("                .semantic(TasksID.delete)\n        }\n        .formStyle(.grouped)\n", """
+                            .semantic(TasksID.delete)
+                        ForEach(0..<15) { Text("Filter \\($0)") }
+                        Section("Details") {
+                            HStack {
+                                Text("Repeats")
+                                Spacer()
+                                Picker(selection: .constant("a")) { Text("Every 3 months").tag("a") } label: { Text("Repeats") }
+                                    .labelsHidden().accessibilityIdentifier("repeats")
+                            }
+                            TextField("Notes", text: .constant("One\\nTwo\\nThree"), axis: .vertical).semantic("notes")
+                        }
+                    }
+                    .scrolls(proxy)
+                    .formStyle(.grouped) }
+
+            """),
+        ])
+        try edit("Tasks.swift", [("                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n", """
+                            SemanticItem(TasksID.delete, role: "button", label: "Delete"),
+                            SemanticItem("notes", role: "field", label: "Notes"),
+
+            """)])
+        try edit("Scenarios.swift", [("        Scenario(\n            \"complete-task\",", """
+                    Scenario(
+                        "detail-end", "A task opened, its end", state: TasksState(path: [.detail("task-groceries")], list: .loaded(sample)),
+                        fixtures: loadsSample, scroll: "notes"
+                    ),
+                    Scenario(
+                        "complete-task",
+            """)])
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func drawn(_ scenario: String, _ textSize: String) throws -> Capture {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            return try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario)-\(textSize).png").path)
+        }
+        XCTAssertNil(try drawn("settings", "large").beyond, "it fits")
+        let top = try drawn("detail", "accessibility3"), end = try drawn("detail-end", "accessibility3")
+        let left = try XCTUnwrap(top.beyond), rest = try XCTUnwrap(end.beyond)
+        XCTAssertEqual(left.above, 0)
+        XCTAssertGreaterThan(left.below, 100)
+        XCTAssertFalse(top.elements.contains { $0.id == "repeats" }, "\(top.elements)")
+        XCTAssertEqual(rest.below, 0, "\(rest)")
+        XCTAssertGreaterThan(rest.above, 100)
+        XCTAssertEqual(end.elements.filter(\.truncated).map(\.id), ["repeats"], "\(end.elements)")
+        XCTAssertEqual(Captures.failing(hosts.catalog, [end]), [:])
+        let notes = try XCTUnwrap(end.elements.first { $0.id == "notes" }).frame
+        XCTAssertLessThan(notes[1] + notes[3], 874, "its elements are read where its frame draws them")
     }
 
     /// The starter's iPad sidebar, as drawn: one colour with items and with

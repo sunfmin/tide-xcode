@@ -80,6 +80,10 @@ final class MacHostTests: XCTestCase {
         kill(pid, SIGTERM)
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0)
+        for maker in [pid, process.processIdentifier] {
+            let left = FileManager.default.temporaryDirectory.appendingPathComponent("tide-hosts-\(getuid())/\(maker)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: left.path), left.path)
+        }
         let manifest = try JSONDecoder().decode(Captures.Manifest.self, from: Data(contentsOf: out.appendingPathComponent("manifest.json")))
         XCTAssertGreaterThan(manifest.captures.count, 1)
         XCTAssertEqual(manifest.crashed, [:])

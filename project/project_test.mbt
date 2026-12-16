@@ -1011,6 +1011,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     approximations: [],
     runtime: None,
     undrawn: None,
+    beyond: None,
   }
   c
 }
@@ -1092,7 +1093,11 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     "r1",
     [
       captures_manifest("macOS", [
-        { ..mac.captures[0], right_to_left: Some(true), },
+        {
+          ..mac.captures[0],
+          right_to_left: Some(true),
+          beyond: Some({ above: 0, below: 640, }),
+        },
       ]),
       ios,
     ],
@@ -1102,8 +1107,8 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(
     @review.Evidence::read(mirrored, "the evidence")
     .captures()
-    .map(c => c.right_to_left),
-    [true, false],
+    .map(c => (c.right_to_left, c.beyond)),
+    [(true, Some({ above: 0, below: 640, })), (false, None)],
   )
   let bare = @hostwire.Capture::{
     ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
@@ -1150,6 +1155,42 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
     _ => true
   }
   assert_true(refused)
+}
+
+///|
+test "evidence: a progress's message the locale lacks is not localized, alone or joined with how far it is" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "de"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  let strings = @project.Strings::new(
+    catalog=Some("{\"sourceLanguage\": \"en\", \"strings\": {\"Copying\": {}}}"),
+    sources=[],
+  )
+  let localized = (role : String, text : String) => {
+    let c = host_capture("mac-light-de-large", "macOS")
+    let elements = c.elements.unwrap()
+    elements[0] = { ..elements[0], role, text: Some(text), }
+    let json = @project.evidence(
+      "r1",
+      [captures_manifest("macOS", [{ ..c, elements: Some(elements), }])],
+      variants,
+      strings~,
+    )
+    @review.Evidence::read(json, "the evidence").captures()[0].elements[0].localized
+  }
+  assert_eq(
+    [
+      localized("progress", "Copying"),
+      localized("progress", "Copying, 4 von 10"),
+      localized("progress", "Kopieren, 4 von 10"),
+      localized("text", "Copying, 4 von 10"),
+    ],
+    [false, false, true, true],
+  )
 }
 
 ///|

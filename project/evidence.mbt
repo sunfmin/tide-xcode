@@ -103,6 +103,10 @@ pub fn evidence(
         } else {
           c.path
         },
+        beyond: c.beyond.map(b => {
+          above: b.above.to_double(),
+          below: b.below.to_double(),
+        }),
         elements: elements.map(e => {
           id: e.id,
           role: e.role,
@@ -112,6 +116,14 @@ pub fn evidence(
           localized: !(e.text is Some(t) &&
           (
             strings.lacks(v.locale, t) ||
+            // A `ProgressView`'s or `Gauge`'s texts, its message and how far
+            // it is, are read joined as one.
+            (
+              e.role == "progress" &&
+              t
+              .split(", ")
+              .any(part => strings.lacks(v.locale, part.to_owned()))
+            ) ||
             // A title alone: in the content the same words may be the
             // user's, and no explanation clears an Error.
             (e.id == "navigation-title" && strings.passes_over(v.locale, t))

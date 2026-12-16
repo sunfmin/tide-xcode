@@ -205,32 +205,47 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// A loading message too long for one line, as a translation is, keeps
-    /// each line centred under its spinner.
+    /// each line centred under its spinner. The words are the test's own, so
+    /// the app's may change.
     @MainActor
     func testAWrappedLoadingMessageIsCentred() throws {
         let width: CGFloat = 100
-        let status = ListStatus(list: .loading) { _ in }
-        let whole = try XCTUnwrap(Self.ink(status, width: width, height: 200))
-        // "Loading", over the longer "your items…" that ends the ink.
-        let first = try XCTUnwrap(Self.ink(status, width: width, height: 200, rows: Int(whole.maxY) - 28..<Int(whole.maxY) - 15))
-        XCTAssertLessThan(first.width, whole.width - 10, "the message wraps to a shorter first line")
-        XCTAssertEqual(first.midX, width / 2, accuracy: 2)
+        for (message, count) in [("Loading your items…", 2), ("Loading your life list…", 2), ("Loading every item on your list…", 3)] {
+            let status = ListStatus(list: .loading, loading: Text(verbatim: message)) { _ in }
+            let lines = try Self.lines(status, width: width, height: 200)
+            XCTAssertEqual(lines.count, count, "\(message): its lines")
+            let widths = lines.map(\.width)
+            XCTAssertGreaterThan(try XCTUnwrap(widths.max()), try XCTUnwrap(widths.min()) + 10, "\(message): one line is shorter")
+            for line in lines { XCTAssertEqual(line.midX, width / 2, accuracy: 2, message) }
+        }
     }
 
     /// Where `view` draws anything in a frame of that size, from its top
-    /// left, looking only at `rows` of it; nil where it draws nothing.
+    /// left; nil where it draws nothing.
     @MainActor
-    private static func ink(_ view: some View, width: CGFloat, height: CGFloat, rows: Range<Int>? = nil) throws -> CGRect? {
+    private static func ink(_ view: some View, width: CGFloat, height: CGFloat) throws -> CGRect? {
+        let lines = try lines(view, width: width, height: height)
+        return lines.first.map { lines.reduce($0) { $0.union($1) } }
+    }
+
+    /// The same, a rectangle for each run of rows with ink, from the top: a
+    /// line of text is one.
+    @MainActor
+    private static func lines(_ view: some View, width: CGFloat, height: CGFloat) throws -> [CGRect] {
         let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
         let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
-        var ink: CGRect?
-        for y in rows ?? 0..<image.pixelsHigh {
-            for x in 0..<image.pixelsWide where (image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.8 {
-                let pixel = CGRect(x: x, y: y, width: 1, height: 1)
-                ink = ink?.union(pixel) ?? pixel
+        var lines: [CGRect] = []
+        for y in 0..<image.pixelsHigh {
+            let inked = (0..<image.pixelsWide).filter { (image.colorAt(x: $0, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.8 }
+            guard let left = inked.first, let right = inked.last else { continue }
+            let row = CGRect(x: left, y: y, width: right - left + 1, height: 1)
+            if let line = lines.last, line.maxY == row.minY {
+                lines[lines.count - 1] = line.union(row)
+            } else {
+                lines.append(row)
             }
         }
-        return ink
+        return lines
     }
 
     /// The untitled item opens with the cursor in its title; a titled one

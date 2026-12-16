@@ -232,6 +232,26 @@ test "localization: text the locale lacks is an error; verbatim or same-reading 
 }
 
 ///|
+test "a progress's message is judged as text is, and it needs no name or target as a control does" {
+  let waiting = text("loading", label="Loading")
+  waiting["role"] = "progress"
+  waiting["frame"] = [100, 400, 80, 30]
+  waiting["localized"] = false
+  waiting["foreground"] = "#8E8E93"
+  let bare : Map[String, Json] = {
+    "id": "spinner",
+    "role": "progress",
+    "frame": [100, 500, 20, 20],
+  }
+  assert_eq(
+    found([capture("S", "s", [waiting, bare])]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
+    [("contrast:S/s#loading", "error"), ("localized:S/s#loading", "error")],
+  )
+}
+
+///|
 test "text scaling: text the same size at an accessibility size, or cut off, is a warning" {
   let fixed = text("title")
   let cut = text("caption", label="Cut off")
@@ -829,6 +849,51 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
   // Evidence without one is written and read as before.
   guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
   assert_eq(plain.get("uncovered"), None)
+}
+
+///|
+test "a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer" {
+  let long = (text_size : String, below : Double) => {
+    guard capture("Jar", "detail", [button("save")], text_size~) is Object(o) else {
+      fail("no capture")
+    }
+    o["beyond"] = { "above": 0, "below": Json::number(below) }
+    Json::object(o)
+  }
+  let read = evidence("r1", [
+    long("large", 40),
+    long("accessibility3", 812),
+    capture("Jar", "empty", [button("save")]),
+  ])
+  assert_eq(read.captures().map(c => c.beyond), [
+    Some({ above: 0, below: 40, }),
+    Some({ above: 0, below: 812, }),
+    None,
+  ])
+  assert_eq(read.beyond(), [
+    {
+      state: "detail",
+      variants: [
+        "iOS,390x844,light,en,large", "iOS,390x844,light,en,accessibility3",
+      ],
+    },
+  ])
+  // The reviewer's own copy, its elements moved out, keeps it.
+  let request = ToJson::to_json(
+    @review.request(read, None, system(), @design.catalog()),
+  )
+  let asked = @review.VerdictRequest::new(request, "/d")
+  guard @input.parse(asked.text, "the verdict request")
+    is {
+      "scope": [_, { "beyond": beyond, .. }, Object(whole)],
+      "instructions": String(told),
+      ..
+    } else {
+    fail("no scope")
+  }
+  assert_eq(beyond, { "above": 0, "below": 812 })
+  assert_eq(whole.get("beyond"), None)
+  assert_true(told.contains("`beyond`"), msg=told)
 }
 
 ///|

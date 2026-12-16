@@ -162,15 +162,9 @@ struct Claims {
 
     /// Ends the apps this process owns when it exits, and when SIGTERM,
     /// SIGINT or SIGHUP ends it: once, before its first claim.
-    static let endOnExit: [DispatchSourceSignal] = {
+    static let endOnExit: Void = {
         atexit { Claims.shared.endAll() }
-        return [SIGTERM, SIGINT, SIGHUP].map { signal in
-            Darwin.signal(signal, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: signal, queue: .global())
-            source.setEventHandler { exit(128 + signal) }
-            source.resume()
-            return source
-        }
+        _ = Signals.exit
     }()
 }
 

@@ -337,6 +337,7 @@ final class Canvas {
         var barItems: [(frame: CGRect, weights: [Double])] = []
         let fields = textInputs()
         func box(_ view: UIView) -> CGRect { view.convert(view.bounds, to: window) }
+        let indicators = Canvas.indicators(in: window).map { (view: $0, frame: box($0)) }
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
         func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool) {
@@ -374,7 +375,8 @@ final class Canvas {
                     return
                 }
             }
-            if !within, element.isAccessibilityElement, let frame = frame(of: element) {
+            // SwiftUI's `ProgressView` is an element over its indicator's own.
+            if !within, element.isAccessibilityElement, !Canvas.isIndicator(element), let frame = frame(of: element) {
                 let traits = element.accessibilityTraits
                 let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
                 let input = textInput(of: element, among: fields)
@@ -388,10 +390,20 @@ final class Canvas {
                 else if traits.contains(.adjustable) { role = "slider" }
                 else if traits.contains(.image) { role = "image" }
                 else if traits.contains(.header) || traits.contains(.staticText) { role = "text" }
+                // SwiftUI gives a `ProgressView` and a `Gauge` a value and no
+                // trait that says what they are (iOS 27.2).
+                else if element.accessibilityValue?.isEmpty == false { role = "progress" }
                 if let role {
+                    let indicator = role == "progress" ? indicators.first { Evidence.holds(frame, $0.frame) } : nil
+                    let said = role == "progress"
+                        ? element.accessibilityAttributedLabel.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
+                        : element.accessibilityAttributedLabel
                     let text = Evidence.text(
-                        role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text, label: label
+                        role: role, input: (input as? UITextField)?.text ?? (input as? UITextView)?.text,
+                        label: role == "progress" ? said.flatMap { $0.length > 0 ? $0.string : nil } : label
                     )
+                    // A spinner's value, "1", says only that it turns.
+                    let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
                     found.append(Found(
                         id: Evidence.id(
@@ -399,19 +411,20 @@ final class Canvas {
                             parent: (element as? UIView)?.superview.map { String(describing: type(of: $0)) }
                         ),
                         role: role, label: label, text: text,
-                        value: role == "text_field" || role == "text" ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
+                        value: unsaid ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : role == "text" && Canvas.drawn(element).map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
+                            : (role == "text" || role == "progress") && Canvas.drawn(said).map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
                         hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
                         ),
-                        font: Canvas.font(of: element, input: input)
+                        font: Canvas.font(of: element, said: said, input: input),
+                        indicator: indicator?.frame
                     ))
                 }
             }
@@ -430,11 +443,19 @@ final class Canvas {
         return view.subviews.contains(where: cut)
     }
 
-    /// The text SwiftUI draws for `element` in the fonts it is drawn in, as
-    /// its attributed label names them (iOS 27.2); nil where a font is not
+    /// Whether `element` is a spinner or a bar UIKit draws.
+    private static func isIndicator(_ element: NSObject) -> Bool { element is UIActivityIndicatorView || element is UIProgressView }
+
+    /// The spinners and bars shown in `view`.
+    private static func indicators(in view: UIView) -> [UIView] {
+        view.isHidden ? [] : isIndicator(view) ? [view] : view.subviews.flatMap(indicators)
+    }
+
+    /// The text SwiftUI draws for an element in the fonts it is drawn in, as
+    /// its attributed `label` names them (iOS 27.2); nil where a font is not
     /// named, or is none this process can make.
-    private static func drawn(_ element: NSObject) -> NSAttributedString? {
-        guard let label = element.accessibilityAttributedLabel, label.length > 0 else { return nil }
+    private static func drawn(_ label: NSAttributedString?) -> NSAttributedString? {
+        guard let label, label.length > 0 else { return nil }
         let text = NSMutableAttributedString(string: label.string)
         var known = true
         label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { tokens, range, _ in
@@ -447,12 +468,13 @@ final class Canvas {
     }
 
     /// The font `element`'s text is drawn in: its field's, that of the
-    /// labels UIKit draws in it, or as its attributed label names it.
-    private static func font(of element: NSObject, input: UIView?) -> TextFont? {
+    /// labels UIKit draws in it, or as what it `said`, its attributed label,
+    /// names it.
+    private static func font(of element: NSObject, said: NSAttributedString?, input: UIView?) -> TextFont? {
         func labels(_ view: UIView) -> [UIFont] { ((view as? UILabel)?.font).map { [$0] } ?? view.subviews.flatMap(labels) }
         let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
         let fonts = drawn.map { TextFont(name: $0.fontName, points: $0.pointSize) }
-        return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: element.accessibilityAttributedLabel) { tokens in
+        return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: said) { tokens in
             guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
                   let size = tokens[NSAttributedString.Key("UIAccessibilityTokenFontSize")] as? Double else { return nil }
             return (name, size)
@@ -612,15 +634,30 @@ final class Canvas {
         return true
     }
 
+    /// What the screen's scroll views leave out of the frame: never a text
+    /// view's lines, a picker's wheel or a screen a sheet covers.
+    var beyond: Beyond? {
+        let covered = self.covered()
+        return Beyond(scrollViews { $0.isHidden || $0 is UITextView || $0 is UIDatePicker || $0 is UIPickerView || covered.contains($0) }.map { scroll in
+            let inset = scroll.adjustedContentInset
+            return (scroll.contentOffset.y + inset.top, scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height)
+        })
+    }
+
     /// Every scroll view of the window: its content and the part shown.
     func scrollAreas() -> [ScrollArea] {
-        func all(_ view: UIView) -> [UIScrollView] {
-            ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
-        }
-        return all(window).map { scroll in
+        scrollViews().map { scroll in
             ScrollArea(content: scroll.convert(CGRect(origin: .zero, size: scroll.contentSize), to: window),
                        shown: scroll.convert(scroll.bounds, to: window))
         }
+    }
+
+    /// The window's scroll views, none in a view `left` out.
+    private func scrollViews(without left: (UIView) -> Bool = { _ in false }) -> [UIScrollView] {
+        func all(_ view: UIView) -> [UIScrollView] {
+            left(view) ? [] : ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+        }
+        return all(window)
     }
 
     /// The text input `element` is, or the one drawn where it is, in its own

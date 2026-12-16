@@ -68,6 +68,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       approximations: [],
       runtime: None,
       undrawn: None,
+      beyond: Some({ above: 0, below: 812, }),
     }
     let drawn : @hostwire.CapturesManifest = {
       host_build: None,
@@ -107,6 +108,12 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       msg=why,
     )
     assert_eq(lost, hung)
+    // What its one capture left out below it is answered by its variant.
+    guard a.get("beyond")
+      is Some([{ "state": "list-loaded", "variants": [String(past)], .. }]) else {
+      fail("no capture runs past: \{answer.stringify()}")
+    }
+    assert_true(past.has_prefix("macOS,"), msg=past)
     // The evidence written names it too, beside the Mac's capture.
     let written = @review.Evidence::read(
       @json.parse(@fs.read_text(path)),

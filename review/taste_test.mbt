@@ -1116,6 +1116,38 @@ test "spacing: the gap iOS draws between a stock Stepper's halves is the system'
 }
 
 ///|
+test "spacing: the gap beside a stock control's part and a text on its row is the system's; an app's button, or a text under the part, is judged" {
+  // A Mac's Stepper as a LabeledContent's value: its arrows, then its label
+  // 5 pt after them, where AppKit puts it.
+  let row = section("row", [600, 281, 520, 41])
+  let number = line("number", "Number", [610, 293.5, 50, 16])
+  let arrow = (id, y : Double, part : Bool) => {
+    el(id, "button", [1043, y, 20, 12], fields={
+      "label": "2 birds",
+      "part": Json::boolean(part),
+    })
+  }
+  let label = line("label", "2 birds", [1068, 293.5, 42, 16])
+  let found = elements => finds("spacing", elements, platform="macOS")
+  let up = arrow("up", 290, true)
+  let down = arrow("down", 302, true)
+  assert_eq(found([row, number, up, down, label]), [])
+  // The text before the part.
+  let before = line("before", "2 birds", [996, 293.5, 42, 16])
+  assert_eq(found([row, before, up, down]), [])
+  // A button of the app's own, on either side of the text.
+  let own = arrow("own", 290, false)
+  assert_eq(found([row, own, label]), ["spacing:S/s#label"])
+  assert_eq(found([row, before, own]), ["spacing:S/s#own"])
+  // The app's own button beside the part is no text.
+  let go = el("go", "button", [1068, 290, 42, 24], fields={ "label": "Go" })
+  assert_eq(found([row, up, go]), ["spacing:S/s#go"])
+  // A text the app sets under the part.
+  let under = line("under", "At most 999", [1043, 319, 70, 16])
+  assert_eq(found([up, down, under]), ["spacing:S/s#under"])
+}
+
+///|
 test "target_size: a bar's item is measured by its hit area, when UIKit gives it more than its frame" {
   let bar = el("navigation-bar", "toolbar", [-100, 32, 380, 107.5])
   // A stock `+` in an iPad's sidebar bar.
@@ -1307,6 +1339,74 @@ test "target_size: a Form picker iOS stacks under its label is the row's, whatev
     picker("kind", [36, 859.5, 52.5, 34.5]),
   ]
   assert_eq(finds("target_size", stack), ["target_size:S/s#kind"])
+}
+
+///|
+test "target_size: a Form DatePicker iOS puts under its label is the row's; a picker the app stacks under a text is not" {
+  let row = (y, height : Double) => {
+    section("row", [16, y, 361, height], background="#FFFFFF")
+  }
+  let date = frame => {
+    el("day", "picker", frame, fields={
+      "label": "Date Picker",
+      "value": "Nov 15, 2023",
+    })
+  }
+  let label = frame => line("name", "The day it was opened", frame)
+  // As iOS 27.2 draws them: the date and the time at Large, a date alone,
+  // one under a label of two texts, and both sizes of accessibility3.
+  for
+    stock in [
+      [row(168, 112.5), label([36, 183, 245, 42.5]), date([36, 229.5, 216, 36])],
+      [
+        row(280.5, 110.5),
+        label([36, 295.5, 278, 42.5]),
+        date([36, 341.5, 125, 34.5]),
+      ],
+      [
+        row(280.5, 134.5),
+        label([36, 295.5, 245, 42.5]),
+        line("more", "A second line", [36, 341.5, 92, 18]),
+        date([36, 363.5, 216, 36]),
+      ],
+      [
+        row(181.5, 306),
+        label([36, 196.5, 284, 144]),
+        date([36, 344.5, 253.5, 128]),
+      ],
+      [
+        row(487.5, 336),
+        label([36, 502.5, 284, 240]),
+        date([36, 746.5, 253.5, 62]),
+      ],
+    ] {
+    assert_eq(finds("target_size", stock), [])
+  }
+  // The app's own stacks: SwiftUI's spacing, 10.5 pt, and 24; 4 pt over a
+  // menu, whose stock label is in it; 4 pt with the app's room under it; and
+  // 4 pt under a button.
+  let judged = ["target_size:S/s#day"]
+  let name = label([36, 183, 44.5, 20.5])
+  for
+    own in [
+      [row(168, 95.5), name, date([36, 214, 125, 34.5])],
+      [row(168, 108.5), name, date([36, 227, 125, 34.5])],
+      [
+        row(168, 89),
+        name,
+        el("day", "picker", [36, 207.5, 66.5, 34.5], fields={
+          "label": "Kind, Light",
+        }),
+      ],
+      [row(168, 120), name, date([36, 207.5, 125, 34.5])],
+      [
+        row(168, 112.5),
+        el("go", "button", [36, 183, 60, 44], fields={ "label": "Go" }),
+        date([36, 231, 125, 34.5]),
+      ],
+    ] {
+    assert_eq(finds("target_size", own), judged)
+  }
 }
 
 ///|

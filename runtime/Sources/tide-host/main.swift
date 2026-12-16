@@ -179,15 +179,15 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-/// This run's directory, removed however the process exits: `serve` leaves
-/// by `exit`, at the end of its input, which runs no `defer`.
-let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-host-\(getpid())")
-
 @MainActor
 func main() {
     let options: Options
     do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
-    atexit { try? FileManager.default.removeItem(at: scratch) }
+    let scratch = Scratch.directory
+    Scratch.removeOnExit()
+    // `draw` dies of its signal, which `MacHost` reads as another process's
+    // doing; its directory is in that of the `captures` that runs it.
+    if options.command != "draw" { _ = Signals.exit }
     /// The prototype, built and loaded: what every command but `measure` runs on.
     func loaded() throws -> SceneHost {
         try SceneHost(Builder(package: options.package, product: options.product, arguments: options.arguments), scratch: scratch)
