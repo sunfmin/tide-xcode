@@ -573,15 +573,20 @@ pub(all) struct ModuleFault {
 ///|
 /// The module fault a host printed in `said`, its log, if it printed one.
 pub fn module_fault(said : String) -> ModuleFault? {
+  let faults : Array[ModuleFault] = typed(said)
+  faults.iter().find_first(f => f.fault == "module_abi" && f.host.length() == 2)
+}
+
+///|
+/// Each line of `said`, a host's log, that is one `T` whole, in order.
+fn[T : @json.FromJson + ToJson] typed(said : String) -> Array[T] {
+  let found = []
   for line in said.split("\n") {
     let line = line.trim()
     guard line.has_prefix("{") else { continue }
-    let fault : ModuleFault? = Some(read(line.to_owned(), "the host's fault")) catch {
-      _ => None
-    }
-    if fault is Some(f) && f.fault == "module_abi" && f.host.length() == 2 {
-      return Some(f)
+    found.push(read(line.to_owned(), "the host's line")) catch {
+      _ => ()
     }
   }
-  None
+  found
 }

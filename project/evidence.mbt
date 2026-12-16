@@ -174,10 +174,7 @@ pub(all) struct Phases {
 pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
   let tenths = (s : Double) => (s * 10.0).round().to_int()
   let end = tenths(seconds)
-  let mut build = 0
-  let mut boot = 0
-  let mut wait = 0
-  let mut draw = 0
+  let spent : Map[@hostwire.Phase, Int32] = Map([])
   let mut phase = if marks is [first, ..] {
     first.phase
   } else {
@@ -186,12 +183,7 @@ pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
   let mut since = 0
   let spend = (until : Int32) => {
     let until = until.clamp(min=since, max=end)
-    match phase {
-      Build => build += until - since
-      Boot => boot += until - since
-      Wait => wait += until - since
-      Draw => draw += until - since
-    }
+    spent[phase] = spent.get_or_default(phase, 0) + until - since
     since = until
   }
   for mark in marks {
@@ -201,11 +193,13 @@ pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
     }
   }
   spend(end)
-  let seconds = (tenths : Int32) => tenths.to_double() / 10.0
+  let seconds = (phase : @hostwire.Phase) => {
+    spent.get_or_default(phase, 0).to_double() / 10.0
+  }
   {
-    build: seconds(build),
-    boot: seconds(boot),
-    wait: seconds(wait),
-    draw: seconds(draw),
+    build: seconds(Build),
+    boot: seconds(Boot),
+    wait: seconds(Wait),
+    draw: seconds(Draw),
   }
 }

@@ -1,6 +1,6 @@
 ///|
 /// What a run of the host is doing (`Mark.Phase`).
-#derive(Eq, Debug)
+#derive(Eq, Debug, Hash)
 pub(all) enum Phase {
   /// `swift build` of a product.
   Build
@@ -51,18 +51,7 @@ pub(all) struct Mark {
 /// The marks in `said`, a host's log, in order. A last line still being
 /// written is none yet.
 pub fn marks(said : String) -> Array[Mark] {
-  let found = []
-  for line in said.split("\n") {
-    let line = line.trim()
-    guard line.has_prefix("{") else { continue }
-    let mark : Mark? = Some(read(line.to_owned(), "the host's mark")) catch {
-      _ => None
-    }
-    if mark is Some(m) {
-      found.push(m)
-    }
-  }
-  found
+  typed(said)
 }
 
 ///|

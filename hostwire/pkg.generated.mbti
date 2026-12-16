@@ -249,7 +249,7 @@ pub(all) struct Outcome {
   reset : String?
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum Phase {
   Build
   Boot
