@@ -49,6 +49,11 @@ public enum DesignTokens {
     #endif
   }
 
+  public enum Window {
+    /// The size the Mac app's window opens at, and its captures' size.
+    public static let size = CGSize(width: 880, height: 560)
+  }
+
   public enum Motion {
     public static let standard = Animation.easeInOut(duration: 0.25)
   }

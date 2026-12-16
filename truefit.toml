@@ -422,9 +422,15 @@ check = ["test webdriver keeps the owner session and an agent session apart, web
 
 [[promise]]
 name = "input-through-own-views"
-says = "Input reaches a session only through its own views: a press is the control's accessibility action, and typing goes through the session window's field editor."
+says = "Input reaches a session only through its own views: a press is the control's accessibility action, or else its list selecting its row, and typing goes through the session window's field editor."
 source = "docs/adr/0011-webdriver-endpoint.md:19"
-check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged"]
+check = ["test webdriver clicks, types and scrolls the Tasks list through its own views, HostTests/testInputRunsTheViewsOwnActionsAndNamesWhatChanged, HostTests/testAPressSelectsTheRowOfASelectableListAndOpensItsDetail"]
+
+[[promise]]
+name = "press-taken-or-refused"
+says = "A press neither takes is refused."
+source = "docs/adr/0011-webdriver-endpoint.md:19"
+check = ["test HostTests/testAPressNothingTakesIsRefused"]
 
 [[promise]]
 name = "no-global-input-event"
@@ -1193,6 +1199,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:7"
 check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotProminent, SimulatorTests/testAPictureButtonHasNoTextColorAndIsNotProminent"]
 
 [[promise]]
+name = "a-controls-words-are-read-in-their-own-layers"
+says = "A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares."
+source = "docs/adr/0053-a-picture-in-a-control.md:9"
+check = ["test MacCanvasInkTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn, SimulatorTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"
@@ -1317,3 +1329,21 @@ name = "agent-ios-credentials-read-by-the-endpoints-shell"
 says = "The iOS credentials are read as before, only by the shell that becomes the endpoint."
 source = "docs/adr/0054-kept-live.md:27"
 check = ["test service install loads an agent that serves the iOS host with nothing of the caller's environment, once; remove ends it and keeps the list"]
+
+[[promise]]
+name = "mac-capture-is-its-opening-window"
+says = "`DesignTokens.Window.size` is written from it, the app's scene opens at it, and `evidence`, a session and `captures` draw every Mac variant at it."
+source = "docs/adr/0055-a-macs-capture-is-its-opening-window.md:7"
+check = ["test the Mac window's size is declared whole and positive; left out, the Mac display's", "test evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales"]
+
+[[promise]]
+name = "undeclared-window-is-the-displays"
+says = "A system that declares none keeps 1440 × 900, in its captures and as the size its app opens at after an `upgrade`, so the two never differ."
+source = "docs/adr/0055-a-macs-capture-is-its-opening-window.md:13"
+check = ["test the Mac window's size is declared whole and positive; left out, the Mac display's"]
+
+[[promise]]
+name = "a-window-change-renames-mac-captures"
+says = "A capture's id holds its size, so a changed `window` makes every Mac capture new to the review."
+source = "docs/adr/0055-a-macs-capture-is-its-opening-window.md:25"
+check = ["test evidence: a German Mac capture of a title the catalog has only in English is a `localized` error"]

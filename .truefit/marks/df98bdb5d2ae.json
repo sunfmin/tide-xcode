@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The design system declares the size the Mac app's window opens at, `window`. `DesignTokens.Window.size` is written from it, the app's scene opens at it, and `evidence`, a session and `captures` draw every Mac variant at it.",
+  "source": "docs/adr/0055-a-macs-capture-is-its-opening-window.md:7"
+}

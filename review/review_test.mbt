@@ -1235,6 +1235,28 @@ test "contrast: a control's label is judged as a text is, and text of unknown si
 }
 
 ///|
+test "contrast: a control's fix says a drawing beside its words goes in a Canvas, a text's does not" {
+  let says = (e : Map[String, Json]) => {
+    e["points"] = 13
+    e["foreground"] = "#9B9B9B"
+    e["background"] = "#FFFFFF"
+    @review.run(
+      evidence("r1", [capture("S", "s", [e])]).captures(),
+      [],
+      system(),
+    )
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("contrast"))
+    .map(f => {
+      ToJson::to_json(f) is Object({ "fix": String(fix), .. }) &&
+      fix.contains("`Canvas`")
+    })
+  }
+  assert_eq(says(button("row")), [true])
+  assert_eq(says(text("hint")), [false])
+}
+
+///|
 test "contrast: small text measured a tenth or less under its need is unjudged, further under an error" {
   // On white #7C7C7C is 4.20:1, #858585 3.69:1; the need is 4.5:1.
   let near = text("near")

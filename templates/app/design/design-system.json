@@ -35,5 +35,6 @@
   },
   "spacing": { "xs": 4, "s": 8, "m": 16, "l": 24 },
   "controls": { "minimum_target": 44, "mac_control_size": "regular" },
+  "window": { "width": 880, "height": 560 },
   "motion": { "standard": { "duration_ms": 250 } }
 }

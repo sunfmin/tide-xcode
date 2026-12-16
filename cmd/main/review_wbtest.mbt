@@ -639,7 +639,8 @@ async test "help design asks for the design plan before any screen is built, rev
     line in [
       "## The design plan", "Before the first screen is built or rebuilt, write the app's design plan in `design/plan.md`",
       "`## The signature`", "\"None, because …\" is a valid answer", "The plan chooses the main screen's shape from the content",
-      "review the plan against the brief and the taste entries above",
+      "review the plan against the brief and the taste entries above", "what size its window opens at",
+      "what the main content does with more room",
     ] {
     assert_true(out.contains(line), msg=line)
   }

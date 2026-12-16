@@ -452,3 +452,23 @@ test "an accent without a fill of its own fills with itself, so views that name 
     "    public static let accentFill = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))",
   ])
 }
+
+///|
+test "the Mac window's size is declared whole and positive; left out, the Mac display's" {
+  let s = system()
+  let at = () => {
+    let system = @tokens.read(Json::object(s))
+    (
+      system.window(),
+      system.swift().contains("CGSize(width: 880, height: 560)"),
+    )
+  }
+  assert_eq(at(), ((1440, 900), false))
+  s["window"] = { "width": 880, "height": 560 }
+  assert_eq(found(s), [])
+  assert_eq(at(), ((880, 560), true))
+  for bad in [0.0, -880.0, 880.5] {
+    s["window"] = { "width": Json::number(bad), "height": 560 }
+    assert_eq(found(s), [("token_malformed:window.width", "error")])
+  }
+}

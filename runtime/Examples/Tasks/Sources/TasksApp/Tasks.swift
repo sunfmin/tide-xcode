@@ -51,14 +51,18 @@ public struct TasksState: Codable, Equatable {
     public var draft: String
     /// Whether the list sits beside a sidebar of lists, a split view.
     public var sidebar: Bool
+    /// Whether the tasks are that sidebar's rows, the selected one opened
+    /// beside them.
+    public var selects: Bool
     /// What a sheet presents over the screens, if anything.
     public var sheet: Sheet?
 
-    public init(path: [Route] = [], list: ListPhase, draft: String = "", sidebar: Bool = false, sheet: Sheet? = nil) {
+    public init(path: [Route] = [], list: ListPhase, draft: String = "", sidebar: Bool = false, selects: Bool = false, sheet: Sheet? = nil) {
         self.path = path
         self.list = list
         self.draft = draft
         self.sidebar = sidebar
+        self.selects = selects
         self.sheet = sheet
     }
 
@@ -142,7 +146,9 @@ public enum Tasks: Prototype {
             state.list = .loaded(state.items.filter { $0.id != id })
             state.path.removeAll { $0 == .detail(id) }
         case .open(id: let id):
-            if state.items.contains(where: { $0.id == id }) { state.path.append(.detail(id)) }
+            guard state.items.contains(where: { $0.id == id }) else { return }
+            if state.selects { state.path = [] }
+            state.path.append(.detail(id))
         case .openSettings:
             state.path.append(.settings)
         case .dismiss:
@@ -160,7 +166,7 @@ public enum Tasks: Prototype {
         switch state.path.last {
         case .detail(let id)?:
             guard let item = state.items.first(where: { $0.id == id }) else { return [] }
-            return [
+            return (state.selects ? state.items.map { SemanticItem($0.id, role: "row", label: $0.title) } : []) + [
                 SemanticItem(TasksID.detailTitle, role: "title", label: item.title),
                 SemanticItem(TasksID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
                 SemanticItem(TasksID.delete, role: "button", label: "Delete"),

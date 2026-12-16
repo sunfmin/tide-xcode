@@ -58,10 +58,16 @@ enum Accessibility {
     /// list that selects nothing, where a click beside `element` does
     /// nothing. The list's delegate says which (macOS 27.2).
     @MainActor static func selectingRow(_ element: NSObject) -> NSRect? {
-        guard let cell = cell(filledBy: element), let frame = frame(element) else { return nil }
-        var above = attribute(cell, "Parent") as? NSObject
+        guard cell(filledBy: element) != nil, let (table, row) = row(selectedAt: element), let window = table.window else { return nil }
+        return window.convertToScreen(table.convert(table.rect(ofRow: row), to: nil))
+    }
+
+    /// The list row `element` is drawn in, when its list lets a click
+    /// select it.
+    @MainActor private static func row(selectedAt element: NSObject) -> (table: NSTableView, row: Int)? {
+        var above = attribute(element, "Parent") as? NSObject
         while let next = above, !(next is NSTableView) { above = attribute(next, "Parent") as? NSObject }
-        guard let table = above as? NSTableView, let window = table.window else { return nil }
+        guard let table = above as? NSTableView, let window = table.window, let frame = frame(element) else { return nil }
         let row = table.row(at: table.convert(window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY)), from: nil))
         guard row >= 0 else { return nil }
         let selects: Bool
@@ -70,7 +76,15 @@ enum Accessibility {
         } else {
             selects = table.delegate?.tableView?(table, shouldSelectRow: row) ?? false
         }
-        return selects ? window.convertToScreen(table.convert(table.rect(ofRow: row), to: nil)) : nil
+        return selects ? (table, row) : nil
+    }
+
+    /// Selects the list row `element` is drawn in, it alone, as a click on
+    /// it does; false in none a click selects.
+    @MainActor static func select(rowOf element: NSObject) -> Bool {
+        guard let (table, row) = row(selectedAt: element) else { return false }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        return table.selectedRowIndexes == [row]
     }
 
     /// Every element under `root` that carries an identifier, in reading
@@ -128,14 +142,12 @@ enum Accessibility {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs.
-    static func press(_ element: NSObject) {
+    /// action runs. False when it has none.
+    static func press(_ element: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
-        if element.responds(to: selector) {
-            _ = element.perform(selector)
-        } else {
-            element.accessibilityPerformAction(.press)
-        }
+        guard element.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(element.method(for: selector), to: Press.self)(element, selector)
     }
 }
 
@@ -686,13 +698,17 @@ final class Canvas {
         return scroll.contentView.clipsToBounds ? window.convertToScreen(scroll.convert(scroll.bounds, to: nil)) : nil
     }
 
-    /// Where the window, and each sheet drawn over it, draws its pictures, in
-    /// the scene's points.
-    var pictures: [CGRect] {
-        drawnWindows.flatMap { window, _, inScene in
-            guard let content = window.contentView else { return [CGRect]() }
+    /// Where the window, and each sheet drawn over it, draws its pictures and
+    /// its words, in the scene's points: no words a sheet covers.
+    var drawings: Drawings {
+        drawnWindows.reduce(into: Drawings()) { all, drawn in
+            let (window, _, inScene) = drawn
+            guard let content = window.contentView else { return }
             let frame = content.superview ?? content
-            return (frame.layer.map { Pictures.frames(under: $0) } ?? []).map { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            guard let layer = frame.layer else { return }
+            let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
+            all = Drawings(pictures: all.pictures + own.pictures, words: all.words.filter { !area.intersects($0) } + own.words)
         }
     }
 
@@ -806,10 +822,12 @@ final class Canvas {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs.
+    /// action runs, or with none its list selects the row it is in, as a
+    /// click there does. False when neither took it. A toolbar's item runs
+    /// its action and answers that it did not (macOS 27.2).
     func press(_ element: NSObject) -> Bool {
-        Accessibility.press(element)
-        return true
+        Accessibility.press(element) || Accessibility.select(rowOf: element)
+            || Canvas.toolbarItem(element) != nil && Accessibility.string(element, "Role") != "AXStaticText"
     }
 
     /// The field drawn at `element`, made first responder, edited through

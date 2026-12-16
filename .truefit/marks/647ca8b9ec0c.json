@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Reading the size from the app's source or its running scene: the host draws the library's views, never the app target.",
+  "source": "docs/adr/0055-a-macs-capture-is-its-opening-window.md:21",
+  "why": "what stood before, and an option rejected"
+}

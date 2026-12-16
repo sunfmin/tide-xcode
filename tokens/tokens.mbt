@@ -225,6 +225,8 @@ pub struct DesignSystem {
   minimum_target : Double
   /// The size every Mac control takes, by SwiftUI's `ControlSize` names.
   mac_control_size : String
+  /// The size the app's Mac window opens at, width and height in points.
+  window : (Int32, Int32)
   motion : FixedArray[Measure]
   /// What reading found wrong in values it could still hold.
   read_findings : FixedArray[@design.Finding]
@@ -247,6 +249,18 @@ pub fn DesignSystem::appearances(self : DesignSystem) -> Array[String] {
 pub fn DesignSystem::text_sizes(self : DesignSystem) -> Array[String] {
   Array::from_fixed_array(self.text_sizes)
 }
+
+///|
+/// The size the app's Mac window opens at, width and height in points: what
+/// `DesignTokens.Window.size` says, and what evidence draws the Mac at.
+pub fn DesignSystem::window(self : DesignSystem) -> (Int32, Int32) {
+  self.window
+}
+
+///|
+/// The window of a system that declares none: the App Store's Mac display,
+/// in points.
+let undeclared_window : (Int32, Int32) = (1440, 900)
 
 ///|
 /// The Mac's control sizes, by SwiftUI's `ControlSize` names, each with the
@@ -360,7 +374,7 @@ pub fn swift_name(name : String) -> String {
 /// The fields of the design system file.
 let fields : Array[String] = [
   "platforms", "variants", "colors", "contrast", "typography", "spacing", "controls",
-  "motion",
+  "window", "motion",
 ]
 
 ///|
@@ -527,6 +541,28 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
       ),
     )
   }
+  let window = match o.get("window") {
+    Some(w) => {
+      let w = @input.Obj::new(w, "the design system's window", [
+        "width", "height",
+      ])
+      let side = (name : String) => {
+        let points = w.number(name)
+        if points < 1.0 || points != points.floor() {
+          found.push(
+            Malformed.finding(
+              "window.\{name}",
+              "the window's \{name}, \{points}, is no whole number of points above 0",
+              "give `window` the `width` and `height` the Mac app opens at, in whole points",
+            ),
+          )
+        }
+        points.to_int()
+      }
+      (side("width"), side("height"))
+    }
+    None => undeclared_window
+  }
   {
     platforms: FixedArray::from_array(platforms),
     locales: FixedArray::from_array(variants.strings("locales")),
@@ -538,6 +574,7 @@ pub fn read(json : Json) -> DesignSystem raise @input.InputError {
     spacing: FixedArray::from_array(spacing),
     minimum_target,
     mac_control_size,
+    window,
     motion: FixedArray::from_array(motion),
     read_findings: FixedArray::from_array(found),
   }

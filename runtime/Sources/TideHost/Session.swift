@@ -120,7 +120,7 @@ public final class Session {
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, rightToLeft: variant.layoutDirection == .rightToLeft, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar, pictures: canvas.pictures),
+            elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar, drawings: canvas.drawings),
             approximations: Canvas.approximations(of: variant) + (mapless ? ["a live map is drawn without its tiles, a blank or a bare grid: none came within \(Int(LiveMap.bound)) s"] : []), runtime: .current,
             undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond, mapless: mapless ? true : nil
         )
@@ -291,9 +291,11 @@ extension Session {
         }
         _ = try module.ask(ModuleRequest(.sent))
         guard canvas.press(element) else {
-            throw InputError(refusal: .notInteractable, description: "\(id) took no press")
+            throw InputError(refusal: .notInteractable, description: "\(id) took no press: it has no action of its own, and no list selects its row")
         }
-        return try applySent(module)
+        // An iOS list tells its selection's binding two turns after its
+        // delegate (iOS 27.2).
+        return try applySent(module, within: 10)
     }
 
     /// Types `text` into the field, after what it holds or in its place
@@ -343,9 +345,15 @@ extension Session {
         try draw(module)
     }
 
-    /// Applies each action the views sent, in order, then draws.
-    private func applySent(_ module: LoadedModule) throws -> [JSONValue] {
-        let actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+    /// Applies each action the views sent, in order, then draws. With none
+    /// sent yet, gives them up to `turns` of the run loop to send one,
+    /// undrawn: the run's old state would take back what they show.
+    private func applySent(_ module: LoadedModule, within turns: Int = 0) throws -> [JSONValue] {
+        var actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+        for _ in 0..<turns where actions.isEmpty {
+            canvas.turn()
+            actions = try module.ask(ModuleRequest(.sent)).actions ?? []
+        }
         for action in actions {
             try take(try module.ask(ModuleRequest(.send, run: run, action: action)))
         }

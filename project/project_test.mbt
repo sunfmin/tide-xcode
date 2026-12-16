@@ -944,6 +944,25 @@ test "evidence: each display the platforms require, in each appearance and local
   assert_false(ids.contains("mac-light-en-accessibility3"))
   let mac = @project.Manifest::{ ..manifest(), platforms: [MacOS], }
   assert_eq(@project.evidence_variants(mac, system()).length(), 4)
+  // A device's screen is its display's size, a Mac's window the one the
+  // app opens at; a store screenshot of it stays the display's.
+  let sized = @project.evidence_variants(manifest(), system()).map(v => {
+    (v.0.platform, v.1.width.to_int(), v.1.height.to_int())
+  })
+  let (width, height) = system().window()
+  assert_true((width, height) != (1440, 900))
+  assert_true(sized.contains((IOS, 393, 852)))
+  for s in sized {
+    assert_true(s.0 != MacOS || s == (MacOS, width, height))
+  }
+  assert_true(
+    @project.files(manifest(), system())
+    .iter()
+    .any(f => {
+      f.path.has_prefix("App/") &&
+      f.content.contains(".defaultSize(DesignTokens.Window.size)")
+    }),
+  )
 }
 
 ///|
@@ -1099,7 +1118,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(e.revision(), "r1")
   assert_eq(e.historical(), [])
   assert_eq(e.captures().map(c => c.id()), [
-    "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,1440x900,light,en,large",
+    "list/list-loaded@iOS,393x852,dark,zh-Hans,accessibility3", "list/list-loaded@macOS,880x560,light,en,large",
   ])
   // Each element as the host read it: its frame, prominence, heading,
   // state and background.
@@ -1275,7 +1294,7 @@ test "evidence: a German Mac capture of a title the catalog has only in English 
     found
     .filter(f => f.finding().key().has_prefix("localized"))
     .map(f => f.captures()),
-    [["list/list-loaded@macOS,1440x900,light,de,large"]],
+    [["list/list-loaded@macOS,880x560,light,de,large"]],
   )
 }
 
@@ -1325,7 +1344,7 @@ test "evidence: a Korean Mac capture titled in English, its catalog holding the 
         [
           (
             "localized:list/list-loaded#navigation-title",
-            ["list/list-loaded@macOS,1440x900,light,ko,large"],
+            ["list/list-loaded@macOS,880x560,light,ko,large"],
           ),
         ]
       } else {
