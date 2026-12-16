@@ -262,7 +262,7 @@ public enum StarterID {
     public static let add = "items.add"
     /// An empty list's own Add Item, in its empty state.
     public static let addFirst = "items.add-first"
-    /// The bar a deletion leaves under the list, and its Undo.
+    /// The bar a deletion leaves beside the list, and its Undo.
     public static let deleted = "items.deleted"
     public static let undo = "items.undo"
     /// The check in item `id`'s row, where it is a control of its own: on

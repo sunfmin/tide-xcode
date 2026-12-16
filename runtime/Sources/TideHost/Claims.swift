@@ -169,9 +169,9 @@ struct Claims {
 }
 
 /// Whether this Mac's console session can show the iOS host's app: one of
-/// this user, on the console, unlocked. An iOS app launched on a locked
-/// session gets no scene and writes nothing until a 20-minute watchdog ends
-/// it, so the host refuses at once instead (docs/adr/0022-ios-host-lifecycle.md).
+/// this user, on the console, locked or not. An iOS app launched with none
+/// gets no scene and writes nothing until a 20-minute watchdog ends it, so
+/// the host refuses at once instead (docs/adr/0022-ios-host-lifecycle.md).
 enum Console {
     /// Why the app cannot be shown now, with the fix; nil when it can.
     static func refusal() -> String? {
@@ -183,14 +183,9 @@ enum Console {
     static func refusal(_ plist: Data, user: uid_t) -> String? {
         let root = (try? PropertyListSerialization.propertyList(from: plist, format: nil)) as? [String: Any] ?? [:]
         let sessions = root["IOConsoleUsers"] as? [[String: Any]] ?? []
-        let mine = sessions.first { ($0["kCGSSessionUserIDKey"] as? Int).map(uid_t.init) == user && $0["kCGSSessionOnConsoleKey"] as? Bool == true }
-        guard let mine else {
-            return "this user has no session on this Mac's console, so the iOS host's app would get no window: log in at the console as this user (not only over SSH or behind another user's session), and keep it unlocked while iOS hosts run"
-        }
-        if mine["CGSSessionScreenIsLocked"] as? Bool == true {
-            return "this Mac's session is locked, so the iOS host's app would get no window and write nothing: unlock the Mac, and keep the session unlocked while iOS hosts run (System Settings › Lock Screen: never start the screen saver or turn the display off on power, and never require a password after them)"
-        }
-        return nil
+        let onConsole = sessions.contains { ($0["kCGSSessionUserIDKey"] as? Int).map(uid_t.init) == user && $0["kCGSSessionOnConsoleKey"] as? Bool == true }
+        guard !onConsole else { return nil }
+        return "this user has no session on this Mac's console, so the iOS host's app would get no window: log in at the console as this user (not only over SSH or behind another user's session); the session may be locked"
     }
 }
 #endif

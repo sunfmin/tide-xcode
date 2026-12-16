@@ -54,29 +54,31 @@ let usage = """
     its product to TasksScenes. --define builds the library with that
     compilation condition, --scratch-path into that directory.
 
-    --platform iOS serves, captures, takes screenshots, replays and measures
-    on the iOS host, which draws iPhone and iPad variants alone: the
-    library and the iOS host's app built for iOS, signed for development
-    with the
-    credentials APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM
-    (`rolesmith env apple-dev-signing -- tide-host …`), and run as an iOS app
-    on this Mac with Apple silicon. Without them it stops with the fix; the
-    macOS host never stands in for iOS. It stops at once, naming the fix,
-    when this user's session on the Mac's console is locked or absent: the
-    app would get no window. It ends its app however it ends but SIGKILL,
-    and takes back an identifier whose app outlived a tide-host killed so.
+    --platform iOS serves, captures, takes screenshots, replays and
+    measures on the iOS host, which draws iPhone and iPad variants
+    alone: the library and the iOS host's app built for iOS, signed for
+    development with the credentials APPLE_DEV_P12_B64,
+    APPLE_DEV_P12_PASSWORD and APPLE_DEV_TEAM (`rolesmith env
+    apple-dev-signing -- tide-host …`), and run as an iOS app on this
+    Mac with Apple silicon. Without them it stops with the fix; the
+    macOS host never stands in for iOS. It stops at once, naming the
+    fix, when this user has no session on the Mac's console: the app
+    would get no window. A locked session shows it. It ends its app
+    however it ends but SIGKILL, and takes back an identifier whose app
+    outlived a tide-host killed so.
 
-    --runtime picks where the iOS host's app runs: `mac`, as an iOS app on
-    this Mac, signed, its session unlocked; `simulator`, in the kept iOS
-    simulators, `tide-xcode iPhone` and `tide-xcode iPad`, made on the newest
-    iOS runtime installed and booted once, never shut down, or their twins,
-    `tide-xcode iPhone-2` and `tide-xcode iPad-2`, while another run draws
-    there: unsigned, needing
-    no signing credentials and no unlocked session, its text growing with
-    the text size. Each iPhone variant draws in the iPhone's, each iPad
-    variant in the iPad's. Left out, `captures` runs in the simulators, and
-    `serve`, `screenshots`, `replay` and `measure` on this Mac. Each
-    capture records its runtime, `simulator` true in a simulator.
+    --runtime picks where the iOS host's app runs: `mac`, as an iOS app
+    on this Mac, signed, in this user's session on the console, locked
+    or not; `simulator`, in the kept iOS simulators, `tide-xcode iPhone`
+    and `tide-xcode iPad`, made on the newest iOS runtime installed and
+    booted once, never shut down, or their twins, `tide-xcode iPhone-2`
+    and `tide-xcode iPad-2`, while another run draws there: unsigned,
+    needing no signing credentials and no session on the console, its
+    text growing with the text size. Each iPhone variant draws in the
+    iPhone's, each iPad variant in the iPad's. Left out, `captures` runs
+    in the simulators, and `serve`, `screenshots`, `replay` and
+    `measure` on this Mac. Each capture records its runtime, `simulator`
+    true in a simulator.
 
     --pool picks whose identifiers the iOS host's app takes on this Mac:
     `live` for what a person looks at, `host`, the default, for all else.

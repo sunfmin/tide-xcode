@@ -168,15 +168,15 @@ final class ClaimsTests: XCTestCase {
         try PropertyListSerialization.data(fromPropertyList: ["IOConsoleUsers": sessions], format: .xml, options: 0)
     }
 
-    func testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix() throws {
+    func testNoSessionOnTheConsoleIsRefusedNamingTheFixAndALockedOneIsNot() throws {
         let session: [String: Any] = ["kCGSSessionUserIDKey": 502, "kCGSSessionOnConsoleKey": true, "CGSSessionScreenIsLocked": false]
         XCTAssertNil(Console.refusal(try ioreg([session]), user: 502))
         var locked = session
         locked["CGSSessionScreenIsLocked"] = true
-        let said = try XCTUnwrap(Console.refusal(try ioreg([locked]), user: 502))
-        XCTAssertTrue(said.hasPrefix("this Mac's session is locked"), said)
-        XCTAssertTrue(said.contains("unlock the Mac"), said)
-        XCTAssertTrue(try XCTUnwrap(Console.refusal(try ioreg([session]), user: 501)).hasPrefix("this user has no session on this Mac's console"))
+        XCTAssertNil(Console.refusal(try ioreg([locked]), user: 502), "locked, the app still gets its scene")
+        let said = try XCTUnwrap(Console.refusal(try ioreg([session]), user: 501))
+        XCTAssertTrue(said.hasPrefix("this user has no session on this Mac's console"), said)
+        XCTAssertTrue(said.contains("log in at the console as this user"), said)
         var away = session
         away["kCGSSessionOnConsoleKey"] = false
         XCTAssertNotNil(Console.refusal(try ioreg([away]), user: 502), "switched away from")

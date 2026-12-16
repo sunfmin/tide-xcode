@@ -567,7 +567,7 @@ final class Canvas {
         // `control`: the stock control `element` is a part of, if any;
         // `rows`: the rows its window's Forms draw.
         // `indicators`: the spinners and bars AppKit draws in it.
-        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], indicators: [NSRect], of control: NSObject? = nil) {
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], indicators: [NSRect], scrolls: [ObjectIdentifier] = [], of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
@@ -602,7 +602,7 @@ final class Canvas {
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
-                    words: Canvas.words(of: element, in: frame)
+                    words: Canvas.words(of: element, in: frame), scrolls: scrolls
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
@@ -611,7 +611,8 @@ final class Canvas {
             // One control, its arrows and its calendar the system's.
             if role == "AXDateTimeArea" { return }
             let stock = Canvas.stockControls.contains(role) ? element : control
-            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, of: stock) }
+            let inner = role == "AXScrollArea" ? scrolls + [ObjectIdentifier(element)] : scrolls
+            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, scrolls: inner, of: stock) }
         }
         for (window, elements, inScene) in drawnWindows {
             // SwiftUI lays a view over each of a grouped Form's rows for its
@@ -630,6 +631,16 @@ final class Canvas {
             title.heading = true
             title.id = item.id ?? "navigation-title"
             return title
+        }
+    }
+
+    /// Where the window, and each sheet drawn over it, draws its pictures, in
+    /// the scene's points.
+    var pictures: [CGRect] {
+        drawnWindows.flatMap { window, _, inScene in
+            guard let content = window.contentView else { return [CGRect]() }
+            let frame = content.superview ?? content
+            return (frame.layer.map { Pictures.frames(under: $0) } ?? []).map { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
         }
     }
 

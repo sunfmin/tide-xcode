@@ -316,7 +316,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try trimmed(Array(services.dropLast()), keeps: false), ["disable system/\(services.last!)"], "a service that stays on restarts nothing: the captures are drawn")
     }
 
-    func testInASimulatorTheIOSHostNeedsNoUnlockedSessionAndAsksXcrunForTheSimulatorsSDK() throws {
+    func testInASimulatorTheIOSHostNeedsNoSessionOnTheConsoleAndAsksXcrunForTheSimulatorsSDK() throws {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-init-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let before = Command.ran.count
@@ -661,6 +661,33 @@ final class SimulatorTests: XCTestCase {
             let label = try XCTUnwrap(bar.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, variant)
             XCTAssertEqual(Double(label >> 16 & 0xFF), Double(label & 0xFF), accuracy: 12, "\(variant): the label's grey, not the bar's red: \(bar)")
             XCTAssertNil(elements.last?.foreground, variant)
+        }
+    }
+
+    /// A button that is a picture, a two-color `Canvas` or an image under a
+    /// label, has no text color and is not prominent, on iPhone and iPad; a
+    /// caption under one is read as faint as it is, and a
+    /// `.borderedProminent` button, a large one and one with a symbol alone
+    /// among them, is prominent. Opt in as the tests above.
+    func testAPictureButtonHasNoTextColorAndIsNotProminent() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try (text.replacingOccurrences(of: title, with: "            PictureButtons()\n") + PictureButtons.source)
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            try PictureButtons.check(elements, variant)
         }
     }
 
@@ -1331,6 +1358,21 @@ final class SimulatorTests: XCTestCase {
             let undo = try XCTUnwrap(shown.first { $0.id == "items.undo" }, "\(shown)").frame
             XCTAssertLessThanOrEqual(undo[1] + undo[3], safe, platform)
         }
+        // In the iPad's sidebar it stands under the list: nothing of a row is
+        // drawn behind or below it, at either size.
+        for textSize in ["large", "accessibility3"] {
+            let variant = Variant("beside-\(textSize)", platform: "iPad", width: 1032, height: 1376, textSize: textSize)
+            let path = scratch.appendingPathComponent("\(variant.id).png").path
+            let shown = try Captures.capture(hosts, "delete-item", store: variant, to: path).elements
+            func frame(_ id: String) throws -> [Double] { try XCTUnwrap(shown.first { $0.id == id }, "\(variant.id): \(shown)").frame }
+            let (words, undo, column) = (try frame("items.deleted"), try frame("items.undo"), try frame("sidebar"))
+            let foot = max(words[1] + words[3], undo[1] + undo[3]) + 8 + 2
+            let below = try Pixels(path).within(x: 20, y: foot, width: column[2] - 40, height: 1376 - foot)
+            let ground = try XCTUnwrap(below.first)
+            XCTAssertTrue(below.allSatisfy { abs($0.red - ground.red) < 0.03 && abs($0.blue - ground.blue) < 0.03 }, "\(variant.id): a row shows below the bar")
+            let list = try XCTUnwrap(shown.filter { $0.role == "container" && $0.frame[2] == column[2] }.map { $0.frame[1] + $0.frame[3] }.max(), "\(shown)")
+            XCTAssertLessThanOrEqual(list, min(words[1], undo[1]), "\(variant.id): the list ends above the bar")
+        }
         // Over the iPhone's rows, which run past the screen and are the bar's
         // own color, it stands on ground of its own inside an edge.
         for textSize in ["large", "accessibility3"] {
@@ -1349,6 +1391,35 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertTrue(ground.allSatisfy { apart($0, ground[0]) < 0.02 }, "\(variant.id): a row reaches the bar")
                 XCTAssertGreaterThan(apart(ground[0], bar), 0.02, "\(variant.id): the ground is the rows' color")
                 XCTAssertGreaterThan(apart(across(edge)[0], ground[0]), 0.04, "\(variant.id): the edge is the ground's color")
+            }
+        }
+    }
+
+    /// The starter's loading spinner is a grey, as the words under it: the
+    /// accent is on what can be pressed alone (design/plan.md), and an iOS
+    /// spinner takes the tint around it. Opt in as the tests above.
+    func testTheStartersSpinnerIsDrawnInGreyNotTheAccent() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
+            for dark in [false, true] {
+                let variant = Variant("spinner-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
+                let path = scratch.appendingPathComponent("\(variant.id).png").path
+                let shown = try Captures.capture(hosts, "list-loading", store: variant, to: path).elements
+                let wait = try XCTUnwrap(shown.first { $0.role == "progress" }, "\(shown)").frame
+                // The indicator, 20 pt tall, is at the top, over its words.
+                let drawn = try Pixels(path).within(x: wait[0], y: wait[1], width: wait[2], height: 20)
+                let ground = try XCTUnwrap(drawn.first)
+                XCTAssertGreaterThan(drawn.map { abs($0.red - ground.red) }.max()!, 0.1, "\(variant.id): no spinner in \(wait)")
+                XCTAssertLessThan(drawn.map { $0.blue - $0.red }.max()!, 0.04, "\(variant.id): the accent's blue")
             }
         }
     }

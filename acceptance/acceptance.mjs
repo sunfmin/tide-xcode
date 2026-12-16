@@ -29,7 +29,7 @@ const SENTINEL = 'sentinel-token-7f3a'
 
 // A new directory where scratch/scratch.mbt makes a test's, and named as one,
 // its maker's pid in it: scripts/scratch-left.sh removes what a killed run left.
-const scratchRoot = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tide-xcode-scratch')
+const scratchRoot = process.env.TIDE_CLI_SCRATCH || join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tide-xcode-scratch')
 mkdirSync(scratchRoot, { recursive: true })
 const scratchDir = (name) => mkdtempSync(join(scratchRoot, `tide-xcode-acceptance-${name}.${process.pid}.`))
 

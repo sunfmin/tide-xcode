@@ -28,7 +28,8 @@ public struct Element: Codable, Equatable {
     public var frame: [Double]
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
-    /// `.borderedProminent` and the default action are, or, on iOS, a
+    /// `.borderedProminent` and the default action are, and not with a
+    /// picture, whose colors are none of a fill's; or, on iOS, a
     /// bar's button in its confirmation placement; never a `selected` one,
     /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
@@ -68,7 +69,7 @@ public struct Element: Codable, Equatable {
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
     /// (`Pixels.ink`), an empty field's its prompt's; left out where they do
-    /// not tell it.
+    /// not tell it, as of a button that is a picture.
     public var foreground: String?
 }
 
@@ -114,6 +115,8 @@ struct Found {
     /// an empty field's prompt, its border aside; null for one that draws
     /// none, as a Mac's switch.
     var words: CGRect?
+    /// The scroll views it is in, the outermost first.
+    var scrolls: [ObjectIdentifier] = []
 }
 
 /// A text's size in points and its weight as SwiftUI names it.
@@ -161,14 +164,20 @@ enum Evidence {
     /// frame's pixels: nil for one that shows no words, or not all of them,
     /// past the window's edge or under one of `bars`, one that draws them
     /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
-    /// from its words.
-    private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
+    /// from its words; nor for one scrolled under words of `shown` that do
+    /// not scroll with it, a bar's the app insets, as the pixels are theirs;
+    /// a control all round it is its ground (a card a strip scrolls in).
+    /// What is drawn in `parts`, a control's own parts and pictures, is none
+    /// of its words.
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
         let drawn = item.words ?? item.frame
-        guard !drawn.isNull else { return nil }
+        guard !drawn.isNull, !shown.contains(where: { over in
+            texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.frame.intersects(drawn) && !over.frame.contains(drawn)
+        }) else { return nil }
         return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
@@ -200,11 +209,21 @@ enum Evidence {
     /// (0.30000001).
     static let semibold = 0.299
 
+    /// The `pictures` a control drawn in `frame` shows as its own: those at
+    /// least half in it. One it stands on is larger.
+    static func own(_ pictures: [CGRect], in frame: CGRect) -> [CGRect] {
+        pictures.filter { picture in
+            let shown = picture.intersection(frame)
+            return !shown.isNull && shown.width * shown.height * 2 >= picture.width * picture.height
+        }
+    }
+
     /// The elements of a frame: each found one shown in the window, named,
     /// its prominence and background read from `png`, drawn at `scale`.
     /// `sidebar` is the window at scale 1 with what a sidebar over glass
     /// draws itself and nothing else: where it is clear, the glass shows.
-    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil) -> [Element] {
+    /// `pictures` is where the window draws its pictures (`Pictures`).
+    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil, pictures: [CGRect] = []) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         let shown = found.filter { !$0.frame.intersection(scene).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
         let pixels = Pixels(png, scale: scale)
@@ -242,11 +261,12 @@ enum Evidence {
                 let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
                 if !glass, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
             }
+            let own = labelled.contains(item.role) ? own(pictures, in: item.frame) : []
             var prominent = item.confirmation && !item.selected
-            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
+            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame, outside: own) {
                 prominent = share >= Pixels.filledShare
             }
-            let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts)
+            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
@@ -465,11 +485,12 @@ struct Pixels {
         return clear * 2 > total
     }
 
-    /// The share of `rect`'s pixels that are saturated; nil when none is in
-    /// the frame.
-    func saturatedShare(in rect: CGRect) -> Double? {
+    /// The share of `rect`'s pixels that are saturated and outside every one
+    /// of `pictures`; nil when none is in the frame.
+    func saturatedShare(in rect: CGRect, outside pictures: [CGRect]) -> Double? {
         var saturated = 0
-        let total = sample(rect, excluding: []) { if Pixels.chroma($0) >= Pixels.saturated { saturated += 1 } }
+        let total = sample(rect, excluding: []) { _ in }
+        _ = sample(rect, excluding: pictures) { if Pixels.chroma($0) >= Pixels.saturated { saturated += 1 } }
         return total > 0 ? Double(saturated) / Double(total) : nil
     }
 

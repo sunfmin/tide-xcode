@@ -1,6 +1,6 @@
 # 0025 · iPhone and iPad captures draw in kept simulators
 
-Accepted 2026-12-14. Felix, 05:30 JST: what captures need of a simulator is only that the app runs and is screenshotted, and they must work while the Mac's session is locked, where the iOS host's app on the Mac gets no scene. Claude built it for him. It amends [ADR 0017](0017-ios-host.md)'s "a simulator never counts" and [ADR 0002](0002-scenes.md)'s "no simulator", for captures alone. Amended 2026-12-16 by [ADR 0043](0043-trimmed-simulators.md): there are two of each, with the services no capture needs off.
+Accepted 2026-12-14. Felix, 05:30 JST: what captures need of a simulator is only that the app runs and is screenshotted, and they must work while the Mac's session is locked, where the iOS host's app on the Mac was thought to get no scene (it does: [ADR 0022](0022-ios-host-lifecycle.md)). Claude built it for him. It amends [ADR 0017](0017-ios-host.md)'s "a simulator never counts" and [ADR 0002](0002-scenes.md)'s "no simulator", for captures alone. Amended 2026-12-16 by [ADR 0043](0043-trimmed-simulators.md): there are two of each, with the services no capture needs off.
 
 ## Decision
 
@@ -16,7 +16,9 @@ The library and the app are built for the simulator, unsigned, and installed aga
 
 ## Measured
 
-On the Studio, 2026-12-14, `tide-xcode evidence` on todo-tide (iOS, iPadOS, macOS: 240 captures, none uncovered), unlocked, through the heavy queue: cold 255 s (simulators shut down, everything built anew; iOS step 173.6 s), warm 161 s twice (iOS step 125 s for 192 captures, 0.65 s each). Booting a kept simulator: 17 s. Locked: not yet measured; the session did not lock in the two hours waited, and Claude does not lock it.
+On the Studio, 2026-12-14, `tide-xcode evidence` on todo-tide (iOS, iPadOS, macOS: 240 captures, none uncovered), unlocked, through the heavy queue: cold 255 s (simulators shut down, everything built anew; iOS step 173.6 s), warm 161 s twice (iOS step 125 s for 192 captures, 0.65 s each). Booting a kept simulator: 17 s.
+
+Locked throughout, 2026-12-16, three runs each wrote all 280 captures (14 scenarios by then), 224 of them iPhone and iPad, the largest text visibly larger. First run 401 s; warm 283 and 279 s (iOS step 197 and 191 s), on a busy host: load 26 to 45 on 18 cores, then 22 to 50 with the CPU 86 % busy. Load, captures and tool all differ from the unlocked runs, so this does not show what the lock costs.
 
 The Mac path drew nothing then, unlocked too: proving 375521c failed after 140 s with no scene, as QA found at 07:40 JST on two projects. So no Mac time compares.
 

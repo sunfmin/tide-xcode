@@ -54,19 +54,18 @@ async fn run(args : Array[String], exe? : String) -> (Int32, String, String) {
 }
 
 ///|
-/// `doctor`'s findings but those of this Mac's console session, which
-/// its lock decides, tested apart.
+/// `doctor`'s findings but that of this Mac's console session, which
+/// who is logged in decides, tested apart.
 async fn doctor(exe : String, env : Map[String, String]) -> Json {
   let (code, out) = tide(exe, ["doctor"], env~)
   assert_eq(code, 0)
   guard field(out, "findings") is Array(findings) else {
     fail("no findings: \{out.stringify()}")
   }
-  let console = ["this Mac's session is locked", "this user has no session"]
   Json::array(
     findings.filter(f => {
       !(field(f, "finding") is String(said) &&
-      console.iter().any(c => said.has_prefix(c)))
+      said.has_prefix("this user has no session"))
     }),
   )
 }

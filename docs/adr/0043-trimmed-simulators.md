@@ -35,7 +35,7 @@ iOS 27.2, 120 s after a restart; log is the lines of `log show --last 30s`. Stoc
 | iPad, 88 off | 88 | 3.0 GB | 0.8 % | 331 |
 | iPad, 204 off | 32 | 1.1 GB | 1.2 % | 30 |
 
-Footprints count shared memory more than once: the host gains about 1 GB a simulator over 88 off, roughly. A run is no faster; two at once take half the time of two in turn.
+Footprints count shared memory more than once: the host gains about 1 GB a simulator over 88 off, roughly. A run is no faster; two at once take half the time of two in turn, as each is bound by its app's main thread, so by one core ([ADR 0052](0052-the-host-is-optimised.md)).
 
 ## The same pictures
 
