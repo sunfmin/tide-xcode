@@ -1791,24 +1791,25 @@ test "spacing: two app views 17.5 pt apart in a stack are judged, a heading amon
 
 ///|
 test "mac_sizing: a List row as tall as its wrapped title is no touch target; one padded to 44 pt is" {
-  let row = (label : String) => {
-    el("row", "button", [21, 57, 243, 64.5], fields={
+  let row = (label : String, height : Double) => {
+    el("row", "button", [21, 57, 243, height], fields={
       "label": Json::string(label),
-      "hit": [0, 52, 280, 74],
+      "measured": true,
+      "hit": [0, 52, 280, height + 9.5],
     })
   }
   let long = "Call the landlord about the dripping kitchen tap and ask whether the plumber can come before Friday"
-  assert_eq(finds("mac_sizing", [row(long)], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [row(long, 64.5)], platform="macOS"), [])
   // Words twice as wide, as Chinese is set.
   let chinese = "给房东打电话说厨房水龙头漏水的事再问问水管工星期五下午之前能不能来一趟"
-  assert_eq(finds("mac_sizing", [row(chinese)], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [row(chinese, 64.5)], platform="macOS"), [])
   let judged = ["mac_sizing:S/s#row"]
   assert_eq(
-    finds("mac_sizing", [row("Buy oat milk")], platform="macOS"),
+    finds("mac_sizing", [row("Buy oat milk", 44)], platform="macOS"),
     judged,
   )
   // Outside a List's row, a long label excuses no height.
-  let button = row(long)
+  let button = row(long, 64.5)
   button.remove("hit")
   assert_eq(finds("mac_sizing", [button], platform="macOS"), judged)
 }
@@ -2146,6 +2147,7 @@ test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; 
     el("day", role, [643, 93, w, h], fields={
       "label": "Dec 1",
       "points": 13.0,
+      "measured": true,
       "prominent": Json::boolean(prominent),
     })
   }
@@ -2170,9 +2172,9 @@ test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; 
   assert_eq(found(sized("button", 601, 50, false)), [])
   assert_eq(found(sized("button", 600, 50, false)), judged)
   assert_eq(found(sized("text_field", 1400, 50, false)), judged)
-  // A List row's padding is no picture.
-  let row = sized("button", 243, 80, false)
-  row["hit"] = [0, 52, 280, 90]
+  // A List row as wide as a chart's lane is no lane.
+  let row = sized("button", 700, 44, false)
+  row["hit"] = [0, 52, 720, 53.5]
   assert_eq(found(row), judged)
   // Tall alone is no tile, and only a button is one.
   assert_eq(found(sized("button", 64, 135, false)), judged)
@@ -2239,6 +2241,7 @@ test "mac_sizing: a plain button outside a List whose label wraps is as tall as 
     el("item-long", "button", [1084, 188, 309, 56], fields={
       "label": Json::string(label),
       "points": 13.0,
+      "measured": true,
     })
   }
   // A name of 100 characters, wrapped to three lines of 13 pt text.
@@ -2330,4 +2333,43 @@ test "spacing: an element another covers, and a section's header against its row
   let one = line("one", "Brood: 4", [36, 400, 144.5, 48])
   let two = line("two", "Honey: 3", [36, 469.5, 144.5, 48])
   assert_eq(finds("spacing", [section, one, two], size~), ["spacing:S/s#two"])
+}
+
+///|
+test "mac_sizing: a List row stacking a one-line title over a drawing is as tall as they are; one padded to 44 pt is judged" {
+  // Palanta's tray: a title over a 6 × 4 grid of 7 pt cells, 30 pt tall.
+  let row = (height : Double) => {
+    el("item-first", "button", [23, 57, 163, height], fields={
+      "label": "San Marzano tomatoes",
+      "value": "Not watered",
+      "points": 13.0,
+      "measured": true,
+      "hit": [0, 52, 280, height + 9],
+    })
+  }
+  assert_eq(finds("mac_sizing", [row(55)], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [row(44)], platform="macOS"), [
+    "mac_sizing:S/s#item-first",
+  ])
+}
+
+///|
+test "mac_sizing: a plain button whose label is a drawing is as tall as it; one framed 44 pt is judged" {
+  // A tray's cell, a 56 pt RoundedRectangle: no words to read off it.
+  let cell = (side : Double) => {
+    el("tray.cell-1", "button", [310, 136, side, side], fields={
+      "label": "Cell 1",
+      "value": "sprouted",
+    })
+  }
+  assert_eq(finds("mac_sizing", [cell(56)], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [cell(44)], platform="macOS"), [
+    "mac_sizing:S/s#tray.cell-1",
+  ])
+  // A button whose words are drawn, as tall, is a push button framed 44 pt.
+  let push = cell(56)
+  push["measured"] = true
+  assert_eq(finds("mac_sizing", [push], platform="macOS"), [
+    "mac_sizing:S/s#tray.cell-1",
+  ])
 }
