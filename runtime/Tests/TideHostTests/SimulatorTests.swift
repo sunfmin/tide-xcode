@@ -659,6 +659,33 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A button that is a picture, a two-color `Canvas` or an image under a
+    /// label, has no text color and is not prominent, on iPhone and iPad; a
+    /// caption under one is read as faint as it is, and a
+    /// `.borderedProminent` button, a large one and one with a symbol alone
+    /// among them, is prominent. Opt in as the tests above.
+    func testAPictureButtonHasNoTextColorAndIsNotProminent() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try (text.replacingOccurrences(of: title, with: "            PictureButtons()\n") + PictureButtons.source)
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            try PictureButtons.check(elements, variant)
+        }
+    }
+
     /// A Form section's header is a `container` read as a heading, whatever
     /// it holds, a `Label` or a text, on iPhone and iPad; its footer and its
     /// rows are none. Opt in as the tests above.

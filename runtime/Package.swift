@@ -40,7 +40,10 @@ let package = Package(
     targets: [
         .target(name: "TideScene"),
         .target(name: "TideConformance", dependencies: ["TideScene"]),
-        .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"]),
+        // Optimised in the debug build the hosts are: reading a capture's
+        // pixels was 72 % of a run (docs/adr/0052-the-host-is-optimised.md).
+        // Unsafe flags are a root package's alone, as this one always is.
+        .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"], swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(name: "tide-host", dependencies: ["TideHost"], linkerSettings: builtWith),
         // The iOS host's app: built for iOS by `IOSHost`, never run on macOS.
         .executableTarget(name: "tide-ios-host", dependencies: ["TideHost"]),

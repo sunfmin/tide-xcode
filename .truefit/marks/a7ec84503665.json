@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "That a locked session never gives a scene did not hold on 2026-12-16: a probe app got one in three runs of three ([ADR 0026](0026-drawing-without-a-scene.md)). The refusal stands until the host's own app is measured locked.",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:15"
+}

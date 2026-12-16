@@ -563,6 +563,10 @@ final class Canvas {
         return Array(layers[..<(front ?? 0)])
     }
 
+    /// Where the window draws its pictures, in its points, outside the layers
+    /// `covered`.
+    var pictures: [CGRect] { Pictures.frames(under: window.layer, besides: covered().map(\.layer)) }
+
     /// The window's layer `element` is drawn in, as `covered` has them.
     private func layer(of element: NSObject) -> UIView? {
         var at: NSObject? = element

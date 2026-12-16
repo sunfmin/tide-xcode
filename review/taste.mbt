@@ -113,8 +113,8 @@ fn Element::wrapped_row(self : Element) -> Bool {
 ///|
 /// Whether `self` is a button larger both ways than any push button framed
 /// to iOS's touch target: a picture or a tile, its content's size. No color
-/// tells one: a captioned tile's words are measured as a push button's are,
-/// and a red picture reads as `prominent`. A List row's (`hit`) is none: its
+/// tells one: a captioned tile's words are measured as a push button's are.
+/// A List row's (`hit`) is none: its
 /// words make its height (`wrapped_row`).
 fn Element::tile(self : Element) -> Bool {
   self.role == "button" &&

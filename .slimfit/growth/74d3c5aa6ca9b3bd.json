@@ -1,0 +1,10 @@
+{
+  "tree": "26bd67a3955d6be619a9cbdaed9670a1d7ac4c3b+efed24bbb9b56283",
+  "lines": 37,
+  "serves": "tide-xcode#273",
+  "considered": "Pixels.sample, dominant and ink, which already leave out rects, reused; Vibrancy.layers' walk, which keeps vibrant layers alone and on the Mac alone; mac_sizing's tile size, which tells no picture",
+  "reviewer": "codex:01a27f28-06f2-7930-8d70-e4c650e493f7:default",
+  "author": "claude-code:bd92fb4c-1a1e-5d7b-9d90-fb3be8422a22:opus",
+  "cut": "In runtime/Sources/TideHost/Evidence.swift, pass `parts + own` to `ink` through its existing `parts` argument and reuse its intersection filter and pixel exclusions. Remove the separate `pictures` parameter and the extra concatenation inside `ink`.",
+  "answer": "Made as named: ink takes parts + own, its pictures parameter and the concatenation are gone"
+}
