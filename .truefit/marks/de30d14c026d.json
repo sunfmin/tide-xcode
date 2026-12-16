@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Rejected: the 48 pt the thumb would track over, as hit testing lets only 31 of them through.",
+  "source": "docs/adr/0044-a-slider-is-its-rows.md:11",
+  "why": "why a rejected option fails: UIKit's hit testing as measured on iOS 27.2, nothing this tool does"
+}
