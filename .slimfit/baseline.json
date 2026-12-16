@@ -280,6 +280,14 @@
       "commits_90d": 42,
       "commits_total": 42,
       "reason": "both hosts' one reading of a frame: elements(found, png) hides how names, prominence, colors, backgrounds and cuts are read, and Pixels is its reader of the picture; its churn is what captures taught"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/tide-host/main.swift",
+      "prod_lines": 267,
+      "commits_90d": 26,
+      "commits_total": 26,
+      "reason": "the executable's entry: its usage text, its flags read into Options, and one switch into TideHost, which holds the behaviour; its churn is each new flag"
     }
   ],
   "kept_spans": [
