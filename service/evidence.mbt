@@ -159,8 +159,8 @@ async fn draw(
       "\{work}/scenes/evidence",
     ])
     let log = "\{work}/logs/evidence-\{name}.log"
-    let (seconds, code) = step(argv, log)
-    ran.push({ command: argv.join(" "), seconds, log, })
+    let (seconds, code, phases) = told(argv, log, name)
+    ran.push({ command: argv.join(" "), seconds, log, phases: Some(phases), })
     if code != 0 {
       // A host that drew nothing costs only its own platforms: the others'
       // captures are kept, and these are named failed with the cause.
@@ -242,6 +242,49 @@ async fn draw(
     steps=FixedArray::from_array(ran),
   )
   (answer, failed_hosts)
+}
+
+///|
+/// Runs `argv`, the drawing of the host `name`, as `step` does, telling
+/// `tell` what its log marks as it goes; answers its seconds by phase too.
+async fn told(
+  argv : Array[String],
+  log : String,
+  name : String,
+  tell~ : async (String) -> Unit = say,
+) -> (Double, Int32, @project.Phases) {
+  // The last run's marks are not this one's.
+  put(log, "")
+  let telling = @hostwire.Telling::new("evidence: \{name}")
+  let mut heard = 0
+  let hear = async fn() -> Array[@hostwire.Mark] {
+    let marks = @hostwire.marks(@utf8.decode_lossy(@fs.read_binary(log)))
+    for mark in marks[heard:] {
+      for line in telling.hear(mark) {
+        tell(line)
+      }
+    }
+    heard = marks.length()
+    marks
+  }
+  let mut ran = (0.0, 0)
+  @async.with_task_group(group => {
+    let mut running = true
+    group.spawn_bg(() => {
+      while running {
+        hear() |> ignore
+        @async.sleep(250)
+      }
+    })
+    ran = step(argv, log)
+    running = false
+  })
+  let (seconds, code) = ran
+  let marks = hear()
+  for line in telling.end(seconds, failed=code != 0) {
+    tell(line)
+  }
+  (seconds, code, @project.Phases::of(marks, seconds))
 }
 
 ///|

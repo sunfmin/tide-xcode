@@ -44,6 +44,7 @@ public struct Simulator: Equatable, Sendable {
                 return known[number]
             }
         }, claims: claims)
+        Mark(.boot, of: known.firstIndex(of: simulator).map { names(family)[$0] }).say()
         do {
             try simulator.boot()
             try simulator.trim()
@@ -62,12 +63,17 @@ public struct Simulator: Equatable, Sendable {
         var told = false
         while true {
             var owners: [String: Int32] = [:]
+            var wanted = ""
             for candidate in candidates {
                 let simulator = try candidate()
+                wanted = name(simulator.family)
                 guard case .held(let by) = claims.take([simulator.claim]) else { return simulator }
                 owners.merge(by) { $1 }
             }
-            if !told { FileHandle.standardError.write(Data("tide-host: every simulator this run draws in is held (\(claims.owners(owners))): waiting for one\n".utf8)) }
+            if !told {
+                FileHandle.standardError.write(Data("tide-host: every simulator this run draws in is held (\(claims.owners(owners))): waiting for one\n".utf8))
+                Mark(.wait, of: wanted).say()
+            }
             told = true
             usleep(500_000)
         }

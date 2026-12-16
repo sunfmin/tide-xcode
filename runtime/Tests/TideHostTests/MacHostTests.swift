@@ -58,7 +58,8 @@ final class MacHostTests: XCTestCase {
     }
 
     /// `tide-host captures`, as tide-xcode runs it, draws in a `tide-host
-    /// draw` of its own: that process ended mid-run costs no capture.
+    /// draw` of its own: that process ended mid-run costs no capture. Its
+    /// stderr marks the build, then the drawing to the last capture.
     func testTheCapturesCommandOutlivesItsDrawingProcess() throws {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("tide-mac-captures-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: out) }
@@ -69,6 +70,9 @@ final class MacHostTests: XCTestCase {
         process.executableURL = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         process.arguments = ["captures", "--package", HostTests.package.path, "--product", "TasksScenes", "--variants", variants.path, "--out", out.path]
         process.standardOutput = FileHandle.nullDevice
+        let log = out.appendingPathComponent("log")
+        try Data().write(to: log)
+        process.standardError = try FileHandle(forWritingTo: log)
         try process.run()
         defer { if process.isRunning { process.terminate() } }
         func drawn() -> Bool {
@@ -87,5 +91,10 @@ final class MacHostTests: XCTestCase {
         let manifest = try JSONDecoder().decode(Captures.Manifest.self, from: Data(contentsOf: out.appendingPathComponent("manifest.json")))
         XCTAssertGreaterThan(manifest.captures.count, 1)
         XCTAssertEqual(manifest.crashed, [:])
+        let marks = try String(contentsOf: log, encoding: .utf8).split(separator: "\n").compactMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) }
+        XCTAssertEqual(marks.first.map { [$0.phase.rawValue, $0.of] }, ["build", "TasksScenes"])
+        XCTAssertTrue(marks.dropFirst().allSatisfy { $0.phase == .draw }, "\(marks)")
+        XCTAssertEqual(marks.map(\.at), marks.map(\.at).sorted())
+        XCTAssertEqual([marks.last?.drawn, marks.last?.total], [manifest.captures.count, manifest.captures.count])
     }
 }

@@ -1,3 +1,5 @@
+// tide-cli skeleton 31, 49106f0599a101e2: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+
 ///|
 async test "a scratch directory is new and empty, named by the prefix, and gone after" {
   let mut seen = ""

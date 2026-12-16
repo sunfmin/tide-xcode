@@ -162,6 +162,7 @@ pub(all) struct Ran {
   command : String
   seconds : Double
   log : String
+  phases : @project.Phases?
 }
 
 #derive(Eq, @debug.Debug)

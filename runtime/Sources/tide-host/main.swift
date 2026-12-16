@@ -28,7 +28,9 @@ let usage = """
                 the variants of those target platforms, drawn or uncovered.
                 The macOS host draws in a `draw` of its own, as the iOS
                 host's app does: launched again when it ends or does not
-                answer a command within 60 s, only that session at stake
+                answer a command within 60 s, only that session at stake.
+                Its stderr says where the run is, a JSON line as each
+                phase begins and after each capture (Mark)
       draw      what captures runs to draw on the macOS host: answers as
                 serve does on --library, the prototype's as built, its
                 sources' digest --revision, and reloads nothing
@@ -183,6 +185,7 @@ func fail(_ message: String) -> Never {
 
 @MainActor
 func main() {
+    _ = Mark.began
     let options: Options
     do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
     let scratch = Scratch.directory

@@ -292,6 +292,15 @@ pub(all) enum Ownership {
   Merged
 }
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Phases {
+  build : Double
+  boot : Double
+  wait : Double
+  draw : Double
+}
+pub fn Phases::of(Array[@hostwire.Mark], Double) -> Self
+
 #derive(Eq, @debug.Debug)
 pub struct Replayed {
   id : String

@@ -332,11 +332,21 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
   }
   for s in said {
-    if s.1.length() > 1 {
+    // A Mac window's title is the system's, read in the Window menu, Mission
+    // Control and the Dock: it names the item opened (AD-177), as the field
+    // that edits that name does. A text saying it again still repeats it.
+    let titled = (e : Element) => e.id == "navigation-title"
+    let repeats = if mac &&
+      s.1.iter().all(e => titled(e) || e.role == "text_field") {
+      s.1.filter(e => !titled(e))
+    } else {
+      s.1
+    }
+    if repeats.length() > 1 {
       add(
         Repeated,
-        c.at(s.1[0].id),
-        "\{names(s.1)} all read \"\{s.0}\"",
+        c.at(repeats[0].id),
+        "\{names(repeats)} all read \"\{s.0}\"",
         "say it once: keep the one the screen needs, usually the title, and cut or reword the rest",
       )
     }

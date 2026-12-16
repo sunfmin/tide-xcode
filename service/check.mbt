@@ -100,7 +100,7 @@ async fn check(dir : String) -> @core.Answer {
     if code != 0 {
       raise Stop(failed(dir, argv, code, seconds, log))
     }
-    ran.push({ command: argv.join(" "), seconds, log, })
+    ran.push({ command: argv.join(" "), seconds, log, phases: None, })
   }
   let locales = Array::from_fixed_array(seen.manifest.locales)
   Built(

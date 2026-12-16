@@ -121,6 +121,49 @@ public struct ModuleFault: Codable, Equatable, Error, CustomStringConvertible {
     }
 }
 
+/// Where a run of the host is: one JSON line on its stderr each time it
+/// begins a phase and after each capture, which `tide-xcode evidence` tells
+/// as they come and times the run's phases by. A phase lasts until a mark of
+/// another.
+public struct Mark: Codable, Equatable {
+    public enum Phase: String, Codable {
+        /// `swift build` of the product `of`.
+        case build
+        /// The kept simulator `of` booting.
+        case boot
+        /// The kept simulator `of` and its twin both held by other runs.
+        case wait
+        /// The app launched, and its captures drawn.
+        case draw
+    }
+
+    public var phase: Phase
+    public var of: String?
+    /// Seconds since this process began.
+    public var at: Double
+    /// The captures drawn, of how many the run is to draw.
+    public var drawn: Int?
+    public var total: Int?
+
+    /// When this process began, as near as its first use: `tide-host` reads
+    /// it first of all.
+    public static let began = Monotonic.now()
+
+    public init(_ phase: Phase, of: String? = nil, drawn: Int? = nil, total: Int? = nil, at: Double = (Monotonic.since(began) / 100).rounded() / 10) {
+        self.phase = phase
+        self.of = of
+        self.at = at
+        self.drawn = drawn
+        self.total = total
+    }
+
+    /// Its line.
+    var line: String { String(decoding: (try? JSONEncoder().encode(self)) ?? Data(), as: UTF8.self) }
+
+    /// Says it on stderr.
+    func say() { FileHandle.standardError.write(Data((line + "\n").utf8)) }
+}
+
 /// The host's answer to one command, and how long it took to the frame.
 public struct HostReply: Codable, Equatable {
     /// The command's `id`.

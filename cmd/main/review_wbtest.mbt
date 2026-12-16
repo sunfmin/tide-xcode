@@ -532,6 +532,7 @@ async test "help design lists the taste entries by platform, each with its metho
       "## Taste", "- `taste`: Taste (`品味`)", "- `captures`: Checkable from the captures and the view tree",
       "- `mac-design`: bama's mac-design rules", "; MIT, <https://github.com/daveebbelaar/bama/",
       "; Apache-2.0, <https://github.com/pbakaus/impeccable/>", "### Every platform",
+      "Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same",
       "### iOS and iPadOS", "### iPadOS", "### macOS", "- `AD-143` 一处一说: method `assisted`, basis `captures`, Apple, paraphrased, <https://developer.apple.com/videos/play/wwdc2026/250/>",
       "- `AD-166` 不要拉伸 iOS 布局: method `assisted`, basis `captures`, MIT, <https://github.com/daveebbelaar/bama/",
     ] {
