@@ -240,6 +240,7 @@ public struct ItemListScreen: View {
     let selected: String?
     let undoable: Bool
     let send: (AppAction) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(list: ListPhase, sidebar: Bool = false, selected: String? = nil, undoable: Bool = false, send: @escaping (AppAction) -> Void) {
         self.list = list
@@ -282,10 +283,14 @@ public struct ItemListScreen: View {
 
     /// Under the list from a deletion to the next thing done.
     private var undoBar: some View {
-        HStack(spacing: DesignTokens.Spacing.s) {
+        // Stacked at an accessibility size, where a line holds only one.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.s))
+        return layout {
             Text("Item Deleted", bundle: .module)
-                .semantic(StarterID.deleted)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .semantic(StarterID.deleted)
             Button { send(.undoDelete) } label: {
                 Text("Undo", bundle: .module)
                     .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
@@ -337,8 +342,8 @@ public struct ItemListScreen: View {
                     .contextMenu { commands(item) }
                     .tag(item.id)
                 #else
-                tickable(item) {
-                    Button { open(item.id) } label: { ItemTitle(item: item, selected: item.id == selected) }
+                tickable(item, inset: DesignTokens.Spacing.s) { title in
+                    Button { open(item.id) } label: { title }
                         .buttonStyle(.plain)
                 }
                 .tag(item.id)
@@ -362,8 +367,8 @@ public struct ItemListScreen: View {
     @ViewBuilder private func stackList(_ items: [Item]) -> some View {
         #if !os(macOS)
         List(items) { item in
-            tickable(item) {
-                NavigationLink(value: Route.detail(item.id)) { ItemTitle(item: item) }
+            tickable(item, inset: DesignTokens.Spacing.m) { title in
+                NavigationLink(value: Route.detail(item.id)) { title }
             }
         }
         .listStyle(.insetGrouped)
@@ -378,23 +383,36 @@ public struct ItemListScreen: View {
         Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text("Delete Item", bundle: .module) }
     }
     #else
-    /// A row ticked by its check and opened by the rest of it, `link`;
-    /// swiped, it offers Delete, as the opened item's bar does.
-    private func tickable(_ item: Item, @ViewBuilder link: () -> some View) -> some View {
-        Label {
-            link().accessibilityValue(doneness(item)).semantic(item.id)
-        } icon: {
+    /// A row ticked by its check and opened by the rest of it, `link` around
+    /// its title; swiped, it offers Delete, as the opened item's bar does.
+    /// Both targets run `inset` past the row's text, up and down, into what
+    /// the List leaves there, so the row keeps its height and no target
+    /// reaches the next row's.
+    private func tickable(_ item: Item, inset: CGFloat, @ViewBuilder link: (AnyView) -> some View) -> some View {
+        // No Label, whose icon a List's row hides from VoiceOver.
+        HStack(spacing: 0) {
             Button { send(.toggle(id: item.id)) } label: {
-                // The target is past the check, whose place in the row stays.
+                // The target runs to the title.
                 ItemCheck(item: item)
-                    .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
+                    .imageScale(.large)
+                    .padding(.trailing, DesignTokens.Spacing.s)
+                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .padding(-DesignTokens.Spacing.s)
+            // Plain, not borderless, whose tint would hide it on the selection.
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(item.done ? "Mark “\(item.title)” as not done" : "Mark “\(item.title)” as done", bundle: .module))
             .semantic(StarterID.check(item.id))
+            link(AnyView(
+                ItemTitle(item: item, selected: item.id == selected)
+                    .padding(.vertical, inset)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            ))
+            .accessibilityValue(doneness(item))
+            .semantic(item.id)
         }
+        .padding(.vertical, -inset)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { send(.delete(id: item.id)) } label: {
                 Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
@@ -597,7 +615,9 @@ public struct ItemDetailScreen: View {
     /// The Mac's beside its toggle, under the box; the iPhone's and iPad's a
     /// trash in the bar.
     private var delete: some View {
-        Button(role: .destructive) { send(.delete(id: item.id)) } label: {
+        // No destructive role: its red on the button's fill is 2.5:1, and
+        // Undo takes the deletion back.
+        Button { send(.delete(id: item.id)) } label: {
             #if os(macOS)
             Text("Delete Item", bundle: .module)
             #else
@@ -609,7 +629,6 @@ public struct ItemDetailScreen: View {
         }
         #if !os(macOS)
         .buttonStyle(.borderless)
-        .tint(DesignTokens.Colors.accent)
         #endif
         .semantic(StarterID.delete)
     }

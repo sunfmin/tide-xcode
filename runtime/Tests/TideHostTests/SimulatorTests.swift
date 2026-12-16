@@ -273,6 +273,16 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// The fill of the row that holds item `id`: the smallest container
+    /// around it, as its check stands beside it in the row.
+    private static func rowFill(_ id: String, in elements: [Element]) throws -> String? {
+        let item = try XCTUnwrap(elements.first { $0.id == id }, "\(elements)").frame
+        return try XCTUnwrap(elements.filter {
+            $0.role == "container" && $0.frame[0] <= item[0] && $0.frame[1] <= item[1]
+                && $0.frame[0] + $0.frame[2] >= item[0] + item[2] && $0.frame[1] + $0.frame[3] >= item[1] + item[3]
+        }.min { $0.frame[2] * $0.frame[3] < $1.frame[2] * $1.frame[3] }, "\(elements)").background
+    }
+
     /// The iOS host of `package`'s Tasks in the kept simulators, built under
     /// `scratch`.
     private func kept(_ package: URL, _ scratch: URL) throws -> SimulatorHosts {
@@ -761,8 +771,7 @@ final class SimulatorTests: XCTestCase {
         // the row keeps the accent of a list with focus, every time.
         for _ in 0..<5 {
             let added = try elements("new-item")
-            let row = try XCTUnwrap(added.first { $0.id == "item-1" })
-            XCTAssertEqual(added.first { $0.role == "container" && $0.frame == row.frame }?.background, "#0A5FCC")
+            XCTAssertEqual(try Self.rowFill("item-1", in: added), "#0A5FCC")
             XCTAssertNotNil(added.first { $0.id == "detail.title-field" })
         }
         let large = try elements("detail", textSize: "accessibility3")
@@ -842,10 +851,7 @@ final class SimulatorTests: XCTestCase {
                 return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
             }
             let loaded = try elements("list-loaded")
-            func row(_ id: String) throws -> String? {
-                let button = try XCTUnwrap(loaded.first { $0.id == id }, "\(loaded)")
-                return try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame == button.frame }, "\(loaded)").background
-            }
+            func row(_ id: String) throws -> String? { try Self.rowFill(id, in: loaded) }
             let column = try XCTUnwrap(loaded.first { $0.role == "sidebar" })
             let list = try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame[2] == column.frame[2] })
             let said = dark ? "dark" : "light"
@@ -874,10 +880,7 @@ final class SimulatorTests: XCTestCase {
                         simulator: try Simulator.kept(device))
         }
         defer { hosts.close() }
-        func fill(_ elements: [Element]) throws -> String? {
-            let row = try XCTUnwrap(elements.first { $0.id == "item-first" }, "\(elements)")
-            return elements.first { $0.role == "container" && $0.frame == row.frame }?.background
-        }
+        func fill(_ elements: [Element]) throws -> String? { try Self.rowFill("item-first", in: elements) }
         for textSize in ["large", "accessibility3"] {
             for dark in [false, true] {
                 for locale in ["en", "fa"] {
@@ -996,6 +999,28 @@ final class SimulatorTests: XCTestCase {
                     XCTAssertLessThan(tip.rows.last! - tip.rows[0], end.rows.last! - end.rows[0], "its tip outermost: \(said)")
                 }
             }
+        }
+    }
+
+    /// A bar under a list, the starter's Undo, sits above the home indicator,
+    /// as on the device: 34 pt on an iPhone's 874 pt screen, and an iPad's 20.
+    /// Opt in as the tests above.
+    func testABarUnderAListIsDrawnWithinTheSafeArea() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (platform, width, height, safe) in [("iPhone", 393.0, 852.0, 840.0), ("iPad", 1032, 1376, 1356)] {
+            let variant = Variant("bar-\(platform)", platform: platform, width: width, height: height)
+            let shown = try Captures.capture(hosts, "delete-item", store: variant, to: scratch.appendingPathComponent("bar.png").path).elements
+            let undo = try XCTUnwrap(shown.first { $0.id == "items.undo" }, "\(shown)").frame
+            XCTAssertLessThanOrEqual(undo[1] + undo[3], safe, platform)
         }
     }
 
