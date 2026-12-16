@@ -34,7 +34,7 @@ pub fn displays(Manifest) -> Array[Display]
 
 pub fn documents() -> Array[String]
 
-pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed], under? : String) -> @json.Json raise @input.InputError
+pub fn evidence(String, Array[@hostwire.CapturesManifest], Array[(Display, @hostwire.Variant)], strings~ : Strings, failed? : Array[@review.Failed], left_out? : FixedArray[@design.Platform], under? : String) -> @json.Json raise @input.InputError
 
 pub let evidence_dir : String
 
@@ -71,6 +71,8 @@ pub let offered_suffix : String
 pub fn openapi_client(String) -> String raise DocumentError
 
 pub let openapi_path : String
+
+pub let partial_evidence_dir : String
 
 pub fn plan(Array[File], Ledger?, Map[String, String]) -> (Array[Step], Ledger)
 

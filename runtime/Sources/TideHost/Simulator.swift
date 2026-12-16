@@ -27,7 +27,7 @@ public struct Simulator: Equatable, Sendable {
 
     /// The names of the kept simulators of `family`, in the order a run
     /// takes them: two draw at once in half the time of one after the
-    /// other (docs/adr/0042-trimmed-simulators.md).
+    /// other (docs/adr/0043-trimmed-simulators.md).
     static func names(_ family: String) -> [String] { [name(family), name(family) + "-2"] }
 
     /// The first kept simulator of `family` no other run holds, claimed for
@@ -199,7 +199,7 @@ extension Simulator {
     /// capture needs them: the home screen's widgets (`chronod`) and
     /// posters, Siri, sync, stores, health and the like. One whose clients
     /// ask again without end stays on, as `sleepd` does, or its client is
-    /// off too (docs/adr/0042-trimmed-simulators.md).
+    /// off too (docs/adr/0043-trimmed-simulators.md).
     static let unused = """
         accessibility.axassetsd
         activityawardsd

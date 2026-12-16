@@ -501,6 +501,52 @@ test "type_scale: five text styles, or a heading not the largest, trips it" {
 }
 
 ///|
+test "type_scale: an iOS section's header is the heading of its own rows, not of the section before" {
+  // The starter's title field, its section alone, then a headed section
+  // (iOS 27.2, 393 pt wide).
+  let cell = (id : String, y : Double, h : Double, heading : Bool) => {
+    el(id, "container", [16, y, 361, h], fields={
+      "heading": Json::boolean(heading),
+    })
+  }
+  let field = el("title-field", "text_field", [36, 166, 321, 25], fields={
+    "label": "Title",
+    "text": "Lemon rice",
+    "points": 20,
+    "weight": "semibold",
+  })
+  let title = line("title", "Notes", [16, 531.5, 361, 40.5], weight="semibold")
+  title["heading"] = true
+  let notes = line("notes", "Peanuts apart.", [36, 586.5, 321, 20])
+  let more = line("more", "Until noon.", [36, 680, 321, 20])
+  let after = line("after", "Large", [36, 780, 321, 25], points=20.0)
+  let form = [
+    cell("first", 151, 55, false),
+    field,
+    cell("header", 531.5, 40.5, true),
+    title,
+    // Half a point off the header's foot, as frames round.
+    cell("row", 571.5, 94.5, false),
+    notes,
+    cell("row-2", 666, 52, false),
+    more,
+    cell("apart", 766, 52, false),
+    after,
+  ]
+  assert_eq(finds("type_scale", form), [])
+  // Drawn smaller than a row of its own section, any of them, it is judged.
+  title["points"] = 15.0
+  assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
+  title["points"] = 17.0
+  more["points"] = 20.0
+  assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
+  more["points"] = 17.0
+  // A title in no section's header is the screen's.
+  let screen = form.filter(e => e.get("id") != Some("header"))
+  assert_eq(finds("type_scale", screen), ["type_scale:S/s#title"])
+}
+
+///|
 test "sample_content: developer text trips it; what a person would write does not" {
   for
     said in [
@@ -1050,6 +1096,19 @@ test "spacing: the gap iOS draws before a grouped List's section header is the s
 }
 
 ///|
+test "spacing: a section's header whose fill a bar took, as its row's, is still its header" {
+  let row = el("row", "container", [16, -10, 361, 44])
+  let header = el("header", "container", [16, 51.5, 361, 40.5], fields={
+    "heading": true,
+  })
+  assert_eq(finds("spacing", [row, header]), [])
+  // Both read, and filled alike, they are the app's.
+  row["background"] = "#FFFFFF"
+  header["background"] = "#FFFFFF"
+  assert_eq(finds("spacing", [row, header]), ["spacing:S/s#header"])
+}
+
+///|
 test "spacing: two app views 17.5 pt apart in a stack are judged, a heading among them" {
   let list = section("list", [0, 0, 393, 852], background="#F2F2F7")
   let note = line("note", "Due Friday", [16, 339, 361, 20.5])
@@ -1339,6 +1398,74 @@ test "target_size: a Form picker iOS stacks under its label is the row's, whatev
     picker("kind", [36, 859.5, 52.5, 34.5]),
   ]
   assert_eq(finds("target_size", stack), ["target_size:S/s#kind"])
+}
+
+///|
+test "target_size: a Form DatePicker iOS puts under its label is the row's; a picker the app stacks under a text is not" {
+  let row = (y, height : Double) => {
+    section("row", [16, y, 361, height], background="#FFFFFF")
+  }
+  let date = frame => {
+    el("day", "picker", frame, fields={
+      "label": "Date Picker",
+      "value": "Nov 15, 2023",
+    })
+  }
+  let label = frame => line("name", "The day it was opened", frame)
+  // As iOS 27.2 draws them: the date and the time at Large, a date alone,
+  // one under a label of two texts, and both sizes of accessibility3.
+  for
+    stock in [
+      [row(168, 112.5), label([36, 183, 245, 42.5]), date([36, 229.5, 216, 36])],
+      [
+        row(280.5, 110.5),
+        label([36, 295.5, 278, 42.5]),
+        date([36, 341.5, 125, 34.5]),
+      ],
+      [
+        row(280.5, 134.5),
+        label([36, 295.5, 245, 42.5]),
+        line("more", "A second line", [36, 341.5, 92, 18]),
+        date([36, 363.5, 216, 36]),
+      ],
+      [
+        row(181.5, 306),
+        label([36, 196.5, 284, 144]),
+        date([36, 344.5, 253.5, 128]),
+      ],
+      [
+        row(487.5, 336),
+        label([36, 502.5, 284, 240]),
+        date([36, 746.5, 253.5, 62]),
+      ],
+    ] {
+    assert_eq(finds("target_size", stock), [])
+  }
+  // The app's own stacks: SwiftUI's spacing, 10.5 pt, and 24; 4 pt over a
+  // menu, whose stock label is in it; 4 pt with the app's room under it; and
+  // 4 pt under a button.
+  let judged = ["target_size:S/s#day"]
+  let name = label([36, 183, 44.5, 20.5])
+  for
+    own in [
+      [row(168, 95.5), name, date([36, 214, 125, 34.5])],
+      [row(168, 108.5), name, date([36, 227, 125, 34.5])],
+      [
+        row(168, 89),
+        name,
+        el("day", "picker", [36, 207.5, 66.5, 34.5], fields={
+          "label": "Kind, Light",
+        }),
+      ],
+      [row(168, 120), name, date([36, 207.5, 125, 34.5])],
+      [
+        row(168, 112.5),
+        el("go", "button", [36, 183, 60, 44], fields={ "label": "Go" }),
+        date([36, 231, 125, 34.5]),
+      ],
+    ] {
+    assert_eq(finds("target_size", own), judged)
+  }
 }
 
 ///|

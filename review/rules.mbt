@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1."
+      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -149,11 +149,11 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` wholly under a bar or between it and the window's edge, where iOS fades what scrolls there and the host reads no `background` (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -173,7 +173,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label) (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
+      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number (`Item 1`); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
@@ -361,7 +361,7 @@ fn Capture::form_row(
 /// Whether `header` is the header of a grouped List's or Form's section on
 /// iOS or iPadOS, under `above`, the last row of the section before or what
 /// fills it: a cell read as a heading, as wide as the row and without the
-/// row's fill.
+/// row's fill, where the host could read one.
 fn Capture::section_header(
   self : Capture,
   above : Element,
@@ -380,10 +380,44 @@ fn Capture::section_header(
   .iter()
   .any(row => {
     row.role == "container" &&
-    row.background != header.background &&
+    (row.background is None || row.background != header.background) &&
     row.box() is Some(r) &&
     r.same(a)
   })
+}
+
+///|
+/// The header `e` is in of a List's or Form's section on iOS or iPadOS,
+/// whose cell the host reads as a heading whatever it holds.
+fn Capture::headed_by(self : Capture, e : Element) -> Box? {
+  guard !(self.variant.platform is MacOS) && e.box() is Some(b) else {
+    return None
+  }
+  self.elements
+  .iter()
+  .filter(c => c.role == "container" && c.heading)
+  .filter_map(Element::box)
+  .find_first(h => b.within(h))
+}
+
+///|
+/// The section under `header`, as one box with it: the cells as wide, each
+/// starting where the one above it ends, to half a point as frames round.
+fn Capture::headed_rows(self : Capture, header : Box) -> Box {
+  let mut rows = header
+  while self.elements
+        .iter()
+        .filter(c => c.role == "container" && !c.heading)
+        .filter_map(Element::box)
+        .find_first(r => {
+          r.h > 0.5 &&
+          { ..r, y: 0.0, h: 0.0, }.same({ ..header, y: 0.0, h: 0.0, }) &&
+          (r.y - (rows.y + rows.h)).abs() <= 0.5
+        })
+        is Some(next) {
+    rows = rows.union(next)
+  }
+  rows
 }
 
 ///|
@@ -437,20 +471,40 @@ fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
 let row_foot : Double = 15.5
 
 ///|
-/// Whether `e` is a picker iOS put under its label in `row`, as it does with
-/// a value too long to stand beside it: the one element there, as the host
-/// reads the label in the picker's, at the row's foot. One the app frames
-/// tall floats in its row, and one the app stacks under a text has that text
-/// beside it in the row.
+/// The space iOS leaves between a stock `DatePicker` and the label it puts
+/// it under, in points (iOS 27.2, at every text size measured).
+let label_gap : Double = 4.0
+
+///|
+/// Whether `e` is a picker iOS put under its label in `row`, as it does where
+/// the two are too long to stand side by side: at the row's foot, under
+/// nothing but that label. A menu's is in the picker's own, so the menu is
+/// the one element there; a `DatePicker`, told by the date that is its
+/// `value`, is `label_gap` under the last of its label's texts. One the app
+/// frames tall floats in its row, and one it stacks under a text is as far
+/// from it as the app says.
 fn Capture::stacked(self : Capture, e : Element, row : Box) -> Bool {
-  e.role == "picker" &&
-  e.box() is Some(b) &&
-  row.y + row.h - (b.y + b.h) <= row_foot &&
-  !self.elements
-  .iter()
-  .any(t => {
-    t.id != e.id && !grouping(t.role) && t.box() is Some(o) && o.within(row)
-  })
+  guard e.role == "picker" &&
+    e.box() is Some(b) &&
+    row.y + row.h - (b.y + b.h) <= row_foot else {
+    return false
+  }
+  let mut label_foot : Double? = None
+  for t in self.elements {
+    guard t.id != e.id &&
+      !grouping(t.role) &&
+      t.box() is Some(o) &&
+      o.within(row) else {
+      continue
+    }
+    guard t.role == "text" else { return false }
+    label_foot = Some(@cmp.maximum(label_foot.unwrap_or(o.y), o.y + o.h))
+  }
+  match label_foot {
+    None => true
+    // Each frame rounds to half a point.
+    Some(foot) => e.value is Some(_) && (b.y - foot - label_gap).abs() <= 0.5
+  }
 }
 
 ///|
@@ -546,13 +600,28 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
   let unsure : Map[String, Int32] = Map([])
   let mut drawn = 0
   let mut measured = 0
+  let mut planes = 0
+  let mut faded = 0
   // Text and how much of it has no known size: all, that of a platform with
   // Dynamic Type, the Mac's.
   let every = Ref((0, 0))
   let scaled = Ref((0, 0))
   let mac = Ref((0, 0))
   for c in captures {
+    let system = c.elements
+      .iter()
+      .filter(e => e.role == "toolbar" || e.role == "sidebar")
+      .collect()
     for e in c.elements {
+      if e.role == "container" &&
+        !e.hidden &&
+        e.box() is Some(_) &&
+        !held(e, system) {
+        planes += 1
+        if e.background is None {
+          faded += 1
+        }
+      }
       match c.legible(e) {
         NoText => ()
         Unsure(why) => {
@@ -603,6 +672,12 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
     drawn,
     "a text's color is measured on its pixels, near its token's and not exact",
   )
+  add(
+    Token,
+    faded,
+    planes,
+    "a container's fill is not read where a bar covers or fades all of it",
+  )
   for
     s in [
       (TypeScale, every),
@@ -639,7 +714,11 @@ pub fn run(
           Contrast.finding(
             at,
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-            "use a foreground and background token pair the design system checks for contrast",
+            if c.headed_by(e) is Some(_) {
+              "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
+            } else {
+              "use a foreground and background token pair the design system checks for contrast"
+            },
           ),
           id,
         )

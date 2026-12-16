@@ -21,11 +21,12 @@
 - The **host build** is the host tide-xcode built from the runtime it carries, named by its version and the runtime's digest; each record a host writes names it in `host_build`.
 - A **target** is the platform and device family a session, flow or capture is for: `ios/iphone`, `ipados/ipad` or `macos/mac`, as the Moonlight profile 1.3 names them. Only a runtime of that platform on a device of that family serves it, or, where its client accepts compatibility mode, the iOS host's app on a Mac.
 - **Compatibility mode** is an iOS app running on a Mac, as the iOS host's app runs there. It serves no iPhone or iPad target.
-- A **kept simulator** is an iOS simulator the iOS host's captures draw in, two of each device class, `tide-xcode iPhone` and `tide-xcode iPad` the first: made once, left booted between runs, without the services no capture needs (ADR 0042). Its captures count for its own family's screens (ADR 0017).
+- A **kept simulator** is an iOS simulator the iOS host's captures draw in, two of each device class, `tide-xcode iPhone` and `tide-xcode iPad` the first: made once, left booted between runs, without the services no capture needs (ADR 0043). Its captures count for its own family's screens (ADR 0017).
 - The **runtime** is what draws a host's sessions, as the iOS host's app measures it at launch: its system, idiom, screen, and whether its text grows with the text size.
 - An **uncovered** variant is one another host owes: named, never drawn by the host at hand.
 - An **uncovered** scenario is one whose drawing ended its host's app: named in the evidence with the crash, none of it drawn from there on.
-- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, every other platform's captures kept, and the last captures its host completed kept apart from the new evidence. A run no host draws in keeps the evidence before it whole.
+- A **failed** platform is one whose host captured nothing at an `evidence` run: named in the evidence with the host's failure, none of it drawn, the others' captures kept, and the last captures its host completed kept apart.
+- **Partial** evidence names each platform `evidence` **left out**: no change passes on it.
 - A **historical** capture is one its platform's own host did not draw, or that names no host: kept, but evidence of nothing.
 - A **session** is one client's run, presentation, variant and window in the host, isolated from every other session.
 - A **project** is an app `tide-xcode new` generated: its **manifest** tide-xcode.json declares its name, platforms, locales, editions, version and core flows.

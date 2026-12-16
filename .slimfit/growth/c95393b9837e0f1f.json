@@ -1,0 +1,10 @@
+{
+  "tree": "01d9c3a5f2fb0b51d9f83c51c991fc14184a9213+d1fba762150c532c",
+  "lines": 51,
+  "serves": "tide-xcode#226",
+  "considered": "section_header (compares a header with the row above, not its own rows), in_section_header (proving's, replaced by headed_by, which both rules use), held and Box::same (reused)",
+  "reviewer": "codex:01a27d5a-6a98-7413-b194-f50ff5420288:default",
+  "author": "claude-code:198ddfba-00f4-5915-b0f0-1d7a306017e4:opus",
+  "cut": "In review/rules.mbt, share one iOS/iPadOS heading-container lookup between contrast and headed_rows, with the row walk used only for type scale. In cmd/main/main.mbt, fold the bar-fade and Mac control details into one Evidence paragraph. In review/review_test.mbt, keep both tests, remove the conflict markers, and use the existing el fixture builder for the container frames. In truefit.toml, replace both conflicting source entries with one pointing to the final quiet-text paragraph.",
+  "answer": "All made: headed_by is the one lookup and in_section_header is gone; the Evidence paragraph is one; both tests kept, on el; one source entry for each promise."
+}

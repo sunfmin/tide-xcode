@@ -54,7 +54,8 @@ public struct Element: Codable, Equatable {
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
-    /// of an iPad's sidebar, with nothing drawn on it. With a `foreground`,
+    /// of an iPad's sidebar, with nothing drawn on it, or where a bar
+    /// covers or fades all of it. With a `foreground`,
     /// what that text is drawn on.
     public var background: String?
     /// The size of its text in points and its weight (`semibold`), as its
@@ -99,6 +100,9 @@ struct Found {
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
     var indicator: CGRect?
+    /// Where a control draws its words, when that is not all of its frame:
+    /// null for one that draws none, as a Mac's switch.
+    var words: CGRect?
 }
 
 /// A text's size in points and its weight as SwiftUI names it.
@@ -144,14 +148,17 @@ enum Evidence {
 
     /// The color of `item`'s text and of what it is drawn on, off the
     /// frame's pixels: nil for one that shows no words, or not all of them,
-    /// past the window's edge or under one of `bars`, or a `progress` whose
-    /// drawing nothing tells from its words.
+    /// past the window's edge or under one of `bars`, one that draws them
+    /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
+    /// from its words.
     private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
-        return pixels.ink(in: item.frame, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
+        let drawn = item.words ?? item.frame
+        guard !drawn.isNull else { return nil }
+        return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`
@@ -194,6 +201,11 @@ enum Evidence {
         let columns = shown.filter { $0.role == "sidebar" }.map(\.frame)
         var counts: [String: Int] = [:]
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
+        // What a bar covers or fades of what scrolls by it: the scroll edge
+        // effect runs from the bar to the window's nearer edge (ADR 0039).
+        let faded = bars.map { bar in
+            bar.union(CGRect(x: bar.minX, y: bar.midY < scene.midY ? scene.minY : scene.maxY, width: bar.width, height: 0))
+        }
         let parts = shown.filter(\.part).map(\.frame)
         return shown.map { item in
             let id: String
@@ -206,16 +218,16 @@ enum Evidence {
             }
             var background: String?
             if planes.contains(item.role) {
-                // A container's own area: what no container inside it and no
-                // bar covers, each as much of it as the window shows (a
-                // scroll view runs past it). A sidebar's is its column's,
+                // A container's own area: what no container inside it covers
+                // and no bar covers or fades, each as much of it as the
+                // window shows (a scroll view runs past it). A sidebar's is its column's,
                 // the bars aside; a section's is its rows'.
                 let own = item.frame.intersection(scene)
                 let inside = item.role == "sidebar" ? [] : shown.filter { !$0.row }.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
                     planes.contains(role) && frame != own && own.contains(frame)
                 }.map(\.1)
-                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: inside + bars) == true
-                if !glass { background = pixels?.dominant(in: own, excluding: inside + bars) }
+                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: inside + faded) == true
+                if !glass { background = pixels?.dominant(in: own, excluding: inside + faded) }
             }
             var prominent = item.confirmation && !item.selected
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {

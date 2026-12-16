@@ -908,19 +908,19 @@ check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, Sim
 [[promise]]
 name = "kept-simulators-trimmed"
 says = "The run that holds one turns off those still on, with `launchctl disable`, and restarts it"
-source = "docs/adr/0042-trimmed-simulators.md:7"
+source = "docs/adr/0043-trimmed-simulators.md:7"
 check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn"]
 
 [[promise]]
 name = "trimmed-list-reaches-each-simulator"
 says = "So the list reaches each simulator at its next run and never under another run."
-source = "docs/adr/0042-trimmed-simulators.md:7"
+source = "docs/adr/0043-trimmed-simulators.md:7"
 check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
 
 [[promise]]
 name = "two-kept-simulators-alike"
 says = "There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds."
-source = "docs/adr/0042-trimmed-simulators.md:9"
+source = "docs/adr/0043-trimmed-simulators.md:9"
 check = ["test SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
 
 [[promise]]
@@ -1115,13 +1115,55 @@ source = "docs/adr/0040-a-capture-is-one-screen.md:9"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
 
 [[promise]]
+name = "a-faded-fill-is-unread-and-counted"
+says = "a container wholly there has no fill, and is counted unjudged."
+source = "docs/adr/0039-text-as-drawn.md:15"
+check = ["test EvidenceTests/testAContainerABarFadesCarriesNoFill", "test unjudged: a container whose fill a bar took is counted under off_token; one in a bar or a sidebar is the system's"]
+
+[[promise]]
 name = "mac-sidebar-headers-unjudged"
 says = "The section headers of a Mac's sidebar, 2.1:1 in both appearances, are macOS's own in every app: counted unjudged"
-source = "docs/adr/0039-text-as-drawn.md:17"
+source = "docs/adr/0039-text-as-drawn.md:19"
 check = ["test contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged"]
+
+[[promise]]
+name = "ios-section-headers-are-judged"
+says = "An iPhone's or iPad's stock section header, 3.6 to 3.9:1 in light, is one such default: an error, and the finding says how to color it."
+source = "docs/adr/0039-text-as-drawn.md:21"
+check = ["test contrast: the header of an iPhone's section is an error that says how the app colors it, SimulatorTests/testAFormSectionsHeaderIsFaintUntilTheAppColorsIt"]
+
+[[promise]]
+name = "mac-switch-has-no-text-color"
+says = "A Mac's switch draws no words, and a graphical `DatePicker` none the app sets: neither has a text color."
+source = "docs/adr/0039-text-as-drawn.md:23"
+check = ["test MacCanvasInkTests/testAFormsSwitchHasNoTextColorAndADatePickersIsItsDigits"]
 
 [[promise]]
 name = "quiet-text-reads-on-every-surface"
 says = "the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass"
-source = "docs/adr/0039-text-as-drawn.md:19"
+source = "docs/adr/0039-text-as-drawn.md:25"
 check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]
+
+[[promise]]
+name = "evidence-draws-the-platforms-named"
+says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
+source = "docs/adr/0042-partial-evidence.md:7"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
+
+[[promise]]
+name = "partial-evidence-passes-no-review"
+says = "it names each one left out, and `review check` stays blocked on it, naming them, whatever else passes."
+source = "docs/adr/0042-partial-evidence.md:7"
+check = ["test partial evidence is blocked by the platform it left out alone, and says nothing of that platform's base captures"]
+
+[[promise]]
+name = "partial-evidence-kept-apart"
+says = "Partial evidence goes to `.build/tide/evidence.partial/`, never over the last whole evidence."
+source = "docs/adr/0042-partial-evidence.md:9"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
+
+[[promise]]
+name = "every-platform-named-is-whole"
+says = "Naming every platform the project targets leaves none out, and is the whole evidence."
+source = "docs/adr/0042-partial-evidence.md:11"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]

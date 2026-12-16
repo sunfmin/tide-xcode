@@ -173,6 +173,27 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.elements([over], png: picture, scale: 1, window: CGSize(width: 5, height: 1))[0].foreground, "over a picture")
     }
 
+    /// A container's fill is read where no bar's scroll edge effect fades
+    /// it, from the bar to the window's nearer edge: none of one wholly
+    /// there, its own of one that comes out of it or lies in the open.
+    func testAContainerABarFadesCarriesNoFill() throws {
+        // White down to y 12, a bar at 12 to 16 and red from there on
+        // (the context draws from the foot up).
+        let png = try EvidenceTests.png(width: 10, height: 40, red: CGRect(x: 0, y: 0, width: 10, height: 24))
+        func fill(_ y: Double, _ height: Double, bar: Double? = 12) -> String? {
+            let section = Found(role: "container", frame: CGRect(x: 1, y: y, width: 8, height: height))
+            let bars = bar.map { [Found(role: "toolbar", frame: CGRect(x: 0, y: $0, width: 10, height: 4))] } ?? []
+            return Evidence.elements([section] + bars, png: png, scale: 1, window: CGSize(width: 10, height: 40))[0].background
+        }
+        XCTAssertNil(fill(-4, 12), "above the bar, past the window's top")
+        XCTAssertNil(fill(2, 13), "down to under the bar")
+        XCTAssertEqual(fill(2, 18), "#FF0000", "most of it faded, the rest in the open")
+        XCTAssertEqual(fill(20, 8), "#FF0000", "in the open")
+        XCTAssertEqual(fill(-4, 12, bar: nil), "#FFFFFF", "no bar")
+        XCTAssertNil(fill(34, 10, bar: 30), "below a bar at the foot")
+        XCTAssertEqual(fill(2, 8, bar: 30), "#FFFFFF", "above a bar at the foot")
+    }
+
     /// The font of a label of several: the smallest, and of one size the
     /// lighter, as contrast asks the most of it.
     func testALabelsFontIsItsSmallestAndLightest() {
@@ -357,10 +378,10 @@ final class MacCanvasSidebarTests: XCTestCase {
 @MainActor
 final class MacCanvasInkTests: XCTestCase {
     /// The elements of a capture of `view`.
-    func elements(_ view: some View, dark: Bool = false) throws -> [Element] {
+    func elements(_ view: some View, dark: Bool = false, height: Double = 300) throws -> [Element] {
         _ = NSApplication.shared
         Accessibility.enable()
-        let variant = Variant("mac", platform: "Mac", width: 400, height: 300, dark: dark)
+        let variant = Variant("mac", platform: "Mac", width: 400, height: height, dark: dark)
         let canvas = Canvas(variant, whole: false)
         defer { canvas.close() }
         canvas.place(NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)))
@@ -414,6 +435,33 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertGreaterThan(contrast(icon), 10, "\(String(describing: icon))")
         let alone = try elements(Button {} label: { Image(systemName: "plus") }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")))
         XCTAssertNil(alone.first { $0.role == "button" }?.foreground, "an icon has no words: \(alone)")
+    }
+
+    /// A grouped Form's switch, on or off, draws no words, and a calendar
+    /// the system's: neither has a text color. A compact `DatePicker`'s is
+    /// its digits', never its border's; a text the app draws at 1.5:1
+    /// beside them is read as faint as it is.
+    func testAFormsSwitchHasNoTextColorAndADatePickersIsItsDigits() throws {
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        for dark in [false, true] {
+            let drawn = try elements(Form {
+                Toggle(isOn: .constant(false)) { Text(verbatim: "Packed") }.accessibilityIdentifier("off")
+                Toggle(isOn: .constant(true)) { Text(verbatim: "Ice Pack") }.accessibilityIdentifier("on")
+                // The first field has the focus, its month on a blue fill.
+                DatePicker(selection: .constant(day), displayedComponents: .date) { Text(verbatim: "Focused") }.accessibilityIdentifier("focused")
+                DatePicker(selection: .constant(day), displayedComponents: .date) { Text(verbatim: "Day") }.accessibilityIdentifier("day")
+                DatePicker(selection: .constant(day)) { Text(verbatim: "Time") }.accessibilityIdentifier("time")
+                DatePicker(selection: .constant(day), displayedComponents: .date) { Text(verbatim: "Month") }
+                    .datePickerStyle(.graphical).accessibilityIdentifier("month")
+                Text(verbatim: "Made this morning").foregroundStyle(Color(white: dark ? 0.3 : 0.8)).accessibilityIdentifier("faint")
+            }.formStyle(.grouped), dark: dark, height: 600)
+            func one(_ id: String) throws -> Element { try XCTUnwrap(drawn.first { $0.id == id }, "\(id) of \(drawn)") }
+            for id in ["off", "on", "month"] { XCTAssertNil(try one(id).foreground, "\(id), dark \(dark)") }
+            for id in ["day", "time"] { XCTAssertGreaterThan(try contrast(one(id)), 4.5, "\(id), dark \(dark): \(drawn)") }
+            let (focused, faint) = (try one("focused"), try one("faint"))
+            XCTAssertTrue(focused.foreground == nil || contrast(focused) > 4.5, "dark \(dark): \(focused)")
+            XCTAssertTrue((1.3...1.9).contains(contrast(faint)), "dark \(dark): \(faint)")
+        }
     }
 }
 

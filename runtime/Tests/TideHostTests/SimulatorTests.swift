@@ -640,6 +640,45 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// iOS draws a Form section's header and footer in a grey under 4.5:1
+    /// in light, on iPhone and iPad, and the app's own color corrects each,
+    /// as `contrast` (review/rules.mbt) tells it to: the starter's
+    /// `text.secondary`, drawn here. Opt in as the tests above.
+    func testAFormSectionsHeaderIsFaintUntilTheAppColorsIt() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let quiet = "foregroundStyle(Color(.sRGB, red: 92 / 255, green: 92 / 255, blue: 97 / 255))"
+        try text.replacingOccurrences(of: title, with: """
+                    Section { Text("Row") } header: { Text("Stock header") } footer: { Text("Stock footer") }
+                    Section { Text("Row") } header: { Text("Quiet header").\(quiet) } footer: { Text("Quiet footer").\(quiet) }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            func contrast(_ said: String) throws -> Double {
+                let element = try XCTUnwrap(elements.first { $0.text == said }, "\(variant): \(elements)")
+                func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(element)") }
+                return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
+            }
+            for part in ["header", "footer"] {
+                let stock = try contrast("Stock \(part)")
+                XCTAssertTrue((3.0..<4.5).contains(stock), "\(variant), \(part): \(stock)")
+                XCTAssertGreaterThan(try contrast("Quiet \(part)"), 4.5, "\(variant), \(part)")
+            }
+        }
+    }
+
     /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
     /// cut in its middle says so, and so does a name broken inside its
     /// words, each squeezed in a row the app sets side by side (a Form's own

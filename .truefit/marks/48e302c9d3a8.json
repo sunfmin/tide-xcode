@@ -1,5 +1,5 @@
 {
   "mark": "not",
   "sentence": "Felix asked for a cheaper simulator that only draws pictures, as runs waited up to 2250 s for the one pair; Claude chose how.",
-  "source": "docs/adr/0042-trimmed-simulators.md:3"
+  "source": "docs/adr/0043-trimmed-simulators.md:3"
 }
