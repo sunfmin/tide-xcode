@@ -28,6 +28,7 @@
       ],
       "id" : "list-two",
       "screen" : "list",
+      "scroll" : "task-1",
       "steps" : [
         {
           "send" : {

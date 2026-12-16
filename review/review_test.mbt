@@ -852,6 +852,51 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
 }
 
 ///|
+test "a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer" {
+  let long = (text_size : String, below : Double) => {
+    guard capture("Jar", "detail", [button("save")], text_size~) is Object(o) else {
+      fail("no capture")
+    }
+    o["beyond"] = { "above": 0, "below": Json::number(below) }
+    Json::object(o)
+  }
+  let read = evidence("r1", [
+    long("large", 40),
+    long("accessibility3", 812),
+    capture("Jar", "empty", [button("save")]),
+  ])
+  assert_eq(read.captures().map(c => c.beyond), [
+    Some({ above: 0, below: 40, }),
+    Some({ above: 0, below: 812, }),
+    None,
+  ])
+  assert_eq(read.beyond(), [
+    {
+      state: "detail",
+      variants: [
+        "iOS,390x844,light,en,large", "iOS,390x844,light,en,accessibility3",
+      ],
+    },
+  ])
+  // The reviewer's own copy, its elements moved out, keeps it.
+  let request = ToJson::to_json(
+    @review.request(read, None, system(), @design.catalog()),
+  )
+  let asked = @review.VerdictRequest::new(request, "/d")
+  guard @input.parse(asked.text, "the verdict request")
+    is {
+      "scope": [_, { "beyond": beyond, .. }, Object(whole)],
+      "instructions": String(told),
+      ..
+    } else {
+    fail("no scope")
+  }
+  assert_eq(beyond, { "above": 0, "below": 812 })
+  assert_eq(whole.get("beyond"), None)
+  assert_true(told.contains("`beyond`"), msg=told)
+}
+
+///|
 test "a stock control's part, a stepper's arrow or a scroller's, is named by its control and sized by the system" {
   // A Mac stepper's arrow, 13 by 10 pt, named as its stepper is.
   let arrow : Map[String, Json] = {

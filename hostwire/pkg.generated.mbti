@@ -30,6 +30,12 @@ pub impl @json.FromJson for Asked
 pub impl @json.ToJson for Asked
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Beyond {
+  above : Int32
+  below : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Capture {
   path : String
   sha256 : String
@@ -50,6 +56,7 @@ pub(all) struct Capture {
   approximations : Array[String]
   runtime : HostRuntime?
   undrawn : Array[String]?
+  beyond : Beyond?
 }
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
@@ -82,6 +89,7 @@ pub(all) struct CatalogEntry {
   steps : Array[@json.Json]
   expect : Array[Expectation]
   failures : Array[String]
+  scroll : String?
 }
 
 #derive(Eq, @debug.Debug)

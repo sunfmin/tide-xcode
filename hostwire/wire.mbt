@@ -132,6 +132,8 @@ pub(all) struct CatalogEntry {
   steps : Array[Json]
   expect : Array[Expectation]
   failures : Array[String]
+  /// The item its finished frame is scrolled to; none at the top.
+  scroll : String?
 }
 
 ///|
@@ -208,6 +210,17 @@ pub(all) struct Capture {
   /// does not show (`an alert`); none when it shows all. The host fails the
   /// scenario in the manifest's `failing` for each.
   undrawn : Array[String]?
+  /// How much of the screen's content is scrolled out of the frame; none
+  /// when the frame holds it all.
+  beyond : Beyond?
+}
+
+///|
+/// The points of content a frame leaves out, above and below (`Beyond`).
+#derive(Eq, Debug, ToJson, FromJson)
+pub(all) struct Beyond {
+  above : Int32
+  below : Int32
 }
 
 ///|

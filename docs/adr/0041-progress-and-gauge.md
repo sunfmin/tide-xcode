@@ -1,4 +1,4 @@
-# 0040 · A `ProgressView` and a `Gauge` are elements, of the role `progress`
+# 0041 · A `ProgressView` and a `Gauge` are elements, of the role `progress`
 
 Accepted 2026-12-16, Claude for Felix, after a trial whose starter drew "Loading your items…" in no capture's elements: no rule judged it, untranslated included, and the reviewer told the app its loading state was lost to VoiceOver.
 

@@ -279,6 +279,7 @@ public struct ItemListScreen: View {
 /// while it has items.
 struct ListStatus: View {
     let list: ListPhase
+    var loading = Text("Loading your items…", bundle: .module)
     let send: (AppAction) -> Void
 
     var body: some View {
@@ -286,9 +287,7 @@ struct ListStatus: View {
         case .loading:
             // Each line centred, where a translation or a large size wraps, in
             // the app's quiet grey: the system's is too faint to read.
-            ProgressView {
-                Text("Loading your items…", bundle: .module).multilineTextAlignment(.center).foregroundStyle(DesignTokens.Colors.textSecondary)
-            }
+            ProgressView { loading.multilineTextAlignment(.center).foregroundStyle(DesignTokens.Colors.textSecondary) }
                 .semantic(StarterID.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):

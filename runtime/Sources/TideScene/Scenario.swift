@@ -10,10 +10,14 @@ public struct Scenario<P: Prototype> {
     public var fixtures: P.Fixtures
     public var steps: [Step<P.Action>]
     public var expect: [Expectation]
+    /// The semantic ID of the item its finished frame is scrolled to: what
+    /// captures the part of a long form below the screen's edge. None: the
+    /// top. The screen follows it by `scrolls(_:)`.
+    public var scroll: String?
 
     public init(
         _ id: String, _ title: String, state: P.State, fixtures: P.Fixtures,
-        steps: [Step<P.Action>] = [], expect: [Expectation] = []
+        steps: [Step<P.Action>] = [], expect: [Expectation] = [], scroll: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -21,6 +25,7 @@ public struct Scenario<P: Prototype> {
         self.fixtures = fixtures
         self.steps = steps
         self.expect = expect
+        self.scroll = scroll
     }
 
     /// The run this scenario starts: its state, on a fresh world.
@@ -40,7 +45,7 @@ public struct Scenario<P: Prototype> {
     /// observed instead; empty when the scenario passes.
     public func failures() -> [String] {
         let run = finish
-        return expect.compactMap { $0.failure(on: run) }
+        return (expect + (scroll.map { [.shows($0)] } ?? [])).compactMap { $0.failure(on: run) }
     }
 }
 

@@ -21,6 +21,10 @@ public typealias SceneView = UIViewController
 @MainActor
 public final class LoadedModule {
     public let catalog: Catalog
+
+    /// The item `scenario`'s finished frame is scrolled to, if it names one.
+    func scroll(of scenario: String) -> String? { catalog.scenarios.first { $0.id == scenario }?.scroll }
+
     private let call: @convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>
     private let draw: @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     private let release: @convention(c) (UnsafeMutablePointer<CChar>) -> Void

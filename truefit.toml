@@ -74,13 +74,13 @@ check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground,
 [[promise]]
 name = "progress-is-an-element"
 says = "Its message is its `text`, so the rules of text judge it"
-source = "docs/adr/0040-progress-and-gauge.md:7"
+source = "docs/adr/0041-progress-and-gauge.md:7"
 check = ["test HostTests/testAMacProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre, SimulatorTests/testAProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre"]
 
 [[promise]]
 name = "progress-message-is-the-apps-words"
 says = "Its message is the app's words alone."
-source = "docs/adr/0040-progress-and-gauge.md:9"
+source = "docs/adr/0041-progress-and-gauge.md:9"
 check = ["test EvidenceTests/testAProgressesMessageLeavesOutItsIndicatorsWords"]
 
 [[promise]]
@@ -1071,6 +1071,30 @@ name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
 check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]
+
+[[promise]]
+name = "capture-says-what-it-leaves-out"
+says = "Where one holds more than it shows, the capture carries `beyond`, the points of content above and below."
+source = "docs/adr/0040-a-capture-is-one-screen.md:7"
+check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
+
+[[promise]]
+name = "evidence-and-reviewer-told-what-runs-past"
+says = "`evidence` names each such state with its variants, and the reviewer is told that what lies beyond was not seen."
+source = "docs/adr/0040-a-capture-is-one-screen.md:7"
+check = ["test a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer"]
+
+[[promise]]
+name = "scrolled-to-nothing-is-failing"
+says = "A scenario scrolled to an item its capture does not show is `failing`."
+source = "docs/adr/0040-a-capture-is-one-screen.md:9"
+check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest"]
+
+[[promise]]
+name = "scenario-captured-scrolled-to-its-item"
+says = "A scenario that names an item, `scroll:`, is captured scrolled to it in every variant."
+source = "docs/adr/0040-a-capture-is-one-screen.md:9"
+check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
 
 [[promise]]
 name = "mac-sidebar-headers-unjudged"

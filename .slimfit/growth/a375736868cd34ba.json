@@ -1,0 +1,10 @@
+{
+  "tree": "a28de3098a726d165bc96049049f9a8d50dbb268+7dcb8551a55306e5",
+  "lines": 122,
+  "serves": "tide-xcode#204",
+  "considered": "UIKitCanvas.scrollAreas' traversal, Captures.failing, Presentation.scroll and scrolls(_:), settledControls, Evidence's right_to_left writer: all reused",
+  "reviewer": "codex:01a27c7d-3d13-7673-957c-28803e78c18c:default",
+  "author": "claude-code:1b6d7ae3-00f0-53fc-b729-471a36ed296b:opus",
+  "cut": "In runtime/Sources/TideHost/UIKitCanvas.swift, reuse scrollAreas()'s scroll-view traversal for beyond, passing a subtree filter that preserves the exclusions for hidden views, sheets, and controls. In review/evidence.mbt, derive ToJson for Beyond and share the optional right_to_left and beyond field writer between Capture.to_json and drawn.",
+  "answer": "Both done: scrollViews(without:) serves scrollAreas and beyond; Beyond derives ToJson and write_layout serves both writers"
+}
