@@ -352,6 +352,15 @@
       "end": 346,
       "hash": "23aeb1b42a64a3b9",
       "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there. Kept before at 157-344; two lines above moved it"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 641,
+      "end": 782,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "launches the iOS host's app on this Mac, in a simulator or on a device and reads its first lines: asserted by the tests that run that app (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch. What its errors say (stuck) and how it opens the app (open) are tested apart in IOSHostSetupTests"
     }
   ],
   "kept_levels": [
