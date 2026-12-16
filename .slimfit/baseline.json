@@ -194,14 +194,6 @@
       "reason": "one entry, run() -> Report, hides building, cold starts and the edit loop; EditPlan is its private helper; nothing is worth changing"
     },
     {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "prod_lines": 343,
-      "commits_90d": 10,
-      "commits_total": 10,
-      "reason": "the app template's screens, one SwiftUI view tree per screen with private builders; its churn is the template's design work, and the views are the interface"
-    },
-    {
       "suite": "moonbit",
       "file": "core/json.mbt",
       "prod_lines": 646,
@@ -296,6 +288,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "the reference prototype's scenarios as data, one entry each, read through the Prototype protocol; its size is their count"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "prod_lines": 621,
+      "commits_90d": 55,
+      "commits_total": 55,
+      "reason": "the starter's list and detail, drawn from AppState and sending AppAction, its helpers private or tested; its size and churn are each platform's idiom learned from captures. Split, every generated project would be upgraded to new files for no smaller interface"
     }
   ],
   "kept_spans": [
