@@ -266,7 +266,7 @@ enum Evidence {
     /// as the device would, whichever Mac runs it.
     static func simulatorLacks(_ platform: String) -> [String] {
         ["no touch, haptics or device sensors"] + (platform == "iPad" ? [
-            "the Liquid Glass of a split view's sidebar is blurred less than on the screen: the content beside it shows faintly in its edge"
+            "the Liquid Glass of a split view's sidebar is drawn without the faint, blurred color the content beside it lends it on the screen"
         ] : [])
     }
 

@@ -54,9 +54,21 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"
 check = ["test IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS, SimulatorTests/testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection"]
 
 [[promise]]
+name = "ios-host-sidebar-shows-no-pane"
+says = "A capture draws the sidebar's glass without that bleed, its filter's `inputBleedAmount` set to 0."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test SimulatorTests/testAnIPadsSidebarShowsNothingOfThePaneBesideIt"]
+
+[[promise]]
+name = "ios-host-names-the-sidebars-glass"
+says = "Each iPad capture names what is left out among its approximations."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test EvidenceTests/testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks"]
+
+[[promise]]
 name = "ipad-sidebar-glass-is-no-background"
 says = "A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's."
-source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
