@@ -210,8 +210,15 @@ test "each command's arguments are the request they name" {
         ),
       ),
     ),
+    (["live", "d", "--unbind"], Live(dir="d", unbind=true)),
+    (["live", "d", "--off"], LiveOff(dir="d")),
+    (["live"], LiveList),
+    (["service", "install"], Service(Install)),
     (
-      ["webdriver", "--platform", "ios", "--pool", "live", "--port", "65535"],
+      [
+        "webdriver", "--platform", "ios", "--pool", "live", "--port", "65535", "--parent",
+        "7",
+      ],
       Webdriver(
         port=65535,
         tide_host="",
@@ -220,6 +227,7 @@ test "each command's arguments are the request they name" {
         idle=600,
         platform=IOS,
         pool=Live,
+        parent=7,
       ),
     ),
   ]
@@ -249,6 +257,8 @@ test "arguments that contradict or lack each other are refused, saying which" {
     (["review", "check", "--evidence", "e"], "`review check`"),
     (["webdriver", "--port", "65536"], "--port"),
     (["webdriver", "--idle", "soon"], "--idle"),
+    (["live", "--off"], "directory"),
+    (["live", "d", "--off", "--unbind"], "not both"),
   ]
   for c in cases {
     guard asked(c.0) is Err(why) else { fail("not refused: \{c.0.join(" ")}") }

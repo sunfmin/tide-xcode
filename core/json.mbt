@@ -108,6 +108,7 @@ pub impl ToJson for Request with fn to_json(self) {
       idle~,
       platform~,
       pool~,
+      parent~,
     ) =>
       {
         "command": "webdriver",
@@ -118,6 +119,7 @@ pub impl ToJson for Request with fn to_json(self) {
         "package": optional_json(package_dir),
         "product": optional_json(product),
         "idle": ToJson::to_json(idle),
+        "parent": ToJson::to_json(parent),
       }
     Live(dir~, unbind~) =>
       {
@@ -125,6 +127,10 @@ pub impl ToJson for Request with fn to_json(self) {
         "dir": Json::string(dir),
         "unbind": Json::boolean(unbind),
       }
+    LiveOff(dir~) =>
+      { "command": "live", "verb": "off", "dir": Json::string(dir) }
+    LiveList => { "command": "live", "verb": "list" }
+    Service(verb) => { "command": "service", "verb": code(verb) }
     Add(dir~, capability~) =>
       {
         "command": "add",
@@ -351,8 +357,19 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         pool=coded(@design.Pool::all(), object.get("pool"), path).unwrap_or(
           Host,
         ),
+        parent=match object.get("parent") {
+          Some(Number(pid, ..)) => pid.to_int()
+          _ => 0
+        },
       )
     }
+    ("live", "off") => LiveOff(dir=field(object, "dir", path))
+    ("live", "list") => LiveList
+    ("service", _) =>
+      match coded(ServiceVerb::all(), object.get("verb"), path) {
+        Some(verb) => Service(verb)
+        None => raise path.error("`service` names its `verb`")
+      }
     ("live", _) =>
       Live(
         dir=field(object, "dir", path),
@@ -436,15 +453,103 @@ pub impl ToJson for LivePlatform with fn to_json(self) {
 }
 
 ///|
+/// A service's state, with the fields `more` after it.
+fn ServiceState::with_fields(
+  self : ServiceState,
+  more : Map[String, Json],
+) -> Json {
+  let object : Map[String, Json] = {
+    "service": Json::string(self.label),
+    "file": Json::string(self.file),
+    "installed": Json::boolean(self.installed),
+    "running": Json::boolean(self.running is Some(_)),
+  }
+  if self.running is Some((pid, version)) {
+    object["pid"] = ToJson::to_json(pid)
+    object["version"] = Json::string(version)
+  }
+  for key, value in more {
+    object[key] = value
+  }
+  Json::object(object)
+}
+
+///|
+pub impl ToJson for KeptProject with fn to_json(self) {
+  let object : Map[String, Json] = {
+    "project": Json::string(self.project),
+    "unbind": Json::boolean(self.unbind),
+  }
+  match self.lost {
+    Some(Gone) => object["status"] = "gone"
+    Some(Unread(why)) => {
+      object["status"] = "down"
+      object["why"] = Json::string(why)
+    }
+    None => object["platforms"] = ToJson::to_json(self.platforms)
+  }
+  Json::object(object)
+}
+
+///|
+pub impl ToJson for KeptPlatform with fn to_json(self) {
+  let object : Map[String, Json] = {
+    "platform": Json::string(@help.Table::code(self.platform)),
+    "status": Json::string(if self.up is Some(_) { "up" } else { "down" }),
+  }
+  if self.up is Some({ url, pid, version, }) {
+    object["url"] = Json::string(url)
+    object["pid"] = ToJson::to_json(pid)
+    object["version"] = Json::string(version)
+  }
+  if self.why is Some(why) {
+    object["why"] = Json::string(why)
+  }
+  Json::object(object)
+}
+
+///|
 /// An answer prints its fields alone, with no tag naming it.
 pub impl ToJson for Answer with fn to_json(self) {
   match self {
     Doctor(findings~) => { "findings": ToJson::to_json(findings) }
     Stopped(url~, requests~) =>
       { "stopped": ToJson::to_json(url), "requests": ToJson::to_json(requests) }
-    Live(project~, platforms~) =>
-      { "live": Json::string(project), "platforms": ToJson::to_json(platforms) }
+    Live(project~, kept~, platforms~) =>
+      {
+        "live": Json::string(project),
+        "kept": Json::boolean(kept),
+        "platforms": ToJson::to_json(platforms),
+      }
     LiveStopped(stopped~) => { "stopped": ToJson::to_json(stopped) }
+    LiveOff(project~, unbind~, stopped~) => {
+      let undo = match unbind {
+        Some(true) => ["\{binary} live --unbind \{project}"]
+        Some(false) => ["\{binary} live \{project}"]
+        None => []
+      }
+      {
+        "off": Json::string(project),
+        "changed": Json::boolean(unbind is Some(_)),
+        "stopped": ToJson::to_json(stopped),
+        "undo": ToJson::to_json(undo),
+      }
+    }
+    LiveList(service~, projects~) =>
+      {
+        "service": service.with_fields({}),
+        "projects": ToJson::to_json(projects),
+      }
+    ServiceShown(service, definition~) =>
+      service.with_fields({ "definition": Json::string(definition) })
+    ServiceSet(service, changed~, undo~) => {
+      let more : Map[String, Json] = { "changed": Json::boolean(changed) }
+      if changed {
+        let line = "\{binary} service \{@help.Table::code(undo)}"
+        more["undo"] = ToJson::to_json([line])
+      }
+      service.with_fields(more)
+    }
     Hosted(argv~, code~) =>
       { "host": ToJson::to_json(argv), "exit": ToJson::to_json(code) }
     Guidance(entries~, total~) =>

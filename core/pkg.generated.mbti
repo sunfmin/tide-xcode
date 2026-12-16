@@ -54,8 +54,12 @@ pub(all) enum Answer {
   Drawn(record~ : String, screenshots~ : FixedArray[@project.Screenshot], failing~ : FixedArray[String], gaps~ : FixedArray[@project.Gap], steps~ : FixedArray[Ran], blocked~ : Bool)
   Rehearsed(gaps~ : FixedArray[@project.Gap], archives~ : FixedArray[Archive], screenshots~ : FixedArray[@project.Screenshot], locales~ : FixedArray[String], blocked~ : Bool)
   Stopped(url~ : String, requests~ : Int32)
-  Live(project~ : String, platforms~ : FixedArray[LivePlatform])
+  Live(project~ : String, kept~ : Bool, platforms~ : FixedArray[LivePlatform])
   LiveStopped(stopped~ : FixedArray[String])
+  LiveOff(project~ : String, unbind~ : Bool?, stopped~ : FixedArray[String])
+  LiveList(service~ : ServiceState, projects~ : FixedArray[KeptProject])
+  ServiceShown(ServiceState, definition~ : String)
+  ServiceSet(ServiceState, changed~ : Bool, undo~ : ServiceVerb)
   Hosted(argv~ : FixedArray[String], code~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
@@ -135,6 +139,30 @@ pub(all) struct Integration {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct KeptEndpoint {
+  url : String
+  pid : Int32
+  version : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct KeptPlatform {
+  platform : @design.Platform
+  up : KeptEndpoint?
+  why : String?
+}
+pub impl @json.ToJson for KeptPlatform
+
+#derive(Eq, @debug.Debug)
+pub(all) struct KeptProject {
+  project : String
+  unbind : Bool
+  lost : Lost?
+  platforms : FixedArray[KeptPlatform]
+}
+pub impl @json.ToJson for KeptProject
+
+#derive(Eq, @debug.Debug)
 pub(all) enum LiveEndpoint {
   Served(reused~ : Bool, url~ : String, pid~ : Int32)
   Failed(why~ : String)
@@ -146,6 +174,12 @@ pub(all) struct LivePlatform {
   endpoint : LiveEndpoint
 }
 pub impl @json.ToJson for LivePlatform
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Lost {
+  Gone
+  Unread(String)
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct NewOptions {
@@ -191,6 +225,7 @@ pub(all) enum Refusal {
   OutdatedRuntime
   OutdatedTool
   UnbindFailed
+  NoService
 }
 pub fn Refusal::all() -> Array[Self]
 pub fn Refusal::exit_code(Self) -> ExitCode
@@ -231,8 +266,11 @@ pub(all) enum Request {
   Host(dir~ : String, verb~ : String, args~ : FixedArray[String])
   Version(dir~ : String, bump~ : @project.Bump?, to~ : String?, dry_run~ : Bool, replay~ : Bool)
   Release(verb~ : ReleaseVerb, dir~ : String)
-  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform, pool~ : @design.Pool)
+  Webdriver(port~ : Int32, tide_host~ : String, package_dir~ : String?, product~ : String?, idle~ : Int32, platform~ : @design.Platform, pool~ : @design.Pool, parent~ : Int32)
   Live(dir~ : String, unbind~ : Bool)
+  LiveOff(dir~ : String)
+  LiveList
+  Service(ServiceVerb)
   Add(dir~ : String, capability~ : @project.Module)
 }
 pub impl @json.FromJson for Request
@@ -256,6 +294,24 @@ pub(all) enum ReviewVerb {
   Run(request~ : String, last~ : String?)
   Check(Change, record~ : String?, explanations~ : String?)
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ServiceState {
+  label : String
+  file : String
+  installed : Bool
+  running : (Int32, String)?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ServiceVerb {
+  Install
+  Remove
+  Show
+  Run
+}
+pub fn ServiceVerb::all() -> Array[Self]
+pub impl @help.Table for ServiceVerb
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TokensVerb {

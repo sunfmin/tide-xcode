@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Ending the service for launchd to start it anew was not chosen: every app would be away while its endpoint built.",
+  "source": "docs/adr/0054-kept-live.md:23"
+}

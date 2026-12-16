@@ -1239,3 +1239,51 @@ name = "a-macs-accent-is-the-fill"
 says = "The catalog `new` and `upgrade` write gives a Mac the design system's `accent.fill`; every other device has `accent`."
 source = "docs/adr/0050-a-macs-accent-is-its-projects.md:8"
 check = ["test the asset catalog's accent and the icon's fill are the design system's accent, in each appearance"]
+
+[[promise]]
+name = "kept-live-comes-back"
+says = "An endpoint that ends is started again after a wait that doubles while it keeps failing, and costs only its own platforms."
+source = "docs/adr/0054-kept-live.md:11"
+check = ["test the service brings a killed endpoint back, and after its own end every project; one taken off stays off, and one whose directory is gone waits for it", "test an endpoint that keeps failing waits twice as long each time, at most ten minutes", "test a host that fails costs its own platforms, says why on the list, and is tried at once when live asks again"]
+
+[[promise]]
+name = "kept-live-apart"
+says = "Each state directory has a list, a registry, a service and an agent label of its own: a test's never meets the user's."
+source = "docs/adr/0054-kept-live.md:13"
+check = ["test each state directory has a list and an agent of its own, the default one the plain label"]
+
+[[promise]]
+name = "upgrade-leaves-no-app-away"
+says = "The new service starts its own beside them, and stops an old one only once its successor is registered"
+source = "docs/adr/0054-kept-live.md:21"
+check = ["test once another version is installed the service becomes it, in the same process, and no endpoint is away meanwhile"]
+
+[[promise]]
+name = "agent-path-is-its-own"
+says = "The agent's PATH is made from the program's own directory, Homebrew's and the system's, never copied from the installing shell."
+source = "docs/adr/0054-kept-live.md:27"
+check = ["test the agent's definition runs the service by its installed path, on a PATH of its own, for its own list", "test service install loads an agent that serves the iOS host with nothing of the caller's environment, once; remove ends it and keeps the list"]
+
+[[promise]]
+name = "kept-live-until-taken-off"
+says = "A launchd agent in the user's desktop session, where the iOS host's app opens, runs `tide-xcode service run`, which keeps every listed project's endpoints up."
+source = "docs/adr/0054-kept-live.md:9"
+check = ["test the service brings a killed endpoint back, and after its own end every project; one taken off stays off, and one whose directory is gone waits for it", "test service install loads an agent that serves the iOS host with nothing of the caller's environment, once; remove ends it and keeps the list"]
+
+[[promise]]
+name = "gone-project-waits"
+says = "A project whose directory is gone is not tried until it is back."
+source = "docs/adr/0054-kept-live.md:11"
+check = ["test the service brings a killed endpoint back, and after its own end every project; one taken off stays off, and one whose directory is gone waits for it"]
+
+[[promise]]
+name = "service-owns-the-live-pool-alone"
+says = "The service owns its project's endpoints in the `live` pool ([ADR 0034](0034-identifier-pools.md)): it stops any other there, and never one of the `host` pool."
+source = "docs/adr/0054-kept-live.md:15"
+check = ["test the service keeps and replaces a project's endpoints of the live pool, of any version, and never a worker's", "test once another version is installed the service becomes it, in the same process, and no endpoint is away meanwhile"]
+
+[[promise]]
+name = "agent-ios-credentials-read-by-the-endpoints-shell"
+says = "The iOS credentials are read as before, only by the shell that becomes the endpoint."
+source = "docs/adr/0054-kept-live.md:27"
+check = ["test service install loads an agent that serves the iOS host with nothing of the caller's environment, once; remove ends it and keeps the list"]

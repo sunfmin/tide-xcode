@@ -85,6 +85,8 @@ pub fn serving(String, provider~ : String, host~ : String, prototypes~ : Array[S
 
 pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireError
 
+pub fn state_home(Map[String, String]) -> String?
+
 pub fn status(String, @protocol.Runtime) -> @json.Json
 
 pub fn steps(@json.Json) -> Array[Step] raise WireError
@@ -110,6 +112,7 @@ pub(all) struct Announced {
   it : @protocol.Registration
   pool : @design.Pool
 }
+pub fn Announced::serves(Self, package_dir~ : String, host~ : @design.Platform, provider~ : String) -> Bool
 pub fn Announced::standing(Self, package_dir~ : String, host~ : @design.Platform, pool~ : @design.Pool, provider~ : String) -> Standing
 pub impl @json.ToJson for Announced
 
