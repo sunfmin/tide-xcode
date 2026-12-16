@@ -268,7 +268,6 @@ public struct ItemListScreen: View {
         #if !os(macOS)
         List(items) { item in
             NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
-                .frame(minHeight: DesignTokens.Controls.minimumTarget)
         }
         .listStyle(.insetGrouped)
         #endif
