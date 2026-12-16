@@ -2,14 +2,14 @@
 # The scratch directories the tests leave (scratch/scratch.mbt makes and
 # removes each one): gate.sh lists them before the tests and checks after.
 #
-#   scratch-left.sh list            each of this user's entries in $TMPDIR
+#   scratch-left.sh list            each of this user's entries in $tmp (below)
 #                                   named with scratch.mbt's prefix, one a line
 #   scratch-left.sh check <before>  fails naming each entry not in <before>
 #                                   whose maker has ended
 #   scratch-left.sh sweep           removes each entry whose maker has ended,
 #                                   naming it on stderr: what a run ended by
 #                                   a signal (its limit) left, as no defer
-#                                   of its tests ran. All leave $TMPDIR at
+#                                   of its tests ran. All leave $tmp at
 #                                   once, renamed into _build/scratch-left,
 #                                   then are removed: a limit's SIGKILL
 #                                   follows its SIGTERM by 2 s, which
@@ -24,7 +24,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 # Where scratch.mbt makes them.
-tmp=${TMPDIR:-/tmp} && tmp=${tmp%/}
+tmp=$HOME/Library/Caches/tide-xcode-scratch
 prefix=$(sed -n 's/^pub let prefix : String = "\(.*\)"$/\1/p' scratch/scratch.mbt)
 [ -n "$prefix" ] || {
     echo "scratch-left: no prefix in scratch/scratch.mbt" >&2

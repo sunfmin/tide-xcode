@@ -82,10 +82,10 @@ let system_path : String = "/usr/bin:/bin"
 
 ///|
 /// A run ended by SIGKILL removes nothing: what it leaves stays out of the
-/// `/tmp` every user's programs share, where the next gate's sweep looks.
-async test "a scratch directory is under $TMPDIR, where scratch-left.sh lists it" {
-  guard @env.get_env_var("TMPDIR") is Some(tmp) else { return }
-  let base = tmp.trim_end(chars="/").to_owned()
+/// directories every program shares, where the next gate's sweep looks.
+async test "a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it" {
+  guard @env.get_env_var("HOME") is Some(home) else { fail("no HOME") }
+  let base = "\{home}/Library/Caches/tide-xcode-scratch"
   @scratch.with_dir("scratch-listed", async fn(dir) {
     assert_true(
       dir.has_prefix("\{base}/\{@scratch.prefix}scratch-listed."),
@@ -108,7 +108,9 @@ async test "a scratch directory is under $TMPDIR, where scratch-left.sh lists it
 /// The sweep removes by name what others may be using: a name that states
 /// no maker is not known to be left, so it is nobody's to remove.
 async test "scratch-left.sh sweep removes the directory of a maker that ended, and leaves a running one's and one that names none" {
-  @scratch.with_dir("scratch-sweep", async fn(tmp) {
+  @scratch.with_dir("scratch-sweep", async fn(home) {
+    let tmp = "\{home}/Library/Caches/tide-xcode-scratch"
+    @fs.mkdir(tmp, recursive=true)
     let ended = @process.run("/bin/sh", ["-c", "echo $$"], stdout=Collect)
     let running = @process.run("/bin/sh", ["-c", "echo $PPID"], stdout=Collect)
     let name = (what : String, pid : String) => {
@@ -123,7 +125,7 @@ async test "scratch-left.sh sweep removes the directory of a maker that ended, a
     let swept = @process.run(
       "scripts/scratch-left.sh",
       ["sweep"],
-      extra_env={ "TMPDIR": tmp, "PATH": system_path },
+      extra_env={ "HOME": home, "PATH": system_path },
       stderr=Collect,
     )
     let said = swept.stderr_text()
@@ -133,7 +135,7 @@ async test "scratch-left.sh sweep removes the directory of a maker that ended, a
     let listed = @process.run(
       "scripts/scratch-left.sh",
       ["list"],
-      extra_env={ "TMPDIR": tmp, "PATH": system_path },
+      extra_env={ "HOME": home, "PATH": system_path },
       stdout=Collect,
     )
     assert_eq(listed.stdout_text(), "\{live}\n")

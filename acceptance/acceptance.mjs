@@ -8,9 +8,9 @@ Exits 0 when every case passes, 1 when one fails. Each case is one line, ok or n
 the transport case also prints {"transport": …}.`
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
-import { networkInterfaces, tmpdir } from 'node:os'
+import { homedir, networkInterfaces } from 'node:os'
 import { join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { createInterface } from 'node:readline'
@@ -27,9 +27,11 @@ const SEMANTIC = profile.locatorStrategies[0].name
 const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
 
-// A new directory under $TMPDIR, named as scratch/scratch.mbt names a test's,
+// A new directory where scratch/scratch.mbt makes a test's, and named as one,
 // its maker's pid in it: scripts/scratch-left.sh removes what a killed run left.
-const scratchDir = (name) => mkdtempSync(join(tmpdir(), `tide-xcode-acceptance-${name}.${process.pid}.`))
+const scratchRoot = join(homedir(), 'Library/Caches/tide-xcode-scratch')
+mkdirSync(scratchRoot, { recursive: true })
+const scratchDir = (name) => mkdtempSync(join(scratchRoot, `tide-xcode-acceptance-${name}.${process.pid}.`))
 
 // The registry of every endpoint started here: their own, so no Moonlight on
 // this Mac shows a test's endpoint or registers its app in Factorium.
