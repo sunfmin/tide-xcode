@@ -406,6 +406,15 @@
       "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
       "hash": "630f22211279e2b0",
       "reason": "a SwiftUI body laying out the items it is given: what it shows and what a tap sends are the flows' semantics and view, tested in each module's tests; how it looks is judged on a project's captures, and no test here asserts it"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Push/Push.swift",
+      "start": 35,
+      "end": 85,
+      "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
+      "hash": "bf600081a39884fa",
+      "reason": "the live push client: the system's prompt, APNs registration and Settings answer only a signed app; the fixture client stands in at the seam PushTests assert"
     }
   ],
   "kept_levels": [
