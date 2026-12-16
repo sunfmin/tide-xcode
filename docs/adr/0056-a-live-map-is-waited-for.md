@@ -37,4 +37,4 @@ One color fills 76 % or more of a blank or a grid, and at most 34 % of a city's 
 
 ## Limits
 
-Labels and roads are Apple's and change with the day. A map of open water reads as `mapless`. Without the network each capture of a map takes the 5 s. A live session is not waited for.
+Two runs place some labels otherwise: at most 0.8 % of an iPad's pixels differ visibly, 2.2 % of a Mac's, none of an iPhone's. Labels and roads are Apple's and change with the day. A map of open water reads as `mapless`. Without the network each capture of a map takes the 5 s. A live session is not waited for. On a Mac the shell of a custom `Annotation` is read as a container, and may draw a warning.

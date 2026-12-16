@@ -190,7 +190,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A map
     #|
-    #|Draw a place with MapKit's live `Map`, in the app and its captures alike: each capture waits for its tiles and labels, 1 to 3 s, at most 5. Give it a fixed `initialPosition` from the scenario's state, never `.automatic` or the user's location, so each run shows the same place, and its places as `Marker`s or `Annotation`s from `Sample.swift`.
+    #|Draw a place with MapKit's live `Map`, in the app and its captures alike: each capture waits for its tiles and labels, 1 to 3 s, at most 5. Give it a fixed `initialPosition` from the scenario's state, never `.automatic` or the user's location, so each run shows the same place, and its places as `Marker`s or `Annotation`s from `Sample.swift`. Name the map for VoiceOver by `.accessibilityLabel(_:)`. The shops and streets MapKit names on it are no elements of the capture, so no rule judges them.
     #|
     #|The tiles come from Apple, so drawing them needs the network; a capture does not. Without it the map is a blank or a bare grid under its markers, and `evidence` names the capture in `mapless`: that is the capture's lack, not the app's, so change nothing in the app for it, and run `evidence` again with the network before the review. A map of open water alone, nearly one color, is named too. The map's own labels may change from one day to the next, and its captures with them.
     #|

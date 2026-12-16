@@ -18,6 +18,8 @@ enum LiveMap {
     /// The places and streets MapKit names there, and its `Legal` link, are
     /// no elements of the app, and no fault in them is its to correct.
     static func own(_ children: [NSObject], of parent: NSObject) -> [NSObject] {
+        // A marker is one element: the parts of its balloon are MapKit's.
+        if let marker = NSClassFromString("MKMarkerAnnotationView"), parent.isKind(of: marker) { return [] }
         guard let view, parent.isKind(of: view) else { return children }
         return children.filter { child in
             ["MKAnnotationView", "MKAnnotationContainerView"].contains { NSClassFromString($0).map(child.isKind) == true }

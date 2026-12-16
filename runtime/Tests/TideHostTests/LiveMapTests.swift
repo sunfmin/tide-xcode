@@ -98,6 +98,7 @@ final class LiveMapTests: XCTestCase {
         let map = try XCTUnwrap(mapped.maps.first)
         let marker = try XCTUnwrap(TideHost.Canvas.views(in: map).first { $0 is MKAnnotationView })
         XCTAssertEqual(LiveMap.own([marker, NSObject()], of: map), [marker])
+        XCTAssertEqual(LiveMap.own([NSObject()], of: marker), [], "its balloon's parts")
         XCTAssertEqual(LiveMap.own([marker, map], of: NSView()).count, 2)
         XCTAssertTrue(mapped.drawings.pictures.contains { $0.width == 400 }, "a picture, its colors no container's")
     }
