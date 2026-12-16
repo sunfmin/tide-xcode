@@ -1,0 +1,34 @@
+{
+  "tip": "3b93dce2581d1072b59c5aae49ae18b38244a07f",
+  "from": "5f05f2cb2d4aea118d4d5c832f22f86a9681a260",
+  "pool": 28,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:547:51: replace && with || in Carried::new [m-2c69a3e356edbcb6]",
+        "outcome": "unviable",
+        "at": "547:51"
+      },
+      {
+        "name": "review/restatement.mbt:123:34: replace && with || in Restatement::read [m-5bedb168ae6ee73f]",
+        "outcome": "killed",
+        "at": "123:34"
+      },
+      {
+        "name": "review/restatement.mbt:123:21: replace == with != in Restatement::read [m-c0d89ae415e86aa6]",
+        "outcome": "killed",
+        "at": "123:21"
+      },
+      {
+        "name": "review/workflow.mbt:554:8: replace !(stands(j) && standing.iter().any(s => s.same(j))) with false in Carried::new [m-839d17ed03a17e00]",
+        "outcome": "killed",
+        "at": "554:8"
+      },
+      {
+        "name": "review/workflow.mbt:585:49: replace == with != in Record::new [m-2c661d1b16b30abf]",
+        "outcome": "killed",
+        "at": "585:49"
+      }
+    ]
+  }
+}

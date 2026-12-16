@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20309,
-      "test_lines": 13167,
-      "tests": 426,
+      "prod_lines": 20669,
+      "test_lines": 13905,
+      "tests": 444,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5508,
+      "covered_lines": 5644,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6165,
-      "test_lines": 4710,
-      "tests": 195,
+      "prod_lines": 6271,
+      "test_lines": 5039,
+      "tests": 205,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3202,
+      "covered_lines": 3259,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3223,
-      "test_lines": 1025,
-      "tests": 82,
+      "prod_lines": 3325,
+      "test_lines": 1081,
+      "tests": 83,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1326,
+      "covered_lines": 1392,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -32,7 +32,7 @@
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
-      "test_seconds": 0.462,
+      "test_seconds": 0.427,
       "covered_lines": 105,
       "uncovered_lines": 122
     }
@@ -312,24 +312,6 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
-      "start": 59,
-      "end": 84,
-      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
-      "hash": "0687fd31fb95c54d",
-      "reason": "a SwiftUI body, drawn only by a host: what it shows is each module flow's semantics, asserted on every scenario by its module's tests; a fast test could run the body, not assert what it draws"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Support/SupportFlow.swift",
-      "start": 84,
-      "end": 140,
-      "function": "$s14TideStarterApp11SupportFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
-      "hash": "7975a58cc139f4ce",
-      "reason": "the support form's SwiftUI body, drawn only by a host: what it shows is SupportFlow.semantics, asserted on every scenario by SupportTests; a fast test could run the body, not assert what it draws"
     }
   ],
   "kept_levels": [
@@ -378,20 +360,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2187,
-      "test_seconds": 1102.057
+      "uncovered_lines": 2197,
+      "test_seconds": 1165.35
     },
     "runtime": {
-      "uncovered_lines": 831,
-      "test_seconds": 265.136
+      "uncovered_lines": 832,
+      "test_seconds": 301.339
     },
     "starter": {
-      "uncovered_lines": 359,
-      "test_seconds": 9.943
+      "uncovered_lines": 363,
+      "test_seconds": 11.808
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.752
+      "test_seconds": 0.427
     }
   }
 }
