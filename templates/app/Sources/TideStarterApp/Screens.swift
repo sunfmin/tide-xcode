@@ -300,11 +300,22 @@ public struct ItemListScreen: View {
             .foregroundStyle(DesignTokens.Colors.accent)
             .semantic(StarterID.undo)
         }
-        .padding(.horizontal, DesignTokens.Spacing.m)
+        // At the edge of the rows' text, 4 pt further in on the iPhone.
+        .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
         .padding(.vertical, DesignTokens.Spacing.xs)
-        .background(DesignTokens.Colors.surfaceRow, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
+        .background(Self.barColor, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
         .padding(.horizontal, DesignTokens.Spacing.m)
         .padding(.bottom, DesignTokens.Spacing.s)
+    }
+
+    /// A row's own, by the system's name: the design system of a project made
+    /// before `surface.row` has no token for it.
+    private static var barColor: Color {
+        #if os(macOS)
+        Color(nsColor: .controlBackgroundColor)
+        #else
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
     }
 
     @ViewBuilder private var content: some View {
