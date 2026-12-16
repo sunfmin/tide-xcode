@@ -1,0 +1,10 @@
+{
+  "tree": "3b0627dce8df9762938a8f42e3a5b43722b97392+6f7e0dfd96414071",
+  "lines": 166,
+  "serves": "tide-xcode#268",
+  "considered": "Judged::same loosened to any element (joins different faults that share an entry); Comparison and Preference reused for the question (they pair captures, not findings); review run's ask-and-retry, shared as ask_twice rather than copied",
+  "reviewer": "codex:01a27ef6-985d-7b23-b256-b969819755a6:default",
+  "author": "claude-code:77c7a0e3-77ee-5eb9-bcc9-8dcf3ae5b6cf:opus",
+  "cut": "In review/restatement.mbt, derive ToJson for Restated, delete the text accessor, and store each finding’s candidate indices once for both the request and answer validation. In review/workflow.mbt, use a guard in the record’s filter_map to skip restated findings and return the others directly. In service/review.mbt, read the question’s text field directly and fold ask_twice into one two-attempt loop that preserves both diagnostics and retries only unreadable answers.",
+  "answer": "All made, each as asked."
+}

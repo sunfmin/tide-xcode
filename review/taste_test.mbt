@@ -1011,18 +1011,53 @@ test "target_size: a Mac's slider is as tall as its control size; one smaller th
   let judged = ["target_size:S/s#left"]
   let small = [row, slider(220, 14)]
   assert_eq(finds("target_size", small, platform="macOS"), judged)
-  assert_eq(
-    finds("target_size", [row, slider(12, 16)], platform="macOS"),
-    judged,
-  )
-  let e = evidence("r1", [
-    capture("S", "s", small, platform="macOS", host="macOS"),
-  ])
-  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
-    .filter(f => f.finding().key() == judged[0])
-    .map(f => ToJson::to_json(f.finding()).stringify())
-  assert_eq(said.length(), 1)
-  assert_true(said[0].contains(".controlSize(.regular)"))
+  let narrow = [row, slider(12, 16)]
+  assert_eq(finds("target_size", narrow, platform="macOS"), judged)
+  let corrected = elements => {
+    let e = evidence("r1", [
+      capture("S", "s", elements, platform="macOS", host="macOS"),
+    ])
+    let said = @review.run(
+        e.captures(),
+        e.captures().map(c => c.id()),
+        system(),
+      )
+      .filter(f => f.finding().key() == judged[0])
+      .map(f => ToJson::to_json(f.finding()).stringify())
+    assert_eq(said.length(), 1)
+    said[0]
+  }
+  assert_true(corrected(small).contains(".controlSize(.regular)"))
+  // No control size widens it.
+  assert_true(corrected(narrow).contains("enlarge its hit area"))
+}
+
+///|
+test "a grouped Form in a Mac's inspector, its sections filled a level lighter, trips no rule; the app's own cards there do" {
+  // As the Mac host reads it at the window's trailing edge, in light.
+  let form = (fill : String) => {
+    let elements = [
+      section("window", [0, 0, 1440, 900], background="#FFFFFF"),
+      section("picture-row", [1110, 62, 320, 280], background=fill),
+      section("name-row", [1110, 352, 320, 36], background=fill),
+      el("title", "text_field", [1165, 362, 255, 16], fields={
+        "label": "Title",
+      }),
+    ]
+    let of = (rule : String) => {
+      finds(rule, elements, platform="macOS", size="1440x900")
+    }
+    [..of("off_token"), ..of("card"), ..of("spacing"), ..of("target_size")]
+  }
+  assert_eq(form("#F8F8F8"), [])
+  let own = form("#FFF4E0")
+  for
+    key in [
+      "off_token:S/s#picture-row", "off_token:S/s#name-row", "card:S/s#picture-row",
+      "spacing:S/s#name-row", "target_size:S/s#title",
+    ] {
+    assert_true(own.contains(key), msg=key)
+  }
 }
 
 ///|

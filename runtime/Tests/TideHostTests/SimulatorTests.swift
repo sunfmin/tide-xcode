@@ -1348,6 +1348,35 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// The starter's loading spinner is a grey, as the words under it: the
+    /// accent is on what can be pressed alone (design/plan.md), and an iOS
+    /// spinner takes the tint around it. Opt in as the tests above.
+    func testTheStartersSpinnerIsDrawnInGreyNotTheAccent() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
+            for dark in [false, true] {
+                let variant = Variant("spinner-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
+                let path = scratch.appendingPathComponent("\(variant.id).png").path
+                let shown = try Captures.capture(hosts, "list-loading", store: variant, to: path).elements
+                let wait = try XCTUnwrap(shown.first { $0.role == "progress" }, "\(shown)").frame
+                // The indicator, 20 pt tall, is at the top, over its words.
+                let drawn = try Pixels(path).within(x: wait[0], y: wait[1], width: wait[2], height: 20)
+                let ground = try XCTUnwrap(drawn.first)
+                XCTAssertGreaterThan(drawn.map { abs($0.red - ground.red) }.max()!, 0.1, "\(variant.id): no spinner in \(wait)")
+                XCTAssertLessThan(drawn.map { $0.blue - $0.red }.max()!, 0.04, "\(variant.id): the accent's blue")
+            }
+        }
+    }
+
     /// The starter's opened item, its form longer than an iPhone's screen:
     /// the bar says its title once the field has scrolled away, not before,
     /// and no row is drawn in the bar. Opt in as the tests above.

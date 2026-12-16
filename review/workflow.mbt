@@ -323,12 +323,17 @@ pub struct Judged {
 /// The finding's key: `reviewer:<first guidance id>:<screen>/<state>#<element>`,
 /// the same in every variant.
 pub fn Judged::key(self : Judged) -> String {
-  let state = match self.capture.find("@") {
+  let first = if self.guidance.length() > 0 { self.guidance[0] } else { "" }
+  "reviewer:\{first}:\{self.state()}#\{self.element.unwrap_or("")}"
+}
+
+///|
+/// The finding's `<screen>/<state>`, on whichever platform and variant.
+fn Judged::state(self : Judged) -> String {
+  match self.capture.find("@") {
     Some(i) => self.capture[:i].to_owned()
     None => self.capture
   }
-  let first = if self.guidance.length() > 0 { self.guidance[0] } else { "" }
-  "reviewer:\{first}:\{state}#\{self.element.unwrap_or("")}"
 }
 
 ///|
@@ -340,7 +345,8 @@ fn Judged::on_signature(self : Judged) -> Bool {
 }
 
 ///|
-/// Whether two findings name one fault: on the same element of the same
+/// Whether two findings name one fault by their parts alone, no reviewer
+/// asked (`Restatement` asks of the rest): on the same element of the same
 /// screen and state on the same platform, whichever variant shows it, with
 /// a guidance id in common. Reviewers word a fault, and order its entries,
 /// each in their own way.
@@ -454,14 +460,17 @@ pub struct Record {
   /// What the review finds: the last record's findings on captures
   /// unchanged since, as first judged, then the verdict's of other faults.
   findings : FixedArray[Judged]
+  /// The verdict's findings left out of `findings`, as the reviewer, asked,
+  /// said each states a standing one again.
+  restated : FixedArray[Restated]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
   digest : String
 }
 
 ///|
-/// The record's JSON, its digest aside: `captures` and `findings` only when
-/// there are some.
+/// The record's JSON, its digest aside: `captures`, `findings` and
+/// `restated` only when there are some.
 fn Record::body(self : Record) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(record_kind),
@@ -479,6 +488,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.findings.length() > 0 {
     body["findings"] = ToJson::to_json(self.findings)
+  }
+  if self.restated.length() > 0 {
+    body["restated"] = ToJson::to_json(self.restated)
   }
   body
 }
@@ -504,13 +516,58 @@ pub fn Record::intact(self : Record) -> Bool {
 }
 
 ///|
+/// Whether the record judged the picture `finding` is on, the same among
+/// `captures`, and the finding may stand on it: one on the app's signature
+/// never does.
+fn Record::holds(
+  self : Record,
+  finding : Judged,
+  captures : Array[(String, String)],
+) -> Bool {
+  !finding.on_signature() &&
+  self.captures.iter().any(c => c.0 == finding.capture && captures.contains(c))
+}
+
+///|
+/// A verdict's findings beside those of the record before it.
+priv struct Carried {
+  /// The last record's findings that stand, in its order.
+  standing : Array[Judged]
+  /// The verdict's that name none of them by their parts, each with its
+  /// place in the verdict.
+  others : Array[(Int32, Judged)]
+}
+
+///|
+fn Carried::new(
+  verdict : Verdict,
+  captures : Array[(String, String)],
+  last : Record?,
+) -> Carried {
+  let stands = (j : Judged) => last is Some(last) && last.holds(j, captures)
+  let standing = match last {
+    Some(last) => last.findings.iter().filter(stands).collect()
+    None => []
+  }
+  let others = []
+  for n, j in verdict.findings {
+    if !(stands(j) && standing.iter().any(s => s.same(j))) {
+      others.push((n, j))
+    }
+  }
+  { standing, others, }
+}
+
+///|
 /// The record of `verdict` and `preferences`, answered by `reviewer` to the
 /// request of digest `request`, of `revision`, its scope's `captures` each
 /// an id and a digest. Of `last`, the record of the review before, the
 /// findings on captures this request holds with the same digest stand: a
 /// fault on a picture that did not change keeps the severity and the key it
 /// was first given, whatever this reviewer calls it, or leaves unsaid. One
-/// on the app's signature never stands.
+/// on the app's signature never stands. A finding `restated` names, the
+/// answer to the verdict's `Restatement`, is listed as the standing one
+/// alone.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -519,22 +576,15 @@ pub fn Record::new(
   preferences~ : Array[Preference] = [],
   captures~ : Array[(String, String)] = [],
   last? : Record,
+  restated~ : Array[Restated] = [],
 ) -> Record {
-  let (before, found) = match last {
-    Some(last) => (last.captures, last.findings)
-    None => ([], [])
-  }
-  let unchanged = (j : Judged) => {
-    !j.on_signature() &&
-    before.iter().any(c => c.0 == j.capture && captures.contains(c))
-  }
-  let standing = found.iter().filter(unchanged).collect()
+  let carried = Carried::new(verdict, captures, last)
   let findings = [
-    ..standing,
-    ..verdict.findings
-    .iter()
-    .filter(j => !(unchanged(j) && standing.iter().any(s => s.same(j))))
-    .collect(),
+    ..carried.standing,
+    ..carried.others.filter_map(o => {
+      guard !restated.iter().any(r => r.finding == o.0) else { None }
+      Some(o.1)
+    }),
   ]
   let r = {
     request,
@@ -543,6 +593,7 @@ pub fn Record::new(
     captures: FixedArray::from_array(captures),
     verdict,
     findings: FixedArray::from_array(findings),
+    restated: FixedArray::from_array(restated),
     preferences: FixedArray::from_array(preferences),
     digest: "",
   }
@@ -553,8 +604,8 @@ pub fn Record::new(
 /// A record's JSON read, refused when its shape is wrong.
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
-    "request", "revision", "reviewer", "captures", "verdict", "findings", "preferences",
-    "digest",
+    "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
+    "preferences", "digest",
   ])
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
@@ -581,6 +632,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("findings")
       .mapi((i, f) => judged(f, "the review record's findings[\{i}]")),
+    ),
+    restated: FixedArray::from_array(
+      o
+      .items("restated")
+      .mapi((i, r) => restated(r, "the review record's restated[\{i}]")),
     ),
     preferences: FixedArray::from_array(
       o

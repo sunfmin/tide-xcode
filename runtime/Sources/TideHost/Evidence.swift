@@ -229,13 +229,14 @@ enum Evidence {
             }
             var background: String?
             if planes.contains(item.role) {
-                // A container's own area: what no container inside it covers
-                // and no bar covers or fades, each as much of it as the
-                // window shows (a scroll view runs past it). A sidebar's is its column's,
-                // the bars aside; a section's is its rows'.
+                // A container's own area: what no container or picture
+                // inside it covers and no bar covers or fades, each as much
+                // of it as the window shows (a scroll view runs past it). A
+                // sidebar's is its column's, the bars aside; a section's is
+                // its rows'.
                 let own = item.frame.intersection(scene)
                 let inside = item.role == "sidebar" ? [] : shown.filter { !$0.row }.map { ($0.role, $0.frame.intersection(scene)) }.filter { role, frame in
-                    planes.contains(role) && frame != own && own.contains(frame)
+                    (planes.contains(role) || role == "image") && frame != own && own.contains(frame)
                 }.map(\.1)
                 let covered = inside + faded
                 let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
@@ -271,6 +272,15 @@ enum Evidence {
                 return area.contains(square) && !covered.contains(where: square.intersects)
             }
         }
+    }
+
+    /// How `words`, those said for an element of `role` or an empty field's
+    /// `prompt`, do not fit `size`: a text's or a progress's message may be
+    /// broken inside a word, and a text or a prompt overflow its line. No
+    /// other role's label is drawn as said.
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
+        guard let words else { return (false, false) }
+        return (["text", "progress"].contains(role) && breaksAWord(words, in: size), (role == "text" || prompt) && overflows(words, in: size))
     }
 
     /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken

@@ -111,6 +111,19 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(broken("Replace the water filter under the kitchen sink", 330, 3))
         XCTAssertFalse(broken("每三个月更换一次", 45, 8), "a line may break between any two")
         XCTAssertTrue(broken("Last done", 100, 4, large: "done"))
+        // A text's words and a progress's message are drawn as they are
+        // said, and a field's prompt on one line; another role's label may
+        // not be.
+        let words = NSAttributedString(string: "Last done", attributes: [.font: NSFont.systemFont(ofSize: 40)])
+        func misfits(lines: CGFloat) -> [String] {
+            ["text", "progress", "button", "text_field", "prompt"].flatMap { role in
+                let prompt = role == "prompt"
+                let misfit = Evidence.misfit(role: prompt ? "text_field" : role, words, prompt: prompt, in: CGSize(width: 44.5, height: lines * 48))
+                return (misfit.broken ? ["\(role) broken"] : []) + (misfit.overflows ? ["\(role) overflows"] : [])
+            }
+        }
+        XCTAssertEqual(misfits(lines: 4), ["text broken", "progress broken"])
+        XCTAssertEqual(misfits(lines: 1), ["text overflows", "prompt overflows"])
         let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
         let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
@@ -120,7 +133,8 @@ final class EvidenceTests: XCTestCase {
     /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
     /// whole, wrapped between words, or wider only as they are said and not
     /// as they are drawn ("3/4", read as "3 of 4 done"), are not, nor are
-    /// three dots of an app's own text that fits.
+    /// three dots of an app's own text that fits, its frame rounded to the
+    /// pixel under its width or not, or three marks alike taller than dots.
     func testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis() throws {
         func cut(_ said: String, drawn: String, _ width: CGFloat, lines: CGFloat = 1) throws -> Bool {
             let font = NSFont.systemFont(ofSize: 40)
@@ -137,6 +151,9 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(try cut("3 of 4 done", drawn: "3/4", 60.5))
         XCTAssertFalse(try cut("Iiii.. illi", drawn: "Iii:..", 90), "dots, but not three alike")
         XCTAssertFalse(try cut("Loading…", drawn: "Loading…", 200))
+        let hugged = NSAttributedString(string: "Loading…", attributes: [.font: NSFont.systemFont(ofSize: 40)]).size().width
+        XCTAssertFalse(try cut("Loading…", drawn: "Loading…", hugged - 0.5))
+        XCTAssertFalse(try cut("3 of 3 done", drawn: "● ● ●", 150))
     }
 
     /// A field's prompt is cut where its own words show an ellipsis: what

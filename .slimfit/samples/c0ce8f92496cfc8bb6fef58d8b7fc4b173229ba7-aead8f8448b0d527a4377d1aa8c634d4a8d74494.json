@@ -1,0 +1,34 @@
+{
+  "tip": "c0ce8f92496cfc8bb6fef58d8b7fc4b173229ba7",
+  "from": "aead8f8448b0d527a4377d1aa8c634d4a8d74494",
+  "pool": 62,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:298:52: replace + with - in Evidence.line",
+        "outcome": "killed",
+        "at": "298:52"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:536:63: replace <= with >= in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "536:63"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:540:15: replace && with || in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "540:15"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:421:70: replace && with || in Canvas.walk",
+        "outcome": "survived",
+        "at": "421:70"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:540:107: replace - with + in Pixels.ellipsis",
+        "outcome": "killed",
+        "at": "540:107"
+      }
+    ]
+  }
+}

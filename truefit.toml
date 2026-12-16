@@ -1205,6 +1205,12 @@ source = "docs/adr/0049-a-fault-stands-on-its-picture.md:36"
 check = ["test nothing stands on a changed capture, and another fault is judged anew"]
 
 [[promise]]
+name = "restated-fault-listed-once"
+says = "Each that does is left out of the record's findings, the standing one kept with its words, severity and key, and `restated` names the pair."
+source = "docs/adr/0051-a-restated-fault-is-listed-once.md:7"
+check = ["test a fault the next reviewer names on another element, entry or platform is listed once, as first judged", "test review run --last: the reviewer is asked which findings restate standing ones, and one that does is listed once; unanswered, it is listed apart"]
+
+[[promise]]
 name = "words-that-do-not-fit-are-truncated"
 says = "On iOS and iPadOS an element whose words do not fit its width is `truncated`."
 source = "docs/adr/0046-words-that-do-not-fit.md:7"

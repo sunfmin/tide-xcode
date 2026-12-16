@@ -285,10 +285,13 @@ let stock_drawn : FixedArray[(@design.Platform, String, Rgb)] = [
 ]
 
 ///|
-/// What macOS fills a grouped Form's section with, in each appearance, read
-/// from the same captures: no AppKit color names it.
+/// What macOS fills a grouped Form's section with, in each appearance: no
+/// AppKit color names it. In light, a pane's and a sheet's, then an
+/// inspector's, over its glass; in dark the three are one. The Mac host's
+/// test of a Form's sections holds each as macOS 27.2 draws it.
 let mac_form_section : FixedArray[(String, Rgb)] = [
   ("light", { r: 247, g: 247, b: 247, }),
+  ("light", { r: 248, g: 248, b: 248, }),
   ("dark", { r: 37, g: 37, b: 37, }),
 ]
 
