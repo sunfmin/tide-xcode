@@ -536,15 +536,27 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// The untitled item opens with the cursor in its title; a titled one
-    /// takes no focus.
+    /// takes no focus. SwiftUI drops a request for focus that the window
+    /// refuses, so the title's is made again until it is taken.
     @MainActor
     func testOnlyAnUntitledItemOpensWithTheCursorInItsTitle() {
-        func editing(_ item: Item) -> Bool {
-            let window = NSWindow(
+        /// Refuses the first `refusals` views that ask for its focus.
+        class RefusingWindow: NSWindow {
+            var refusals = 0
+
+            override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+                guard responder is NSView, refusals > 0 else { return super.makeFirstResponder(responder) }
+                refusals -= 1
+                return false
+            }
+        }
+        func editing(_ item: Item, refusals: Int = 0) -> Bool {
+            let window = RefusingWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
                 styleMask: [.titled], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
+            window.refusals = refusals
             window.contentView = NSHostingView(rootView: ItemDetailScreen(item: item) { _ in })
             window.orderBack(nil)
             defer { window.close() }
@@ -555,6 +567,7 @@ final class ScenarioTests: XCTestCase {
             return window.firstResponder is NSTextView
         }
         XCTAssertTrue(editing(Item("item-1", "")))
+        XCTAssertTrue(editing(Item("item-1", ""), refusals: 2))
         XCTAssertFalse(editing(TideStarter.sample[0]))
     }
     #endif

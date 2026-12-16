@@ -775,8 +775,18 @@ public struct ItemDetailScreen: View {
         .accessibilityLabel(Text("Title", bundle: .module))
         .focusable(StarterID.titleField)
         .focused($naming)
-        .task(id: item.id) { if item.title.isEmpty { naming = true } }
+        .task(id: item.id) { if item.title.isEmpty { await askForTheCursor() } }
         .onSubmit { naming = false }
+    }
+
+    /// Puts the cursor in the title, asking again until the field has it, for
+    /// a second at most: SwiftUI asks the window once for each request, and
+    /// drops it, `naming` still false, when the window refuses.
+    private func askForTheCursor() async {
+        for _ in 0..<20 where !naming && !Task.isCancelled {
+            naming = true
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     private var toggle: some View {
