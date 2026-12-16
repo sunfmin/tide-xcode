@@ -16,15 +16,17 @@ final class PushTests: XCTestCase {
     }
 
     /// The refused screen names the system's app as the platform does.
-    func testARefusalNamesThePlatformsSettingsApp() {
+    func testARefusalNamesThePlatformsSettingsApp() throws {
         let run = PushFlow.scenarios.first { $0.id == "push-denial" }!.finish
-        let denied = PushFlow.semantics(of: run.state).first { $0.id == PushID.denied }
+        let denied = try XCTUnwrap(PushFlow.semantics(of: run.state).first { $0.id == PushID.denied }).label
         #if os(macOS)
         let settings = "System Settings"
         #else
         let settings = "Settings"
         #endif
-        XCTAssertEqual(denied?.label, "Notifications are off. Turn them on in \(settings).")
+        // The sentence is the app's to write: only the name in it is held.
+        XCTAssertTrue(denied.contains(settings), denied)
+        XCTAssertEqual(denied.contains("System Settings"), settings == "System Settings", denied)
     }
 
     func testTheTokenIsUploadedForTheAccount() async {
