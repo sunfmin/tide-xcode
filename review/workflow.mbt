@@ -89,6 +89,8 @@ pub let instructions : String =
   #|A `warning` is a departure the author must correct or explain. A `review` is a judgment for the owner to weigh. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
   #|
   #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+  #|
+  #|`plan` is the text of the app's design plan, null when it has none. A plan names the app's signature: the one element that shows the app's subject rather than names it, and the screens that hold it; or it says there is none and why, a valid answer for an app that is better plain. Compare the captures with it, once for the app, and let that stand for the AD-148 question of `rubric`. Raise one `warning`, AD-148 first in its `guidance` and its `element` null, on the first capture of scope of the main screen that holds content, when the plan has neither a signature nor a reason for none, or when the signature it names is not drawn on a screen it says holds it. What an app of any subject could show as it is (a check, a stock symbol, the accent color, a feeling, the words alone) is no signature, whatever the plan calls it. Raise nothing about it when the signature is drawn, when the plan gives its reason for none, or when no capture of scope is of a screen and state that should hold it. The plan is here for this comparison alone: a departure from any other part of it is no finding.
 
 ///|
 /// A review request: what the reviewer judges, bound to a revision and to
@@ -113,6 +115,9 @@ pub struct Request {
   /// What the rules could not judge of the current evidence.
   unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
+  /// The text of the app's design plan, whose signature the captures are
+  /// compared with; none when the project has no plan.
+  plan : String?
   /// The base's capture of each changed id: what taste is compared with.
   approved : FixedArray[Capture]
   /// The owner's critiques recalled for each capture of scope.
@@ -176,6 +181,10 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "unjudged": ToJson::to_json(self.unjudged),
     "guidance": ToJson::to_json(self.guidance),
     "rubric": rubric(self.guidance),
+    "plan": match self.plan {
+      Some(plan) => Json::string(plan)
+      None => Json::null()
+    },
     "approved": ToJson::to_json(self.approved),
     "critiques": ToJson::to_json(self.critiques),
     "recurring": ToJson::to_json(self.recurring),
@@ -237,14 +246,15 @@ pub impl ToJson for Request with fn to_json(self) {
 /// The request for `current`'s review against `base`, the evidence last
 /// reviewed: the captures in scope, every finding the rules make on all of
 /// `current`, the catalog entries a reviewer judges on their platforms,
-/// each changed capture's approved one, and the owner's `critiques`
-/// recalled for the captures most like them.
+/// each changed capture's approved one, the app's design `plan`, and the
+/// owner's `critiques` recalled for the captures most like them.
 pub fn request(
   current : Evidence,
   base : Evidence?,
   system : @tokens.DesignSystem,
   catalog : Array[@design.Entry],
   critiques~ : Array[Critique] = [],
+  plan? : String,
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
@@ -268,6 +278,7 @@ pub fn request(
     findings: FixedArray::from_array(run(all, ids, system)),
     unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
+    plan,
     approved: FixedArray::from_array(
       match base {
         Some(base) =>
@@ -477,7 +488,7 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
     "uncovered", "failed", "left_out", "findings", "unjudged", "guidance", "rubric",
-    "approved", "critiques", "recurring", "digest",
+    "plan", "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -562,7 +573,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Missing =>
       "No review record was given: run `review run` on this request. When the reviewer is unavailable, the change waits; nothing stands in for the review."
     Stale =>
-      "The record answers another request: the evidence, the design system or the base changed since. Run `review request` and `review run` again."
+      "The record answers another request: the evidence, the design system, the design plan or the base changed since. Run `review request` and `review run` again."
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>

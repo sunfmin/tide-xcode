@@ -1,6 +1,6 @@
 # Design plan
 
-The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list.
+The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list; its list and form are a starting point. Choose the main screen's shape from your app's content: a grid of pictures, a chart, a timeline, a calendar, one large value or a list, native components first.
 
 ## Brief
 
@@ -10,7 +10,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 
 - Tint: the design system's `accent`, on every interactive element and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white, on a prominent button, a selected row and a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`, whose knob is white), as no one dark-mode value does both (AD-075). All other colors but the quiet text's are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).
 - Quiet text (`text.secondary`: a done item's title, a state's description, the header and footer of a List or Form section once a screen has one) is a grey of the app's own, 4.5:1 and more on every surface, the sidebar's glass among them, where the system's `secondaryLabel` is 3:1 and less.
-- Type roles: the platform's text styles, no custom sizes. iOS: large title on the iPhone's list, the sidebar's own small one on the iPad (AD-158), `title3` semibold for the item's title on its own screen, `body` for rows. Mac: 13 pt `body`, `title2` semibold for the opened item's heading (AD-175). Three sizes a screen at most (AD-151).
+- Type roles: the platform's text styles, no custom sizes. iOS: large title on the iPhone's list, the sidebar's own small one on the iPad (AD-158), `title3` semibold for the item's title on its own screen, `body` for rows. Mac: 13 pt `body`, the opened item's title among it, in its form's field (AD-175). Three sizes a screen at most (AD-151).
 - Spacing: the design system's 4/8/16/24 scale; the Mac window's margins 20 pt, related controls 8 pt (AD-183).
 - Controls: 44 pt targets on iOS, where a List sizes its own rows, past that already; on the Mac `.controlSize` decides, never 44 pt.
 
@@ -30,9 +30,11 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 - Primary actions stay enabled at rest (AD-196): Add asks for nothing first. Where there is no list to add to (loading, failed, denied) the `+` stays in its bar, disabled, so neither it nor the title moves as loading ends (AD-004).
 - A row's text starts every line at one edge, at each text size: after the check, and at the accessibility sizes under it, the check alone above the text. There the system's own row wraps a title back under the check, and a title kept beside it would lose about a quarter of the iPhone's width, where a long word can break.
 
-## The one bold place
+## The signature
 
-A done item's check: a filled circle in the accent. Everything around it stays quiet (AD-148).
+The one element that shows the app's subject rather than names it: which screens hold it, what it looks like with no content yet, at the largest text size and in dark. Or "None, because …".
+
+None, because a to-do's subject is its words: a picture or a chart beside them would say nothing they do not, and the app is better as a plain list. The one thing that stands out is a done item's check, a filled circle in the accent, as in any list with checks; everything around it stays quiet (AD-148).
 
 ## Sample content
 
