@@ -912,6 +912,12 @@ source = "docs/adr/0042-trimmed-simulators.md:7"
 check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn"]
 
 [[promise]]
+name = "trimmed-list-reaches-each-simulator"
+says = "So the list reaches each simulator at its next run and never under another run."
+source = "docs/adr/0042-trimmed-simulators.md:7"
+check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
+
+[[promise]]
 name = "two-kept-simulators-alike"
 says = "There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds."
 source = "docs/adr/0042-trimmed-simulators.md:9"
