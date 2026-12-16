@@ -653,6 +653,45 @@ test "target_size: a field in a list row is measured by the row's height, its hi
 }
 
 ///|
+test "target_size: a slider in a list row of any height is measured by the row's; one in no row is not, whatever its frame" {
+  let screen = [
+    section("screen", [0, 0, 1032, 1376], background="#F2F2F7"),
+    section("list", [0, 0, 1032, 1376], background="#F2F2F7"),
+  ]
+  let row = frame => section("row", frame, background="#FFFFFF")
+  let slider = frame => el("left", "slider", frame, fields={ "label": "Left" })
+  // As an iPad on iOS 27.2 draws them: beside its label, under it, and both
+  // at accessibility3.
+  for
+    stock in [
+      [row([376, 350.5, 560, 61]), slider([644, 365.5, 220, 31])],
+      [row([376, 445, 560, 102.5]), slider([396, 495, 520, 31])],
+      [row([446, 458.5, 560, 130]), slider([466, 534, 220, 31])],
+      [row([446, 607.5, 560, 182]), slider([466, 737, 520, 31])],
+    ] {
+    assert_eq(finds("target_size", [..screen, ..stock], platform="iPadOS"), [])
+  }
+  let judged = ["target_size:S/s#left"]
+  let free = slider([40, 512, 952, 31])
+  assert_eq(finds("target_size", [..screen, free], platform="iPadOS"), judged)
+  // Its correction is one that clears it: no frame does.
+  let e = evidence("r1", [
+    capture("S", "s", [..screen, free], platform="iPadOS", host="iOS"),
+  ])
+  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
+    .filter(f => f.finding().key() == judged[0])
+    .map(f => ToJson::to_json(f.finding()).stringify())
+  assert_eq(said.length(), 1)
+  assert_true(said[0].contains("put it in a List's or Form's row"))
+  // A row gives a slider no width.
+  let narrow = [row([376, 350.5, 560, 61]), slider([644, 365.5, 40, 31])]
+  assert_eq(
+    finds("target_size", [..screen, ..narrow], platform="iPadOS"),
+    judged,
+  )
+}
+
+///|
 test "spacing: a centred stack's gaps are the system's on the Mac, not judged" {
   // ContentUnavailableView on macOS: its title (with its symbol), 6 pt to
   // its description, 18 pt to its action, all centred on one axis.
