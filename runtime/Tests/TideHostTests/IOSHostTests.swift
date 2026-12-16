@@ -36,6 +36,28 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertEqual(built.seconds, 6.5)
     }
 
+    /// Every run of one runtime builds the app in one scratch path: one
+    /// that finds another building there waits for it, then builds.
+    func testTheAppIsBuiltByOneRunAtATimeTheOtherWaiting() throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-ios-app-\(UUID().uuidString)/.build/ios-simulator").path
+        defer { try? FileManager.default.removeItem(atPath: URL(fileURLWithPath: scratch).deletingLastPathComponent().deletingLastPathComponent().path) }
+        try FileManager.default.createDirectory(atPath: URL(fileURLWithPath: scratch).deletingLastPathComponent().path, withIntermediateDirectories: true)
+        let other = open(scratch + ".lock", O_CREAT | O_RDWR, 0o600)
+        XCTAssertGreaterThanOrEqual(other, 0)
+        XCTAssertEqual(flock(other, LOCK_EX), 0)
+        nonisolated(unsafe) var built = false
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            built = (try? AppBuild.exclusively(scratch) { true }) ?? false
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 0.5), .timedOut, "built while another run built there")
+        close(other)
+        XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+        XCTAssertTrue(built)
+        XCTAssertEqual(try AppBuild.exclusively(scratch) { 7 }, 7, "the lock is let go after each build")
+    }
+
     func testAProfileLetsTheIdentityRunTheAppOnlyUnexpiredForItsTeamOnAMacItLists() {
         // The plist a profile decodes to, with one certificate.
         let certificate = Data("the identity's certificate".utf8)

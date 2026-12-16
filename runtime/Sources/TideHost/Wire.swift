@@ -131,7 +131,8 @@ public struct Mark: Codable, Equatable {
         case build
         /// The kept simulator `of` booting.
         case boot
-        /// The kept simulator `of` and its twin both held by other runs.
+        /// What the run needs, `of`, held by other runs: a kept simulator
+        /// and its twin, or the build of the iOS host's app.
         case wait
         /// The app launched, and its captures drawn.
         case draw

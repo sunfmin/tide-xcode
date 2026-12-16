@@ -6,7 +6,8 @@ pub(all) enum Phase {
   Build
   /// A kept simulator booting.
   Boot
-  /// A kept simulator and its twin both held by other runs.
+  /// What the run needs held by other runs: a kept simulator and its twin,
+  /// or the build of the iOS host's app.
   Wait
   /// The app launched, and its captures drawn.
   Draw
@@ -93,8 +94,7 @@ pub fn Telling::hear(self : Telling, mark : Mark) -> Array[String] {
       (match mark.phase {
         Build => "building \{of}"
         Boot => "booting the simulator \{of}"
-        Wait =>
-          "waiting for the simulator \{of} or its twin, which other runs hold"
+        Wait => "waiting for \{of}, which other runs hold"
         Draw => "drawing"
       }),
     )
@@ -135,7 +135,7 @@ fn Telling::ended(self : Telling, at : Double) -> Array[String] {
     (match mark.phase {
       Build => "built \{of} in \{took}"
       Boot => "booted the simulator \{of} in \{took}"
-      Wait => "has a simulator, after waiting \{took}"
+      Wait => "waited \{took} for \{of}"
       Draw => "drew for \{took}\{self.drawn}"
     }),
   ]
