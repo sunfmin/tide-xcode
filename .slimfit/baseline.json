@@ -415,6 +415,15 @@
       "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
       "hash": "bf600081a39884fa",
       "reason": "the live push client: the system's prompt, APNs registration and Settings answer only a signed app; the fixture client stands in at the seam PushTests assert"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "start": 214,
+      "end": 235,
+      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
+      "hash": "5e3185bb6e6ac1b8",
+      "reason": "the Mac's menu commands: SwiftUI builds Commands only into a running App's menu bar, which no test has; the actions they send are asserted on the reducer in ScenarioTests"
     }
   ],
   "kept_levels": [
