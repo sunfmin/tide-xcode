@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Partial evidence goes to `.build/tide/evidence.partial/`, never over the last whole evidence.",
+  "source": "docs/adr/0042-partial-evidence.md:9"
+}

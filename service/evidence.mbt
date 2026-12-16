@@ -72,14 +72,12 @@ fn left_out(
   m : @project.Manifest,
   platforms : FixedArray[@design.Platform],
 ) -> FixedArray[@design.Platform] raise Stop {
-  for p in platforms {
-    if !m.platforms.contains(p) {
-      raise Stop(
-        @core.Answer::usage(
-          "`evidence --platform \{p.name()}`: the project targets \{m.platforms.iter().map(t => t.name()).join(", ")} alone",
-        ),
-      )
-    }
+  if platforms.iter().find_first(p => !m.platforms.contains(p)) is Some(p) {
+    raise Stop(
+      @core.Answer::usage(
+        "`evidence --platform \{p.name()}`: the project targets \{m.platforms.iter().map(t => t.name()).join(", ")} alone",
+      ),
+    )
   }
   FixedArray::from_iter(m.platforms.iter().filter(p => !platforms.contains(p)))
 }

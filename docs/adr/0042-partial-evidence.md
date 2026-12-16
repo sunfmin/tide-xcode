@@ -1,4 +1,4 @@
-# 0041 · Evidence of some platforms is partial, and passes nothing
+# 0042 · Evidence of some platforms is partial, and passes nothing
 
 Accepted 2026-12-16. Claude, for Felix, from the trial of 0.1.54: on an iPad and Mac project, a look at one change on the Mac waited for the iPad's captures too, 246 s in place of 115 to 178 s, and 2250 s for the shared simulators before that. A copy of the project cut down by hand to the Mac was drawn 735 s before the first iPad capture, and its review's findings were corrected before the iPad was drawn at all. It amends [ADR 0023](0023-host-failure-costs-its-platforms.md).
 

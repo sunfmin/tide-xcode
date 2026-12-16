@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`evidence --platform` draws only the platforms named, and runs no host the others need.",
+  "source": "docs/adr/0042-partial-evidence.md:7"
+}

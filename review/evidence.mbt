@@ -182,11 +182,10 @@ pub fn Evidence::without(
   self : Evidence,
   platforms : FixedArray[@design.Platform],
 ) -> Evidence {
-  let captures = self.captures
+  let kept = self.captures
     .iter()
     .filter(c => !platforms.contains(c.variant.platform))
-    .collect()
-  { ..self, captures: FixedArray::from_array(captures), }
+  { ..self, captures: FixedArray::from_iter(kept), }
 }
 
 ///|

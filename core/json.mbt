@@ -290,12 +290,9 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
         object.get("platforms").unwrap_or(Json::array([])),
         path~,
       )
-      let platforms = []
-      for code in codes {
-        if coded(@design.Platform::all(), Some(code), path) is Some(p) {
-          platforms.push(p)
-        }
-      }
+      let platforms = codes.filter_map(code => {
+        coded(@design.Platform::all(), Some(code), path)
+      })
       Evidence(
         dir=field(object, "dir", path),
         platforms=FixedArray::from_array(platforms),
