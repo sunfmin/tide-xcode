@@ -12,6 +12,8 @@ A `DatePicker`, whatever its style, is one `picker` with the semantic ID it was 
 
 On iOS and iPadOS a `picker` in a list row is measured by the row, its height as a field's is and its width too, as a one-letter choice is drawn narrow. On macOS its height is the system's.
 
+Such a row is under twice the target tall, but a menu `Picker` whose value iOS puts under its label has one of any height (89 pt, 110.5 with a longer label). It is known by what it holds: the picker alone, at its foot. Rejected: a larger bound, which takes in an app's small picker in a tall row. One with a hidden label the app aligns to a tall row's foot reads the same and is not judged. (Amended 2026-12-16, Claude for Felix.)
+
 A Mac's `LabeledContent` value is one text named by itself, not by the label beside it.
 
 On iOS and iPadOS an element whose words do not fit its width is `truncated`: a menu `Picker` whose value's label needs more width than it has ("Ev…hs"), and a text broken inside a word ("La/st/do/ne"), two lines or more with a piece no line may break inside wider than its frame. One mark and one rule serve both, as both are corrected by width. (Amended 2026-12-16, Claude for Felix.)
