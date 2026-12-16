@@ -156,14 +156,18 @@ pub fn serving(
 
 ///|
 /// Status: ready, as `provider`, on the runtimes a host measured as
-/// `measured` serves.
-pub fn status(provider : String, measured : @protocol.Runtime) -> Json {
+/// `measured` serves for a project that `declared` its platforms.
+pub fn status(
+  provider : String,
+  measured : @protocol.Runtime,
+  declared? : Array[@design.Platform],
+) -> Json {
   {
     "ready": true,
     "message": "ready",
     "moonlight:provider": Json::string(provider),
     "moonlight:profiles": [Json::string(@protocol.profile_version)],
-    "moonlight:runtimes": @json.to_json(runtimes(measured)),
+    "moonlight:runtimes": @json.to_json(runtimes(measured, declared?)),
   }
 }
 
@@ -223,10 +227,12 @@ pub(all) struct Requested {
 
 ///|
 /// New Session's body read: `alwaysMatch`, then `firstMatch`'s first entry
-/// over it, negotiated and bound on a host measured as `measured`.
+/// over it, negotiated and bound on a host measured as `measured`, for a
+/// project that `declared` its platforms.
 pub fn requested(
   body : Json,
   measured : @protocol.Runtime,
+  declared? : Array[@design.Platform],
 ) -> Requested raise WireError {
   let caps : Map[String, Json] = Map([])
   if body is Object(o) && o.get("capabilities") is Some(Object(c)) {
@@ -249,7 +255,7 @@ pub fn requested(
   {
     version,
     target,
-    runtime: bind(measured, target),
+    runtime: bind(measured, target, declared?),
     scenario: match caps.get(@protocol.capability_scenario) {
       Some(String(s)) => Some(s)
       _ => None

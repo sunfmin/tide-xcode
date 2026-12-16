@@ -21,13 +21,15 @@ pub fn registry(env : Map[String, String]) -> String? {
 
 ///|
 /// What the endpoint at `url` says of itself: its process, the runtimes its
-/// Status lists for a host that measured `measured`, the app its sessions
+/// Status lists for a host that measured `measured` and a project that
+/// `declared` its platforms, the app its sessions
 /// show, once it is known, and the real path of the package it serves.
 pub fn registration(
   url : String,
   pid~ : Int32,
   provider~ : String,
   measured~ : @protocol.Runtime,
+  declared? : Array[@design.Platform],
   app~ : @protocol.App?,
   package_dir~ : String?,
   started~ : String,
@@ -37,7 +39,7 @@ pub fn registration(
     pid,
     profile: @protocol.profile_version,
     provider,
-    runtimes: runtimes(measured),
+    runtimes: runtimes(measured, declared?),
     app,
     package_: package_dir,
     started,

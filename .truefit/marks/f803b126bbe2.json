@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The runtimes Status lists, the registry's `runtimes` and those a New Session binds to are ADR 0018's only for the platforms the endpoint's project declares in its manifest: an iPad and Mac project's iOS endpoint serves `ipados` alone, an iPhone and Mac one's `ios` alone, one with all three both.",
+  "source": "docs/adr/0061-declared-platforms-alone.md:7",
+  "why": "a rejected option, no promise"
+}

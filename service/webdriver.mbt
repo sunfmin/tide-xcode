@@ -50,6 +50,9 @@ priv struct Provider {
   options : WebdriverOptions
   /// The variants its project is shown in, in place of its prototype's.
   own : Array[@hostwire.Variant]?
+  /// The platforms its project declares, which alone it serves; none for a
+  /// package that is no project.
+  declared : Array[@design.Platform]?
   /// What a host it starts runs in.
   group : @async.TaskGroup
   mut host : Host?
@@ -80,6 +83,7 @@ priv struct Provider {
 fn Provider::new(
   options : WebdriverOptions,
   own : Array[@hostwire.Variant]?,
+  declared : Array[@design.Platform]?,
   group : @async.TaskGroup,
   runtime : @protocol.Runtime,
   app : @protocol.App?,
@@ -87,6 +91,7 @@ fn Provider::new(
   {
     options,
     own,
+    declared,
     group,
     host: None,
     hosting: @async.Mutex(),
@@ -115,6 +120,11 @@ async fn webdriver(
     Some(dir) => own_variants(dir, options.platform)
     None => None
   }
+  let declared = match options.package_dir {
+    Some(dir) if @fs.exists(at(dir, @project.manifest_path)) =>
+      Some(Array::from_fixed_array(see(dir).manifest.platforms))
+    _ => None
+  }
   let (runtime, prototypes) = built_host(options) catch {
     e =>
       return @core.Answer::refuse(
@@ -127,7 +137,7 @@ async fn webdriver(
   let mut served = 0
   let mut answer = None
   @async.with_task_group(group => {
-    let provider = Provider::new(options, own, group, runtime, app)
+    let provider = Provider::new(options, own, declared, group, runtime, app)
     // Loopback alone: the endpoint is reached from another machine only
     // through a forward the owner sets up (Rex), never by listening wider.
     let server = @http.Server(
@@ -333,7 +343,14 @@ async fn Provider::answer(
 ) -> (Json, Double) {
   match routed.command {
     Status =>
-      return (@webdriver.status(self.options.provider, self.runtime), 0.0)
+      return (
+        @webdriver.status(
+          self.options.provider,
+          self.runtime,
+          declared?=self.declared,
+        ),
+        0.0,
+      )
     NewSession => return (self.new_session(body), 0.0)
     Unsupported(name) =>
       raise @webdriver.fail(
@@ -460,14 +477,14 @@ async fn Provider::answer(
 /// holding it is what lets a client drive the session.
 async fn Provider::new_session(self : Provider, body : Json) -> Json {
   // What no host here would serve is refused before one starts.
-  @webdriver.requested(body, self.runtime) |> ignore
+  @webdriver.requested(body, self.runtime, declared?=self.declared) |> ignore
   self.opening = self.opening + 1
   defer {
     self.opening = self.opening - 1
     self.left = @async.now()
   }
   let host = self.hosted()
-  let asked = @webdriver.requested(body, host.runtime)
+  let asked = @webdriver.requested(body, host.runtime, declared?=self.declared)
   let id = random_id()
   let (session, open) = @webdriver.Session::new(id, asked, host.catalogs)
   if host.ask(open, session=id) is Err(fault) {

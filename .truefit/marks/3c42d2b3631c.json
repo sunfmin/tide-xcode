@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Leaving the runtimes as the host renders them and having Moonlight read the project: the endpoint is what knows the project, and every reader of the registry would have to learn it again.",
+  "source": "docs/adr/0061-declared-platforms-alone.md:13",
+  "why": "a rejected option, no promise"
+}
