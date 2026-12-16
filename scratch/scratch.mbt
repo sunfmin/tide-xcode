@@ -1,13 +1,13 @@
 ///|
-/// How the name of every scratch directory starts, in
-/// `~/Library/Caches/tide-xcode-scratch`:
-/// `scripts/scratch-left.sh` reads it from this line,
-/// and the gate fails on one of them the tests leave.
+/// How the name of every scratch directory starts, and the
+/// directory that holds them all, `<prefix>scratch`:
+/// `scripts/scratch-left.sh` reads it from this line, and the gate fails on
+/// one of them the tests leave.
 pub let prefix : String = "tide-xcode-"
 
 ///|
 /// `body` run on a new, empty directory of its own,
-/// `<scratch>/<prefix><name>.<pid>.<random>`, which is removed with all it
+/// `<base>/<prefix><name>.<pid>.<random>`, which is removed with all it
 /// holds when `body` ends, whether it returns, raises or is cancelled.
 pub async fn[T] with_dir(name : StringView, body : async (String) -> T) -> T {
   let dir = dir(name)
@@ -16,34 +16,40 @@ pub async fn[T] with_dir(name : StringView, body : async (String) -> T) -> T {
 }
 
 ///|
-/// A new, empty directory `<scratch>/<prefix><name>.<pid>.<random>`, for what
+/// A new, empty directory `<base>/<prefix><name>.<pid>.<random>`, for what
 /// outlives one block (a bench its tests share): its maker removes it with
 /// `remove`. A block's own is `with_dir`'s.
 ///
-/// `<scratch>` is `~/Library/Caches/tide-xcode-scratch`, which holds nothing
-/// else. Not `/tmp`, where `@fs.tmpdir` makes them: a run ended by SIGKILL
-/// leaves its own, and `/tmp` is every program's. Nor `$TMPDIR`: linking a
-/// project reads each directory above it whole (`dsymutil`), 1.5 to 3.7 s a
-/// link with 850,000 entries there and 0.04 s here (2026-12-16).
-/// `$PPID` is this process, the shell's parent; both programs are named by
-/// path, as a test may point `PATH` elsewhere.
+/// `<base>` is `${XDG_CACHE_HOME:-~/.cache}/<prefix>scratch`, which holds
+/// nothing else. Not `/tmp`, where `@fs.tmpdir` makes them on macOS and
+/// Linux: every program shares it, and a run ended by SIGKILL leaves its
+/// own. Nor `$TMPDIR`: macOS's `dsymutil` reads each directory above what it
+/// links whole, 1.5 to 3.7 s a link with 850,000 entries there. On Windows
+/// `@fs.tmpdir` takes the user's own temporary directory, and serves.
+/// Elsewhere a shell makes it, its `$PPID` this process; its `PATH` is the
+/// system's, as a test may point this process's elsewhere.
 pub async fn dir(name : StringView) -> String {
-  let made = @process.run(
-    "/bin/sh",
-    [
-      "-c",
-      "base=$HOME/Library/Caches/tide-xcode-scratch; /bin/mkdir -p \"$base\" && exec /usr/bin/mktemp -d \"$base/$1.$PPID.XXXXXXXX\"",
-      "sh",
-      "\{prefix}\{name}",
-    ],
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-  guard made.exit_code == 0 else {
-    fail("no scratch directory: \{made.stderr_text()}")
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    return @fs.tmpdir(prefix="\{prefix}\{name}")
   }
-  made.stdout_text().trim_end(chars="\n").to_owned()
+  let script =
+    #|PATH=/usr/bin:/bin
+    #|base=${XDG_CACHE_HOME:-${HOME:?}/.cache}/$1scratch
+    #|mkdir -p "$base" && exec mktemp -d "$base/$1$2.$PPID.XXXXXXXX"
+  // Cancelled between the making and the answer, it would be nobody's.
+  let ran = @async.protect_from_cancel(() => {
+    @process.run(
+      "/bin/sh",
+      ["-c", script, "sh", prefix, name.to_owned()],
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+  })
+  guard ran.exit_code == 0 else {
+    fail("no scratch directory: \{ran.stderr_text()}")
+  }
+  ran.stdout_text().trim_end(chars="\n").to_owned()
 }
 
 ///|

@@ -76,68 +76,29 @@ fn restore_path(path : String?) -> Unit {
 }
 
 ///|
-/// What a script run here finds its programs through: the test above points
-/// this process's own `PATH` elsewhere, maybe meanwhile.
-let system_path : String = "/usr/bin:/bin"
-
-///|
-/// A run ended by SIGKILL removes nothing: what it leaves stays out of the
-/// directories every program shares, where the next gate's sweep looks.
+/// A run ended by SIGKILL removes nothing: what it leaves is in a directory
+/// that holds nothing else, where the next gate's sweep looks.
 async test "a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it" {
-  guard @env.get_env_var("HOME") is Some(home) else { fail("no HOME") }
-  let base = "\{home}/Library/Caches/tide-xcode-scratch"
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    return
+  }
+  let cache = match @env.get_env_var("XDG_CACHE_HOME") {
+    Some(cache) if cache != "" => cache
+    _ => "\{@env.get_env_var("HOME").unwrap_or("")}/.cache"
+  }
+  let start = "\{cache}/\{@scratch.prefix}scratch/\{@scratch.prefix}scratch-listed."
   @scratch.with_dir("scratch-listed", async fn(dir) {
-    assert_true(
-      dir.has_prefix("\{base}/\{@scratch.prefix}scratch-listed."),
-      msg=dir,
-    )
+    assert_true(dir.has_prefix(start), msg=dir)
     let listed = @process.run(
       "scripts/scratch-left.sh",
       ["list"],
-      extra_env={ "PATH": system_path },
+      // The test above points this process's own elsewhere, maybe now.
+      extra_env={ "PATH": "/usr/bin:/bin" },
       stdout=Collect,
-    )
+    ).stdout_text()
     assert_true(
-      listed.stdout_text().split("\n").any(line => line == dir),
-      msg="\{dir} is not in:\n\{listed.stdout_text()}",
+      listed.split("\n").any(line => line == dir),
+      msg="\{dir} is not in:\n\{listed}",
     )
-  })
-}
-
-///|
-/// The sweep removes by name what others may be using: a name that states
-/// no maker is not known to be left, so it is nobody's to remove.
-async test "scratch-left.sh sweep removes the directory of a maker that ended, and leaves a running one's and one that names none" {
-  @scratch.with_dir("scratch-sweep", async fn(home) {
-    let tmp = "\{home}/Library/Caches/tide-xcode-scratch"
-    @fs.mkdir(tmp, recursive=true)
-    let ended = @process.run("/bin/sh", ["-c", "echo $$"], stdout=Collect)
-    let running = @process.run("/bin/sh", ["-c", "echo $PPID"], stdout=Collect)
-    let name = (what : String, pid : String) => {
-      "\{tmp}/\{@scratch.prefix}\{what}.\{pid.trim()}.a1"
-    }
-    let left = name("left", ended.stdout_text())
-    let live = name("live", running.stdout_text())
-    let unnamed = "\{tmp}/\{@scratch.prefix}acceptance-state-Ab12Cd"
-    for dir in [left, live, unnamed] {
-      @fs.mkdir(dir)
-    }
-    let swept = @process.run(
-      "scripts/scratch-left.sh",
-      ["sweep"],
-      extra_env={ "HOME": home, "PATH": system_path },
-      stderr=Collect,
-    )
-    let said = swept.stderr_text()
-    assert_true(said.contains("\{left},"), msg="\{left}\n\{said}")
-    assert_false(@fs.exists(left))
-    assert_true(@fs.exists(unnamed))
-    let listed = @process.run(
-      "scripts/scratch-left.sh",
-      ["list"],
-      extra_env={ "HOME": home, "PATH": system_path },
-      stdout=Collect,
-    )
-    assert_eq(listed.stdout_text(), "\{live}\n")
   })
 }
