@@ -36,9 +36,10 @@ final class BuilderTests: XCTestCase {
         let package = try BuilderTests.package()
         defer { try? FileManager.default.removeItem(at: package) }
         let scratch = package.appendingPathComponent(".build/shared").resolvingSymlinksInPath()
-        // SwiftPM's lock on a scratch path: a file in the temporary
-        // directory named by the path, `/` as `_`, locked with fcntl.
-        let lock = FileManager.default.temporaryDirectory
+        // SwiftPM's lock on a scratch path: a file in `TMPDIR`, which
+        // Foundation's temporary directory does not follow, named by the
+        // path, `/` as `_`, locked with fcntl.
+        let lock = (ProcessInfo.processInfo.environment["TMPDIR"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory)
             .appendingPathComponent(scratch.path.replacingOccurrences(of: "/", with: "_") + ".lock")
         let fd = open(lock.path, O_RDWR | O_CREAT, 0o644)
         defer { try? FileManager.default.removeItem(at: lock) }
