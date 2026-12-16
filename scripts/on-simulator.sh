@@ -7,9 +7,10 @@
 # that was not booted before it, but one another run draws in now. It exits
 # with the command's exit code.
 #
-# On a factorium host, the run holds one of the host's simulator slots too,
-# as many as there are kept simulators of a device class:
-#   factorium worker exclusive --resource host --resource ios-simulator -- \
+# On a factorium host, the run holds one slot of tide-simulator too, which has
+# as many as there are kept simulators of a device class. ios-simulator is
+# for other repos' simulators:
+#   factorium worker exclusive --resource host --resource tide-simulator -- \
 #       <this repo>/scripts/on-simulator.sh <command>...
 # gate.sh needs neither: no test it runs boots a simulator.
 #

@@ -39,7 +39,7 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/mode
 # once, so a run with no new version costs its build and the tasks line.
 # The benchmark draws iPhone and iPad captures in the kept simulators:
 # scripts/on-simulator.sh shuts down those it booted. [idle] has no
-# `resources`, so it runs outside the host's ios-simulator slot. [gate]
+# `resources`, so it runs outside the host's tide-simulator slots. [gate]
 # names none: no test of gate.sh boots a simulator.
 # scripts/qa-trial-next.sh, last, is the fallback of the [cut]'s last step
 # (below): it files "QA trial of v<X>" for the version installed, when the
