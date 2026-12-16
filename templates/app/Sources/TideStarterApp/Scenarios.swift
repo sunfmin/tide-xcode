@@ -42,10 +42,10 @@ extension TideStarter {
             expect: [.shows(StarterID.failure), .shows(StarterID.retry), .shows(StarterID.add)]
         ),
         Scenario(
-            "list-denied", "The user denied access", state: AppState(list: .denied),
-            fixtures: AppFixtures(loads: [.items(sample)], grantsAccess: false),
-            steps: [.send(.requestAccess), .advance(300)],
-            expect: [.shows(StarterID.denied), .shows(StarterID.requestAccess), .shows(StarterID.add)]
+            "list-denied", "The user refused access", state: AppState(list: .denied),
+            fixtures: AppFixtures(loads: [.denied]),
+            steps: [.send(.openSettings)],
+            expect: [.shows(StarterID.denied), .shows(StarterID.openSettings), .shows(StarterID.add)]
         ),
         Scenario(
             "recovered", "Fails, then recovers on retry", state: AppState(list: .loading),
