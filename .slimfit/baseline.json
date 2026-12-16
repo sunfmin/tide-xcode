@@ -142,6 +142,14 @@
       "seconds": 4.7914639979336435,
       "suite_seconds": 13.62,
       "reason": "its time is a real window opened anew on every scenario, until AppKit has its title and toolbar: one window reused would show the last scenario's, and fewer scenarios would not hold that the toolbar is the same in each"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.ScenarioTests::testOnlyAnUntitledItemOpensWithTheCursorInItsTitle",
+      "kind": "slow-test",
+      "seconds": 0.6621067126296827,
+      "suite_seconds": 13.62,
+      "reason": "0.5 s of it is the wait that shows a titled item takes no focus, and the rest real windows that refuse the focus twice before they give it: a shorter wait would miss a late focus"
     }
   ],
   "kept_files": [
