@@ -84,7 +84,7 @@ public enum SupportFlow: Prototype {
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
         CapabilityScreen(
             semantics(of: state), symbol: "envelope",
-            field: CapabilityScreen.Field(prompt: "Your message", text: state.draft) { send(.edit($0)) }
+            field: ("Your message", Binding(get: { state.draft }, set: { send(.edit($0)) }))
         ) { id in
             switch id {
             case SupportID.send: send(.send)

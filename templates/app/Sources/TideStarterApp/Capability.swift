@@ -52,25 +52,16 @@ extension Array {
 /// `field`. Choices, rows and a field are a Form's; sentences and actions
 /// alone are centred under `symbol`, as the list draws its own states.
 public struct CapabilityScreen: View {
-    /// The text a `field` item edits.
-    public struct Field {
-        let prompt: LocalizedStringKey
-        let text: String
-        let edit: (String) -> Void
-
-        public init(prompt: LocalizedStringKey, text: String, edit: @escaping (String) -> Void) {
-            self.prompt = prompt
-            self.text = text
-            self.edit = edit
-        }
-    }
-
     let items: [SemanticItem]
     let symbol: String?
-    let field: Field?
+    /// What a `field` item edits.
+    let field: (prompt: LocalizedStringKey, text: Binding<String>)?
     let tap: (String) -> Void
 
-    public init(_ items: [SemanticItem], symbol: String? = nil, field: Field? = nil, tap: @escaping (String) -> Void) {
+    public init(
+        _ items: [SemanticItem], symbol: String? = nil, field: (prompt: LocalizedStringKey, text: Binding<String>)? = nil,
+        tap: @escaping (String) -> Void
+    ) {
         self.items = items
         self.symbol = symbol
         self.field = field
@@ -166,7 +157,7 @@ public struct CapabilityScreen: View {
 
     @ViewBuilder private func draft(_ item: SemanticItem) -> some View {
         if let field {
-            TextField(text: Binding(get: { field.text }, set: field.edit), prompt: Text(field.prompt, bundle: .module), axis: .vertical) {
+            TextField(text: field.text, prompt: Text(field.prompt, bundle: .module), axis: .vertical) {
                 Text(field.prompt, bundle: .module)
             }
             .labelsHidden()
