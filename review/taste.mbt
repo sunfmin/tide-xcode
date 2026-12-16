@@ -167,15 +167,32 @@ fn grouping(role : String) -> Bool {
 }
 
 ///|
-/// The innermost element of `among` grouping `e`, `e` itself aside.
-fn parent(among : Array[Element], e : Element) -> Element? {
-  guard e.box() is Some(b) else { None }
+/// The part of the box between the head and the foot of `window`; all of it
+/// where no window is known or none of it shows.
+fn Box::shown(self : Box, window : Box?) -> Box {
+  guard window is Some(w) else { self }
+  let y = @cmp.maximum(self.y, w.y)
+  let h = @cmp.minimum(self.y + self.h, w.y + w.h) - y
+  if h > 0.0 {
+    { ..self, y, h, }
+  } else {
+    self
+  }
+}
+
+///|
+/// The innermost element of `among` grouping `e`, `e` itself aside: the one
+/// around what shows of `e` in `window`, as a row scrolled partly out of it
+/// stands out of its list too; around the whole of `e` where that is None.
+fn parent(among : Array[Element], e : Element, window~ : Box?) -> Element? {
+  guard e.box() is Some(whole) else { None }
+  let b = whole.shown(window)
   let mut best : (Element, Double)? = None
   for c in among {
     guard grouping(c.role) && c.id != e.id && c.box() is Some(cb) else {
       continue
     }
-    guard b.within(cb) && !b.same(cb) else { continue }
+    guard b.within(cb) && !cb.within(whole) else { continue }
     let area = cb.w * cb.h
     match best {
       Some((_, a)) if a <= area => ()
@@ -527,7 +544,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let card = (e : Element) => {
     guard e.box() is Some(b) && win is Some(wb) else { false }
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
-    let around = parent(filled, e)
+    let around = parent(filled, e, window=win)
     inset &&
     !c.stock(e) &&
     (match around {
@@ -537,7 +554,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   for e in filled {
     guard card(e) else { continue }
-    match parent(filled, e) {
+    match parent(filled, e, window=win) {
       Some(outer) if card(outer) =>
         add(
           Card,
@@ -583,7 +600,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
   let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
   let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
-  let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
+  // What the window's edge cuts is no sibling of what it shows whole: a
+  // scrolled list's gaps are not judged from it.
+  let parent_of = placed.map(e => parent(placed, e, window=None).map(p => p.id))
   // A sibling placed after another on its row (a LabeledContent's value
   // after its label) has its edge from what precedes it: only the edges
   // rows start at are leading edges.
