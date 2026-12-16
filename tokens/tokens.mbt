@@ -170,14 +170,15 @@ fn ColorToken::value(self : ColorToken, appearance : String) -> ColorValue? {
 
 ///|
 /// The color token of the app's tint: its interactive text and symbols, the
-/// asset catalog's accent color and the app icon's fill.
+/// asset catalog's accent color, but a Mac's, and the app icon's fill.
 pub let accent_token : String = "accent"
 
 ///|
 /// The color token under white text: a prominent button's fill, a selected
-/// row's. The accent itself when the system declares none, so a project
+/// row's, and so the asset catalog's accent color on a Mac, where AppKit
+/// fills both with it. The accent itself when the system declares none, so a project
 /// older than the token builds with the views that name it.
-let accent_fill_token : String = "accent.fill"
+pub let accent_fill_token : String = "accent.fill"
 
 ///|
 /// A type token: a text style, or a custom size relative to one.

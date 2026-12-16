@@ -446,6 +446,48 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
   let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
   assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
   assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
+  // On a Mac the accent's fill in each appearance, which AppKit puts a
+  // selected row's white text on.
+  let shown = (accent : String) => {
+    guard @json.parse(accent) is { "colors": Array(colors), .. } else {
+      fail(accent)
+    }
+    colors.map(c => {
+      guard c
+        is {
+          "color": { "components": { "red": String(red), .. }, .. },
+          "idiom": String(idiom),
+          ..
+        } else {
+        fail(c.stringify())
+      }
+      "\{idiom} \{red}\{if c is { "appearances": _, .. } { " dark" } else { "" }}"
+    })
+  }
+  assert_eq(shown(accent), [
+    "universal 0x0A", "universal 0x40 dark", "mac 0x0A", "mac 0x0A dark",
+  ])
+  // A fill that is the accent, or none, gives the Mac no color of its own.
+  for
+    fill in [
+      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#409CFF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+    ] {
+    let same = @tokens.read(
+      @json.parse(
+        text.replace(
+          old="\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+          new=fill,
+        ),
+      ),
+    )
+    guard @project.files(m, same)
+      .iter()
+      .find_first(f => f.path.contains("AccentColor"))
+      is Some(f) else {
+      fail("no accent")
+    }
+    assert_eq(shown(f.content), ["universal 0x0A", "universal 0x40 dark"])
+  }
   let icon = content("App/AppIcon.icon/icon.json")
   assert_true(
     icon.contains("extended-srgb:0.03922,0.37255,0.80000,1.00000"),

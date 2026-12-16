@@ -31,6 +31,7 @@ public final class SceneHost {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         Accessibility.enable()
+        AppAccent.use(builder.package)
         self.builder = builder
         self.scratch = scratch
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -234,6 +235,7 @@ public final class SceneHost {
         }
         let loadMs = Monotonic.since(start)
         self.revision = revision
+        AppAccent.use(builder.package)
         var outcomes: [ReloadReport.Outcome] = []
         for id in sessionIDs {
             let session = sessions[id]!
