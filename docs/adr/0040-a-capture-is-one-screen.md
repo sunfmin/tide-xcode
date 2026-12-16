@@ -1,4 +1,4 @@
-# 0039 · A capture is one screen, and says what it leaves out
+# 0040 · A capture is one screen, and says what it leaves out
 
 Accepted 2026-12-16. Claude, for Felix, from the trial of 0.1.51: on the iPhone at `accessibility3` a form's pickers, toggle and notes lay below the edge, in no picture and no element, and neither `evidence` nor the review of 208 captures said so. It amends [ADR 0021](0021-captures.md).
 

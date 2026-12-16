@@ -42,7 +42,9 @@
         "truncated" : false
       },
       {
+        "background" : "#0A5FCC",
         "enabled" : true,
+        "foreground" : "#FFFFFF",
         "frame" : [
           16,
           40,
@@ -60,10 +62,12 @@
         "label" : "Add",
         "multiline" : false,
         "part" : false,
+        "points" : 17,
         "prominent" : true,
         "role" : "button",
         "selected" : false,
-        "truncated" : false
+        "truncated" : false,
+        "weight" : "semibold"
       },
       {
         "background" : "#F2F2F7",

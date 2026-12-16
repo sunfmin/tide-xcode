@@ -37,6 +37,9 @@ pub struct Element {
   weight : String
   foreground : String?
   background : String?
+  /// Its `foreground` and `background` are read off the pixels of its text,
+  /// smoothed at their edges: near the colors it is drawn in, not exact.
+  measured : Bool
   x : Double?
   y : Double?
   width : Double?
@@ -54,7 +57,8 @@ pub struct Element {
   /// Drawn as the screen's prominent action (`.borderedProminent`, the
   /// default action, on iOS and iPadOS the bar's confirmation placement).
   prominent : Bool
-  /// Read as a heading (the accessibility header trait).
+  /// Read as a heading (the accessibility header trait), as text or, on iOS,
+  /// as the `container` of a List's or Form's section header.
   heading : Bool
   /// A choice drawn as chosen (the accessibility selected trait): a
   /// picker's chip, a segment; its state, not an action.
@@ -263,7 +267,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "id", "role", "text", "label", "value", "localized", "verbatim", "points", "weight",
     "foreground", "background", "frame", "truncated", "hidden", "enabled", "prominent",
-    "heading", "selected", "part", "multiline", "hit",
+    "heading", "selected", "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -284,6 +288,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     weight: o.string_or_none("weight").unwrap_or("regular"),
     foreground: o.string_or_none("foreground"),
     background: o.string_or_none("background"),
+    measured: o.flag("measured", false),
     x: frame.map(b => b.x),
     y: frame.map(b => b.y),
     width: frame.map(b => b.w),
@@ -449,6 +454,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "weight": Json::string(self.weight),
     "foreground": opt(self.foreground),
     "background": opt(self.background),
+    "measured": Json::boolean(self.measured),
     "x": num(self.x),
     "y": num(self.y),
     "width": num(self.width),
@@ -541,6 +547,12 @@ pub(all) struct DrawnElement {
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
   hit : Array[Double]?
   background : String?
+  /// The size of its text, in points, and its weight, as its view says.
+  points : Double?
+  weight : String?
+  /// The color of its faintest text, read off the frame's pixels, its
+  /// `background` then what that text is drawn on.
+  foreground : String?
 }
 
 ///|
@@ -561,6 +573,8 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
     ("text", self.text),
     ("value", self.value),
     ("background", self.background),
+    ("weight", self.weight),
+    ("foreground", self.foreground),
   ]
   for pair in optional {
     if pair.1 is Some(v) {
@@ -581,6 +595,12 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.truncated {
     o["truncated"] = Json::boolean(true)
+  }
+  if self.points is Some(points) {
+    o["points"] = Json::number(points)
+  }
+  if self.foreground is Some(_) {
+    o["measured"] = Json::boolean(true)
   }
   if self.hit is Some(hit) {
     o["hit"] = Json::array(hit.map(n => Json::number(n)))

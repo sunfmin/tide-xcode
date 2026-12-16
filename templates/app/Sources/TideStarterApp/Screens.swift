@@ -103,7 +103,7 @@ struct AppRoot: View {
                 ContentUnavailableView {
                     Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
                 } description: {
-                    Text("Select an item to rename it or mark it done.", bundle: .module)
+                    Text("Select an item to rename it or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
                 }
             } else {
                 // On the pane's own plain background, as "No Item Selected"
@@ -268,7 +268,6 @@ public struct ItemListScreen: View {
         #if !os(macOS)
         List(items) { item in
             NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
-                .frame(minHeight: DesignTokens.Controls.minimumTarget)
         }
         .listStyle(.insetGrouped)
         #endif
@@ -302,7 +301,7 @@ struct ListStatus: View {
             ContentUnavailableView {
                 Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
             } description: {
-                Text("Add the first thing you want to get done.", bundle: .module)
+                Text("Add the first thing you want to get done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
             } actions: {
                 action(Text("Add Item", bundle: .module), StarterID.addFirst, .add)
             }
@@ -330,7 +329,7 @@ struct ListStatus: View {
         ContentUnavailableView {
             Label { title } icon: { Image(systemName: symbol) }
         } description: {
-            description.semantic(id)
+            description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
         } actions: {
             action(button.0, button.1, button.2)
         }
@@ -370,7 +369,7 @@ struct ItemRow: View {
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .strikethrough(item.done)
-            .foregroundStyle(style(!selected && (item.done || item.title.isEmpty) ? Color.secondary : Color.primary))
+            .foregroundStyle(style(!selected && (item.done || item.title.isEmpty) ? DesignTokens.Colors.textSecondary : Color.primary))
         } icon: {
             // The one bold mark: a done item's check, in the accent.
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")

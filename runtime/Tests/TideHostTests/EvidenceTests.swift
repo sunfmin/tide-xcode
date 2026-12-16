@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import UniformTypeIdentifiers
 import TideScene
 import XCTest
@@ -121,6 +122,41 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.value), ["Done", nil])
     }
 
+    /// A text is told only where the window shows it whole: not one past
+    /// its edge, nor one under a bar; one in the bar is. A stock control's
+    /// part has none, nor an empty field, whose placeholder is drawn.
+    func testOnlyTextShownWholeCarriesItsColor() throws {
+        // A red run on white, in the middle of the frame.
+        let png = try EvidenceTests.png(width: 40, height: 20, red: CGRect(x: 10, y: 8, width: 8, height: 2))
+        let window = CGSize(width: 40, height: 20)
+        func ink(_ found: [Found]) -> String? {
+            Evidence.elements(found, png: png, scale: 1, window: window)[0].foreground
+        }
+        let whole = CGRect(x: 5, y: 4, width: 20, height: 10)
+        let text = Found(id: "t", role: "text", text: "Hi", frame: whole)
+        XCTAssertEqual(ink([text]), "#FF0000")
+        XCTAssertNil(ink([Found(id: "t", role: "text", text: "Hi", frame: whole.offsetBy(dx: 0, dy: -6))]), "past the top")
+        XCTAssertNil(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 6))]), "under a bar")
+        XCTAssertEqual(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 20))]), "#FF0000", "in the bar")
+        XCTAssertNil(ink([Found(id: "t", role: "text_field", text: "", frame: whole)]), "a placeholder")
+        XCTAssertNil(ink([Found(id: "t", role: "button", label: "Hi", frame: whole, part: true)]), "a part")
+        let picture = try EvidenceTests.png([0x000000, 0x3060A0, 0x90C040, 0xF0E0D0, 0xFFFFFF])
+        let over = Found(id: "t", role: "text", text: "Hi", frame: CGRect(x: 0, y: 0, width: 5, height: 1))
+        XCTAssertNil(Evidence.elements([over], png: picture, scale: 1, window: CGSize(width: 5, height: 1))[0].foreground, "over a picture")
+    }
+
+    /// The font of a label of several: the smallest, and of one size the
+    /// lighter, as contrast asks the most of it.
+    func testALabelsFontIsItsSmallestAndLightest() {
+        XCTAssertEqual(TextFont(name: ".SFNS-Semibold", points: 13).weight, "semibold")
+        XCTAssertEqual(TextFont(name: "Avenir-UltraLight", points: 13).weight, "ultralight")
+        XCTAssertEqual(TextFont(name: "Georgia", points: 13).weight, "regular")
+        let (title, bold, small) = (TextFont(name: "A", points: 17), TextFont(name: "A-Bold", points: 13), TextFont(name: "A", points: 13))
+        XCTAssertEqual(TextFont.least([title, bold, small]), small)
+        XCTAssertEqual(TextFont.least([title, small, bold]), small)
+        XCTAssertNil(TextFont.least([]))
+    }
+
     /// When two colors cover as much of an area, the background is the
     /// lower `#RRGGBB` of the two, the same whichever is drawn first.
     func testATieOfColorsAnswersTheLowerOne() throws {
@@ -236,7 +272,7 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
     }
 
-    func testOnlyAnIPadsSimulatedCaptureSaysItsSidebarsGlassIsBlurredLess() {
+    func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {
         func glass(_ platform: String) -> [Bool] { Evidence.simulatorLacks(platform).map { $0.contains("Liquid Glass") } }
         XCTAssertEqual(glass("iPad"), [false, true])
         XCTAssertEqual(glass("iPhone"), [false])
@@ -286,6 +322,70 @@ final class MacCanvasSidebarTests: XCTestCase {
     func testASplitGroupsFirstPaneIsASidebarOnlyBesideASplitter() {
         XCTAssertEqual(sidebars([.group, .splitter, .group]).map(\.width), [200])
         XCTAssertEqual(sidebars([.group, .group]), [])
+    }
+}
+
+/// The color and size of the text a Mac canvas draws, on a window of its own.
+@MainActor
+final class MacCanvasInkTests: XCTestCase {
+    /// The elements of a capture of `view`.
+    func elements(_ view: some View, dark: Bool = false) throws -> [Element] {
+        _ = NSApplication.shared
+        Accessibility.enable()
+        let variant = Variant("mac", platform: "Mac", width: 400, height: 300, dark: dark)
+        let canvas = Canvas(variant, whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)))
+        let found = canvas.found()
+        return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size)
+    }
+
+    /// The contrast of an element's text on what it is drawn on.
+    func contrast(_ element: Element?) -> Double {
+        func rgb(_ hex: String?) -> UInt32 { UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0 }
+        return TideHost.Pixels.contrast(rgb(element?.foreground), rgb(element?.background))
+    }
+
+    /// A grey #9B9B9B text on white is drawn at 2.78:1 and read so, within
+    /// what its smoothed edges take; the same words in the label color read
+    /// far over 4.5:1. Each carries its view's size and weight.
+    func testAGreyTextIsReadAsFaintAsItIsDrawnAndALabelColoredOneIsNot() throws {
+        let grey = Color(red: 155 / 255, green: 155 / 255, blue: 155 / 255)
+        let drawn = try elements(VStack(spacing: 20) {
+            Text(verbatim: "Return the library books").foregroundStyle(grey).accessibilityIdentifier("grey")
+            Text(verbatim: "Return the library books").font(.title2.bold()).accessibilityIdentifier("label")
+        })
+        let (faint, label) = (drawn.first { $0.id == "grey" }, drawn.first { $0.id == "label" })
+        XCTAssertEqual(contrast(faint), 2.78, accuracy: 0.15, "\(drawn)")
+        XCTAssertGreaterThan(contrast(label), 10, "\(drawn)")
+        XCTAssertEqual(faint?.background, "#FFFFFF")
+        XCTAssertEqual([faint?.points, label?.points], [13, 17])
+        XCTAssertEqual([faint?.weight, label?.weight], ["regular", "bold"])
+    }
+
+    /// A row's button is as faint as its faintest line, whatever its icon:
+    /// an accent check and a quiet second line under a title that reads.
+    func testARowIsAsFaintAsItsFaintestLineAndAnIconIsNone() throws {
+        func row(_ second: Double, icon: Double) -> some View {
+            Button {} label: {
+                HStack {
+                    Image(systemName: "circle").foregroundStyle(Color(white: icon))
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "Linen apron with deep pockets")
+                        Text(verbatim: "For Priya, in spring").font(.caption).foregroundStyle(Color(white: second))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        let quiet = try elements(row(0.6, icon: 0)).first { $0.role == "button" }
+        // 2.85:1 as drawn; smoothing takes up to a tenth (`smoothed`, review/rules.mbt).
+        XCTAssertTrue((2.85 * 0.9...2.86).contains(contrast(quiet)), "\(contrast(quiet)): \(String(describing: quiet))")
+        XCTAssertEqual(quiet?.points, 10, "the caption's, the smaller")
+        let icon = try elements(row(0, icon: 0.8)).first { $0.role == "button" }
+        XCTAssertGreaterThan(contrast(icon), 10, "\(String(describing: icon))")
+        let alone = try elements(Button {} label: { Image(systemName: "plus") }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")))
+        XCTAssertNil(alone.first { $0.role == "button" }?.foreground, "an icon has no words: \(alone)")
     }
 }
 

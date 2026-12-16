@@ -55,6 +55,8 @@ pub fn scope(Evidence, Evidence?) -> Scope
 
 pub fn settle(Side, Side) -> Taste
 
+pub fn unjudged(Array[Capture]) -> Array[Unjudged]
+
 pub let verdict_kind : String
 
 // Errors
@@ -143,6 +145,9 @@ pub(all) struct DrawnElement {
   truncated : Bool
   hit : Array[Double]?
   background : String?
+  points : Double?
+  weight : String?
+  foreground : String?
 }
 
 #derive(Eq, @debug.Debug)
@@ -158,6 +163,7 @@ pub struct Element {
   weight : String
   foreground : String?
   background : String?
+  measured : Bool
   x : Double?
   y : Double?
   width : Double?
@@ -297,6 +303,7 @@ pub struct Request {
   uncovered : FixedArray[Uncovered]
   failed : FixedArray[Failed]
   findings : FixedArray[Found]
+  unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
   approved : FixedArray[Capture]
   critiques : FixedArray[Recalled]
@@ -382,6 +389,14 @@ pub(all) enum Taste {
 pub(all) struct Uncovered {
   state : String
   host : String
+  why : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Unjudged {
+  rule : String
+  elements : Int32
+  of : Int32
   why : String
 }
 

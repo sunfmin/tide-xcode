@@ -873,10 +873,14 @@ test "spacing: the point macOS starts a Label further in than a text, in a group
     let after = if second == "footer" {
       [line("footer", "Last", [at(20.0 + inset, 23), 258, 23, 14], points=11)]
     } else {
-      [
-        line("next", "Next", [at(20.0 + inset, 24), 302, 24, 16], points=13),
-        box("box2", 328),
-      ]
+      let next = line(
+        "next",
+        "Next",
+        [at(20.0 + inset, 24), 302, 24, 16],
+        points=13,
+      )
+      next["heading"] = true
+      [next, box("box2", 328)]
     }
     finds(
       "spacing",
@@ -889,9 +893,11 @@ test "spacing: the point macOS starts a Label further in than a text, in a group
   for right_to_left in [false, true] {
     for second in ["footer", "next"] {
       assert_eq(finds_of(second, 10, "#F7F7F7", right_to_left), [])
-      // A text the app sets further off than the Form's rows start.
+      // A text the app sets further off than the Form's rows start: a text
+      // header's is one place, a footer's may be a Label's.
+      let off = if second == "footer" { 15.0 } else { 13.0 }
       assert_eq(
-        finds_of(second, 13, "#F7F7F7", right_to_left).is_empty(),
+        finds_of(second, off, "#F7F7F7", right_to_left).is_empty(),
         false,
       )
       // By the app's own boxes, outside a Form.
@@ -919,9 +925,72 @@ test "spacing: the point macOS starts a Label further in than a text, in a group
 }
 
 ///|
+test "spacing: a grouped Form's Label headers and footers raise nothing on the Mac, whatever their symbol; the app's own texts 2 pt apart are judged" {
+  // Each Label's inset from its section's edge, its gap to the section and
+  // its width, as the Mac host reads `iphone.and.vision.pro`,
+  // `person.3.sequence`, `gift`, `car.top.door.rear.right.open` and
+  // `mappin` (macOS 27.2), each a header, then a footer, beside a text's.
+  let labels = [
+    (5.0, 11.0, 172.0),
+    (11.0, 10.0, 172.0),
+    (12.0, 9.5, 59.0),
+    (14.0, 11.0, 60.0),
+    (14.0, 10.0, 60.0),
+  ]
+  let form = (fill : String, right_to_left : Bool) => {
+    let at = (inset : Double, w : Double) => {
+      if right_to_left {
+        680.0 - inset - w
+      } else {
+        20.0 + inset
+      }
+    }
+    let plan = line("plan", "Plan", [at(10, 31), 50, 31, 16], points=13)
+    plan["heading"] = true
+    let elements = [plan, section("box", [20, 76, 660, 36], background=fill)]
+    for i, label in labels {
+      let (inset, gap, w) = label
+      let top = 200.0 + i.to_double() * 160.0
+      elements.push(
+        line(
+          "header\{i}",
+          "Header \{i}",
+          [at(inset, w), top - gap - 16.0, w, 16],
+          points=13,
+        ),
+      )
+      elements.push(section("box\{i}", [20, top, 660, 36], background=fill))
+      elements.push(
+        line(
+          "footer\{i}",
+          "Footer \{i}",
+          [at(inset, w), top + 36.0 + gap, w, 14],
+          points=11,
+        ),
+      )
+    }
+    finds(
+      "spacing",
+      elements,
+      platform="macOS",
+      size="700x1000",
+      right_to_left~,
+    )
+  }
+  for right_to_left in [false, true] {
+    assert_eq(form("#F7F7F7", right_to_left), [])
+    // By the app's own boxes, outside a Form.
+    assert_eq(
+      form("#FFF4E0", right_to_left).contains("spacing:S/s#header2"),
+      true,
+    )
+  }
+}
+
+///|
 /// What `spacing` finds in a grouped iPhone List as the iOS host reads it: a
-/// section's last row, a button filling it, the next one's header `gap` below it, its `title` a
-/// heading when `heading`, and that section's row under it.
+/// section's last row, a button filling it, the next one's header `gap` below it, read as a heading
+/// when `heading`, whatever its `title` is, and that section's row under it.
 fn list_finds(
   gap : Double,
   fill~ : String = "#FFFFFF",
@@ -935,14 +1004,15 @@ fn list_finds(
   let top = 359.5 + gap
   let title = if right_to_left { 283.5 } else { 32.0 }
   let header = line("title", "Returned", [title, top + 10.0, 77.5, 20.5])
-  header["heading"] = Json::boolean(heading)
+  let cell = section("header", [16, top, 361, height], background=behind)
+  cell["heading"] = Json::boolean(heading)
   finds(
     "spacing",
     [
       section("list", [0, 0, 393, 852], background=behind),
       section("row", [16, 274.5, 361, 85], background=fill),
       el("item", "button", [16, 274.5, 361, 85], fields={ "label": "Tent" }),
-      section("header", [16, top, 361, height], background=behind),
+      cell,
       header,
       section("next", [16, top + height, 361, 85], background=fill),
     ],

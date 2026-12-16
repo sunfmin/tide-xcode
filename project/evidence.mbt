@@ -130,6 +130,9 @@ pub fn evidence(
           truncated: e.truncated,
           hit: e.hit,
           background: e.background,
+          points: e.points,
+          weight: e.weight,
+          foreground: e.foreground,
         }),
       })
     }

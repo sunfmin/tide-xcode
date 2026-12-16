@@ -54,9 +54,21 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:7"
 check = ["test IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS, SimulatorTests/testAnOpenedTasksBackButtonIsACircleOfGlassInEitherDirection"]
 
 [[promise]]
+name = "ios-host-sidebar-shows-no-pane"
+says = "A capture draws the sidebar's glass without that bleed, its filter's `inputBleedAmount` set to 0."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test SimulatorTests/testAnIPadsSidebarShowsNothingOfThePaneBesideIt"]
+
+[[promise]]
+name = "ios-host-names-the-sidebars-glass"
+says = "Each iPad capture names what is left out among its approximations."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+check = ["test EvidenceTests/testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks"]
+
+[[promise]]
 name = "ipad-sidebar-glass-is-no-background"
 says = "A sidebar's column, list and rows that only show the glass carry no `background`: the host draws the column's own view alone, the glass left out, and where most of an element is clear the color is the system's."
-source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:15"
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
@@ -1051,23 +1063,35 @@ check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguag
 [[promise]]
 name = "capture-says-what-it-leaves-out"
 says = "Where one holds more than it shows, the capture carries `beyond`, the points of content above and below."
-source = "docs/adr/0039-a-capture-is-one-screen.md:7"
+source = "docs/adr/0040-a-capture-is-one-screen.md:7"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
 
 [[promise]]
 name = "evidence-and-reviewer-told-what-runs-past"
 says = "`evidence` names each such state with its variants, and the reviewer is told that what lies beyond was not seen."
-source = "docs/adr/0039-a-capture-is-one-screen.md:7"
+source = "docs/adr/0040-a-capture-is-one-screen.md:7"
 check = ["test a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer"]
 
 [[promise]]
 name = "scrolled-to-nothing-is-failing"
 says = "A scenario scrolled to an item its capture does not show is `failing`."
-source = "docs/adr/0039-a-capture-is-one-screen.md:9"
+source = "docs/adr/0040-a-capture-is-one-screen.md:9"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest"]
 
 [[promise]]
 name = "scenario-captured-scrolled-to-its-item"
 says = "A scenario that names an item, `scroll:`, is captured scrolled to it in every variant."
-source = "docs/adr/0039-a-capture-is-one-screen.md:9"
+source = "docs/adr/0040-a-capture-is-one-screen.md:9"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
+
+[[promise]]
+name = "mac-sidebar-headers-unjudged"
+says = "The section headers of a Mac's sidebar, 2.1:1 in both appearances, are macOS's own in every app: counted unjudged"
+source = "docs/adr/0039-text-as-drawn.md:17"
+check = ["test contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged"]
+
+[[promise]]
+name = "quiet-text-reads-on-every-surface"
+says = "the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass"
+source = "docs/adr/0039-text-as-drawn.md:19"
+check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]

@@ -149,6 +149,15 @@ final class SceneTests: XCTestCase {
         for locale in ["en", "en_US", "zh-Hans", "ja", "en_SA"] { XCTAssertEqual(direction(locale), .leftToRight, locale) }
     }
 
+    /// A variant's calendar is the one its locale's region counts years in.
+    func testAVariantsCalendarIsItsLocales() {
+        func calendar(_ locale: String) -> Calendar.Identifier {
+            Variant("x", platform: "Mac", width: 1, height: 1, locale: locale).calendar.identifier
+        }
+        XCTAssertEqual(["th", "fa", "ar_SA"].map(calendar), [.buddhist, .persian, .islamicUmmAlQura])
+        for locale in ["en", "ja", "ar", "he", "ur"] { XCTAssertEqual(calendar(locale), .gregorian, locale) }
+    }
+
     /// ADR 0002: a variant's platform alone picks its host. The table is
     /// fixtures/platforms.json, which tide-xcode's own test reads too.
     func testAVariantsPlatformAlonePicksItsTargetAndHost() throws {

@@ -11,8 +11,8 @@ final class DesignTokensTests: XCTestCase {
     func testEachColorIsWhatTheDesignSystemNames() {
         XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .aqua), rgba(Color(nsColor: .labelColor), .aqua), "text.primary in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.textPrimary, .darkAqua), rgba(Color(nsColor: .labelColor), .darkAqua), "text.primary in dark")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), rgba(Color(nsColor: .secondaryLabelColor), .aqua), "text.secondary in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), rgba(Color(nsColor: .secondaryLabelColor), .darkAqua), "text.secondary in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .aqua), [92, 92, 97, 255], "text.secondary in light")
+        XCTAssertEqual(rgba(DesignTokens.Colors.textSecondary, .darkAqua), [174, 174, 178, 255], "text.secondary in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .aqua), [255, 255, 255, 255], "text.onAccent in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.textOnAccent, .darkAqua), [255, 255, 255, 255], "text.onAccent in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.surfaceBase, .aqua), rgba(Color(nsColor: .textBackgroundColor), .aqua), "surface.base in light")

@@ -501,6 +501,36 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// A Form section's header is a `container` read as a heading, whatever
+    /// it holds, a `Label` or a text, on iPhone and iPad; its footer and its
+    /// rows are none. Opt in as the tests above.
+    func testAFormSectionsHeaderIsAHeadingWhateverItHolds() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Section { Text("Row") } header: { Text("Plan") } footer: { Label("Foot", systemImage: "gift") }
+                    Section { Text("Row") } header: { Label("Gift", systemImage: "gift") }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let headers = elements.filter { $0.role == "container" && $0.heading }.map(\.frame)
+            let held = ["Plan", "Gift"].map { said in elements.first { $0.text == said }?.frame }
+            XCTAssertEqual(headers, held, "\(variant): \(elements)")
+        }
+    }
+
     /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
     /// cut in its middle says so, and so does a name broken inside its
     /// words, each squeezed in a row the app sets side by side (a Form's own
@@ -698,6 +728,38 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(long.frame[3], short.frame[3], "Huehuetenango on one line: \(long) against \(short)")
     }
 
+    /// An iPad capture shows nothing of the pane beside the sidebar in the
+    /// sidebar's glass: at accessibility3 the opened item's form starts
+    /// closest to it, and every column of the strip between the sidebar's
+    /// rows and its edge is one color from the bar to the foot, light and
+    /// dark, in either direction. Opt in as the tests above.
+    func testAnIPadsSidebarShowsNothingOfThePaneBesideIt() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (locale, dark) in [("en", false), ("en", true), ("fa", false), ("fa", true)] {
+            let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark, textSize: "accessibility3", locale: locale)
+            let path = scratch.appendingPathComponent("glass.png").path
+            let shown = try Captures.capture(hosts, "detail", store: iPad, to: path).elements
+            let sidebar = try XCTUnwrap(shown.first { $0.role == "sidebar" }, "\(shown)").frame
+            let pixels = try Pixels(path)
+            for inset in stride(from: 2.0, through: 7, by: 1) {
+                let x = locale == "fa" ? sidebar[0] + inset : sidebar[0] + sidebar[2] - inset
+                let column = pixels.within(x: x, y: 120, width: 0.5, height: 1200)
+                func spread(_ channel: (Pixels.RGB) -> Double) -> Double { column.map(channel).max()! - column.map(channel).min()! }
+                let most = max(spread(\.red), spread(\.green), spread(\.blue))
+                XCTAssertLessThanOrEqual(most * 255, 3, "\(locale) dark \(dark): the pane is seen \(inset) pt inside the sidebar's edge")
+            }
+        }
+    }
+
     /// An iPad sidebar's glass is the system's color, so what only shows it
     /// (the column, its list, a stock row) has no `background`; what the
     /// app fills, a row or the whole column, has the color it fills it
@@ -890,6 +952,41 @@ final class SimulatorTests: XCTestCase {
                     XCTAssertTrue(tip.column > 20 && end.column < 56, "inside the circle, no label: \(said)")
                     XCTAssertLessThan(tip.rows.last! - tip.rows[0], end.rows.last! - end.rows[0], "its tip outermost: \(said)")
                 }
+            }
+        }
+    }
+
+    /// A date is in the calendar of the variant's locale, as on an iPhone set
+    /// to it: a `Text` the app formats and a compact `DatePicker`, whichever
+    /// locale was drawn before. A calendar the app sets itself stays. Opt in
+    /// as the tests above.
+    func testDatesAreInTheVariantsCalendar() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let day = "Date(timeIntervalSince1970: 1_796_774_400)" // 2026-12-09
+        func dates(_ id: String) -> String {
+            """
+                        Text(\(day), format: .dateTime.day().month().year()).accessibilityIdentifier("\(id).text")
+                        DatePicker(selection: .constant(\(day)), displayedComponents: .date) { Text(verbatim: "x") }.accessibilityIdentifier("\(id).picker")
+
+            """
+        }
+        try text.replacingOccurrences(of: title, with: dates("variant") + "            Group {\n" + dates("own") + "            }.environment(\\.calendar, Calendar(identifier: .hebrew))\n")
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let hosts = try kept(copy, IOSHostTests.scratch)
+        defer { hosts.close() }
+        for (locale, year, hebrew) in [("en", "2026", "5787"), ("th", "2569", "5787"), ("fa", "۱۴۰۵", "۵۷۸۷"), ("en", "2026", "5787")] {
+            let path = IOSHostTests.scratch.appendingPathComponent("\(locale).png").path
+            let elements = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path).elements
+            for (id, shown) in [("variant.text", year), ("variant.picker", year), ("own.text", hebrew), ("own.picker", hebrew)] {
+                let one = try XCTUnwrap(elements.first { $0.id == id }, "\(id): \(elements)")
+                let date = try XCTUnwrap(one.role == "picker" ? one.value : one.text, "\(one)")
+                XCTAssertTrue(date.contains(shown), "\(locale) \(id): \(date)")
             }
         }
     }

@@ -244,6 +244,7 @@ final class Canvas {
         beApp()
         focusList()
         guard bounds.width >= 1, bounds.height >= 1 else { throw HostError.refused("no bitmap of \(bounds.size) at \(scale)x") }
+        for split in splitViews() { Canvas.stopBleed(under: split.view.layer) }
         let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
         format.scale = CGFloat(scale)
         format.opaque = opaque
@@ -256,6 +257,16 @@ final class Canvas {
         }
         guard let png = image.pngData() else { throw HostError.refused("the frame does not encode as PNG") }
         return (png, Int(bounds.width) * scale, Int(bounds.height) * scale)
+    }
+
+    /// Takes from each glass under `layer` what the content beside it bleeds
+    /// into it: the screen blurs that away, and `drawHierarchy` draws it
+    /// unblurred, a readable copy (ADR 0036). Its tint stays. UIKit sets it
+    /// with the glass, so every frame asks again.
+    private static func stopBleed(under layer: CALayer) {
+        let bleed = "filters.glassBackground.inputBleedAmount"
+        if let amount = layer.value(forKeyPath: bleed) as? Double, amount != 0 { layer.setValue(0, forKeyPath: bleed) }
+        layer.sublayers?.forEach(stopBleed)
     }
 
     /// Takes the drawn controller out of the container.
@@ -346,7 +357,10 @@ final class Canvas {
                     controllersView: view === controller?.view, scrollView: view is UIScrollView,
                     textView: view is UITextView, cell: view is UICollectionViewCell || view is UITableViewCell
                 ) {
-                    found.append(Found(id: id, role: "container", frame: box(view)))
+                    // UIKit gives a List's or Form's section header the
+                    // trait on its cell whatever it holds; SwiftUI gives it
+                    // to a `Text` in it and not to a `Label` (iOS 27.2).
+                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header)))
                 }
                 // One control: its days and its wheels are the system's.
                 if let picker = view as? UIDatePicker {
@@ -396,7 +410,8 @@ final class Canvas {
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
-                        )
+                        ),
+                        font: Canvas.font(of: element, input: input)
                     ))
                 }
             }
@@ -429,6 +444,19 @@ final class Canvas {
             text.addAttribute(.font, value: font, range: range)
         }
         return known ? text : nil
+    }
+
+    /// The font `element`'s text is drawn in: its field's, that of the
+    /// labels UIKit draws in it, or as its attributed label names it.
+    private static func font(of element: NSObject, input: UIView?) -> TextFont? {
+        func labels(_ view: UIView) -> [UIFont] { ((view as? UILabel)?.font).map { [$0] } ?? view.subviews.flatMap(labels) }
+        let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
+        let fonts = drawn.map { TextFont(name: $0.fontName, points: $0.pointSize) }
+        return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: element.accessibilityAttributedLabel) { tokens in
+            guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
+                  let size = tokens[NSAttributedString.Key("UIAccessibilityTokenFontSize")] as? Double else { return nil }
+            return (name, size)
+        } : fonts)
     }
 
     /// The font `name` names: the system's (`.SFUI-Semibold`) by its weight
@@ -533,14 +561,19 @@ final class Canvas {
         }
     }
 
+    /// The split views of the drawn view.
+    private func splitViews() -> [UISplitViewController] {
+        func all(_ controller: UIViewController) -> [UIViewController] {
+            [controller] + controller.children.flatMap(all)
+        }
+        return all(container).compactMap { $0 as? UISplitViewController }
+    }
+
     /// The primary column of each split view drawn beside its other
     /// columns, outside the layers `covered`: its view, and its frame in the
     /// window's points.
     private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
-        func all(_ controller: UIViewController) -> [UIViewController] {
-            [controller] + controller.children.flatMap(all)
-        }
-        return all(container).compactMap { $0 as? UISplitViewController }.compactMap { split in
+        splitViews().compactMap { split in
             guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
                   !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
             return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds).map { (primary, $0) }

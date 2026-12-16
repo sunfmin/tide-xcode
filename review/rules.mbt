@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged."
+      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -153,7 +153,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -171,7 +171,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars and sidebars, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label a point further in than a text). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, its header or its footer (a row of text or controls \{form_inset} pt in from the section's edge, measured as one), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` holding a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
+      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part` (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
     Sample =>
@@ -271,13 +271,26 @@ let form_field_height : Double = 16.0
 
 ///|
 /// The gap macOS draws between a grouped Form's section and the one before it,
-/// its header's row or its footer's, in points.
+/// in points, and about which it draws its header's row and its footer's.
 let form_gap : Double = 10.0
 
 ///|
-/// How far in from its section's edges macOS lays a grouped Form's header and
-/// footer, in points.
+/// The least and the most macOS draws between a grouped Form's section and
+/// its header's row or its footer's, in points: a Label's tall symbol moves
+/// it (1073 of SF Symbols' 9649, every ninth, measured on macOS 27.2).
+let form_row_gaps : (Double, Double) = (9.5, 11.0)
+
+///|
+/// How far in from its section's edges macOS lays the text of a grouped
+/// Form's header and footer, in points.
 let form_inset : Double = 10.0
+
+///|
+/// The least and the most in from its section's edge that a Label heading or
+/// footing it starts, in points: macOS centres the symbols in one column, so
+/// a wide one hangs out of it and a narrow one starts inside it (measured as
+/// `form_row_gaps`).
+let label_insets : (Double, Double) = (5.0, 14.0)
 
 ///|
 /// The gap iOS draws between a grouped List's or Form's section and the next
@@ -299,11 +312,12 @@ fn Capture::form_section(self : Capture, e : Element) -> Bool {
 
 ///|
 /// Whether `e` is in the row macOS draws as the header or the footer of
-/// `section`, a grouped Form's: `form_gap` over or under it, from one of its
+/// `section`, a grouped Form's: within `form_row_gaps` of it, from one of its
 /// inset edges. The row is `e` and those `among` its capture beside it, as a
 /// text centred on a taller button stands further from the section than the
-/// row does. A header's second line and its Label are read as no heading, so
-/// the place tells the row; a Label's icon starts a point in.
+/// row does. A text header is read as a heading and starts at `form_inset`;
+/// the host tells a Label from no other text, so what is no heading may
+/// start where a Label does.
 fn Capture::form_row(
   self : Capture,
   e : Element,
@@ -316,7 +330,18 @@ fn Capture::form_row(
     section.box() is Some(s) else {
     return false
   }
+  let starts = (t : Element, o : Box) => {
+    let (least, most) = if t.heading {
+      (form_inset - 1.0, form_inset + 1.0)
+    } else {
+      label_insets
+    }
+    [o.x - s.x, s.x + s.w - (o.x + o.w)]
+    .iter()
+    .any(inset => inset >= least && inset <= most)
+  }
   let mut row = b
+  let mut inset = starts(e, b)
   for t in among {
     guard !grouping(t.role) && t.box() is Some(o) else { continue }
     if o.x >= s.x &&
@@ -324,20 +349,18 @@ fn Capture::form_row(
       o.y < b.y + b.h &&
       b.y < o.y + o.h {
       row = row.union(o)
+      inset = inset || starts(t, o)
     }
   }
   let gap = @cmp.maximum(s.y - (row.y + row.h), row.y - (s.y + s.h))
-  let inset = @cmp.minimum(
-    (row.x - s.x - form_inset).abs(),
-    (s.x + s.w - (row.x + row.w) - form_inset).abs(),
-  )
-  (gap - form_gap).abs() <= 0.5 && inset <= 1.0
+  let (nearest, furthest) = form_row_gaps
+  inset && gap >= nearest && gap <= furthest
 }
 
 ///|
 /// Whether `header` is the header of a grouped List's or Form's section on
 /// iOS or iPadOS, under `above`, the last row of the section before or what
-/// fills it: a cell as wide as the row, holding a heading, without the
+/// fills it: a cell read as a heading, as wide as the row and without the
 /// row's fill.
 fn Capture::section_header(
   self : Capture,
@@ -346,6 +369,7 @@ fn Capture::section_header(
 ) -> Bool {
   guard !(self.variant.platform is MacOS) &&
     header.role == "container" &&
+    header.heading &&
     above.box() is Some(a) &&
     header.box() is Some(h) else {
     return false
@@ -359,8 +383,7 @@ fn Capture::section_header(
     row.background != header.background &&
     row.box() is Some(r) &&
     r.same(a)
-  }) &&
-  self.elements.iter().any(e => e.heading && held(e, [header]))
+  })
 }
 
 ///|
@@ -418,6 +441,159 @@ fn Capture::hit_width(self : Capture, e : Element, target : Double) -> Double {
 }
 
 ///|
+/// How much fainter than its color a small text's smoothed edges may have it
+/// measured (a large one's strokes are wide enough to show it whole), as a share of its contrast: 0.07 for 10 pt text on macOS 27.2.
+let smoothed : Double = 0.1
+
+///|
+/// How an element's text reads against what it is drawn on.
+priv enum Legible {
+  /// It shows no text to judge: none, hidden or disabled.
+  NoText
+  /// It reaches the contrast it needs.
+  Reads
+  Faint(have~ : Double, need~ : Double)
+  /// Nothing says whether it does, and why.
+  Unsure(String)
+}
+
+///|
+/// How `e`'s text reads: a text's or a field's own, a control's its label.
+/// Text of no known size is judged only where every size answers alike.
+fn Capture::legible(self : Capture, e : Element) -> Legible {
+  let words = if interactive_role(e.role) && e.role != "text_field" {
+    e.label
+  } else {
+    e.text
+  }
+  guard !e.hidden && e.enabled && !e.part && words is Some(w) && w != "" else {
+    return NoText
+  }
+  if self.variant.platform is MacOS &&
+    e.heading &&
+    held(e, self.elements.iter().filter(s => s.role == "sidebar").collect()) {
+    return Unsure(
+      "macOS draws a sidebar's section headers, in a grey of its own below 4.5:1",
+    )
+  }
+  guard e.foreground.bind(@tokens.Rgb::parse) is Some(fg) &&
+    e.background.bind(@tokens.Rgb::parse) is Some(bg) else {
+    return Unsure(
+      "its host could not tell its text's color from the pixels (an icon's control has none)",
+    )
+  }
+  let have = @tokens.contrast(fg, bg)
+  let bold = @tokens.bold(e.weight)
+  let most = @tokens.minimum_contrast(@tokens.large_text(0.0, bold))
+  let need = match e.points {
+    Some(points) => @tokens.minimum_contrast(@tokens.large_text(points, bold))
+    None => @tokens.minimum_contrast(true)
+  }
+  let small = need > @tokens.minimum_contrast(true)
+  if have < need && small && e.measured && have >= need * (1.0 - smoothed) {
+    Unsure(
+      "measured so little under the contrast it needs that its smoothed edges may be all it lacks",
+    )
+  } else if have < need {
+    Faint(have~, need~)
+  } else if e.points is None && have < most {
+    Unsure(
+      "its host could not tell its text's size, and it reads only if it is large",
+    )
+  } else {
+    Reads
+  }
+}
+
+///|
+/// Elements a rule could not judge, so that no finding is read as a pass.
+#derive(Eq, Debug, ToJson)
+pub struct Unjudged {
+  rule : String
+  /// How many it could not judge, of how many it is for.
+  elements : Int32
+  of : Int32
+  why : String
+}
+
+///|
+/// What the rules could not judge in `captures`, each rule and reason once.
+pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
+  let mut texts = 0
+  let unsure : Map[String, Int32] = Map([])
+  let mut drawn = 0
+  let mut measured = 0
+  // Text and how much of it has no known size: all, that of a platform with
+  // Dynamic Type, the Mac's.
+  let every = Ref((0, 0))
+  let scaled = Ref((0, 0))
+  let mac = Ref((0, 0))
+  for c in captures {
+    for e in c.elements {
+      match c.legible(e) {
+        NoText => ()
+        Unsure(why) => {
+          texts += 1
+          unsure[why] = unsure.get(why).unwrap_or(0) + 1
+        }
+        _ => texts += 1
+      }
+      if e.hidden {
+        continue
+      }
+      if e.foreground is Some(_) {
+        drawn += 1
+        if e.measured {
+          measured += 1
+        }
+      }
+      guard e.text is Some(t) && t != "" else { continue }
+      let platform = c.variant.platform
+      for
+        group in [
+          (every, true),
+          (scaled, platform.dynamic_type()),
+          (mac, platform is MacOS),
+        ] {
+        if group.1 {
+          let (unsized, of) = group.0.val
+          group.0.val = (
+            unsized + (if e.points is None { 1 } else { 0 }),
+            of + 1,
+          )
+        }
+      }
+    }
+  }
+  let found = []
+  let add = (rule : Rule, elements : Int32, of : Int32, why : String) => {
+    if elements > 0 {
+      found.push({ rule: @help.Table::code(rule), elements, of, why, })
+    }
+  }
+  for why, n in unsure {
+    add(Contrast, n, texts, why)
+  }
+  add(
+    Token,
+    measured,
+    drawn,
+    "a text's color is measured on its pixels, near its token's and not exact",
+  )
+  for
+    s in [
+      (TypeScale, every),
+      (Readable, every),
+      (Scaling, scaled),
+      (MacSizing, mac),
+    ] {
+    let (unsized, of) = s.1.val
+    add(s.0, unsized, of, "its host could not tell its text's size")
+  }
+  found
+}
+
+///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 pub fn run(
@@ -435,26 +611,26 @@ pub fn run(
       }
       let at = c.at(e.id)
       // Contrast and tokens.
-      let fg = e.foreground.bind(@tokens.Rgb::parse)
-      let bg = e.background.bind(@tokens.Rgb::parse)
-      if e.text is Some(_) && e.enabled && fg is Some(fg) && bg is Some(bg) {
-        let large = @tokens.large_text(
-          e.points.unwrap_or(17.0),
-          @tokens.bold(e.weight),
+      if c.legible(e) is Faint(have~, need~) {
+        gather.add(
+          Contrast.finding(
+            at,
+            "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
+            "use a foreground and background token pair the design system checks for contrast",
+          ),
+          id,
         )
-        let need = @tokens.minimum_contrast(large)
-        let have = @tokens.contrast(fg, bg)
-        if have < need {
-          gather.add(
-            Contrast.finding(
-              at,
-              "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-              "use a foreground and background token pair the design system checks for contrast",
-            ),
-            id,
-          )
+      }
+      // A text's measured colors are near its tokens', not exact.
+      let exact = (color : String?) => {
+        if e.measured {
+          None
+        } else {
+          color.bind(@tokens.Rgb::parse)
         }
       }
+      let fg = exact(e.foreground)
+      let bg = exact(e.background)
       // A foreground is drawn over its background; a background over the
       // window, unless a stock container draws it.
       let fill = if c.stock(e) { None } else { bg }

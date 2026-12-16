@@ -3,8 +3,8 @@ import AppKit
 import SwiftUI
 import TideScene
 
-/// The locale, and the layout direction with it, that a Mac window's title
-/// and a `.sheet` are drawn in. SwiftUI takes both from a hosting view's own
+/// The locale, its calendar and its layout direction, that a Mac window's title
+/// and a `.sheet` are drawn in. SwiftUI takes them from a hosting view's own
 /// environment, where the variant's, set on the view it hosts, does not
 /// reach: the process's locale stands there (macOS 27.2: under a presenter
 /// in es_ES, a sheet read the host's en_JP, and an es_ES window's title was
@@ -18,8 +18,8 @@ enum HostedLocale {
     /// a window's title are in the host's locale.
     static var available: Bool { accessors != nil }
 
-    /// Gives `view`, a window's or a sheet's hosting view, `variant`'s locale and its
-    /// layout direction, answering whether that changed anything: SwiftUI
+    /// Gives `view`, a window's or a sheet's hosting view, `variant`'s locale, its
+    /// calendar and its layout direction, answering whether that changed anything: SwiftUI
     /// draws it at the next turn of the run loop. Anything not a hosting
     /// view is left alone.
     static func give(_ view: NSView, _ variant: Variant) -> Bool {
@@ -28,6 +28,7 @@ enum HostedLocale {
         let target = Unmanaged.passUnretained(view).toOpaque()
         var environment = unsafeBitCast((getter, target), to: Getter.self)() ?? EnvironmentValues()
         environment.locale = Locale(identifier: variant.locale)
+        environment.calendar = variant.calendar
         environment.layoutDirection = variant.layoutDirection
         unsafeBitCast((setter, target), to: Setter.self)(environment)
         given.setObject(variant.locale as NSString, forKey: view)
