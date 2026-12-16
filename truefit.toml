@@ -1121,6 +1121,12 @@ source = "docs/adr/0039-text-as-drawn.md:15"
 check = ["test EvidenceTests/testAContainerABarFadesCarriesNoFill", "test unjudged: a container whose fill a bar took is counted under off_token; one in a bar or a sidebar is the system's"]
 
 [[promise]]
+name = "a-strip-is-no-fill"
+says = "Nor has one with less than 3 points left in the open"
+source = "docs/adr/0039-text-as-drawn.md:15"
+check = ["test EvidenceTests/testAStripNoThickerThanASeparatorIsNoFill"]
+
+[[promise]]
 name = "mac-sidebar-headers-unjudged"
 says = "The section headers of a Mac's sidebar, 2.1:1 in both appearances, are macOS's own in every app: counted unjudged"
 source = "docs/adr/0039-text-as-drawn.md:19"
