@@ -1109,6 +1109,36 @@ test "unjudged: what a rule lacks to judge is counted, so no finding is not read
 }
 
 ///|
+test "unjudged: a container whose fill a bar took is counted under off_token; one in a bar or a sidebar is the system's" {
+  let at = (id : String, role : String, frame : Array[Double]) => {
+    let e : Map[String, Json] = {
+      "id": Json::string(id),
+      "role": Json::string(role),
+      "frame": Json::array(frame.map(n => Json::number(n))),
+    }
+    e
+  }
+  let open = at("open", "container", [16, 200, 361, 78])
+  open["background"] = "#F8F8F9"
+  let captures = [
+    capture("S", "s", [
+      at("bar", "toolbar", [0, 62, 393, 54]),
+      at("in-bar", "container", [10, 70, 40, 40]),
+      at("sidebar", "sidebar", [0, 120, 10, 700]),
+      at("glass", "container", [0, 130, 10, 40]),
+      at("faded", "container", [16, -37.5, 361, 78]),
+      open,
+    ]),
+  ]
+  assert_eq(unjudged(captures), [("off_token", 1, 2)])
+  // The same fill in the open is the app's.
+  assert_eq(
+    found(captures).filter(f => f.0.has_prefix("off_token")).map(f => f.0),
+    ["off_token:S/s#open"],
+  )
+}
+
+///|
 test "contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged" {
   let sidebar : Map[String, Json] = {
     "id": "sidebar",
