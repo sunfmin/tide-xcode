@@ -14,6 +14,9 @@ public struct Item: Codable, Equatable, Identifiable, Sendable {
         self.title = title
         self.done = done
     }
+
+    /// Whether its title is still to be typed: left so, it is no item.
+    var isBlank: Bool { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 /// What the list shows.
@@ -45,15 +48,29 @@ public enum LoadOutcome: Codable, Equatable, Sendable {
     case denied
 }
 
+/// An item deleted, and its place in the list, where Undo puts it back.
+public struct Deletion: Codable, Equatable, Sendable {
+    public var item: Item
+    public var index: Int
+}
+
 /// The whole app's state.
 public struct AppState: Codable, Equatable {
     public var path: [Route]
     public var list: ListPhase
+    /// What Undo takes back, the last one deleted first.
+    public var deletions: [Deletion] = []
+    /// Whether the list itself offers that Undo: from a deletion to the next
+    /// thing done.
+    public var offersUndo = false
 
     public init(path: [Route] = [], list: ListPhase) {
         self.path = path
         self.list = list
     }
+
+    /// The deletion the list offers to take back.
+    var undoable: Deletion? { offersUndo ? deletions.last : nil }
 
     public var items: [Item] {
         if case .loaded(let items) = list { return items }
@@ -68,6 +85,10 @@ public enum AppAction: Codable, Equatable {
     /// Adds an untitled item and opens it, its title to be typed.
     case add
     case toggle(id: String)
+    /// Takes the item from the list at once, opened or not: `undoDelete` puts
+    /// the last one deleted back.
+    case delete(id: String)
+    case undoDelete
     /// The opened item's title, as typed: applied at once, with no Save.
     case editTitle(text: String)
     case open(id: String)
@@ -109,8 +130,13 @@ public enum TideStarter: Prototype {
 
     public static func reduce(_ state: inout AppState, _ action: AppAction, _ world: inout World<AppAction, AppFixtures>) {
         switch action {
+        case .delete, .undoDelete, .loaded, .openSettings: break
+        case .refresh, .add, .toggle, .editTitle, .open, .back: state.offersUndo = false
+        }
+        switch action {
         case .refresh:
             state.list = .loading
+            state.deletions = []
             world.schedule(.loaded(outcome: world.fixtures.nextLoad()), after: world.fixtures.latency)
         case .loaded(outcome: .items(let items)):
             state.list = .loaded(items)
@@ -126,6 +152,20 @@ public enum TideStarter: Prototype {
             state.path.append(.detail(id))
         case .toggle(id: let id):
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
+        case .delete(id: let id):
+            guard let index = state.items.firstIndex(where: { $0.id == id }) else { return }
+            if state.path.last == .detail(id) { state.path.removeLast() }
+            var items = state.items
+            let item = items.remove(at: index)
+            state.list = .loaded(items)
+            guard !item.isBlank else { return }
+            state.deletions.append(Deletion(item: item, index: index))
+            state.offersUndo = true
+        case .undoDelete:
+            guard let last = state.deletions.popLast() else { return }
+            var items = state.items
+            items.insert(last.item, at: min(last.index, items.count))
+            state.list = .loaded(items)
         case .editTitle(text: let text):
             guard case .detail(let id)? = state.path.last else { return }
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, text, done: $0.done) : $0 })
@@ -144,7 +184,7 @@ public enum TideStarter: Prototype {
     /// goes, as a list app drops a new row left empty.
     static func leave(_ state: inout AppState) {
         guard case .detail(let id)? = state.path.popLast() else { return }
-        let blank = state.items.contains { $0.id == id && $0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let blank = state.items.contains { $0.id == id && $0.isBlank }
         if blank { state.list = .loaded(state.items.filter { $0.id != id }) }
     }
 
@@ -156,6 +196,7 @@ public enum TideStarter: Prototype {
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
                 SemanticItem(StarterID.titleField, role: "field", label: "Title"),
                 SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
+                SemanticItem(StarterID.delete, role: "button", label: "Delete Item"),
             ]
         case nil:
             var shown = [
@@ -176,7 +217,17 @@ public enum TideStarter: Prototype {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
                     shown.append(SemanticItem(StarterID.addFirst, role: "button", label: "Add Item"))
                 }
-                shown += items.map { SemanticItem($0.id, role: "row", label: $0.title) }
+                for item in items {
+                    shown.append(SemanticItem(item.id, role: "row", label: item.title))
+                    // The Mac ticks the selected row from its menus.
+                    #if !os(macOS)
+                    shown.append(SemanticItem(StarterID.check(item.id), role: "button", label: "Mark “\(item.title)” as \(item.done ? "not done" : "done")"))
+                    #endif
+                }
+            }
+            if state.undoable != nil {
+                shown.append(SemanticItem(StarterID.deleted, role: "banner", label: "Item Deleted"))
+                shown.append(SemanticItem(StarterID.undo, role: "button", label: "Undo"))
             }
             return shown
         }
@@ -201,7 +252,14 @@ public enum StarterID {
     public static let add = "items.add"
     /// An empty list's own Add Item, in its empty state.
     public static let addFirst = "items.add-first"
+    /// The bar a deletion leaves under the list, and its Undo.
+    public static let deleted = "items.deleted"
+    public static let undo = "items.undo"
+    /// The check in item `id`'s row, where it is a control of its own: on
+    /// the iPhone and iPad.
+    public static func check(_ id: String) -> String { "\(id).check" }
     public static let detailTitle = "detail.title"
     public static let titleField = "detail.title-field"
     public static let toggle = "detail.toggle"
+    public static let delete = "detail.delete"
 }

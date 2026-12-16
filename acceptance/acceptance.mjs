@@ -565,7 +565,8 @@ const cases = [
     try {
       const own = {
         'list-loaded': ['items.add', 'item-first', 'item-second', 'item-third'],
-        detail: ['detail.title-field', 'detail.toggle'],
+        detail: ['detail.title-field', 'detail.toggle', 'detail.delete'],
+        'delete-item': ['item-first', 'item-third', 'items.undo'],
       }
       // The protocol's conformance scene, served beside it, has its twin on purpose.
       const scenarios = (await b.moonlightListScenarios()).scenarios.filter((s) => !s.id.startsWith('moonlight.'))
@@ -622,7 +623,7 @@ const cases = [
       // while an item is open, so the host inspects none.
       const drawn = (await b.moonlightInspect()).controls
       assert.equal(drawn.find((c) => c.semanticId === 'detail.title-field')?.value, 'Water plants')
-      assert.deepEqual(drawn.map((c) => c.semanticId).sort(), ['detail.title-field', 'detail.toggle'], 'no Save beside it')
+      assert.deepEqual(drawn.map((c) => c.semanticId).sort(), ['detail.delete', 'detail.title-field', 'detail.toggle'], 'no Save beside it')
     } finally { await b.deleteSession() }
   }],
 

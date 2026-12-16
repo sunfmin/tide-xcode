@@ -80,10 +80,16 @@ extension TideStarter {
             expect: [.screen("list"), .shows("item-third")]
         ),
         Scenario(
+            "delete-item", "Deletes an item from the list, which offers to undo it", state: AppState(list: .loaded(sample)),
+            fixtures: loadsSample,
+            steps: [.send(.delete(id: "item-second"))],
+            expect: [.screen("list"), .items(role: "row", ids: ["item-first", "item-third"]), .shows(StarterID.undo)]
+        ),
+        Scenario(
             "detail", "An item opened",
             state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
             fixtures: loadsSample,
-            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
+            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle), .shows(StarterID.delete)]
         ),
     ]
 
@@ -101,5 +107,6 @@ extension TideStarter {
 #Preview("Many items") { TideStarter.preview("list-many") }
 #Preview("Failure") { TideStarter.preview("list-failure") }
 #Preview("Denied") { TideStarter.preview("list-denied") }
+#Preview("Item deleted") { TideStarter.preview("delete-item") }
 #Preview("Detail") { TideStarter.preview("detail") }
 #Preview("New item") { TideStarter.preview("new-item") }
