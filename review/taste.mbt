@@ -726,7 +726,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     guard e.heading &&
       !chrome(e) &&
       e.points is Some(p) &&
-      largest(c.headed_rows(e)) is Some((l, lp)) else {
+      largest(c.headed_by(e).map(h => c.headed_rows(h))) is Some((l, lp)) else {
       continue
     }
     if p < lp {

@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1."
+      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -387,34 +387,37 @@ fn Capture::section_header(
 }
 
 ///|
-/// The rows of the section whose header `e` is on iOS or iPadOS, as one box
-/// from the header's top: the cells as wide as the header's own (a
-/// `container` read as a heading), each starting where the one above it
-/// ends, to half a point as frames round. None for what is in no header.
-fn Capture::headed_rows(self : Capture, e : Element) -> Box? {
-  let cell = (heading : Bool, fits : (Box) -> Bool) => {
-    self.elements
-    .iter()
-    .filter(t => t.role == "container" && t.heading == heading)
-    .filter_map(Element::box)
-    .find_first(fits)
-  }
-  guard !(self.variant.platform is MacOS) &&
-    e.box() is Some(b) &&
-    cell(true, h => b.within(h)) is Some(header) else {
+/// The header `e` is in of a List's or Form's section on iOS or iPadOS,
+/// whose cell the host reads as a heading whatever it holds.
+fn Capture::headed_by(self : Capture, e : Element) -> Box? {
+  guard !(self.variant.platform is MacOS) && e.box() is Some(b) else {
     return None
   }
+  self.elements
+  .iter()
+  .filter(c => c.role == "container" && c.heading)
+  .filter_map(Element::box)
+  .find_first(h => b.within(h))
+}
+
+///|
+/// The section under `header`, as one box with it: the cells as wide, each
+/// starting where the one above it ends, to half a point as frames round.
+fn Capture::headed_rows(self : Capture, header : Box) -> Box {
   let mut rows = header
-  while cell(false, r => {
-          (r.x - header.x).abs() <= 0.5 &&
-          (r.w - header.w).abs() <= 0.5 &&
+  while self.elements
+        .iter()
+        .filter(c => c.role == "container" && !c.heading)
+        .filter_map(Element::box)
+        .find_first(r => {
           r.h > 0.5 &&
+          { ..r, y: 0.0, h: 0.0, }.same({ ..header, y: 0.0, h: 0.0, }) &&
           (r.y - (rows.y + rows.h)).abs() <= 0.5
         })
         is Some(next) {
     rows = rows.union(next)
   }
-  Some(rows)
+  rows
 }
 
 ///|
@@ -711,7 +714,11 @@ pub fn run(
           Contrast.finding(
             at,
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-            "use a foreground and background token pair the design system checks for contrast",
+            if c.headed_by(e) is Some(_) {
+              "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
+            } else {
+              "use a foreground and background token pair the design system checks for contrast"
+            },
           ),
           id,
         )

@@ -1110,23 +1110,15 @@ test "unjudged: what a rule lacks to judge is counted, so no finding is not read
 
 ///|
 test "unjudged: a container whose fill a bar took is counted under off_token; one in a bar or a sidebar is the system's" {
-  let at = (id : String, role : String, frame : Array[Double]) => {
-    let e : Map[String, Json] = {
-      "id": Json::string(id),
-      "role": Json::string(role),
-      "frame": Json::array(frame.map(n => Json::number(n))),
-    }
-    e
-  }
-  let open = at("open", "container", [16, 200, 361, 78])
+  let open = el("open", "container", [16, 200, 361, 78])
   open["background"] = "#F8F8F9"
   let captures = [
     capture("S", "s", [
-      at("bar", "toolbar", [0, 62, 393, 54]),
-      at("in-bar", "container", [10, 70, 40, 40]),
-      at("sidebar", "sidebar", [0, 120, 10, 700]),
-      at("glass", "container", [0, 130, 10, 40]),
-      at("faded", "container", [16, -37.5, 361, 78]),
+      el("bar", "toolbar", [0, 62, 393, 54]),
+      el("in-bar", "container", [10, 70, 40, 40]),
+      el("sidebar", "sidebar", [0, 120, 10, 700]),
+      el("glass", "container", [0, 130, 10, 40]),
+      el("faded", "container", [16, -37.5, 361, 78]),
       open,
     ]),
   ]
@@ -1136,6 +1128,41 @@ test "unjudged: a container whose fill a bar took is counted under off_token; on
     found(captures).filter(f => f.0.has_prefix("off_token")).map(f => f.0),
     ["off_token:S/s#open"],
   )
+}
+
+///|
+test "contrast: the header of an iPhone's section is an error that says how the app colors it" {
+  // As the iOS host reads it: a text in its cell, a `container` of a heading.
+  let header = text("header")
+  header["foreground"] = "#7F7F85"
+  header["background"] = "#F2F2F7"
+  header["frame"] = [16, 168, 361, 40]
+  let cell : Map[String, Json] = {
+    "id": "cell",
+    "role": "container",
+    "heading": true,
+    "frame": [16, 168, 361, 40],
+  }
+  let row = cell.copy()
+  row["heading"] = false
+  let says_how = (cell : Map[String, Json], platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [cell, header], platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key() == "contrast:S/s#header")
+    .map(f => {
+      ToJson::to_json(f) is Object({ "fix": String(fix), .. }) &&
+      fix.contains("header: {")
+    })
+  }
+  assert_eq(says_how(cell, "iOS"), [true])
+  assert_eq(says_how(row, "iOS"), [false])
+  assert_eq(says_how(cell, "macOS"), [false])
+  // In a color of the app's that reads, it is none.
+  header["foreground"] = "#5C5C61"
+  assert_eq(says_how(cell, "iOS"), [])
 }
 
 ///|
