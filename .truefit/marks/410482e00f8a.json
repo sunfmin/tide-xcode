@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Rejected: asking for a large control size, which does reach the target, as every stock slider of every Mac app would warn.",
+  "source": "docs/adr/0045-a-macs-slider-is-its-control-size.md:11",
+  "why": "what macOS and SwiftUI do, as measured on macOS 27.2, or why a rejected option fails: nothing this tool does"
+}

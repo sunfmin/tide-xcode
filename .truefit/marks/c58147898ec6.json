@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "SwiftUI takes a click or a drag in the height the slider draws and no more, and only `.controlSize` changes that height: no row and no frame does.",
+  "source": "docs/adr/0045-a-macs-slider-is-its-control-size.md:7",
+  "why": "what macOS and SwiftUI do, as measured on macOS 27.2, or why a rejected option fails: nothing this tool does"
+}
