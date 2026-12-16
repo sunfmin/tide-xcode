@@ -100,9 +100,15 @@ let mac_body : Double = 13.0
 /// its own `points`, whose label is too long for one line of its width, a
 /// character set half as wide as its points, a CJK one as wide: its words,
 /// wrapped, make its height. A row's text is the Mac's body, unless it says.
+/// A List row whose label joins several texts, as a row's stack combined
+/// for accessibility reads (a title over a caption), stacks them on lines
+/// of their own, whatever their length: they make its height.
 fn Element::wrapped_row(self : Element) -> Bool {
   guard self.role == "button" && self.label is Some(l) && self.width is Some(w) else {
     return false
+  }
+  if self.hit is Some(_) && l.contains(", ") {
+    return true
   }
   let points = match (self.points, self.hit) {
     (Some(p), _) => p

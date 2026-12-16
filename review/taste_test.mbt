@@ -2248,3 +2248,25 @@ test "spacing: an element of a column aligned on its trailing edge has no leadin
     "spacing:S/s#text-2",
   ])
 }
+
+///|
+test "mac_sizing: a List row stacking a title, a picture and a caption is as tall as its lines; a one-line row padded to 44 pt is judged" {
+  let row = (label : String, height : Double) => {
+    el("item-1", "button", [21, 234, 145, height], fields={
+      "label": Json::string(label),
+      "points": 10.0,
+      "hit": [0, 229, 280, height + 9.5],
+    })
+  }
+  assert_eq(
+    finds(
+      "mac_sizing",
+      [row("New Hive, 0 brood · 0 honey", 49.5)],
+      platform="macOS",
+    ),
+    [],
+  )
+  assert_eq(finds("mac_sizing", [row("New Hive", 44)], platform="macOS"), [
+    "mac_sizing:S/s#item-1",
+  ])
+}
