@@ -88,6 +88,24 @@ public struct Simulator: Equatable, Sendable {
         _ = try Simulator.simctl(["bootstatus", udid, "-b"])
     }
 
+    /// Turns the `unused` services off and restarts it, when one is still
+    /// on: the simulator keeps them off from then on. The run that calls
+    /// it holds the simulator's claim, so no other draws there. A service
+    /// that will not go off costs memory alone, and the captures are drawn.
+    func trim() throws {
+        let off = { () throws -> Set<String> in
+            let said = try Simulator.simctl(["spawn", udid, "launchctl", "print-disabled", "system"])
+            return Set(said.split(separator: "\n").filter { $0.hasSuffix("=> disabled") }.compactMap { $0.split(separator: "\"").dropFirst().first.map(String.init) })
+        }
+        let before = try off()
+        let on = Simulator.unused.filter { !before.contains($0) }
+        guard !on.isEmpty else { return }
+        for service in on { _ = try Command.simulate(["spawn", udid, "launchctl", "disable", "system/\(service)"]) }
+        guard try off() != before else { return }
+        _ = try Simulator.simctl(["shutdown", udid])
+        try boot()
+    }
+
     /// Installs `app`, unless the one installed under `bundleID` was built
     /// as it was: same `IOSHost.buildKey` in its Info.plist.
     func install(_ app: URL, bundleID: String) throws {
@@ -120,6 +138,110 @@ public struct Simulator: Equatable, Sendable {
         }
         return ran.output
     }
+}
+
+extension Simulator {
+    /// The launchd services of iOS a kept simulator runs without, as no
+    /// capture needs them: the home screen's widgets (`chronod`) and
+    /// posters, Siri, sync, stores, health and the like. One whose clients
+    /// ask again without end stays on, as `sleepd` does, or its client is
+    /// off too (docs/adr/0025-simulator-captures.md, Trimmed).
+    static let unused = """
+        accessibility.axassetsd
+        activityawardsd
+        addressbooksyncd
+        amsaccountsd
+        amsengagementd
+        ap.adprivacyd
+        ap.promotedcontentd
+        appstored
+        AssetCacheLocatorService
+        assetsd
+        assetsubscriptiond
+        assistant_cdmd
+        assistant_service
+        AuthenticationServicesCore.AuthenticationServicesAgent
+        avatarsd
+        brook.brookcompaniond
+        businessservicesd
+        calaccessd
+        carkitd
+        chronod
+        cksharingmanagementd
+        ClipServices.clipserviced
+        cmfsyncagent
+        companionappd
+        corespeechd
+        dataaccess.dataaccessd
+        devicecheckd
+        diagnosticextensionsd
+        email.maild
+        eventkitsyncd
+        familycircled
+        fileindexerd
+        financed
+        findmy.findmylocated
+        fitcore
+        fitnesscoachingd
+        fitnessintelligenced
+        GameController.gamecontrollerd
+        gamed
+        generativeexperiencesd
+        geoanalyticsd
+        healthappd
+        healthd
+        homed
+        homeeventsd
+        hybridsearchd
+        icloudmailagent
+        intelligencecontextd
+        intelligenceflowd
+        intelligenceplatformd
+        itunesstored
+        jetpackassetd
+        MapKit.SnapshotService
+        Maps.mapssyncd
+        mediaanalysisd
+        medialibraryd
+        mobiletimerd
+        modelcatalogd
+        modelmanagerd
+        nanotimekitcompaniond
+        navd
+        newsd
+        NPKCompanionAgent
+        parsec-fbf
+        parsecd
+        passd
+        peopled
+        photoanalysisd
+        PosterBoard
+        remindd
+        replicatord
+        revisiond
+        routined
+        Safari.passwordbreachd
+        SafariBookmarksSyncAgent
+        ScreenTimeAgent
+        ScreenTimeSettingsAgent
+        searchd
+        siri.context.service
+        siriactionsd
+        siriinferenced
+        siriknowledged
+        sirittsd
+        sociallayerd
+        spotlightknowledged.updater
+        suggestd
+        textunderstandingd
+        translationd
+        tvremoted
+        UsageTrackingAgent
+        voicebankingd
+        wcd
+        weatherd
+        WebBookmarks.webbookmarksd
+        """.split(separator: "\n").map { "com.apple.\($0)" }
 }
 
 /// What `SimulatorHosts` asks of the host it starts in each simulator

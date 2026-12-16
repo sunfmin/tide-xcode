@@ -209,6 +209,31 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// `simctl` of a simulator that keeps what `launchctl disable` turned
+    /// off in it, `off` at first, and logs what changes it.
+    private func trimmed(_ off: [String], keeps: Bool = true) throws -> [String] {
+        let state = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-off-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: state) }
+        try off.map { "\t\t\"\($0)\" => disabled\n" }.joined().write(to: state, atomically: true, encoding: .utf8)
+        return try withXcrun("""
+            case "$2 $5" in
+              "spawn print-disabled") printf '\\t\\t"com.apple.SpringBoard" => enabled\\n'; cat '\(state.path)';;
+              "spawn disable") echo "disable $6" >> "$LOG"; \(keeps ? "printf '\\t\\t\"%s\" => disabled\\n' \"${6#system/}\" >> '\(state.path)'" : ":");;
+              *) echo "$2 $3" >> "$LOG";;
+            esac
+            """) { try Simulator(udid: "U", family: "iPhone").trim() }.split(separator: "\n").map(String.init)
+    }
+
+    func testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn() throws {
+        let services = Simulator.unused
+        XCTAssertEqual(Set(services).count, services.count)
+        let restart = ["shutdown U", "boot U", "bootstatus U"]
+        XCTAssertEqual(try trimmed([]), services.map { "disable system/\($0)" } + restart)
+        XCTAssertEqual(try trimmed(Array(services.dropLast())), ["disable system/\(services.last!)"] + restart, "a service added to the list")
+        XCTAssertEqual(try trimmed(services), [], "trimmed before: left as it runs")
+        XCTAssertEqual(try trimmed(Array(services.dropLast()), keeps: false), ["disable system/\(services.last!)"], "a service that stays on restarts nothing: the captures are drawn")
+    }
+
     func testInASimulatorTheIOSHostNeedsNoUnlockedSessionAndAsksXcrunForTheSimulatorsSDK() throws {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-init-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }

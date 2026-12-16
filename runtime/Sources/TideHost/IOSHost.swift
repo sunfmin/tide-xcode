@@ -213,6 +213,7 @@ public final class IOSHost: Hosting {
                 usleep(500_000)
             }
             do {
+                try simulator.trim()
                 let bundle = try first ?? assemble(candidates[0])
                 let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
                 claims.launched(key, app: launched.runtime.pid)
