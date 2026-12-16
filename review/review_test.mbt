@@ -1749,3 +1749,21 @@ test "contrast: a chart's own text is in no element, and the chart is counted un
     [],
   )
 }
+
+///|
+test "the reviewer is told to warn on the starter's list kept with no reason, as on a missing signature" {
+  let told = @review.instructions
+  for
+    line in [
+      "the check on every row, the line through a done item's name, and the split view's empty pane beside the list",
+      "a to-do's reason is one only for a to-do list. \"As the starter's\" is none",
+      "the shape of the item it opens is not the first screen's",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  // Raised as the signature's is, so it never stands and none hides it.
+  let at = told.find("the starter's list").unwrap()
+  assert_true(
+    told[at:].contains("AD-148 first in its `guidance` and its `element` null"),
+  )
+}

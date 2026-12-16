@@ -5,7 +5,7 @@ You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next
 ## Before you start
 
 - `tide-xcode --version` must print the issue's version. A newer one installed since: trial the newer, and name both in the log. An older one: the cut that filed it has not installed its formula yet; `factorium worker exclusive -- brew upgrade sunfmin/tap/tide-xcode`.
-- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick a subject, two platforms (of iPhone, iPad, Mac) and two locales that no row holds yet, and a main screen of another shape than the last three rows' `shape` (none: a list with checks), one the subject asks for (`help design`, "The design plan"). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
+- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick a subject, two platforms (of iPhone, iPad, Mac) and two locales that no row holds yet, and a first screen of another shape than the last three rows' `shape` (none: a list with checks), one the subject asks for (`help design`, "The design plan"). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see. Each is verified in this trial.
 - Start the clock: `date +%s` is the log's start epoch.
 
@@ -41,7 +41,7 @@ Write no issue numbers in it: the comment on your issue (below) names them.
 
 ## The record, `docs/qa/trials.jsonl`
 
-Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `shape` (the main screen's), `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed) and `moonlight` (the project's name). Before 0.1.54, `queue_s` may sum overlapping waits. Commit the log and the row together.
+Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `shape` (the first screen with content, in its capture, not the opened item), `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed) and `moonlight` (the project's name). Before 0.1.54, `queue_s` may sum overlapping waits. Commit the log and the row together.
 
 ## The captures, Moonlight
 
@@ -49,6 +49,6 @@ Add the final captures to Moonlight, one project per platform, named `QA-<versio
 
 ## What you file
 
-Each problem the trial or its captures show that the tool causes, ranked by its cost, is an issue of `tide-xcode`: `factorium worker file tide-xcode "<title>" --body-file <f> --independent`, after reading `factorium issue add --help`. Its body holds the evidence: paths, numbers, the capture, the command and what it printed, and the version. Answer `maybe_duplicate` as its help says. A fix collected above that does not hold is filed as a new issue naming what still fails.
+Each problem the trial or its captures show that the tool causes, ranked by its cost, is an issue of `tide-xcode`: `factorium worker file tide-xcode "<title>" --body-file <f> --independent`, after reading `factorium issue add --help`. Its body holds the evidence: paths, numbers, the capture, the command and what it printed, and the version. A fix collected above that does not hold is filed as a new issue naming what still fails.
 
 Then comment on your issue (`factorium worker comment`): the issues filed and those it was the same as, each fix verified or not, the Moonlight projects, and the log's path.

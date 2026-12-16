@@ -2,6 +2,8 @@
 
 The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list; its list and form are a starting point. Choose the main screen's shape from your app's content: a grid of pictures, a chart, a timeline, a calendar, one large value or a list, native components first.
 
+Then answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
+
 ## Brief
 
 A personal to-do list: see what is left, add a thing in a few keystrokes, rename it, tick it off, delete it. One feeling: calm. Nothing on screen competes with the list.
@@ -16,6 +18,10 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 
 ## Layout
 
+- First screen, once it has content: the list of to-dos, each row its title and its check; a to-do's subject is its words, and what is left is what a person comes for.
+- Kept: the check, as a to-do is done or not, and ticking it off is the app's one daily act.
+- Kept: the line through a done title, as a done to-do is gone from what is left to do. Where done means something else (a hive inspected, a set swum, a book read), the item is not gone: say what done means there before keeping the line.
+- Kept: the empty pane beside the list, "No Item Selected", on a regular-width iPad and the Mac, as a to-do holds nothing its row does not show, so no item is opened first.
 - Adding and editing, everywhere: as Notes and Reminders do, a plain `+` in the list's bar (the Mac's toolbar) adds an untitled item, opens it and puts the cursor in its title. Its row reads "New Item" until the title is typed, quiet unless selected, as quiet text does not read on a selected row's fill. Every edit applies as it is made: the opened item is no modal, so it has no Save, and an item left with a blank title goes. A confirmation, Cancel and a prominent Add or Done, belongs only to a sheet or an editor that can be cancelled.
 - Ticking, from the list: on the iPhone and iPad a row's check is a control of its own, 44 pt to tap, a toggle VoiceOver reads as done or not done whatever row is open, and the rest of the row opens the item. On the Mac the sidebar is navigation: the selected row is ticked from the Item menu, any row from its context menu (AD-176, AD-181).
 - Deleting, at once and undone rather than confirmed (AD-054, AD-198, AD-199): a swipe on the iPhone's and iPad's row, and a trash in the opened item's bar for whoever does not swipe (AD-079); on the Mac the Delete key on the selected row, Delete Item in the Item and context menus, and a button under the item's box. In the opened item it is in the label's color on every platform, as the trash in Photos' bar is, not the accent, which marks what to do next, nor red, which is too loud for a calm app where Undo takes the deletion back; red is for the swipe and the context menu.
