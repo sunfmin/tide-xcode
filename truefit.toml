@@ -32,7 +32,7 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 [[promise]]
 name = "mac-host-draws-as-its-tests"
 says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:15"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:17"
 check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
@@ -42,9 +42,15 @@ source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:9"
 check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSelectedOne"]
 
 [[promise]]
+name = "mac-host-draws-a-column-in-layer-order"
+says = "Those layers and the views are drawn in the order the layer tree has them: a slider's groove under its fill."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:11"
+check = ["test HostTests/testAMacSlidersFillIsItsTintAndItsKnobWhiteOverItsGrooveWhereverItsFormStands"]
+
+[[promise]]
 name = "mac-host-lays-a-placeholder-once"
 says = "The capture hides an empty field's label while it draws: its placeholder is laid on once, as the window server shows it."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:11"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
 check = ["test HostTests/testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor"]
 
 [[promise]]

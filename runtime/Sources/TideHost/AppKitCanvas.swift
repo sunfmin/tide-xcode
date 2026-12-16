@@ -362,25 +362,28 @@ final class Canvas {
             glass.effectiveAppearance.performAsCurrentDrawingAppearance { (glass.tintColor ?? .windowBackgroundColor).setFill() }
             NSBezierPath(roundedRect: shape, xRadius: radius, yRadius: radius).fill()
             guard let content = glass.contentView else { continue }
-            // Its vibrant layers, a mask each that the window server paints
-            // through: drawn here by `Vibrancy`, left out of the views'
-            // drawing. First a selection's fill and a Form's sections', over
-            // the glass; the views; then their text and symbols, over what
-            // is drawn under them.
-            let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
-            NSGraphicsContext.current?.cgContext.flush()
-            for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
-            Vibrancy.hiding(vibrant.map(\.layer)) {
-                draw(content, content.bounds)
-                // A scroll view's document is drawn by itself, where the
-                // scroll view shows it: `cacheDisplay` of a column's content
-                // leaves out its list's rows (macOS 27.2).
-                for document in Canvas.views(in: content).compactMap({ ($0 as? NSScrollView)?.documentView }) where !document.isHiddenOrHasHiddenAncestor {
-                    draw(document, document.visibleRect)
+            // A column's vibrant layers, a mask each that the window server
+            // paints through, are drawn by `Vibrancy` and left out of the
+            // views' drawing, the two in turn as its layers lie.
+            let documents = Canvas.views(in: content).compactMap { ($0 as? NSScrollView)?.documentView }.filter { !$0.isHiddenOrHasHiddenAncestor }
+            let passes = columns.contains(glass) ? Vibrancy.passes(in: content, shape: shape, frame: frame) : [Vibrancy.Pass()]
+            for (index, pass) in passes.enumerated() {
+                NSGraphicsContext.current?.cgContext.flush()
+                for layer in pass.vibrant { layer.paint(into: bitmap, covering: bounds) }
+                Vibrancy.hiding(pass.hidden) {
+                    // A scroll view's document is drawn by itself, where the
+                    // scroll view shows it: `cacheDisplay` of a column's
+                    // content leaves out its list's rows, and not its
+                    // Form's (macOS 27.2). A later pass, over what the first
+                    // drew, leaves each out of what holds it: a translucent
+                    // layer drawn twice is darker.
+                    for view in [content] + documents where view.layer?.isHidden != true {
+                        let inner = index == 0 ? [] : documents.filter { $0 !== view && $0.isDescendant(of: view) }
+                        Vibrancy.hiding(inner.compactMap(\.layer)) { draw(view, view === content ? view.bounds : view.visibleRect) }
+                    }
                 }
             }
             NSGraphicsContext.current?.cgContext.flush()
-            for layer in vibrant where !layer.fill { layer.paint(into: bitmap, covering: bounds) }
         }
         // A toolbar item over a column, its symbol alone, in the label
         // color: drawn there as a vibrant mask, white, which the window
