@@ -1133,6 +1133,79 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// The starter's opened item, its form longer than an iPhone's screen:
+    /// the bar says its title once the field has scrolled away, not before,
+    /// and no row is drawn in the bar. Opt in as the tests above.
+    func testTheStartersBarNamesTheItemOnlyOnceItsFieldHasScrolledAway() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        for (file, old, new) in [
+            ("Screens.swift", "                Section { toggle }\n                #endif\n            }\n", """
+                            Section { ForEach(0..<30) { Text(verbatim: "Filter \\($0)") } }
+                            Section { toggle }
+                            #endif
+                        }
+                        .modifier(Following())
+
+            """),
+            ("Screens.swift", "/// One item, opened:", """
+            struct Following: ViewModifier {
+                func body(content: Content) -> some View { ScrollViewReader { content.scrolls($0) } }
+            }
+
+            /// One item, opened:
+            """),
+            ("Scenarios.swift", "        Scenario(\n            \"detail\", ", """
+                    Scenario(
+                        "detail-end", "An item opened, its end", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
+                        fixtures: loadsSample, scroll: StarterID.toggle
+                    ),
+                    Scenario(
+                        "detail",\u{20}
+            """),
+        ] {
+            let url = copy.appendingPathComponent("Sources/TideStarterApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        let title = "Book the dentist for next week"
+        for textSize in ["large", "accessibility3"] {
+            let phone = Variant("bar-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            func drawn(_ scenario: String) throws -> [Element] {
+                try Captures.capture(hosts, scenario, store: phone, to: scratch.appendingPathComponent("\(scenario)-\(textSize).png").path).elements
+            }
+            func said(_ elements: [Element]) -> [Element] { elements.filter { ($0.text ?? $0.value ?? "").contains(title) } }
+            let top = try said(drawn("detail")), end = try drawn("detail-end")
+            XCTAssertEqual(top.map(\.id), ["detail.title-field"], textSize)
+            let bar = try XCTUnwrap(said(end).first, "\(textSize): \(end)")
+            XCTAssertEqual(said(end).count, 1, textSize)
+            XCTAssertLessThan(bar.frame[1] + bar.frame[3], 120, "\(textSize): in the bar")
+            // Scrolled by hand, down and back: the field's own row is still
+            // there, under the bar.
+            var open = HostCommand(.open, session: "hand", scenario: "detail", finished: true)
+            open.store = phone
+            XCTAssertNil(hosts.handle(open).error)
+            for (dy, named) in [(30.0, false), (150, true), (-180, false)] {
+                var wheel = HostCommand(.wheel, session: "hand")
+                (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
+                XCTAssertNil(hosts.handle(wheel).error)
+                let shown = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "hand", path: scratch.appendingPathComponent("hand.png").path)).capture).elements
+                let titles = said(shown).filter { $0.id != "detail.title-field" && $0.frame[1] + $0.frame[3] < 120 }
+                XCTAssertEqual(!titles.isEmpty, named, "\(textSize), wheeled \(dy): \(said(shown))")
+            }
+            _ = hosts.handle(HostCommand(.close, session: "hand"))
+        }
+    }
+
     /// A date is in the calendar of the variant's locale, as on an iPhone set
     /// to it: a `Text` the app formats and a compact `DatePicker`, whichever
     /// locale was drawn before. A calendar the app sets itself stays. Opt in

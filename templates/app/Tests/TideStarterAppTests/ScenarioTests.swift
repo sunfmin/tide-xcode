@@ -388,21 +388,27 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
-    /// At an accessibility size a row's title starts every line at one edge,
-    /// the check's, with the check alone above it; below those it sits beside
-    /// the check.
+    /// At an accessibility size a row's title, and the opened item's action,
+    /// start every line at one edge, the symbol's, with the symbol alone
+    /// above them; below those the words sit beside it.
     @MainActor
-    func testARowsTitleStartsEveryLineAtOneEdge() throws {
-        func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
-            let row = TickableRow(item: Item("item-1", "Height Height Height Height"), inset: 8, toggle: {}, open: {})
-                .frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
-            return try Self.lines(row, width: 110, height: 200)
+    func testARowsWordsStartEveryLineAtOneEdge() throws {
+        let words = "Height Height Height Height"
+        let action = Label { Text(verbatim: words) } icon: { Image(systemName: "checkmark.circle") }
+        for (row, name) in [
+            (AnyView(TickableRow(item: Item("item-1", words), inset: 8, toggle: {}, open: {})), "row"),
+            (AnyView(action.labelStyle(WrappingLabelStyle())), "action"),
+        ] {
+            func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
+                let drawn = row.frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
+                return try Self.lines(drawn, width: 110, height: 200)
+            }
+            let stacked = try lines(.accessibility1)
+            XCTAssertGreaterThan(stacked.count, 2, "\(name): the symbol, then words that wrap")
+            XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "\(name): the symbol is alone on its line")
+            for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2, name) }
+            XCTAssertGreaterThan(try XCTUnwrap(lines(.xxxLarge).first).width, 40, "\(name): the words are beside the symbol")
         }
-        let stacked = try lines(.accessibility1)
-        XCTAssertGreaterThan(stacked.count, 2, "the check, then a title that wraps")
-        XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "the check is alone on its line")
-        for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2) }
-        XCTAssertGreaterThan(try XCTUnwrap(lines(.xxxLarge).first).width, 40, "the title is beside the check")
     }
 
     /// Where `view` draws anything in a frame of that size, from its top
