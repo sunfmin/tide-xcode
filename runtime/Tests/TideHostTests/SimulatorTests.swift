@@ -816,6 +816,49 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try cut("large"), [])
     }
 
+    /// On an iPhone a bar's title and an empty field's prompt cut with an
+    /// ellipsis say so, large or inline, of a field of one line or of a
+    /// vertical axis; the same whole do not, nor a title iOS shrinks to fit.
+    /// Opt in as the tests above.
+    func testAnIPhonesCutTitleAndPromptSaySoAndOnesWholeOrShrunkDoNot() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        let prompt = "Who drew it with you, where the line closes"
+        for (old, new) in [
+            ("            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n", """
+                        TextField("Line", text: .constant(""), prompt: Text("\(prompt)")).accessibilityIdentifier("line")
+                        TextField("Tall", text: .constant(""), prompt: Text("\(prompt)"), axis: .vertical).accessibilityIdentifier("tall")
+                        TextField("Short", text: .constant(""), prompt: Text("Name"), axis: .vertical).accessibilityIdentifier("short")
+
+            """),
+            (".navigationTitle(item.title)", ".navigationTitle(\"December 2026\")"),
+            (".navigationTitle(\"Settings\")", ".navigationTitle(\"\(prompt)\").navigationBarTitleDisplayMode(.inline)"),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func cut(_ scenario: String, _ textSize: String, _ width: Double) throws -> Set<String> {
+            let variant = Variant("\(scenario)-\(textSize)-\(Int(width))", platform: "iPhone", width: width, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+            XCTAssertTrue(elements.contains { $0.id == "navigation-title" }, "\(variant.id): \(elements)")
+            return Set(elements.filter(\.truncated).map(\.id))
+        }
+        XCTAssertEqual(try cut("detail", "large", 402), [])
+        XCTAssertEqual(try cut("detail", "large", 320), ["line", "tall"])
+        XCTAssertEqual(try cut("detail", "accessibility3", 402), ["navigation-title", "tall"], "a field of one line shrinks its prompt")
+        XCTAssertEqual(try cut("detail", "accessibility3", 320), ["navigation-title", "line", "tall"])
+        XCTAssertEqual(try cut("detail", "accessibility3", 424), ["tall"], "the title, 391 pt, is tightened into 384")
+        XCTAssertEqual(try cut("settings", "large", 402), ["navigation-title"], "inline")
+        XCTAssertEqual(try cut("settings", "large", 440), [], "inline")
+    }
+
     /// On an iPad at accessibility3 a `LabeledContent`'s label cut with an
     /// ellipsis says so, as does one cut in its middle and a field of a
     /// vertical axis held to one line its words do not fit; the same label

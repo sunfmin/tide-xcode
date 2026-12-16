@@ -47,9 +47,10 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
-    /// Its words do not fit its width: a menu `Picker`'s value or a one-line
-    /// text cut with an ellipsis, a field of a vertical axis held to one line
-    /// too narrow, or a text broken inside a word. Read on iOS alone.
+    /// Its words do not fit its width: a menu `Picker`'s value, a one-line
+    /// text, a bar's title or an empty field's prompt cut with an ellipsis, a
+    /// field of a vertical axis held to one line too narrow, or a text broken
+    /// inside a word. Read on iOS alone.
     public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
@@ -94,8 +95,8 @@ struct Found {
     var multiline = false
     /// Cut off or broken inside a word, as `Element.truncated`.
     var truncated = false
-    /// One line narrower than the words said for it (`Evidence.overflows`):
-    /// cut, if the frame's pixels show an ellipsis.
+    /// One line narrower than its words or its prompt (`Evidence.overflows`):
+    /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
@@ -249,7 +250,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && pixels?.ellipsis(in: item.frame) == true), hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && pixels?.ellipsis(in: item.words ?? item.frame) == true), hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }

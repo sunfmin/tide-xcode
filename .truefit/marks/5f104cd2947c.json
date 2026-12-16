@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A `Stepper`'s label is not read: iOS draws its texts in no view and gives them no element, only its halves' label holds their words, so neither their font nor their width is known.",
+  "source": "docs/adr/0046-words-that-do-not-fit.md:21"
+}

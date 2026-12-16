@@ -52,9 +52,9 @@ pub struct Element {
   /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
   /// Its words do not fit the width it is drawn in: cut with an ellipsis (a
-  /// menu `Picker`'s value, a one-line text), held to one line (a field of a
-  /// vertical axis), or broken inside a word; `false` where its host does not
-  /// read it.
+  /// menu `Picker`'s value, a one-line text, a bar's title, an empty field's
+  /// prompt), held to one line (a field of a vertical axis), or broken inside
+  /// a word; `false` where its host does not read it.
   truncated : Bool
   hidden : Bool
   enabled : Bool

@@ -1202,7 +1202,7 @@ check = ["test nothing stands on a changed capture, and another fault is judged 
 name = "words-that-do-not-fit-are-truncated"
 says = "On iOS and iPadOS an element whose words do not fit its width is `truncated`."
 source = "docs/adr/0046-words-that-do-not-fit.md:7"
-check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]
+check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes, SimulatorTests/testAnIPhonesCutTitleAndPromptSaySoAndOnesWholeOrShrunkDoNot"]
 
 [[promise]]
 name = "signature-finding-never-stands"
