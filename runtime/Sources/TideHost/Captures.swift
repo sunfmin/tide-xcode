@@ -37,7 +37,8 @@ public enum Captures {
     /// process ended, is drawn once more in the host launched anew; failing
     /// again, it costs itself alone, its scenario named in `crashed`. A host
     /// that does not launch again keeps what it drew. `log` is told each session's
-    /// start and end, and each retry: tide-xcode keeps it in the run's log.
+    /// start and end, each retry, and how many are drawn (`Mark`):
+    /// tide-xcode keeps it in the run's log.
     @MainActor
     public static func write(_ host: any Hosting, to out: URL, by hostBuild: HostBuild? = nil, variants given: [Variant]? = nil,
                              targets: Set<String>? = nil, log: (String) -> Void = Captures.stderr) throws -> Manifest {
@@ -61,6 +62,8 @@ public enum Captures {
         let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
         var crashed: [String: String] = [:]
+        let total = catalog.scenarios.count * (drawable.count - unscaled.count)
+        log(Mark(.draw, drawn: 0, total: total).line)
         scenarios: for scenario in catalog.scenarios {
             for variant in drawable where !unscaled.contains(variant) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
@@ -75,6 +78,7 @@ public enum Captures {
                         let taken = try capture(host, scenario.id, variant: named, store: store, to: path)
                         captures.append(taken)
                         log("\(said): captured in \(seconds(since: start)) s\(taken.runtime.map { " on \($0.model)\($0.simulator == true ? " (simulator)" : "")" } ?? "")")
+                        log(Mark(.draw, drawn: captures.count, total: total).line)
                         break
                     } catch {
                         log("\(said): failed after \(seconds(since: start)) s: \(error)")

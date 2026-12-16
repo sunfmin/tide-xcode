@@ -91,6 +91,9 @@ final class CapturesTests: XCTestCase {
         for capture in manifest.captures { XCTAssertTrue(FileManager.default.fileExists(atPath: capture.path), capture.path) }
         XCTAssertEqual(manifest.crashed, [:])
         XCTAssertEqual(host.launches, 2)
+        let marks = log.compactMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) }
+        XCTAssertEqual(marks.map(\.drawn), [0, 1, 2, 3, 4], "each capture is counted as it is drawn, a retried one once")
+        XCTAssertTrue(marks.allSatisfy { $0.phase == .draw && $0.total == 4 }, "\(marks)")
         let said = log.joined(separator: "\n")
         XCTAssertTrue(log.contains { $0.contains("capture-add-item-iphone-light") && $0.contains("retrying it once") }, said)
         XCTAssertTrue(log.contains { $0.hasPrefix("tide-host: session capture-list-empty-iphone-light: scenario list-empty, variant iphone-light, device iPhone: opening") }, said)

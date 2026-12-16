@@ -11,6 +11,8 @@ import {
 // Values
 pub let command_names : Array[String]
 
+pub fn marks(String) -> Array[Mark]
+
 pub fn module_fault(String) -> ModuleFault?
 
 pub fn[T : @json.FromJson + @json.ToJson] read(String, String) -> T raise @input.InputError
@@ -204,6 +206,15 @@ pub impl @json.FromJson for InputRefusal
 pub impl @json.ToJson for InputRefusal
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Mark {
+  phase : Phase
+  of : String?
+  at : Double
+  drawn : Int32?
+  total : Int32?
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Measurement {
   host_build : HostBuild?
   platform : String
@@ -237,6 +248,25 @@ pub(all) struct Outcome {
   kept : Bool
   reset : String?
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Phase {
+  Build
+  Boot
+  Wait
+  Draw
+}
+pub impl @json.FromJson for Phase
+pub impl @json.ToJson for Phase
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Phases {
+  build : Double
+  boot : Double
+  wait : Double
+  draw : Double
+}
+pub fn Phases::of(Array[Mark], Double) -> Self
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PlannedShot {
@@ -358,6 +388,13 @@ pub(all) struct Stats {
   max : Double
   samples : Array[Double]
 }
+
+pub struct Telling {
+  // private fields
+}
+pub fn Telling::end(Self, Double, failed~ : Bool) -> Array[String]
+pub fn Telling::hear(Self, Mark) -> Array[String]
+pub fn Telling::new(String) -> Self
 
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct Uncovered {

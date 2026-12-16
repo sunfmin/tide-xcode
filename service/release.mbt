@@ -162,7 +162,7 @@ async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
       ])
       let log = "\{work}/logs/screenshots-\{drawn_by}.log"
       let (seconds, code) = step(argv, log)
-      ran.push({ command: argv.join(" "), seconds, log, })
+      ran.push({ command: argv.join(" "), seconds, log, phases: None, })
       if code != 0 {
         raise Stop(
           failed(

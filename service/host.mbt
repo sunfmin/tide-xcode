@@ -152,6 +152,10 @@ async fn ensure_files(
     @fs.write_text(at, text, create_mode=CreateNew)
   }
   let log = "\{dir}/build.log"
+  say(
+    "\{@core.binary}: building its own host, once for this version; its log is \{log}",
+  )
+  let start = @async.now()
   let code = @process.run(
       "swift",
       ["build", "--package-path", dir, "--product", "tide-host"],
@@ -176,6 +180,9 @@ async fn ensure_files(
     .trim()
     .to_owned()
   let exe = "\{bin}/tide-host"
+  say(
+    "\{@core.binary}: built its own host in \{(@async.now() - start) / 1000L} s",
+  )
   @fs.write_text(stamp, exe + "\n", create_mode=CreateOrTruncate)
   { exe, build, }
 }

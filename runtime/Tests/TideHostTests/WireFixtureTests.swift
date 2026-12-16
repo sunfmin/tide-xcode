@@ -37,6 +37,7 @@ final class WireFixtureTests: XCTestCase {
         try check("screenshots.json", Stamped(Samples.taken, by: Samples.hostBuild))
         try check("screenshots-plan.json", Samples.plan)
         try check("module-fault.json", ModuleFault(library: 1, host: 2...3))
+        try check("mark.json", Mark(.boot, of: "tide-xcode iPhone", drawn: 3, total: 120, at: 1.5))
     }
 
     /// No fixture is left that no sample writes: a command removed here is
@@ -44,7 +45,7 @@ final class WireFixtureTests: XCTestCase {
     func testNoFixtureIsStale() throws {
         let written = Set(HostCommand.Name.allCases.map { "command-\($0.rawValue).json" } + [
             "reply.json", "catalog.json", "captures.json", "replay.json", "measurement.json",
-            "screenshots.json", "screenshots-plan.json", "module-fault.json",
+            "screenshots.json", "screenshots-plan.json", "module-fault.json", "mark.json",
         ])
         let found = Set(try FileManager.default.contentsOfDirectory(atPath: Self.directory.path).filter { $0.hasSuffix(".json") })
         XCTAssertEqual(found.subtracting(written).sorted(), [], "fixtures no sample writes")

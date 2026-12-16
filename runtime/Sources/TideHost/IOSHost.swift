@@ -208,12 +208,16 @@ public final class IOSHost: Hosting {
             let key = IOSHost.claim(simulator)
             var told = false
             while case .held(let owners) = claims.take([key]) {
-                if !told { FileHandle.standardError.write(Data("tide-host: the simulator \(Simulator.name(simulator.family)) is held by \(claims.owners(owners)): waiting for it\n".utf8)) }
+                if !told {
+                    FileHandle.standardError.write(Data("tide-host: the simulator \(Simulator.name(simulator.family)) is held by \(claims.owners(owners)): waiting for it\n".utf8))
+                    Mark(.wait, of: Simulator.name(simulator.family)).say()
+                }
                 told = true
                 usleep(500_000)
             }
             do {
                 let bundle = try first ?? assemble(candidates[0])
+                Mark(.draw).say()
                 let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
                 claims.launched(key, app: launched.runtime.pid)
                 return (launched, candidates[0], bundle.seconds)

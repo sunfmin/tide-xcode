@@ -25,6 +25,7 @@ public struct Simulator: Equatable, Sendable {
     /// The kept simulator of `family`, made when there is none and booted
     /// when it is not: what every capture run of it shares. Never shut down.
     public static func kept(_ family: String) throws -> Simulator {
+        Mark(.boot, of: name(family)).say()
         let listed = try simctl(["list", "-j", "devices", "available"])
         let simulator: Simulator
         if let found = try find(family, in: Data(listed.utf8)) {

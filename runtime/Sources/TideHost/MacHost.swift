@@ -31,6 +31,7 @@ public final class MacHost: Hosting {
                    "--library", try builder.build().library.path, "--revision", revision]
         self.scratch = scratch
         self.patience = patience ?? Launched.patience
+        Mark(.draw).say()
         (drawing, catalog) = try MacHost.launch(command, scratch, self.patience)
     }
 
