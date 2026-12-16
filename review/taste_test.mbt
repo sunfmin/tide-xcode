@@ -190,6 +190,60 @@ test "primary_action: the item opened beside a sidebar or under a back button as
 }
 
 ///|
+test "primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does" {
+  // A chart's lane and the dish opened beside it, macOS 27.2.
+  let inspector = el("inspector", "container", [1120, 0, 320, 900])
+  let opened = [
+    el("window", "container", [0, 0, 1440, 900]),
+    el("chart", "container", [0, 52, 1120, 848]),
+    el("item-soup", "button", [20, 113, 1073, 42]),
+    inspector,
+    el("detail.title-field", "text_field", [1140, 157, 280, 16]),
+    el("detail.delete", "button", [1326, 402, 94, 24]),
+    el("toolbar", "toolbar", [0, 0, 1440, 52]),
+  ]
+  let judged = (
+    elements : Array[Map[String, Json]],
+    platform : String,
+    right_to_left : Bool,
+  ) => {
+    finds(
+      "primary_action",
+      elements,
+      platform~,
+      size="1440x900",
+      right_to_left~,
+    )
+  }
+  assert_eq(judged(opened, "macOS", false), [])
+  assert_eq(judged(opened, "iPadOS", false), ["primary_action:S/s"])
+  // Its edits apply as they are made: a prominent Save in the bar trips it.
+  let save = button("save")
+  save["frame"] = [1380, 14, 40, 24]
+  assert_eq(judged([..opened, save], "macOS", false), [
+    "primary_action:S/s#save",
+  ])
+  // A sheet over the window, and a form in the window's own content.
+  let asked = ["primary_action:S/s"]
+  let name = el("name", "text_field", [560, 120, 320, 22])
+  assert_eq(judged([..opened, name], "macOS", false), asked)
+  // Right to left, the trailing column is the left one.
+  assert_eq(judged(opened, "macOS", true), asked)
+  let mirrored = opened.map(e => {
+    guard e["frame"] is [Number(x, ..), y, Number(w, ..), h] else { return e }
+    let m = e.copy()
+    m["frame"] = [Json::number(1440.0 - x - w), y, Json::number(w), h]
+    m
+  })
+  assert_eq(judged(mirrored, "macOS", true), [])
+  // A column that does not end the window, or not as high as it, is none.
+  inspector["frame"] = [1110, 0, 320, 900]
+  assert_eq(judged(opened, "macOS", false), asked)
+  inspector["frame"] = [1120, 52, 320, 848]
+  assert_eq(judged(opened, "macOS", false), asked)
+}
+
+///|
 test "primary_action: a list's plain create button and its rows ask for no prominent action" {
   // A list: its create button a plain `+` in the bar, its
   // rows buttons; the native pattern, as Reminders and Notes draw it.
@@ -1850,6 +1904,11 @@ test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; 
   assert_eq(found(sized("button", 66, 66, false)), [])
   assert_eq(found(sized("button", 66, 65.5, false)), judged)
   assert_eq(found(sized("button", 65.5, 66, false)), judged)
+  // A lane of a chart, two lines tall, wider than a form's column; a push
+  // button stretched across that column is judged.
+  assert_eq(found(sized("button", 601, 50, false)), [])
+  assert_eq(found(sized("button", 600, 50, false)), judged)
+  assert_eq(found(sized("text_field", 1400, 50, false)), judged)
   // A List row's padding is no picture.
   let row = sized("button", 243, 80, false)
   row["hit"] = [0, 52, 280, 90]

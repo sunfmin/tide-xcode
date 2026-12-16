@@ -24,7 +24,8 @@ let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
 ///|
 /// The widest a text field reads well in a wide window, in points, and as a
 /// share of the window's width: also the farthest a control row's label and
-/// its control (an iOS Toggle's switch) sit apart.
+/// its control (an iOS Toggle's switch) sit apart, and, in points, the widest
+/// a push button is, stretched across a form's column.
 let field_most : Double = 600.0
 
 ///|
@@ -111,16 +112,20 @@ fn Element::wrapped_row(self : Element) -> Bool {
 }
 
 ///|
-/// Whether `self` is a button larger both ways than any push button framed
-/// to iOS's touch target: a picture or a tile, its content's size. No color
+/// Whether `self` is a button larger than any push button framed to iOS's
+/// touch target, its content's size: both ways, a picture or a tile; or wider
+/// than a form's column, a row of content (a chart's lane). No color
 /// tells one: a captioned tile's words are measured as a push button's are.
 /// A List row's (`hit`) is none: its
 /// words make its height (`wrapped_row`).
-fn Element::tile(self : Element) -> Bool {
+fn Element::holds_content(self : Element) -> Bool {
+  let width = self.width.unwrap_or(0.0)
   self.role == "button" &&
   self.hit is None &&
-  self.width.unwrap_or(0.0) >= tile_least &&
-  self.height.unwrap_or(0.0) >= tile_least
+  (
+    width > field_most ||
+    (width >= tile_least && self.height.unwrap_or(0.0) >= tile_least)
+  )
 }
 
 ///|
@@ -428,14 +433,32 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // draws it. A field in a bar or the sidebar (the toolbar's draft, the
   // sidebar's add row) adds to the list, no form; the sidebar's buttons (its
   // rows, its toggle) navigate, and are no candidate for a confirmation. A
-  // form beside a split view's sidebar, or pushed under a back button, is
-  // the item opened, whose edits apply as they are made: it asks for none,
-  // and a prominent button in its bar is a Save it does not need.
+  // form beside a split view's sidebar, pushed under a back button, or in a
+  // Mac window's inspector, is the item opened, whose edits apply as they are
+  // made: it asks for none, and a prominent button in its bar is a Save it
+  // does not need. A sheet over that window is centred, out of its inspector.
   let fields = shown.filter(e => {
     e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
   })
   let form = !fields.is_empty()
-  let modal = sidebars.is_empty() && !shown.any(e => e.role == "back")
+  // The columns that part the window, each from its head to its foot: an
+  // inspector, a split view's.
+  let columns = shown.filter(e => {
+    e.role == "container" &&
+    win is Some(wb) &&
+    e.box() is Some(b) &&
+    b.h >= wb.h - 0.5 &&
+    b.w < wb.w - 0.5
+  })
+  let inspectors = columns.filter(e => {
+    mac &&
+    led(e) is Some(b) &&
+    win is Some(wb) &&
+    b.x + b.w >= (if c.right_to_left { 0.0 } else { wb.w }) - 0.5
+  })
+  let modal = sidebars.is_empty() &&
+    !shown.any(e => e.role == "back") &&
+    !fields.iter().all(f => held(f, inspectors))
   if form && modal && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,
@@ -468,15 +491,6 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let before = (a : Element, b : Element) => {
     led(a) is Some(ab) && led(b) is Some(bb) && ab.x + ab.w <= bb.x + 0.5
   }
-  // The columns that part the window, each from its head to its foot: an
-  // inspector, a split view's.
-  let columns = shown.filter(e => {
-    e.role == "container" &&
-    win is Some(wb) &&
-    e.box() is Some(b) &&
-    b.h >= wb.h - 0.5 &&
-    b.w < wb.w - 0.5
-  })
   // A button that navigates has nowhere to go when disabled, and is no
   // form's main action (AD-174): the sidebar's, a bar's before its title (a
   // calendar's arrows), and the content's before the column that holds the
@@ -530,7 +544,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         e.role != "picker" &&
         !e.wrapped_row() &&
         !e.multiline &&
-        !e.tile() &&
+        !e.holds_content() &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,
