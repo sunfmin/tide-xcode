@@ -666,11 +666,17 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         a.part &&
         b.part &&
         (gap - stepper_gap).abs() <= 0.5
+      // A stock control's part and the text beside it: the control's own
+      // label, where the system puts it (AppKit's 5 pt after a Stepper's
+      // arrows).
+      let labelled = k == 1 &&
+        ((a.part && b.role == "text") || (a.role == "text" && b.part))
       if !leading &&
         !stacked &&
         !sections &&
         !headed &&
         !halves &&
+        !labelled &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {
