@@ -320,7 +320,7 @@ final class EvidenceTests: XCTestCase {
         let png = try EvidenceTests.png(width: 10, height: 20, red: picture)
         func fill(_ frame: CGRect) -> String? {
             let found = [Found(role: "container", frame: frame), Found(role: "button", label: "Block 1", frame: picture)]
-            return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 10, height: 20), pictures: [picture])[0].background
+            return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 10, height: 20), drawings: Drawings(pictures: [picture]))[0].background
         }
         XCTAssertEqual(fill(CGRect(x: 0, y: 0, width: 10, height: 20)), "#FFFFFF")
         XCTAssertEqual(fill(picture), "#FF0000", "all picture")
@@ -559,7 +559,7 @@ final class MacCanvasInkTests: XCTestCase {
         defer { canvas.close() }
         canvas.place(NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)))
         let found = canvas.found()
-        return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size, pictures: canvas.pictures)
+        return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size, drawings: canvas.drawings)
     }
 
     /// The contrast of an element's text on what it is drawn on.
@@ -663,6 +663,28 @@ final class MacCanvasInkTests: XCTestCase {
     /// caption under one, and a button drawn filled, are read as they are.
     func testAPictureButtonHasNoTextColorAndIsNotProminent() throws {
         try PictureButtons.check(elements(PictureButtons()), "Mac")
+    }
+
+    /// A button's words over a bar of shapes are as faint as they are drawn,
+    /// whichever covers more, as words alone and words in a fill are.
+    func testWordsOverABarOfShapesAreReadAsTheyAreDrawn() throws {
+        try ShapeButtons.check(elements(ShapeButtons(), height: 600), "Mac")
+    }
+
+    /// The words a sheet covers are none of its window's drawings: a button
+    /// of the sheet over them would be read where they are.
+    func testWordsASheetCoversAreNotDrawn() throws {
+        _ = NSApplication.shared
+        Accessibility.enable()
+        func words(sheet: Bool) -> Int {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 400, height: 300), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: Text(verbatim: "Under").frame(width: 400, height: 300).sheet(isPresented: .constant(sheet)) {
+                Text(verbatim: "Over").frame(width: 380, height: 260)
+            }))
+            return canvas.drawings.words.count
+        }
+        XCTAssertEqual([words(sheet: false), words(sheet: true)], [1, 1])
     }
 
     /// A grouped Form's switch, on or off, draws no words, and a calendar

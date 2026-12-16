@@ -647,13 +647,17 @@ final class Canvas {
         return scroll.contentView.clipsToBounds ? window.convertToScreen(scroll.convert(scroll.bounds, to: nil)) : nil
     }
 
-    /// Where the window, and each sheet drawn over it, draws its pictures, in
-    /// the scene's points.
-    var pictures: [CGRect] {
-        drawnWindows.flatMap { window, _, inScene in
-            guard let content = window.contentView else { return [CGRect]() }
+    /// Where the window, and each sheet drawn over it, draws its pictures and
+    /// its words, in the scene's points: no words a sheet covers.
+    var drawings: Drawings {
+        drawnWindows.reduce(into: Drawings()) { all, drawn in
+            let (window, _, inScene) = drawn
+            guard let content = window.contentView else { return }
             let frame = content.superview ?? content
-            return (frame.layer.map { Pictures.frames(under: $0) } ?? []).map { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            guard let layer = frame.layer else { return }
+            let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+            let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
+            all = Drawings(pictures: all.pictures + own.pictures, words: all.words.filter { !area.intersects($0) } + own.words)
         }
     }
 

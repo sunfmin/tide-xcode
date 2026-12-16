@@ -1193,6 +1193,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:7"
 check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotProminent, SimulatorTests/testAPictureButtonHasNoTextColorAndIsNotProminent"]
 
 [[promise]]
+name = "a-controls-words-are-read-in-their-own-layers"
+says = "A control's text color, and what it is drawn on, are read inside the layers SwiftUI draws text in, a class no shape shares."
+source = "docs/adr/0053-a-picture-in-a-control.md:9"
+check = ["test MacCanvasInkTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn, SimulatorTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"

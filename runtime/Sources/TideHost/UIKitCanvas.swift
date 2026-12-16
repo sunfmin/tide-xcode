@@ -566,9 +566,9 @@ final class Canvas {
         return Array(layers[..<(front ?? 0)])
     }
 
-    /// Where the window draws its pictures, in its points, outside the layers
-    /// `covered`.
-    var pictures: [CGRect] { Pictures.frames(under: window.layer, besides: covered().map(\.layer)) }
+    /// Where the window draws its pictures and its words, in its points,
+    /// outside the layers `covered`.
+    var drawings: Drawings { Drawings(under: window.layer, besides: covered().map(\.layer)) }
 
     /// What `element` is drawn in: the innermost scroll view around it, or
     /// in none the window's layer, as `covered` has them. A text view scrolls
