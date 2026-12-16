@@ -691,15 +691,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   // Type.
   let styles : Array[String] = []
-  let mut largest : (Element, Double)? = None
   for e in shown {
     guard e.text is Some(_) && e.points is Some(p) else { continue }
     let style = "\{pt(p)} \{e.weight}"
     if !styles.contains(style) {
       styles.push(style)
-    }
-    if !e.heading && (largest is None || largest.unwrap().1 < p) {
-      largest = Some((e, p))
     }
   }
   if styles.length() > styles_most {
@@ -710,11 +706,27 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       "keep to \{styles_most} styles at most, the hierarchy in weight and spacing",
     )
   }
+  // The largest text that is no heading, among the `rows` where given.
+  let largest = (rows : Box?) => {
+    let mut best : (Element, Double)? = None
+    for e in shown {
+      guard !e.heading && e.text is Some(_) && e.points is Some(p) else {
+        continue
+      }
+      if rows is Some(within) && !(e.box() is Some(b) && b.within(within)) {
+        continue
+      }
+      if best is None || best.unwrap().1 < p {
+        best = Some((e, p))
+      }
+    }
+    best
+  }
   for e in shown {
     guard e.heading &&
       !chrome(e) &&
       e.points is Some(p) &&
-      largest is Some((l, lp)) else {
+      largest(c.headed_by(e).map(h => c.headed_rows(h))) is Some((l, lp)) else {
       continue
     }
     if p < lp {

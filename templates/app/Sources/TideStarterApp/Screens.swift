@@ -91,7 +91,7 @@ struct AppRoot: View {
     }
 
     /// The sidebar's width at text size `size`: at an accessibility size
-    /// wider, so a title's words stay whole beside its check, not broken
+    /// wider, so a title's words stay whole under its check, not broken
     /// mid-word beside a pane left empty. The Mac keeps `large`.
     static func sidebarWidth(_ size: DynamicTypeSize) -> ColumnWidth {
         size.isAccessibilitySize
@@ -383,36 +383,9 @@ public struct ItemListScreen: View {
         Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text("Delete Item", bundle: .module) }
     }
     #else
-    /// A row ticked by its check and opened by the rest of it, `link` around
-    /// its title; swiped, it offers Delete, as the opened item's bar does.
-    /// Both targets run `inset` past the row's text, up and down, into what
-    /// the List leaves there, so the row keeps its height and no target
-    /// reaches the next row's.
-    private func tickable(_ item: Item, inset: CGFloat, @ViewBuilder link: (AnyView) -> some View) -> some View {
-        // No Label, whose icon a List's row hides from VoiceOver.
-        HStack(spacing: 0) {
-            Button { send(.toggle(id: item.id)) } label: {
-                // The target runs to the title.
-                ItemCheck(item: item)
-                    .imageScale(.large)
-                    .padding(.trailing, DesignTokens.Spacing.s)
-                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            // Plain, not borderless, whose tint would hide it on the selection.
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(item.done ? "Mark “\(item.title)” as not done" : "Mark “\(item.title)” as done", bundle: .module))
-            .semantic(StarterID.check(item.id))
-            link(AnyView(
-                ItemTitle(item: item, selected: item.id == selected)
-                    .padding(.vertical, inset)
-                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
-                    .contentShape(Rectangle())
-            ))
-            .accessibilityValue(doneness(item))
-            .semantic(item.id)
-        }
-        .padding(.vertical, -inset)
+    /// A row that, swiped, offers Delete, as the opened item's bar does.
+    private func tickable(_ item: Item, inset: CGFloat, @ViewBuilder link: @escaping (AnyView) -> some View) -> some View {
+        TickableRow(item: item, selected: item.id == selected, inset: inset, toggle: { send(.toggle(id: item.id)) }, link: link)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { send(.delete(id: item.id)) } label: {
                 Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
@@ -557,6 +530,53 @@ extension BackgroundProminence {
     /// icon draws in the tint.
     fileprivate func style(_ color: Color) -> AnyShapeStyle {
         self == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
+    }
+}
+
+/// One item as the iPhone's and iPad's row: ticked by its check, opened by
+/// the rest of it, `link` around its title. No Label: a List's row hides its
+/// icon from VoiceOver, and at the accessibility sizes wraps the title back
+/// under it, so its lines start at two edges; there the check stands above.
+struct TickableRow<Link: View>: View {
+    let item: Item
+    var selected = false
+    /// How far both targets run past the row's text, up and down, into what
+    /// the List leaves there: the row keeps its height, and no target
+    /// reaches the next row's.
+    let inset: CGFloat
+    let toggle: () -> Void
+    @ViewBuilder let link: (AnyView) -> Link
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            Button(action: toggle) {
+                // The target runs to the title.
+                ItemCheck(item: item)
+                    .imageScale(.large)
+                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            // Plain, not borderless, whose tint would hide it on the selection.
+            .buttonStyle(.plain)
+            .padding(.top, stacked ? inset : 0)
+            .accessibilityLabel(Text(item.done ? "Mark “\(item.title)” as not done" : "Mark “\(item.title)” as done", bundle: .module))
+            .semantic(StarterID.check(item.id))
+            link(AnyView(
+                ItemTitle(item: item, selected: selected)
+                    .padding(.top, stacked ? DesignTokens.Spacing.xs : inset)
+                    .padding(.bottom, inset)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+                    .contentShape(Rectangle())
+            ))
+            .accessibilityValue(doneness(item))
+            .semantic(item.id)
+        }
+        .padding(.vertical, -inset)
     }
 }
 
