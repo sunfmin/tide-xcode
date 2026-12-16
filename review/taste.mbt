@@ -739,6 +739,28 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
     false
   })
+  // A member of a column aligned on its trailing edge (labels left of a
+  // figure) starts where its words make it: it has no leading edge to align
+  // with any sibling. It shares that edge, within half a point, with a
+  // sibling not on its row and starting elsewhere, that starts its own row.
+  let ended = placed.mapi((i, a) => {
+    guard led(a) is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j &&
+        !follows[j] &&
+        parent_of[i] == parent_of[j] &&
+        led(b) is Some(bb) else {
+        continue
+      }
+      let along = ab.y < bb.y + bb.h && bb.y < ab.y + ab.h
+      if !along &&
+        (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5 &&
+        (ab.x - bb.x).abs() > 0.5 {
+        return true
+      }
+    }
+    false
+  })
   // Whether macOS places `e`, the header or the footer of a Form's section.
   let framing = (e : Element) => {
     placed.iter().any(s => c.form_row(e, s, placed))
@@ -765,13 +787,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // Two centred on one axis are aligned by their centres, as
       // ContentUnavailableView stacks its title and its action.
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
-      // Two of one trailing edge, neither on the other's row, are a column
-      // aligned on it (labels left of a figure): each starts where its
-      // words make it.
-      let ended = !along && (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
       if j > i &&
         !centred &&
-        !ended &&
+        !ended[i] &&
+        !ended[j] &&
         !follows[i] &&
         !follows[j] &&
         edge >= edge_least &&

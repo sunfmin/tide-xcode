@@ -2227,3 +2227,24 @@ test "mac_sizing: a plain button outside a List whose label wraps is as tall as 
     "mac_sizing:S/s#item-long",
   ])
 }
+
+///|
+test "spacing: an element of a column aligned on its trailing edge has no leading edge for any sibling; two left-aligned siblings apart are judged" {
+  // A legend, a `VStack(alignment: .trailing)` ending at 88, and a caption
+  // under it on the section's leading edge.
+  let brood = line("text", "Brood: 4", [36, 182, 52, 16], points=13)
+  let honey = line("text-2", "Honey: 3", [33, 202, 55, 16], points=13)
+  let caption = line(
+    "caption",
+    "Press a frame to see what it holds.",
+    [33.5, 234, 209, 16],
+    points=13,
+  )
+  assert_eq(finds("spacing", [brood, honey, caption], platform="macOS"), [])
+  // Neither in such a column, two siblings 1 to 4 pt apart still are.
+  let first = line("text", "Brood: 4", [36, 182, 52, 16], points=13)
+  let second = line("text-2", "Honey: 3", [33, 202, 60, 16], points=13)
+  assert_eq(finds("spacing", [first, second], platform="macOS"), [
+    "spacing:S/s#text-2",
+  ])
+}
