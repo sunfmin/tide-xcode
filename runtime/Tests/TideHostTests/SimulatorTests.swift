@@ -885,6 +885,41 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A date is in the calendar of the variant's locale, as on an iPhone set
+    /// to it: a `Text` the app formats and a compact `DatePicker`, whichever
+    /// locale was drawn before. A calendar the app sets itself stays. Opt in
+    /// as the tests above.
+    func testDatesAreInTheVariantsCalendar() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let day = "Date(timeIntervalSince1970: 1_796_774_400)" // 2026-12-09
+        func dates(_ id: String) -> String {
+            """
+                        Text(\(day), format: .dateTime.day().month().year()).accessibilityIdentifier("\(id).text")
+                        DatePicker(selection: .constant(\(day)), displayedComponents: .date) { Text(verbatim: "x") }.accessibilityIdentifier("\(id).picker")
+
+            """
+        }
+        try text.replacingOccurrences(of: title, with: dates("variant") + "            Group {\n" + dates("own") + "            }.environment(\\.calendar, Calendar(identifier: .hebrew))\n")
+            .write(to: screens, atomically: true, encoding: .utf8)
+        let hosts = try kept(copy, IOSHostTests.scratch)
+        defer { hosts.close() }
+        for (locale, year, hebrew) in [("en", "2026", "5787"), ("th", "2569", "5787"), ("fa", "۱۴۰۵", "۵۷۸۷"), ("en", "2026", "5787")] {
+            let path = IOSHostTests.scratch.appendingPathComponent("\(locale).png").path
+            let elements = try Captures.capture(hosts, "detail", store: Variant("iphone-\(locale)", platform: "iPhone", width: 393, height: 852, locale: locale), to: path).elements
+            for (id, shown) in [("variant.text", year), ("variant.picker", year), ("own.text", hebrew), ("own.picker", hebrew)] {
+                let one = try XCTUnwrap(elements.first { $0.id == id }, "\(id): \(elements)")
+                let date = try XCTUnwrap(one.role == "picker" ? one.value : one.text, "\(one)")
+                XCTAssertTrue(date.contains(shown), "\(locale) \(id): \(date)")
+            }
+        }
+    }
+
     /// What UIKit draws and names is in the variant's language, as in an app
     /// launched with `-AppleLanguages (ur)` (a probe, iOS 27.2): the back
     /// button of a list with no title and a compact date picker are named in it, and the large title
