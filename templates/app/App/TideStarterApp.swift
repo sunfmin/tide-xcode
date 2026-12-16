@@ -14,6 +14,7 @@ struct TideStarterMain: App {
             TideStarter.view(store.run.state) { store.send($0) }
         }
         #if os(macOS)
+        .defaultSize(DesignTokens.Window.size)
         .commands { TideStarter.commands(store.run.state) { store.send($0) } }
         #endif
     }

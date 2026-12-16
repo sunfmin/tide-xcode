@@ -266,6 +266,28 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(Set(toolbars.values).count, 1, "\(toolbars)")
     }
 
+    /// The window cannot be made so small that a column is cut, and opens no
+    /// smaller than that.
+    @MainActor
+    func testTheWindowsLeastSizeKeepsBothColumnsWhole() {
+        let window = NSWindow(
+            contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: DesignTokens.Window.size),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in })
+        let columns = AppRoot.sidebarWidth(.large).min + AppRoot.paneLeast.width
+        let end = Date().addingTimeInterval(5)
+        while Date() < end, window.contentMinSize.width < columns {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            window.layoutIfNeeded()
+        }
+        XCTAssertGreaterThanOrEqual(window.contentMinSize.width, columns)
+        XCTAssertLessThanOrEqual(window.contentMinSize.width, DesignTokens.Window.size.width)
+        XCTAssertLessThanOrEqual(window.contentMinSize.height, DesignTokens.Window.size.height)
+    }
+
     /// A row selected in the sidebar opens in place of the one opened.
     @MainActor
     func testSelectingAnotherRowOfTheSidebarOpensItsItem() throws {

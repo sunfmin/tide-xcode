@@ -75,6 +75,7 @@ pub struct DesignSystem {
   spacing : FixedArray[Measure]
   minimum_target : Double
   mac_control_size : String
+  window : (Int32, Int32)
   motion : FixedArray[Measure]
   read_findings : FixedArray[@design.Finding]
 }
@@ -87,6 +88,7 @@ pub fn DesignSystem::swift_test(Self, String) -> String
 pub fn DesignSystem::targets(Self, @design.Platform) -> Bool
 pub fn DesignSystem::text_sizes(Self) -> Array[String]
 pub fn DesignSystem::token_of(Self, Rgb, String, @design.Platform, background? : Rgb) -> String?
+pub fn DesignSystem::window(Self) -> (Int32, Int32)
 
 #derive(Eq, @debug.Debug)
 pub struct Measure {

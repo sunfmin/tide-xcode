@@ -69,7 +69,8 @@ struct AppRoot: View {
     /// opened, the pane says why, or asks for one.
     private var split: some View {
         #if os(macOS)
-        NavigationSplitView { sidebar } detail: { pane }
+        // The window's least size: below it a column would be cut.
+        NavigationSplitView { sidebar } detail: { pane.frame(minWidth: Self.paneLeast.width, minHeight: Self.paneLeast.height) }
         #else
         NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }
             .navigationSplitViewStyle(.balanced)
@@ -98,6 +99,9 @@ struct AppRoot: View {
             ? ColumnWidth(min: 380, ideal: 420, max: 480)
             : ColumnWidth(min: 220, ideal: 280, max: 360)
     }
+
+    /// The least size the Mac's pane is made: its form's title and buttons whole.
+    static let paneLeast = CGSize(width: 360, height: 320)
 
     var pane: some View {
         Group {
