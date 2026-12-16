@@ -2270,3 +2270,42 @@ test "mac_sizing: a List row stacking a title, a picture and a caption is as tal
     "mac_sizing:S/s#item-1",
   ])
 }
+
+///|
+test "spacing: an element another covers, and a section's header against its rows' content, are not laid out with them; two texts of one row are" {
+  let size = "393x852"
+  // A row scrolled under an undo bar, which covers its check.
+  let row = el("container-5", "container", [16, 679, 361, 200.5], fields={
+    "background": "#FFFFFF",
+  })
+  let check = el("item-4.check", "toggle", [36, 694, 60.5, 60.5])
+  let deleted = line("items.deleted", "Hive Deleted", [36, 720, 218.5, 48])
+  let undo = el("items.undo", "button", [36, 776, 94, 48], fields={
+    "label": "Undo",
+  })
+  assert_eq(finds("spacing", [row, check, deleted, undo], size~), [])
+  // Under the bar's own container.
+  let bar = el("bar", "container", [16, 712, 361, 120], fields={
+    "background": "#FFFFFF",
+  })
+  assert_eq(finds("spacing", [row, check, bar, deleted, undo], size~), [])
+  // A grouped Form's section header, and the first text of its row.
+  let screen = el("container-2", "container", [0, 0, 393, 852], fields={
+    "background": "#F2F2F7",
+  })
+  let header = el("container-5", "container", [16, 301.5, 361, 68], fields={
+    "heading": true,
+    "background": "#F2F2F7",
+  })
+  let title = line("text-5", "Frames", [16, 301.5, 361, 68])
+  title["heading"] = true
+  let section = el("container-4", "container", [16, 369.5, 361, 998], fields={
+    "background": "#FFFFFF",
+  })
+  let brood = line("text", "Brood: 4", [36, 392.5, 144.5, 48])
+  assert_eq(finds("spacing", [screen, header, title, section, brood], size~), [])
+  // Two texts of one row, 21.5 pt apart.
+  let one = line("one", "Brood: 4", [36, 400, 144.5, 48])
+  let two = line("two", "Honey: 3", [36, 469.5, 144.5, 48])
+  assert_eq(finds("spacing", [section, one, two], size~), ["spacing:S/s#two"])
+}

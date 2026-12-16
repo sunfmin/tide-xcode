@@ -767,16 +767,47 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
     false
   })
+  // An element a sibling partly covers, by more than half a point each way
+  // (a bar over rows scrolled under it), is not laid out with them.
+  let covered = placed.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+        continue
+      }
+      let wide = @cmp.minimum(ab.x + ab.w, bb.x + bb.w) -
+        @cmp.maximum(ab.x, bb.x)
+      let tall = @cmp.minimum(ab.y + ab.h, bb.y + bb.h) -
+        @cmp.maximum(ab.y, bb.y)
+      if wide > 0.5 && tall > 0.5 && !ab.within(bb) && !bb.within(ab) {
+        return true
+      }
+    }
+    false
+  })
+  // Whether `e` lies in the rows of the section whose header holds `header`,
+  // on iOS or iPadOS: the List or Form lays it out there, not under it.
+  let in_section = (header : Element, e : Element) => {
+    c.headed_by(header) is Some(hb) &&
+    e.box() is Some(eb) &&
+    !eb.within(hb) &&
+    eb.within(c.headed_rows(hb))
+  }
   // Whether macOS places `e`, the header or the footer of a Form's section.
   let framing = (e : Element) => {
     placed.iter().any(s => c.form_row(e, s, placed))
   }
   for i, a in placed {
-    guard led(a) is Some(ab) else { continue }
+    guard !covered[i] && led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
     let mut after : (Element, Double)? = None
     for j, b in placed {
-      guard i != j && parent_of[i] == parent_of[j] && led(b) is Some(bb) else {
+      guard i != j &&
+        !covered[j] &&
+        parent_of[i] == parent_of[j] &&
+        !in_section(a, b) &&
+        !in_section(b, a) &&
+        led(b) is Some(bb) else {
         continue
       }
       let across = ab.x < bb.x + bb.w && bb.x < ab.x + ab.w
