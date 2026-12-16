@@ -145,13 +145,9 @@ enum Accessibility {
     /// action runs. False when it has none.
     static func press(_ element: NSObject) -> Bool {
         let selector = NSSelectorFromString("accessibilityPerformPress")
-        if element.responds(to: selector) {
-            typealias Press = @convention(c) (AnyObject, Selector) -> Bool
-            return unsafeBitCast(element.method(for: selector), to: Press.self)(element, selector)
-        }
-        guard element.accessibilityActionNames().contains(.press) else { return false }
-        element.accessibilityPerformAction(.press)
-        return true
+        guard element.responds(to: selector) else { return false }
+        typealias Press = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(element.method(for: selector), to: Press.self)(element, selector)
     }
 }
 
@@ -781,9 +777,11 @@ final class Canvas {
 
     /// Presses `element` as an assistive client would: the view's own
     /// action runs, or with none its list selects the row it is in, as a
-    /// click there does. False when neither took it.
+    /// click there does. False when neither took it. A toolbar's item runs
+    /// its action and answers that it did not (macOS 27.2).
     func press(_ element: NSObject) -> Bool {
         Accessibility.press(element) || Accessibility.select(rowOf: element)
+            || Canvas.toolbarItem(element) != nil && Accessibility.string(element, "Role") != "AXStaticText"
     }
 
     /// The field drawn at `element`, made first responder, edited through

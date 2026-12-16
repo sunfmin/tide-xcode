@@ -186,21 +186,14 @@ struct TaskSidebar: View {
     let send: (TasksAction) -> Void
 
     var body: some View {
-        List(selection: Binding(get: { selected }, set: { if let id = $0 { send(.open(id: id)) } })) {
-            ForEach(items) { item in
-                HStack {
-                    Text(item.title).semantic(item.id)
-                    Spacer()
-                    Button("Done", systemImage: item.done ? "checkmark.circle.fill" : "circle") { send(.toggle(id: item.id)) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.plain)
-                }
-                // A task done is no longer one to select.
-                .selectionDisabled(item.done)
-                .tag(item.id)
+        List(items, selection: Binding(get: { selected }, set: { if let id = $0 { send(.open(id: id)) } })) { item in
+            HStack {
+                Text(item.title).semantic(item.id)
+                Button(item.done ? "Reopen" : "Finish") { send(.toggle(id: item.id)) }.buttonStyle(.borderless)
             }
+            // A task done is no longer one to select.
+            .selectionDisabled(item.done)
         }
-        .navigationTitle("Tasks")
     }
 }
 
