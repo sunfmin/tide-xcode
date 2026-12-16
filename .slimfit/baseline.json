@@ -320,6 +320,14 @@
       "end": 592,
       "hash": "237ab34583d971be",
       "reason": "run through the built program by cmd/main/live_wbtest.mbt: 'the service brings a killed endpoint back...', 'once another version is installed the service becomes it...' and 'a host that fails costs its own platforms...' assert what is started, kept, stopped and listed, against real processes"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 546,
+      "end": 779,
+      "hash": "389e0a3db3e671d0",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver clicks, types and scrolls the Tasks list through its own views', '...pushes each frame to every attached client, and a reload starts a new generation' and '...reconnects a socket...' assert the inputs, frames, reloads and sockets over real HTTP"
     }
   ],
   "kept_levels": [
