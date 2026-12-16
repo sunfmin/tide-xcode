@@ -248,6 +248,7 @@ let roles : Array[String] = [
   "container",
   "toolbar",
   "sidebar",
+  "progress",
   ..Array::from_fixed_array(interactive),
 ]
 

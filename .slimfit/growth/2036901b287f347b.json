@@ -1,0 +1,10 @@
+{
+  "tree": "e3b97318d0d28056a4655620e735d953837b3224+d1fba762150c532c",
+  "lines": 52,
+  "serves": "tide-xcode#214",
+  "considered": "the role text in place of a role of its own (says nothing of a bare spinner or how far a bar is); a list of UIKit's words per language in place of asking the indicator's view; the existing Evidence.text, ink and formRows, reused",
+  "reviewer": "codex:01a27cb5-e597-7ec3-9bf8-009b0b4b35c4:default",
+  "author": "claude-code:48ac6496-011f-5d78-b51c-360077a5df5d:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, delete the single-use formRows wrapper and use shown directly for focus rings, then reuse Evidence.text with the existing value-before-label fallback for static text. In runtime/Sources/TideHost/Evidence.swift, use the existing texts set in Evidence.text after the text_field case so the roles that carry text are listed once.",
+  "answer": "made all three cuts; 52 lines stay, most of them tests"
+}
