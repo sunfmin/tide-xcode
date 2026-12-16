@@ -72,15 +72,10 @@ pub struct Element {
 ///|
 /// The height of a screen's content its capture does not show, in points:
 /// above what it shows, and below.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Beyond {
   above : Double
   below : Double
-}
-
-///|
-pub impl ToJson for Beyond with fn to_json(self) {
-  { "above": Json::number(self.above), "below": Json::number(self.below) }
 }
 
 ///|
@@ -480,6 +475,22 @@ pub impl ToJson for Element with fn to_json(self) {
 let elements_field : String = "elements"
 
 ///|
+/// Writes into a capture's JSON what its host says of its layout only when
+/// it holds: right to left, and what the screen holds beyond it.
+fn write_layout(
+  capture : Map[String, Json],
+  right_to_left : Bool,
+  beyond : Beyond?,
+) -> Unit {
+  if right_to_left {
+    capture["right_to_left"] = Json::boolean(true)
+  }
+  if beyond is Some(beyond) {
+    capture["beyond"] = ToJson::to_json(beyond)
+  }
+}
+
+///|
 pub impl ToJson for Capture with fn to_json(self) {
   let capture : Map[String, Json] = {
     "capture": Json::string(self.id()),
@@ -497,12 +508,7 @@ pub impl ToJson for Capture with fn to_json(self) {
     },
     "elements": ToJson::to_json(self.elements),
   }
-  if self.right_to_left {
-    capture["right_to_left"] = Json::boolean(true)
-  }
-  if self.beyond is Some(beyond) {
-    capture["beyond"] = ToJson::to_json(beyond)
-  }
+  write_layout(capture, self.right_to_left, self.beyond)
   Json::object(capture)
 }
 
@@ -621,12 +627,7 @@ pub fn drawn(
       "image": Json::string(c.image),
       "elements": Json::array(c.elements.map(e => e.to_json())),
     }
-    if c.right_to_left {
-      capture["right_to_left"] = Json::boolean(true)
-    }
-    if c.beyond is Some(beyond) {
-      capture["beyond"] = ToJson::to_json(beyond)
-    }
+    write_layout(capture, c.right_to_left, c.beyond)
     Json::object(capture)
   })
   let json : Map[String, Json] = {
