@@ -95,13 +95,13 @@ struct AppRoot: View {
             : ColumnWidth(min: 220, ideal: 280, max: 360)
     }
 
-    private var pane: some View {
+    var pane: some View {
         Group {
             if let item = opened {
                 ItemDetailScreen(item: item, send: send)
             } else if !state.items.isEmpty {
                 ContentUnavailableView {
-                    Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+                    stateHeading("checklist", Text("No Item Selected", bundle: .module))
                 } description: {
                     Text("Select an item to rename it or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
                 }
@@ -275,6 +275,13 @@ public struct ItemListScreen: View {
     }
 }
 
+/// A full-pane state's heading, in the primary text color on every platform:
+/// the Mac's own is a grey paler than the sentence under it.
+@MainActor
+private func stateHeading(_ symbol: String, _ title: some View) -> some View {
+    Label { title.foregroundStyle(DesignTokens.Colors.textPrimary) } icon: { Image(systemName: symbol) }
+}
+
 /// Why the list shows no items: loading, failed, denied, or none yet, each
 /// with its one action (none yet: Add Item, beside the bar's +). Nothing
 /// while it has items.
@@ -303,7 +310,7 @@ struct ListStatus: View {
                    id: StarterID.denied, button: (Text(LocalizedStringKey(TideStarter.openSettings), bundle: .module), StarterID.openSettings, .openSettings))
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView {
-                Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
+                stateHeading("checklist", Text("No Items Yet", bundle: .module).semantic(StarterID.empty))
             } description: {
                 Text("Add the first thing you want to get done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
             } actions: {
@@ -331,7 +338,7 @@ struct ListStatus: View {
         button: (Text, String, AppAction)
     ) -> some View {
         ContentUnavailableView {
-            Label { title } icon: { Image(systemName: symbol) }
+            stateHeading(symbol, title)
         } description: {
             description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
         } actions: {
