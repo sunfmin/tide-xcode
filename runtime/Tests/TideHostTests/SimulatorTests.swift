@@ -1326,6 +1326,21 @@ final class SimulatorTests: XCTestCase {
             let undo = try XCTUnwrap(shown.first { $0.id == "items.undo" }, "\(shown)").frame
             XCTAssertLessThanOrEqual(undo[1] + undo[3], safe, platform)
         }
+        // In the iPad's sidebar it stands under the list: nothing of a row is
+        // drawn behind or below it, at either size.
+        for textSize in ["large", "accessibility3"] {
+            let variant = Variant("beside-\(textSize)", platform: "iPad", width: 1032, height: 1376, textSize: textSize)
+            let path = scratch.appendingPathComponent("\(variant.id).png").path
+            let shown = try Captures.capture(hosts, "delete-item", store: variant, to: path).elements
+            func frame(_ id: String) throws -> [Double] { try XCTUnwrap(shown.first { $0.id == id }, "\(variant.id): \(shown)").frame }
+            let (words, undo, column) = (try frame("items.deleted"), try frame("items.undo"), try frame("sidebar"))
+            let foot = max(words[1] + words[3], undo[1] + undo[3]) + 4 + 2
+            let below = try Pixels(path).within(x: 20, y: foot, width: column[2] - 40, height: 1376 - foot)
+            let ground = try XCTUnwrap(below.first)
+            XCTAssertTrue(below.allSatisfy { abs($0.red - ground.red) < 0.03 && abs($0.blue - ground.blue) < 0.03 }, "\(variant.id): a row shows below the bar")
+            let list = try XCTUnwrap(shown.filter { $0.role == "container" && $0.frame[2] == column[2] }.map { $0.frame[1] + $0.frame[3] }.max(), "\(shown)")
+            XCTAssertLessThanOrEqual(list, min(words[1], undo[1]), "\(variant.id): the list ends above the bar")
+        }
         // Over the iPhone's rows, which run past the screen and are the bar's
         // own color, it stands on ground of its own inside an edge.
         for textSize in ["large", "accessibility3"] {

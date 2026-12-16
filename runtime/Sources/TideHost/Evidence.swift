@@ -114,6 +114,8 @@ struct Found {
     /// an empty field's prompt, its border aside; null for one that draws
     /// none, as a Mac's switch.
     var words: CGRect?
+    /// The scroll views it is in, the outermost first.
+    var scrolls: [ObjectIdentifier] = []
 }
 
 /// A text's size in points and its weight as SwiftUI names it.
@@ -161,14 +163,18 @@ enum Evidence {
     /// frame's pixels: nil for one that shows no words, or not all of them,
     /// past the window's edge or under one of `bars`, one that draws them
     /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
-    /// from its words.
-    private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
+    /// from its words; nor for one scrolled under words of `shown` that do
+    /// not scroll with it, a bar's the app insets, as the pixels are theirs;
+    /// a control all round it is its ground (a card a strip scrolls in).
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
         let drawn = item.words ?? item.frame
-        guard !drawn.isNull else { return nil }
+        guard !drawn.isNull, !shown.contains(where: { over in
+            texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.frame.intersects(drawn) && !over.frame.contains(drawn)
+        }) else { return nil }
         return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
@@ -246,7 +252,7 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame) {
                 prominent = share >= Pixels.filledShare
             }
-            let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts)
+            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,

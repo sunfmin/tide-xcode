@@ -252,8 +252,7 @@ public struct ItemListScreen: View {
     }
 
     public var body: some View {
-        content
-            .safeAreaInset(edge: .bottom) { if undoable { undoBar } }
+        placed
             .navigationTitle(Text("Items", bundle: .module))
             .toolbar {
                 // Add: a plain +, the list's own bar's (the Mac's toolbar,
@@ -282,7 +281,27 @@ public struct ItemListScreen: View {
             }
     }
 
-    /// Under the list from a deletion to the next thing done.
+    /// The list and, from a deletion to the next thing done, its undo bar. A
+    /// sidebar has no ground of its own to hide a row behind the bar, so the
+    /// bar stands beside the list there: under it on the iPad, over its first
+    /// row on the Mac, whose window's foot holds no control (AD-019).
+    @ViewBuilder private var placed: some View {
+        if sidebar {
+            VStack(spacing: 0) {
+                #if os(macOS)
+                if undoable { undoBar }
+                #endif
+                content
+                #if !os(macOS)
+                if undoable { undoBar }
+                #endif
+            }
+        } else {
+            content.safeAreaInset(edge: .bottom) { if undoable { undoBar } }
+        }
+    }
+
+    /// What a deletion leaves: its words and its Undo.
     private var undoBar: some View {
         // Stacked at an accessibility size, where a line holds only one.
         let layout = typeSize.isAccessibilitySize
@@ -310,7 +329,7 @@ public struct ItemListScreen: View {
         // shows it.
         .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
         .padding(.horizontal, DesignTokens.Spacing.m)
-        .padding(sidebar ? .bottom : .vertical, DesignTokens.Spacing.s)
+        .padding(.vertical, DesignTokens.Spacing.s)
         // The stack's rows end above it, on the list's own ground.
         .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
     }
