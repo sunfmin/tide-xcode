@@ -585,6 +585,23 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertEqual([faint?.weight, label?.weight], ["regular", "bold"])
     }
 
+    /// A Mac push button's words in the label's color are read in dark as in
+    /// light, where smoothing draws them wide: "Delete Item" inks 0.607 of
+    /// its box. An ellipse, 0.785 of its own, is still no words.
+    func testALabelColoredButtonIsReadInDarkAndAnEllipseIsNot() throws {
+        for dark in [false, true] {
+            func button(_ label: some View) throws -> Element? {
+                try elements(Button {} label: { label }.tint(Color(nsColor: .labelColor))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: .textBackgroundColor)), dark: dark).first { $0.role == "button" }
+            }
+            let words = try button(Text(verbatim: "Delete Item"))
+            XCTAssertGreaterThan(contrast(words), 7, "dark \(dark): \(String(describing: words))")
+            let shape = try button(Ellipse().frame(width: 60, height: 12).accessibilityLabel(Text(verbatim: "Delete")))
+            XCTAssertNotNil(shape)
+            XCTAssertNil(shape?.foreground, "dark \(dark): \(String(describing: shape))")
+        }
+    }
+
     /// A row's button is as faint as its faintest line, whatever its icon:
     /// an accent check and a quiet second line under a title that reads.
     func testARowIsAsFaintAsItsFaintestLineAndAnIconIsNone() throws {

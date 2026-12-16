@@ -521,9 +521,10 @@ struct Pixels {
     /// The contrast, as WCAG 2 has it, over which a pixel is ink and not
     /// its background's dither or glass.
     static let inked = 1.25
-    /// The most of a line of text its ink covers; text measured 0.2 to 0.46
-    /// of its box, a filled shape or a picture more.
-    static let inkedMost = 0.6
+    /// The most of a line of text its ink covers; text measured 0.2 to 0.61
+    /// of its box, the most light on dark, which smoothing draws wide; an
+    /// ellipse is 0.785, a filled box or a picture more.
+    static let inkedMost = 0.7
 
     /// The color of the text drawn in `rect`, outside `excluding`, and of
     /// what it is drawn on, the color most of `rect` shows; nil where the
