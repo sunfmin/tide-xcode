@@ -8,8 +8,9 @@ import XCTest
 /// no build, no app, so a session can hang on purpose.
 @MainActor
 final class CapturesTests: XCTestCase {
-    /// A host drawing two scenarios in two iPhone variants, whose app does
-    /// not answer the `open` of each session `hangs` names, as often as it
+    /// A host drawing two scenarios in two iPhone variants, a third left out
+    /// as its runtime draws every text size as Large, whose app does not
+    /// answer the `open` of each session `hangs` names, as often as it
     /// names it, until it is launched again.
     final class Hanging: Hosting {
         let platform = HostPlatform.iOS
@@ -29,7 +30,8 @@ final class CapturesTests: XCTestCase {
                          "steps": .array([]), "expect": .array([]), "failures": .array([])])
             }
             let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
-                            Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true)]
+                            Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true),
+                            Variant("iphone-xxl", platform: "iPhone", width: 393, height: 852, textSize: "xxxLarge")]
             catalog = try! JSONValue.object([
                 "abi": .number(Double(Catalog.abi)), "prototype": .string("Tasks"), "screens": .array([.string("list")]),
                 "variants": try! JSONValue(encoding: variants), "scenarios": .array([entry("list-empty"), entry("add-item")]),
@@ -56,6 +58,10 @@ final class CapturesTests: XCTestCase {
                 var capture = Samples.capture
                 (capture.path, capture.session, capture.scenario, capture.variant) = (path, session, scenario, variant)
                 return HostReply(capture: capture)
+            case .catalog:
+                var reply = HostReply()
+                reply.runtime = Samples.runtime
+                return reply
             default:
                 return HostReply()
             }
@@ -90,6 +96,7 @@ final class CapturesTests: XCTestCase {
                        ["list-empty/iphone-light", "list-empty/iphone-dark", "add-item/iphone-light", "add-item/iphone-dark"])
         for capture in manifest.captures { XCTAssertTrue(FileManager.default.fileExists(atPath: capture.path), capture.path) }
         XCTAssertEqual(manifest.crashed, [:])
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-xxl"])
         XCTAssertEqual(host.launches, 2)
         let marks = log.compactMap { try? JSONDecoder().decode(Mark.self, from: Data($0.utf8)) }
         XCTAssertEqual(marks.map(\.drawn), [0, 1, 2, 3, 4], "each capture is counted as it is drawn, a retried one once")

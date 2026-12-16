@@ -1,0 +1,36 @@
+{
+  "tip": "7ef7688f0338b9354a3294760ed3bed44de62a4d",
+  "from": "620eddbf232750f97aa941578c7e86e563a7d348",
+  "pool": 54,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/evidence.mbt:175:35: replace * with / in Phases::of [m-3eebb1b86f1ef7fd]",
+        "outcome": "killed",
+        "at": "175:35"
+      },
+      {
+        "name": "review/taste.mbt:340:47: replace == with != in taste [m-19ced28f7f6979a1]",
+        "outcome": "killed",
+        "at": "340:47"
+      },
+      {
+        "name": "hostwire/mark.mbt:102:6: replace (mark.drawn, mark.total) is (Some(drawn), Some(total)) with false in Telling::hear [m-203fb3055d5373f8]",
+        "outcome": "unviable",
+        "at": "102:6"
+      },
+      {
+        "name": "project/evidence.mbt:186:59: replace - with + in Phases::of [m-32d8cce93e7d9505]",
+        "outcome": "killed",
+        "at": "186:59"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Model.swift:160:56: replace && with || in TideStarter.leave",
+        "outcome": "killed",
+        "at": "160:56"
+      }
+    ]
+  }
+}

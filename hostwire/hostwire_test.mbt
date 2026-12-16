@@ -65,6 +65,12 @@ async test "the host's reply, catalog and files read back as the host wrote them
     @hostwire.module_fault("building\n\{ToJson::to_json(fault).stringify()}\n"),
     Some(fault),
   )
+  // A fault whose `host` is no range of two is none it can tell.
+  let rangeless = { ..fault, host: [2], }
+  assert_eq(
+    @hostwire.module_fault(ToJson::to_json(rangeless).stringify()),
+    None,
+  )
   let mark : @hostwire.Mark = round_trip("mark.json")
   assert_eq(mark.of, Some("tide-xcode iPhone"))
   assert_eq(@hostwire.module_fault("error: x\n{\"error\":\"y\"}"), None)

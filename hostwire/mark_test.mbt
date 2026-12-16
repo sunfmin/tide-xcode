@@ -10,11 +10,12 @@ fn mark(
 
 ///|
 /// An iPhone and iPad run: the iPad's simulator boots, and is waited for,
-/// once the iPhone's has drawn.
+/// once the iPhone's has drawn. A product marked again is still one build.
 let run : Array[@hostwire.Mark] = [
   mark(Boot, 0.1, of="tide-xcode iPhone"),
   mark(Build, 17.1, of="TodoScenes"),
   mark(Build, 40.0, of="tide-ios-host"),
+  mark(Build, 41.0, of="tide-ios-host"),
   mark(Draw, 60.2),
   mark(Draw, 62.0, drawn=0),
   mark(Draw, 63.0, drawn=1),
