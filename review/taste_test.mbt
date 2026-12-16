@@ -876,18 +876,25 @@ test "target_size: a Mac's slider is as tall as its control size; one smaller th
   let judged = ["target_size:S/s#left"]
   let small = [row, slider(220, 14)]
   assert_eq(finds("target_size", small, platform="macOS"), judged)
-  assert_eq(
-    finds("target_size", [row, slider(12, 16)], platform="macOS"),
-    judged,
-  )
-  let e = evidence("r1", [
-    capture("S", "s", small, platform="macOS", host="macOS"),
-  ])
-  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
-    .filter(f => f.finding().key() == judged[0])
-    .map(f => ToJson::to_json(f.finding()).stringify())
-  assert_eq(said.length(), 1)
-  assert_true(said[0].contains(".controlSize(.regular)"))
+  let narrow = [row, slider(12, 16)]
+  assert_eq(finds("target_size", narrow, platform="macOS"), judged)
+  let corrected = elements => {
+    let e = evidence("r1", [
+      capture("S", "s", elements, platform="macOS", host="macOS"),
+    ])
+    let said = @review.run(
+        e.captures(),
+        e.captures().map(c => c.id()),
+        system(),
+      )
+      .filter(f => f.finding().key() == judged[0])
+      .map(f => ToJson::to_json(f.finding()).stringify())
+    assert_eq(said.length(), 1)
+    said[0]
+  }
+  assert_true(corrected(small).contains(".controlSize(.regular)"))
+  // No control size widens it.
+  assert_true(corrected(narrow).contains("enlarge its hit area"))
 }
 
 ///|

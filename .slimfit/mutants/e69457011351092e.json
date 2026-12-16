@@ -1,0 +1,43 @@
+{
+  "tree": "c0ce8f92496cfc8bb6fef58d8b7fc4b173229ba7+5cb6a4031a18ff5f",
+  "picker": "codex:01a27e8d-f9b8-74c2-b797-973444d50351:default",
+  "author": "claude-code:da5421a8-3fc7-57ea-a991-ef146cde4c88:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:852:35: replace || with && in run [m-f0308f13757d1f6d]",
+        "why": "The narrow stock slider test checks the warning key, so it may miss advice to change the control size when the slider needs more width.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:297:80: replace + with - in Evidence.overflows",
+        "why": "The examples use clear fits and overflows, so they may miss a false truncation mark on a one-line field whose value fits within the one-point tolerance.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:544:59: replace * with / in Pixels.ellipsis",
+        "why": "The uneven-dot fixture does not test three evenly spaced marks that match one another but are too tall to be ellipsis dots.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:566:53: replace + with - in Pixels.contrasts",
+        "why": "The new ellipsis check passes no exclusions, so it cannot catch a shifted pixel-center calculation that admits ink along an excluded rectangle's edge.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:421:55: replace == with != in Canvas.walk",
+        "why": "The simulator cases cover text and fields, leaving a progress label broken inside a word and unintended checks on other roles untested.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 113
+}
