@@ -796,7 +796,7 @@ check = [
 [[promise]]
 name = "ios-launch-ignores-earlier-windows"
 says = "tide-host launches the app with `-ApplePersistenceIgnoreState YES`, which asks nothing; a silent launch held at an alert names it, with the way out."
-source = "docs/adr/0022-ios-host-lifecycle.md:19"
+source = "docs/adr/0022-ios-host-lifecycle.md:21"
 check = [
     "test IOSHostSetupTests/testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed",
 ]
