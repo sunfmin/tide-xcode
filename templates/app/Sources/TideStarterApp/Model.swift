@@ -22,7 +22,8 @@ public enum ListPhase: Codable, Equatable, Sendable {
     case loaded([Item])
     /// Why, as a key of the string catalog: the screen shows its translation.
     case failed(String)
-    /// The user has not allowed the app to read their items.
+    /// The user refused the app access to their items, or turned it off. The
+    /// system's prompt does not come back: the way on is Settings.
     case denied
 
     /// Whether there is a list, empty or not, to add an item to.
@@ -37,7 +38,7 @@ public enum Route: Codable, Equatable, Hashable, Sendable {
 }
 
 /// What loading the items answers: the service's result, or the user's
-/// refusal or cancellation of the access prompt.
+/// refusal of the system's access prompt, which the first load brings up.
 public enum LoadOutcome: Codable, Equatable, Sendable {
     case items([Item])
     case failure(String)
@@ -71,23 +72,21 @@ public enum AppAction: Codable, Equatable {
     case editTitle(text: String)
     case open(id: String)
     case back
-    case requestAccess
-    case accessAnswered(granted: Bool)
+    /// Opens the app's page in Settings: the app's shell does (App/), so a
+    /// prototype's session opens nothing.
+    case openSettings
 }
 
 /// The app's dependencies, as fixtures: what each load answers in turn (the
-/// last one again once the others are used), what the user answers when
-/// asked for access, and how long each takes. A live service replaces them
-/// only after the core flow's approval (docs: `tide-xcode help lifecycle`).
+/// last one again once the others are used), and how long it takes. A live
+/// service replaces them only after the core flow's approval (docs: `tide-xcode help lifecycle`).
 public struct AppFixtures: Codable, Equatable {
     public var loads: [LoadOutcome]
-    public var grantsAccess: Bool
-    /// How long the service and the prompt take, in milliseconds.
+    /// How long the service takes, in milliseconds.
     public var latency: Int
 
-    public init(loads: [LoadOutcome], grantsAccess: Bool = true, latency: Int = 300) {
+    public init(loads: [LoadOutcome], latency: Int = 300) {
         self.loads = loads
-        self.grantsAccess = grantsAccess
         self.latency = latency
     }
 
@@ -136,10 +135,8 @@ public enum TideStarter: Prototype {
             state.path.append(.detail(id))
         case .back:
             leave(&state)
-        case .requestAccess:
-            world.schedule(.accessAnswered(granted: world.fixtures.grantsAccess), after: world.fixtures.latency)
-        case .accessAnswered(granted: let granted):
-            if granted { reduce(&state, .refresh, &world) } else { state.list = .denied }
+        case .openSettings:
+            break
         }
     }
 
@@ -172,8 +169,8 @@ public enum TideStarter: Prototype {
                 shown.append(SemanticItem(StarterID.failure, role: "banner", label: reason))
                 shown.append(SemanticItem(StarterID.retry, role: "button", label: "Try Again"))
             case .denied:
-                shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access needed"))
-                shown.append(SemanticItem(StarterID.requestAccess, role: "button", label: "Allow Access"))
+                shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access Is Off"))
+                shown.append(SemanticItem(StarterID.openSettings, role: "button", label: "Open Settings"))
             case .loaded(let items):
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
@@ -199,7 +196,7 @@ public enum StarterID {
     public static let failure = "items.failure"
     public static let retry = "items.retry"
     public static let denied = "items.denied"
-    public static let requestAccess = "items.request-access"
+    public static let openSettings = "items.open-settings"
     public static let empty = "items.empty"
     public static let add = "items.add"
     /// An empty list's own Add Item, in its empty state.

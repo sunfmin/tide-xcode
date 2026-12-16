@@ -35,10 +35,14 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
-    func testADeniedPromptKeepsTheListDenied() {
+    /// iOS shows its prompt once, so a refused list offers Settings, and
+    /// nothing asks again.
+    func testARefusedListOffersSettingsAndAsksNoMore() {
         let run = TideStarter.scenarios.first { $0.id == "list-denied" }!.finish
         XCTAssertEqual(run.state.list, .denied)
         XCTAssertEqual(run.world.pending, [])
+        let buttons = TideStarter.semantics(of: run.state).filter { $0.role == "button" }
+        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open Settings"])
     }
 
     /// Add asks for nothing first: it adds an untitled item and opens it,
