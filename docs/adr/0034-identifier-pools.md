@@ -22,4 +22,4 @@ A Mac whose only profiles name one identifier each runs only the hosts they name
 
 A tide-xcode older than this one knows only the first eight of the `host` pool.
 
-The kept simulators and a device run one app at a time, always the first of the `host` pool.
+Each kept simulator and a device run one app at a time, always the first of the `host` pool.

@@ -67,7 +67,9 @@ let usage = """
     --runtime picks where the iOS host's app runs: `mac`, as an iOS app on
     this Mac, signed, its session unlocked; `simulator`, in the kept iOS
     simulators, `tide-xcode iPhone` and `tide-xcode iPad`, made on the newest
-    iOS runtime installed and booted once, never shut down: unsigned, needing
+    iOS runtime installed and booted once, never shut down, or their twins,
+    `tide-xcode iPhone-2` and `tide-xcode iPad-2`, while another run draws
+    there: unsigned, needing
     no signing credentials and no unlocked session, its text growing with
     the text size. Each iPhone variant draws in the iPhone's, each iPad
     variant in the iPad's. Left out, `captures` runs in the simulators, and

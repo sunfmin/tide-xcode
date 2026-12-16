@@ -1,0 +1,36 @@
+# 0042 · Kept simulators run trimmed, two of each device class
+
+Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws pictures, as runs waited up to 2250 s for the one pair; Claude chose how. It amends [ADR 0025](0025-simulator-captures.md).
+
+## Decision
+
+A kept simulator runs without the 94 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it, so a change to the list reaches each at its next run and never under another run.
+
+There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds. The host's `ios-simulator` resource may have two slots.
+
+## What may be off
+
+A service whose clients retry without end costs more than it saves. `sleepd` stays on, as SpringBoard retries it. The widgets' retries ended with `chronod`, which runs them. With 17 more off, `identityservicesd` and `callservicesd` among them, the boot never finished. `simctl boot --disabledJob` turned nothing off on iOS 27.2.
+
+## Measured
+
+On the Studio, iOS 27.2, 120 s after a restart. Boot is a restart, the runtime's files cached. The run is 208 captures, en, ar, ur and th, iPhone and iPad in one, its build warm.
+
+| | processes | footprint | idle CPU | boot | run |
+|---|---|---|---|---|---|
+| iPhone, stock | 212 | 10.5 GB | 1.0 % | 1.6 s | 219 s |
+| iPhone, trimmed | 96 | 3.4 GB | 1.0 % | 1.6 s | 219 s |
+| iPad, stock | 211 | 10.5 GB | 2.3 % | 3.2 s | |
+| iPad, trimmed | 98 | 3.4 GB | 1.1 % | 1.9 s | |
+
+Two runs, trimmed: 452 and 453 s in turn, 220 and 226 s at once, the host at load 28 to 38. A run mostly waits on its screens, so the CPU is not the limit. Two stock pairs were as fast, at 42 GB against 14.
+
+## The same pictures
+
+Of 208 captures, 187 were one digest in 5 stock and 3 trimmed runs. The rest differ between stock runs too, by the iPad's and the bars' glass ([ADR 0037](0037-one-level-is-one-version.md)). Side by side, ten iPad runs each of 104 captures, 55 stock and 61 trimmed were off the commonest rendering, 2 and 3 of them across a whole sidebar, none by more than 14 levels of 255.
+
+The en, ar, ur and th keyboards were the same files, but once the iPad's Arabic one had two suggestions on stock and none trimmed. No capture draws a keyboard.
+
+## Limits
+
+A screen that shows a system service's own content, such as a map or a widget, was not compared: should one draw empty, its service comes off the list.

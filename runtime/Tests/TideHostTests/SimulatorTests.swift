@@ -9,17 +9,56 @@ import XCTest
 /// and each command routed to its device class's.
 @MainActor
 final class SimulatorTests: XCTestCase {
+    /// What `simctl list -j devices` says of `devices`, each its name, udid
+    /// and device type, by runtime.
+    private func listed(_ devices: [String: [(String, String, String)]]) throws -> Data {
+        let all = devices.mapValues { $0.map { ["name": $0.0, "udid": $0.1, "deviceTypeIdentifier": $0.2] } }
+        return try JSONSerialization.data(withJSONObject: ["devices": all], options: .withoutEscapingSlashes)
+    }
+
     func testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne() throws {
-        let listed = Data("""
-            {"devices": {
-              "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [{"name": "tide-xcode iPhone", "udid": "OLD"}],
-              "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [{"name": "iPhone 17", "udid": "OTHER"}, {"name": "tide-xcode iPhone", "udid": "NEW"}],
-              "com.apple.CoreSimulator.SimRuntime.watchOS-12-0": []
-            }}
-            """.utf8)
-        XCTAssertEqual(try Simulator.find("iPhone", in: listed), Simulator(udid: "NEW", family: "iPhone"))
-        XCTAssertNil(try Simulator.find("iPad", in: listed), "none made yet: `kept` makes it")
-        XCTAssertEqual(Simulator.name("iPad"), "tide-xcode iPad")
+        let devices = try listed([
+            "iOS-26-0": [("tide-xcode iPhone", "OLD", "iPhone-16"), ("tide-xcode iPhone-2", "OLD2", "iPhone-16")],
+            "iOS-27-2": [("iPhone 17", "OTHER", "iPhone-17"), ("tide-xcode iPhone-2", "UNLIKE", "iPhone-Duo"), ("tide-xcode iPhone", "NEW", "iPhone-17")],
+            "watchOS-12-0": [],
+        ])
+        let found = try Simulator.find("iPhone", in: devices)
+        XCTAssertEqual(found.simulators, [Simulator(udid: "NEW", family: "iPhone"), nil], "a second of another model or runtime would draw otherwise")
+        XCTAssertEqual([found.model?.runtime, found.model?.type], ["iOS-27-2", "iPhone-17"])
+        XCTAssertTrue(try Simulator.find("iPad", in: devices).simulators.isEmpty, "none made yet: `kept` makes it")
+        XCTAssertEqual(Simulator.names("iPad"), ["tide-xcode iPad", "tide-xcode iPad-2"])
+    }
+
+    func testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-claims-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let devices = directory.appendingPathComponent("devices.json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try listed(["iOS-27-2": [("tide-xcode iPhone", "ONE", "iPhone-17")]]).write(to: devices)
+        func claims(_ owner: Int32) -> Claims {
+            Claims(directory: directory.appendingPathComponent("owners"), me: owner, alive: { _ in true }, app: { _ in nil })
+        }
+        /// The udid run `owner` is given, and the simulators made for it.
+        func kept(_ owner: Int32) throws -> [String] {
+            var udid = ""
+            let made = try withXcrun("""
+                case "$2 $5" in
+                  list*) cat '\(devices.path)';;
+                  create*) echo "$3, $4, $5" >> "$LOG"; echo TWO;;
+                  "spawn print-disabled") printf '"com.apple.%s" => disabled\\n' \(Simulator.unused.map { String($0.dropFirst("com.apple.".count)) }.joined(separator: " "));;
+                esac
+                """) { udid = try Simulator.kept("iPhone", claims: claims(owner)).udid }
+            return [udid] + made.split(separator: "\n").map(String.init)
+        }
+        XCTAssertEqual(try kept(1), ["ONE"], "free: no second is made")
+        XCTAssertEqual(try kept(1), ["ONE"], "its own")
+        XCTAssertEqual(try kept(2), ["TWO", "tide-xcode iPhone-2, iPhone-17, iOS-27-2"], "the first held: a second as it is")
+        try listed(["iOS-27-2": [("tide-xcode iPhone", "ONE", "iPhone-17"), ("tide-xcode iPhone-2", "TWO", "iPhone-17")]]).write(to: devices)
+        let freed = expectation(description: "the second is given up")
+        let second = claims(2)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.7) { second.release("simulator.TWO"); freed.fulfill() }
+        XCTAssertEqual(try kept(3), ["TWO"], "both held: it waits for the first given up")
+        wait(for: [freed], timeout: 5)
     }
 
     func testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily() throws {
