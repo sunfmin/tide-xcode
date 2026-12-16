@@ -134,6 +134,14 @@
       "seconds": 6.303688428267931,
       "suite_seconds": 170.217,
       "reason": "its time is real captures of two live sessions in the macOS host, compared by their pixels' digests: what it checks is that the drawn windows stay apart"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.ScenarioTests::testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar",
+      "kind": "slow-test",
+      "seconds": 4.7914639979336435,
+      "suite_seconds": 13.62,
+      "reason": "its time is a real window opened anew on every scenario, until AppKit has its title and toolbar: one window reused would show the last scenario's, and fewer scenarios would not hold that the toolbar is the same in each"
     }
   ],
   "kept_files": [
