@@ -72,7 +72,7 @@ public struct Simulator: Equatable, Sendable {
             }
             if !told {
                 FileHandle.standardError.write(Data("tide-host: every simulator this run draws in is held (\(claims.owners(owners))): waiting for one\n".utf8))
-                Mark(.wait, of: wanted).say()
+                Mark(.wait, of: "the simulator \(wanted) or its twin").say()
             }
             told = true
             usleep(500_000)

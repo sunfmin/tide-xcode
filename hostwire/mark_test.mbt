@@ -10,17 +10,19 @@ fn mark(
 
 ///|
 /// An iPhone and iPad run: the iPad's simulator boots, and is waited for,
-/// once the iPhone's has drawn. A product marked again is still one build.
+/// once the iPhone's has drawn; the iOS host's app is waited for while
+/// another run builds it. A product marked again is still one build.
 let run : Array[@hostwire.Mark] = [
   mark(Boot, 0.1, of="tide-xcode iPhone"),
   mark(Build, 17.1, of="TodoScenes"),
+  mark(Wait, 30.0, of="the build of tide-ios-host"),
   mark(Build, 40.0, of="tide-ios-host"),
   mark(Build, 41.0, of="tide-ios-host"),
   mark(Draw, 60.2),
   mark(Draw, 62.0, drawn=0),
   mark(Draw, 63.0, drawn=1),
   mark(Boot, 63.1, of="tide-xcode iPad"),
-  mark(Wait, 70.1, of="tide-xcode iPad"),
+  mark(Wait, 70.1, of="the simulator tide-xcode iPad or its twin"),
   mark(Build, 90.1, of="TodoScenes"),
   mark(Draw, 91.1),
   mark(Draw, 92.0, drawn=2),
@@ -39,13 +41,14 @@ test "a run is told as it goes: each phase begun and ended, the captures counted
   said.append(telling.end(104.5, failed=false))
   assert_eq(said, [
     "iOS: booting the simulator tide-xcode iPhone", "iOS: booted the simulator tide-xcode iPhone in 17 s",
-    "iOS: building TodoScenes", "iOS: built TodoScenes in 22.9 s", "iOS: building tide-ios-host",
+    "iOS: building TodoScenes", "iOS: built TodoScenes in 12.9 s", "iOS: waiting for the build of tide-ios-host, which other runs hold",
+    "iOS: waited 10 s for the build of tide-ios-host", "iOS: building tide-ios-host",
     "iOS: built tide-ios-host in 20.2 s", "iOS: drawing", "iOS: 0 of 120 captures drawn",
     "iOS: drew for 2.9 s, 1 of 120 captures drawn", "iOS: booting the simulator tide-xcode iPad",
     "iOS: booted the simulator tide-xcode iPad in 7 s", "iOS: waiting for the simulator tide-xcode iPad or its twin, which other runs hold",
-    "iOS: has a simulator, after waiting 20 s", "iOS: building TodoScenes", "iOS: built TodoScenes in 1 s",
-    "iOS: drawing", "iOS: 2 of 120 captures drawn", "iOS: 119 of 120 captures drawn",
-    "iOS: drew for 13.4 s, 120 of 120 captures drawn",
+    "iOS: waited 20 s for the simulator tide-xcode iPad or its twin", "iOS: building TodoScenes",
+    "iOS: built TodoScenes in 1 s", "iOS: drawing", "iOS: 2 of 120 captures drawn",
+    "iOS: 119 of 120 captures drawn", "iOS: drew for 13.4 s, 120 of 120 captures drawn",
   ])
   assert_eq(@hostwire.Telling::new("macOS").end(3.24, failed=true), [
     "macOS: failed after 3.2 s",
