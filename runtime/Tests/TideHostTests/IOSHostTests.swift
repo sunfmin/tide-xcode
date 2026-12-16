@@ -175,13 +175,23 @@ final class IOSHostSetupTests: XCTestCase {
 
     /// The iOS host's app and the prototype's library compile for iOS and
     /// are iOS binaries: an unsigned build, which no run counts as native.
+    /// The host's code in the app is optimised, the prototype's is not
+    /// (ADR 0052).
     func testTheAppAndTheLibraryAreBuiltForIOS() throws {
         let (library, app) = try IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: false)
-        let executable = try app.executable().0
-        for built in [executable, try library.build().library] {
+        let executable = try app.executable().0, scenes = try library.build().library
+        for built in [executable, scenes] {
             XCTAssertEqual(try IOSHostSetupTests.linked(built).platform, "IOS", built.lastPathComponent)
         }
+        XCTAssertTrue(try IOSHostSetupTests.optimised(executable), "the host's code is unoptimised")
+        XCTAssertFalse(try IOSHostSetupTests.optimised(scenes), "the prototype's code is optimised")
         try IOSHostSetupTests.assertRecordsItsSDK(executable, "iphoneos")
+    }
+
+    /// Whether the Swift code of `binary` was built with `-O`: the compiler
+    /// specialises generic functions (`Tg5`) then alone.
+    static func optimised(_ binary: URL) throws -> Bool {
+        try Command.run(["xcrun", "nm", binary.path], forSimulator: true).output.split(separator: "\n").contains { $0.hasSuffix("Tg5") }
     }
 
     /// `executable` is linked recording the version of `sdk`, as Xcode links

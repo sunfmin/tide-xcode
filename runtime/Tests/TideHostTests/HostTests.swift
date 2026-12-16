@@ -433,6 +433,12 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(recorded, "sdk \(sdk)", "tide-host's build version: \(shown)")
     }
 
+    /// The macOS host's own code is optimised in its debug build (ADR 0052).
+    func testTheMacHostsOwnCodeIsOptimised() throws {
+        let binary = Bundle(for: HostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        XCTAssertTrue(try IOSHostSetupTests.optimised(binary))
+    }
+
     /// A split view's sidebar is drawn as a focused window shows it, light
     /// or dark: its glass over the window's background, its rows and its
     /// toggle over that in the window's appearance, never the black
