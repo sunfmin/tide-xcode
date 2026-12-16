@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "No plan said what size a Mac window opens at, the starter set none, and every capture was 1440 × 900, whatever a person would see.",
+  "source": "docs/adr/0055-a-macs-capture-is-its-opening-window.md:3",
+  "why": "what stood before, and an option rejected"
+}

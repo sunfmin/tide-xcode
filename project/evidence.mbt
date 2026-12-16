@@ -13,7 +13,8 @@ pub let partial_evidence_dir : String = ".build/tide/evidence.partial"
 /// display it is drawn on: each display its platforms require, in each
 /// appearance, locale and text size `system` requires, crossed, the text
 /// sizes only where text scales (a Mac keeps `large`, as macOS has no
-/// Dynamic Type). What the review's coverage rule asks of each screen and
+/// Dynamic Type). A device's screen is its display's size; a Mac's window is
+/// the size the app opens at, `system`'s `window`. What the review's coverage rule asks of each screen and
 /// state, and the scaling rule's pairs. A variant's id is
 /// `<display>-<appearance>-<locale>-<text size>`.
 pub fn evidence_variants(
@@ -22,6 +23,11 @@ pub fn evidence_variants(
 ) -> Array[(Display, @hostwire.Variant)] {
   let found = []
   for display in displays(m) {
+    let (width, height) = if display.platform == MacOS {
+      system.window()
+    } else {
+      (display.width, display.height)
+    }
     let sizes = if display.platform.dynamic_type() {
       system.text_sizes()
     } else {
@@ -33,8 +39,8 @@ pub fn evidence_variants(
           let v : @hostwire.Variant = {
             id: "\{display.id}-\{appearance}-\{locale}-\{text_size}",
             platform: display.platform.device(),
-            width: display.width.to_double(),
-            height: display.height.to_double(),
+            width: width.to_double(),
+            height: height.to_double(),
             dark: appearance == "dark",
             text_size,
             locale,
@@ -93,7 +99,7 @@ pub fn evidence(
         state: c.scenario,
         variant: {
           platform: display.platform,
-          size: "\{display.width}x\{display.height}",
+          size: "\{v.width.to_int()}x\{v.height.to_int()}",
           appearance: if v.dark {
             "dark"
           } else {

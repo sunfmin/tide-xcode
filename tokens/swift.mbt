@@ -112,6 +112,16 @@ pub fn DesignSystem::swift(self : DesignSystem) -> String {
   line("    #endif")
   line("  }")
   line("")
+  line("  public enum Window {")
+  line(
+    "    /// The size the Mac app's window opens at, and its captures' size.",
+  )
+  let (width, height) = self.window
+  line(
+    "    public static let size = CGSize(width: \{width}, height: \{height})",
+  )
+  line("  }")
+  line("")
   line("  public enum Motion {")
   for m in self.motion {
     line(
