@@ -15,18 +15,32 @@ final class PushTests: XCTestCase {
         }
     }
 
-    /// The refused screen names the system's app as the platform does.
-    func testARefusalNamesThePlatformsSettingsApp() throws {
-        let run = PushFlow.scenarios.first { $0.id == "push-denial" }!.finish
-        let denied = try XCTUnwrap(PushFlow.semantics(of: run.state).first { $0.id == PushID.denied }).label
+    /// The system asks once, so the refused screen offers its settings app, by
+    /// the platform's name for it; pressed, the flow leaves it to the shell.
+    @MainActor
+    func testARefusalOffersThePlatformsSettingsApp() throws {
+        var run = PushFlow.scenarios.first { $0.id == "push-denial" }!.finish
         #if os(macOS)
         let settings = "System Settings"
         #else
         let settings = "Settings"
         #endif
-        // The sentence is the app's to write: only the name in it is held.
-        XCTAssertTrue(denied.contains(settings), denied)
-        XCTAssertEqual(denied.contains("System Settings"), settings == "System Settings", denied)
+        let shown = PushFlow.semantics(of: run.state)
+        let denied = try XCTUnwrap(shown.first { $0.id == PushID.denied })
+        let open = try XCTUnwrap(shown.first { $0.id == PushID.openSettings && $0.role == "button" })
+        // The words are the app's to write: only the name in them is held.
+        for words in [denied.label, open.label] {
+            XCTAssertTrue(words.contains(settings), words)
+            XCTAssertEqual(words.contains("System Settings"), settings == "System Settings", words)
+        }
+        var sent: [PushFlow.Action] = []
+        let screen = try XCTUnwrap(PushFlow.view(run.state) { sent.append($0) } as? CapabilityScreen)
+        screen.tap(open.id)
+        XCTAssertEqual(sent, [.openSettings])
+        let refused = run.state
+        run.send(.openSettings)
+        XCTAssertEqual(run.state, refused)
+        XCTAssertEqual(run.world.pending, [])
     }
 
     func testTheTokenIsUploadedForTheAccount() async {

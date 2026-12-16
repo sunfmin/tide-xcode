@@ -35,6 +35,10 @@ public enum PushFlow: Prototype {
         case authorized(Bool)
         case registered(RegistrationOutcome)
         case retry
+        /// Opens the app's notification settings: the app's shell does, by
+        /// `LivePushClient.openSettings()`, so a prototype's session opens
+        /// nothing.
+        case openSettings
     }
 
     public static let name = "Push"
@@ -42,9 +46,9 @@ public enum PushFlow: Prototype {
     // The system's app is System Settings on the Mac, Settings on the iPhone
     // and the iPad.
     #if os(macOS)
-    static let denial = "Notifications are off. Turn them on in System Settings."
+    static let settingsApp = "System Settings"
     #else
-    static let denial = "Notifications are off. Turn them on in Settings."
+    static let settingsApp = "Settings"
     #endif
 
     public static func screen(of state: State) -> String { "notifications" }
@@ -70,6 +74,8 @@ public enum PushFlow: Prototype {
             state.phase = .failed(reason)
         case .retry:
             if case .failed = state.phase { register(&state, &world) }
+        case .openSettings:
+            break
         }
     }
 
@@ -100,7 +106,8 @@ public enum PushFlow: Prototype {
         case .notNow:
             shown.append(SemanticItem(PushID.later, role: "banner", label: "You can turn notifications on later."))
         case .denied:
-            shown.append(SemanticItem(PushID.denied, role: "banner", label: denial))
+            shown.append(SemanticItem(PushID.denied, role: "banner", label: "Notifications are off. Turn them on in \(settingsApp)."))
+            shown.append(SemanticItem(PushID.openSettings, role: "button", label: "Open \(settingsApp)"))
         case .failed(let reason):
             shown.append(SemanticItem(PushID.failure, role: "banner", label: reason))
             shown.append(SemanticItem(PushID.retry, role: "button", label: "Try Again"))
@@ -115,6 +122,7 @@ public enum PushFlow: Prototype {
             case PushID.enable: send(.enable)
             case PushID.notNow: send(.notNow)
             case PushID.retry: send(.retry)
+            case PushID.openSettings: send(.openSettings)
             default: break
             }
         }
@@ -136,8 +144,8 @@ public enum PushFlow: Prototype {
         ),
         Scenario(
             "push-denial", "The user refuses the system's prompt", state: ready, fixtures: .denial,
-            steps: [.send(.enable), .advance(300)],
-            expect: [.shows(PushID.denied), .hides(PushID.registered)]
+            steps: [.send(.enable), .advance(300), .send(.openSettings)],
+            expect: [.shows(PushID.denied), .shows(PushID.openSettings), .hides(PushID.registered)]
         ),
         Scenario(
             "push-recovery", "Registration fails once, then succeeds on retry", state: ready, fixtures: .recovery,
@@ -171,6 +179,7 @@ public enum PushID {
     public static let registered = "push.registered"
     public static let later = "push.later"
     public static let denied = "push.denied"
+    public static let openSettings = "push.open-settings"
     public static let failure = "push.failure"
     public static let retry = "push.retry"
 }

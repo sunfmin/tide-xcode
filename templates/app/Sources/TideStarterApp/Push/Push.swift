@@ -49,6 +49,18 @@ public actor LivePushClient: PushClient {
         }
     }
 
+    /// The app's own page of the system's notification settings, opened by the
+    /// app's shell on `PushFlow.Action.openSettings`.
+    @MainActor
+    public static func openSettings() {
+        #if os(macOS)
+        let app = Bundle.main.bundleIdentifier ?? ""
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(app)")!)
+        #else
+        UIApplication.shared.open(URL(string: UIApplication.openNotificationSettingsURLString)!)
+        #endif
+    }
+
     /// What the app delegate's `didRegisterForRemoteNotificationsWithDeviceToken`
     /// or `didFailToRegisterForRemoteNotificationsWithError` received.
     public func registered(_ result: Result<Data, Error>) {
