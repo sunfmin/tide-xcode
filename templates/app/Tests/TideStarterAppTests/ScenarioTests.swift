@@ -322,16 +322,16 @@ final class ScenarioTests: XCTestCase {
 
     /// "New Item" is quiet in the list, and reads as a title does on the
     /// selected row: with the cursor in the field, the Mac fills that row
-    /// with a grey no quiet text reads on.
+    /// with a grey no quiet text reads on. Only the row's check and the
+    /// title's first letters count, not what an app adds after or under them.
     @MainActor
     func testNewItemIsQuietOnlyOnARowNotSelected() throws {
         func darkest(selected: Bool) throws -> CGFloat {
-            let row = ItemRow(item: Item("item-1", ""), selected: selected)
-                .padding().background(Color.white).environment(\.colorScheme, .light)
-            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: row).cgImage))
-            return (0..<image.pixelsWide).flatMap { x in
-                (0..<image.pixelsHigh).compactMap { image.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB)?.brightnessComponent }
-            }.min() ?? 1
+            let start = ItemRow(item: Item("item-1", ""), selected: selected)
+                .fixedSize().frame(width: 40, alignment: .leading).clipped()
+            let line = try XCTUnwrap(Self.lines(start, width: 40, height: 100).first)
+            let rows = try Self.brightness(start, width: 40, height: 100)[Int(line.minY)..<Int(line.maxY)]
+            return rows.joined().min() ?? 1
         }
         XCTAssertLessThan(try darkest(selected: true), 0.3)
         XCTAssertGreaterThan(try darkest(selected: false), 0.4)
@@ -342,11 +342,7 @@ final class ScenarioTests: XCTestCase {
     @MainActor
     func testEachStatesHeadingIsDarkerThanItsSentence() throws {
         func darkest(_ view: some View) throws -> CGFloat {
-            let framed = view.frame(width: 400, height: 400).background(Color.white).environment(\.colorScheme, .light)
-            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
-            return (0..<image.pixelsWide).flatMap { x in
-                (0..<image.pixelsHigh).compactMap { image.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB)?.brightnessComponent }
-            }.min() ?? 1
+            try Self.brightness(view, width: 400, height: 400).joined().min() ?? 1
         }
         let sentence = try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
         for list in [ListPhase.loaded(TideStarter.sample), .loaded([]), .failed(TideStarter.failure), .denied] {
@@ -390,7 +386,9 @@ final class ScenarioTests: XCTestCase {
 
     /// At an accessibility size a row's title, and the opened item's action,
     /// start every line at one edge, the symbol's, with the symbol alone
-    /// above them; below those the words sit beside it.
+    /// above them; below those the words sit beside it, and no line of them
+    /// starts under it. How wide the words are is not held: what an app adds
+    /// after them leaves them less room.
     @MainActor
     func testARowsWordsStartEveryLineAtOneEdge() throws {
         let words = "Height Height Height Height"
@@ -407,7 +405,7 @@ final class ScenarioTests: XCTestCase {
             XCTAssertGreaterThan(stacked.count, 2, "\(name): the symbol, then words that wrap")
             XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "\(name): the symbol is alone on its line")
             for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2, name) }
-            XCTAssertGreaterThan(try XCTUnwrap(lines(.xxxLarge).first).width, 40, "\(name): the words are beside the symbol")
+            XCTAssertEqual(try lines(.xxxLarge).filter { $0.minX < 20 }.count, 1, "\(name): the words are beside the symbol")
         }
     }
 
@@ -423,11 +421,9 @@ final class ScenarioTests: XCTestCase {
     /// line of text is one.
     @MainActor
     private static func lines(_ view: some View, width: CGFloat, height: CGFloat) throws -> [CGRect] {
-        let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
-        let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
         var lines: [CGRect] = []
-        for y in 0..<image.pixelsHigh {
-            let inked = (0..<image.pixelsWide).filter { (image.colorAt(x: $0, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1) < 0.8 }
+        for (y, pixels) in try brightness(view, width: width, height: height).enumerated() {
+            let inked = pixels.indices.filter { pixels[$0] < 0.8 }
             guard let left = inked.first, let right = inked.last else { continue }
             let row = CGRect(x: left, y: y, width: right - left + 1, height: 1)
             if let line = lines.last, line.maxY == row.minY {
@@ -437,6 +433,17 @@ final class ScenarioTests: XCTestCase {
             }
         }
         return lines
+    }
+
+    /// How bright each pixel of `view` is, in a frame of that size on white
+    /// in the light scheme: its rows from the top, each from the left.
+    @MainActor
+    private static func brightness(_ view: some View, width: CGFloat, height: CGFloat) throws -> [[CGFloat]] {
+        let framed = view.frame(width: width, height: height).background(Color.white).environment(\.colorScheme, .light)
+        let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
+        return (0..<image.pixelsHigh).map { y in
+            (0..<image.pixelsWide).map { image.colorAt(x: $0, y: y)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 1 }
+        }
     }
 
     /// The untitled item opens with the cursor in its title; a titled one
