@@ -29,7 +29,8 @@ public struct Element: Codable, Equatable {
     public var enabled: Bool
     /// A button drawn filled with a saturated color, as
     /// `.borderedProminent` and the default action are, and not with a
-    /// picture, whose colors are none of a fill's; or, on iOS, a
+    /// picture, whose colors are none of a fill's, nor a picture it stands
+    /// on and draws no fill of its own over (`Evidence.bare`); or, on iOS, a
     /// bar's button in its confirmation placement; never a `selected` one,
     /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
@@ -253,6 +254,18 @@ enum Evidence {
         }
     }
 
+    /// The pictures of `drawings` a control drawn in `frame` stands on and
+    /// draws no fill of its own over: none of its own fills (`own`) drawn
+    /// after them. What shows there is the picture, none of the control's
+    /// fill: a transparent button over a part of one drawing, as a 2026-12-17
+    /// QA trial saw read prominent on the drawing's colors.
+    static func bare(_ drawings: Drawings, in frame: CGRect) -> [CGRect] {
+        let filled = drawings.fills.filter { !own([$0.frame], in: frame).isEmpty }
+        return drawings.pictures.enumerated().filter { index, picture in
+            picture.intersects(frame) && own([picture], in: frame).isEmpty && !filled.contains { $0.over > index }
+        }.map(\.element)
+    }
+
     /// The elements of a frame: each found one shown in the window and in
     /// its scroll views, named,
     /// its prominence and background read from `png`, drawn at `scale`. One
@@ -303,7 +316,7 @@ enum Evidence {
             let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
-            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own) {
+            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn)) {
                 prominent = share >= Pixels.filledShare
             }
             let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: Evidence.own(drawings.words, in: drawn))

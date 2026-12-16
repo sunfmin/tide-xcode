@@ -288,6 +288,7 @@ final class Canvas {
             }
             sheet.contentView?.layoutSubtreeIfNeeded()
         }
+        keepMapsDrawing()
         // What was given its locale or its language's face is drawn in it at
         // the next turn, once for a face: that turn may set the font anew.
         if relocalized || (refaced && !faced) { settle(faced: refaced) }
@@ -418,17 +419,20 @@ final class Canvas {
         }
     }
 
-    /// The maps the window and its sheets draw live, each kept drawing: out
-    /// of sight, as this window always is, MapKit drops a map's tiles after
-    /// 5 s (macOS 27.2).
+    /// The maps the window and its sheets draw live.
     var maps: [NSView] {
         guard let kind = LiveMap.view else { return [] }
-        let maps = ([window] + sheets).compactMap(\.contentView).flatMap(Canvas.views)
+        return ([window] + sheets).compactMap(\.contentView).flatMap(Canvas.views)
             .filter { $0.isKind(of: kind) && !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty }
+    }
+
+    /// Keeps each map drawing from when it is drawn, captured or not: out of
+    /// sight, as this window always is, MapKit drops a map's tiles after 5 s
+    /// (macOS 27.2), and a live session's would then show an empty box.
+    private func keepMapsDrawing() {
         for map in maps where map.responds(to: NSSelectorFromString("setContinueToRenderWhenOccluded:")) {
             map.setValue(true, forKey: "continueToRenderWhenOccluded")
         }
-        return maps
     }
 
     /// `view`'s own picture, whatever is drawn over it.
@@ -717,7 +721,8 @@ final class Canvas {
             guard let layer = frame.layer else { return }
             let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
             let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
-            all = Drawings(pictures: all.pictures + own.pictures, words: all.words.filter { !area.intersects($0) } + own.words)
+            all.words = all.words.filter { !area.intersects($0) }
+            all = all.then(own)
         }
     }
 
