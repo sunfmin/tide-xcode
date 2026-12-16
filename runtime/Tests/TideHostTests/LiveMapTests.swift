@@ -84,9 +84,17 @@ final class LiveMapTests: XCTestCase {
             Marker("Tower", coordinate: place).tint(Color(red: 1, green: 0, blue: 1))
         })
         defer { mapped.close() }
+        // Kept drawing from when it is drawn, nothing captured: out of sight
+        // it would drop its tiles after 5 s.
+        let drawn = try XCTUnwrap(mapped.window.contentView.flatMap { TideHost.Canvas.views(in: $0).first { $0 is MKMapView } })
+        XCTAssertEqual(drawn.value(forKey: "continueToRenderWhenOccluded") as? Bool, true)
         XCTAssertEqual(mapped.maps.count, 1)
-        // The marker's view comes a few turns after its map.
-        for _ in 0..<40 { mapped.turn() }
+        // The marker's balloon comes some time after its map: 0.1 s and more
+        // (macOS 27.2), however few turns that takes.
+        let due = Date().addingTimeInterval(5)
+        while Date() < due, !TideHost.Canvas.views(in: mapped.window.contentView!).contains(where: { String(describing: type(of: $0)) == "MKMarkerBalloonView" }) {
+            mapped.turn()
+        }
         let pixels = try XCTUnwrap(NSBitmapImageRep(data: try mapped.png(scale: 1).png))
         var magenta = 0
         for x in 0..<pixels.pixelsWide { for y in 0..<pixels.pixelsHigh {
