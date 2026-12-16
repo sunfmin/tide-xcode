@@ -2227,3 +2227,85 @@ test "mac_sizing: a plain button outside a List whose label wraps is as tall as 
     "mac_sizing:S/s#item-long",
   ])
 }
+
+///|
+test "spacing: an element of a column aligned on its trailing edge has no leading edge for any sibling; two left-aligned siblings apart are judged" {
+  // A legend, a `VStack(alignment: .trailing)` ending at 88, and a caption
+  // under it on the section's leading edge.
+  let brood = line("text", "Brood: 4", [36, 182, 52, 16], points=13)
+  let honey = line("text-2", "Honey: 3", [33, 202, 55, 16], points=13)
+  let caption = line(
+    "caption",
+    "Press a frame to see what it holds.",
+    [33.5, 234, 209, 16],
+    points=13,
+  )
+  assert_eq(finds("spacing", [brood, honey, caption], platform="macOS"), [])
+  // Neither in such a column, two siblings 1 to 4 pt apart still are.
+  let first = line("text", "Brood: 4", [36, 182, 52, 16], points=13)
+  let second = line("text-2", "Honey: 3", [33, 202, 60, 16], points=13)
+  assert_eq(finds("spacing", [first, second], platform="macOS"), [
+    "spacing:S/s#text-2",
+  ])
+}
+
+///|
+test "mac_sizing: a List row stacking a title, a picture and a caption is as tall as its lines; a one-line row padded to 44 pt is judged" {
+  let row = (label : String, height : Double) => {
+    el("item-1", "button", [21, 234, 145, height], fields={
+      "label": Json::string(label),
+      "points": 10.0,
+      "hit": [0, 229, 280, height + 9.5],
+    })
+  }
+  assert_eq(
+    finds(
+      "mac_sizing",
+      [row("New Hive, 0 brood · 0 honey", 49.5)],
+      platform="macOS",
+    ),
+    [],
+  )
+  assert_eq(finds("mac_sizing", [row("New Hive", 44)], platform="macOS"), [
+    "mac_sizing:S/s#item-1",
+  ])
+}
+
+///|
+test "spacing: an element another covers, and a section's header against its rows' content, are not laid out with them; two texts of one row are" {
+  let size = "393x852"
+  // A row scrolled under an undo bar, which covers its check.
+  let row = el("container-5", "container", [16, 679, 361, 200.5], fields={
+    "background": "#FFFFFF",
+  })
+  let check = el("item-4.check", "toggle", [36, 694, 60.5, 60.5])
+  let deleted = line("items.deleted", "Hive Deleted", [36, 720, 218.5, 48])
+  let undo = el("items.undo", "button", [36, 776, 94, 48], fields={
+    "label": "Undo",
+  })
+  assert_eq(finds("spacing", [row, check, deleted, undo], size~), [])
+  // Under the bar's own container.
+  let bar = el("bar", "container", [16, 712, 361, 120], fields={
+    "background": "#FFFFFF",
+  })
+  assert_eq(finds("spacing", [row, check, bar, deleted, undo], size~), [])
+  // A grouped Form's section header, and the first text of its row.
+  let screen = el("container-2", "container", [0, 0, 393, 852], fields={
+    "background": "#F2F2F7",
+  })
+  let header = el("container-5", "container", [16, 301.5, 361, 68], fields={
+    "heading": true,
+    "background": "#F2F2F7",
+  })
+  let title = line("text-5", "Frames", [16, 301.5, 361, 68])
+  title["heading"] = true
+  let section = el("container-4", "container", [16, 369.5, 361, 998], fields={
+    "background": "#FFFFFF",
+  })
+  let brood = line("text", "Brood: 4", [36, 392.5, 144.5, 48])
+  assert_eq(finds("spacing", [screen, header, title, section, brood], size~), [])
+  // Two texts of one row, 21.5 pt apart.
+  let one = line("one", "Brood: 4", [36, 400, 144.5, 48])
+  let two = line("two", "Honey: 3", [36, 469.5, 144.5, 48])
+  assert_eq(finds("spacing", [section, one, two], size~), ["spacing:S/s#two"])
+}

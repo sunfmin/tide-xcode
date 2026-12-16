@@ -100,9 +100,15 @@ let mac_body : Double = 13.0
 /// its own `points`, whose label is too long for one line of its width, a
 /// character set half as wide as its points, a CJK one as wide: its words,
 /// wrapped, make its height. A row's text is the Mac's body, unless it says.
+/// A List row whose label joins several texts, as a row's stack combined
+/// for accessibility reads (a title over a caption), stacks them on lines
+/// of their own, whatever their length: they make its height.
 fn Element::wrapped_row(self : Element) -> Bool {
   guard self.role == "button" && self.label is Some(l) && self.width is Some(w) else {
     return false
+  }
+  if self.hit is Some(_) && l.contains(", ") {
+    return true
   }
   let points = match (self.points, self.hit) {
     (Some(p), _) => p
@@ -739,16 +745,69 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
     false
   })
+  // A member of a column aligned on its trailing edge (labels left of a
+  // figure) starts where its words make it: it has no leading edge to align
+  // with any sibling. It shares that edge, within half a point, with a
+  // sibling not on its row and starting elsewhere, that starts its own row.
+  let ended = placed.mapi((i, a) => {
+    guard led(a) is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j &&
+        !follows[j] &&
+        parent_of[i] == parent_of[j] &&
+        led(b) is Some(bb) else {
+        continue
+      }
+      let along = ab.y < bb.y + bb.h && bb.y < ab.y + ab.h
+      if !along &&
+        (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5 &&
+        (ab.x - bb.x).abs() > 0.5 {
+        return true
+      }
+    }
+    false
+  })
+  // An element a sibling partly covers, by more than half a point each way
+  // (a bar over rows scrolled under it), is not laid out with them.
+  let covered = placed.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in placed {
+      guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
+        continue
+      }
+      let wide = @cmp.minimum(ab.x + ab.w, bb.x + bb.w) -
+        @cmp.maximum(ab.x, bb.x)
+      let tall = @cmp.minimum(ab.y + ab.h, bb.y + bb.h) -
+        @cmp.maximum(ab.y, bb.y)
+      if wide > 0.5 && tall > 0.5 && !ab.within(bb) && !bb.within(ab) {
+        return true
+      }
+    }
+    false
+  })
+  // Whether `e` lies in the rows of the section whose header holds `header`,
+  // on iOS or iPadOS: the List or Form lays it out there, not under it.
+  let in_section = (header : Element, e : Element) => {
+    c.headed_by(header) is Some(hb) &&
+    e.box() is Some(eb) &&
+    !eb.within(hb) &&
+    eb.within(c.headed_rows(hb))
+  }
   // Whether macOS places `e`, the header or the footer of a Form's section.
   let framing = (e : Element) => {
     placed.iter().any(s => c.form_row(e, s, placed))
   }
   for i, a in placed {
-    guard led(a) is Some(ab) else { continue }
+    guard !covered[i] && led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
     let mut after : (Element, Double)? = None
     for j, b in placed {
-      guard i != j && parent_of[i] == parent_of[j] && led(b) is Some(bb) else {
+      guard i != j &&
+        !covered[j] &&
+        parent_of[i] == parent_of[j] &&
+        !in_section(a, b) &&
+        !in_section(b, a) &&
+        led(b) is Some(bb) else {
         continue
       }
       let across = ab.x < bb.x + bb.w && bb.x < ab.x + ab.w
@@ -765,13 +824,10 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // Two centred on one axis are aligned by their centres, as
       // ContentUnavailableView stacks its title and its action.
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
-      // Two of one trailing edge, neither on the other's row, are a column
-      // aligned on it (labels left of a figure): each starts where its
-      // words make it.
-      let ended = !along && (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
       if j > i &&
         !centred &&
-        !ended &&
+        !ended[i] &&
+        !ended[j] &&
         !follows[i] &&
         !follows[j] &&
         edge >= edge_least &&
