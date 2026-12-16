@@ -105,7 +105,8 @@ enum Accessibility {
         if let own { return TextFont(name: own.fontName, points: own.pointSize) }
         let ranged = NSSelectorFromString("accessibilityAttributedStringForRange:")
         var said: NSAttributedString?
-        if let text, element.responds(to: ranged) {
+        // The ranges are the value's, and one past its end raises.
+        if let text, string(element, "Value").map({ $0 == text }) ?? true, element.responds(to: ranged) {
             typealias Ranged = @convention(c) (AnyObject, Selector, NSRange) -> NSAttributedString?
             said = unsafeBitCast(element.method(for: ranged), to: Ranged.self)(element, ranged, NSRange(location: 0, length: (text as NSString).length))
         }
@@ -585,7 +586,10 @@ final class Canvas {
                 // its role (`scroll bar`), as VoiceOver reads it.
                 let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
                     ?? (mapped == "text" ? Accessibility.label(element) : Accessibility.name(element))
-                let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? value ?? label : label)
+                // SwiftUI gives a text's words as its value, or as its label
+                // where it has a value of its own, a `.badge`'s number
+                // (macOS 27.2).
+                let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,

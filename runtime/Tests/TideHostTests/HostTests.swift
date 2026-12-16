@@ -515,6 +515,30 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A list row with a `.badge` is read with its own words as its text,
+    /// as one with none is: macOS gives the badge as the row's value.
+    func testAMacRowWithABadgeIsReadWithItsOwnWords() {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("a")) {
+                Text("December 2026").badge(3).tag("a")
+                Text("November 2026").badge(Text("new")).tag("b")
+                Text("October 2026").tag("c")
+                Label("Archive", systemImage: "archivebox").badge(12).tag("d")
+            }
+        } detail: {
+            Text("Body")
+        }.frame(width: 800, height: 600)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let rows = found.filter { $0.role == "text" && $0.frame.maxX < 200 }
+        XCTAssertEqual(rows.map(\.text), ["December 2026", "November 2026", "October 2026", "Archive"], "\(found)")
+        XCTAssertEqual(rows.map(\.label), rows.map(\.text))
+        XCTAssertEqual(rows.map { $0.font?.points }, [13, 13, 13, 13])
+    }
+
     /// An empty field's placeholder is laid on once, in
     /// `placeholderTextColor`, as the window server shows it: on one line
     /// or on a vertical axis, light or dark, and while the field is edited,
