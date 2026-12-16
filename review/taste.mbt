@@ -96,17 +96,23 @@ fn Element::box(self : Element) -> Box? {
 let mac_body : Double = 13.0
 
 ///|
-/// Whether `self` is a Mac List row's button whose label is too long for
-/// one line, a character set half as wide as its points, a CJK one as wide:
-/// its words, wrapped, make its height.
+/// Whether `self` is a Mac List row's button, or a button outside a List at
+/// its own `points`, whose label is too long for one line of its width, a
+/// character set half as wide as its points, a CJK one as wide: its words,
+/// wrapped, make its height. A row's text is the Mac's body, unless it says.
 fn Element::wrapped_row(self : Element) -> Bool {
-  guard self.hit is Some(_) && self.label is Some(l) && self.width is Some(w) else {
+  guard self.role == "button" && self.label is Some(l) && self.width is Some(w) else {
     return false
+  }
+  let points = match (self.points, self.hit) {
+    (Some(p), _) => p
+    (None, Some(_)) => mac_body
+    (None, None) => return false
   }
   let set = l
     .iter()
     .fold(init=0.0, (sum, c) => {
-      sum + (if c.to_int() >= 0x2E80 { mac_body } else { mac_body / 2.0 })
+      sum + (if c.to_int() >= 0x2E80 { points } else { points / 2.0 })
     })
   set > w
 }
@@ -117,7 +123,7 @@ fn Element::wrapped_row(self : Element) -> Bool {
 /// than a form's column, a row of content (a chart's lane). No color
 /// tells one: a captioned tile's words are measured as a push button's are.
 /// A List row's (`hit`) is none: its
-/// words make its height (`wrapped_row`).
+/// words make its height (`wrapped_row`), as a wrapped label's do outside one.
 fn Element::holds_content(self : Element) -> Bool {
   let width = self.width.unwrap_or(0.0)
   self.role == "button" &&
@@ -759,8 +765,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // Two centred on one axis are aligned by their centres, as
       // ContentUnavailableView stacks its title and its action.
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      // Two of one trailing edge, neither on the other's row, are a column
+      // aligned on it (labels left of a figure): each starts where its
+      // words make it.
+      let ended = !along && (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
       if j > i &&
         !centred &&
+        !ended &&
         !follows[i] &&
         !follows[j] &&
         edge >= edge_least &&
