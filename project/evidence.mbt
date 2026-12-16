@@ -187,10 +187,8 @@ pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
     since = until
   }
   for mark in marks {
-    if mark.phase != phase {
-      spend(tenths(mark.at))
-      phase = mark.phase
-    }
+    spend(tenths(mark.at))
+    phase = mark.phase
   }
   spend(end)
   let seconds = (phase : @hostwire.Phase) => {

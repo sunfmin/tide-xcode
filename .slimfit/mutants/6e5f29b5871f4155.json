@@ -1,0 +1,43 @@
+{
+  "tree": "7ef7688f0338b9354a3294760ed3bed44de62a4d+32d8172a7ed3ec5f",
+  "picker": "codex:01a27df4-9ef8-7032-a93d-61cdeeac8021:default",
+  "author": "claude-code:ab0e2d53-0563-5431-8d8a-14884c80bdea:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "hostwire/mark.mbt:88:25: replace || with && in Telling::hear [m-0f76a5429477baac]",
+        "why": "The progress tests keep `of` absent on every draw mark, so they may miss a spurious phase restart when `of` changes during drawing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/evidence.mbt:280:15: replace false with true in told [m-4b210f6661f492bc]",
+        "why": "The test asserts live output and final totals, which can both stay correct if task-group teardown stops the poller before the final log read.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "hostwire/wire.mbt:577:57: replace && with || in module_fault [m-62a5a2940056abe7]",
+        "why": "The shown negative case fails decoding, so it may miss a well-formed fault with the right tag and the wrong host-range length.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/evidence.mbt:190:8: replace mark.phase != phase with true in Phases::of [m-1960f05fc4a03a6a]",
+        "why": "Splitting an ordered phase into smaller intervals preserves its total, but an out-of-order progress mark can move the effective phase boundary.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Captures.swift:65:63: replace - with + in Captures.write",
+        "why": "The asserted totals may exercise only runs with no excluded variants, leaving the denominator unchecked when a host skips unsupported text sizes.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 288
+}
