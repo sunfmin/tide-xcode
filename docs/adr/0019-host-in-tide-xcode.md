@@ -4,7 +4,7 @@ Accepted 2026-12-13. Claude, for Felix, by an arena of two designs that converge
 
 ## Where
 
-The host's source stays in the tide-xcode binary, which `scripts/templates.sh` already embeds. The first command that needs it writes it to `~/Library/Caches/tide-xcode/runtime/<digest>/` and builds it there, in the debug configuration `swift run` uses now, so `measure` keeps its meaning. The iOS host's app is built from that directory; it cannot be prebuilt, as it is signed per team and Mac ([ADR 0017](0017-ios-host.md)).
+The host's source stays in the tide-xcode binary, which `scripts/templates.sh` already embeds. The first command that needs it writes it to `~/Library/Caches/tide-xcode/runtime/<digest>/` and builds it there, in debug but for TideHost ([ADR 0052](0052-the-host-is-optimised.md)). The iOS host's app is built from that directory; it cannot be prebuilt, as it is signed per team and Mac ([ADR 0017](0017-ios-host.md)).
 
 ## Why
 

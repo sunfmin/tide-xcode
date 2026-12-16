@@ -340,6 +340,12 @@ check = [
 ]
 
 [[promise]]
+name = "host-optimised"
+says = "The `TideHost` target is built with `-O` on both hosts"
+source = "docs/adr/0052-the-host-is-optimised.md:7"
+check = ["test HostTests/testTheMacHostsOwnCodeIsOptimised, IOSHostSetupTests/testTheAppAndTheLibraryAreBuiltForIOS"]
+
+[[promise]]
 name = "host-cache-shared"
 says = "A build is removed only when no process holds its `.use`, and then when its last use is a day or more ago or three builds no process holds were used later: one tide-xcode never removes a host another runs, and the cache holds the digests in use and at most the three last used of the rest."
 source = "docs/adr/0019-host-in-tide-xcode.md:27"
