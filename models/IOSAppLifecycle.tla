@@ -9,11 +9,12 @@
    carries on whatever becomes of the run), reads the launched app, records
    it beside its identifier (Claims.launched) and ends on a way out. A
    reply, an error or a timeout ends it through IOSHost.close or exit();
-   SIGTERM, SIGINT and SIGHUP through endOnExit's handler, which calls
-   exit() on another thread while the main thread goes on; exit() runs
-   endAll, unlocked, then the process dies. SIGKILL ends it at any step with
-   nothing run. A reload, a device and a kept simulator, whose one claim a
-   run waits for, are not modelled. *)
+   SIGTERM, SIGINT and SIGHUP through endOnExit's handler (Signals.exit, in
+   Scratch.swift), which calls exit() on another thread while the main
+   thread goes on; exit() runs endAll, unlocked, then the process dies.
+   SIGKILL ends it at any step with nothing run. A reload, a device and the
+   kept simulators, of which a run claims the first no other holds or waits
+   for one, are not modelled. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS NRuns, NIds
