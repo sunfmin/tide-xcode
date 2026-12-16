@@ -346,7 +346,7 @@ pub struct Restated {
 
 pub struct Restatement {
   text : String
-  candidates : Map[Int32, Array[Int32]]
+  candidates : Array[(Int32, Array[Int32])]
 }
 pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError

@@ -34,7 +34,7 @@ pub struct Restated {
 pub struct Restatement {
   text : String
   /// The candidates of each finding asked of, by its place.
-  candidates : Map[Int32, Array[Int32]]
+  candidates : Array[(Int32, Array[Int32])]
 }
 
 ///|
@@ -66,7 +66,7 @@ pub fn Restatement::new(
   last~ : Record,
 ) -> Restatement? {
   let carried = Carried::new(verdict, captures, Some(last))
-  let asked : Map[Int32, Array[Int32]] = Map([])
+  let asked = []
   let findings = []
   for other in carried.others {
     let (n, finding) = other
@@ -78,7 +78,7 @@ pub fn Restatement::new(
       }
     }
     if !candidates.is_empty() {
-      asked[n] = candidates
+      asked.push((n, candidates))
       let json = numbered("finding", n, finding)
       json["candidates"] = ToJson::to_json(candidates)
       findings.push(Json::object(json))
@@ -87,7 +87,7 @@ pub fn Restatement::new(
   guard !asked.is_empty() else { return None }
   let standing = []
   for i, s in carried.standing {
-    if asked.values().any(c => c.contains(i)) {
+    if asked.iter().any(a => a.1.contains(i)) {
       standing.push(Json::object(numbered("standing", i, s)))
     }
   }
@@ -118,7 +118,9 @@ pub fn Restatement::read(
   for i, r in o.items("restated") {
     let path = "\{o.at("restated")}[\{i}]"
     let r = restated(r, path)
-    guard self.candidates.get(r.finding) is Some(c) && c.contains(r.standing) else {
+    guard self.candidates
+      .iter()
+      .any(c => c.0 == r.finding && c.1.contains(r.standing)) else {
       raise @input.BadInput(
         "\{path} pairs finding \{r.finding} with \{r.standing}, no candidate of it",
       )
