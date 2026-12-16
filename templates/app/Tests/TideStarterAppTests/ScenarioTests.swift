@@ -116,8 +116,7 @@ final class ScenarioTests: XCTestCase {
 
     /// Each Undo puts the last one deleted back where it was, done or not.
     func testUndoPutsDeletedItemsBackOneByOneWhereTheyWere() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.delete(id: "item-second"))
+        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
         run.send(.delete(id: "item-first"))
         run.send(.undoDelete)
         XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
@@ -151,8 +150,7 @@ final class ScenarioTests: XCTestCase {
     /// A list loaded anew holds what the service does: nothing deleted from
     /// the one before is put back into it.
     func testLoadingAgainLeavesNothingToUndo() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.delete(id: "item-second"))
+        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
         run.send(.refresh)
         run.advance(300)
         run.send(.undoDelete)
@@ -369,7 +367,7 @@ final class ScenarioTests: XCTestCase {
     @MainActor
     func testARowsTitleStartsEveryLineAtOneEdge() throws {
         func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
-            let row = TickableRow(item: Item("item-1", "Height Height Height Height"), inset: 8, toggle: {}) { $0 }
+            let row = TickableRow(item: Item("item-1", "Height Height Height Height"), inset: 8, toggle: {}, open: {})
                 .frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
             return try Self.lines(row, width: 110, height: 200)
         }

@@ -353,11 +353,8 @@ public struct ItemListScreen: View {
                     .contextMenu { commands(item) }
                     .tag(item.id)
                 #else
-                tickable(item, inset: DesignTokens.Spacing.s) { title in
-                    Button { open(item.id) } label: { title }
-                        .buttonStyle(.plain)
-                }
-                .tag(item.id)
+                tickable(item, inset: DesignTokens.Spacing.s) { open(item.id) }
+                    .tag(item.id)
                 #endif
             }
         }
@@ -378,9 +375,7 @@ public struct ItemListScreen: View {
     @ViewBuilder private func stackList(_ items: [Item]) -> some View {
         #if !os(macOS)
         List(items) { item in
-            tickable(item, inset: DesignTokens.Spacing.m) { title in
-                NavigationLink(value: Route.detail(item.id)) { title }
-            }
+            tickable(item, inset: DesignTokens.Spacing.m)
         }
         .listStyle(.insetGrouped)
         #endif
@@ -395,8 +390,8 @@ public struct ItemListScreen: View {
     }
     #else
     /// A row that, swiped, offers Delete, as the opened item's bar does.
-    private func tickable(_ item: Item, inset: CGFloat, @ViewBuilder link: @escaping (AnyView) -> some View) -> some View {
-        TickableRow(item: item, selected: item.id == selected, inset: inset, toggle: { send(.toggle(id: item.id)) }, link: link)
+    private func tickable(_ item: Item, inset: CGFloat, open: (() -> Void)? = nil) -> some View {
+        TickableRow(item: item, selected: item.id == selected, inset: inset, toggle: { send(.toggle(id: item.id)) }, open: open)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { send(.delete(id: item.id)) } label: {
                 Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
@@ -545,10 +540,10 @@ extension BackgroundProminence {
 }
 
 /// One item as the iPhone's and iPad's row: ticked by its check, opened by
-/// the rest of it, `link` around its title. No Label: a List's row hides its
+/// the rest of it. No Label: a List's row hides its
 /// icon from VoiceOver, and at the accessibility sizes wraps the title back
 /// under it, so its lines start at two edges; there the check stands above.
-struct TickableRow<Link: View>: View {
+struct TickableRow: View {
     let item: Item
     var selected = false
     /// How far both targets run past the row's text, up and down, into what
@@ -556,7 +551,8 @@ struct TickableRow<Link: View>: View {
     /// reaches the next row's.
     let inset: CGFloat
     let toggle: () -> Void
-    @ViewBuilder let link: (AnyView) -> Link
+    /// Opens the item beside the list; nil where a stack's link does, on top.
+    var open: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -577,17 +573,24 @@ struct TickableRow<Link: View>: View {
             .padding(.top, stacked ? inset : 0)
             .accessibilityLabel(Text(item.done ? "Mark “\(item.title)” as not done" : "Mark “\(item.title)” as done", bundle: .module))
             .semantic(StarterID.check(item.id))
-            link(AnyView(
-                ItemTitle(item: item, selected: selected)
-                    .padding(.top, stacked ? DesignTokens.Spacing.xs : inset)
-                    .padding(.bottom, inset)
-                    .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
-                    .contentShape(Rectangle())
-            ))
-            .accessibilityValue(doneness(item))
-            .semantic(item.id)
+            opener(stacked)
+                .accessibilityValue(doneness(item))
+                .semantic(item.id)
         }
         .padding(.vertical, -inset)
+    }
+
+    @ViewBuilder private func opener(_ stacked: Bool) -> some View {
+        let title = ItemTitle(item: item, selected: selected)
+            .padding(.top, stacked ? DesignTokens.Spacing.xs : inset)
+            .padding(.bottom, inset)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        if let open {
+            Button(action: open) { title }.buttonStyle(.plain)
+        } else {
+            NavigationLink(value: Route.detail(item.id)) { title }
+        }
     }
 }
 

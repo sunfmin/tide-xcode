@@ -109,7 +109,13 @@ extension View {
     /// This view as `variant` asks: its size, appearance, text size, locale,
     /// calendar and layout direction.
     public func variant(_ variant: Variant) -> some View {
-        sized(variant)
+        self
+            // On iOS the window has the variant's size: a frame of it is
+            // centred in the safe area, so one unevenly inset drew what is at
+            // the bottom past the screen's edge.
+            #if os(macOS)
+            .frame(width: variant.width, height: variant.height)
+            #endif
             .environment(\.colorScheme, variant.dark ? .dark : .light)
             .environment(\.dynamicTypeSize, variant.dynamicTypeSize)
             .environment(\.locale, Locale(identifier: variant.locale))
@@ -120,18 +126,6 @@ extension View {
 }
 
 extension View {
-    /// On iOS the window has the variant's size: a frame of it is centred
-    /// in the safe area, so one unevenly inset drew what is at the bottom
-    /// past the screen's edge.
-    @ViewBuilder
-    fileprivate func sized(_ variant: Variant) -> some View {
-        #if os(macOS)
-        frame(width: variant.width, height: variant.height)
-        #else
-        self
-        #endif
-    }
-
     /// Draws as in the focused window: an offscreen host window never is.
     @ViewBuilder
     func activeWindow() -> some View {
