@@ -284,8 +284,11 @@ struct ListStatus: View {
     var body: some View {
         switch list {
         case .loading:
-            // Each line centred, where a translation or a large size wraps.
-            ProgressView { Text("Loading your items…", bundle: .module).multilineTextAlignment(.center) }
+            // Each line centred, where a translation or a large size wraps, in
+            // the app's quiet grey: the system's is too faint to read.
+            ProgressView {
+                Text("Loading your items…", bundle: .module).multilineTextAlignment(.center).foregroundStyle(DesignTokens.Colors.textSecondary)
+            }
                 .semantic(StarterID.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):

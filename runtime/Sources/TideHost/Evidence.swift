@@ -12,10 +12,12 @@ public struct Element: Codable, Equatable {
     /// second of that role on (`button-2`): the same in every variant.
     public var id: String
     /// `text`, `image`, `button`, `link`, `toggle`, `text_field`, `slider`,
-    /// `tab`, `menu`, `picker`, `back`, `container`, `toolbar`, `sidebar`.
+    /// `tab`, `menu`, `picker`, `back`, `container`, `toolbar`, `sidebar`,
+    /// `progress` (a `ProgressView`, a `Gauge`: an amount or a wait shown).
     public var role: String
     public var label: String?
-    /// What text shows, or a field holds.
+    /// What text shows, a field holds, or a `progress` says beside its
+    /// indicator.
     public var text: String?
     /// Its accessibility value, as VoiceOver reads it after the label (a
     /// row's "Done"); a field's is its `text`, a text's none.
@@ -94,6 +96,9 @@ struct Found {
     var confirmation = false
     /// Its text's font, as its view says.
     var font: TextFont?
+    /// Where the system draws a `progress`'s spinner or bar, none of its
+    /// text's ink; nil where no view says.
+    var indicator: CGRect?
 }
 
 /// A text's size in points and its weight as SwiftUI names it.
@@ -134,17 +139,19 @@ enum Evidence {
 
     /// The roles whose own words alone are in their frame, and those whose
     /// label shares it with an icon or a control.
-    static let texts: Set<String> = ["text", "text_field"]
+    static let texts: Set<String> = ["text", "text_field", "progress"]
     static let labelled: Set<String> = ["button", "link", "toggle", "tab", "menu", "picker", "back"]
 
     /// The color of `item`'s text and of what it is drawn on, off the
     /// frame's pixels: nil for one that shows no words, or not all of them,
-    /// past the window's edge or under one of `bars`.
+    /// past the window's edge or under one of `bars`, or a `progress` whose
+    /// drawing nothing tells from its words.
     private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
-        return pixels.ink(in: item.frame, excluding: parts.filter(item.frame.intersects), label: labelled.contains(item.role))
+        guard item.role != "progress" || item.indicator != nil else { return nil }
+        return pixels.ink(in: item.frame, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`
@@ -245,9 +252,31 @@ enum Evidence {
     }
 
     /// The text a found element carries: a text field's is its input's, a
-    /// `text`'s its label, and no other role carries any.
+    /// `text`'s or a `progress`'s its `label`, and no other role carries any.
     static func text(role: String, input: String?, label: String?) -> String? {
-        role == "text_field" ? input : (role == "text" ? label : nil)
+        role == "text_field" ? input : (role == "text" || role == "progress" ? label : nil)
+    }
+
+    /// What a `progress`'s `label` says but its `indicator`'s own words: iOS
+    /// reads a spinner's "In progress" and its message as one label, each
+    /// piece parted from the next by a run of no attributes (iOS 27.2).
+    static func message(_ label: NSAttributedString, indicator: String?) -> NSAttributedString {
+        var pieces: [NSMutableAttributedString] = []
+        var parted = true
+        label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { attributes, range, _ in
+            if attributes.isEmpty { parted = true; return }
+            if parted { pieces.append(NSMutableAttributedString()) }
+            parted = false
+            pieces[pieces.count - 1].append(label.attributedSubstring(from: range))
+        }
+        if pieces.isEmpty { pieces = [NSMutableAttributedString(attributedString: label)] }
+        if let own = pieces.firstIndex(where: { $0.string == indicator }) { pieces.remove(at: own) }
+        let message = NSMutableAttributedString()
+        for piece in pieces {
+            if message.length > 0 { message.append(NSAttributedString(string: ", ")) }
+            message.append(piece)
+        }
+        return message
     }
 
     /// The id a found element carries: its identifier, or

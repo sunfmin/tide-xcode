@@ -1153,6 +1153,42 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
 }
 
 ///|
+test "evidence: a progress's message the locale lacks is not localized, alone or joined with how far it is" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "de"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  let strings = @project.Strings::new(
+    catalog=Some("{\"sourceLanguage\": \"en\", \"strings\": {\"Copying\": {}}}"),
+    sources=[],
+  )
+  let localized = (role : String, text : String) => {
+    let c = host_capture("mac-light-de-large", "macOS")
+    let elements = c.elements.unwrap()
+    elements[0] = { ..elements[0], role, text: Some(text), }
+    let json = @project.evidence(
+      "r1",
+      [captures_manifest("macOS", [{ ..c, elements: Some(elements), }])],
+      variants,
+      strings~,
+    )
+    @review.Evidence::read(json, "the evidence").captures()[0].elements[0].localized
+  }
+  assert_eq(
+    [
+      localized("progress", "Copying"),
+      localized("progress", "Copying, 4 von 10"),
+      localized("progress", "Kopieren, 4 von 10"),
+      localized("text", "Copying, 4 von 10"),
+    ],
+    [false, false, true, true],
+  )
+}
+
+///|
 test "evidence: a German Mac capture of a title the catalog has only in English is a `localized` error" {
   let m = @project.Manifest::{
     ..manifest(),

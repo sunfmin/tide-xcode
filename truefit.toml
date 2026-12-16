@@ -72,6 +72,18 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
+name = "progress-is-an-element"
+says = "Its message is its `text`, so the rules of text judge it"
+source = "docs/adr/0040-progress-and-gauge.md:7"
+check = ["test HostTests/testAMacProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre, SimulatorTests/testAProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre"]
+
+[[promise]]
+name = "progress-message-is-the-apps-words"
+says = "Its message is the app's words alone."
+source = "docs/adr/0040-progress-and-gauge.md:9"
+check = ["test EvidenceTests/testAProgressesMessageLeavesOutItsIndicatorsWords"]
+
+[[promise]]
 name = "ios-host-draws-mobile-alone"
 says = "The iOS host draws iPhone and iPad variants alone and refuses a Mac one, naming the macOS host."
 source = "docs/adr/0017-ios-host.md:7"

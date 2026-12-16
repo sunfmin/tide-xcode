@@ -501,6 +501,49 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(buttons.first?.frame[3], 30)
     }
 
+    /// A `ProgressView` and a `Gauge` are each one `progress`, on iPhone and
+    /// iPad: the app's message its text, without the words UIKit gives the
+    /// indicator, in the font and the color it is drawn in, never the
+    /// indicator's; how far it is its value, none for a spinner's. Opt in as
+    /// the tests above.
+    func testAProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    ProgressView { Text("Loading your items…").font(.caption).foregroundStyle(Color(.sRGB, red: 0.1, green: 0.1, blue: 0.9)) }
+                        .accessibilityIdentifier("spinner")
+                    ProgressView(value: 1, total: 4) { Text("Copying") }.tint(.red).accessibilityIdentifier("bar")
+                    ProgressView().accessibilityIdentifier("bare")
+                    Gauge(value: 15, in: 10...20) { Text("Water") }.accessibilityIdentifier("gauge")
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        for variant in ["iphone-light", "ipad-light"] {
+            let path = scratch.appendingPathComponent("\(variant).png").path
+            XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
+            let all = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
+            _ = hosts.handle(HostCommand(.close, session: "a"))
+            let elements = all.filter { $0.role == "progress" }
+            XCTAssertEqual(elements.map(\.id), ["spinner", "bar", "bare", "gauge"], "\(variant): \(all)")
+            XCTAssertEqual(elements.map(\.text), ["Loading your items…", "Copying", nil, "Water"], variant)
+            XCTAssertEqual(elements.map(\.value), [nil, "25%", nil, "50%"], variant)
+            let spinner = try XCTUnwrap(elements.first), bar = try XCTUnwrap(elements.dropFirst().first)
+            XCTAssertEqual(spinner.points, 12, "\(variant): the caption's")
+            let drawn = try XCTUnwrap(spinner.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, variant)
+            XCTAssertGreaterThan(Double(drawn & 0xFF), Double(drawn >> 16 & 0xFF) + 100, "\(variant): the text's blue, not the spinner's grey: \(spinner)")
+            let label = try XCTUnwrap(bar.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, variant)
+            XCTAssertEqual(Double(label >> 16 & 0xFF), Double(label & 0xFF), accuracy: 12, "\(variant): the label's grey, not the bar's red: \(bar)")
+            XCTAssertNil(elements.last?.foreground, variant)
+        }
+    }
+
     /// A Form section's header is a `container` read as a heading, whatever
     /// it holds, a `Label` or a text, on iPhone and iPad; its footer and its
     /// rows are none. Opt in as the tests above.
