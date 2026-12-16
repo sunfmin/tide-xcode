@@ -394,7 +394,7 @@ final class Canvas {
                 // trait that says what they are (iOS 27.2).
                 else if element.accessibilityValue?.isEmpty == false { role = "progress" }
                 if let role {
-                    let indicator = role == "progress" ? indicators.first { frame.contains($0.frame) } : nil
+                    let indicator = role == "progress" ? indicators.first { Evidence.holds(frame, $0.frame) } : nil
                     let said = role == "progress"
                         ? element.accessibilityAttributedLabel.map { Evidence.message($0, indicator: indicator?.view.accessibilityLabel) }
                         : element.accessibilityAttributedLabel

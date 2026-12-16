@@ -33,6 +33,14 @@ final class EvidenceTests: XCTestCase {
         return data as Data
     }
 
+    /// A spinner a fraction of a point out of its `progress` is its own, one
+    /// beside it is not.
+    func testAProgressHoldsTheIndicatorItsLayoutRoundsOutOfIt() {
+        let frame = CGRect(x: 23, y: 470.5, width: 346.5, height: 106)
+        XCTAssertTrue(Evidence.holds(frame, CGRect(x: 186, y: 470.33, width: 20, height: 20)))
+        XCTAssertFalse(Evidence.holds(frame, CGRect(x: 186, y: 450, width: 20, height: 20)))
+    }
+
     /// A `progress`'s message is its label without its indicator's own
     /// words, once and whatever their place; a label of one piece is whole.
     func testAProgressesMessageLeavesOutItsIndicatorsWords() {

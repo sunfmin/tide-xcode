@@ -257,6 +257,10 @@ enum Evidence {
         role == "text_field" ? input : (texts.contains(role) ? label : nil)
     }
 
+    /// Whether a `progress` drawn in `frame` holds the `indicator`: the two
+    /// are laid out apart, a fraction of a point off at some text sizes.
+    static func holds(_ frame: CGRect, _ indicator: CGRect) -> Bool { frame.insetBy(dx: -1, dy: -1).contains(indicator) }
+
     /// What a `progress`'s `label` says but its `indicator`'s own words: iOS
     /// reads a spinner's "In progress" and its message as one label, each
     /// piece parted from the next by a run of no attributes (iOS 27.2).

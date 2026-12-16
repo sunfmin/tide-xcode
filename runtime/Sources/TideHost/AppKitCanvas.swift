@@ -595,7 +595,7 @@ final class Canvas {
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
-                    indicator: mapped == "progress" ? indicators.map(inScene).first(where: frame.contains) : nil
+                    indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
