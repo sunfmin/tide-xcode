@@ -406,7 +406,10 @@ final class Canvas {
                     // A spinner's value, "1", says only that it turns.
                     let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
-                    let words = Canvas.drawn(said)
+                    // UIKit's own label, a bar's title or a prompt, holds what
+                    // it draws.
+                    let words = (prompt ?? element as? UILabel)?.attributedText ?? Canvas.drawn(said)
+                    let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
                     found.append(Found(
                         id: Evidence.id(
                             id, role: role, heading: traits.contains(.header), bar: bar,
@@ -421,7 +424,7 @@ final class Canvas {
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : role == "text_field" ? (input as? UITextView).map(Canvas.heldToALine) ?? false
                             : (role == "text" || role == "progress") && words.map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
-                        overflows: role == "text" && words.map { Evidence.overflows($0, in: frame.size) } ?? false,
+                        overflows: (role == "text" || prompt != nil) && words.map { Evidence.overflows($0, in: (shown ?? frame).size) } ?? false,
                         hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
@@ -430,7 +433,7 @@ final class Canvas {
                         ),
                         font: Canvas.font(of: element, said: said, input: prompt ?? input),
                         indicator: indicator?.frame,
-                        words: input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
+                        words: shown
                     ))
                 }
             }

@@ -139,6 +139,17 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(try cut("Loading…", drawn: "Loading…", 200))
     }
 
+    /// A field's prompt is cut where its own words show an ellipsis: what
+    /// else its frame holds over them does not hide it.
+    func testAPromptIsCutByTheEllipsisInItsOwnWords() throws {
+        let frame = CGRect(x: 10, y: 10, width: 300, height: 96)
+        let words = CGRect(x: 10, y: 58, width: 300, height: 48)
+        let found = [Found(id: "note", role: "text_field", prompt: "Who drew it with you", frame: frame, overflows: true, words: words)]
+        let drawn = NSAttributedString(string: "MMMMMMMMM\nWho drew it wi…", attributes: [.font: NSFont.systemFont(ofSize: 40), .foregroundColor: NSColor.black])
+        let png = try EvidenceTests.png(drawing: drawn, in: frame)
+        XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200)).map(\.truncated), [true])
+    }
+
     /// A bar's button in its confirmation placement is the prominent
     /// action, though iOS draws it unfilled: its label bold, semibold or
     /// heavier, as the bar draws `.confirmationAction` (measured on iOS
