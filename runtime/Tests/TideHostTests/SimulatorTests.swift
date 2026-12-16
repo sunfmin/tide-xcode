@@ -670,6 +670,19 @@ final class SimulatorTests: XCTestCase {
     /// `.borderedProminent` button, a large one and one with a symbol alone
     /// among them, is prominent. Opt in as the tests above.
     func testAPictureButtonHasNoTextColorAndIsNotProminent() throws {
+        try capture("PictureButtons()", declared: PictureButtons.source, PictureButtons.check)
+    }
+
+    /// A button's words over a bar of shapes are as faint as they are drawn,
+    /// whichever covers more, on iPhone and iPad, as words alone and words in
+    /// a fill are. Opt in as the tests above.
+    func testWordsOverABarOfShapesAreReadAsTheyAreDrawn() throws {
+        try capture("ShapeButtons()", declared: ShapeButtons.source, ShapeButtons.check)
+    }
+
+    /// Has `check` judge a light iPhone's and iPad's capture of `view`,
+    /// which the source `declared` declares, in an item's detail.
+    private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -677,7 +690,7 @@ final class SimulatorTests: XCTestCase {
         let text = try String(contentsOf: screens, encoding: .utf8)
         let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
         XCTAssertTrue(text.contains(title))
-        try (text.replacingOccurrences(of: title, with: "            PictureButtons()\n") + PictureButtons.source)
+        try (text.replacingOccurrences(of: title, with: "            \(view)\n") + declared)
             .write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try kept(copy, scratch)
@@ -687,7 +700,7 @@ final class SimulatorTests: XCTestCase {
             XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: variant)).error)
             let elements = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "a", path: path)).capture).elements
             _ = hosts.handle(HostCommand(.close, session: "a"))
-            try PictureButtons.check(elements, variant)
+            try check(elements, variant, #filePath, #line)
         }
     }
 

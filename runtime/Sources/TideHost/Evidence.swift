@@ -174,8 +174,10 @@ enum Evidence {
     /// not scroll with it, a bar's the app insets, as the pixels are theirs;
     /// a control all round it is its ground (a card a strip scrolls in).
     /// What is drawn in `parts`, a control's own parts and pictures, is none
-    /// of its words.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
+    /// of its words. Where the canvas tells its `lettering`, a control's is
+    /// read there alone, on what is drawn around it there, the faintest
+    /// answered: a shape beside it is none of either.
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
@@ -184,7 +186,11 @@ enum Evidence {
         guard !drawn.isNull, !shown.contains(where: { over in
             texts.union(labelled).contains(over.role) && !over.scrolls.starts(with: item.scrolls) && over.shown(over.frame).intersects(drawn) && !over.shown(over.frame).contains(drawn)
         }) else { return nil }
-        return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
+        let label = labelled.contains(item.role), others = parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }
+        let inks = label && item.words == nil && !lettering.isEmpty
+            ? lettering.compactMap { pixels.ink(in: $0.intersection(drawn), excluding: others, label: true, outlined: false) }
+            : [pixels.ink(in: drawn, excluding: others, label: label)].compactMap { $0 }
+        return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`
@@ -215,12 +221,12 @@ enum Evidence {
     /// (0.30000001).
     static let semibold = 0.299
 
-    /// The `pictures` a control drawn in `frame` shows as its own: those at
-    /// least half in it. One it stands on is larger.
-    static func own(_ pictures: [CGRect], in frame: CGRect) -> [CGRect] {
-        pictures.filter { picture in
-            let shown = picture.intersection(frame)
-            return !shown.isNull && shown.width * shown.height * 2 >= picture.width * picture.height
+    /// The pictures or words of `drawings` a control drawn in `frame` shows
+    /// as its own: those at least half in it. One it stands on is larger.
+    static func own(_ drawings: [CGRect], in frame: CGRect) -> [CGRect] {
+        drawings.filter { drawing in
+            let shown = drawing.intersection(frame)
+            return !shown.isNull && shown.width * shown.height * 2 >= drawing.width * drawing.height
         }
     }
 
@@ -231,8 +237,8 @@ enum Evidence {
     /// small one; its pixels are read in the part shown.
     /// `sidebar` is the window at scale 1 with what a sidebar over glass
     /// draws itself and nothing else: where it is clear, the glass shows.
-    /// `pictures` is where the window draws its pictures (`Pictures`).
-    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil, pictures: [CGRect] = []) -> [Element] {
+    /// `drawings` is where the window draws its pictures and words.
+    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil, drawings: Drawings = Drawings()) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         func seen(_ item: Found) -> CGRect { item.shown(item.frame).intersection(scene) }
         let shown = found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
@@ -264,19 +270,19 @@ enum Evidence {
                 // nor a sidebar it runs under. A sidebar's is its column's,
                 // the bars aside; a section's is its rows'.
                 let own = seen(item)
-                let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + pictures.map { $0.intersection(scene) })
+                let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + drawings.pictures.map { $0.intersection(scene) })
                     .filter { $0 != own && own.contains($0) }
                 let covered = inside + faded + columns.filter { !$0.contains(own) }
                 let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
                 if !glass, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
             }
             let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
-            let own = labelled.contains(item.role) ? own(pictures, in: drawn) : []
+            let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own) {
                 prominent = share >= Pixels.filledShare
             }
-            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own)
+            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: Evidence.own(drawings.words, in: drawn))
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
@@ -525,8 +531,9 @@ struct Pixels {
     /// A `label`'s rect holds an icon or a chevron too, and lines of other
     /// colors: it is read line by line, each line by its runs of ink, and
     /// the faintest run wide enough to be words is the one answered. One at
-    /// the rect's top or bottom is the control's own outline.
-    func ink(in rect: CGRect, excluding: [CGRect], label: Bool) -> (text: String, on: String)? {
+    /// the rect's top or bottom is the control's own outline, where the rect
+    /// is `outlined`: a text's own is not, and a comma ends at its foot.
+    func ink(in rect: CGRect, excluding: [CGRect], label: Bool, outlined: Bool = true) -> (text: String, on: String, contrast: Double)? {
         guard let drawn = contrasts(in: rect, excluding: excluding) else { return nil }
         let s = Double(scale)
         let (x0, y0, columns, rows, contrast, ground) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.ground)
@@ -561,12 +568,12 @@ struct Pixels {
         if label {
             // A run twice as wide as tall is words: an icon is not.
             found = runs(0..<columns, 0..<rows).filter {
-                $0.ys.lowerBound > 0 && $0.ys.upperBound < rows && Double($0.ys.count) >= 4 * s && $0.xs.count >= 2 * $0.ys.count
+                (!outlined || $0.ys.lowerBound > 0 && $0.ys.upperBound < rows) && Double($0.ys.count) >= 4 * s && $0.xs.count >= 2 * $0.ys.count
             }.compactMap { strongest($0.xs, $0.ys) }.min { $0.contrast < $1.contrast }
         } else {
             found = strongest(0..<columns, 0..<rows)
         }
-        return found.map { (String(format: "#%06X", $0.color), on) }
+        return found.map { (String(format: "#%06X", $0.color), on, $0.contrast) }
     }
 
     /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,
