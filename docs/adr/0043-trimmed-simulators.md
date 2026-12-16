@@ -39,4 +39,4 @@ Footprints count shared memory more than once: the host gains about 1 GB a simul
 
 ## The same pictures
 
-Two projects, en with ur and en with th, 208 captures a run: runs with 88 and 204 off differ as two with 88 off do, by the glass ([ADR 0037](0037-one-level-is-one-version.md)), at most 14 levels of 255. A map picture (`MKMapSnapshotter`) is within 2. A live `Map` is captured before its tiles come, with either list.
+Two projects, en with ur and en with th, 208 captures a run: runs with 88 and 204 off differ as two with 88 off do, by the glass ([ADR 0037](0037-one-level-is-one-version.md)), at most 14 levels of 255. A map picture (`MKMapSnapshotter`) is within 2. A live `Map` is waited for ([ADR 0058](0058-a-live-map-is-waited-for.md)).

@@ -91,6 +91,7 @@ pub struct Capture {
   digest : String
   image : String?
   beyond : Beyond?
+  mapless : Bool
   elements : FixedArray[Element]
 }
 pub fn Capture::id(Self) -> String
@@ -134,6 +135,7 @@ pub(all) struct Drawn {
   sha256 : String
   image : String
   beyond : Beyond?
+  mapless : Bool
   elements : Array[DrawnElement]
 }
 
@@ -201,10 +203,11 @@ pub struct Evidence {
   failed : FixedArray[Failed]
   left_out : FixedArray[@design.Platform]
 }
-pub fn Evidence::beyond(Self) -> Array[RunsPast]
+pub fn Evidence::beyond(Self) -> Array[StateVariants]
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::keeping(Self, Map[String, String]) -> Self
+pub fn Evidence::mapless(Self) -> Array[StateVariants]
 pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]
@@ -391,12 +394,6 @@ pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
 
-#derive(Eq, @debug.Debug, @json.ToJson)
-pub(all) struct RunsPast {
-  state : String
-  variants : FixedArray[String]
-}
-
 #derive(Eq, @debug.Debug)
 pub struct Scope {
   added : FixedArray[String]
@@ -409,6 +406,12 @@ pub fn Scope::ids(Self) -> Array[String]
 pub(all) enum Side {
   First
   Second
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct StateVariants {
+  state : String
+  variants : FixedArray[String]
 }
 
 #derive(Eq, @debug.Debug)

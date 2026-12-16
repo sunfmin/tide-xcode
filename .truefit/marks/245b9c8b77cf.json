@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "A capture whose screen draws a live `Map` waits until the map's own picture holds a map and has stayed the same for 0.6 s, for at most 5 s.",
+  "source": "docs/adr/0058-a-live-map-is-waited-for.md:7"
+}
