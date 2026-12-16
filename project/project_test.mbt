@@ -436,14 +436,16 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
   )
   let text = @project.template_text(@project.design_system_path)
   let system = @tokens.read(@json.parse(text))
-  let files = @project.files(m, system)
-  let content = (path : String) => {
-    guard files.iter().find_first(f => f.path == path) is Some(f) else {
+  let content_of = (system, path : String) => {
+    guard @project.files(m, system).iter().find_first(f => f.path == path)
+      is Some(f) else {
       fail("no \{path}")
     }
     f.content
   }
-  let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
+  let content = path => content_of(system, path)
+  let accent_path = "App/Assets.xcassets/AccentColor.colorset/Contents.json"
+  let accent = content(accent_path)
   assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
   assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
   // On a Mac the accent's fill in each appearance, which AppKit puts a
@@ -480,13 +482,9 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
         ),
       ),
     )
-    guard @project.files(m, same)
-      .iter()
-      .find_first(f => f.path.contains("AccentColor"))
-      is Some(f) else {
-      fail("no accent")
-    }
-    assert_eq(shown(f.content), ["universal 0x0A", "universal 0x40 dark"])
+    assert_eq(shown(content_of(same, accent_path)), [
+      "universal 0x0A", "universal 0x40 dark",
+    ])
   }
   let icon = content("App/AppIcon.icon/icon.json")
   assert_true(

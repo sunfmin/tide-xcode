@@ -265,14 +265,17 @@ final class HostTests: XCTestCase {
                       "the selected row draws no accent: \(Set(fills.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent) \($0.alphaComponent)" }))")
     }
 
-    /// A package that holds only the color set of its accent: `colors` as
-    /// Xcode writes them.
-    private func accented(_ colors: String) throws -> URL {
+    /// A color set's `Contents.json` of `entries`, as Xcode writes it.
+    private func colorSet(_ entries: [String]) -> Data {
+        Data("{\"colors\": [\(entries.joined(separator: ","))], \"info\": {\"author\": \"xcode\", \"version\": 1}}".utf8)
+    }
+
+    /// A package that holds only the color set of its accent.
+    private func accented(_ entries: String...) throws -> URL {
         let package = out.appendingPathComponent("accented-\(UUID().uuidString)")
         let set = package.appendingPathComponent("App/Assets.xcassets/AccentColor.colorset")
         try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
-        try "{\"colors\": [\(colors)], \"info\": {\"author\": \"xcode\", \"version\": 1}}"
-            .write(to: set.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+        try colorSet(entries).write(to: set.appendingPathComponent("Contents.json"))
         return package
     }
 
@@ -292,7 +295,7 @@ final class HostTests: XCTestCase {
             _ = try SceneHost(Builder(package: package, product: "TasksScenes"), scratch: out.appendingPathComponent(UUID().uuidString), built: (library, "r"))
         }
         defer { AppAccent.use(HostTests.package) }
-        let green = try accented([entry("0x2B", "0x61", "0x40"), entry("0x3A", "0x80", "0x55", dark: true)].joined(separator: ","))
+        let green = try accented(entry("0x2B", "0x61", "0x40"), entry("0x3A", "0x80", "0x55", dark: true))
         for (package, light, dark) in [(green, [0x2B, 0x61, 0x40], [0x3A, 0x80, 0x55]), (HostTests.package, [0x00, 0x7A, 0xFF], [0x00, 0x7A, 0xFF])] {
             try load(package)
             XCTAssertEqual(AppAccent.approximations, [])
@@ -328,10 +331,8 @@ final class HostTests: XCTestCase {
     /// channel. A color the host does not read is told, never passed for
     /// the app's.
     func testTheProjectsAccentIsReadAsItsAssetCatalogResolvesIt() throws {
-        func read(_ colors: String...) throws -> [String]? {
-            let package = try accented(colors.joined(separator: ","))
-            let contents = try Data(contentsOf: package.appendingPathComponent("App/Assets.xcassets/AccentColor.colorset/Contents.json"))
-            guard let color = AppAccent.color(contents) else { return nil }
+        func read(_ entries: String...) -> [String]? {
+            guard let color = AppAccent.color(colorSet(entries)) else { return nil }
             return [NSAppearance.Name.aqua, .darkAqua].map { name in
                 var said = ""
                 NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
@@ -342,13 +343,13 @@ final class HostTests: XCTestCase {
             }
         }
         let universal = [entry("0x2B", "0x61", "0x40"), entry("0x86", "0xCF", "0x9C", dark: true)]
-        XCTAssertEqual(try read(universal[0]), ["2B6140", "2B6140"])
-        XCTAssertEqual(try read(universal[0], universal[1]), ["2B6140", "86CF9C"])
-        XCTAssertEqual(try read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac")), ["112233", "86CF9C"])
-        XCTAssertEqual(try read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac"), entry("0.2", "0.4", "0.6", idiom: "mac", dark: true)), ["112233", "336699"])
-        XCTAssertEqual(try read(entry("1.000", "1.000", "1.000", space: "display-p3")), ["FFFFFF", "FFFFFF"])
-        XCTAssertNil(try read(entry("1.000", "1.000", "1.000", space: "gray-gamma-22")))
-        XCTAssertNil(try read("{\"idiom\": \"universal\"}"))
+        XCTAssertEqual(read(universal[0]), ["2B6140", "2B6140"])
+        XCTAssertEqual(read(universal[0], universal[1]), ["2B6140", "86CF9C"])
+        XCTAssertEqual(read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac")), ["112233", "86CF9C"])
+        XCTAssertEqual(read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac"), entry("0.2", "0.4", "0.6", idiom: "mac", dark: true)), ["112233", "336699"])
+        XCTAssertEqual(read(entry("1.000", "1.000", "1.000", space: "display-p3")), ["FFFFFF", "FFFFFF"])
+        XCTAssertNil(read(entry("1.000", "1.000", "1.000", space: "gray-gamma-22")))
+        XCTAssertNil(read("{\"idiom\": \"universal\"}"))
 
         defer { AppAccent.use(HostTests.package) }
         AppAccent.use(try accented("{\"idiom\": \"universal\"}"))
