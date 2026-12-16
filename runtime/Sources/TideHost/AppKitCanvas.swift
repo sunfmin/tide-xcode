@@ -362,8 +362,9 @@ final class Canvas {
             guard let content = glass.contentView else { continue }
             // Its vibrant layers, a mask each that the window server paints
             // through: drawn here by `Vibrancy`, left out of the views'
-            // drawing. A selection's fill first, over the glass; the views;
-            // then their text and symbols, over what is drawn under them.
+            // drawing. First a selection's fill and a Form's sections', over
+            // the glass; the views; then their text and symbols, over what
+            // is drawn under them.
             let vibrant = columns.contains(glass) ? Vibrancy.layers(in: content, shape: shape, frame: frame) : []
             NSGraphicsContext.current?.cgContext.flush()
             for layer in vibrant where layer.fill { layer.paint(into: bitmap, covering: bounds) }
