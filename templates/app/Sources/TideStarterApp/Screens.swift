@@ -288,6 +288,7 @@ public struct ItemListScreen: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.s))
             : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.s))
+        let shape = RoundedRectangle(cornerRadius: Self.barRadius)
         return layout {
             Text("Item Deleted", bundle: .module)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,7 +305,9 @@ public struct ItemListScreen: View {
         // At the edge of the rows' text, 4 pt further in on the iPhone.
         .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
         .padding(.vertical, DesignTokens.Spacing.xs)
-        .background(Self.barColor, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
+        .background(Self.barColor, in: shape)
+        // A sidebar is the bar's own color, or nearly: its edge shows it.
+        .overlay { if sidebar { shape.strokeBorder(.separator, lineWidth: 1) } }
         .padding(.horizontal, DesignTokens.Spacing.m)
         .padding(.bottom, DesignTokens.Spacing.s)
     }
@@ -316,6 +319,16 @@ public struct ItemListScreen: View {
         Color(nsColor: .controlBackgroundColor)
         #else
         Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
+    }
+
+    /// Under half the bar's height: the Mac's is 32 pt, and an edge drawn
+    /// round corners of half of it breaks at the bar's two ends.
+    private static var barRadius: CGFloat {
+        #if os(macOS)
+        DesignTokens.Spacing.s
+        #else
+        DesignTokens.Spacing.m
         #endif
     }
 
@@ -424,6 +437,8 @@ struct ListStatus: View {
             // the app's quiet grey: the system's is too faint to read.
             ProgressView { loading.multilineTextAlignment(.center).foregroundStyle(DesignTokens.Colors.textSecondary) }
                 .semantic(StarterID.loading)
+                // A margin, as ContentUnavailableView gives the other states.
+                .padding(.horizontal, DesignTokens.Spacing.m)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):
             notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(LocalizedStringKey(reason), bundle: .module),

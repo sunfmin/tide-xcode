@@ -373,7 +373,7 @@ final class ScenarioTests: XCTestCase {
     /// the app's may change.
     @MainActor
     func testAWrappedLoadingMessageIsCentred() throws {
-        let width: CGFloat = 100
+        let width = 100 + 2 * DesignTokens.Spacing.m
         for (message, count) in [("Loading your items…", 2), ("Loading your life list…", 2), ("Loading every item on your list…", 3)] {
             let status = ListStatus(list: .loading, loading: Text(verbatim: message)) { _ in }
             let lines = try Self.lines(status, width: width, height: 200)
@@ -381,6 +381,61 @@ final class ScenarioTests: XCTestCase {
             let widths = lines.map(\.width)
             XCTAssertGreaterThan(try XCTUnwrap(widths.max()), try XCTUnwrap(widths.min()) + 10, "\(message): one line is shorter")
             for line in lines { XCTAssertEqual(line.midX, width / 2, accuracy: 2, message) }
+        }
+    }
+
+    /// A loading message wider than its pane wraps inside a margin, as a
+    /// failure's sentence does, to within a word: never at the pane's edges.
+    @MainActor
+    func testAWrappedLoadingMessageKeepsTheOtherStatesMargin() throws {
+        let words = Array(repeating: "i", count: 200).joined(separator: " ")
+        func text(_ list: ListPhase) throws -> CGRect {
+            let status = ListStatus(list: list, loading: Text(verbatim: words)) { _ in }
+            return try XCTUnwrap(Self.lines(status, width: 200, height: 600).max { $0.width < $1.width })
+        }
+        let loading = try text(.loading), failed = try text(.failed(words))
+        XCTAssertGreaterThanOrEqual(loading.minX, DesignTokens.Spacing.m)
+        XCTAssertLessThanOrEqual(loading.maxX, 200 - DesignTokens.Spacing.m)
+        XCTAssertEqual(loading.minX, failed.minX, accuracy: 8)
+        XCTAssertEqual(loading.maxX, failed.maxX, accuracy: 8)
+    }
+
+    /// The sidebar is the bar's own color, or nearly: an edge all round it
+    /// shows the undo bar as one, in both appearances.
+    @MainActor
+    func testTheSidebarsUndoBarHasAnEdgeOfAnotherColor() throws {
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: name)
+            window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(TideStarter.sample), sidebar: true, undoable: true) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let view = try XCTUnwrap(window.contentView)
+            // The sidebar beside the bar, the bar's edge, and the bar inside
+            // it, along a line through the bar's middle.
+            func brightness() throws -> (sidebar: CGFloat, edge: CGFloat, bar: CGFloat) {
+                let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                view.cacheDisplay(in: view.bounds, to: image)
+                let scale = CGFloat(image.pixelsWide) / view.bounds.width
+                let y = image.pixelsHigh - Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
+                func at(_ x: CGFloat) throws -> CGFloat {
+                    try XCTUnwrap(image.colorAt(x: Int(x * scale), y: y)?.usingColorSpace(.sRGB)).brightnessComponent
+                }
+                let start = DesignTokens.Spacing.m
+                return (try at(start - 4), try at(start + 0.25), try at(start + 4))
+            }
+            var drawn = try brightness()
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, abs(drawn.edge - drawn.sidebar) < 0.04 {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                drawn = try brightness()
+            }
+            XCTAssertGreaterThan(abs(drawn.edge - drawn.sidebar), 0.04, "\(name.rawValue): beside the sidebar, \(drawn)")
+            XCTAssertGreaterThan(abs(drawn.edge - drawn.bar), 0.04, "\(name.rawValue): around the bar, \(drawn)")
         }
     }
 
