@@ -22,10 +22,12 @@ async fn read_record(dir : String) -> @bench.Record {
 }
 
 ///|
-/// Writes `text` at `path` whole: into a file beside it, then renamed.
+/// Writes `text` at `path` whole: into a file beside it of this process's
+/// own, then renamed.
 async fn put_whole(path : String, text : String) -> Unit {
-  @fs.write_text("\{path}.new", text, create_mode=CreateOrTruncate)
-  @fs.rename("\{path}.new", path, replace=true)
+  let partial = "\{path}.\{getpid()}.new"
+  @fs.write_text(partial, text, create_mode=CreateOrTruncate)
+  @fs.rename(partial, path, replace=true)
 }
 
 ///|

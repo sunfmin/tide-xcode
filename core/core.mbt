@@ -77,7 +77,8 @@ pub(all) enum Request {
   /// `tide-xcode webdriver`: serves the Moonlight profile on 127.0.0.1:`port`
   /// (0 takes a free one) with `tide_host serve` on the prototype's package
   /// and product, on the host of `platform`, its identifier of `pool`; a session unused for `idle`
-  /// seconds ends (0: never).
+  /// seconds ends (0: never). It serves until its stdin closes, or, with a
+  /// `parent` other than 0, until that process, which started it, ends.
   Webdriver(
     port~ : Int32,
     tide_host~ : String,
@@ -86,13 +87,65 @@ pub(all) enum Request {
     idle~ : Int32,
     platform~ : @design.Platform,
     pool~ : @design.Pool,
+    parent~ : Int32,
   )
-  /// `tide-xcode live <dir>`: serves the project on each host its platforms
-  /// need, on an endpoint that runs or one it starts; with `unbind`, its app
-  /// kept out of Factorium first.
+  /// `tide-xcode live <dir>`: puts the project on the live list and serves it
+  /// on each host its platforms need, by the service where one is installed,
+  /// else itself; with `unbind`, its app kept out of Factorium first.
   Live(dir~ : String, unbind~ : Bool)
+  /// `tide-xcode live <dir> --off`: takes the project off the live list and
+  /// stops its endpoints.
+  LiveOff(dir~ : String)
+  /// `tide-xcode live`: the live list, and how each project stands.
+  LiveList
+  /// `tide-xcode service <verb>`.
+  Service(ServiceVerb)
   /// `tide-xcode add <dir> <module>`.
   Add(dir~ : String, capability~ : @project.Module)
+}
+
+///|
+/// What `service` does.
+#derive(Eq, Debug)
+pub(all) enum ServiceVerb {
+  /// Writes the launchd agent and loads it.
+  Install
+  /// Unloads the agent and deletes it.
+  Remove
+  /// Answers the agent's definition and whether the service runs.
+  Show
+  /// The service itself, which the agent runs.
+  Run
+}
+
+///|
+/// Every verb of `service`, in the order the manual lists them.
+pub fn ServiceVerb::all() -> Array[ServiceVerb] {
+  [Install, Remove, Show, Run]
+}
+
+///|
+pub impl @help.Table for ServiceVerb with fn code(self) {
+  match self {
+    Install => "install"
+    Remove => "remove"
+    Show => "show"
+    Run => "run"
+  }
+}
+
+///|
+pub impl @help.Table for ServiceVerb with fn help(self) {
+  match self {
+    Install =>
+      "Writes the agent to `~/Library/LaunchAgents` and loads it, in place of one that differs; answers once the service runs."
+    Remove =>
+      "Unloads the agent and deletes its file: every endpoint it kept ends, and the list stays."
+    Show =>
+      "Answers the agent's definition, as `install` would write it, and whether the service runs; changes nothing."
+    Run =>
+      "The service itself, in the foreground until a signal ends it: what the agent runs."
+  }
 }
 
 ///|
@@ -233,6 +286,60 @@ pub(all) enum LiveEndpoint {
 }
 
 ///|
+/// The service that keeps the live list's projects up.
+#derive(Eq, Debug)
+pub(all) struct ServiceState {
+  /// The agent's launchd label, and its definition's file.
+  label : String
+  file : String
+  /// Whether that file is there.
+  installed : Bool
+  /// The service's process and its version; none while it does not run.
+  running : (Int32, String)?
+}
+
+///|
+/// A project on the live list.
+#derive(Eq, Debug)
+pub(all) struct KeptProject {
+  project : String
+  unbind : Bool
+  /// Why none of it can be served: its directory is gone, or its manifest
+  /// does not read.
+  lost : Lost?
+  platforms : FixedArray[KeptPlatform]
+}
+
+///|
+/// Why a listed project has no platforms to show.
+#derive(Eq, Debug)
+pub(all) enum Lost {
+  /// Its directory is gone: it is not tried until that is back.
+  Gone
+  /// Its manifest does not read, and why.
+  Unread(String)
+}
+
+///|
+/// One platform of a listed project: the endpoint that serves it, and why
+/// none of the service's version does.
+#derive(Eq, Debug)
+pub(all) struct KeptPlatform {
+  platform : @design.Platform
+  up : KeptEndpoint?
+  why : String?
+}
+
+///|
+/// An endpoint that runs.
+#derive(Eq, Debug)
+pub(all) struct KeptEndpoint {
+  url : String
+  pid : Int32
+  version : String
+}
+
+///|
 /// Why `tide-xcode` refused a command.
 #derive(Eq, Debug)
 pub(all) enum Refusal {
@@ -287,6 +394,9 @@ pub(all) enum Refusal {
   OutdatedTool
   /// Moonlight did not unbind the app, so nothing was served.
   UnbindFailed
+  /// The service that keeps projects live is installed and does not run, or
+  /// launchd did not load it.
+  NoService
 }
 
 ///|
@@ -317,6 +427,7 @@ pub fn Refusal::all() -> Array[Refusal] {
     OutdatedRuntime,
     OutdatedTool,
     UnbindFailed,
+    NoService,
   ]
 }
 
@@ -347,6 +458,7 @@ pub impl @help.Table for Refusal with fn code(self) {
     OutdatedRuntime => "outdated_runtime"
     OutdatedTool => "outdated_tool"
     UnbindFailed => "unbind_failed"
+    NoService => "no_service"
   }
 }
 
@@ -401,6 +513,8 @@ pub impl @help.Table for Refusal with fn help(self) {
       "The project's scenes library speaks a module ABI newer than the host this tide-xcode built reads (a newer tide-xcode wrote its TideScene; ADR 0019): upgrade tide-xcode, then run the command again."
     UnbindFailed =>
       "`live --unbind` could not have Moonlight keep the app out of Factorium, so it served nothing: the message says what `moonlight unbind` answered."
+    NoService =>
+      "The service that keeps projects live does not run though its agent is installed, or launchd did not load or unload that agent: the message says which. A project `live` was asked for stays on the list."
   }
 }
 
@@ -569,10 +683,20 @@ pub(all) enum Answer {
   Stopped(url~ : String, requests~ : Int32)
   /// Where `live` serves the project at `project` (its real path), each of
   /// its platforms: said once all are up, and its answer when it started
-  /// none.
-  Live(project~ : String, platforms~ : FixedArray[LivePlatform])
+  /// none or the service keeps them, `kept`.
+  Live(project~ : String, kept~ : Bool, platforms~ : FixedArray[LivePlatform])
   /// `live`'s answer once it stopped: the endpoints it had started.
   LiveStopped(stopped~ : FixedArray[String])
+  /// `live --off`'s answer: whether the project was on the list, with which
+  /// `unbind`, and the endpoints stopped.
+  LiveOff(project~ : String, unbind~ : Bool?, stopped~ : FixedArray[String])
+  /// `live`'s answer with no project: the service and the list it keeps.
+  LiveList(service~ : ServiceState, projects~ : FixedArray[KeptProject])
+  /// `service show`'s answer: the definition `install` writes.
+  ServiceShown(ServiceState, definition~ : String)
+  /// `service install`'s and `remove`'s answer: whether it changed anything,
+  /// and the verb that undoes it.
+  ServiceSet(ServiceState, changed~ : Bool, undo~ : ServiceVerb)
   /// `host`'s answer, once the host it ran ended: its command line and its
   /// exit code, which the binary exits with.
   Hosted(argv~ : FixedArray[String], code~ : Int32)
@@ -645,6 +769,7 @@ pub fn Refusal::exit_code(
     OutdatedRuntime => ExitCode::new(24)
     OutdatedTool => ExitCode::new(25)
     UnbindFailed => ExitCode::new(26)
+    NoService => ExitCode::new(27)
   }
 }
 

@@ -239,6 +239,7 @@ async test "every host command line for a relative project names only absolute p
         idle=0,
         platform=IOS,
         pool=Host,
+        parent=0,
       ),
     ]
     for request in requests {

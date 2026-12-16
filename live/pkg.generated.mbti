@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "tide-xcode/live"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn next_wait(Int32) -> Int32
+
+pub let steady_ms : Int64
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Condition {
+  asked : Double
+  unread : String?
+  down : FixedArray[Down]
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Down {
+  host : String
+  why : String
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Listed {
+  project : String
+  unbind : Bool
+  asked : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Place {
+  root : String
+  label : String
+  agent : String
+  state : String?
+  home : String
+}
+pub fn Place::condition(Self, String) -> String
+pub fn Place::definition(Self, String) -> String
+pub fn Place::listed(Self, String) -> String
+pub fn Place::log(Self, String, String) -> String
+pub fn Place::of(Map[String, String]) -> Self?
+pub fn Place::service(Self) -> String
+
+// Type aliases
+
+// Traits

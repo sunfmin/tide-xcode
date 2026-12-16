@@ -25,6 +25,7 @@ enum Command {
   Review
   Webdriver
   Live
+  Service
   Help
 }
 
@@ -712,6 +713,12 @@ impl @help.Command for Command with fn help(self) {
             }),
             default="host",
           ),
+          @help.Arg::option(
+            "parent",
+            help="Serve until the process that started this one, whose pid this is, ends, and not until stdin closes; 0 for stdin. The service starts its endpoints so (`tide-xcode service --help`).",
+            value_name="PID",
+            default="0",
+          ),
         ],
       )
     Live =>
@@ -720,21 +727,62 @@ impl @help.Command for Command with fn help(self) {
         group=by_the_agent,
         stream=true,
         text=(
-          #|Serves a project's scenes live on every platform it declares, for Moonlight to show: one `tide-xcode webdriver` for each host its platforms need, iPhone and iPad sharing the iOS host. Each is registered, so a running `moonlight serve` shows it with no restart (`tide-xcode webdriver --help`).
+          #|Keeps a project's scenes live on every platform it declares, for Moonlight to show: one `tide-xcode webdriver` for each host its platforms need, iPhone and iPad sharing the iOS host. Each is registered, so a running `moonlight serve` shows it with no restart (`tide-xcode webdriver --help`).
           #|
-          #|An endpoint already registered for this project and host that answers and is of this tide-xcode's version is reused; one of any other version is stopped (SIGTERM) and started again; every other is left alone, as is an iOS one started by hand without `--pool live`, beside which it starts its own. Its iOS hosts take the `live` pool's identifiers, so no worker's host can refuse them (`tide-xcode webdriver --help`, `--pool`). The iOS host is signed with `APPLE_DEV_*` from the environment, else with the host's own credentials, which it reads itself (`optokens env apple-dev-signing`): wrap the command in nothing.
+          #|`live <dir>` puts the project on the live list, where it stays until `live <dir> --off`. The service (`tide-xcode service --help`) keeps every listed project's endpoints up. Where it is installed, this command hands the project to it, waits until each endpoint is up, which takes minutes when a host builds first, and answers `{"live": "<project>", "kept": true, "platforms": [{"platform", "status": "started" | "reused", "url", "pid"}]}`, `reused` for an endpoint that ran already. Asked again, a host that failed is tried at once, and the platforms are read from the manifest anew: run it after adding one. It refuses with `no_service` when the installed service has not run for half a minute.
           #|
-          #|Once all are up, which takes minutes when a host builds first, and before any host runs (each starts with its endpoint's first session), it prints `{"live": "<project>", "platforms": [{"platform", "status": "started" | "reused", "url", "pid"}]}`. When it reused every one, that is its answer and it exits 0. Otherwise it serves until its stdin closes, or SIGTERM or SIGINT, then ends the ones it started, never one it reused, and answers `{"stopped": ["<url>"]}`: run it in the background with its stdin held open (`tail -f /dev/null | tide-xcode live <dir>`). It also ends once none it started runs any more, as when a newer tide-xcode replaced them. Each endpoint's request log goes to stderr.
+          #|With no service it says so on stderr, `kept` is `false`, and this command serves the project itself: it reuses an endpoint registered for this project and host that answers and is of this tide-xcode's version; one of any other version is stopped (SIGTERM) and started again; every other is left alone, as is an iOS one started by hand without `--pool live`, beside which it starts its own. Once all are up it prints the same object on a line. When it reused every one, that is its answer and it exits 0. Otherwise it serves until its stdin closes, or SIGTERM or SIGINT, then ends the ones it started, never one it reused, and answers `{"stopped": ["<url>"]}`: run it in the background with its stdin held open (`tail -f /dev/null | tide-xcode live <dir>`). It also ends once none it started runs any more, as when the service, installed later, replaced them. Each endpoint's request log goes to stderr.
           #|
-          #|A host that does not start costs its own platforms: they are `{"platform", "status": "failed", "why"}` and the others are served. It refuses with `no_host` when one failed and it started none.
+          #|Either way the iOS hosts take the `live` pool's identifiers, so no worker's host can refuse them (`tide-xcode webdriver --help`, `--pool`), and no host runs before its endpoint's first session. The iOS host is signed with `APPLE_DEV_*` from the environment, else with the host's own credentials, which it reads itself (`optokens env apple-dev-signing`): wrap the command in nothing.
           #|
-          #|A live note registers its app's source in Factorium. For a trial or a fixture project, which must stay out, pass `--unbind`.
+          #|A host that does not start costs its own platforms: they are `{"platform", "status": "failed", "why"}` and the others are served. It refuses with `no_host` when one failed and none was started.
+          #|
+          #|`live` with no directory answers the list and changes nothing: `{"service": {"service", "file", "installed", "running", "pid", "version"}, "projects": [{"project", "unbind", "platforms": [{"platform", "status": "up" | "down", "url", "pid", "version", "why"}]}]}`. `why` is why an endpoint is down, or why one of the service's version has not replaced one that is up. A project whose directory is gone has `"status": "gone"` and no platforms: nothing is tried until the directory is back. One whose manifest does not read has `"status": "down"` and `why`.
+          #|
+          #|`live <dir> --off` takes the project off the list and stops its endpoints of the `live` pool, whoever started them; the directory may be gone. It answers `{"off": "<project>", "changed", "stopped": ["<url>"], "undo": ["<command>"]}`.
+          #|
+          #|A live note registers its app's source in Factorium. For a trial or a fixture project, which must stay out, pass `--unbind`. A run nobody should find, such as a test's, takes an `XDG_STATE_HOME` of its own: its registry, its list and its service are then its own too.
         ),
         args=[
-          @help.Arg::positional("dir", help="The project's directory."),
+          @help.Arg::positional(
+            "dir",
+            help="The project's directory; none answers the list.",
+            required=false,
+          ),
           @help.Arg::flag(
             "unbind",
-            help="First run `moonlight unbind <the project's name>`, so no note on it registers it in Factorium; refuses with `unbind_failed`, serving nothing, when that fails.",
+            help="First run `moonlight unbind <the project's name>`, so no note on it registers it in Factorium; refuses with `unbind_failed`, serving nothing, when that fails. The list records the choice.",
+          ),
+          @help.Arg::flag(
+            "off",
+            help="Take the project off the list and stop its endpoints.",
+          ),
+        ],
+      )
+    Service =>
+      @help.CommandHelp::new(
+        "service",
+        group=by_the_agent,
+        text=(
+          #|The service that keeps the projects on the live list up (`tide-xcode live --help`), a launchd agent of this user's.
+          #|
+          #|It is loaded at login and started again whenever it ends. It keeps one endpoint of its own version up for each host of each listed project, and takes the place of any other of the `live` pool, such as one `live` served by hand: the other is stopped once the new one serves. An endpoint that ends is started again after a second, then after twice as long each time it keeps failing, at most ten minutes; one that served a minute starts over. It costs only its own platforms.
+          #|
+          #|An upgrade needs no command. Within seconds of the installed `tide-xcode` being another version, the service becomes that version's in the same process, and each endpoint is replaced once its successor has built, listens and is registered, whether or not a session is open on it: the session ends with it.
+          #|
+          #|`install` needs no shell's environment later: the agent's PATH is `tide-xcode`'s own directory, Homebrew's and the system's, where it finds `optokens`, `swift` and `git`. Run it as the installed program (`tide-xcode`, not a path into a version's own directory), logged in to the desktop: the iOS host's app opens there. Installed twice, it changes nothing.
+          #|
+          #|Every verb but `run` answers `{"service": "<label>", "file": "<the agent's>", "installed", "running", "pid", "version"}`, `pid` and `version` while it runs; `show` adds `definition`, and `install` and `remove` add `changed` and `undo`. They refuse with `no_service` when launchd does not do what they ask.
+          #|
+          #|Its files are in `$XDG_STATE_HOME/tide-xcode/live/` (default `~/.local/state/…`): the list, `service.log`, and each endpoint's log, written anew at each start. Each state directory has a list, a service and an agent label of its own.
+        ),
+        args=[
+          @help.Arg::positional(
+            "verb",
+            help="What to do.",
+            values=@core.ServiceVerb::all().map(v => {
+              (@help.Table::code(v), @help.Table::help(v))
+            }),
           ),
         ],
       )
@@ -788,6 +836,7 @@ fn manual() -> @help.Help[Command] {
       Review,
       Webdriver,
       Live,
+      Service,
       Help,
     ],
   )
@@ -950,14 +999,24 @@ fn request(
       .to_array(),
     )
   }
+  let flag = (name : String) => args.flags.get(name).unwrap_or(false)
   match command {
     Doctor | Help => Ok(Doctor)
     Webdriver => webdriver(args)
     Live =>
       match some("dir") {
-        Some(dir) =>
-          Ok(Live(dir~, unbind=args.flags.get("unbind").unwrap_or(false)))
-        None => Err("`live` takes the project's directory")
+        Some(_) if flag("off") && flag("unbind") =>
+          Err("`live` takes `--off` or `--unbind`, not both")
+        Some(dir) if flag("off") => Ok(LiveOff(dir~))
+        Some(dir) => Ok(Live(dir~, unbind=flag("unbind")))
+        None if flag("off") || flag("unbind") =>
+          Err("`live --off` and `live --unbind` take the project's directory")
+        None => Ok(LiveList)
+      }
+    Service =>
+      match @design.by_code(@core.ServiceVerb::all(), value(args, "verb")) {
+        Some(verb) => Ok(Service(verb))
+        None => Err("`service` takes install, remove, show or run")
       }
     New =>
       match (some("dir"), some("name"), some("bundle-id")) {
@@ -1069,8 +1128,7 @@ fn request(
         (Some(dir), Some(capability)) => Ok(Add(dir~, capability~))
         _ => Err("`add` takes the project's directory, then a module")
       }
-    Upgrade => {
-      let flag = (name : String) => args.flags.get(name).unwrap_or(false)
+    Upgrade =>
       match some("dir") {
         None => Err("`upgrade` takes the project's directory")
         Some(dir) if flag("rollback") =>
@@ -1101,7 +1159,6 @@ fn request(
             ),
           )
       }
-    }
     Guidance =>
       Ok(
         Guidance(
@@ -1179,8 +1236,9 @@ fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
   }
   let port = number("port")
   let idle = number("idle")
-  match (port, idle) {
-    (Ok(port), Ok(idle)) =>
+  let parent = number("parent")
+  match (port, idle, parent) {
+    (Ok(port), Ok(idle), Ok(parent)) =>
       Ok(
         Webdriver(
           port~,
@@ -1195,9 +1253,10 @@ fn webdriver(args : @argparse.Matches) -> Result[@core.Request, String] {
           pool=@design.by_code(@design.Pool::all(), value(args, "pool")).unwrap_or(
             Host,
           ),
+          parent~,
         ),
       )
-    (Err(why), _) | (_, Err(why)) => Err(why)
+    (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => Err(why)
   }
 }
 

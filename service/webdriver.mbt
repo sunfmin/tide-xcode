@@ -4,6 +4,10 @@
 // takes is the pure package's (@webdriver); this file asks and sends.
 
 ///|
+/// The process that started this one; 1 once that has ended.
+extern "c" fn getppid() -> Int32 = "getppid"
+
+///|
 /// What `tide-xcode webdriver` serves: the port on 127.0.0.1 (0 takes a
 /// free one), the host program and the prototype it loads, how long an
 /// unused session lives, and the provider's name.
@@ -20,6 +24,8 @@ priv struct WebdriverOptions {
   platform : @design.Platform
   /// The pool its iOS host takes its identifier from.
   pool : @design.Pool
+  /// The process that started it, whose end ends it; 0 for its stdin's.
+  parent : Int32
 }
 
 ///|
@@ -96,7 +102,8 @@ fn Provider::new(
 }
 
 ///|
-/// Serves the Moonlight profile on 127.0.0.1 until stdin closes: announces
+/// Serves the Moonlight profile on 127.0.0.1 until stdin closes, or its
+/// `parent` ends: announces
 /// `{"serving": url, …}` through `announce` once it listens, and answers what
 /// it stopped. What its host runs is built first; the host itself starts with
 /// the first session.
@@ -160,7 +167,13 @@ async fn webdriver(
           prototypes~,
         ),
       )
-      let _ = @stdio.stdin.drop_all() catch { _ => 0L }
+      if options.parent == 0 {
+        let _ = @stdio.stdin.drop_all() catch { _ => 0L }
+      } else {
+        while getppid() == options.parent {
+          @async.sleep(500)
+        }
+      }
     })
     for id in provider.scenes.keys().collect() {
       provider.end(id)

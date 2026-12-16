@@ -3,15 +3,20 @@
 // effect package reads and writes the files (service/registry.mbt).
 
 ///|
-/// The registry's directory in the environment `env`: none without a home.
+/// The user's state directory in the environment `env`: none without a home.
 /// XDG has a relative `XDG_STATE_HOME` ignored.
-pub fn registry(env : Map[String, String]) -> String? {
-  let state = match (env.get("XDG_STATE_HOME"), env.get("HOME")) {
-    (Some(dir), _) if dir.has_prefix("/") => dir
-    (_, Some(home)) if home != "" => "\{home}/.local/state"
-    _ => return None
+pub fn state_home(env : Map[String, String]) -> String? {
+  match (env.get("XDG_STATE_HOME"), env.get("HOME")) {
+    (Some(dir), _) if dir.has_prefix("/") => Some(dir)
+    (_, Some(home)) if home != "" => Some("\{home}/.local/state")
+    _ => None
   }
-  Some("\{state}/\{@protocol.registry_directory}")
+}
+
+///|
+/// The registry's directory in the environment `env`: none without a home.
+pub fn registry(env : Map[String, String]) -> String? {
+  state_home(env).map(state => "\{state}/\{@protocol.registry_directory}")
 }
 
 ///|
@@ -115,6 +120,26 @@ pub(all) enum Standing {
 }
 
 ///|
+/// Whether the provider announced serves the project at `package_dir` on
+/// `host`, as a tide-xcode of any version: `provider` names this one.
+pub fn Announced::serves(
+  self : Announced,
+  package_dir~ : String,
+  host~ : @design.Platform,
+  provider~ : String,
+) -> Bool {
+  let tool = (name : String) => name.split("/").next()
+  self.it.package_ == Some(package_dir) &&
+  tool(self.it.provider) == tool(provider) &&
+  self.it.runtimes
+  .iter()
+  .any(r => {
+    @design.by_code(@design.Platform::all(), r.platform).map(p => p.host()) ==
+    Some(host)
+  })
+}
+
+///|
 /// How the provider announced stands to the endpoint that `provider`, this
 /// tide-xcode, would start for the project at `package_dir` on `host`, its
 /// identifier of `pool`. The macOS host takes none, so its pool is nothing.
@@ -125,16 +150,7 @@ pub fn Announced::standing(
   pool~ : @design.Pool,
   provider~ : String,
 ) -> Standing {
-  let tool = (name : String) => name.split("/").next()
-  let on_host = self.it.runtimes
-    .iter()
-    .any(r => {
-      @design.by_code(@design.Platform::all(), r.platform).map(p => p.host()) ==
-      Some(host)
-    })
-  if self.it.package_ != Some(package_dir) ||
-    !on_host ||
-    tool(self.it.provider) != tool(provider) {
+  if !self.serves(package_dir~, host~, provider~) {
     Other
   } else if self.it.provider != provider {
     Replace

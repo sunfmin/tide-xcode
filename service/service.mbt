@@ -35,6 +35,7 @@ async fn answer(
       idle~,
       platform~,
       pool~,
+      parent~,
     ) => {
       // No `--tide-host`: the host this tide-xcode builds (ADR 0019).
       let tide_host = if tide_host == "" {
@@ -52,11 +53,18 @@ async fn answer(
           provider,
           platform,
           pool,
+          parent,
         },
         emit,
       )
     }
     Live(dir~, unbind~) => live(dir, unbind~, tool=provider, emit)
+    LiveOff(dir~) => live_off(dir, tool=provider)
+    LiveList => live_list(tool=provider)
+    Service(Run) => keep_live(tool=provider)
+    Service(Show) => agent_shown()
+    Service(Install) => agent_installed()
+    Service(Remove) => agent_removed()
     Doctor =>
       Doctor(
         findings=FixedArray::from_array(
@@ -240,6 +248,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
     Release(verb~, dir~) => Release(verb~, dir=resolve(dir))
     Add(dir~, capability~) => Add(dir=resolve(dir), capability~)
     Live(dir~, unbind~) => Live(dir=resolve(dir), unbind~)
+    LiveOff(dir~) => LiveOff(dir=resolve(dir))
     Webdriver(
       port~,
       tide_host~,
@@ -248,6 +257,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       idle~,
       platform~,
       pool~,
+      parent~,
     ) =>
       Webdriver(
         port~,
@@ -257,7 +267,9 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
         idle~,
         platform~,
         pool~,
+        parent~,
       )
-    Doctor | Guidance(..) | Tokens(..) | Review(_) => request
+    Doctor | Guidance(..) | Tokens(..) | Review(_) | LiveList | Service(_) =>
+      request
   }
 }

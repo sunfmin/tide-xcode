@@ -1,0 +1,10 @@
+{
+  "tree": "647f01a54816df1ab8f5a27e6353c124071d3bc5+c1985c0b038d90da",
+  "lines": 1007,
+  "serves": "tide-xcode#278",
+  "considered": "Reused ADR 0032's registry, the reuse and replace judgement, the endpoint's start and its stop, put_whole, json_at and the project digest; weighed launchd KeepAlive alone with no exec (apps away while endpoints build) and one launchd agent a project (no list, an agent each to upgrade)",
+  "reviewer": "codex:01a27f74-4322-7b82-8bcc-b260c60a5ae2:default",
+  "author": "claude-code:3b444a37-5c97-563a-84fc-cb0c1fb3cbe7:opus",
+  "cut": "In live/live.mbt and service/keeper.mbt, replace the two identical JSON decoders and repeated file-read matches with one typed reader built on json_at, preserving the handling of missing or invalid files. In service/keeper.mbt, key held endpoints by host so reconciliation can keep, end or start each host directly and drop the intermediate staying array and repeated searches.",
+  "answer": "Both made: one typed reader, file_says, over json_at, the two decoders gone; endpoints held in a map by their host's code, the staying array and its searches gone"
+}

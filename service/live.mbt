@@ -1,5 +1,6 @@
 // `tide-xcode live` (docs/adr/0032-live.md): a project served on each host
-// its platforms need, by an endpoint that runs already or a child of its own.
+// its platforms need, by the service (keeper.mbt) where there is one, else by
+// an endpoint that runs already or a child of its own.
 
 ///|
 /// How long an endpoint asked to stop may take, ending its sessions and its
@@ -16,12 +17,14 @@ let signed : String =
   #|exec "$0" "$@"
 
 ///|
-/// `live`: serves the project at `dir` on each host its platforms need,
-/// reusing the endpoint of this tide-xcode (`tool`) registered for it or
-/// starting one, in place of another version's, and says where through
-/// `announce`. It answers at once when it started none; else it serves until
-/// its stdin closes, or until none it started runs, and ends those alone.
-/// A host that fails costs its own platforms.
+/// `live`: puts the project at `dir` on the live list. With the service
+/// installed, or running, it hands the project to it and answers once each
+/// endpoint is up or has failed. With none, it serves the project on each
+/// host its platforms need, reusing the endpoint of this tide-xcode (`tool`)
+/// registered for it or starting one, in place of another version's, and
+/// says where through `announce`. It answers at once when it started none;
+/// else it serves until its stdin closes, or until none it started runs, and
+/// ends those alone. A host that fails costs its own platforms.
 async fn live(
   dir : String,
   unbind~ : Bool,
@@ -33,13 +36,29 @@ async fn live(
   if unbind {
     unbind_app(m.name)
   }
+  if place() is Some(place) {
+    let served = @fs.exists(place.agent) || service_running(place) is Some(_)
+    let entry = @live.Listed::{
+      project,
+      unbind,
+      asked: @env.now().to_double(),
+    }
+    if served {
+      return handed(place, entry, m, tool~)
+    }
+    enlist(place, entry)
+  }
+  say(
+    "live: no service keeps it up, so this command serves it until its stdin closes; `\{@core.binary} service install` installs one",
+  )
   let mut answer = None
   @async.with_task_group(group => {
     let found = running()
     let children : Array[@process.Process] = []
-    let hosts = m.hosts()
     let endpoints = @async.all(
-      hosts.map(host => {
+      m
+      .hosts()
+      .map(host => {
         () => {
           endpoint(group, project, m, host, found, children, tool~) catch {
             HostFailed(why) => @core.LiveEndpoint::Failed(why~)
@@ -48,34 +67,9 @@ async fn live(
         }
       }),
     )
-    let served = @core.Answer::Live(
-      project~,
-      platforms=m.platforms.map(platform => {
-        let at = hosts.search(platform.host()).unwrap()
-        @core.LivePlatform::{ platform, endpoint: endpoints[at], }
-      }),
-    )
-    let started = []
-    let failed = []
-    for endpoint in endpoints {
-      match endpoint {
-        Served(reused=false, url~, ..) => started.push(url)
-        Served(..) => ()
-        Failed(why~) => failed.push(why)
-      }
-    }
+    let (served, started) = live_answer(project, m, endpoints, kept=false)
     if started.is_empty() {
-      answer = Some(
-        if failed.is_empty() {
-          served
-        } else {
-          @core.Answer::refuse(
-            NoHost,
-            failed.join("; "),
-            "correct what the host says, then run the command again",
-          )
-        },
-      )
+      answer = Some(served)
       return
     }
     announce(ToJson::to_json(served))
@@ -93,6 +87,45 @@ async fn live(
     answer = Some(LiveStopped(stopped=FixedArray::from_array(started)))
   })
   answer.unwrap()
+}
+
+///|
+/// What `live` answers of `project`, the endpoint of each of its hosts in
+/// `endpoints`, and the urls started for it: `no_host` when one failed and
+/// none was started.
+fn live_answer(
+  project : String,
+  m : @project.Manifest,
+  endpoints : Array[@core.LiveEndpoint],
+  kept~ : Bool,
+) -> (@core.Answer, Array[String]) {
+  let started = []
+  let failed = []
+  for endpoint in endpoints {
+    match endpoint {
+      Served(reused=false, url~, ..) => started.push(url)
+      Served(..) => ()
+      Failed(why~) => failed.push(why)
+    }
+  }
+  if started.is_empty() && !failed.is_empty() {
+    let refused = @core.Answer::refuse(
+      NoHost,
+      failed.join("; "),
+      "correct what the host says, then run the command again",
+    )
+    return (refused, started)
+  }
+  let hosts = m.hosts()
+  let served = @core.Answer::Live(
+    project~,
+    kept~,
+    platforms=m.platforms.map(platform => {
+      let at = hosts.search(platform.host()).unwrap()
+      @core.LivePlatform::{ platform, endpoint: endpoints[at], }
+    }),
+  )
+  (served, started)
 }
 
 ///|
@@ -118,6 +151,23 @@ async fn endpoint(
       stop(r.it)
     }
   }
+  let (child, url) = start_endpoint(group, project, m, host)
+  children.push(child)
+  Served(reused=false, url~, pid=child.pid)
+}
+
+///|
+/// An endpoint of `project` on `host`, started in `group`, and where it
+/// serves; raised when it ended before it did. It ends once its stdin
+/// closes, or once this process does when it is the service's, `log` then
+/// the file its stderr goes to.
+async fn start_endpoint(
+  group : @async.TaskGroup,
+  project : String,
+  m : @project.Manifest,
+  host : @design.Platform,
+  log? : String,
+) -> (@process.Process, String) {
   let exe = @env.args()[0]
   let webdriver = [
     "webdriver",
@@ -130,6 +180,9 @@ async fn endpoint(
     "--product",
     m.scenes(),
   ]
+  if log is Some(_) {
+    webdriver.append(["--parent", getpid().to_string()])
+  }
   let (program, args) = if host is IOS {
     ("/bin/sh", ["-c", signed, exe, ..webdriver])
   } else {
@@ -141,7 +194,10 @@ async fn endpoint(
     args,
     stdin=FeedFromParent,
     stdout=Collect,
-    stderr=Inherit,
+    stderr=match log {
+      Some(path) => ToFile(path)
+      None => Inherit
+    },
     cancel_handler=@process.graceful_cancel(timeout=stop_ms),
     accepted_exit_code=_ => true,
   )
@@ -149,14 +205,11 @@ async fn endpoint(
   let line = child.stdout.text.read_line().unwrap_or("")
   let said = @json.parse(line) catch { _ => Json::null() }
   match said {
-    { "serving": String(url), .. } => {
-      children.push(child)
-      Served(reused=false, url~, pid=child.pid)
-    }
+    { "serving": String(url), .. } => (child, url)
     { "error": String(why), .. } => raise HostFailed(why)
     _ =>
       raise HostFailed(
-        "the endpoint of the \{host.name()} host ended before it served, exit \{child.wait()}",
+        "the endpoint of the \{host.name()} host ended before it served, exit \{child.wait()}\{log.map_or("", path => "; its log is \{path}")}",
       )
   }
 }

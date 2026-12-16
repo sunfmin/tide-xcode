@@ -9,6 +9,7 @@ import {
   "tide-xcode/help",
   "tide-xcode/hostwire",
   "tide-xcode/input",
+  "tide-xcode/live",
   "tide-xcode/project",
   "tide-xcode/protocol",
   "tide-xcode/review",
@@ -21,6 +22,7 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/http",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/async/semaphore",
   "moonbitlang/core/async/socket",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/async/websocket",
@@ -30,3 +32,7 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
+
+options(
+  "native-stub": [ "become.c" ],
+)

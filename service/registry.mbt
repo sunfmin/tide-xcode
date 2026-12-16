@@ -13,10 +13,8 @@ extern "c" fn kill(pid : Int32, signal : Int32) -> Int32 = "kill"
 
 ///|
 /// Whether the process `pid` runs and is this user's, as every provider in
-/// their registry is.
-fn runs(pid : Int32) -> Bool {
-  kill(pid, 0) == 0
-}
+/// their registry is: one that ended and waits for this process is gone.
+extern "c" fn runs(pid : Int32) -> Bool = "tide_xcode_runs"
 
 ///|
 /// Holds this endpoint's file in the registry while `serving` runs: written
@@ -74,10 +72,13 @@ async fn Provider::register(self : Provider) -> String? {
 }
 
 ///|
-/// Every provider of the registry that runs: its process is there and its
-/// url answers Status as the provider its file names. The file of one that
-/// is surely gone, its process ended or its port refusing, is removed.
-async fn running() -> Array[@webdriver.Announced] {
+/// Every provider of the registry that runs, of those `of` takes: its
+/// process is there and its url answers Status as the provider its file
+/// names. The file of one that is surely gone, its process ended or its port
+/// refusing, is removed.
+async fn running(
+  of~ : (@webdriver.Announced) -> Bool = _ => true,
+) -> Array[@webdriver.Announced] {
   guard @webdriver.registry(@env.get_env_vars()) is Some(dir) && @fs.exists(dir) else {
     return []
   }
@@ -89,7 +90,8 @@ async fn running() -> Array[@webdriver.Announced] {
       () => {
         let path = "\{dir}/\{name}"
         let text = @fs.read_text(path) catch { _ => return None }
-        guard @webdriver.registered(text) is Some({ it, .. } as announced) else {
+        guard @webdriver.registered(text) is Some({ it, .. } as announced) &&
+          of(announced) else {
           return None
         }
         // The status, or curl's exit: 7 is a refused connection. No proxy, no
