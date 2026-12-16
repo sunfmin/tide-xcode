@@ -637,11 +637,24 @@ final class Canvas {
     }
 
     /// Presses `element` as an assistive client would: the view's own
-    /// action runs. False when it took no activation.
+    /// action runs, or with none its list selects the row it is in, as a
+    /// touch there does. False when neither took it.
     func press(_ element: NSObject) -> Bool {
         if element.accessibilityActivate() { return true }
-        guard let control = element as? UIControl else { return false }
+        guard let control = element as? UIControl else { return select(rowOf: element) }
         control.sendActions(for: .touchUpInside)
+        return true
+    }
+
+    /// Selects the list row `element` is drawn in through the list's
+    /// delegate, which UIKit asks and tells of a touch; false in none a
+    /// touch selects.
+    private func select(rowOf element: NSObject) -> Bool {
+        guard let list = ground(of: element) as? UICollectionView, let frame = frame(of: element),
+              let row = list.indexPathForItem(at: list.convert(CGPoint(x: frame.midX, y: frame.midY), from: window)),
+              list.allowsSelection, list.delegate?.collectionView?(list, shouldSelectItemAt: row) != false else { return false }
+        list.selectItem(at: row, animated: false, scrollPosition: [])
+        list.delegate?.collectionView?(list, didSelectItemAt: row)
         return true
     }
 

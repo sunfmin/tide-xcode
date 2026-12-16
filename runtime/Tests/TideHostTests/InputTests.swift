@@ -111,6 +111,34 @@ extension HostTests {
         XCTAssertEqual(ok(HostCommand(.press, session: "u", target: "task-report")).actions, [.object(["open": .object(["id": .string("task-report")])])])
     }
 
+    /// A row only its list's selection opens: its title takes no press.
+    func testAPressSelectsTheRowOfASelectableListAndOpensItsDetail() throws {
+        ok(HostCommand(.open, session: "t", scenario: "list-selection"))
+        let before = try Pixels(capture("t", "before").path)
+        for id in ["task-report", "task-groceries"] {
+            let pressed = ok(HostCommand(.press, session: "t", target: id))
+            XCTAssertEqual(pressed.actions, [.object(["open": .object(["id": .string(id)])])])
+            XCTAssertEqual(pressed.session?.screen, "detail")
+            XCTAssertTrue(pressed.changed!.contains("detail.title"))
+            let drawn = try Pixels(capture("t", id).path)
+            XCTAssertEqual(controls("t").filter { $0.role == "row" && drawn.refills($0, since: before) }.map(\.id), [id], "its row alone is drawn selected")
+        }
+        XCTAssertEqual(control("t", "detail.title").label, "Buy groceries")
+        XCTAssertEqual(ok(HostCommand(.press, session: "t", target: "task-groceries")).actions, [], "selected already")
+    }
+
+    /// A press no control takes is refused: a row its list does not let
+    /// select, a text.
+    func testAPressNothingTakesIsRefused() {
+        ok(HostCommand(.open, session: "t", scenario: "list-selection"))
+        ok(HostCommand(.press, session: "t", target: "task-report"))
+        for id in ["task-dentist", "detail.title"] {
+            let refused = host.handle(HostCommand(.press, session: "t", target: id))
+            XCTAssertEqual(refused.refusal, .notInteractable, id)
+            XCTAssertEqual(refused.error, "\(id) took no press: it has no action of its own, and no list selects its row")
+        }
+    }
+
     func testEnterSubmitsAFieldThroughTheViewsOwnSubmit() {
         ok(HostCommand(.open, session: "t", scenario: "list-loaded"))
         let reply = ok(HostCommand(.type, session: "t", target: "tasks.draft", text: "Milk\u{E007}"))
@@ -161,5 +189,17 @@ extension HostCommand {
         var copy = self
         change(&copy)
         return copy
+    }
+}
+
+extension Pixels {
+    /// Whether the row a control's text is in is filled anew since `before`,
+    /// just beside the text: a selected one's shade moves by 0.11 on the
+    /// iPad, and by 0.03 that of the whole sidebar as the detail opens.
+    func refills(_ control: Control, since before: Pixels) -> Bool {
+        func beside(_ pixels: Pixels) -> RGB {
+            pixels.within(x: Double(control.rect.x) - 4, y: Double(control.rect.y + control.rect.height / 2), width: 1, height: 1)[0]
+        }
+        return abs(beside(self).green - beside(before).green) > 0.06
     }
 }

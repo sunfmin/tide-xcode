@@ -38,7 +38,14 @@ struct TasksRoot: View {
 
     @ViewBuilder
     private var screens: some View {
-        if state.sidebar {
+        if state.selects {
+            NavigationSplitView(columnVisibility: .constant(.all)) {
+                TaskSidebar(items: state.items, selected: selected?.id, send: send)
+            } detail: {
+                if let selected { TaskDetailScreen(item: selected, send: send) } else { Text("No Task Selected") }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else if state.sidebar {
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 List { Label("All Tasks", systemImage: "tray") }
                     .navigationTitle("Lists")
@@ -58,6 +65,12 @@ struct TasksRoot: View {
         } else {
             stack
         }
+    }
+
+    /// The task opened, if one is.
+    private var selected: TaskItem? {
+        guard case .detail(let id)? = state.path.last else { return nil }
+        return state.items.first { $0.id == id }
     }
 
     /// Whether the composer is the toolbar's, not the list's.
@@ -162,6 +175,32 @@ public struct TaskListScreen: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The tasks as a sidebar's rows, which only selecting opens: a row's title
+/// is plain text, beside a button of its own.
+struct TaskSidebar: View {
+    let items: [TaskItem]
+    let selected: String?
+    let send: (TasksAction) -> Void
+
+    var body: some View {
+        List(selection: Binding(get: { selected }, set: { if let id = $0 { send(.open(id: id)) } })) {
+            ForEach(items) { item in
+                HStack {
+                    Text(item.title).semantic(item.id)
+                    Spacer()
+                    Button("Done", systemImage: item.done ? "checkmark.circle.fill" : "circle") { send(.toggle(id: item.id)) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                }
+                // A task done is no longer one to select.
+                .selectionDisabled(item.done)
+                .tag(item.id)
+            }
+        }
+        .navigationTitle("Tasks")
     }
 }
 
