@@ -14,6 +14,9 @@ public struct Item: Codable, Equatable, Identifiable, Sendable {
         self.title = title
         self.done = done
     }
+
+    /// Its title is still to be typed, or was cleared.
+    var isBlank: Bool { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 /// What the list shows.
@@ -154,7 +157,7 @@ public enum TideStarter: Prototype {
     /// goes, as a list app drops a new row left empty.
     static func leave(_ state: inout AppState) {
         guard case .detail(let id)? = state.path.popLast() else { return }
-        let blank = state.items.contains { $0.id == id && $0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let blank = state.items.contains { $0.id == id && $0.isBlank }
         if blank { state.list = .loaded(state.items.filter { $0.id != id }) }
     }
 
