@@ -1211,6 +1211,62 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter { $0.role == "container" && $0.frame == rows[6].frame }.count, 1, "a section of one row is its row")
     }
 
+    /// A grouped Form's sections are filled as macOS fills them where the
+    /// Form stands (`mac_form_section`, tokens/system.mbt, holds each): a
+    /// pane's and a sheet's alike, an inspector's, over its glass, a level
+    /// lighter in light. A section is read by it, not by the picture most
+    /// of it shows. The fill lies under its rows: that picture keeps its
+    /// color, and a separator is drawn over a row's own.
+    func testAMacFormsSectionIsFilledUnderItsRowsInAPaneAnInspectorAndASheet() throws {
+        Accessibility.enable()
+        let token = Color(.sRGB, red: 0x4A / 255, green: 0x44 / 255, blue: 0x40 / 255)
+        let form = Form {
+            Section {
+                token.frame(height: 100).accessibilityElement().accessibilityLabel(Text(verbatim: "Picture"))
+                    .accessibilityAddTraits(.isImage).accessibilityIdentifier("picture")
+            }
+            Section { TextField("Name", text: .constant("Read")).accessibilityIdentifier("field") }
+            Section {
+                Text(verbatim: "First").accessibilityIdentifier("first")
+                Text(verbatim: "Second")
+            }.listRowBackground(token)
+        }.formStyle(.grouped)
+        let places: [(String, AnyView, String)] = [
+            ("pane", AnyView(form), "#F7F7F7"),
+            ("inspector", AnyView(Color.clear.inspector(isPresented: .constant(true)) { form.inspectorColumnWidth(340) }), "#F8F8F8"),
+            ("sheet", AnyView(Color.clear.sheet(isPresented: .constant(true)) { form.frame(width: 440, height: 400) }), "#F7F7F7"),
+        ]
+        for dark in [false, true] {
+            for (place, view, light) in places {
+                let canvas = Canvas(Variant("mac", platform: "Mac", width: 1000, height: 700, dark: dark), whole: false)
+                defer { canvas.close() }
+                canvas.place(NSHostingView(rootView: view))
+                for _ in 0..<5 { canvas.turn() }
+                let at = "\(place), dark \(dark)"
+                let png = try canvas.png(opaque: true).png
+                let elements = Evidence.elements(canvas.found(), png: png, scale: 2, window: canvas.size)
+                func rect(_ id: String) throws -> CGRect {
+                    let f = try XCTUnwrap(elements.first { $0.id == id }, "\(at): no \(id) in \(elements)").frame
+                    return CGRect(x: f[0], y: f[1], width: f[2], height: f[3])
+                }
+                for id in ["picture", "field"] {
+                    let held = try rect(id)
+                    let section = elements.filter {
+                        $0.role == "container" && CGRect(x: $0.frame[0], y: $0.frame[1], width: $0.frame[2], height: $0.frame[3]).contains(held)
+                    }.min { $0.frame[2] * $0.frame[3] < $1.frame[2] * $1.frame[3] }
+                    XCTAssertEqual(section?.background, dark ? "#252525" : light, "\(at): the section of \(id)")
+                }
+                let pixels = try XCTUnwrap(TideHost.Pixels(png, scale: 2))
+                XCTAssertEqual(pixels.dominant(in: try rect("picture"), excluding: []), "#4A4440", "\(at): the picture")
+                // Right of the row's text, down past its lower edge.
+                let first = try rect("first")
+                let edge = CGRect(x: first.maxX + 20, y: first.maxY + 8, width: 10, height: 5)
+                let line = (0..<10).compactMap { pixels.dominant(in: CGRect(x: edge.minX, y: edge.minY + CGFloat($0) / 2, width: edge.width, height: 0.5), excluding: []) }
+                XCTAssertGreaterThan(Set(line).count, 1, "\(at): no separator over the row's own color: \(line)")
+            }
+        }
+    }
+
     /// A Stepper's arrows are read enabled exactly when they are: the
     /// increment below its upper bound, the decrement above its lower one,
     /// at the middle, the minimum and the maximum of its range.

@@ -1033,6 +1033,34 @@ test "target_size: a Mac's slider is as tall as its control size; one smaller th
 }
 
 ///|
+test "a grouped Form in a Mac's inspector, its sections filled a level lighter, trips no rule; the app's own cards there do" {
+  // As the Mac host reads it at the window's trailing edge, in light.
+  let form = (fill : String) => {
+    let elements = [
+      section("window", [0, 0, 1440, 900], background="#FFFFFF"),
+      section("picture-row", [1110, 62, 320, 280], background=fill),
+      section("name-row", [1110, 352, 320, 36], background=fill),
+      el("title", "text_field", [1165, 362, 255, 16], fields={
+        "label": "Title",
+      }),
+    ]
+    let of = (rule : String) => {
+      finds(rule, elements, platform="macOS", size="1440x900")
+    }
+    [..of("off_token"), ..of("card"), ..of("spacing"), ..of("target_size")]
+  }
+  assert_eq(form("#F8F8F8"), [])
+  let own = form("#FFF4E0")
+  for
+    key in [
+      "off_token:S/s#picture-row", "off_token:S/s#name-row", "card:S/s#picture-row",
+      "spacing:S/s#name-row", "target_size:S/s#title",
+    ] {
+    assert_true(own.contains(key), msg=key)
+  }
+}
+
+///|
 test "spacing: the gap macOS draws between a grouped Form's sections is the system's; another is judged" {
   let first = section("first", [600, 72, 520, 36])
   let second = (y : Double) => section("second", [600, y, 520, 44])

@@ -2,7 +2,8 @@
 import AppKit
 import QuartzCore
 
-/// The vibrant layers of a sidebar, drawn as the window server draws them.
+/// The vibrant layers of a sidebar or an inspector, drawn as the window
+/// server draws them.
 ///
 /// Such a layer's own pixels are a mask: a row's text black, its symbols
 /// white, an unemphasised selection a black fill. The window server paints
@@ -18,8 +19,11 @@ struct Vibrancy {
     /// The filter's color matrix: rows red, green, blue and alpha, each of
     /// the four channels then a bias, as `CAColorMatrix`.
     let matrix: [Float]
-    /// Whether the layer is composited through the filter (a selection's
-    /// fill, drawn under the row) rather than filtered (text, a symbol).
+    /// Whether the layer is drawn under the views: a selection's fill,
+    /// composited through the filter; or a plain color, filtered (a grouped
+    /// Form's section in an inspector), with nothing but vibrant layers
+    /// under it. Text, a symbol, and a separator over a row's own color are
+    /// drawn over them.
     let fill: Bool
     /// Where the layer is drawn, in the frame's points, and the part of it
     /// shown: its scroll view's, within its column.
@@ -35,6 +39,8 @@ struct Vibrancy {
     static func layers(in view: NSView, shape: NSRect, frame: NSView) -> [Vibrancy] {
         guard let root = view.layer else { return [] }
         var found: [Vibrancy] = []
+        // Where the layers walked so far that are not vibrant draw.
+        var plain: [NSRect] = []
         func walk(_ layer: CALayer, clip: NSRect, corners: (rect: NSRect, radius: Double)?) {
             guard !layer.isHidden, layer.opacity > 0 else { return }
             var clip = clip
@@ -47,15 +53,23 @@ struct Vibrancy {
                 clip = clip.intersection(rect)
                 if layer.cornerRadius > 0 { corners = (rect, min(layer.cornerRadius, rect.width / 2, rect.height / 2)) }
             }
-            let fill = matrix(of: layer.compositingFilter)
-            if let matrix = fill ?? layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
-                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: fill != nil, rect: rect, clip: clip, corners: corners))
+            let shown = rect.intersection(clip)
+            if let matrix = matrix(of: layer.compositingFilter) {
+                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: true, rect: rect, clip: clip, corners: corners))
             }
+            if let matrix = layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
+                let under = colored(layer) && layer.contents == nil && !plain.contains { $0.intersects(shown) }
+                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: under, rect: rect, clip: clip, corners: corners))
+            }
+            if colored(layer) || layer.contents != nil { plain.append(shown) }
             for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, corners: corners) }
         }
         walk(root, clip: shape, corners: nil)
         return found
     }
+
+    /// Whether `layer` fills itself with a color.
+    private static func colored(_ layer: CALayer) -> Bool { (layer.backgroundColor?.alpha ?? 0) > 0 }
 
     /// The color matrix of a vibrancy filter (`vibrantColorMatrix`,
     /// `vibrantColorMatrixSourceOver`); nil for any other.
