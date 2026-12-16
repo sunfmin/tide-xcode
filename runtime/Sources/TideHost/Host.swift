@@ -333,15 +333,27 @@ public final class SceneHost {
         return value
     }
 
-    /// A digest of the package's manifest and sources: the revision a
-    /// capture is bound to, the same for the same sources wherever built.
+    /// A digest of the package's `Package.swift` and every file under its
+    /// `Sources`, a string catalog or an image as much as Swift: the revision
+    /// a capture is bound to, the same for the same sources wherever built.
+    /// A file or directory whose name starts with `.` (Finder's, an
+    /// editor's) is no source, and a link to a directory is not entered.
+    /// tide-xcode computes it too (`source_revision`, service/approval.mbt):
+    /// fixtures/revision holds both to one value.
     public static func digest(_ package: URL) throws -> String {
         var hash = SHA256()
         // Each file named relative to the package as listed, never cut from a
         // path the file system resolved: a package reached through a link
         // is the same revision.
-        let sources = (FileManager.default.subpaths(atPath: package.appendingPathComponent("Sources").path) ?? [])
-            .filter { $0.hasSuffix(".swift") }.map { "/Sources/" + $0 }.sorted()
+        let root = package.appendingPathComponent("Sources").path
+        let sources = (FileManager.default.subpaths(atPath: root) ?? [])
+            .filter { path in
+                var directory: ObjCBool = false
+                return !path.split(separator: "/").contains { $0.hasPrefix(".") }
+                    && FileManager.default.fileExists(atPath: "\(root)/\(path)", isDirectory: &directory) && !directory.boolValue
+            }
+            // By UTF-16, as tide-xcode orders them, not by Swift's own order.
+            .map { "/Sources/" + $0 }.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
         for name in ["/Package.swift"] + sources {
             hash.update(data: Data(name.utf8))
             hash.update(data: try Data(contentsOf: package.appendingPathComponent(String(name.dropFirst()))))

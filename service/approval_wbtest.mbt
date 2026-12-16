@@ -10,6 +10,26 @@ async test "approval recomputes the revision the host stamps on fixtures/revisio
 }
 
 ///|
+async test "a catalog's edited value is another revision, a hidden file none" {
+  @scratch.with_dir("revision", async fn(dir) {
+    let write = async fn(path : String, text : String) {
+      @fs.write_text("\{dir}/\{path}", text, create_mode=CreateOrTruncate)
+    }
+    @fs.mkdir("\{dir}/Sources")
+    write("Package.swift", "")
+    write("Sources/Localizable.xcstrings", "Bản nhạc")
+    let before = source_revision(dir)
+    write("Sources/Localizable.xcstrings", "Các bản nhạc")
+    let after = source_revision(dir)
+    assert_true(after != before)
+    write("Sources/.DS_Store", "Finder's")
+    @fs.mkdir("\{dir}/Sources/.editor")
+    write("Sources/.editor/Saved.swift", "let saved = 1")
+    assert_eq(source_revision(dir), after)
+  })
+}
+
+///|
 async test "a platform picks its host as the host's own variants do: fixtures/platforms.json" {
   let path = if @fs.exists("fixtures/platforms.json") {
     "fixtures/platforms.json"

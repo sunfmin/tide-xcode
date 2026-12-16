@@ -239,19 +239,30 @@ async fn manifest(
 }
 
 ///|
-/// The project's source revision, as the host stamps its captures.
+/// The project's source revision, as the host stamps its captures: what it
+/// covers is said at the host's own, `SceneHost.digest`
+/// (runtime/Sources/TideHost/Host.swift).
 async fn source_revision(dir : String) -> String {
   let manifest = @fs.read_binary(at(dir, "Package.swift")) catch { _ => b"" }
   let sources = []
   if @fs.exists(at(dir, "Sources")) {
-    @fs.walk(at(dir, "Sources"), (path, names) => {
-      for name in names {
-        if name.has_suffix(".swift") {
+    let root = at(dir, "Sources")
+    @fs.walk(
+      root,
+      (path, names) => {
+        for name in names {
           let file = "\{path}/\{name}"
-          sources.push((file[dir.length():].to_owned(), @fs.read_binary(file)))
+          // A link is what it leads to; one that leads nowhere is no file.
+          if !name.has_prefix(".") &&
+            (@fs.kind(file) catch { _ => Unknown }) == Regular {
+            sources.push(
+              (file[dir.length():].to_owned(), @fs.read_binary(file)),
+            )
+          }
         }
-      }
-    })
+      },
+      exclude=path => path[root.length():].contains("/."),
+    )
   }
   @approval.revision(manifest, sources)
 }

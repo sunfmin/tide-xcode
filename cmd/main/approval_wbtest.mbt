@@ -177,13 +177,14 @@ async fn require_locales(dir : String, locales : Json) -> Unit {
 }
 
 ///|
-/// The project's revision as the host stamps it, from its sources as they are.
+/// The project's revision as the host stamps it, from its sources as they
+/// are: a project `new` wrote hides no file under them.
 async fn revision_of(dir : String) -> String {
   let sources = []
   @fs.walk("\{dir}/Sources", (path, names) => {
     for name in names {
-      if name.has_suffix(".swift") {
-        let file = "\{path}/\{name}"
+      let file = "\{path}/\{name}"
+      if @fs.kind(file) == Regular {
         sources.push((file[dir.length():].to_owned(), @fs.read_binary(file)))
       }
     }
@@ -519,6 +520,19 @@ async test "inspect opens a core flow only on the pinned owner's signed verdicts
       integration(exe, dir, file, again).get("complete-item"),
       Some(("open", [], 0)),
     )
+    // A corrected translation: captures of the old words are refused.
+    let catalog = "\{dir}/Sources/TodoApp/Localizable.xcstrings"
+    let words = @fs.read_text(catalog)
+    @fs.write_text(catalog, "\{words}\n", create_mode=CreateOrTruncate)
+    guard integration(exe, dir, file, again).get("complete-item")
+      is Some(("closed", [stale], 0)) else {
+      fail("captures of the old words judged")
+    }
+    assert_true(
+      stale.contains("run `tide-xcode host <dir> captures` again"),
+      msg=stale,
+    )
+    @fs.write_text(catalog, words, create_mode=CreateOrTruncate)
     // An edited image under an unchanged manifest judges nothing.
     @fs.write_binary(
       "\{root}/captures-3/complete-item/mac-dark-en-large.png",
