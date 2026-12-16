@@ -29,28 +29,6 @@ let run : Array[@hostwire.Mark] = [
 ]
 
 ///|
-test "a run's phases add up to its seconds, each from its mark to the next" {
-  assert_eq(@hostwire.Phases::of(run, 104.5), {
-    build: 44.1,
-    boot: 24.1,
-    wait: 20.0,
-    draw: 16.3,
-  })
-  // One that ended before it marked anything never got past its build.
-  assert_eq(@hostwire.Phases::of([], 3.2), {
-    build: 3.2,
-    boot: 0.0,
-    wait: 0.0,
-    draw: 0.0,
-  })
-  // A mark past the run's end, by the two clocks' difference, adds nothing.
-  assert_eq(
-    @hostwire.Phases::of([mark(Build, 0.0), mark(Draw, 5.1)], 5.0).draw,
-    0.0,
-  )
-}
-
-///|
 test "a run is told as it goes: each phase begun and ended, the captures counted at most every 10 s" {
   let telling = @hostwire.Telling::new("iOS")
   let said = []

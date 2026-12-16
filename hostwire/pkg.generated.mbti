@@ -259,15 +259,6 @@ pub(all) enum Phase {
 pub impl @json.FromJson for Phase
 pub impl @json.ToJson for Phase
 
-#derive(Eq, @debug.Debug, @json.ToJson)
-pub(all) struct Phases {
-  build : Double
-  boot : Double
-  wait : Double
-  draw : Double
-}
-pub fn Phases::of(Array[Mark], Double) -> Self
-
 #derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct PlannedShot {
   path : String

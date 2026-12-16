@@ -412,7 +412,7 @@ pub(all) struct Ran {
   command : String
   seconds : Double
   log : String
-  phases : @hostwire.Phases?
+  phases : @project.Phases?
 }
 
 ///|

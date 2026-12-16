@@ -252,7 +252,7 @@ async fn told(
   log : String,
   name : String,
   tell~ : async (String) -> Unit = say,
-) -> (Double, Int32, @hostwire.Phases) {
+) -> (Double, Int32, @project.Phases) {
   // The last run's marks are not this one's.
   put(log, "")
   let telling = @hostwire.Telling::new("evidence: \{name}")
@@ -284,7 +284,7 @@ async fn told(
   for line in telling.end(seconds, failed=code != 0) {
     tell(line)
   }
-  (seconds, code, @hostwire.Phases::of(marks, seconds))
+  (seconds, code, @project.Phases::of(marks, seconds))
 }
 
 ///|
