@@ -112,9 +112,10 @@ struct AppRoot: View {
             }
         }
         #if os(macOS)
-        // The window's, which the Mac takes from this column: the list's
-        // name, as the opened item's is said once, in its field.
-        .navigationTitle(Text("Items", bundle: .module))
+        // The window's, which the Mac takes from this column and shows in
+        // the Window menu, Mission Control and the Dock: the opened item's
+        // name, or the list's with none open.
+        .navigationTitle(opened.map(name) ?? Text("Items", bundle: .module))
         #endif
     }
 }
@@ -366,14 +367,12 @@ struct ItemRow: View {
     var body: some View {
         Label {
             // A long title wraps, as people write them: never cut.
-            Group {
-                if item.title.isEmpty { Text("New Item", bundle: .module) } else { Text(verbatim: item.title) }
-            }
+            name(item)
             // The Mac's sidebar sets its rows to one line.
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .strikethrough(item.done)
-            .foregroundStyle(style(!selected && (item.done || item.title.isEmpty) ? DesignTokens.Colors.textSecondary : Color.primary))
+            .foregroundStyle(style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
         } icon: {
             // The one bold mark: a done item's check, in the accent.
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
@@ -413,9 +412,9 @@ private struct RowLabelStyle: LabelStyle {
 }
 
 /// One item, opened: its typed input is the item. Its title is said once,
-/// in its own field, and applies as it is typed: a selected item is no
-/// modal, so there is no Save. An untitled one, just added, opens with the
-/// cursor in its title.
+/// in its own field, beside the Mac window's title, and applies as it is
+/// typed: a selected item is no modal, so there is no Save. An untitled
+/// one, just added, opens with the cursor in its title.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
@@ -495,6 +494,12 @@ public struct ItemDetailScreen: View {
         let margin = (width - readable) / 2
         return margin > 20 ? margin : nil
     }
+}
+
+/// What `item` is called, on its row and as the Mac window's title: its
+/// title, or "New Item" while that is blank.
+func name(_ item: Item) -> Text {
+    item.isBlank ? Text("New Item", bundle: .module) : Text(verbatim: item.title)
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

@@ -74,6 +74,37 @@ test "repeated_text: a title and a field saying one thing trip it; different tex
 }
 
 ///|
+test "repeated_text: a Mac window's title may name what its field edits; an iPad's bar title, a text or a second field may not" {
+  let title = line("navigation-title", "Clair de lune", [300, 16, 90, 16])
+  let field = (id, y) => {
+    el(id, "text_field", [600, y, 520, 24], fields={
+      "text": "Clair de lune",
+      "label": "Title",
+    })
+  }
+  let edited = field("title-field", 120)
+  let repeats = (elements, platform) => {
+    finds("repeated_text", elements, platform~, size="1440x900")
+  }
+  assert_eq(repeats([title, edited], "macOS"), [])
+  assert_eq(repeats([title, edited], "iPadOS"), [
+    "repeated_text:S/s#navigation-title",
+  ])
+  let heading = line("heading", "Clair de lune", [600, 80, 200, 22])
+  assert_eq(repeats([title, heading], "macOS"), [
+    "repeated_text:S/s#navigation-title",
+  ])
+  assert_eq(repeats([title, heading, edited], "macOS"), [
+    "repeated_text:S/s#navigation-title",
+  ])
+  // The content's own repeats, the title aside.
+  assert_eq(repeats([heading, edited], "macOS"), ["repeated_text:S/s#heading"])
+  assert_eq(repeats([title, edited, field("again", 160)], "macOS"), [
+    "repeated_text:S/s#title-field",
+  ])
+}
+
+///|
 test "primary_action: a form with none prominent, too many, or one disabled at rest trips it" {
   let name = el("name", "text_field", [16, 120, 358, 44], fields={
     "label": "Name",
