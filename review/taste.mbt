@@ -96,24 +96,16 @@ fn Element::box(self : Element) -> Box? {
 let mac_body : Double = 13.0
 
 ///|
-/// Whether `self` is a Mac List row's button, or a button outside a List at
-/// its own `points`, whose label is too long for one line of its width, a
-/// character set half as wide as its points, a CJK one as wide: its words,
-/// wrapped, make its height. A row's text is the Mac's body, unless it says.
-/// A List row whose label joins several texts, as a row's stack combined
-/// for accessibility reads (a title over a caption), stacks them on lines
-/// of their own, whatever their length: they make its height.
+/// Whether `self` is a button outside a List at its own `points` whose label
+/// is too long for one line of its width, a character set half as wide as
+/// its points, a CJK one as wide: its words, wrapped, make its height.
 fn Element::wrapped_row(self : Element) -> Bool {
-  guard self.role == "button" && self.label is Some(l) && self.width is Some(w) else {
+  guard self.role == "button" &&
+    self.hit is None &&
+    self.label is Some(l) &&
+    self.width is Some(w) &&
+    self.points is Some(points) else {
     return false
-  }
-  if self.hit is Some(_) && l.contains(", ") {
-    return true
-  }
-  let points = match (self.points, self.hit) {
-    (Some(p), _) => p
-    (None, Some(_)) => mac_body
-    (None, None) => return false
   }
   let set = l
     .iter()
@@ -124,12 +116,28 @@ fn Element::wrapped_row(self : Element) -> Bool {
 }
 
 ///|
+/// Whether `self` is as tall as iOS's touch target makes it: at least
+/// `ios_target`, the bezel macOS draws around a label framed to it included.
+/// A Mac List row's (`hit`) height is what its label stacks (lines of text,
+/// a picture), and a button's whose label the host reads no words off (not
+/// `measured`: a drawing, a symbol) is its drawing's: either is sized to the
+/// target only by a frame of it, as tall as it to half a point.
+fn Element::framed_to_target(self : Element) -> Bool {
+  let height = self.height.unwrap_or(0.0)
+  if self.hit is Some(_) || (self.role == "button" && !self.measured) {
+    (height - ios_target).abs() <= 0.5
+  } else {
+    height >= ios_target
+  }
+}
+
+///|
 /// Whether `self` is a button larger than any push button framed to iOS's
 /// touch target, its content's size: both ways, a picture or a tile; or wider
 /// than a form's column, a row of content (a chart's lane). No color
 /// tells one: a captioned tile's words are measured as a push button's are.
-/// A List row's (`hit`) is none: its
-/// words make its height (`wrapped_row`), as a wrapped label's do outside one.
+/// A List row's (`hit`) is none: what it stacks makes its height
+/// (`framed_to_target`).
 fn Element::holds_content(self : Element) -> Bool {
   let width = self.width.unwrap_or(0.0)
   self.role == "button" &&
@@ -582,7 +590,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         !e.wrapped_row() &&
         !e.multiline &&
         !e.holds_content() &&
-        e.height.unwrap_or(0.0) >= ios_target {
+        e.framed_to_target() {
         add(
           MacSizing,
           c.at(e.id),
@@ -952,11 +960,18 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       )
     }
   }
-  // Sample content.
+  // Sample content: the words a capture shows. A button's label counts where
+  // its words are drawn, their color read off the capture; one no pixel
+  // shows (a drawing's VoiceOver label, "Cell 1") is the interface's.
   for e in shown {
     let said = match e.text {
       Some(t) => Some(t)
-      None => if e.role == "button" { e.label } else { None }
+      None =>
+        if e.role == "button" && e.foreground is Some(_) {
+          e.label
+        } else {
+          None
+        }
     }
     guard said is Some(t) && developer(t) is Some(why) else { continue }
     add(

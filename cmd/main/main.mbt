@@ -74,6 +74,8 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|The starter's list and form are a starting point, not the shape of every app. The plan chooses the main screen's shape from the content: a grid of pictures, a chart, a timeline, a calendar, one large value, or a list. Native components come first (`LazyVGrid`, Swift Charts, `Gauge`, `Grid`), a drawing of the app's own only where none shows the subject. Decoration that says nothing about the content stays out (AD-148, AD-150).
     #|
+    #|The plan's Layout says, in a line, what the first screen shows once it has content, and in a line each, which of the starter's habits the app keeps, with its reason in the app's own words: the check on every row, the line through a done item's name, and in a split view the empty pane beside the list. "Kept: a set is swum or not" is a reason; "as the starter's" is none, and so is a to-do's reason left in the plan of an app of another subject. The line through a name is a to-do's, where done means gone from what is left: an app that renames done (inspected, swum, read) says what its done means before it keeps the line. The reviewer reads the plan: a first screen that is the starter's list, with no reason given for keeping it, is a `warning`, as a missing signature is.
+    #|
     #|## The design system
     #|
     #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `tokens swift` writes the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:

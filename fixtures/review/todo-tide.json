@@ -120,7 +120,8 @@
       361,
       66
      ],
-     "label": "Review it on the host"
+     "label": "Review it on the host",
+     "foreground": "#1C1C1E"
     },
     {
      "id": "item-third",
@@ -399,7 +400,8 @@
       968,
       51
      ],
-     "label": "Review it on the host"
+     "label": "Review it on the host",
+     "foreground": "#1C1C1E"
     },
     {
      "id": "item-third",

@@ -281,6 +281,15 @@ test "a new project starts with the starter's design plan, the project's to rewr
   assert_true(plan[0].ownership is Seed)
   assert_true(plan[0].content.has_prefix("# Design plan\n"))
   assert_true(plan[0].content.contains("## The signature"))
+  // It answers what it asks of an app: the first screen, and each habit
+  // it keeps with its reason, a to-do's.
+  for
+    line in [
+      "- First screen, once it has content:", "- Kept: the check,", "- Kept: the line through a done title,",
+      "- Kept: the empty pane beside the list,",
+    ] {
+    assert_true(plan[0].content.contains(line), msg=line)
+  }
 }
 
 ///|

@@ -571,6 +571,9 @@ struct ItemTitle: View {
             // The Mac's sidebar sets its rows to one line.
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
+            // A to-do's: done means gone from what is left. An app whose
+            // done means something else keeps it only for the reason its
+            // plan gives (design/plan.md, Layout, "Kept:").
             .strikethrough(item.done)
             .foregroundStyle(prominence.style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
     }

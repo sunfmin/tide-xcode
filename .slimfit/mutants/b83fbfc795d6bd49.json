@@ -1,0 +1,28 @@
+{
+  "tree": "d7375875adce05263a226c4677a4eacb893c9096+d1fba762150c532c",
+  "picker": "codex:01a280b3-362f-7b93-82c1-2c57e72b4a9b:default",
+  "author": "claude-code:92ed44a1-469f-5379-8a08-edfa5948a964:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:638:44: replace == with != in Canvas.walk",
+        "why": "Both Mac chart fixtures may arrive as AXUnknown, leaving the AXGroup path untested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:214:85: replace && with || in Evidence.describes",
+        "why": "The Gauge checks one non-chart control, but may leave other accessibility nodes with a missing selector or a nil descriptor untested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:216:76: replace == with != in Evidence.isChart",
+        "why": "The wrapped chart test checks the captured result, so it may still pass if SwiftUI exposes the descriptor on the wrapper itself.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 32
+}
