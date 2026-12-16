@@ -4,10 +4,11 @@
 # TIDE_SIMULATOR_TESTS=1. The tool leaves the simulators it boots booted
 # (docs/adr/0025-simulator-captures.md); on a host others share, this shuts
 # down, as the command ends, green, red or by a signal, each kept simulator
-# that was not booted before it. It exits with the
-# command's exit code.
+# that was not booted before it, but one another run draws in now. It exits
+# with the command's exit code.
 #
-# On a factorium host, the run holds the host's one simulator slot too:
+# On a factorium host, the run holds one of the host's simulator slots too,
+# as many as there are kept simulators of a device class:
 #   factorium worker exclusive --resource host --resource ios-simulator -- \
 #       <this repo>/scripts/on-simulator.sh <command>...
 # gate.sh needs neither: no test it runs boots a simulator.
@@ -29,6 +30,20 @@ name=$(sed -n 's/.*func name(_ family: String) -> String { "\(.*\)\\(family)" }.
 booted() {
     "$xcrun" simctl list devices | sed -n "s/^ *$name[^ ]* (\([0-9A-F-]*\)) (Booted).*/\1/p"
 }
+claims=$HOME/$(sed -n 's/.*appendingPathComponent("\(Library[^"]*\)").*/\1/p' "$(dirname "$source")/Claims.swift")
+# Claims the simulator $1 for this script, as tide-host claims the one it
+# draws in, so that no run takes it while it shuts down; fails when a run
+# that lives holds it.
+claim() {
+    mkdir -p "$claims"
+    file=$claims/simulator.$1.json
+    owner=$(sed -n 's/.*"owner":\([0-9]*\).*/\1/p' "$file" 2>/dev/null) || owner=
+    if [ -n "$owner" ]; then
+        ! kill -0 "$owner" 2>/dev/null || return 1
+        rm -f "$file"
+    fi
+    (set -C && echo "{\"owner\":$$}" >"$file") 2>/dev/null
+}
 before=$(booted)
 finish() {
     code=$?
@@ -38,8 +53,10 @@ finish() {
         case "$before" in
         *"$udid"*) ;;
         *)
+            claim "$udid" || continue
             echo "on-simulator: shutting down $udid" >&2
             "$xcrun" simctl shutdown "$udid" || code=1
+            rm -f "$claims/simulator.$udid.json"
             ;;
         esac
     done

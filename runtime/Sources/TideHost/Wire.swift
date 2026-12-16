@@ -131,7 +131,7 @@ public struct Mark: Codable, Equatable {
         case build
         /// The kept simulator `of` booting.
         case boot
-        /// The kept simulator `of` in use by another run.
+        /// The kept simulator `of` and its twin both held by other runs.
         case wait
         /// The app launched, and its captures drawn.
         case draw

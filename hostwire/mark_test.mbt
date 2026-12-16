@@ -41,10 +41,10 @@ test "a run is told as it goes: each phase begun and ended, the captures counted
     "iOS: building TodoScenes", "iOS: built TodoScenes in 22.9 s", "iOS: building tide-ios-host",
     "iOS: built tide-ios-host in 20.2 s", "iOS: drawing", "iOS: 0 of 120 captures drawn",
     "iOS: drew for 2.9 s, 1 of 120 captures drawn", "iOS: booting the simulator tide-xcode iPad",
-    "iOS: booted the simulator tide-xcode iPad in 7 s", "iOS: waiting for the simulator tide-xcode iPad, which another run holds",
-    "iOS: has the simulator tide-xcode iPad, after 20 s", "iOS: building TodoScenes",
-    "iOS: built TodoScenes in 1 s", "iOS: drawing", "iOS: 2 of 120 captures drawn",
-    "iOS: 119 of 120 captures drawn", "iOS: drew for 13.4 s, 120 of 120 captures drawn",
+    "iOS: booted the simulator tide-xcode iPad in 7 s", "iOS: waiting for the simulator tide-xcode iPad or its twin, which other runs hold",
+    "iOS: has a simulator, after waiting 20 s", "iOS: building TodoScenes", "iOS: built TodoScenes in 1 s",
+    "iOS: drawing", "iOS: 2 of 120 captures drawn", "iOS: 119 of 120 captures drawn",
+    "iOS: drew for 13.4 s, 120 of 120 captures drawn",
   ])
   assert_eq(@hostwire.Telling::new("macOS").end(3.24, failed=true), [
     "macOS: failed after 3.2 s",

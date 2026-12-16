@@ -2,7 +2,7 @@
 /// A run of scripts/on-simulator.sh on the shell line `command`, against a
 /// stand-in xcrun whose `simctl` keeps each device's state in a file:
 /// `booted` runs before it, the rest of three is shut down. `command` finds
-/// it as `$XCRUN`. Answers its exit code and the devices booted after.
+/// it as `$XCRUN`, and claims a simulator under `$HOME`. Answers its exit code and the devices booted after.
 async fn on_simulator(
   command : String,
   booted~ : Array[String] = [],
@@ -39,7 +39,7 @@ async fn on_simulator(
     let ran = @process.run(
       "sh",
       ["scripts/on-simulator.sh", "sh", "-c", command],
-      extra_env={ "XCRUN": xcrun },
+      extra_env={ "XCRUN": xcrun, "HOME": dir },
       stdin=Empty,
       stderr=Collect,
       accepted_exit_code=_ => true,
@@ -71,5 +71,19 @@ async test "a kept simulator booted before the command is another run's, and sta
   assert_eq(
     on_simulator(boots_all, booted=["tide-xcode iPad"]),
     (0, ["tide-xcode iPad", "agent-xcode pool 1"]),
+  )
+}
+
+///|
+async test "a kept simulator another run draws in stays booted, and one whose run has ended does not" {
+  let claims = "$HOME/Library/Caches/tide-xcode/ios-host-owners"
+  let claim = (udid, owner) => {
+    "echo '{\"owner\":'\{owner}',\"app\":1}' > \{claims}/simulator.\{udid}.json"
+  }
+  // $PPID, the script, lives; no process has the pid 999999.
+  let held = "mkdir -p \{claims}; \{claim("0000000A-0A", "$PPID")}; \{claim("0000000B-0B", "999999")}; \{boots_all}"
+  assert_eq(
+    on_simulator(held),
+    (0, ["tide-xcode iPhone", "agent-xcode pool 1"]),
   )
 }
