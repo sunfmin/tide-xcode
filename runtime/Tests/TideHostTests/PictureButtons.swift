@@ -39,6 +39,23 @@ struct PictureButtons: View {
                 Button {} label: { Image(systemName: "plus") }.accessibilityLabel(Text(verbatim: "Add")).accessibilityIdentifier("add")
             }
             .buttonStyle(.borderedProminent)
+            // The parts of one saturated drawing, each a transparent
+            // button, and a filled button over the same drawing.
+            ZStack {
+                SwiftUI.Canvas { context, size in
+                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(.sRGB, red: 0.95, green: 0.45, blue: 0.1)))
+                    context.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: size.height, height: size.height)), with: .color(Color(.sRGB, red: 0.2, green: 0.3, blue: 0.85)))
+                }
+                HStack(spacing: 8) {
+                    ForEach(0..<3) { part in
+                        Button {} label: { Color.clear.frame(width: 64, height: 64).contentShape(Circle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: "Part \(part + 1)")).accessibilityIdentifier("part-\(part + 1)")
+                    }
+                    Button {} label: { Text(verbatim: "Sew") }.buttonStyle(.borderedProminent).accessibilityIdentifier("sew-on-cloth")
+                }
+            }
+            .frame(width: 330, height: 80)
         }
     }
 
@@ -63,7 +80,13 @@ struct PictureButtons: View {
         XCTAssertFalse(captioned.prominent, "\(said): \(captioned)", file: file, line: line)
         func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(UInt32(XCTUnwrap(hex, "\(said): \(captioned)", file: file, line: line).dropFirst(), radix: 16)) }
         XCTAssertEqual(TideHost.Pixels.contrast(try rgb(captioned.foreground), try rgb(captioned.background)), 1.6, accuracy: 0.15, "\(said): \(captioned)", file: file, line: line)
-        for id in ["sew", "sew-large", "add"] {
+        // A transparent part of one drawing shows the drawing's colors,
+        // none of its own fill.
+        for id in ["part-1", "part-2", "part-3"] {
+            let part = try one(id)
+            XCTAssertFalse(part.prominent, "\(said): \(part)", file: file, line: line)
+        }
+        for id in ["sew", "sew-large", "add", "sew-on-cloth"] {
             let button = try one(id)
             XCTAssertTrue(button.prominent, "\(said): \(button)", file: file, line: line)
         }
