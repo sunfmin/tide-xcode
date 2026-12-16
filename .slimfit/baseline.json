@@ -272,6 +272,14 @@
       "commits_90d": 31,
       "commits_total": 31,
       "reason": "the iOS host behind the Hosting protocol the macOS host also implements; its growth is simulators and what a launch says when it fails, all private to it, and claims, signing and simulators already have files of their own"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Evidence.swift",
+      "prod_lines": 417,
+      "commits_90d": 42,
+      "commits_total": 42,
+      "reason": "both hosts' one reading of a frame: elements(found, png) hides how names, prominence, colors, backgrounds and cuts are read, and Pixels is its reader of the picture; its churn is what captures taught"
     }
   ],
   "kept_spans": [
