@@ -1,0 +1,10 @@
+{
+  "tree": "49fee723a10fa2de0285724c12d98e0b413c358b+41c53321072c4e53",
+  "lines": 115,
+  "serves": "tide-xcode#252",
+  "considered": "The existing base evidence (--base) as the carrier: it is the evidence that last passed, so it holds nothing of a blocked review. The catalog's method as a bound on severity: one fault cites a manual and an assisted entry in either order. Explanations as they are: their key drifts with the first entry cited.",
+  "reviewer": "codex:01a27e66-71aa-7481-8ceb-5387e031e644:default",
+  "author": "claude-code:28c94b5e-99d2-5c30-8f8c-910e5eb6be95:opus",
+  "cut": "In service/review.mbt, validate `--last` in the existing `read` callback and let `read` report `BadInput`. In review/workflow.mbt, default the prior captures and findings to empty once so the merge needs no optional-record checks. In cmd/main/main.mbt and review/workflow.mbt, reuse one severity rule in help and the reviewer prompt, with each keeping its own examples and instructions.",
+  "answer": "Made all three cuts: --last is validated in read's callback; the prior captures and findings default to empty once; severity_rule is one constant the prompt and help design share."
+}

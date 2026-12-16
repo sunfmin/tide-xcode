@@ -198,8 +198,9 @@ pub(all) struct Change {
 pub(all) enum ReviewVerb {
   /// Answers the review request of a change.
   Ask(Change)
-  /// Starts the reviewer on a request and answers its record.
-  Run(request~ : String)
+  /// Starts the reviewer on a request and answers its record, the last
+  /// record's findings on unchanged captures standing in it.
+  Run(request~ : String, last~ : String?)
   /// Answers whether a change passes.
   Check(Change, record~ : String?, explanations~ : String?)
 }

@@ -112,7 +112,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|1. `tide-xcode tokens check design/design-system.json` and `tide-xcode check .`: the design system and the build pass.
     #|2. `tide-xcode evidence .`: every scenario captured in every variant the design system requires; it answers `evidence`, the file it wrote, and `revision`, the digest of the sources the hosts drew.
     #|3. `tide-xcode review request --evidence .build/tide/evidence/evidence.json --base <the last reviewed> --system design/design-system.json --revision <the revision evidence answered> > request.json`: the captures added or changed since the base (every one without a base), every rule's findings, the entries a reviewer judges, all sealed by a digest.
-    #|4. `tide-xcode review run --request request.json > review.json`: `tide-xcode` starts the reviewer program `{const:reviewer}` names, fresh, with the request's verdict request alone on stdin, and records its verdict. Only this command writes a record; the author never does.
+    #|4. `tide-xcode review run --request request.json > review.json`: `tide-xcode` starts the reviewer program `{const:reviewer}` names, fresh, with the request's verdict request alone on stdin, and records its verdict. From the second review of a change on, pass the record before it as `--last`: `tide-xcode review run --request request.json --last <the last review.json> > review.json`. Only this command writes a record; the author never does.
     #|5. `tide-xcode review check … --record review.json --explanations explanations.json`, `…` the arguments step 3 took: whether the change passes, exit {const:blocked} when not.
     #|
     #|While a screen is still being worked on, look at one platform first: `tide-xcode evidence . --platform macOS` draws the Mac alone, with no simulator and no wait for one, into `.build/tide/evidence.partial/evidence.json`. Steps 3 and 4 take that file as `--evidence`, with the last reviewed whole evidence as `--base`, so a reviewer's first findings are corrected before the other platforms are drawn. It is never what a change passes on: step 5 is blocked, naming each platform left out, until step 2 draws them all and the whole evidence is reviewed.
@@ -122,6 +122,10 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|Taste is judged in pairs, never scored alone (ADR 0020): `review run` asks the reviewer, fresh each time, to compare each changed capture with its approved one, the base's capture of its id, once in each order. It asks the verdict and every comparison at once, at most {const:reviewer_pool} reviewers running, and says on stderr how many comparisons are answered and about how long the rest take. Preferred in both orders, it is `better`; the approved one preferred in both, `worse`, a warning keyed `taste:<capture id>`; orders that disagree are a `tie`, `decided_by` the owner, which does not block. The request's `rubric` holds the yes/no questions of the catalog's entries that ask one (`question`) on the platforms in scope; a no is a Review item.
     #|
     #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture (lightbox, Moonlight verdicts), ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented", "reason": "<one line>", "by": "<who>"}]}`, passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in an issue.
+    #|
+    #|What makes a reviewer's finding a `warning` or a `review`, as the reviewer is told: {const:severity_rule} (`plan` is the design plan, in the request.) Undo at the foot of a Mac's window is a `warning`, as AD-019 keeps controls off that edge; a label that looks like its field's prompt is a `review`.
+    #|
+    #|A reviewer is a model, and two may still call one fault differently, so with `--last` a fault keeps what it was first called while its picture is unchanged. The last record's findings on captures of this scope whose digest is the same stand in the new record's `findings`, with their severity, words and `key`, whatever the new reviewer calls them or leaves unsaid; the new reviewer is told nothing of them, and its own answer stays whole in `verdict`. So a `review` never comes back as a `warning` on the same picture, and a `warning` there is cleared by an explanation, not by asking again. Two findings are one fault when they name the same element (or both none) of the same screen and state on the same platform and share a guidance id. A capture whose digest changed is judged anew, and so is, in every review, a finding on the app's signature (AD-148 first, on no element): it rests on the plan and on every screen the plan names, not on the one picture it cites.
     #|
     #|A change passes when no rule finds an error, every warning is corrected (gone from the evidence) or explained, and the review is done. A Review item is carried with the reviewer's evidence for the owner to weigh; no tool judges it. Where the independent review stands:
     #|
@@ -582,7 +586,7 @@ impl @help.Command for Command with fn help(self) {
           #|Reviews a UI change: asks for the independent review of the variants it changed, has a fresh reviewer give it, and decides whether the change passes. Read the topic [design](help:design) first.
           #|
           #|- `request` reads `--evidence`, `--base` when given, `--system` and `--revision`, and answers the review request, `{"kind": "tide-xcode.review-request", "version": 1, "revision", "instructions", "scope": [<capture>…], "added", "changed", "removed", "historical": [{"capture", "why"}], "findings", "unjudged": [{"rule", "elements", "of", "why"}], "guidance", "rubric": [{"entry", "question", "platforms"}], "plan": "<text>" | null, "approved": [<capture>…], "critiques": [{"capture", "critiques": […]}], "recurring": [{"reason", "count", "captures"}], "digest"}`, with `--critiques` when given. `plan` is the design plan, the `plan.md` beside the `--system` file, `null` when there is none. It refuses with `stale_evidence` when the evidence was captured at another revision than `--revision`, and with `design_system` while the design system has an error. A capture is `changed` when its digest is not the base's, unless both PNGs are there as the evidence names them and no channel of a pixel is more than one level of 255 apart, as Liquid Glass settles: keep the base evidence's PNGs beside it.
-          #|- `run` reads `--request` and starts the reviewer `{const:reviewer}` names, with the request's verdict request alone on stdin, its detail files beside it until the reviewer answers, then on each comparison of a changed capture with its approved one, in each order; it answers the record, `{"kind": "tide-xcode.review", "version": 1, "request": "<digest>", "revision", "reviewer", "verdict": {…}, "preferences": [{"comparison", "capture", "order", "preferred", "reason"}], "digest"}`. Save it for `check`. It refuses with `reviewer_unavailable` when there is no verdict to record, quoting the head of what the reviewer printed on stdout and stderr when its answer is no verdict, and with `bad_input` when the request was edited.
+          #|- `run` reads `--request` and starts the reviewer `{const:reviewer}` names, with the request's verdict request alone on stdin, its detail files beside it until the reviewer answers, then on each comparison of a changed capture with its approved one, in each order; it answers the record, `{"kind": "tide-xcode.review", "version": 1, "request": "<digest>", "revision", "reviewer", "captures": {"<capture id>": "<digest>"}, "verdict": {…}, "findings": [<the last record's that stand, then the verdict's others>], "preferences": [{"comparison", "capture", "order", "preferred", "reason"}], "digest"}`. Save it for `check`, and for the next `run`'s `--last`: a fault on an unchanged capture keeps the severity and the `key` it was first given ([design](help:design)). It refuses with `reviewer_unavailable` when there is no verdict to record, quoting the head of what the reviewer printed on stdout and stderr when its answer is no verdict, and with `bad_input` when the request or the last record was edited.
           #|- `check` reads what `request` reads, `--record` and `--explanations` when given, and answers `{"status": "pass" | "blocked", "revision", "request", "scope", "removed", "historical", "reviewer": "done", "errors": […], "unjudged": [{"rule": "contrast", "elements": 12, "of": 340, "why"}], "warnings": [{…, "resolution": "open" | "explained"}], "corrected": ["<key>"], "review": [{…, "judged_by": "reviewer"}], "compared": [{"key", "capture", "result": "better" | "worse" | "tie", "reasons", "decided_by": "reviewer" | "owner"}], "recurring_critiques": [{"reason", "count", "captures"}], "unused_explanations": […], "blocking": ["<reason and what to do>"]}`, exit {const:blocked} when blocked. A warning the base evidence showed and this revision does not is `corrected`. `unjudged` counts, by rule and reason, the elements a rule could not judge: `0` errors says nothing of them, so look at them in the images.
           #|
           #|Each reads only files: the evidence the host wrote, never a simulator. Pass the same `--evidence`, `--base`, `--system` and `--revision` to `request` and `check`: a record answers only the request they make, and any change to them, or to the design plan, makes it `stale`.
@@ -622,6 +626,11 @@ impl @help.Command for Command with fn help(self) {
           @help.Arg::option(
             "request",
             help="`run`: the review request, `-` for stdin.",
+            value_name="FILE",
+          ),
+          @help.Arg::option(
+            "last",
+            help="`run`: the record of the review before this one; its findings on captures unchanged since stand as first judged.",
             value_name="FILE",
           ),
           @help.Arg::option(
@@ -836,6 +845,7 @@ fn manual() -> @help.Help[Command] {
   .constant("reviewer_limit", @core.reviewer_limit)
   .constant("reviewer_pool", @core.reviewer_pool)
   .constant("reviewer_budget", @review.reviewer_budget)
+  .constant("severity_rule", @review.severity_rule)
   .constant("blocked", @core.blocked_exit().get())
 }
 
@@ -1133,7 +1143,7 @@ fn request(
         "request" => change().map(c => @core.Request::Review(Ask(c)))
         "run" =>
           match some("request") {
-            Some(request) => Ok(Review(Run(request~)))
+            Some(request) => Ok(Review(Run(request~, last=some("last"))))
             None => Err("`review run` takes `--request <FILE>`, `-` for stdin")
           }
         _ =>
