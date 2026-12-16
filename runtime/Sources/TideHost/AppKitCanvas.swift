@@ -712,7 +712,8 @@ final class Canvas {
             guard let layer = frame.layer else { return }
             let own = Drawings(under: layer) { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
             let area = inScene(window.convertToScreen(content.convert(content.bounds, to: nil)))
-            all = Drawings(pictures: all.pictures + own.pictures, words: all.words.filter { !area.intersects($0) } + own.words)
+            all.words = all.words.filter { !area.intersects($0) }
+            all = all.then(own)
         }
     }
 
