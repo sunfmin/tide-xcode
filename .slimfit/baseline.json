@@ -388,6 +388,15 @@
       "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
       "hash": "1f65d1b1f954d5d8",
       "reason": "copies to a real iPhone or iPad with devicectl, over SSH when it is paired elsewhere: run only by IOSHostTests with TIDE_IOS_DEVICE set. The command lines and the inbox line it writes are tested apart in IOSHostSetupTests"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
+      "start": 116,
+      "end": 119,
+      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
+      "hash": "7e0eeb4443c02d13",
+      "reason": "what Xcode's #Preview draws: only Xcode calls it, and it decides nothing but which scenario, whose states TasksTests assert"
     }
   ],
   "kept_levels": [
