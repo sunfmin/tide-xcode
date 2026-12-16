@@ -94,7 +94,142 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.path, [])
     }
 
+    /// Deleting asks nothing, as Undo takes it back: an item of the list,
+    /// with another opened or none, leaves what is open as it is.
+    func testDeletingAnItemNotOpenedTakesItAloneFromTheList() {
+        for path in [[], [Route.detail("item-first")]] {
+            var run = Run<TideStarter>(state: AppState(path: path, list: .loaded(TideStarter.sample)), world: World(fixtures: TideStarter.loadsSample))
+            run.send(.delete(id: "item-second"))
+            XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
+            XCTAssertEqual(run.state.path, path)
+            run.send(.delete(id: "gone"))
+            XCTAssertEqual(run.state.deletions.count, 1, "an item the list does not hold is not deleted")
+        }
+    }
+
+    func testDeletingTheOpenedItemClosesIt() {
+        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+        run.send(.delete(id: "item-first"))
+        XCTAssertEqual(run.state.items.map(\.id), ["item-second", "item-third"])
+        XCTAssertEqual(run.state.path, [])
+    }
+
+    /// Each Undo puts the last one deleted back where it was, done or not.
+    func testUndoPutsDeletedItemsBackOneByOneWhereTheyWere() {
+        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
+        run.send(.delete(id: "item-first"))
+        run.send(.undoDelete)
+        XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
+        run.send(.undoDelete)
+        XCTAssertEqual(run.state.items, TideStarter.sample)
+        run.send(.undoDelete)
+        XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is left to undo")
+    }
+
+    /// The list offers Undo until the next thing done; the system's Undo
+    /// still takes the deletion back after it.
+    func testTheListOffersUndoUntilTheNextThingDone() {
+        func offered(_ state: AppState) -> Bool { TideStarter.semantics(of: state).contains { $0.id == StarterID.undo } }
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        XCTAssertFalse(offered(run.state))
+        run.send(.delete(id: "item-second"))
+        XCTAssertTrue(offered(run.state))
+        run.send(.toggle(id: "item-first"))
+        XCTAssertFalse(offered(run.state))
+        run.send(.undoDelete)
+        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
+    }
+
+    /// An item still untitled is no item: deleted, it leaves nothing to undo.
+    func testDeletingAnUntitledItemLeavesNothingToUndo() {
+        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
+        run.send(.delete(id: "item-1"))
+        XCTAssertEqual(run.state, AppState(list: .loaded(TideStarter.sample)))
+    }
+
+    /// A list loaded anew holds what the service does: nothing deleted from
+    /// the one before is put back into it.
+    func testLoadingAgainLeavesNothingToUndo() {
+        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
+        run.send(.refresh)
+        run.advance(300)
+        run.send(.undoDelete)
+        XCTAssertEqual(run.state, AppState(list: .loaded(TideStarter.sample)))
+    }
+
+    func testTickingAnItemFromTheListOpensNothing() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.toggle(id: "item-third"))
+        XCTAssertEqual(run.state.items.map(\.done), [false, true, true])
+        XCTAssertEqual(run.state.path, [])
+    }
+
     #if os(macOS)
+    /// The system's Undo and Redo, the Edit menu's, follow each deletion,
+    /// and one the list's own Undo took back is no longer theirs.
+    @MainActor
+    func testTheSystemsUndoAndRedoFollowDeletions() {
+        var state = AppState(list: .loaded(TideStarter.sample))
+        var world = World<AppAction, AppFixtures>(fixtures: TideStarter.loadsSample)
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        let undo = DeletionUndo()
+        func send(_ action: AppAction) {
+            TideStarter.reduce(&state, action, &world)
+            undo.follow(state.deletions, manager, send: send)
+        }
+        func ids() -> [String] { state.items.map(\.id) }
+        send(.delete(id: "item-second"))
+        send(.delete(id: "item-first"))
+        XCTAssertEqual(manager.undoActionName, String(localized: "Delete Item", bundle: .module))
+        manager.undo()
+        XCTAssertEqual(ids(), ["item-first", "item-third"])
+        manager.redo()
+        XCTAssertEqual(ids(), ["item-third"])
+        manager.undo()
+        manager.undo()
+        XCTAssertEqual(state.items, TideStarter.sample)
+        XCTAssertFalse(manager.canUndo)
+        send(.delete(id: "item-third"))
+        send(.undoDelete)
+        XCTAssertFalse(manager.canUndo)
+    }
+
+    /// Delete, in the sidebar, deletes the selected item, and the window's
+    /// own Undo takes it back.
+    @MainActor
+    func testTheDeleteKeyDeletesTheSelectedRowAndTheWindowUndoesIt() throws {
+        let app = Shown(AppState(path: [.detail("item-second")], list: .loaded(TideStarter.sample)))
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 500),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ShownApp(app: app))
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        func wait(_ done: () -> Bool) {
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        wait { table(window.contentView)?.selectedRow ?? -1 >= 0 }
+        window.makeFirstResponder(try XCTUnwrap(table(window.contentView)))
+        let press = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: "\u{7f}", charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: 51
+        ))
+        // Pressed until heard: the list takes the key some turns after the
+        // window hands it the focus. With nothing selected it deletes nothing.
+        wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < 3 }
+        XCTAssertEqual(app.run.state.items.map(\.id), ["item-first", "item-third"])
+        wait { window.undoManager?.canUndo == true }
+        window.undoManager?.undo()
+        XCTAssertEqual(app.run.state.items, TideStarter.sample)
+    }
+
     /// The Mac window is titled by the opened item, "New Item" while its
     /// title is blank, and by the list with none open; its toolbar holds the
     /// same items in every scenario, the + among them: none comes or goes as
@@ -257,7 +392,7 @@ final class ScenarioTests: XCTestCase {
     @MainActor
     func testARowsTitleStartsEveryLineAtOneEdge() throws {
         func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
-            let row = ItemRow(item: Item("item-1", "Height Height Height Height"))
+            let row = TickableRow(item: Item("item-1", "Height Height Height Height"), inset: 8, toggle: {}, open: {})
                 .frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
             return try Self.lines(row, width: 110, height: 200)
         }
@@ -417,3 +552,17 @@ final class ScenarioTests: XCTestCase {
         }.sorted()
     }
 }
+
+#if os(macOS)
+/// The app's screens on a run of their own, as the app's store holds it.
+@MainActor @Observable
+private final class Shown {
+    var run: Run<TideStarter>
+    init(_ state: AppState) { run = Run(state: state, world: World(fixtures: TideStarter.loadsSample)) }
+}
+
+private struct ShownApp: View {
+    let app: Shown
+    var body: some View { TideStarter.view(app.run.state) { app.run.send($0) } }
+}
+#endif

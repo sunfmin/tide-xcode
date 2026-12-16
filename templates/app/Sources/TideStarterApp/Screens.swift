@@ -7,7 +7,8 @@ import TideScene
 // regular width a split view, the items in the sidebar and the opened one
 // beside them. A plain + in the list's bar (the Mac's toolbar) adds an
 // item, opens it and puts the cursor in its title; an edit applies as it is
-// typed, with no Save, as Notes and Reminders keep theirs.
+// typed, with no Save, as Notes and Reminders keep theirs. Deleting asks
+// nothing first: the list offers Undo, and so does the system's own.
 
 /// The app's root: the list, with what the user opened beside it on the
 /// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
@@ -15,6 +16,8 @@ struct AppRoot: View {
     let state: AppState
     let send: (AppAction) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.undoManager) private var undoManager
+    @State private var deletionUndo = DeletionUndo()
     #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// An iPad shows the sidebar beside the item in either orientation,
@@ -26,6 +29,7 @@ struct AppRoot: View {
         root
             .tint(DesignTokens.Colors.accent)
             .controlSize(DesignTokens.Controls.size)
+            .onChange(of: state.deletions) { _, deletions in deletionUndo.follow(deletions, undoManager, send: send) }
     }
 
     private var opened: Item? {
@@ -48,7 +52,7 @@ struct AppRoot: View {
                 send(.open(id: id))
             }
         })) {
-            ItemListScreen(list: state.list, send: send)
+            ItemListScreen(list: state.list, undoable: state.undoable != nil, send: send)
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .detail(let id):
@@ -74,7 +78,7 @@ struct AppRoot: View {
 
     private var sidebar: some View {
         let width = Self.sidebarWidth(typeSize)
-        return ItemListScreen(list: state.list, sidebar: true, selected: opened?.id, send: send)
+        return ItemListScreen(list: state.list, sidebar: true, selected: opened?.id, undoable: state.undoable != nil, send: send)
         .navigationSplitViewColumnWidth(min: width.min, ideal: width.ideal, max: width.max)
         #if !os(macOS)
         .background(SidebarMaximum(width: width.max))
@@ -117,6 +121,54 @@ struct AppRoot: View {
         // name, or the list's with none open.
         .navigationTitle(opened.map(name) ?? Text("Items", bundle: .module))
         #endif
+    }
+}
+
+/// Hands each deletion to the system's Undo: the Mac's Edit menu (⌘Z, ⇧⌘Z),
+/// the iPhone's shake and the iPad's three-finger swipe. It follows the
+/// state, so a deletion is registered however it was asked for, and one the
+/// list's own Undo took back is withdrawn.
+@MainActor
+final class DeletionUndo {
+    /// One deletion registered: a target of its own, so it is withdrawn alone.
+    private final class Step {
+        let id: String
+        init(_ id: String) { self.id = id }
+    }
+
+    /// Those the system's Undo would take back, the last one last.
+    private var steps: [Step] = []
+
+    func follow(_ deletions: [Deletion], _ manager: UndoManager?, send: @escaping (AppAction) -> Void) {
+        guard let manager else { return }
+        while steps.count > deletions.count { manager.removeAllActions(withTarget: steps.removeLast()) }
+        for deletion in deletions.dropFirst(steps.count) {
+            let step = Step(deletion.item.id)
+            // Each a step of its own, where the event holds no group open.
+            let grouped = manager.groupsByEvent
+            if !grouped { manager.beginUndoGrouping() }
+            deleted(step, manager, send)
+            if !grouped { manager.endUndoGrouping() }
+        }
+    }
+
+    /// Registered before it is sent, so `follow` finds nothing to do.
+    private func deleted(_ step: Step, _ manager: UndoManager, _ send: @escaping (AppAction) -> Void) {
+        steps.append(step)
+        register(step, manager) { [weak self] in
+            guard let self else { return }
+            steps.removeAll { $0 === step }
+            register(step, manager) { [weak self] in
+                self?.deleted(step, manager, send)
+                send(.delete(id: step.id))
+            }
+            send(.undoDelete)
+        }
+    }
+
+    private func register(_ step: Step, _ manager: UndoManager, _ act: @escaping @MainActor () -> Void) {
+        manager.registerUndo(withTarget: step) { _ in MainActor.assumeIsolated(act) }
+        manager.setActionName(String(localized: "Delete Item", bundle: .module))
     }
 }
 
@@ -170,28 +222,38 @@ extension TideStarter {
             }
             .keyboardShortcut("d", modifiers: [.command, .shift])
             .disabled(opened == nil)
+            Divider()
+            // Not ⌘⌫, which in the item's title deletes to the line's start.
+            Button { if let id = opened { send(.delete(id: id)) } } label: { Text("Delete Item", bundle: .module) }
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(opened == nil)
         }
     }
 }
 #endif
 
 /// The list: its typed inputs are the list's phase, whether it is a split
-/// view's sidebar, and the item opened beside it there.
+/// view's sidebar, the item opened beside it there, and whether it offers to
+/// undo a deletion.
 public struct ItemListScreen: View {
     let list: ListPhase
     let sidebar: Bool
     let selected: String?
+    let undoable: Bool
     let send: (AppAction) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(list: ListPhase, sidebar: Bool = false, selected: String? = nil, send: @escaping (AppAction) -> Void) {
+    public init(list: ListPhase, sidebar: Bool = false, selected: String? = nil, undoable: Bool = false, send: @escaping (AppAction) -> Void) {
         self.list = list
         self.sidebar = sidebar
         self.selected = selected
+        self.undoable = undoable
         self.send = send
     }
 
     public var body: some View {
         content
+            .safeAreaInset(edge: .bottom) { if undoable { undoBar } }
             .navigationTitle(Text("Items", bundle: .module))
             .toolbar {
                 // Add: a plain +, the list's own bar's (the Mac's toolbar,
@@ -218,6 +280,43 @@ public struct ItemListScreen: View {
                     .semantic(StarterID.add)
                 }
             }
+    }
+
+    /// Under the list from a deletion to the next thing done.
+    private var undoBar: some View {
+        // Stacked at an accessibility size, where a line holds only one.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.s))
+        return layout {
+            Text("Item Deleted", bundle: .module)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .semantic(StarterID.deleted)
+            Button { send(.undoDelete) } label: {
+                Text("Undo", bundle: .module)
+                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(DesignTokens.Colors.accent)
+            .semantic(StarterID.undo)
+        }
+        // At the edge of the rows' text, 4 pt further in on the iPhone.
+        .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
+        .padding(.vertical, DesignTokens.Spacing.xs)
+        .background(Self.barColor, in: RoundedRectangle(cornerRadius: DesignTokens.Spacing.m))
+        .padding(.horizontal, DesignTokens.Spacing.m)
+        .padding(.bottom, DesignTokens.Spacing.s)
+    }
+
+    /// A row's own, by the system's name: the design system of a project made
+    /// before `surface.row` has no token for it.
+    private static var barColor: Color {
+        #if os(macOS)
+        Color(nsColor: .controlBackgroundColor)
+        #else
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -249,11 +348,20 @@ public struct ItemListScreen: View {
             ForEach(items) { item in
                 // Pressed as a button, as assistive clients and recorded
                 // flows press it; selected as a row.
+                #if os(macOS)
                 Button { open(item.id) } label: { ItemRow(item: item, selected: item.id == selected) }
                     .buttonStyle(.plain)
+                    .contextMenu { commands(item) }
                     .tag(item.id)
+                #else
+                tickable(item, inset: DesignTokens.Spacing.s) { open(item.id) }
+                    .tag(item.id)
+                #endif
             }
         }
+        #if os(macOS)
+        .onDeleteCommand { if let selected { send(.delete(id: selected)) } }
+        #endif
         // The selected row's fill, under its white text.
         .tint(DesignTokens.Colors.accentFill)
     }
@@ -268,11 +376,30 @@ public struct ItemListScreen: View {
     @ViewBuilder private func stackList(_ items: [Item]) -> some View {
         #if !os(macOS)
         List(items) { item in
-            NavigationLink(value: Route.detail(item.id)) { ItemRow(item: item) }
+            tickable(item, inset: DesignTokens.Spacing.m)
         }
         .listStyle(.insetGrouped)
         #endif
     }
+
+    #if os(macOS)
+    /// A row's context menu: what the Item menu does to the opened one.
+    @ViewBuilder private func commands(_ item: Item) -> some View {
+        Button { send(.toggle(id: item.id)) } label: { Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module) }
+        Divider()
+        Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text("Delete Item", bundle: .module) }
+    }
+    #else
+    /// A row that, swiped, offers Delete, as the opened item's bar does.
+    private func tickable(_ item: Item, inset: CGFloat, open: (() -> Void)? = nil) -> some View {
+        TickableRow(item: item, selected: item.id == selected, inset: inset, toggle: { send(.toggle(id: item.id)) }, open: open)
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { send(.delete(id: item.id)) } label: {
+                Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
+            }
+        }
+    }
+    #endif
 }
 
 /// A full-pane state's heading, in the primary text color on every platform:
@@ -359,61 +486,116 @@ struct ListStatus: View {
     }
 }
 
-/// One item as a row: its check, then its title, wrapped, every line of it
-/// at one edge; "New Item" while its title is still to be typed. That and a
-/// done item's title are quiet, but not on the selected row: the
-/// Mac fills it with a grey, the cursor in the item's field, on which quiet
-/// text does not read.
+#if os(macOS)
+/// One item as a row: its check, then its title. The Mac ticks it from its
+/// menus and from the opened item.
 struct ItemRow: View {
     let item: Item
     /// The sidebar's selected row, whatever its fill.
     var selected = false
-    /// Increased on a selected row filled with the accent.
+
+    var body: some View {
+        Label { ItemTitle(item: item, selected: selected) } icon: { ItemCheck(item: item) }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(doneness(item))
+            .semantic(item.id)
+    }
+}
+#endif
+
+/// An item's title in its row, wrapped; "New Item" while it is still to be
+/// typed. That and a done item's title are quiet, but not on the selected
+/// row: the Mac fills it with a grey, the cursor in the item's field, on
+/// which quiet text does not read.
+struct ItemTitle: View {
+    let item: Item
+    var selected = false
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
-        Label {
-            // A long title wraps, as people write them: never cut.
-            name(item)
+        // A long title wraps, as people write them: never cut.
+        name(item)
             // The Mac's sidebar sets its rows to one line.
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .strikethrough(item.done)
-            .foregroundStyle(style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
-        } icon: {
-            // The one bold mark: a done item's check, in the accent.
-            Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(style(item.done ? DesignTokens.Colors.accent : Color.secondary))
-        }
-        .labelStyle(RowLabelStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(doneness(item))
-        .semantic(item.id)
-    }
-
-    /// `color`, but the selection's own foreground on the accent, where no
-    /// other color reads: the accent's check would vanish. Not `.secondary`,
-    /// which a link's icon draws in the tint.
-    private func style(_ color: Color) -> AnyShapeStyle {
-        prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
+            .foregroundStyle(prominence.style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
     }
 }
 
-/// A row's label: the system's, its icon beside its text, but at an
-/// accessibility size the icon above it. There a List's own wraps the text
-/// back under the icon, so its lines, and any the app adds under the title,
-/// start at different edges.
-private struct RowLabelStyle: LabelStyle {
+/// An item's check in its row, the one bold mark: a done item's, in the
+/// accent.
+struct ItemCheck: View {
+    let item: Item
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(prominence.style(item.done ? DesignTokens.Colors.accent : Color.secondary))
+    }
+}
+
+extension BackgroundProminence {
+    /// `color`, but the selection's own foreground on the accent, where no
+    /// other color reads: the accent's check would vanish. Increased on a
+    /// selected row filled with the accent. Not `.secondary`, which a link's
+    /// icon draws in the tint.
+    fileprivate func style(_ color: Color) -> AnyShapeStyle {
+        self == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
+    }
+}
+
+/// One item as the iPhone's and iPad's row: ticked by its check, opened by
+/// the rest of it. No Label: a List's row hides its
+/// icon from VoiceOver, and at the accessibility sizes wraps the title back
+/// under it, so its lines start at two edges; there the check stands above.
+struct TickableRow: View {
+    let item: Item
+    var selected = false
+    /// How far both targets run past the row's text, up and down, into what
+    /// the List leaves there: the row keeps its height, and no target
+    /// reaches the next row's.
+    let inset: CGFloat
+    let toggle: () -> Void
+    /// Opens the item beside the list; nil where a stack's link does, on top.
+    var open: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    func makeBody(configuration: Configuration) -> some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                configuration.icon
-                configuration.title
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            Button(action: toggle) {
+                // The target runs to the title.
+                ItemCheck(item: item)
+                    .imageScale(.large)
+                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+                    .contentShape(Rectangle())
             }
+            // Plain, not borderless, whose tint would hide it on the selection.
+            .buttonStyle(.plain)
+            .padding(.top, stacked ? inset : 0)
+            .accessibilityLabel(Text(item.done ? "Mark “\(name(item))” as not done" : "Mark “\(name(item))” as done", bundle: .module))
+            .semantic(StarterID.check(item.id))
+            opener(stacked)
+                .accessibilityValue(doneness(item))
+                .semantic(item.id)
+        }
+        .padding(.vertical, -inset)
+    }
+
+    @ViewBuilder private func opener(_ stacked: Bool) -> some View {
+        let title = ItemTitle(item: item, selected: selected)
+            .padding(.top, stacked ? DesignTokens.Spacing.xs : inset)
+            .padding(.bottom, inset)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.Controls.minimumTarget, alignment: .leading)
+            .contentShape(Rectangle())
+        if let open {
+            Button(action: open) { title }.buttonStyle(.plain)
         } else {
-            Label(configuration)
+            NavigationLink(value: Route.detail(item.id)) { title }
         }
     }
 }
@@ -443,7 +625,11 @@ public struct ItemDetailScreen: View {
                 // The action under the title's box, as System Settings has
                 // its own: a button alone in a box is a bar of nothing.
                 Section { titleField } footer: {
-                    toggle.frame(maxWidth: .infinity, alignment: .trailing)
+                    HStack {
+                        delete
+                        Spacer()
+                        toggle
+                    }
                 }
                 #else
                 Section { titleField }
@@ -462,7 +648,29 @@ public struct ItemDetailScreen: View {
         }
         #if !os(macOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .primaryAction) { delete } }
         #endif
+    }
+
+    /// The Mac's beside its toggle, under the box; the iPhone's and iPad's a
+    /// trash in the bar.
+    private var delete: some View {
+        // No destructive role: its red on the button's fill is 2.5:1, and
+        // Undo takes the deletion back.
+        Button { send(.delete(id: item.id)) } label: {
+            #if os(macOS)
+            Text("Delete Item", bundle: .module)
+            #else
+            Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
+                .labelStyle(.iconOnly)
+                .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
+                .contentShape(Rectangle())
+            #endif
+        }
+        #if !os(macOS)
+        .buttonStyle(.borderless)
+        #endif
+        .semantic(StarterID.delete)
     }
 
     private var titleField: some View {

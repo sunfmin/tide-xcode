@@ -1,0 +1,10 @@
+{
+  "tree": "3fc84eafcc282f742375254f90c3e2a12a805b73+4c7e3950f2c596e9",
+  "lines": 216,
+  "serves": "tide-xcode#225",
+  "considered": "ItemRow and its RowLabelStyle (replaced on iOS, RowLabelStyle deleted); Binding/UndoManager in each view (one DeletionUndo follows the state instead); sized(_:) and TickableRow's AnyView closure (deleted)",
+  "reviewer": "codex:01a27dcb-1513-7832-a0c8-3f689f711f56:default",
+  "author": "claude-code:ba76408a-659f-551e-be5f-15c29009e7f4:opus",
+  "cut": "In Screens.swift, use one ItemRow with shared title, check, and foreground styling, keeping the macOS Label and the iOS two-control layout in platform-specific bodies. Let the iOS row choose Button for the sidebar and NavigationLink for the stack so tickable can drop its AnyView closure. In Variant.swift, select the framed macOS view or self with #if inside variant(_:) and remove sized(_:). In ScenarioTests.swift, start the undo-order and refresh tests from the finished delete-item scenario to reuse the first deletion.",
+  "answer": "Made: the row chooses Button or NavigationLink itself, with no AnyView closure; sized(_:) is an #if in variant(_:); both tests start from delete-item. Not made: one ItemRow with platform bodies, as the test of the iOS row's layout at accessibility sizes runs on the Mac and draws TickableRow there; title, check and foreground are already shared views."
+}
