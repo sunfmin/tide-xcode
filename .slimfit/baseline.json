@@ -288,6 +288,14 @@
       "commits_90d": 26,
       "commits_total": 26,
       "reason": "the executable's entry: its usage text, its flags read into Options, and one switch into TideHost, which holds the behaviour; its churn is each new flag"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
+      "prod_lines": 116,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "the reference prototype's scenarios as data, one entry each, read through the Prototype protocol; its size is their count"
     }
   ],
   "kept_spans": [
