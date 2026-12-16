@@ -162,15 +162,16 @@ enum Evidence {
     /// frame's pixels: nil for one that shows no words, or not all of them,
     /// past the window's edge or under one of `bars`, one that draws them
     /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
-    /// from its words. A control's `pictures` are none of them.
-    private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], pictures: [CGRect]) -> (text: String, on: String)? {
+    /// from its words. What is drawn in `parts`, a control's own parts and
+    /// pictures, is none of them.
+    private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
         let drawn = item.words ?? item.frame
         guard !drawn.isNull else { return nil }
-        return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 } + pictures, label: labelled.contains(item.role))
+        return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`
@@ -258,7 +259,7 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: item.frame, outside: own) {
                 prominent = share >= Pixels.filledShare
             }
-            let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts, pictures: own)
+            let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts + own)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
