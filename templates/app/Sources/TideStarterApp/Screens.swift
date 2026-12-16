@@ -724,8 +724,9 @@ public struct ItemDetailScreen: View {
     /// The Mac's beside its toggle, under the box; the iPhone's and iPad's a
     /// trash in the bar.
     private var delete: some View {
-        // No destructive role: its red on the button's fill is 2.5:1, and
-        // Undo takes the deletion back.
+        // In the label's color, not the accent: it is not the thing to do
+        // next. No destructive role: its red on the button's fill is 2.5:1,
+        // and Undo takes the deletion back.
         Button { send(.delete(id: item.id)) } label: {
             #if os(macOS)
             Text("Delete Item", bundle: .module)
@@ -739,6 +740,7 @@ public struct ItemDetailScreen: View {
         #if !os(macOS)
         .buttonStyle(.borderless)
         #endif
+        .tint(DesignTokens.Colors.textPrimary)
         .semantic(StarterID.delete)
     }
 
