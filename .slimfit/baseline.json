@@ -458,12 +458,6 @@
       "reason": "the rise bought the end-to-end tests of the real binary: the WebdriverIO conformance and webdriver cases, swift builds of the hosts and generated projects, real xcodebuild archives; their time is the real programs they check"
     },
     {
-      "suite": "runtime",
-      "metric": "test_seconds",
-      "level": 119.788,
-      "reason": "the rise bought the macOS host's real captures and the iOS builds the host tests check; each slow test's time is the real drawing or build it checks (kept as slow-test)"
-    },
-    {
       "suite": "starter",
       "metric": "uncovered_lines",
       "level": 609.0,
@@ -492,6 +486,12 @@
       "metric": "uncovered_lines",
       "level": 166.0,
       "reason": "the rise bought the sidebar, the toolbar composer and the sheet the hosts' capture tests draw: SwiftUI bodies only a host runs, kept as one span"
+    },
+    {
+      "suite": "runtime",
+      "metric": "test_seconds",
+      "level": 301.339,
+      "reason": "the rise bought the Mac host's captures in a process of their own, the kept simulators' claims and each control's reading from real drawn windows; of the slowest, the hung session's test is cut (44 and 79 s to 7 and 9 s, back to back), and the others' time is the real builds, drawings and waits they check"
     }
   ],
   "measured": {
