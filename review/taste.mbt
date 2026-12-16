@@ -759,8 +759,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // Two centred on one axis are aligned by their centres, as
       // ContentUnavailableView stacks its title and its action.
       let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      // Two of one trailing edge, neither on the other's row, are a column
+      // aligned on it (labels left of a figure): each starts where its
+      // words make it.
+      let ended = !along && (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
       if j > i &&
         !centred &&
+        !ended &&
         !follows[i] &&
         !follows[j] &&
         edge >= edge_least &&

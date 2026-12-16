@@ -1198,7 +1198,7 @@ test "spacing: only a sibling on its own row, ending before it, puts it after" {
   let label = line("label", "Strecke", [300, 124, 47, 16])
   let value = line("value", "21,4 km", [355, 124, 47, 16])
   let first = line("first", "Aufstieg", [351, 164, 51, 16])
-  let second = line("second", "Abstieg", [355, 204, 47, 16])
+  let second = line("second", "Abstieg", [355, 204, 52, 16])
   assert_eq(finds("spacing", [label, value, first, second], platform="macOS"), [
     "spacing:S/s#second",
   ])
@@ -1875,13 +1875,13 @@ test "spacing: right to left, the leading edge is the right one, and what preced
   let mirrored = elements => {
     finds("spacing", elements, platform="macOS", right_to_left=true)
   }
-  // Two rows of one right edge, widths 3 pt apart.
+  // Two rows whose left edges are 3 pt apart, their right ones 10.
   let a = line("a", "First", [902, 100, 105, 20])
-  let shared = line("b", "Second", [899, 136, 108, 20])
+  let shared = line("b", "Second", [899, 136, 118, 20])
   assert_eq(mirrored([a, shared]), [])
   assert_eq(finds("spacing", [a, shared], platform="macOS"), ["spacing:S/s#b"])
-  // Two of one left edge, their right ones 3 pt apart.
-  let nudged = line("b", "Second", [902, 136, 108, 20])
+  // Two whose right edges are 3 pt apart, their left ones 10.
+  let nudged = line("b", "Second", [892, 136, 118, 20])
   assert_eq(mirrored([a, nudged]), ["spacing:S/s#b"])
   assert_eq(finds("spacing", [a, nudged], platform="macOS"), [])
   // Values after their labels, left of them, start wherever those end.
@@ -2185,4 +2185,26 @@ test "mac_sizing: a field of several lines is as tall as they are; a one-line fi
   assert_eq(finds("mac_sizing", [unsaid], platform="macOS"), [
     "mac_sizing:S/s#detail.notes",
   ])
+}
+
+///|
+test "spacing: a column aligned on its trailing edge has leading edges where its words end; trailing edges apart are judged" {
+  // Labels left of a figure, a `VStack(alignment: .trailing)`: both end at 348.
+  let early = line("text", "9 AM – 12 PM", [284, 200.5, 64, 13], points=13)
+  let late = line("text-2", "6 AM – 9 AM", [288, 370.5, 60, 13], points=13)
+  assert_eq(finds("spacing", [early, late], platform="macOS"), [])
+  // Trailing edges 2 pt apart, leading 4: meant as one leading edge.
+  let nudged = line("text-2", "6 AM – 9 AM", [288, 370.5, 62, 13], points=13)
+  assert_eq(finds("spacing", [early, nudged], platform="macOS"), [
+    "spacing:S/s#text-2",
+  ])
+  // Right to left, the trailing edge is the left one.
+  let mirrored = elements => {
+    finds("spacing", elements, platform="macOS", right_to_left=true)
+  }
+  let first = line("text", "9 AM – 12 PM", [300, 200.5, 64, 13], points=13)
+  let second = line("text-2", "6 AM – 9 AM", [300, 370.5, 60, 13], points=13)
+  assert_eq(mirrored([first, second]), [])
+  let off = line("text-2", "6 AM – 9 AM", [298, 370.5, 62, 13], points=13)
+  assert_eq(mirrored([first, off]), ["spacing:S/s#text-2"])
 }
