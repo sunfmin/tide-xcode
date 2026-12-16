@@ -256,6 +256,14 @@
       "commits_90d": 119,
       "commits_total": 119,
       "reason": "two thirds is the manual's text, the rest one request() from arguments to core's Request, then one call into service; its churn is each command's help, which belongs beside the command it describes"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/rules.mbt",
+      "prod_lines": 814,
+      "commits_90d": 56,
+      "commits_total": 56,
+      "reason": "deep behind run and unjudged: each rule's help and finding, and the geometry of the system's own controls, private and shared with taste.mbt; its churn is what trials taught of that geometry, and a split would only spread one reading of a capture"
     }
   ],
   "kept_spans": [
