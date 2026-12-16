@@ -30,7 +30,9 @@ public struct Element: Codable, Equatable {
     /// A button drawn filled with a saturated color, as
     /// `.borderedProminent` and the default action are, and not with a
     /// picture, whose colors are none of a fill's, nor a picture it stands
-    /// on and draws no fill of its own over (`Evidence.bare`); or, on iOS, a
+    /// on and draws no fill of its own over (`Evidence.bare`), nor a shape
+    /// its label fills (`Drawings.shapes`: a `.plain` button's, a tray's
+    /// cell); or, on iOS, a
     /// bar's button in its confirmation placement; never a `selected` one,
     /// whose fill (an opened List row's) is its state, not an action.
     public var prominent: Bool
@@ -316,7 +318,9 @@ enum Evidence {
             let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
-            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn)) {
+            // A shape its label draws is no style's fill, whatever its color.
+            let shapes = Evidence.own(drawings.shapes, in: drawn)
+            if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn) + shapes) {
                 prominent = share >= Pixels.filledShare
             }
             let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: Evidence.own(drawings.words, in: drawn))
