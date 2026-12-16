@@ -304,7 +304,12 @@ final class SimulatorTests: XCTestCase {
         let services = Simulator.unused
         XCTAssertEqual(Set(services).count, services.count)
         let restart = ["shutdown U", "boot U", "bootstatus U"]
-        XCTAssertEqual(try trimmed([]), services.map { "disable system/\($0)" } + restart)
+        let all = try trimmed([])
+        XCTAssertEqual(all.dropLast(restart.count).sorted(), services.map { "disable system/\($0)" }.sorted(), "each once, several at a time")
+        XCTAssertEqual(Array(all.suffix(restart.count)), restart, "once all are off")
+        for kept in ["nanoregistryd", "InputUI", "diagnosticd", "sleepd", "MapKit.SnapshotService", "geod"] {
+            XCTAssertFalse(services.contains("com.apple.\(kept)"), "\(kept) stays on (docs/adr/0043-trimmed-simulators.md)")
+        }
         XCTAssertEqual(try trimmed(Array(services.dropLast())), ["disable system/\(services.last!)"] + restart, "a service added to the list")
         XCTAssertEqual(try trimmed(services), [], "trimmed before: left as it runs")
         XCTAssertEqual(try trimmed(services + ["com.apple.back"]), ["enable system/com.apple.back"] + restart, "a service taken off the list")
