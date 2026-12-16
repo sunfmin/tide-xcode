@@ -8,7 +8,7 @@ Build the catalog into the binary from `design/apple.jsonl` at each build, so `g
 
 ## Severity
 
-Deterministic rules on host captures decide Errors and Warnings. A reviewer's verdict contains only Warnings and Review items. An explanation can resolve a Warning, but never an Error. A Warning missing from the next revision's evidence counts as corrected. Review items carry the reviewer's evidence for the owner; the tool does not judge them.
+Deterministic rules on host captures decide Errors and Warnings. A reviewer's verdict contains only Warnings and Review items. An explanation can resolve a Warning, but never an Error. A Warning missing from the next revision's evidence counts as corrected. Review items carry the reviewer's evidence for the owner; the tool does not judge them. What makes a reviewer's finding one or the other, and keeps it so from run to run: [ADR 0049](0049-a-fault-stands-on-its-picture.md).
 
 ## Reviewer
 

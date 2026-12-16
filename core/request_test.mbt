@@ -19,8 +19,9 @@ test "every request reads back from its JSON" {
     ),
     Tokens(verb=Swift, system="s.json"),
     Review(Ask({ ..change, base: None, })),
-    Review(Run(request="-")),
+    Review(Run(request="-", last=None)),
     Review(Check(change, record=Some("r.json"), explanations=None)),
+    Review(Run(request="r.json", last=Some("l.json"))),
     Check(dir="Todo"),
     Evidence(dir="Todo", platforms=[]),
     Evidence(dir="Todo", platforms=[MacOS, IPadOS]),
@@ -36,7 +37,7 @@ test "every request reads back from its JSON" {
   }
   assert_eq(
     ToJson::to_json(requests[4]).stringify(),
-    "{\"command\":\"review\",\"verb\":\"run\",\"request\":\"-\"}",
+    "{\"command\":\"review\",\"verb\":\"run\",\"request\":\"-\",\"last\":null}",
   )
 }
 

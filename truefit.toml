@@ -1175,7 +1175,25 @@ source = "docs/adr/0042-partial-evidence.md:11"
 check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
 
 [[promise]]
+name = "review-item-never-returns-a-warning"
+says = "A review item on an unchanged capture never comes back as a warning, and a warning there is cleared by an explanation, not by asking again."
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:9"
+check = ["test a fault on an unchanged capture stands as first judged, whatever the next reviewer calls it", "test review run --last: a review item stands when the next reviewer calls it a warning; an edited last record is refused"]
+
+[[promise]]
+name = "changed-capture-judged-anew"
+says = "A capture redrawn one color level apart has another digest and is judged anew."
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:36"
+check = ["test nothing stands on a changed capture, and another fault is judged anew"]
+
+[[promise]]
 name = "words-that-do-not-fit-are-truncated"
 says = "On iOS and iPadOS an element whose words do not fit its width is `truncated`."
 source = "docs/adr/0046-words-that-do-not-fit.md:7"
 check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]
+
+[[promise]]
+name = "signature-finding-never-stands"
+says = "A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture."
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:13"
+check = ["test a finding on the app's signature never stands, and none hides it: it rests on the plan"]
