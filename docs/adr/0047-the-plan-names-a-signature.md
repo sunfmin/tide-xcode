@@ -1,4 +1,4 @@
-# 0045 · The plan names a signature, and the review holds the app to it
+# 0047 · The plan names a signature, and the review holds the app to it
 
 Accepted 2026-12-16. Felix asked that the plan name "the one element that shows the app's subject rather than names it", after six trial apps in a row came out as the starter's list with checks in another accent color, the last of them passing a review that said so.
 
