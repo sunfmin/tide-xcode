@@ -63,6 +63,33 @@ final class IOSHostSetupTests: XCTestCase {
         XCTAssertEqual(mac.refusal(team: "T1", bundleID: "dev.tidexcode.host", certificate: sha1, device: "MAC-1", now: now), "not for iOS")
     }
 
+    /// Of the profiles that let it run: the app's own before a wildcard,
+    /// however long that lasts, then the one that expires last. With none,
+    /// the refusal names why each is not it.
+    func testTheAppsOwnProfileIsPickedBeforeAWildcardThenTheOneThatExpiresLast() throws {
+        let certificate = Data("the identity's certificate".utf8)
+        let sha1 = Insecure.SHA1.hash(data: certificate).map { String(format: "%02X", $0) }.joined()
+        func profile(_ name: String, _ bundle: String, days: Double, device: String = "MAC-1") -> Profile {
+            Profile([
+                "Name": name, "TeamIdentifier": ["T1"], "ExpirationDate": Date().addingTimeInterval(days * 86400),
+                "Platform": ["iOS"], "ProvisionedDevices": [device], "DeveloperCertificates": [certificate],
+                "Entitlements": ["application-identifier": "T1.\(bundle)"],
+            ], path: URL(fileURLWithPath: "/\(name).mobileprovision"))
+        }
+        func pick(_ profiles: [Profile]) throws -> String {
+            try Profile.pick(profiles, team: "T1", bundleID: "dev.app", certificate: sha1, device: "MAC-1", in: [URL(fileURLWithPath: "/profiles")]).name
+        }
+        let (wildcard, longer) = (profile("wildcard", "*", days: 300), profile("longer", "*", days: 350))
+        let (own, later) = (profile("own", "dev.app", days: 10), profile("later", "dev.app", days: 20))
+        let elsewhere = profile("elsewhere", "dev.app", days: 400, device: "MAC-2")
+        XCTAssertEqual(try pick([longer, wildcard]), "longer")
+        XCTAssertEqual(try pick([longer, later, own, elsewhere]), "later")
+        XCTAssertThrowsError(try pick([elsewhere, profile("old", "*", days: -1)])) { error in
+            XCTAssertTrue("\(error)".contains("in /profiles: elsewhere: without this Mac; old: expired."), "\(error)")
+        }
+        XCTAssertThrowsError(try pick([])) { XCTAssertTrue("\($0)".contains("there are none"), "\($0)") }
+    }
+
     func testTheAppIsAnIOSAppForIPhoneAndIPadNamingItsLibraryAndRevision() {
         let info = IOSHost.info(bundleID: "dev.tidexcode.host.2", library: "libTasksScenes.dylib", revision: "abc123")
         XCTAssertEqual(info["CFBundleIdentifier"] as? String, "dev.tidexcode.host.2")
