@@ -204,14 +204,7 @@ public final class IOSHost: Hosting {
             return (try Launched.start(bundle.app, bundleID: candidates[0], on: device, in: directory), candidates[0], bundle.seconds)
         }
         if let simulator {
-            _ = Claims.endOnExit
-            let key = IOSHost.claim(simulator)
-            var told = false
-            while case .held(let owners) = claims.take([key]) {
-                if !told { FileHandle.standardError.write(Data("tide-host: the simulator \(Simulator.name(simulator.family)) is held by \(claims.owners(owners)): waiting for it\n".utf8)) }
-                told = true
-                usleep(500_000)
-            }
+            let key = try Simulator.hold([{ simulator }], claims: claims).claim
             do {
                 let bundle = try first ?? assemble(candidates[0])
                 let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
@@ -386,7 +379,7 @@ public final class IOSHost: Hosting {
         watcher = nil
         running?.end()
         running = nil
-        if let simulator { Claims.shared.release(IOSHost.claim(simulator)) } else if device == nil { Claims.shared.release(bundleID) }
+        if let simulator { Claims.shared.release(simulator.claim) } else if device == nil { Claims.shared.release(bundleID) }
         sessions = [:]
         try? FileManager.default.removeItem(at: scratch)
     }
@@ -398,9 +391,6 @@ public final class IOSHost: Hosting {
     public static func inSimulator(_ verb: String, asked: String?) -> Bool {
         asked.map { $0 == "simulator" } ?? (verb == "captures")
     }
-
-    /// What a run claims of `simulator` while its app runs there.
-    static func claim(_ simulator: Simulator) -> String { "simulator.\(simulator.udid)" }
 
     /// The pid of the app running now.
     public var pid: Int32? { running?.runtime.pid }

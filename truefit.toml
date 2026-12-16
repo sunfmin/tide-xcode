@@ -906,6 +906,24 @@ source = "docs/adr/0025-simulator-captures.md:7"
 check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened"]
 
 [[promise]]
+name = "kept-simulators-trimmed"
+says = "The run that holds one turns off those still on, with `launchctl disable`, and restarts it"
+source = "docs/adr/0043-trimmed-simulators.md:7"
+check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn"]
+
+[[promise]]
+name = "trimmed-list-reaches-each-simulator"
+says = "So the list reaches each simulator at its next run and never under another run."
+source = "docs/adr/0043-trimmed-simulators.md:7"
+check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
+
+[[promise]]
+name = "two-kept-simulators-alike"
+says = "There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds."
+source = "docs/adr/0043-trimmed-simulators.md:9"
+check = ["test SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
+
+[[promise]]
 name = "simulator-app-unsigned"
 says = "The library and the app are built for the simulator, unsigned, and installed again only when what they were built from changed."
 source = "docs/adr/0025-simulator-captures.md:13"
