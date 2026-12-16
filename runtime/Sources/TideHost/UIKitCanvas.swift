@@ -297,6 +297,25 @@ final class Canvas {
     /// (`SimulatorTests`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 
+    /// The maps the window draws live, in sight.
+    var maps: [UIView] {
+        guard let kind = LiveMap.view else { return [] }
+        func maps(in view: UIView) -> [UIView] {
+            if view.isHidden || view.alpha < 0.01 { return [] }
+            return view.isKind(of: kind) ? [view] : view.subviews.flatMap(maps)
+        }
+        return maps(in: window).filter { $0.convert($0.bounds, to: window).intersects(window.bounds) }
+    }
+
+    /// `view`'s own picture, whatever is drawn over it.
+    func picture(_ view: UIView) -> Data? {
+        let format = UIGraphicsImageRendererFormat(for: container.traitCollection)
+        format.scale = 1
+        return UIGraphicsImageRenderer(bounds: view.bounds, format: format).pngData { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+    }
+
     /// The scene's size in points.
     var size: CGSize { window.bounds.size }
 
@@ -840,7 +859,7 @@ final class Canvas {
             let listed = Set(children.map(ObjectIdentifier.init))
             children += view.subviews.filter { !listed.contains(ObjectIdentifier($0)) && !$0.isHidden }
         }
-        return children
+        return LiveMap.own(children, of: element)
     }
 }
 

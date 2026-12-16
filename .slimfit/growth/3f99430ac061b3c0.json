@@ -1,0 +1,10 @@
+{
+  "tree": "781a55785f5a463b7ad30ae1db6ce02e32952181+988ff5557ebd6cdd",
+  "lines": 125,
+  "serves": "tide-xcode#289",
+  "considered": "Pixels.dominant and saturatedShare (neither answers a share of one color); the undrawn and beyond fields (undrawn fails the scenario, beyond is a height); settle in each canvas (a transition's, no picture compared)",
+  "reviewer": "codex:01a27ff4-a44a-7ec0-9dcf-ec5a0b419966:default",
+  "author": "claude-code:9d18c85b-f3eb-5a53-9a2d-7cb9f66fa133:opus",
+  "cut": "In runtime/Sources/TideHost/LiveMap.swift, inline the single-use 0.6 s constant into settle’s default and remove the holds wrapper. In runtime/Sources/TideHost/Evidence.swift, fold PNG decoding and the 60% cutoff into the new Pixels query while reusing sample and bucket. In runtime/Tests/TideHostTests/LiveMapTests.swift, assert against that query directly.",
+  "answer": "The constant is inlined. holds stays: the 60 % cutoff is a fact of MapKit's placeholders, measured and kept with the map's code, while Pixels answers what a picture's pixels are and already reuses sample and bucket; settle asks it twice and the tests assert it."
+}

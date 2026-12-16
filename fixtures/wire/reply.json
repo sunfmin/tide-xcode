@@ -90,6 +90,7 @@
     ],
     "height" : 1704,
     "host" : "iOS",
+    "mapless" : true,
     "path" : "list-two/iphone-dark-xxl.png",
     "platform" : "iPhone",
     "presentation" : {

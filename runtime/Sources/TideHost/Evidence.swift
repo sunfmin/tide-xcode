@@ -505,6 +505,14 @@ struct Pixels {
     /// share one.
     static func bucket(_ rgb: UInt32) -> UInt32 { rgb & 0xFCFCFC }
 
+    /// The share of the picture its commonest color fills, by `bucket`.
+    var largestShare: Double {
+        var counts: [UInt32: Int] = [:]
+        let all = CGRect(x: 0, y: 0, width: width / scale, height: height / scale)
+        let total = sample(all, excluding: []) { counts[Pixels.bucket($0), default: 0] += 1 }
+        return Double(counts.values.max() ?? 0) / Double(max(total, 1))
+    }
+
     /// Whether nothing is drawn in most of `rect` outside `excluding`.
     func clear(in rect: CGRect, excluding: [CGRect]) -> Bool {
         var clear = 0

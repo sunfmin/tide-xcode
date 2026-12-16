@@ -5,12 +5,12 @@ import QuartzCore
 /// Accessibility says nothing of them: a button's label reads the same over
 /// a picture as over its words.
 struct Drawings {
-    /// Each `Canvas` and each image, a symbol among them.
+    /// Each `Canvas`, each image, a symbol among them, and each live map.
     var pictures: [CGRect] = []
     /// Each text, all its lines one.
     var words: [CGRect] = []
 
-    private static let pictureLayers: Set<String> = ["RBDrawingLayer", "ImageLayer"]
+    private static let pictureLayers: Set<String> = ["RBDrawingLayer", "ImageLayer", "VKMapView"]
     private static let wordLayers: Set<String> = ["CGDrawingLayer"]
 
     /// The part of each shown in the layer `root`, as `inScene` places a

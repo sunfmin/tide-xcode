@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "MapKit's own `isFullyDrawn`: on the iPhone true before the labels, on the iPad often never, and on a Mac without its map service true over a bare grid.",
+  "source": "docs/adr/0058-a-live-map-is-waited-for.md:34"
+}

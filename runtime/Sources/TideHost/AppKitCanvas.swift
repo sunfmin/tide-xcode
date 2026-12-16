@@ -34,7 +34,7 @@ enum Accessibility {
     }
 
     static func children(_ element: NSObject) -> [NSObject] {
-        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
+        LiveMap.own((attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? [], of: element)
     }
 
     /// Whether `element` is drawn as chosen: its own selection, or that of
@@ -316,6 +316,7 @@ final class Canvas {
         let drawn = try make(alpha: true)
         Vibrancy.hiding(placeholderLabels) {
             frame.cacheDisplay(in: bounds, to: drawn)
+            drawMarkers(of: frame, in: bounds, into: drawn)
             if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
             drawSheets(in: bounds, into: drawn)
         }
@@ -415,6 +416,44 @@ final class Canvas {
                 symbol.draw(in: viewer.convert(viewer.bounds, to: frame))
             }
         }
+    }
+
+    /// The maps the window and its sheets draw live, each kept drawing: out
+    /// of sight, as this window always is, MapKit drops a map's tiles after
+    /// 5 s (macOS 27.2).
+    var maps: [NSView] {
+        guard let kind = LiveMap.view else { return [] }
+        let maps = ([window] + sheets).compactMap(\.contentView).flatMap(Canvas.views)
+            .filter { $0.isKind(of: kind) && !$0.isHiddenOrHasHiddenAncestor && !$0.visibleRect.isEmpty }
+        for map in maps where map.responds(to: NSSelectorFromString("setContinueToRenderWhenOccluded:")) {
+            map.setValue(true, forKey: "continueToRenderWhenOccluded")
+        }
+        return maps
+    }
+
+    /// `view`'s own picture, whatever is drawn over it.
+    func picture(_ view: NSView) -> Data? {
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap.representation(using: .png, properties: [:])
+    }
+
+    /// Draws the balloon of each marker on the window's maps, which
+    /// `cacheDisplay` leaves out, its title drawn (macOS 27.2).
+    private func drawMarkers(of frame: NSView, in bounds: NSRect, into bitmap: NSBitmapImageRep) {
+        guard LiveMap.view != nil, let context = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext else { return }
+        for balloon in Canvas.views(in: frame) where String(describing: type(of: balloon)) == "MKMarkerBalloonView" && !balloon.isHiddenOrHasHiddenAncestor {
+            guard let map = sequence(first: balloon, next: \.superview).first(where: { $0.isKind(of: LiveMap.view!) }) else { continue }
+            let shape = balloon.convert(balloon.bounds, to: frame)
+            context.saveGState()
+            context.translateBy(x: -bounds.minX, y: -bounds.minY)
+            context.clip(to: map.convert(map.visibleRect, to: frame))
+            context.translateBy(x: shape.minX, y: shape.maxY)
+            context.scaleBy(x: 1, y: -1)
+            balloon.layer?.render(in: context)
+            context.restoreGState()
+        }
+        context.flush()
     }
 
     /// `view` and every view under it.

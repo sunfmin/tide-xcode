@@ -1075,6 +1075,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
     runtime: None,
     undrawn: None,
     beyond: None,
+    mapless: None,
   }
   c
 }
@@ -1161,6 +1162,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
           ..mac.captures[0],
           right_to_left: Some(true),
           beyond: Some({ above: 0, below: 640, }),
+          mapless: Some(true),
         },
       ]),
       ios,
@@ -1171,8 +1173,8 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(
     @review.Evidence::read(mirrored, "the evidence")
     .captures()
-    .map(c => (c.right_to_left, c.beyond)),
-    [(true, Some({ above: 0, below: 640, })), (false, None)],
+    .map(c => (c.right_to_left, c.beyond, c.mapless)),
+    [(true, Some({ above: 0, below: 640, }), true), (false, None, false)],
   )
   let bare = @hostwire.Capture::{
     ..host_capture("iphone-6.3-dark-zh-Hans-accessibility3", "iOS"),
