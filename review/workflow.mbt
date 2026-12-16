@@ -582,11 +582,8 @@ pub fn Record::new(
   let findings = [
     ..carried.standing,
     ..carried.others.filter_map(o => {
-      if restated.iter().any(r => r.finding == o.0) {
-        None
-      } else {
-        Some(o.1)
-      }
+      guard !restated.iter().any(r => r.finding == o.0) else { None }
+      Some(o.1)
     }),
   ]
   let r = {

@@ -22,18 +22,10 @@ pub let restatement_instructions : String =
 /// A finding of the verdict that states a standing one again: its place in
 /// the verdict's findings, and the standing one's in the record's, both
 /// from 0.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub struct Restated {
   finding : Int32
   standing : Int32
-}
-
-///|
-pub impl ToJson for Restated with fn to_json(self) {
-  {
-    "finding": Json::number(self.finding.to_double()),
-    "standing": Json::number(self.standing.to_double()),
-  }
 }
 
 ///|
@@ -41,14 +33,8 @@ pub impl ToJson for Restated with fn to_json(self) {
 /// is its JSON as the reviewer reads it.
 pub struct Restatement {
   text : String
-  /// Each pair the answer may name.
-  pairs : Array[Restated]
-}
-
-///|
-/// The question's JSON, as the reviewer reads it.
-pub fn Restatement::text(self : Restatement) -> String {
-  self.text
+  /// The candidates of each finding asked of, by its place.
+  candidates : Map[Int32, Array[Int32]]
 }
 
 ///|
@@ -80,7 +66,7 @@ pub fn Restatement::new(
   last~ : Record,
 ) -> Restatement? {
   let carried = Carried::new(verdict, captures, Some(last))
-  let pairs = []
+  let asked : Map[Int32, Array[Int32]] = Map([])
   let findings = []
   for other in carried.others {
     let (n, finding) = other
@@ -89,19 +75,19 @@ pub fn Restatement::new(
     for i, s in carried.standing {
       if s.state() == finding.state() {
         candidates.push(i)
-        pairs.push({ finding: n, standing: i, })
       }
     }
     if !candidates.is_empty() {
+      asked[n] = candidates
       let json = numbered("finding", n, finding)
       json["candidates"] = ToJson::to_json(candidates)
       findings.push(Json::object(json))
     }
   }
-  guard !pairs.is_empty() else { return None }
+  guard !asked.is_empty() else { return None }
   let standing = []
   for i, s in carried.standing {
-    if pairs.iter().any(p => p.standing == i) {
+    if asked.values().any(c => c.contains(i)) {
       standing.push(Json::object(numbered("standing", i, s)))
     }
   }
@@ -112,7 +98,7 @@ pub fn Restatement::new(
     "standing": Json::array(standing),
     "findings": Json::array(findings),
   }
-  Some({ text: question.stringify(), pairs, })
+  Some({ text: question.stringify(), candidates: asked, })
 }
 
 ///|
@@ -132,7 +118,7 @@ pub fn Restatement::read(
   for i, r in o.items("restated") {
     let path = "\{o.at("restated")}[\{i}]"
     let r = restated(r, path)
-    guard self.pairs.contains(r) else {
+    guard self.candidates.get(r.finding) is Some(c) && c.contains(r.standing) else {
       raise @input.BadInput(
         "\{path} pairs finding \{r.finding} with \{r.standing}, no candidate of it",
       )

@@ -165,30 +165,23 @@ async fn[T] ask_twice(
   answer~ : String,
   read : (Json) -> T raise @input.InputError,
 ) -> T? {
-  let attempt = async fn() -> Result[T, String] {
+  for again in [true, false] {
     let (out, err) = ask(reviewer, text, input~)
-    Ok(read(@input.parse(out, "the \{answer}"))) catch {
-      e => Err("\{e.message()}; \{said(out, err)}")
+    return Some(read(@input.parse(out, "the \{answer}"))) catch {
+      e => {
+        let why = "\{e.message()}; \{said(out, err)}"
+        say(
+          if again {
+            "review run: the reviewer answered no \{answer} on \{question}, asking once more: \{why}"
+          } else {
+            "review run: left \{question} unanswered, after a second answer that is no \{answer}: \{why}"
+          },
+        )
+        continue
+      }
     }
   }
-  let answered = match attempt() {
-    Err(first) => {
-      say(
-        "review run: the reviewer answered no \{answer} on \{question}, asking once more: \{first}",
-      )
-      attempt()
-    }
-    ok => ok
-  }
-  match answered {
-    Ok(read) => Some(read)
-    Err(why) => {
-      say(
-        "review run: left \{question} unanswered, after a second answer that is no \{answer}: \{why}",
-      )
-      None
-    }
-  }
+  None
 }
 
 ///|
@@ -285,7 +278,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           say("review run: asking which findings restate standing ones")
           restated = ask_twice(
             reviewer,
-            question.text(),
+            question.text,
             input="\{dir}/restatement.json",
             question="the restatement question",
             answer="restated list",

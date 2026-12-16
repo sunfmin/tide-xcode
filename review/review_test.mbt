@@ -1405,7 +1405,7 @@ fn restating(
   }
   let restated = question.read(restated_answer(said))
   (
-    @input.parse(question.text(), "the question"),
+    @input.parse(question.text, "the question"),
     reviewed(r, findings, last~, restated~),
   )
 }

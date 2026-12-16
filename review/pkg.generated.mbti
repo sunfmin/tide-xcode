@@ -338,20 +338,18 @@ pub fn Request::revision(Self) -> String
 pub fn Request::scope(Self) -> Scope
 pub impl @json.ToJson for Request
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Restated {
   finding : Int32
   standing : Int32
 }
-pub impl @json.ToJson for Restated
 
 pub struct Restatement {
   text : String
-  pairs : Array[Restated]
+  candidates : Map[Int32, Array[Int32]]
 }
 pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], last~ : Record) -> Self?
 pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
-pub fn Restatement::text(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Reviewer {
