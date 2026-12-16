@@ -1,4 +1,4 @@
-# 0045 · A reviewer's fault stands on its picture as first judged
+# 0049 · A reviewer's fault stands on its picture as first judged
 
 Accepted 2026-12-16, Claude for Felix, under [ADR 0008](0008-review-workflow.md), after a trial whose last revision was blocked by a warning on a picture the review before had let by as a review item.
 

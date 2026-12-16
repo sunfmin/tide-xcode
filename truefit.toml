@@ -1177,11 +1177,11 @@ check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evid
 [[promise]]
 name = "review-item-never-returns-a-warning"
 says = "A review item on an unchanged capture never comes back as a warning, and a warning there is cleared by an explanation, not by asking again."
-source = "docs/adr/0045-a-fault-stands-on-its-picture.md:9"
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:9"
 check = ["test a fault on an unchanged capture stands as first judged, whatever the next reviewer calls it", "test review run --last: a review item stands when the next reviewer calls it a warning; an edited last record is refused"]
 
 [[promise]]
 name = "changed-capture-judged-anew"
 says = "A capture redrawn one color level apart has another digest and is judged anew."
-source = "docs/adr/0045-a-fault-stands-on-its-picture.md:33"
+source = "docs/adr/0049-a-fault-stands-on-its-picture.md:33"
 check = ["test nothing stands on a changed capture, and another fault is judged anew"]
