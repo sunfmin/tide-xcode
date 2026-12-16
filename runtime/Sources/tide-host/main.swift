@@ -88,7 +88,8 @@ let usage = """
 
     --targets names the target platforms the project declares, comma
     separated: `captures` draws, and names uncovered, only their variants,
-    so a project without iPadOS gets no iPad capture. tide-xcode passes its
+    so a project without iPadOS gets no iPad capture. In the simulators,
+    iPadOS without iOS starts the iPad's alone. tide-xcode passes its
     manifest's `platforms`.
 
     --device runs the iOS host's app on that iPhone or iPad instead of this
@@ -211,7 +212,7 @@ func main() {
         case .iOS:
             if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
                 let scratch = scratch.appendingPathComponent("ios")
-                let hosts = try SimulatorHosts { device in
+                let hosts = try SimulatorHosts(targets: options.targets) { device in
                     try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
                                 scratch: scratch.appendingPathComponent(device), simulator: try Simulator.kept(device))
                 }
