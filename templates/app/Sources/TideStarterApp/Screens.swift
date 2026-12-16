@@ -416,11 +416,11 @@ struct ListStatus: View {
                    id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
         case .denied:
             // What is refused and what it is for: the app names its own
-            // (Reminders, Photos). iOS asks once, so the button is Settings.
+            // (Reminders, Photos). The system asks once, so the button is Settings.
             // A screen before that one prompt has one button, Continue (AD-104).
             notice("lock", Text("Access Is Off", bundle: .module),
-                   Text("The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in Settings.", bundle: .module),
-                   id: StarterID.denied, button: (Text("Open Settings", bundle: .module), StarterID.openSettings, .openSettings))
+                   Text(LocalizedStringKey(TideStarter.denial), bundle: .module),
+                   id: StarterID.denied, button: (Text(LocalizedStringKey(TideStarter.openSettings), bundle: .module), StarterID.openSettings, .openSettings))
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView {
                 Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }

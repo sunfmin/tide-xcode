@@ -35,14 +35,20 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
-    /// iOS shows its prompt once, so a refused list offers Settings, and
-    /// nothing asks again.
+    /// The system shows its prompt once, so a refused list offers Settings,
+    /// by the name the platform's app has, and nothing asks again.
     func testARefusedListOffersSettingsAndAsksNoMore() {
         let run = TideStarter.scenarios.first { $0.id == "list-denied" }!.finish
         XCTAssertEqual(run.state.list, .denied)
         XCTAssertEqual(run.world.pending, [])
         let buttons = TideStarter.semantics(of: run.state).filter { $0.role == "button" }
-        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open Settings"])
+        #if os(macOS)
+        let settings = "System Settings"
+        #else
+        let settings = "Settings"
+        #endif
+        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open \(settings)"])
+        XCTAssertTrue(TideStarter.denial.hasSuffix(" Turn it on in \(settings)."), TideStarter.denial)
     }
 
     /// Add asks for nothing first: it adds an untitled item and opens it,
@@ -494,10 +500,13 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(Self.untranslated(object), ["Title: ja"])
     }
 
-    /// The reason a load failed is the app's words, so it is translated too.
-    func testTheFailureReasonIsAStringOfTheCatalog() throws {
+    /// The words a screen reads from a constant are the app's, so they are
+    /// translated too.
+    func testTheWordsOfTheStatesAreStringsOfTheCatalog() throws {
         let strings = try Self.catalog()["strings"] as! [String: Any]
-        XCTAssertNotNil(strings[TideStarter.failure])
+        for words in [TideStarter.failure, TideStarter.denial, TideStarter.openSettings] {
+            XCTAssertNotNil(strings[words], words)
+        }
     }
 
     private static func catalog() throws -> [String: Any] {

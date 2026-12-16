@@ -121,6 +121,16 @@ public struct AppFixtures: Codable, Equatable {
 public enum TideStarter: Prototype {
     public static let name = "TideStarter"
 
+    // The denied list's words, keys of the string catalog: the system's app
+    // is System Settings on the Mac, Settings on the iPhone and the iPad.
+    #if os(macOS)
+    static let denial = "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in System Settings."
+    static let openSettings = "Open System Settings"
+    #else
+    static let denial = "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in Settings."
+    static let openSettings = "Open Settings"
+    #endif
+
     public static func screen(of state: AppState) -> String {
         switch state.path.last {
         case nil: return "list"
@@ -211,7 +221,7 @@ public enum TideStarter: Prototype {
                 shown.append(SemanticItem(StarterID.retry, role: "button", label: "Try Again"))
             case .denied:
                 shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access Is Off"))
-                shown.append(SemanticItem(StarterID.openSettings, role: "button", label: "Open Settings"))
+                shown.append(SemanticItem(StarterID.openSettings, role: "button", label: openSettings))
             case .loaded(let items):
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
