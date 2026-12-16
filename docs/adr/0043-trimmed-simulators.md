@@ -6,7 +6,7 @@ Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws picture
 
 A kept simulator runs without the 88 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it; one taken off the list comes back on the same way. So the list reaches each simulator at its next run and never under another run.
 
-There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds. The host's `ios-simulator` resource may have two slots.
+There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds. On a factorium host they are a resource of their own, `tide-simulator`, of two slots; `ios-simulator` keeps its one for other repos' stock simulators, whose first boots together overload the host.
 
 ## What may be off
 
