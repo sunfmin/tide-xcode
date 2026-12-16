@@ -5,7 +5,10 @@ import XCTest
 
 final class AnalyticsTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(AnalyticsFlow.self, module: "analytics")
+        assertCapability(AnalyticsFlow.self, module: "analytics", sentences: [
+            AnalyticsID.waiting: nil, AnalyticsID.failure: AnalyticsID.flush,
+            AnalyticsID.dropped: AnalyticsID.privacyChoices,
+        ])
     }
 
     func testNothingIsQueuedWithoutConsent() async throws {

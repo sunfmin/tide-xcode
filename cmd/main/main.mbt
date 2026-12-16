@@ -212,6 +212,8 @@ let modules_topic : @help.Topic = @help.Topic::new(
     #|
     #|`swift test` runs every scenario (`Tests/<Name>AppTests/<Module>Tests.swift`), and the native host loads each module's flow from its own library, `<Name><Module>Scenes`: `tide-xcode host <dir> serve --product <Name><Module>Scenes`. The app runs a module on its fixtures until the owner passes the live implementation where the app takes the dependency; `inspect` answers each module's integration `fixtures`, what it needs and the environment its live implementation reads.
     #|
+    #|A module's screen, its flow's `view`, gives its title to the bar of the navigation stack the app shows it in, or to the Mac's window, and holds no stack of its own. A button that leads to another module's screen or to Settings sends an action the flow leaves to the app's shell.
+    #|
     #|Real credentials and endpoints never enter the project or its fixtures: a live implementation reads them from the process environment or the app's Info.plist (`LiveConfiguration.value`), which a build setting fills (`optokens env <project>` locally, CI secrets in a pipeline). No fixture holds one.
     #|
     #|## The modules

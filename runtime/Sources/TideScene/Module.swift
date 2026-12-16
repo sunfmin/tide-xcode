@@ -180,18 +180,22 @@ public enum Module<P: Prototype> {
     /// or into a new one; either way answers it retained, for the caller to
     /// release. Nil when the request does not read. `view` is an `NSView`
     /// on macOS, a `UIViewController` on iOS, whose view the host sizes and
-    /// places.
+    /// places. `stacked` draws it in a navigation stack, for a prototype an
+    /// app shows in a stack of its own: the stack's bar draws its title.
     @MainActor
-    public static func render(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+    public static func render(
+        _ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>, stacked: Bool = false
+    ) -> UnsafeMutableRawPointer? {
         guard let request = try? JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)),
               let run = try? request.run.decode(Run<P>.self),
               // This library draws on its own platform: never another's variant.
               request.variant.refusal(on: .here) == nil
         else { return nil }
+        let drawn = P.view(run.state) { action in
+            if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
+        }
         let root = AnyView(
-            P.view(run.state) { action in
-                if let sent = try? JSONValue(encoding: action) { sentActions.append(sent) }
-            }
+            Group { if stacked { NavigationStack { drawn } } else { drawn } }
                 .environment(\.presentation, request.presentation)
                 .variant(request.variant)
         )

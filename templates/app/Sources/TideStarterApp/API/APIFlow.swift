@@ -76,7 +76,7 @@ public enum APIFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "cloud") { id in
             if id == APIID.load || id == APIID.retry { send(.load) }
         }
     }

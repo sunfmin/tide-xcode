@@ -5,7 +5,10 @@ import XCTest
 
 final class AccountTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(AccountFlow.self, module: "account")
+        assertCapability(AccountFlow.self, module: "account", sentences: [
+            AccountID.signingIn: nil, AccountID.signedIn: nil, AccountID.cancelled: AccountID.apple,
+            AccountID.denied: AccountID.apple, AccountID.failure: AccountID.retry,
+        ])
     }
 
     func testBothProvidersHaveDeniedAndCancelledFixtures() async {

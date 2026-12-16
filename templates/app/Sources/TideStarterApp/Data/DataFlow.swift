@@ -109,7 +109,7 @@ public enum DataFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "internaldrive") { id in
             if id == DataID.open || id == DataID.retry { send(.open) }
         }
     }

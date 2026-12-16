@@ -33,6 +33,9 @@ public enum PurchaseFlow: Prototype {
         case answered(PurchaseOutcome)
         case restore
         case retry
+        /// Opens the app's sign-in: the app's shell does, as it is the
+        /// account module's screen.
+        case signIn
     }
 
     public static let name = "Purchase"
@@ -61,6 +64,8 @@ public enum PurchaseFlow: Prototype {
             }
         case .retry:
             if case .failed(let id, _) = state.phase, !id.isEmpty { reduce(&state, .buy(id), &world) }
+        case .signIn:
+            break
         }
     }
 
@@ -68,6 +73,7 @@ public enum PurchaseFlow: Prototype {
         var shown = [SemanticItem(PurchaseID.title, role: "title", label: "Pro")]
         guard state.account != nil else {
             shown.append(SemanticItem(PurchaseID.needsAccount, role: "banner", label: "Sign in to buy or restore purchases."))
+            shown.append(SemanticItem(PurchaseID.signIn, role: "button", label: "Sign In"))
             return shown
         }
         if state.entitlement.unlocks {
@@ -86,7 +92,7 @@ public enum PurchaseFlow: Prototype {
         case .browsing: break
         }
         if !state.entitlement.unlocks {
-            shown += state.products.map { SemanticItem("\(PurchaseID.buy).\($0.id)", role: "button", label: "\($0.displayName), \($0.displayPrice)") }
+            shown += state.products.map { SemanticItem("\(PurchaseID.buy).\($0.id)", role: "choice", label: "\($0.displayName), \($0.displayPrice)") }
         }
         shown.append(SemanticItem(PurchaseID.restore, role: "button", label: "Restore Purchases"))
         return shown
@@ -94,10 +100,11 @@ public enum PurchaseFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "bag") { id in
             switch id {
             case PurchaseID.restore: send(.restore)
             case PurchaseID.retry: send(.retry)
+            case PurchaseID.signIn: send(.signIn)
             default:
                 if id.hasPrefix("\(PurchaseID.buy).") { send(.buy(String(id.dropFirst(PurchaseID.buy.count + 1)))) }
             }
@@ -149,6 +156,7 @@ public enum PurchaseFlow: Prototype {
 public enum PurchaseID {
     public static let title = "purchase.title"
     public static let needsAccount = "purchase.needs-account"
+    public static let signIn = "purchase.sign-in"
     public static let entitled = "purchase.entitled"
     public static let working = "purchase.working"
     public static let cancelled = "purchase.cancelled"

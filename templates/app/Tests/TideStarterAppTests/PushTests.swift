@@ -5,7 +5,11 @@ import XCTest
 
 final class PushTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(PushFlow.self, module: "push")
+        assertCapability(PushFlow.self, module: "push", sentences: [
+            PushID.needsConsent: PushID.privacyChoices, PushID.needsAccount: PushID.signIn, PushID.explain: PushID.enable,
+            PushID.working: nil, PushID.registered: nil, PushID.later: PushID.enable,
+            PushID.denied: PushID.openSettings, PushID.failure: PushID.retry,
+        ])
     }
 
     func testTheSystemIsNeverAskedWithoutConsentOrAccount() {
@@ -41,6 +45,25 @@ final class PushTests: XCTestCase {
         run.send(.openSettings)
         XCTAssertEqual(run.state, refused)
         XCTAssertEqual(run.world.pending, [])
+    }
+
+    /// What another screen of the app settles is the shell's to open: the
+    /// flow reports it and changes nothing.
+    @MainActor
+    func testWithoutConsentOrAccountItOffersTheScreenThatGivesIt() throws {
+        for (id, button, action) in [
+            ("push-no-consent", PushID.privacyChoices, PushFlow.Action.openPrivacyChoices),
+            ("push-signed-out", PushID.signIn, .signIn),
+        ] {
+            var run = PushFlow.scenarios.first { $0.id == id }!.finish
+            var sent: [PushFlow.Action] = []
+            let screen = try XCTUnwrap(PushFlow.view(run.state) { sent.append($0) } as? CapabilityScreen)
+            screen.tap(button)
+            XCTAssertEqual(sent, [action], id)
+            let before = run
+            run.send(action)
+            XCTAssertEqual(run, before, id)
+        }
     }
 
     func testTheTokenIsUploadedForTheAccount() async {

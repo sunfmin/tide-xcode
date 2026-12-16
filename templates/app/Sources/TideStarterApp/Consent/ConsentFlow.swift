@@ -32,6 +32,8 @@ public enum ConsentFlow: Prototype {
         case acceptAll
         case rejectAll
         case dismiss
+        /// Asks again, once dismissed.
+        case choose
         case retry
         case saved(ok: Bool)
         /// Something asks to collect `event` for `purpose`.
@@ -50,6 +52,8 @@ public enum ConsentFlow: Prototype {
             save(&state, .decided(granted: [], at: world.date), &world)
         case .dismiss:
             state.phase = .dismissed
+        case .choose:
+            if state.phase == .dismissed { state.phase = .asking }
         case .retry:
             if case .failed(let choice, _) = state.phase { save(&state, choice, &world) }
         case .saved(ok: let ok):
@@ -75,8 +79,8 @@ public enum ConsentFlow: Prototype {
         switch state.phase {
         case .asking:
             shown.append(SemanticItem(ConsentID.explain, role: "banner", label: "Choose what this app may collect. Nothing is collected until you choose."))
-            shown.append(SemanticItem(ConsentID.accept, role: "button", label: "Allow All"))
-            shown.append(SemanticItem(ConsentID.reject, role: "button", label: "Allow None"))
+            shown.append(SemanticItem(ConsentID.accept, role: "choice", label: "Allow All"))
+            shown.append(SemanticItem(ConsentID.reject, role: "choice", label: "Allow None"))
             shown.append(SemanticItem(ConsentID.dismiss, role: "button", label: "Not Now"))
         case .saving:
             shown.append(SemanticItem(ConsentID.saving, role: "banner", label: "Saving your choice"))
@@ -86,6 +90,7 @@ public enum ConsentFlow: Prototype {
                 : SemanticItem(ConsentID.denied, role: "banner", label: "Nothing is collected."))
         case .dismissed:
             shown.append(SemanticItem(ConsentID.undecided, role: "banner", label: "Nothing is collected until you choose."))
+            shown.append(SemanticItem(ConsentID.choose, role: "button", label: "Choose Now"))
         case .failed(_, let reason):
             shown.append(SemanticItem(ConsentID.failure, role: "banner", label: reason))
             shown.append(SemanticItem(ConsentID.retry, role: "button", label: "Try Again"))
@@ -96,11 +101,12 @@ public enum ConsentFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "hand.raised") { id in
             switch id {
             case ConsentID.accept: send(.acceptAll)
             case ConsentID.reject: send(.rejectAll)
             case ConsentID.dismiss: send(.dismiss)
+            case ConsentID.choose: send(.choose)
             case ConsentID.retry: send(.retry)
             default: break
             }
@@ -146,6 +152,7 @@ public enum ConsentID {
     public static let granted = "consent.granted"
     public static let denied = "consent.denied"
     public static let undecided = "consent.undecided"
+    public static let choose = "consent.choose"
     public static let failure = "consent.failure"
     public static let retry = "consent.retry"
     public static let sent = "consent.sent"

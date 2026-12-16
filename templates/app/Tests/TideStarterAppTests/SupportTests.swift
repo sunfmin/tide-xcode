@@ -5,7 +5,10 @@ import XCTest
 
 final class SupportTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(SupportFlow.self, module: "support")
+        assertCapability(SupportFlow.self, module: "support", sentences: [
+            SupportID.failure: SupportID.send, SupportID.sending: nil, SupportID.sent: nil,
+            SupportID.diagnostics: nil, SupportID.closed: nil,
+        ])
     }
 
     func testDiagnosticsGoOnlyWithConsent() {
