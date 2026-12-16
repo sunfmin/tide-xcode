@@ -282,11 +282,14 @@ pub struct Record {
   request : String
   revision : String
   reviewer : String
+  captures : FixedArray[(String, String)]
   verdict : Verdict
+  findings : FixedArray[Judged]
   preferences : FixedArray[Preference]
   digest : String
 }
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference]) -> Self
+pub fn Record::intact(Self) -> Bool
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
 
@@ -317,7 +320,7 @@ pub struct Request {
 pub fn Request::comparisons(Self) -> Array[Comparison]
 pub fn Request::digest(Self) -> String
 pub fn Request::findings(Self) -> Array[Found]
-pub fn Request::read(@json.Json) -> (String, String) raise @input.InputError
+pub fn Request::read(@json.Json) -> (String, String, Array[(String, String)]) raise @input.InputError
 pub fn Request::recurring(Self) -> Array[Recurring]
 pub fn Request::revision(Self) -> String
 pub fn Request::scope(Self) -> Scope

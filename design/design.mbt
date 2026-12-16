@@ -276,7 +276,7 @@ pub impl @help.Table for Severity with fn help(self) {
     Warning =>
       "Blocks until it is corrected (the next revision's evidence no longer shows it) or explained by a recorded explanation naming the finding."
     Review =>
-      "A subjective judgment by the independent reviewer, carried with the evidence it cites: no tool judges or clears it."
+      "A subjective judgment by the independent reviewer, carried with the evidence it cites: no tool judges or clears it, and it does not block."
   }
 }
 

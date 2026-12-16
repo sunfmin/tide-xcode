@@ -608,6 +608,138 @@ test "a reviewer's review item is carried with its evidence, judged by the revie
 }
 
 ///|
+/// The record a reviewer's `findings` on `request` make, `last` the record
+/// of the review before it.
+fn reviewed(
+  request : @review.Request,
+  findings : Array[Json],
+  last? : @review.Record,
+) -> @review.Record raise {
+  let (digest, revision, captures) = @review.Request::read(
+    ToJson::to_json(request),
+  )
+  let record = @review.Record::new(
+    digest,
+    revision,
+    "reviewer",
+    verdict(request, findings),
+    captures~,
+    last?,
+  )
+  // As `review run` saves it and the next command reads it.
+  let read = @review.Record::read(ToJson::to_json(record))
+  assert_eq(read, record)
+  assert_true(read.intact())
+  read
+}
+
+///|
+test "a fault on an unchanged capture stands as first judged, whatever the next reviewer calls it" {
+  let r = @review.request(
+    evidence("r1", covered("S", "s", [button("submit")])),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  // The next revision changed another screen; `S` is drawn as it was.
+  let r2 = @review.request(
+    evidence(
+      "r2",
+      [
+        ..covered("S", "s", [button("submit")]),
+        ..covered("T", "t", [button("send")], digest="d2"),
+      ],
+    ),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let keys = (o : Map[String, Json], field : String) => {
+    guard o.get(field) is Some(Array(items)) else { [] }
+    items.map(i => {
+      guard i is Object(i) && i.get("key") is Some(String(key)) else { "" }
+      key
+    })
+  }
+  let key = "reviewer:AD-006:S/s#submit"
+  // A review item, called a warning next, on another variant, citing the
+  // entry second: it is the review item still, under its key.
+  let first = reviewed(r, [judged(r, "review")])
+  guard judged(r2, "warning", capture=r2.scope().ids()[1]) is Object(again) else {
+    fail("no finding")
+  }
+  again["guidance"] = ["AD-145", "AD-006"]
+  let second = reviewed(r2, [Json::object(again)], last=first)
+  let o = outcome(r2, Some(second))
+  assert_eq(o.get("status"), Some("pass"))
+  assert_eq((keys(o, "review"), keys(o, "warnings")), ([key], []))
+  // And so on, through a reviewer who said nothing of it.
+  let silent = reviewed(r2, [], last=second)
+  let third = reviewed(r2, [judged(r2, "warning")], last=silent)
+  assert_eq(outcome(r2, Some(third)).get("status"), Some("pass"))
+  // Without the last record, the new severity is all there is.
+  let alone = reviewed(r2, [judged(r2, "warning")])
+  assert_eq(outcome(r2, Some(alone)).get("status"), Some("blocked"))
+  // A warning stays one too: asking again clears nothing, explaining does.
+  let warned = reviewed(r, [judged(r, "warning")])
+  for findings in [[], [judged(r2, "review")]] {
+    let next = reviewed(r2, findings, last=warned)
+    let o = outcome(r2, Some(next))
+    assert_eq(o.get("status"), Some("blocked"))
+    assert_eq((keys(o, "review"), keys(o, "warnings")), ([], [key]))
+    let o = outcome(r2, Some(next), explanations=[explanation(key)])
+    assert_eq(o.get("status"), Some("pass"))
+  }
+}
+
+///|
+test "nothing stands on a changed capture, and another fault is judged anew" {
+  let r = @review.request(
+    evidence("r1", covered("S", "s", [button("submit")])),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let let_by = reviewed(r, [judged(r, "review")])
+  let changed = @review.request(
+    evidence("r2", covered("S", "s", [button("submit")], digest="d2")),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let o = outcome(
+    changed,
+    Some(reviewed(changed, [judged(changed, "warning")], last=let_by)),
+  )
+  assert_eq((o.get("status"), o.get("review")), (Some("blocked"), Some([])))
+  // Nor does one unchanged variant answer for another that changed.
+  let dark = r.scope().ids()[1]
+  let captures = covered("S", "s", [button("submit")])
+  captures[1] = covered("S", "s", [button("submit")], digest="d2")[1]
+  let in_dark = @review.request(
+    evidence("r2", captures),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let o = outcome(
+    in_dark,
+    Some(
+      reviewed(in_dark, [judged(in_dark, "warning", capture=dark)], last=let_by),
+    ),
+  )
+  assert_eq(o.get("status"), Some("blocked"))
+  // On the same picture, another element or another entry is another fault.
+  guard judged(r, "warning") is Object(elsewhere) else { fail("no finding") }
+  elsewhere["element"] = "title"
+  for
+    other in [Json::object(elsewhere), judged(r, "warning", guidance="AD-075")] {
+    let o = outcome(r, Some(reviewed(r, [other], last=let_by)))
+    assert_eq(o.get("status"), Some("blocked"))
+  }
+}
+
+///|
 test "a reviewer raises no error: such a verdict is refused" {
   let r = @review.request(
     evidence("r1", covered("S", "s", [button("submit")])),

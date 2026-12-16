@@ -86,7 +86,7 @@ pub let instructions : String =
   #|
   #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
   #|
-  #|A `warning` is a departure the author must correct or explain. A `review` is a judgment for the owner to weigh. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
+  #|A `warning` is a departure the author must correct or explain; a `review` is a judgment for the owner to weigh. Which one a finding is follows from this test, never from how much the fault matters. It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. A no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
   #|
   #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
 
@@ -310,6 +310,24 @@ pub fn Judged::key(self : Judged) -> String {
 }
 
 ///|
+/// Whether two findings name one fault: on the same element of the same
+/// screen and state on the same platform, whichever variant shows it, with
+/// a guidance id in common. Reviewers word a fault, and order its entries,
+/// each in their own way.
+fn Judged::same(self : Judged, other : Judged) -> Bool {
+  // A capture's id up to its platform: `<screen>/<state>@<platform>`.
+  let place = (id : String) => {
+    match id.find(",") {
+      Some(i) => id[:i].to_owned()
+      None => id
+    }
+  }
+  place(self.capture) == place(other.capture) &&
+  self.element == other.element &&
+  self.guidance.iter().any(g => other.guidance.contains(g))
+}
+
+///|
 pub impl ToJson for Judged with fn to_json(self) {
   {
     "key": Json::string(self.key()),
@@ -348,6 +366,32 @@ pub impl ToJson for Verdict with fn to_json(self) {
 }
 
 ///|
+/// The finding `f`, at `path` of what holds it.
+fn judged(f : Json, path : String) -> Judged raise @input.InputError {
+  let f = @input.Obj::new(f, path, [
+    "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "key",
+    "judged_by",
+  ])
+  let severity = match f.string("severity") {
+    "warning" => @design.Severity::Warning
+    "review" => Review
+    s =>
+      raise @input.BadInput(
+        "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
+      )
+  }
+  {
+    severity,
+    guidance: FixedArray::from_array(f.strings("guidance")),
+    capture: f.string("capture"),
+    element: f.string_or_none("element"),
+    finding: f.string("finding"),
+    fix: f.string("fix"),
+    evidence: f.string("evidence"),
+  }
+}
+
+///|
 /// A verdict's JSON read, refused when its shape is wrong. Whether it
 /// answers the request is `check`'s to judge.
 pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
@@ -356,30 +400,7 @@ pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
   ])
   let findings = o
     .items("findings")
-    .mapi((i, f) => {
-      let path = "the verdict's findings[\{i}]"
-      let f = @input.Obj::new(f, path, [
-        "severity", "guidance", "capture", "element", "finding", "fix", "evidence",
-        "key", "judged_by",
-      ])
-      let severity = match f.string("severity") {
-        "warning" => @design.Severity::Warning
-        "review" => Review
-        s =>
-          raise @input.BadInput(
-            "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
-          )
-      }
-      {
-        severity,
-        guidance: FixedArray::from_array(f.strings("guidance")),
-        capture: f.string("capture"),
-        element: f.string_or_none("element"),
-        finding: f.string("finding"),
-        fix: f.string("fix"),
-        evidence: f.string("evidence"),
-      }
-    })
+    .mapi((i, f) => judged(f, "the verdict's findings[\{i}]"))
   {
     request: o.string("request"),
     examined: FixedArray::from_array(o.strings("examined")),
@@ -389,22 +410,30 @@ pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
 
 ///|
 /// What `review run` records: the request it gave the reviewer, the
-/// reviewer, and the verdict it answered, sealed by a digest of all three.
+/// reviewer, the verdict it answered and what the review finds with it,
+/// sealed by a digest of them all.
 #derive(Eq, Debug)
 pub struct Record {
   request : String
   revision : String
   reviewer : String
+  /// Each capture of the request's scope, its id and its digest.
+  captures : FixedArray[(String, String)]
+  /// What the reviewer answered, untouched.
   verdict : Verdict
+  /// What the review finds: the last record's findings on captures
+  /// unchanged since, as first judged, then the verdict's of other faults.
+  findings : FixedArray[Judged]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
   digest : String
 }
 
 ///|
-/// The record's JSON, its digest aside.
+/// The record's JSON, its digest aside: `captures` and `findings` only when
+/// there are some.
 fn Record::body(self : Record) -> Map[String, Json] {
-  {
+  let body : Map[String, Json] = {
     "kind": Json::string(record_kind),
     "version": Json::number(1.0),
     "request": Json::string(self.request),
@@ -413,6 +442,15 @@ fn Record::body(self : Record) -> Map[String, Json] {
     "verdict": ToJson::to_json(self.verdict),
     "preferences": ToJson::to_json(self.preferences),
   }
+  if self.captures.length() > 0 {
+    body["captures"] = Json::object(
+      Map::from_iter(self.captures.iter().map(c => (c.0, Json::string(c.1)))),
+    )
+  }
+  if self.findings.length() > 0 {
+    body["findings"] = ToJson::to_json(self.findings)
+  }
+  body
 }
 
 ///|
@@ -423,31 +461,68 @@ pub impl ToJson for Record with fn to_json(self) {
 }
 
 ///|
+/// The digest of what the record holds.
+fn Record::seal(self : Record) -> String {
+  digest(Json::object(self.body()).stringify())
+}
+
+///|
+/// Whether the record is as `review run` wrote it: it matches its digest,
+/// and its verdict answers its request.
+pub fn Record::intact(self : Record) -> Bool {
+  self.seal() == self.digest && self.verdict.request == self.request
+}
+
+///|
 /// The record of `verdict` and `preferences`, answered by `reviewer` to the
-/// request of digest `request`, of `revision`.
+/// request of digest `request`, of `revision`, its scope's `captures` each
+/// an id and a digest. Of `last`, the record of the review before, the
+/// findings on captures this request holds with the same digest stand: a
+/// fault on a picture that did not change keeps the severity and the key it
+/// was first given, whatever this reviewer calls it, or leaves unsaid.
 pub fn Record::new(
   request : String,
   revision : String,
   reviewer : String,
   verdict : Verdict,
   preferences~ : Array[Preference] = [],
+  captures~ : Array[(String, String)] = [],
+  last? : Record,
 ) -> Record {
+  let unchanged = (j : Judged) => {
+    last is Some(last) &&
+    last.captures.iter().any(c => c.0 == j.capture && captures.contains(c))
+  }
+  let standing = match last {
+    Some(last) => last.findings.iter().filter(unchanged).collect()
+    None => []
+  }
+  let findings = [
+    ..standing,
+    ..verdict.findings
+    .iter()
+    .filter(j => !(unchanged(j) && standing.iter().any(s => s.same(j))))
+    .collect(),
+  ]
   let r = {
     request,
     revision,
     reviewer,
+    captures: FixedArray::from_array(captures),
     verdict,
+    findings: FixedArray::from_array(findings),
     preferences: FixedArray::from_array(preferences),
     digest: "",
   }
-  { ..r, digest: digest(Json::object(r.body()).stringify()), }
+  { ..r, digest: r.seal(), }
 }
 
 ///|
 /// A record's JSON read, refused when its shape is wrong.
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
-    "request", "revision", "reviewer", "verdict", "preferences", "digest",
+    "request", "revision", "reviewer", "captures", "verdict", "findings", "preferences",
+    "digest",
   ])
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
@@ -457,7 +532,24 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     request: o.string("request"),
     revision: o.string("revision"),
     reviewer: o.string("reviewer"),
+    captures: FixedArray::from_array(
+      o
+      .entries("captures")
+      .map(c => {
+        guard c.1 is String(digest) else {
+          raise @input.BadInput(
+            "the review record's captures.\{c.0} is not a string",
+          )
+        }
+        (c.0, digest)
+      }),
+    ),
     verdict,
+    findings: FixedArray::from_array(
+      o
+      .items("findings")
+      .mapi((i, f) => judged(f, "the review record's findings[\{i}]")),
+    ),
     preferences: FixedArray::from_array(
       o
       .items("preferences")
@@ -468,9 +560,12 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
 }
 
 ///|
-/// A request read back from its JSON: refused unless it is one, of a
+/// A request read back from its JSON, its digest, its revision and each
+/// capture of its scope, an id and a digest: refused unless it is one, of a
 /// digest that matches what it holds.
-pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
+pub fn Request::read(
+  json : Json,
+) -> (String, String, Array[(String, String)]) raise @input.InputError {
   guard json is Object(fields) else {
     raise @input.BadInput("the review request is not an object")
   }
@@ -487,7 +582,17 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
       "the review request does not match its digest: it was edited after `review request` answered it",
     )
   }
-  (claimed, o.string("revision"))
+  let captures = o
+    .items("scope")
+    .filter_map(c => {
+      guard c is Object(c) &&
+        c.get("capture") is Some(String(id)) &&
+        c.get("digest") is Some(String(digest)) else {
+        return None
+      }
+      Some((id, digest))
+    })
+  (claimed, o.string("revision"), captures)
 }
 
 ///|
@@ -728,8 +833,7 @@ fn judge(
       "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
     )
   }
-  if digest(Json::object(record.body()).stringify()) != record.digest ||
-    record.verdict.request != record.request {
+  if !record.intact() {
     return (
       Altered,
       "the record is not as `review run` wrote it: run `review run` again",
@@ -826,7 +930,7 @@ pub fn check(
   let settled = []
   if reviewer == Done {
     let record = record.unwrap()
-    for j in record.verdict.findings {
+    for j in record.findings {
       match j.severity {
         Warning => warnings.push((Judged(j), explain(j.key())))
         _ => review.push(j)

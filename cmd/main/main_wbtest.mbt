@@ -198,6 +198,10 @@ test "each command's arguments are the request they name" {
     ),
     (["review", "request", ..review], Review(Ask(change))),
     (
+      ["review", "run", "--request", "q", "--last", "l"],
+      Review(Run(request="q", last=Some("l"))),
+    ),
+    (
       ["review", "check", ..review, "--record", "k", "--base", "o"],
       Review(
         Check(
