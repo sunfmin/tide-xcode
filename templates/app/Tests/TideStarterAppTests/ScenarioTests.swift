@@ -193,6 +193,24 @@ final class ScenarioTests: XCTestCase {
         XCTAssertGreaterThan(try darkest(selected: false), 0.4)
     }
 
+    /// Each full-pane state's heading is in the primary text color, darker
+    /// than the sentence under it: the Mac's own for it is a paler grey.
+    @MainActor
+    func testEachStatesHeadingIsDarkerThanItsSentence() throws {
+        func darkest(_ view: some View) throws -> CGFloat {
+            let framed = view.frame(width: 400, height: 400).background(Color.white).environment(\.colorScheme, .light)
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
+            return (0..<image.pixelsWide).flatMap { x in
+                (0..<image.pixelsHigh).compactMap { image.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB)?.brightnessComponent }
+            }.min() ?? 1
+        }
+        let sentence = try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
+        for list in [ListPhase.loaded(TideStarter.sample), .loaded([]), .failed(TideStarter.failure), .denied] {
+            let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
+            XCTAssertLessThan(try darkest(pane), sentence - 0.1, "\(list)")
+        }
+    }
+
     /// The stack shows its empty list as it shows a failure and a denial:
     /// alone, in the middle of the screen, never a row under the title.
     @MainActor
