@@ -1,0 +1,10 @@
+{
+  "tree": "855a02d2d399dce2886aee11ecfe14beb4b7ef4a+633f470edd5d01ed",
+  "lines": 22,
+  "serves": "tide-xcode#279",
+  "considered": "keeping the two fixed steps (fills, views, the rest) and special-casing a slider's layers; redrawing lone layers with CALayer.render, which loses their ancestors' opacity and masks",
+  "reviewer": "codex:01a27f75-8eb6-7120-8d6c-db731d842fef:default",
+  "author": "claude-code:7a8dbecf-625b-5698-92c6-0078218c8fb5:opus",
+  "cut": "In Vibrancy.swift, find the highest intersecting vibrant pass with passes.lastIndex over its existing masks, using each mask’s rect intersected with its clip, and delete the parallel vibrant ledger. Check the incoming whole-pass argument directly when recording walked layers to drop outermost, and explicitly discard the root walk’s result to remove @discardableResult. Repository access was unavailable, so this verdict is based on the supplied diff.",
+  "answer": "All three cuts made; what is left over the allowance is mostly the slider test"
+}

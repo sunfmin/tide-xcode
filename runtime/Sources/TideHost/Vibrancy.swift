@@ -48,17 +48,18 @@ struct Vibrancy {
     static func passes(in view: NSView, shape: NSRect, frame: NSView) -> [Pass] {
         guard let root = view.layer else { return [Pass()] }
         var passes = [Pass()]
-        // Where the layers walked so far draw, and in which pass.
-        var vibrant: [(rect: NSRect, pass: Int)] = [], plain: [(rect: NSRect, pass: Int)] = []
+        // Where the layers walked so far that are not vibrant draw, and in
+        // which pass.
+        var plain: [(rect: NSRect, pass: Int)] = []
         // The layers walked that are not vibrant, each with the passes it
         // or a layer under it is drawn in.
         var walked: [(layer: CALayer, passes: Set<Int>)] = []
-        func last(_ drawn: [(rect: NSRect, pass: Int)], meeting rect: NSRect) -> Int? {
-            drawn.filter { $0.rect.intersects(rect) }.map(\.pass).max()
+        func lastVibrant(_ rect: NSRect) -> Int {
+            passes.lastIndex { $0.vibrant.contains { $0.rect.intersection($0.clip).intersects(rect) } } ?? 0
         }
+        func lastPlain(_ rect: NSRect) -> Int? { plain.filter { $0.rect.intersects(rect) }.map(\.pass).max() }
         /// Answers the passes `layer` is drawn in; `whole` is that of the
         /// layer it is drawn as one with.
-        @discardableResult
         func walk(_ layer: CALayer, clip: NSRect, corners: (rect: NSRect, radius: Double)?, whole: Int?) -> Set<Int> {
             guard !layer.isHidden, layer.opacity > 0 else { return [] }
             var clip = clip
@@ -75,25 +76,23 @@ struct Vibrancy {
             let composited = matrix(of: layer.compositingFilter)
             if let matrix = composited ?? layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
                 let fill = composited != nil || colored(layer) && layer.contents == nil
-                let pass = max(fill ? 0 : 1, last(vibrant, meeting: shown) ?? 0, last(plain, meeting: shown).map { $0 + 1 } ?? 0)
+                let pass = max(fill ? 0 : 1, lastVibrant(shown), lastPlain(shown).map { $0 + 1 } ?? 0)
                 while passes.count <= pass { passes.append(Pass()) }
                 passes[pass].vibrant.append(Vibrancy(layer: layer, matrix: matrix, rect: rect, clip: clip, corners: corners))
-                vibrant.append((shown, pass))
                 return []
             }
-            var whole = whole
-            let outermost = whole == nil
+            var own = whole
             if colored(layer) || layer.contents != nil || layer.shadowOpacity > 0 {
-                let pass = whole ?? max(last(vibrant, meeting: shown) ?? 0, last(plain, meeting: shown) ?? 0)
+                let pass = whole ?? max(lastVibrant(shown), lastPlain(shown) ?? 0)
                 plain.append((shown, pass))
-                whole = pass
+                own = pass
             }
-            var drawn: Set = [whole ?? 0]
-            for sublayer in layer.sublayers ?? [] { drawn.formUnion(walk(sublayer, clip: clip, corners: corners, whole: whole)) }
-            if outermost { walked.append((layer, drawn)) }
+            var drawn: Set = [own ?? 0]
+            for sublayer in layer.sublayers ?? [] { drawn.formUnion(walk(sublayer, clip: clip, corners: corners, whole: own)) }
+            if whole == nil { walked.append((layer, drawn)) }
             return drawn
         }
-        walk(root, clip: shape, corners: nil, whole: nil)
+        _ = walk(root, clip: shape, corners: nil, whole: nil)
         let masks = passes.flatMap { $0.vibrant.map(\.layer) }
         for pass in passes.indices { passes[pass].hidden = masks + walked.filter { !$0.passes.contains(pass) }.map(\.layer) }
         return passes
