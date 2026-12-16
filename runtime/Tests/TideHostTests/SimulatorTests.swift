@@ -103,6 +103,21 @@ final class SimulatorTests: XCTestCase {
         XCTAssertNil(NSDictionary(contentsOf: mac.app.appendingPathComponent("Info.plist"))?[IOSHost.buildKey], "on the Mac it is built anew each launch")
     }
 
+    /// Two apps of one package at one revision are told apart by all that
+    /// makes their libraries differ, so neither is kept for the other.
+    func testAnAppIsNamedByItsProductPackageAndBuildArgumentsButNotItsScratchPath() {
+        func name(_ product: String = "PushScenes", at path: String = "/p/app", building arguments: [String] = []) -> String {
+            let package = URL(fileURLWithPath: path)
+            let library = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package, kind: "ios-simulator"), forSimulator: true)
+            return IOSHost.buildName(library, revision: "r1", app: "d1")
+        }
+        XCTAssertEqual(name(), name(), "the same product twice: not installed again")
+        XCTAssertEqual(name(), name(building: ["--scratch-path", "/s"]), "where it is built changes nothing in it")
+        XCTAssertNotEqual(name(), name("ConsentScenes"), "another product")
+        XCTAssertNotEqual(name(), name(building: ["-Xswiftc", "-DFREE"]), "another edition")
+        XCTAssertNotEqual(name(), name(at: "/q/app"), "another place: its path dependencies are others")
+    }
+
     func testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened() {
         let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
                         Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)]

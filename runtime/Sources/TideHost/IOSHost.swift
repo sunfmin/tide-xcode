@@ -80,9 +80,8 @@ public final class IOSHost: Hosting {
     public let device: Device?
     /// The kept simulator the app runs in instead of this Mac.
     public let simulator: Simulator?
-    /// The key of the app's Info.plist naming what it was built from, the
-    /// prototype's revision and the runtime's: a simulator installs it
-    /// again only when it changed.
+    /// The key of the app's Info.plist naming what it was built from
+    /// (`buildName`): a simulator installs it again only when it changed.
     nonisolated static let buildKey = "TideBuild"
     public private(set) var catalog: Catalog
     public private(set) var catalogs: [Catalog] = []
@@ -247,13 +246,8 @@ public final class IOSHost: Hosting {
     /// from the macOS build's: `<path>-ios`, or the package's `.build/ios`.
     /// `kind` is `ios-simulator` for a simulator's build.
     static func iOSScratch(_ arguments: [String], _ package: URL, kind: String = "ios") -> [String] {
-        var kept: [String] = []
-        var scratch = package.appendingPathComponent(".build/\(kind)").path
-        var rest = arguments[...]
-        while let argument = rest.popFirst() {
-            if argument == "--scratch-path", let path = rest.popFirst() { scratch = path + "-" + kind } else { kept.append(argument) }
-        }
-        return kept + ["--scratch-path", scratch]
+        let (kept, scratch) = Builder.splitScratch(arguments)
+        return kept + ["--scratch-path", scratch.map { $0 + "-" + kind } ?? package.appendingPathComponent(".build/\(kind)").path]
     }
 
     public func handle(_ command: HostCommand) -> HostReply {
@@ -410,13 +404,22 @@ public final class IOSHost: Hosting {
         let made = {
             let built = try build(library: library.build, app: app.executable)
             seconds = built.seconds
-            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? "\(revision) \(app.digest ?? "")" : nil, in: directory)
+            return try bundle(built.library, built.executable, bundleID: bundleID, revision: revision, build: signing == nil ? buildName(library, revision: revision, app: app.digest ?? "") : nil, in: directory)
         }
         guard let signing else { return (try made().app, seconds) }
         _ = try signing.sign(bundleID: bundleID, scratch: directory, made)
         let wrapper = directory.appendingPathComponent("TideHost.app")
         try files.createSymbolicLink(atPath: wrapper.appendingPathComponent("WrappedBundle").path, withDestinationPath: "Wrapper/TideHost.app")
         return (wrapper, seconds)
+    }
+
+    /// What an app is assembled from, as `buildKey` holds it: the sources'
+    /// digest `revision`, `app`, the executable's, and which library of
+    /// them: its product, its package's place, which its path dependencies
+    /// are found from, and its build arguments but the scratch path, which
+    /// changes nothing in it.
+    nonisolated static func buildName(_ library: Builder, revision: String, app: String) -> String {
+        ([revision, app, library.product, library.package.path] + Builder.splitScratch(library.arguments).kept).joined(separator: " ")
     }
 
     /// Builds the library, then the app's executable; answers both and the
