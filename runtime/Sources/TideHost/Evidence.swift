@@ -99,6 +99,9 @@ struct Found {
     /// Where the system draws a `progress`'s spinner or bar, none of its
     /// text's ink; nil where no view says.
     var indicator: CGRect?
+    /// Where a control draws its words, when that is not all of its frame:
+    /// null for one that draws none, as a Mac's switch.
+    var words: CGRect?
 }
 
 /// A text's size in points and its weight as SwiftUI names it.
@@ -144,14 +147,17 @@ enum Evidence {
 
     /// The color of `item`'s text and of what it is drawn on, off the
     /// frame's pixels: nil for one that shows no words, or not all of them,
-    /// past the window's edge or under one of `bars`, or a `progress` whose
-    /// drawing nothing tells from its words.
+    /// past the window's edge or under one of `bars`, one that draws them
+    /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
+    /// from its words.
     private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
-        return pixels.ink(in: item.frame, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
+        let drawn = item.words ?? item.frame
+        guard !drawn.isNull else { return nil }
+        return pixels.ink(in: drawn, excluding: parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }, label: labelled.contains(item.role))
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`

@@ -595,7 +595,8 @@ final class Canvas {
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
-                    indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil
+                    indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
+                    words: Canvas.words(of: element, in: frame)
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
@@ -679,6 +680,17 @@ final class Canvas {
         format.dateStyle = picker.datePickerElements.contains(.yearMonth) ? .medium : .none
         format.timeStyle = picker.datePickerElements.contains(.hourMinute) ? .short : .none
         return format.string(from: picker.dateValue)
+    }
+
+    /// Where `element`, drawn in `frame`, draws its words, as `Found.words`:
+    /// a switch nowhere, its label being a text of its own, nor a calendar
+    /// any the app sets; a `DatePicker`'s field between the round ends of
+    /// its border, 5 pt each (macOS 27.2), which are as tall and wide as
+    /// words are and fainter.
+    private static func words(of element: NSObject, in frame: CGRect) -> CGRect? {
+        if Accessibility.string(element, "Subrole") == "AXSwitch" { return .null }
+        guard let picker = element as? NSDatePickerCell else { return nil }
+        return picker.datePickerStyle == .clockAndCalendar ? .null : frame.insetBy(dx: 6, dy: 0)
     }
 
     /// AppKit's stock controls whose parts are elements of their own (a
