@@ -81,10 +81,11 @@ struct ShapeButtons: View {
         for (id, drawn) in [("thin-bar", 6.8), ("bar", 6.8), ("thick-bar", 6.8), ("drawing", 6.8), ("faint-over-bar", 1.85), ("faint", 2.8), ("filled", 6.9), ("faint-filled", 2.3)] {
             let button = try XCTUnwrap(elements.first { $0.id == id }, "\(said): \(id) of \(elements)", file: file, line: line)
             let (text, on) = (try XCTUnwrap(rgb(button.foreground), "\(said): \(button)", file: file, line: line), try XCTUnwrap(rgb(button.background), "\(said): \(button)", file: file, line: line))
-            // Smoothing has small text read fainter on the Mac, and a
-            // heavier one darker on iOS (#5C5C5C as #4B4B4B).
+            // Smoothing has small text read fainter on the Mac, and darker
+            // on iOS, by where its pixels fall (#5C5C5C as #464646 to
+            // #4B4B4B): never as far as the bar's 2.8, nor across 4.5.
             let read = TideHost.Pixels.contrast(text, on)
-            XCTAssertTrue((drawn * 0.85...drawn * 1.35).contains(read), "\(said): \(read) for \(drawn): \(button)", file: file, line: line)
+            XCTAssertTrue((drawn * 0.85...drawn * 1.5).contains(read), "\(said): \(read) for \(drawn): \(button)", file: file, line: line)
         }
     }
 }
