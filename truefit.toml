@@ -790,19 +790,19 @@ check = [
 
 [[promise]]
 name = "unseen-session-refused-at-once"
-says = "tide-host refuses at once there, naming the lock and the fix, and `doctor` names it."
+says = "tide-host refuses at once there, naming the fix, and `doctor` names it."
 source = "docs/adr/0022-ios-host-lifecycle.md:13"
 why = "a check made before the launch, of what ioreg says then, on the main thread before any claim or launch: no step of another run or of a signal reads or writes what it reads, so no order can break it"
 why_forever = true
 check = [
-    "test ClaimsTests/testALockedSessionOrNoneOnTheConsoleIsRefusedNamingTheFix",
-    "test doctor names a locked session or none of this user on the console, with the fix",
+    "test ClaimsTests/testNoSessionOnTheConsoleIsRefusedNamingTheFixAndALockedOneIsNot",
+    "test doctor names no session of this user on the console, with the fix, and nothing of a locked one",
 ]
 
 [[promise]]
 name = "ios-launch-ignores-earlier-windows"
 says = "tide-host launches the app with `-ApplePersistenceIgnoreState YES`, which asks nothing; a silent launch held at an alert names it, with the way out."
-source = "docs/adr/0022-ios-host-lifecycle.md:21"
+source = "docs/adr/0022-ios-host-lifecycle.md:23"
 check = [
     "test IOSHostSetupTests/testTheAppIsLaunchedIgnoringAnEarlierRunsWindowsAndAnAlertThatHoldsItIsNamed",
 ]

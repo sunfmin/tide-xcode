@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The alert holds the app in its run loop before any scene connects, and no one answers it: every later launch on that Mac hung (trial of 2026-12-14, recipe-box and plant-care, unlocked: `sample` of the app showed `-[NSAlert runModal]` under `promptToIgnorePersistentStateWithCrashHistory:`; with the argument it named its runtime at once).",
+  "source": "docs/adr/0022-ios-host-lifecycle.md:21",
+  "why": "a measurement: what AppKit's alert did to earlier launches"
+}

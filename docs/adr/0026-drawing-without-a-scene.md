@@ -1,10 +1,10 @@
 # 0026 · The iOS host's app on the Mac does not draw without a scene
 
-Accepted 2026-12-14. Felix asked for iPhone and iPad captures while the Studio's session is locked, where the iOS host's app on the Mac gets no scene ([ADR 0022](0022-ios-host-lifecycle.md)). Claude, for him, measured whether the app can draw without one. It records, for [ADR 0017](0017-ios-host.md), what was tried.
+Accepted 2026-12-14. Felix asked for iPhone and iPad captures while the Studio's session is locked, where the iOS host's app on the Mac was then thought to get no scene ([ADR 0022](0022-ios-host-lifecycle.md)). Claude, for him, measured whether the app can draw without one. It records, for [ADR 0017](0017-ios-host.md), what was tried.
 
 ## Decision
 
-No way to draw without a scene is adopted. On a locked session the app is still refused at once, and iPhone and iPad captures draw in the kept simulators ([ADR 0025](0025-simulator-captures.md)).
+No way to draw without a scene is adopted. None is needed on a locked session: the host's own app gets its scene there ([ADR 0022](0022-ios-host-lifecycle.md), amended 2026-12-16). iPhone and iPad captures draw in the kept simulators ([ADR 0025](0025-simulator-captures.md)).
 
 ## Measured
 
@@ -30,7 +30,7 @@ So a lock alone does not withhold the scene, and drawing without one gains nothi
 
 ## Not measured
 
-Whether a locked session whose display sleeps gives a scene, and whether the iOS host's own app gets one locked: tide-host refuses before it launches.
+Whether a locked session whose display sleeps gives a scene.
 
 ## Limits
 

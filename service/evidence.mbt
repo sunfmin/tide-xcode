@@ -327,9 +327,9 @@ async fn startable(program : String) -> Bool {
 
 ///|
 /// What `doctor` finds of the console session the iOS host's app is shown
-/// in, as `ioreg` reads it: none of this user on the console, or one
-/// locked, where the app gets no window and writes nothing until a watchdog
-/// ends it (ADR 0022). Nothing where `ioreg` is not: off a Mac.
+/// in, as `ioreg` reads it: none of this user on the console, where the app
+/// gets no window and writes nothing until a watchdog ends it. A locked one
+/// shows it (ADR 0022). Nothing where `ioreg` is not: off a Mac.
 async fn console_findings() -> Array[@core.Finding] {
   let read = (program : String, args : Array[String]) => {
     let ran = @process.run(program, args, stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
@@ -358,22 +358,13 @@ fn console_session(ioreg : String, uid : String) -> Array[@core.Finding] {
       s.contains("\"kCGSSessionUserIDKey\"=\{uid},") ||
       s.has_suffix("\"kCGSSessionUserIDKey\"=\{uid}")
     })
-  let (why, act) = match mine {
-    Some(s) if s.contains("\"kCGSSessionOnConsoleKey\"=Yes") =>
-      if s.contains("\"CGSSessionScreenIsLocked\"=Yes") {
-        ("this Mac's session is locked", "unlock the Mac")
-      } else {
-        return []
-      }
-    _ =>
-      (
-        "this user has no session on this Mac's console", "log in at the console as this user (not only over SSH or behind another user's session)",
-      )
+  if mine is Some(s) && s.contains("\"kCGSSessionOnConsoleKey\"=Yes") {
+    return []
   }
   [
     {
-      finding: "\{why}: the iOS host's app gets no window, and `evidence`, `measure` and `release screenshots` on iOS or iPadOS refuse",
-      fix: "\{act}, and keep the session unlocked while iOS hosts run (System Settings › Lock Screen: never start the screen saver or turn the display off on power, and never require a password after them)",
+      finding: "this user has no session on this Mac's console: the iOS host's app gets no window, and `evidence`, `measure` and `release screenshots` on iOS or iPadOS refuse",
+      fix: "log in at the console as this user (not only over SSH or behind another user's session); the session may be locked",
     },
   ]
 }

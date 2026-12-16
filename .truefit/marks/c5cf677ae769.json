@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Felix, 05:30 JST: what captures need of a simulator is only that the app runs and is screenshotted, and they must work while the Mac's session is locked, where the iOS host's app on the Mac was thought to get no scene (it does: [ADR 0022](0022-ios-host-lifecycle.md)). Claude built it for him.",
+  "source": "docs/adr/0025-simulator-captures.md:3",
+  "why": "a measurement, or the reason for a decision or refusal registered as its own promise"
+}

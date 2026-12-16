@@ -6,15 +6,11 @@ fn console_users(sessions : Array[String]) -> String {
 }
 
 ///|
-test "doctor names a locked session or none of this user on the console, with the fix" {
+test "doctor names no session of this user on the console, with the fix, and nothing of a locked one" {
   let open = "\"kCGSSessionOnConsoleKey\"=Yes,\"CGSSessionScreenIsLocked\"=No,\"kCGSSessionUserIDKey\"=502"
   assert_eq(console_session(console_users([open]), "502"), [])
   let locked = "\"kCGSSessionOnConsoleKey\"=Yes,\"CGSSessionScreenIsLocked\"=Yes,\"kCGSSessionUserIDKey\"=502"
-  guard console_session(console_users([locked]), "502") is [only] else {
-    fail("not one finding")
-  }
-  assert_true(only.finding.has_prefix("this Mac's session is locked"))
-  assert_true(only.fix.has_prefix("unlock the Mac"))
+  assert_eq(console_session(console_users([locked]), "502"), [])
   let none = "this user has no session on this Mac's console"
   for
     ioreg in [
@@ -29,6 +25,7 @@ test "doctor names a locked session or none of this user on the console, with th
       fail("not one finding: \{ioreg}")
     }
     assert_true(only.finding.has_prefix(none), msg=ioreg)
+    assert_true(only.fix.has_prefix("log in at the console"), msg=only.fix)
   }
   // Another user's session beside this user's, unlocked.
   let other = "\"kCGSSessionOnConsoleKey\"=No,\"CGSSessionScreenIsLocked\"=Yes,\"kCGSSessionUserIDKey\"=501"
@@ -36,17 +33,11 @@ test "doctor names a locked session or none of this user on the console, with th
 }
 
 ///|
-async test "doctor reads this Mac's console session as ioreg says it" {
-  let found = console_findings()
-  let ran = @process.run(
-    "/usr/sbin/ioreg",
-    ["-n", "Root", "-d1"],
-    stdout=Collect,
-    accepted_exit_code=_ => true,
-  )
-  let locked = ran.stdout_text().contains("\"CGSSessionScreenIsLocked\"=Yes")
-  assert_eq(
-    found.iter().any(f => f.finding.has_prefix("this Mac's session is locked")),
-    locked,
-  )
+async test "doctor finds this user's console session missing only when another user holds the console" {
+  let said = (program : String, args : Array[String]) => {
+    @process.run(program, args, stdout=Collect).stdout_text().trim().to_owned()
+  }
+  let mine = said("/usr/bin/stat", ["-f", "%u", "/dev/console"]) ==
+    said("/usr/bin/id", ["-u"])
+  assert_eq(console_findings().is_empty(), mine)
 }
