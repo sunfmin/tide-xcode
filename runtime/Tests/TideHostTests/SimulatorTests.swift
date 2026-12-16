@@ -103,11 +103,26 @@ final class SimulatorTests: XCTestCase {
         XCTAssertNil(NSDictionary(contentsOf: mac.app.appendingPathComponent("Info.plist"))?[IOSHost.buildKey], "on the Mac it is built anew each launch")
     }
 
+    /// Two apps of one package at one revision are told apart by all that
+    /// makes their libraries differ, so neither is kept for the other.
+    func testAnAppIsNamedByItsProductPackageAndBuildArgumentsButNotItsScratchPath() {
+        func name(_ product: String = "PushScenes", at path: String = "/p/app", building arguments: [String] = []) -> String {
+            let package = URL(fileURLWithPath: path)
+            let library = Builder(package: package, product: product, arguments: IOSHost.iOSScratch(arguments, package, kind: "ios-simulator"), forSimulator: true)
+            return IOSHost.buildName(library, revision: "r1", app: "d1")
+        }
+        XCTAssertEqual(name(), name(), "the same product twice: not installed again")
+        XCTAssertEqual(name(), name(building: ["--scratch-path", "/s"]), "where it is built changes nothing in it")
+        XCTAssertNotEqual(name(), name("ConsentScenes"), "another product")
+        XCTAssertNotEqual(name(), name(building: ["-Xswiftc", "-DFREE"]), "another edition")
+        XCTAssertNotEqual(name(), name(at: "/q/app"), "another place: its path dependencies are others")
+    }
+
     func testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened() {
         let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
                         Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)]
-        func device(_ command: HostCommand, opened: [String: String] = [:]) -> String {
-            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants)
+        func device(_ command: HostCommand, opened: [String: String] = [:], first: String = "iPhone") -> String {
+            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants, first: first)
         }
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "ipad-dark")), "iPad")
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "iphone-light")), "iPhone")
@@ -115,7 +130,10 @@ final class SimulatorTests: XCTestCase {
         store.store = Variant("ipad-13", platform: "iPad", width: 1032, height: 1376)
         XCTAssertEqual(device(store), "iPad", "a store screenshot's display")
         XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a": "iPad"]), "iPad")
-        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
+        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the first's")
+        XCTAssertEqual(device(HostCommand(.catalog), first: "iPad"), "iPad")
+        store.store = Variant("mac", platform: "Mac", width: 900, height: 600)
+        XCTAssertEqual(device(store), "iPhone", "no simulator is a Mac's: the first refuses it")
     }
 
     /// A host of one simulator that draws nothing: what each was asked, and
@@ -172,6 +190,23 @@ final class SimulatorTests: XCTestCase {
         }
         XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
         XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+    }
+
+    func testOnlyTheSimulatorsOfTheTargetsStart() throws {
+        func started(_ targets: Set<String>, _ variants: [String]) throws -> [String] {
+            var started: [String] = []
+            let hosts = try SimulatorHosts(targets: targets) { device in
+                started.append(device)
+                return StillHost(device)
+            }
+            XCTAssertEqual(hosts.catalog.prototype, "P")
+            _ = hosts.handle(HostCommand(.catalog))
+            for variant in variants { _ = hosts.handle(HostCommand(.open, session: variant, scenario: "s", variant: variant)) }
+            return started
+        }
+        XCTAssertEqual(try started(["iPadOS", "macOS"], ["ipad"]), ["iPad"])
+        XCTAssertEqual(try started(["iOS", "iPadOS"], ["iphone", "ipad"]), ["iPhone", "iPad"])
+        XCTAssertEqual(try started(["iOS", "macOS"], ["iphone"]), ["iPhone"])
     }
 
     func testAReloadIsEverySimulatorsWithTheFirstError() throws {
@@ -693,6 +728,52 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// An empty field's prompt is read with its color on iPhone and iPad,
+    /// light and dark, whether its field is of one line or grows: iOS's own
+    /// is under 3:1, the starter's title's 4.5:1 and more. A field holding text has none. Opt in as the tests above.
+    func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let toggle = "                Section { toggle }\n"
+        XCTAssertTrue(text.contains(toggle))
+        try text.replacingOccurrences(of: toggle, with: toggle + """
+                        Section {
+                            TextField("Line", text: .constant(""), prompt: Text("Stock line")).accessibilityIdentifier("line")
+                            TextField("Tall", text: .constant(""), prompt: Text("Stock tall"), axis: .vertical).accessibilityIdentifier("tall")
+                            TextField("Full", text: .constant("Typed"), prompt: Text("Stock full")).accessibilityIdentifier("full")
+                        }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
+            for dark in [false, true] {
+                let said = "\(platform) \(dark ? "dark" : "light")"
+                let variant = Variant("prompt-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
+                let elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                func field(_ id: String) throws -> Element { try XCTUnwrap(elements.first { $0.id == id }, "\(said): \(elements)") }
+                func contrast(_ id: String) throws -> Double {
+                    let element = try field(id)
+                    func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(said): \(element)") }
+                    return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
+                }
+                XCTAssertEqual(try ["detail.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["New Item", "Stock line", "Stock tall", nil], said)
+                for id in ["line", "tall"] { XCTAssertLessThan(try contrast(id), 3, "\(said), \(id)") }
+                let title = try contrast("detail.title-field")
+                XCTAssertGreaterThanOrEqual(title, 4.5, said)
+                print("the starter's prompt, \(said): \(title)")
+            }
+        }
+    }
+
     /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
     /// cut in its middle says so, and so does a name broken inside its
     /// words, each squeezed in a row the app sets side by side (a Form's own
@@ -733,6 +814,49 @@ final class SimulatorTests: XCTestCase {
         }
         XCTAssertEqual(try cut("accessibility3"), ["repeats", "last"])
         XCTAssertEqual(try cut("large"), [])
+    }
+
+    /// On an iPhone a bar's title and an empty field's prompt cut with an
+    /// ellipsis say so, large or inline, of a field of one line or of a
+    /// vertical axis; the same whole do not, nor a title iOS shrinks to fit.
+    /// Opt in as the tests above.
+    func testAnIPhonesCutTitleAndPromptSaySoAndOnesWholeOrShrunkDoNot() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        var text = try String(contentsOf: screens, encoding: .utf8)
+        let prompt = "Who drew it with you, where the line closes"
+        for (old, new) in [
+            ("            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n", """
+                        TextField("Line", text: .constant(""), prompt: Text("\(prompt)")).accessibilityIdentifier("line")
+                        TextField("Tall", text: .constant(""), prompt: Text("\(prompt)"), axis: .vertical).accessibilityIdentifier("tall")
+                        TextField("Short", text: .constant(""), prompt: Text("Name"), axis: .vertical).accessibilityIdentifier("short")
+
+            """),
+            (".navigationTitle(item.title)", ".navigationTitle(\"December 2026\")"),
+            (".navigationTitle(\"Settings\")", ".navigationTitle(\"\(prompt)\").navigationBarTitleDisplayMode(.inline)"),
+        ] {
+            XCTAssertTrue(text.contains(old), old)
+            text = text.replacingOccurrences(of: old, with: new)
+        }
+        try text.write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func cut(_ scenario: String, _ textSize: String, _ width: Double) throws -> Set<String> {
+            let variant = Variant("\(scenario)-\(textSize)-\(Int(width))", platform: "iPhone", width: width, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+            XCTAssertTrue(elements.contains { $0.id == "navigation-title" }, "\(variant.id): \(elements)")
+            return Set(elements.filter(\.truncated).map(\.id))
+        }
+        XCTAssertEqual(try cut("detail", "large", 402), [])
+        XCTAssertEqual(try cut("detail", "large", 320), ["line", "tall"])
+        XCTAssertEqual(try cut("detail", "accessibility3", 402), ["navigation-title", "tall"], "a field of one line shrinks its prompt")
+        XCTAssertEqual(try cut("detail", "accessibility3", 320), ["navigation-title", "line", "tall"])
+        XCTAssertEqual(try cut("detail", "accessibility3", 424), ["tall"], "the title, 391 pt, is tightened into 384")
+        XCTAssertEqual(try cut("settings", "large", 402), ["navigation-title"], "inline")
+        XCTAssertEqual(try cut("settings", "large", 440), [], "inline")
     }
 
     /// On an iPad at accessibility3 a `LabeledContent`'s label cut with an
@@ -930,6 +1054,17 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(try Self.rowFill("item-1", in: added), "#0A5FCC")
             XCTAssertNotNil(added.first { $0.id == "detail.title-field" })
         }
+        // A check says done or not done whatever row is open, and is a mark,
+        // no action, however many are filled.
+        for scenario in ["detail", "list-loaded"] {
+            let shown = try elements(scenario)
+            let checks = ["item-first.check", "item-second.check"].map { id in shown.first { $0.id == id } }
+            XCTAssertEqual(checks.map { $0?.value }, ["Not done", "Done"], scenario)
+            XCTAssertEqual(checks.map { $0?.role }, ["toggle", "toggle"], scenario)
+            XCTAssertEqual(checks.map { $0?.selected }, [scenario == "detail", false], "\(scenario): the List's, of the opened row")
+        }
+        XCTAssertEqual(try elements("list-many", textSize: "accessibility3").filter(\.prominent).map(\.id), [])
+        XCTAssertEqual(try elements("list-many").filter(\.prominent).map(\.id), [])
         let large = try elements("detail", textSize: "accessibility3")
         XCTAssertEqual(try sidebar(large).frame[2], 420)
         let long = try XCTUnwrap(large.first { $0.id == "item-second" }), short = try XCTUnwrap(large.first { $0.id == "item-third" })
@@ -1109,6 +1244,19 @@ final class SimulatorTests: XCTestCase {
         // Emptied again, in turn: each prompt back at its own side.
         XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt, emptied")
         XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
+        // The caret, at the side the prompt starts from, is none of its color.
+        for session in ["ar", "en"] {
+            func color(_ focused: String?) throws -> String? {
+                _ = try run(HostCommand(.focus, session: session, target: focused))
+                let path = scratch.appendingPathComponent("\(session)-\(focused ?? "none").png").path
+                let field = try XCTUnwrap(try run(HostCommand(.capture, session: session, path: path)).capture).elements.first { $0.id == "tasks.draft" }
+                XCTAssertNotNil(field?.prompt, session)
+                return field?.foreground
+            }
+            let prompt = try XCTUnwrap(try color(nil), session)
+            // It blinks: several frames, so some draw it.
+            for _ in 0..<8 { XCTAssertEqual(try color("tasks.draft"), prompt, session) }
+        }
     }
 
     /// An opened task's back button is the one an app Xcode builds draws,
@@ -1177,6 +1325,26 @@ final class SimulatorTests: XCTestCase {
             let shown = try Captures.capture(hosts, "delete-item", store: variant, to: scratch.appendingPathComponent("bar.png").path).elements
             let undo = try XCTUnwrap(shown.first { $0.id == "items.undo" }, "\(shown)").frame
             XCTAssertLessThanOrEqual(undo[1] + undo[3], safe, platform)
+        }
+        // Over the iPhone's rows, which run past the screen and are the bar's
+        // own color, it stands on ground of its own inside an edge.
+        for textSize in ["large", "accessibility3"] {
+            for dark in [false, true] {
+                let variant = Variant("bar-\(textSize)-\(dark)", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: textSize)
+                let path = scratch.appendingPathComponent("\(variant.id).png").path
+                let shown = try Captures.capture(hosts, "delete-item", store: variant, to: path).elements
+                let words = try XCTUnwrap(shown.first { $0.id == "items.deleted" }, "\(shown)").frame
+                let pixels = try Pixels(path)
+                func apart(_ a: Pixels.RGB, _ b: Pixels.RGB) -> Double { max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue)) }
+                func across(_ y: Double) -> [Pixels.RGB] { pixels.within(x: 40, y: y, width: 313, height: 0.5) }
+                let bar = try XCTUnwrap(pixels.within(x: words[0] - 4, y: words[1] + words[3] / 2, width: 0.5, height: 0.5).first)
+                let edge = try XCTUnwrap(stride(from: words[1], to: words[1] - 40, by: -0.5).first { y in across(y).allSatisfy { apart($0, bar) > 0.04 } }, "\(variant.id): no edge")
+                // The rows end above it, past the edge's blur: one color, not theirs.
+                let ground = (4..<14).flatMap { across(edge - Double($0) / 2) }
+                XCTAssertTrue(ground.allSatisfy { apart($0, ground[0]) < 0.02 }, "\(variant.id): a row reaches the bar")
+                XCTAssertGreaterThan(apart(ground[0], bar), 0.02, "\(variant.id): the ground is the rows' color")
+                XCTAssertGreaterThan(apart(across(edge)[0], ground[0]), 0.04, "\(variant.id): the edge is the ground's color")
+            }
         }
     }
 

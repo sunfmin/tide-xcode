@@ -82,7 +82,16 @@ public enum SupportFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        SupportScreen(state: state, send: send)
+        CapabilityScreen(
+            semantics(of: state), symbol: "envelope",
+            field: ("Your message", Binding(get: { state.draft }, set: { send(.edit($0)) }))
+        ) { id in
+            switch id {
+            case SupportID.send: send(.send)
+            case SupportID.close: send(.close)
+            default: break
+            }
+        }
     }
 
     static let message = Action.edit("The list does not refresh after I add an item.")
@@ -109,35 +118,6 @@ public enum SupportFlow: Prototype {
             expect: [.shows(SupportID.sent), .hides(SupportID.failure)]
         ),
     ]
-}
-
-/// The support form: the shared capability screen with a text editor.
-struct SupportScreen: View {
-    let state: SupportFlow.State
-    let send: (SupportFlow.Action) -> Void
-
-    var body: some View {
-        let items = SupportFlow.semantics(of: state)
-        VStack(spacing: 0) {
-            if items.contains(where: { $0.id == SupportID.draft }) {
-                TextField(text: Binding(get: { state.draft }, set: { send(.edit($0)) }), axis: .vertical) {
-                    Text("Your message", bundle: .module)
-                }
-                .accessibilityLabel(Text("Your message", bundle: .module))
-                .lineLimit(4...)
-                .textFieldStyle(.roundedBorder)
-                .padding(DesignTokens.Spacing.m)
-                .semantic(SupportID.draft)
-            }
-            CapabilityScreen(items.filter { $0.id != SupportID.draft }) { id in
-                switch id {
-                case SupportID.send: send(.send)
-                case SupportID.close: send(.close)
-                default: break
-                }
-            }
-        }
-    }
 }
 
 /// The support screen's semantic IDs.

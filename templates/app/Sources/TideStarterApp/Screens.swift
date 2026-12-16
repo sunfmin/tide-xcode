@@ -306,10 +306,13 @@ public struct ItemListScreen: View {
         .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
         .padding(.vertical, DesignTokens.Spacing.xs)
         .background(Self.barColor, in: shape)
-        // A sidebar is the bar's own color, or nearly: its edge shows it.
-        .overlay { if sidebar { shape.strokeBorder(.separator, lineWidth: 1) } }
+        // A row, and a sidebar, is the bar's own color, or nearly: its edge
+        // shows it.
+        .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
         .padding(.horizontal, DesignTokens.Spacing.m)
-        .padding(.bottom, DesignTokens.Spacing.s)
+        .padding(sidebar ? .bottom : .vertical, DesignTokens.Spacing.s)
+        // The stack's rows end above it, on the list's own ground.
+        .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
     }
 
     /// A row's own, by the system's name: the design system of a project made
@@ -319,6 +322,15 @@ public struct ItemListScreen: View {
         Color(nsColor: .controlBackgroundColor)
         #else
         Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
+    }
+
+    /// The stack's list's own, by the system's name for the same reason.
+    private static var groundColor: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemGroupedBackground)
         #endif
     }
 
@@ -593,6 +605,12 @@ struct TickableRow: View {
             .buttonStyle(.plain)
             .padding(.top, stacked ? inset : 0)
             .accessibilityLabel(Text(item.done ? "Mark “\(name(item))” as not done" : "Mark “\(name(item))” as done", bundle: .module))
+            // Done or not by its value, as the row says it. Its selected
+            // trait is the List's, of the opened row; a done item's symbol
+            // brings its own, which goes.
+            .accessibilityValue(doneness(item))
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityRemoveTraits(.isSelected)
             .semantic(StarterID.check(item.id))
             opener(stacked)
                 .accessibilityValue(doneness(item))
@@ -713,9 +731,20 @@ public struct ItemDetailScreen: View {
     }
     #endif
 
+    /// The Mac's field, empty, has no edge to show where to type; iOS shows
+    /// no other name of it. iOS's own grey is too faint to read. The Mac's
+    /// reads, and a prompt given a color there leaves the caret's side.
+    private var prompt: Text {
+        let prompt = Text("New Item", bundle: .module)
+        #if os(macOS)
+        return prompt
+        #else
+        return prompt.foregroundStyle(DesignTokens.Colors.textSecondary)
+        #endif
+    }
+
     private var titleField: some View {
-        // The prompt: the Mac's field, empty, has no edge to show where to type.
-        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), prompt: Text("New Item", bundle: .module), axis: .vertical) {
+        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), prompt: prompt, axis: .vertical) {
             Text("Title", bundle: .module)
         }
         #if !os(macOS)

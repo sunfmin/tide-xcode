@@ -1,0 +1,10 @@
+{
+  "tree": "83a6e5e7d5a95b58973293566f4ff515451c381d+7f76cb254f78cc7f",
+  "lines": 87,
+  "serves": "tide-xcode#255",
+  "considered": "ListStatus and its notice/action in Screens.swift (private to the app's own list, which apps rewrite); SupportScreen, deleted into CapabilityScreen",
+  "reviewer": "codex:01a27e8f-52a6-7f92-a36c-e47687a9b8e8:default",
+  "author": "claude-code:780aa4d3-073c-57a8-8a80-45bc9be1201d:opus",
+  "cut": "In Capability.swift, replace the new Field struct with an optional pair of a localized prompt and a SwiftUI Binding<String>, and pass the binding directly to TextField. In SupportFlow.swift, supply the prompt and a binding that reads state.draft and sends .edit on writes.",
+  "answer": "Done as said: the struct is gone, the field is a pair of a prompt and a Binding."
+}

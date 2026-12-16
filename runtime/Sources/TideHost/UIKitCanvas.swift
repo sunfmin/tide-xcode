@@ -213,7 +213,8 @@ final class Canvas {
     }
 
     /// Turns the run loop while a view controller transition, such as a
-    /// navigation push, is under way, for at most a second: a frame is of
+    /// navigation push, is under way, or a bar whose title is inline still
+    /// has its large title's height, for at most a second: a frame is of
     /// the state reached, never of the way to it. A scroll indicator's fade
     /// is no transition.
     private func settle() {
@@ -221,8 +222,14 @@ final class Canvas {
             controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
                 || controller.presentedViewController.map(transitioning) == true
         }
+        // UIKit lowers such a bar a turn or two after it is laid out, in no
+        // transition: 4 of 300 iPad captures read 106 pt for 54 (iOS 27.2).
+        func lowering(_ view: UIView) -> Bool {
+            guard let bar = view as? UINavigationBar else { return view.subviews.contains(where: lowering) }
+            return bar.topItem?.largeTitleDisplayMode == .never && bar.bounds.height > bar.sizeThatFits(bar.bounds.size).height + 0.5
+        }
         let deadline = Date().addingTimeInterval(1)
-        while transitioning(container), Date() < deadline {
+        while transitioning(container) || lowering(window), Date() < deadline {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
         window.layoutIfNeeded()
@@ -380,6 +387,7 @@ final class Canvas {
                 let traits = element.accessibilityTraits
                 let label = element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 }
                 let input = textInput(of: element, among: fields)
+                let prompt = input.flatMap(Canvas.prompt)
                 var role: String?
                 if input != nil { role = "text_field" }
                 else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
@@ -405,13 +413,18 @@ final class Canvas {
                     // A spinner's value, "1", says only that it turns.
                     let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
-                    let misfit = Evidence.misfit(role: role, Canvas.drawn(said), in: frame.size)
+                    // UIKit's own label, a bar's title or a prompt, holds what
+                    // it draws.
+                    let words = (prompt ?? element as? UILabel)?.attributedText ?? Canvas.drawn(said)
+                    let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
+                    let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
                     found.append(Found(
                         id: Evidence.id(
                             id, role: role, heading: traits.contains(.header), bar: bar,
                             parent: (element as? UIView)?.superview.map { String(describing: type(of: $0)) }
                         ),
                         role: role, label: label, text: text,
+                        prompt: prompt?.text,
                         value: unsaid ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
                         frame: frame,
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
@@ -425,8 +438,9 @@ final class Canvas {
                             weights: (element as? UIView).map(Canvas.labelWeights)
                                 ?? barItems.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.weights ?? []
                         ),
-                        font: Canvas.font(of: element, said: said, input: input),
-                        indicator: indicator?.frame
+                        font: Canvas.font(of: element, said: said, input: prompt ?? input),
+                        indicator: indicator?.frame,
+                        words: shown
                     ))
                 }
             }
@@ -476,12 +490,12 @@ final class Canvas {
         return known ? text : nil
     }
 
-    /// The font `element`'s text is drawn in: its field's, that of the
-    /// labels UIKit draws in it, or as what it `said`, its attributed label,
-    /// names it.
+    /// The font `element`'s text is drawn in: its `input`'s, a field or the
+    /// prompt in it, that of the labels UIKit draws in it, or as what it
+    /// `said`, its attributed label, names it.
     private static func font(of element: NSObject, said: NSAttributedString?, input: UIView?) -> TextFont? {
         func labels(_ view: UIView) -> [UIFont] { ((view as? UILabel)?.font).map { [$0] } ?? view.subviews.flatMap(labels) }
-        let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
+        let drawn = ((input as? UITextField)?.font ?? (input as? UITextView)?.font ?? (input as? UILabel)?.font).map { [$0] } ?? (element as? UIView).map(labels) ?? []
         let fonts = drawn.map { TextFont(name: $0.fontName, points: $0.pointSize) }
         return TextFont.least(fonts.isEmpty ? TextFont.fonts(of: said) { tokens in
             guard let name = tokens[NSAttributedString.Key("UIAccessibilityTokenFontName")] as? String,
@@ -704,6 +718,25 @@ final class Canvas {
         if let field = view as? UITextField, field.isEnabled { return field }
         if let text = view as? UITextView, text.isEditable { return text }
         return nil
+    }
+
+    /// The label an empty `input` shows its prompt in, a field's or a text
+    /// view's, SwiftUI's or the app's own (iOS 27.2); nil once it holds text.
+    private static func prompt(of input: UIView) -> UILabel? {
+        guard ((input as? UITextField)?.text ?? (input as? UITextView)?.text ?? "").isEmpty else { return nil }
+        return input.subviews.lazy.compactMap { $0 as? UILabel }.first { !$0.isHidden && $0.alpha > 0.01 && $0.text?.isEmpty == false }
+    }
+
+    /// Where `input` draws its `prompt`, in the window's points: beside the
+    /// caret of a field being edited, the wider side of it, as the caret's
+    /// color is none of the prompt's.
+    private func promptFrame(_ prompt: UILabel, in input: UIView) -> CGRect {
+        func caret(_ view: UIView) -> UIView? { view is any UITextCursorView ? view : view.subviews.lazy.compactMap(caret).first }
+        let box = prompt.convert(prompt.bounds, to: window)
+        guard let drawn = caret(input).map({ $0.convert($0.bounds, to: window).insetBy(dx: -1, dy: 0) }), drawn.intersects(box) else { return box }
+        let before = box.divided(atDistance: drawn.minX - box.minX, from: .minXEdge).slice
+        let after = box.divided(atDistance: box.maxX - drawn.maxX, from: .maxXEdge).slice
+        return before.width > after.width ? before : after
     }
 
     /// Every element under `root` carrying an accessibility identifier, in

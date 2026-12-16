@@ -436,16 +436,56 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
   )
   let text = @project.template_text(@project.design_system_path)
   let system = @tokens.read(@json.parse(text))
-  let files = @project.files(m, system)
-  let content = (path : String) => {
-    guard files.iter().find_first(f => f.path == path) is Some(f) else {
+  let content_of = (system, path : String) => {
+    guard @project.files(m, system).iter().find_first(f => f.path == path)
+      is Some(f) else {
       fail("no \{path}")
     }
     f.content
   }
-  let accent = content("App/Assets.xcassets/AccentColor.colorset/Contents.json")
+  let content = path => content_of(system, path)
+  let accent_path = "App/Assets.xcassets/AccentColor.colorset/Contents.json"
+  let accent = content(accent_path)
   assert_true(accent.contains("\"red\": \"0x0A\""), msg=accent)
   assert_true(accent.contains("\"blue\": \"0xCC\""), msg=accent)
+  // On a Mac the accent's fill in each appearance, which AppKit puts a
+  // selected row's white text on.
+  let shown = (accent : String) => {
+    guard @json.parse(accent) is { "colors": Array(colors), .. } else {
+      fail(accent)
+    }
+    colors.map(c => {
+      guard c
+        is {
+          "color": { "components": { "red": String(red), .. }, .. },
+          "idiom": String(idiom),
+          ..
+        } else {
+        fail(c.stringify())
+      }
+      "\{idiom} \{red}\{if c is { "appearances": _, .. } { " dark" } else { "" }}"
+    })
+  }
+  assert_eq(shown(accent), [
+    "universal 0x0A", "universal 0x40 dark", "mac 0x0A", "mac 0x0A dark",
+  ])
+  // A fill that is the accent, or none, gives the Mac no color of its own.
+  for
+    fill in [
+      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#409CFF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+    ] {
+    let same = @tokens.read(
+      @json.parse(
+        text.replace(
+          old="\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+          new=fill,
+        ),
+      ),
+    )
+    assert_eq(shown(content_of(same, accent_path)), [
+      "universal 0x0A", "universal 0x40 dark",
+    ])
+  }
   let icon = content("App/AppIcon.icon/icon.json")
   assert_true(
     icon.contains("extended-srgb:0.03922,0.37255,0.80000,1.00000"),
@@ -932,6 +972,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "toolbar",
         label: None,
         text: None,
+        prompt: None,
         value: None,
         frame: [0, 0, 393, 96],
         enabled: true,
@@ -952,6 +993,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "text",
         label: Some("Items"),
         text: Some("Items"),
+        prompt: None,
         value: None,
         frame: [16, 52, 87, 41],
         enabled: true,
@@ -972,6 +1014,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "button",
         label: Some("Add"),
         text: None,
+        prompt: Some("Name"),
         value: Some("Empty"),
         frame: [344, 100, 33, 44],
         enabled: false,
@@ -992,6 +1035,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "container",
         label: None,
         text: None,
+        prompt: None,
         value: None,
         frame: [0, 0, 393, 852],
         enabled: true,
@@ -1084,6 +1128,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq((read[1].points, read[1].weight), (Some(34.0), "bold"))
   assert_eq((read[3].measured, read[3].points), (false, None))
   assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
+  assert_eq((read[2].prompt, read[0].prompt), (Some("Name"), None))
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
   assert_eq((read[2].multiline, read[0].multiline), (true, false))

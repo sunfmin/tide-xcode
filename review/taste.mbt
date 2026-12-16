@@ -12,6 +12,12 @@ let most_prominent : Int32 = 2
 let ios_target : Double = 44.0
 
 ///|
+/// The least a tile is each way, in points, half again `ios_target`: macOS
+/// draws a push button around a label framed at that at most 64 pt tall, its
+/// `.extraLarge` bezel (macOS 27.2).
+let tile_least : Double = 66.0
+
+///|
 /// Sizes of iOS's text styles that no macOS text style has, in points.
 let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
 
@@ -105,6 +111,19 @@ fn Element::wrapped_row(self : Element) -> Bool {
 }
 
 ///|
+/// Whether `self` is a button larger both ways than any push button framed
+/// to iOS's touch target: a picture or a tile, its content's size. No color
+/// tells one: a captioned tile's words are measured as a push button's are,
+/// and a red picture reads as `prominent`. A List row's (`hit`) is none: its
+/// words make its height (`wrapped_row`).
+fn Element::tile(self : Element) -> Bool {
+  self.role == "button" &&
+  self.hit is None &&
+  self.width.unwrap_or(0.0) >= tile_least &&
+  self.height.unwrap_or(0.0) >= tile_least
+}
+
+///|
 /// The smallest box holding `self` and `other`.
 fn Box::union(self : Box, other : Box) -> Box {
   let x = @cmp.minimum(self.x, other.x)
@@ -167,15 +186,32 @@ fn grouping(role : String) -> Bool {
 }
 
 ///|
-/// The innermost element of `among` grouping `e`, `e` itself aside.
-fn parent(among : Array[Element], e : Element) -> Element? {
-  guard e.box() is Some(b) else { None }
+/// The part of the box between the head and the foot of `window`; all of it
+/// where no window is known or none of it shows.
+fn Box::shown(self : Box, window : Box?) -> Box {
+  guard window is Some(w) else { self }
+  let y = @cmp.maximum(self.y, w.y)
+  let h = @cmp.minimum(self.y + self.h, w.y + w.h) - y
+  if h > 0.0 {
+    { ..self, y, h, }
+  } else {
+    self
+  }
+}
+
+///|
+/// The innermost element of `among` grouping `e`, `e` itself aside: the one
+/// around what shows of `e` in `window`, as a row scrolled partly out of it
+/// stands out of its list too; around the whole of `e` where that is None.
+fn parent(among : Array[Element], e : Element, window~ : Box?) -> Element? {
+  guard e.box() is Some(whole) else { None }
+  let b = whole.shown(window)
   let mut best : (Element, Double)? = None
   for c in among {
     guard grouping(c.role) && c.id != e.id && c.box() is Some(cb) else {
       continue
     }
-    guard b.within(cb) && !b.same(cb) else { continue }
+    guard b.within(cb) && !cb.within(whole) else { continue }
     let area = cb.w * cb.h
     match best {
       Some((_, a)) if a <= area => ()
@@ -442,6 +478,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         e.role != "picker" &&
         !e.wrapped_row() &&
         !e.multiline &&
+        !e.tile() &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,
@@ -527,7 +564,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let card = (e : Element) => {
     guard e.box() is Some(b) && win is Some(wb) else { false }
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
-    let around = parent(filled, e)
+    let around = parent(filled, e, window=win)
     inset &&
     !c.stock(e) &&
     (match around {
@@ -537,7 +574,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   }
   for e in filled {
     guard card(e) else { continue }
-    match parent(filled, e) {
+    match parent(filled, e, window=win) {
       Some(outer) if card(outer) =>
         add(
           Card,
@@ -583,7 +620,9 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
   let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
   let placed = shown.filter(e => e.box() is Some(_) && !chrome(e))
-  let parent_of = placed.map(e => parent(placed, e).map(p => p.id))
+  // What the window's edge cuts is no sibling of what it shows whole: a
+  // scrolled list's gaps are not judged from it.
+  let parent_of = placed.map(e => parent(placed, e, window=None).map(p => p.id))
   // A sibling placed after another on its row (a LabeledContent's value
   // after its label) has its edge from what precedes it: only the edges
   // rows start at are leading edges.

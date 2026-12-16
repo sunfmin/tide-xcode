@@ -28,6 +28,9 @@ pub struct Element {
   role : String
   text : String?
   label : String?
+  /// What an empty field shows in its text's place, as an iOS host reads
+  /// it; none in evidence written before its host said so.
+  prompt : String?
   /// Its accessibility value, as VoiceOver reads it after the label (a
   /// row's "Done"): its state in words.
   value : String?
@@ -49,9 +52,9 @@ pub struct Element {
   /// it, or what UIKit gives a bar's own button (a plain `+`).
   hit : Box?
   /// Its words do not fit the width it is drawn in: cut with an ellipsis (a
-  /// menu `Picker`'s value, a one-line text), held to one line (a field of a
-  /// vertical axis), or broken inside a word; `false` where its host does not
-  /// read it.
+  /// menu `Picker`'s value, a one-line text, a bar's title, an empty field's
+  /// prompt), held to one line (a field of a vertical axis), or broken inside
+  /// a word; `false` where its host does not read it.
   truncated : Bool
   hidden : Bool
   enabled : Bool
@@ -289,9 +292,9 @@ fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
 ///|
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "id", "role", "text", "label", "value", "localized", "verbatim", "points", "weight",
-    "foreground", "background", "frame", "truncated", "hidden", "enabled", "prominent",
-    "heading", "selected", "part", "multiline", "hit", "measured",
+    "id", "role", "text", "label", "prompt", "value", "localized", "verbatim", "points",
+    "weight", "foreground", "background", "frame", "truncated", "hidden", "enabled",
+    "prominent", "heading", "selected", "part", "multiline", "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -305,6 +308,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     role,
     text: o.string_or_none("text"),
     label: o.string_or_none("label"),
+    prompt: o.string_or_none("prompt"),
     value: o.string_or_none("value"),
     localized: o.flag("localized", true),
     verbatim: o.flag("verbatim", false),
@@ -479,6 +483,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "role": Json::string(self.role),
     "text": opt(self.text),
     "label": opt(self.label),
+    "prompt": opt(self.prompt),
     "value": opt(self.value),
     "localized": Json::boolean(self.localized),
     "verbatim": Json::boolean(self.verbatim),
@@ -561,6 +566,8 @@ pub(all) struct DrawnElement {
   role : String
   label : String?
   text : String?
+  /// An empty field's, as `Element.prompt`.
+  prompt : String?
   /// Its accessibility value, as `Element.value`.
   value : String?
   localized : Bool
@@ -603,6 +610,7 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let optional : Array[(String, String?)] = [
     ("label", self.label),
     ("text", self.text),
+    ("prompt", self.prompt),
     ("value", self.value),
     ("background", self.background),
     ("weight", self.weight),

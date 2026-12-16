@@ -5,7 +5,10 @@ import XCTest
 
 final class ConsentTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(ConsentFlow.self, module: "consent")
+        assertCapability(ConsentFlow.self, module: "consent", sentences: [
+            ConsentID.explain: ConsentID.accept, ConsentID.saving: nil, ConsentID.granted: nil, ConsentID.denied: nil,
+            ConsentID.undecided: ConsentID.choose, ConsentID.failure: ConsentID.retry,
+        ])
     }
 
     func testNothingPassesTheGateBeforeTheDecision() {

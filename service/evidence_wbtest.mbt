@@ -52,6 +52,7 @@ async fn todo(
         role: "button",
         label: Some("Add"),
         text: None,
+        prompt: None,
         value: None,
         frame: [10, 10, 80, 32],
         enabled: true,

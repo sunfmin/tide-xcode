@@ -733,6 +733,58 @@ test "target_size: a slider in a list row of any height is measured by the row's
 }
 
 ///|
+test "target_size: a row the window's edge cuts is still its list's, and its slider is measured by it" {
+  let screen = [
+    section("screen", [0, 0, 393, 852], background="#F2F2F7"),
+    section("list", [0, 0, 393, 852], background="#F2F2F7"),
+  ]
+  let row = frame => section("row", frame, background="#FFFFFF")
+  let slider = frame => {
+    el("water", "slider", frame, fields={ "label": "Water" })
+  }
+  let judged = (elements : Array[Map[String, Json]]) => {
+    finds("target_size", [..screen, ..elements], size="393x852")
+  }
+  // A Form scrolled to its end at accessibility3 (iOS 27.2).
+  let water = slider([36, 118.5, 321, 31])
+  assert_eq(judged([row([16, -23, 361, 187.5]), water]), [])
+  // What fills the row, or its head, is in it, not around it.
+  for h in [187.5, 120.0] {
+    let content = el("content", "container", [16, -23, 361, h])
+    assert_eq(judged([row([16, -23, 361, 187.5]), content, water]), [])
+  }
+  // Cut by the window's foot.
+  assert_eq(judged([row([16, 700, 361, 187.5]), slider([36, 800, 321, 31])]), [])
+  // In no row, beside a cut one or alone.
+  assert_eq(judged([water]), ["target_size:S/s#water"])
+  assert_eq(judged([row([16, -100, 361, 187.5]), water]), [
+    "target_size:S/s#water",
+  ])
+  // What is scrolled as tall as the window is no row.
+  assert_eq(judged([row([16, -23, 361, 1200]), water]), [
+    "target_size:S/s#water",
+  ])
+}
+
+///|
+test "card: a container the window's edge cuts is judged against the one around it" {
+  let pane = section("pane", [0, 0, 390, 844], background="#FFF4E0")
+  let group = y => section("group", [16, y, 358, 120], background="#FFF4E0")
+  for y in [100.0, -40.0, 800.0] {
+    assert_eq(finds("card", [pane, group(y)], platform="macOS"), [])
+  }
+}
+
+///|
+test "spacing: a container the window's edge cuts is no sibling of what shows whole" {
+  let screen = el("screen", "container", [0, 0, 390, 844])
+  let next = el("next", "container", [16, 120, 358, 80])
+  let first = y => el("first", "container", [16, y, 358, 98 - y])
+  assert_eq(finds("spacing", [screen, first(-40), next]), [])
+  assert_eq(finds("spacing", [screen, first(10), next]), ["spacing:S/s#next"])
+}
+
+///|
 test "spacing: a centred stack's gaps are the system's on the Mac, not judged" {
   // ContentUnavailableView on macOS: its title (with its symbol), 6 pt to
   // its description, 18 pt to its action, all centred on one axis.
@@ -1611,6 +1663,41 @@ test "target_size: a Form DatePicker iOS puts under its label is the row's; a pi
     ] {
     assert_eq(finds("target_size", own), judged)
   }
+}
+
+///|
+test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; a push button or field framed 44 pt is sized to a touch target" {
+  let sized = (role, w : Double, h : Double, prominent : Bool) => {
+    el("day", role, [643, 93, w, h], fields={
+      "label": "December 1, no kolam",
+      "points": 13.0,
+      "prominent": Json::boolean(prominent),
+    })
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  let judged = ["mac_sizing:S/s#day"]
+  // A month's days, each a plain button around its picture, and a red one,
+  // which the host reads as prominent.
+  assert_eq(found(sized("button", 116, 135, false)), [])
+  assert_eq(found(sized("button", 116, 135, true)), [])
+  // A push button whose label is framed 44 pt, as macOS draws it: plain,
+  // bordered, prominent, and at `.extraLarge`, the tallest, however wide.
+  assert_eq(found(sized("button", 120, 44, false)), judged)
+  assert_eq(found(sized("button", 79, 52, false)), judged)
+  assert_eq(found(sized("button", 79, 52, true)), judged)
+  assert_eq(found(sized("button", 400, 64, false)), judged)
+  // The bound, each way.
+  assert_eq(found(sized("button", 66, 66, false)), [])
+  assert_eq(found(sized("button", 66, 65.5, false)), judged)
+  assert_eq(found(sized("button", 65.5, 66, false)), judged)
+  // A List row's padding is no picture.
+  let row = sized("button", 243, 80, false)
+  row["hit"] = [0, 52, 280, 90]
+  assert_eq(found(row), judged)
+  // Tall alone is no tile, and only a button is one.
+  assert_eq(found(sized("button", 64, 135, false)), judged)
+  assert_eq(found(sized("text_field", 116, 135, false)), judged)
+  assert_eq(found(sized("menu", 116, 135, false)), judged)
 }
 
 ///|

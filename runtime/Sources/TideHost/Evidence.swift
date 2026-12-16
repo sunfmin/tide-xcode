@@ -19,6 +19,8 @@ public struct Element: Codable, Equatable {
     /// What text shows, a field holds, or a `progress` says beside its
     /// indicator.
     public var text: String?
+    /// What an empty field shows in its text's place. Read on iOS alone.
+    public var prompt: String?
     /// Its accessibility value, as VoiceOver reads it after the label (a
     /// row's "Done"); a field's is its `text`, a text's none.
     public var value: String?
@@ -45,9 +47,10 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
-    /// Its words do not fit its width: a menu `Picker`'s value or a one-line
-    /// text cut with an ellipsis, a field of a vertical axis held to one line
-    /// too narrow, or a text broken inside a word. Read on iOS alone.
+    /// Its words do not fit its width: a menu `Picker`'s value, a one-line
+    /// text, a bar's title or an empty field's prompt cut with an ellipsis, a
+    /// field of a vertical axis held to one line too narrow, or a text broken
+    /// inside a word. Read on iOS alone.
     public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
@@ -64,7 +67,8 @@ public struct Element: Codable, Equatable {
     public var points: Double?
     public var weight: String?
     /// The color of its text, `#RRGGBB`, read off the frame's pixels
-    /// (`Pixels.ink`); left out where they do not tell it.
+    /// (`Pixels.ink`), an empty field's its prompt's; left out where they do
+    /// not tell it.
     public var foreground: String?
 }
 
@@ -75,6 +79,8 @@ struct Found {
     var role: String
     var label: String?
     var text: String?
+    /// An empty field's, as `Element.prompt`.
+    var prompt: String?
     /// Its accessibility value, as `Element.value`.
     var value: String?
     /// In the window's points from its top left.
@@ -89,8 +95,8 @@ struct Found {
     var multiline = false
     /// Cut off or broken inside a word, as `Element.truncated`.
     var truncated = false
-    /// One line narrower than the words said for it (`Evidence.overflows`):
-    /// cut, if the frame's pixels show an ellipsis.
+    /// One line narrower than its words or its prompt (`Evidence.overflows`):
+    /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
@@ -105,7 +111,8 @@ struct Found {
     /// text's ink; nil where no view says.
     var indicator: CGRect?
     /// Where a control draws its words, when that is not all of its frame:
-    /// null for one that draws none, as a Mac's switch.
+    /// an empty field's prompt, its border aside; null for one that draws
+    /// none, as a Mac's switch.
     var words: CGRect?
 }
 
@@ -156,7 +163,7 @@ enum Evidence {
     /// nowhere (`Found.words`), or a `progress` whose drawing nothing tells
     /// from its words.
     private static func ink(_ item: Found, pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect]) -> (text: String, on: String)? {
-        let words = texts.contains(item.role) ? item.text : (labelled.contains(item.role) ? item.label : nil)
+        let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
@@ -241,9 +248,9 @@ enum Evidence {
             let ink = ink(item, pixels: pixels, scene: scene, bars: bars, parts: parts)
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
-                id: id, role: item.role, label: item.label, text: item.text, value: item.value,
+                id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && pixels?.ellipsis(in: item.frame) == true), hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && pixels?.ellipsis(in: item.words ?? item.frame) == true), hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -266,12 +273,13 @@ enum Evidence {
         }
     }
 
-    /// How `words`, those said for an element of `role`, do not fit `size`:
-    /// a text's or a progress's message may be broken inside a word, and a
-    /// text alone overflow its line. No other role's label is drawn as said.
-    static func misfit(role: String, _ words: NSAttributedString?, in size: CGSize) -> (broken: Bool, overflows: Bool) {
-        guard let words, ["text", "progress"].contains(role) else { return (false, false) }
-        return (breaksAWord(words, in: size), role == "text" && overflows(words, in: size))
+    /// How `words`, those said for an element of `role` or an empty field's
+    /// `prompt`, do not fit `size`: a text's or a progress's message may be
+    /// broken inside a word, and a text or a prompt overflow its line. No
+    /// other role's label is drawn as said.
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
+        guard let words else { return (false, false) }
+        return (["text", "progress"].contains(role) && breaksAWord(words, in: size), (role == "text" || prompt) && overflows(words, in: size))
     }
 
     /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken

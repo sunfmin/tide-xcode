@@ -145,6 +145,7 @@ pub(all) struct Element {
   role : String
   label : String?
   text : String?
+  prompt : String?
   value : String?
   frame : Array[Double]
   enabled : Bool

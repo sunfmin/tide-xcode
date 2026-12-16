@@ -20,6 +20,17 @@ public struct Builder {
         self.forSimulator = forSimulator
     }
 
+    /// `arguments` without their scratch path, and that path, the last when
+    /// given more than once.
+    static func splitScratch(_ arguments: [String]) -> (kept: [String], scratch: String?) {
+        var kept: [String] = [], scratch: String?
+        var rest = arguments[...]
+        while let argument = rest.popFirst() {
+            if argument == "--scratch-path", let path = rest.popFirst() { scratch = path } else { kept.append(argument) }
+        }
+        return (kept, scratch)
+    }
+
     /// The directories a change to the prototype is saved in.
     public var sources: URL { package.appendingPathComponent("Sources") }
 

@@ -265,6 +265,98 @@ final class HostTests: XCTestCase {
                       "the selected row draws no accent: \(Set(fills.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent) \($0.alphaComponent)" }))")
     }
 
+    /// A color set's `Contents.json` of `entries`, as Xcode writes it.
+    private func colorSet(_ entries: [String]) -> Data {
+        Data("{\"colors\": [\(entries.joined(separator: ","))], \"info\": {\"author\": \"xcode\", \"version\": 1}}".utf8)
+    }
+
+    /// A package that holds only the color set of its accent.
+    private func accented(_ entries: String...) throws -> URL {
+        let package = out.appendingPathComponent("accented-\(UUID().uuidString)")
+        let set = package.appendingPathComponent("App/Assets.xcassets/AccentColor.colorset")
+        try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+        try colorSet(entries).write(to: set.appendingPathComponent("Contents.json"))
+        return package
+    }
+
+    private func entry(_ red: String, _ green: String, _ blue: String, space: String = "srgb", idiom: String = "universal", dark: Bool = false) -> String {
+        """
+        {"color": {"color-space": "\(space)", "components": {"alpha": "1.000", "red": "\(red)", "green": "\(green)", "blue": "\(blue)"}}, "idiom": "\(idiom)"\(dark ? ", \"appearances\": [{\"appearance\": \"luminosity\", \"value\": \"dark\"}]" : "")}
+        """
+    }
+
+    /// What AppKit tints by itself is in the accent of the project a host
+    /// loads, as in its app, light and dark: the selected row of a sidebar,
+    /// whatever its list's tint, and a default button. A project that
+    /// declares none keeps the system's blue.
+    func testAMacCaptureDrawsWhatAppKitTintsInTheProjectsAccent() throws {
+        let library = try Builder(package: HostTests.package, product: "TasksScenes").build().library
+        func load(_ package: URL) throws {
+            _ = try SceneHost(Builder(package: package, product: "TasksScenes"), scratch: out.appendingPathComponent(UUID().uuidString), built: (library, "r"))
+        }
+        defer { AppAccent.use(HostTests.package) }
+        let green = try accented(entry("0x2B", "0x61", "0x40"), entry("0x3A", "0x80", "0x55", dark: true))
+        for (package, light, dark) in [(green, [0x2B, 0x61, 0x40], [0x3A, 0x80, 0x55]), (HostTests.package, [0x00, 0x7A, 0xFF], [0x00, 0x7A, 0xFF])] {
+            try load(package)
+            XCTAssertEqual(AppAccent.approximations, [])
+            for (isDark, accent) in [(false, light), (true, dark)] {
+                let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600, dark: isDark), whole: false)
+                defer { canvas.close() }
+                canvas.place(NSHostingView(rootView: NavigationSplitView {
+                    List(selection: .constant("a")) {
+                        Text("First").accessibilityIdentifier("row").tag("a")
+                        Text("Second").tag("b")
+                    }.tint(.red)
+                } detail: {
+                    Button("Save it all now") {}.keyboardShortcut(.defaultAction).accessibilityIdentifier("save")
+                }.frame(width: 800, height: 600)))
+                let found = canvas.found()
+                let path = out.appendingPathComponent("accent-\(UUID().uuidString).png")
+                try Session.write(try canvas.png(opaque: true).png, to: path)
+                let pixels = try Pixels(path.path)
+                for id in ["row", "save"] {
+                    let frame = try XCTUnwrap(found.first { $0.id == id }, "\(found)").frame
+                    // Beside the row's text, and inside the button's edge.
+                    let at = id == "row" ? CGPoint(x: frame.maxX + 8, y: frame.midY) : CGPoint(x: frame.minX + 6, y: frame.midY)
+                    let drawn = try XCTUnwrap(pixels.within(x: at.x, y: at.y, width: 1, height: 1).first)
+                    let channels = [drawn.red, drawn.green, drawn.blue].map { Int(($0 * 255).rounded()) }
+                    XCTAssertTrue(zip(channels, accent).allSatisfy { abs($0 - $1) <= 12 }, "\(id), dark \(isDark): \(channels), not the accent \(accent)")
+                }
+            }
+        }
+    }
+
+    /// The accent is read as the asset catalog resolves it on a Mac
+    /// (measured with `actool` on macOS 27.2), in each form Xcode writes a
+    /// channel. A color the host does not read is told, never passed for
+    /// the app's.
+    func testTheProjectsAccentIsReadAsItsAssetCatalogResolvesIt() throws {
+        func read(_ entries: String...) -> [String]? {
+            guard let color = AppAccent.color(colorSet(entries)) else { return nil }
+            return [NSAppearance.Name.aqua, .darkAqua].map { name in
+                var said = ""
+                NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                    let c = color.usingColorSpace(.sRGB)!
+                    said = [c.redComponent, c.greenComponent, c.blueComponent].map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
+                }
+                return said
+            }
+        }
+        let universal = [entry("0x2B", "0x61", "0x40"), entry("0x86", "0xCF", "0x9C", dark: true)]
+        XCTAssertEqual(read(universal[0]), ["2B6140", "2B6140"])
+        XCTAssertEqual(read(universal[0], universal[1]), ["2B6140", "86CF9C"])
+        XCTAssertEqual(read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac")), ["112233", "86CF9C"])
+        XCTAssertEqual(read(universal[0], universal[1], entry("17", "34", "51", idiom: "mac"), entry("0.2", "0.4", "0.6", idiom: "mac", dark: true)), ["112233", "336699"])
+        XCTAssertEqual(read(entry("1.000", "1.000", "1.000", space: "display-p3")), ["FFFFFF", "FFFFFF"])
+        XCTAssertNil(read(entry("1.000", "1.000", "1.000", space: "gray-gamma-22")))
+        XCTAssertNil(read("{\"idiom\": \"universal\"}"))
+
+        defer { AppAccent.use(HostTests.package) }
+        AppAccent.use(try accented("{\"idiom\": \"universal\"}"))
+        let told = Canvas.approximations(of: Variant("mac", platform: "Mac", width: 800, height: 600)).filter { $0.contains("accent, such as a sidebar's selected row") }
+        XCTAssertEqual(told.count, 1)
+    }
+
     /// A Mac capture draws a `.borderedProminent` toolbar button filled with
     /// the accent, as a focused window on screen does (measured with
     /// `screencapture -l` of a key window on macOS 27.2: ~#0091FE behind

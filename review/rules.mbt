@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`."
+      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -145,7 +145,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
-      "Warning. An element the host marks `truncated`: its words do not fit the width it is drawn in. On iOS and iPadOS four things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a text broken inside a word (`La/st/do/ne`), as one wrapped between its words is not; and a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark. No other cut is marked (the last of several lines, a text alone in its Form row, a `TextField` of one line, which scrolls, a field's prompt, a bar's title, a button's label), and nothing on macOS: look at the image for those (AD-074, AD-124)."
+      "Warning. An element the host marks `truncated`: its words do not fit the width it is drawn in. On iOS and iPadOS six things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a text broken inside a word (`La/st/do/ne`), as one wrapped between its words is not; and a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark; a bar's title, large or inline, drawn with an ellipsis (`December 20…`); and an empty field's one-line `prompt` drawn with one, whichever its axis. A title or a prompt iOS tightens or shrinks until it is whole is not marked. No other cut is marked (the last of several lines, a text alone in its Form row, a typed value in a `TextField` of one line, which scrolls, a button's label), nor one in a `Stepper`'s label, whose texts iOS gives no element: they are only in its halves' `label`, so a word broken there is in no evidence. Nothing is marked on macOS. Look at the image for those (AD-074, AD-124)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
@@ -157,13 +157,13 @@ pub impl @help.Table for Rule with fn help(self) {
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits (AD-177); a `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field (AD-143, AD-144)."
     Primary =>
-      "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none. A modal form (no `sidebar` and no `back` in the capture: a sheet, an editor that can be cancelled) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar or under a back button, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, its sidebar's aside. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action (AD-196, AD-145, AD-173)."
+      "Warning, taste. A form is a capture holding a `text_field` outside its bars and sidebar; a field in one (the toolbar's draft, the sidebar's add row) is none. A modal form (no `sidebar` and no `back` in the capture: a sheet, an editor that can be cancelled) with buttons but none `prominent`, its confirmation; a non-modal one (the item opened beside a sidebar or under a back button, whose edits apply as they are made) with a `prominent` button in a `toolbar`, a Save it does not need; any capture with more than \{most_prominent} prominent; a button disabled at rest that is prominent, or on a form with no prominent action, its sidebar's aside. A list's or a browse screen's create button, a plain bar or toolbar `+`, is asked for no prominence; a choice drawn `selected` (a picker's chip) counts as no action, nor does a `toggle`, a mark drawn filled once it is on (a row's check, a `Button` with `.accessibilityAddTraits(.isToggle)`) (AD-196, AD-145, AD-173)."
     MacNavigation =>
       "Warning, taste. macOS: a `back` button with no `sidebar`, a full-width stack of more than one level where NavigationSplitView's sidebar belongs (AD-166, AD-176)."
     MacToolbar =>
       "Warning, taste. macOS: buttons in the content while no `toolbar` holds one; global actions belong in the toolbar (AD-166, AD-173)."
     MacSizing =>
-      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row as tall as its wrapped label, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged; a one-line field framed that tall is), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
+      "Warning, taste. macOS: a control \{ios_target} pt tall or more (iOS's touch target; a toolbar item measured by its control, not its slot; a stock control's `part`, a `picker`, as tall as macOS draws it, a calendar among them, a List row as tall as its wrapped label, and a `text_field` its host reads as `multiline`, as tall as its lines, not judged, nor is a `button` outside a List at least \{tile_least} pt both wide and tall, a picture or a tile as a grid, a calendar or a board holds (macOS draws a push button around a \{ios_target} pt label at most 64 pt tall); a push button or a one-line field framed \{ios_target} pt tall is), or text at an iOS-only size (\{ios_only_points.iter().map(p => p.to_string()).collect().join(", ")} pt) (AD-175)."
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
@@ -426,12 +426,18 @@ fn Capture::headed_rows(self : Capture, header : Box) -> Box {
 }
 
 ///|
+/// The innermost element of the capture around what its window shows of `e`.
+fn Capture::around(self : Capture, e : Element) -> Element? {
+  parent(Array::from_fixed_array(self.elements), e, window=window(self.variant))
+}
+
+///|
 /// Whether `e` is the field of a Mac's grouped Form, no shorter than macOS
 /// draws it: its height is the Form's, not the app's.
 fn Capture::form_field(self : Capture, e : Element) -> Bool {
   e.role == "text_field" &&
   e.height.unwrap_or(0.0) >= form_field_height - 0.5 &&
-  parent(Array::from_fixed_array(self.elements), e) is Some(s) &&
+  self.around(e) is Some(s) &&
   self.form_section(s)
 }
 
@@ -472,7 +478,7 @@ fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
 fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
   guard !(self.variant.platform is MacOS) &&
     (e.role == "text_field" || e.role == "picker" || e.role == "slider") &&
-    parent(Array::from_fixed_array(self.elements), e) is Some(row) &&
+    self.around(e) is Some(row) &&
     row.box() is Some(b) &&
     (
       b.h < 2.0 * target ||
@@ -489,7 +495,7 @@ fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
 /// as a cell is of its list, and no screen or scroll view as tall as it.
 fn Capture::listed(self : Capture, row : Element, b : Box) -> Bool {
   row.role == "container" &&
-  parent(Array::from_fixed_array(self.elements), row) is Some(list) &&
+  self.around(row) is Some(list) &&
   list.box() is Some(l) &&
   b.h < l.h - 0.5
 }
@@ -564,11 +570,20 @@ priv enum Legible {
 }
 
 ///|
-/// How `e`'s text reads: a text's or a field's own, a control's its label.
+/// Whether what `self` shows is its prompt: a field with no text.
+fn Element::shows_prompt(self : Element) -> Bool {
+  self.prompt is Some(_) && self.text.unwrap_or("") == ""
+}
+
+///|
+/// How `e`'s text reads: a text's or a field's own, an empty field's its
+/// prompt, a control's its label.
 /// Text of no known size is judged only where every size answers alike.
 fn Capture::legible(self : Capture, e : Element) -> Legible {
   let words = if interactive_role(e.role) && e.role != "text_field" {
     e.label
+  } else if e.shows_prompt() {
+    e.prompt
   } else {
     e.text
   }
@@ -745,6 +760,8 @@ pub fn run(
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
             if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
+            } else if e.shows_prompt() {
+              "iOS draws an empty field's prompt in a grey of its own: give it a color token that reads, as the starter's title does, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`"
             } else {
               "use a foreground and background token pair the design system checks for contrast"
             },

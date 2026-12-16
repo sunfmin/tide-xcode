@@ -39,6 +39,10 @@ public enum PushFlow: Prototype {
         /// `LivePushClient.openSettings()`, so a prototype's session opens
         /// nothing.
         case openSettings
+        /// Opens the app's privacy choices and its sign-in: the app's shell
+        /// does, as they are other modules' screens.
+        case openPrivacyChoices
+        case signIn
     }
 
     public static let name = "Push"
@@ -74,7 +78,7 @@ public enum PushFlow: Prototype {
             state.phase = .failed(reason)
         case .retry:
             if case .failed = state.phase { register(&state, &world) }
-        case .openSettings:
+        case .openSettings, .openPrivacyChoices, .signIn:
             break
         }
     }
@@ -88,10 +92,12 @@ public enum PushFlow: Prototype {
         var shown = [SemanticItem(PushID.title, role: "title", label: "Notifications")]
         guard state.consent.permits(.notifications) else {
             shown.append(SemanticItem(PushID.needsConsent, role: "banner", label: "Allow notifications in Privacy Choices first."))
+            shown.append(SemanticItem(PushID.privacyChoices, role: "button", label: "Privacy Choices"))
             return shown
         }
         guard state.account != nil else {
             shown.append(SemanticItem(PushID.needsAccount, role: "banner", label: "Sign in to get notifications."))
+            shown.append(SemanticItem(PushID.signIn, role: "button", label: "Sign In"))
             return shown
         }
         switch state.phase {
@@ -105,6 +111,7 @@ public enum PushFlow: Prototype {
             shown.append(SemanticItem(PushID.registered, role: "banner", label: "Notifications are on."))
         case .notNow:
             shown.append(SemanticItem(PushID.later, role: "banner", label: "You can turn notifications on later."))
+            shown.append(SemanticItem(PushID.enable, role: "button", label: "Turn On Notifications"))
         case .denied:
             shown.append(SemanticItem(PushID.denied, role: "banner", label: "Notifications are off. Turn them on in \(settingsApp)."))
             shown.append(SemanticItem(PushID.openSettings, role: "button", label: "Open \(settingsApp)"))
@@ -117,12 +124,14 @@ public enum PushFlow: Prototype {
 
     @MainActor
     public static func view(_ state: State, send: @escaping (Action) -> Void) -> some View {
-        CapabilityScreen(semantics(of: state)) { id in
+        CapabilityScreen(semantics(of: state), symbol: "bell") { id in
             switch id {
             case PushID.enable: send(.enable)
             case PushID.notNow: send(.notNow)
             case PushID.retry: send(.retry)
             case PushID.openSettings: send(.openSettings)
+            case PushID.privacyChoices: send(.openPrivacyChoices)
+            case PushID.signIn: send(.signIn)
             default: break
             }
         }
@@ -155,14 +164,14 @@ public enum PushFlow: Prototype {
         Scenario(
             "push-no-consent", "Without consent, nothing is asked", state: State(consent: .undecided, account: AccountFixtures.appleAccount),
             fixtures: .success,
-            steps: [.send(.enable), .advance(600)],
-            expect: [.shows(PushID.needsConsent), .hides(PushID.registered)]
+            steps: [.send(.enable), .advance(600), .send(.openPrivacyChoices)],
+            expect: [.shows(PushID.needsConsent), .shows(PushID.privacyChoices), .hides(PushID.registered)]
         ),
         Scenario(
             "push-signed-out", "Without an account, nothing is asked", state: State(consent: allowed, account: nil),
             fixtures: .success,
-            steps: [.send(.enable), .advance(600)],
-            expect: [.shows(PushID.needsAccount), .hides(PushID.registered)]
+            steps: [.send(.enable), .advance(600), .send(.signIn)],
+            expect: [.shows(PushID.needsAccount), .shows(PushID.signIn), .hides(PushID.registered)]
         ),
     ]
 }
@@ -180,6 +189,8 @@ public enum PushID {
     public static let later = "push.later"
     public static let denied = "push.denied"
     public static let openSettings = "push.open-settings"
+    public static let privacyChoices = "push.privacy-choices"
+    public static let signIn = "push.sign-in"
     public static let failure = "push.failure"
     public static let retry = "push.retry"
 }

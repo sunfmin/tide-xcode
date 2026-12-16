@@ -5,7 +5,10 @@ import XCTest
 
 final class PurchaseTests: XCTestCase {
     func testEveryFixtureHasAScenarioThatPasses() {
-        assertCapability(PurchaseFlow.self, module: "purchase")
+        assertCapability(PurchaseFlow.self, module: "purchase", sentences: [
+            PurchaseID.needsAccount: PurchaseID.signIn, PurchaseID.entitled: nil, PurchaseID.working: nil,
+            PurchaseID.cancelled: nil, PurchaseID.pending: nil, PurchaseID.notAllowed: nil, PurchaseID.failure: PurchaseID.retry,
+        ])
     }
 
     /// The fixtures sell what the StoreKit configuration declares, at its

@@ -100,7 +100,8 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
       "carries a catalog of 207 entries", "from 67 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
-      "`TIDE_XCODE_REVIEWER` names a program",
+      "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
+      "It is a `review` when someone has to weigh it",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -370,6 +371,50 @@ async test "a fresh reviewer's record lets the change pass with warnings explain
       ],
     )
     assert_eq((code, field(json, "status")), (20, "blocked"))
+  })
+}
+
+///|
+async test "review run --last: a review item stands when the next reviewer calls it a warning; an edited last record is refused" {
+  let exe = binary()
+  @scratch.with_dir("last", async fn(dir) {
+    let (_, request) = tide(exe, ["review", "request", ..change("r2", "r2")])
+    let request_path = save(dir, "request.json", request)
+    let run = async fn(mode : String, last : Array[String]) -> (Int32, Json) {
+      tide(
+        exe,
+        ["review", "run", "--request", request_path, ..last],
+        env=reviewer(mode),
+      )
+    }
+    let check = async fn(record : Json) -> (Int32, Json) {
+      let (code, json) = tide(
+        exe,
+        [
+          "review",
+          "check",
+          ..change("r2", "r2"),
+          "--record",
+          save(dir, "record.json", record),
+          "--explanations",
+          "\{fixtures}/explanations.json",
+        ],
+      )
+      (code, field(json, "status"))
+    }
+    let (_, first) = run("review", [])
+    let last = ["--last", save(dir, "first.json", first)]
+    let (_, alone) = run("warning", [])
+    assert_eq(check(alone), (20, "blocked"))
+    let (_, second) = run("warning", last)
+    assert_eq(check(second), (0, "pass"))
+    guard first is Object(edited) else { fail("no record") }
+    edited["findings"] = []
+    let (code, json) = run("warning", [
+      "--last",
+      save(dir, "edited.json", first),
+    ])
+    assert_eq((code, code_of(json)), (4, "bad_input"))
   })
 }
 

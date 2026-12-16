@@ -112,16 +112,18 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(broken("每三个月更换一次", 45, 8), "a line may break between any two")
         XCTAssertTrue(broken("Last done", 100, 4, large: "done"))
         // A text's words and a progress's message are drawn as they are
-        // said; another role's label may not be.
+        // said, and a field's prompt on one line; another role's label may
+        // not be.
         let words = NSAttributedString(string: "Last done", attributes: [.font: NSFont.systemFont(ofSize: 40)])
         func misfits(lines: CGFloat) -> [String] {
-            ["text", "progress", "button"].flatMap { role in
-                let misfit = Evidence.misfit(role: role, words, in: CGSize(width: 44.5, height: lines * 48))
+            ["text", "progress", "button", "text_field", "prompt"].flatMap { role in
+                let prompt = role == "prompt"
+                let misfit = Evidence.misfit(role: prompt ? "text_field" : role, words, prompt: prompt, in: CGSize(width: 44.5, height: lines * 48))
                 return (misfit.broken ? ["\(role) broken"] : []) + (misfit.overflows ? ["\(role) overflows"] : [])
             }
         }
         XCTAssertEqual(misfits(lines: 4), ["text broken", "progress broken"])
-        XCTAssertEqual(misfits(lines: 1), ["text overflows"])
+        XCTAssertEqual(misfits(lines: 1), ["text overflows", "prompt overflows"])
         let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
         let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
@@ -152,6 +154,17 @@ final class EvidenceTests: XCTestCase {
         let hugged = NSAttributedString(string: "Loading…", attributes: [.font: NSFont.systemFont(ofSize: 40)]).size().width
         XCTAssertFalse(try cut("Loading…", drawn: "Loading…", hugged - 0.5))
         XCTAssertFalse(try cut("3 of 3 done", drawn: "● ● ●", 150))
+    }
+
+    /// A field's prompt is cut where its own words show an ellipsis: what
+    /// else its frame holds over them does not hide it.
+    func testAPromptIsCutByTheEllipsisInItsOwnWords() throws {
+        let frame = CGRect(x: 10, y: 10, width: 300, height: 96)
+        let words = CGRect(x: 10, y: 58, width: 300, height: 48)
+        let found = [Found(id: "note", role: "text_field", prompt: "Who drew it with you", frame: frame, overflows: true, words: words)]
+        let drawn = NSAttributedString(string: "MMMMMMMMM\nWho drew it wi…", attributes: [.font: NSFont.systemFont(ofSize: 40), .foregroundColor: NSColor.black])
+        let png = try EvidenceTests.png(drawing: drawn, in: frame)
+        XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200)).map(\.truncated), [true])
     }
 
     /// A bar's button in its confirmation placement is the prominent
@@ -191,7 +204,8 @@ final class EvidenceTests: XCTestCase {
 
     /// A text is told only where the window shows it whole: not one past
     /// its edge, nor one under a bar; one in the bar is. A stock control's
-    /// part has none, nor an empty field, whose placeholder is drawn.
+    /// part has none, nor an empty field, but the prompt its host reads
+    /// where it is drawn, the field's border aside.
     func testOnlyTextShownWholeCarriesItsColor() throws {
         // A red run on white, in the middle of the frame.
         let png = try EvidenceTests.png(width: 40, height: 20, red: CGRect(x: 10, y: 8, width: 8, height: 2))
@@ -205,7 +219,13 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(ink([Found(id: "t", role: "text", text: "Hi", frame: whole.offsetBy(dx: 0, dy: -6))]), "past the top")
         XCTAssertNil(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 6))]), "under a bar")
         XCTAssertEqual(ink([text, Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 40, height: 20))]), "#FF0000", "in the bar")
-        XCTAssertNil(ink([Found(id: "t", role: "text_field", text: "", frame: whole)]), "a placeholder")
+        XCTAssertNil(ink([Found(id: "t", role: "text_field", text: "", frame: whole)]), "a prompt no host reads")
+        let prompt = Found(id: "t", role: "text_field", text: "", prompt: "Name", frame: whole)
+        XCTAssertEqual(ink([prompt]), "#FF0000")
+        var bordered = prompt
+        bordered.words = CGRect(x: 20, y: 4, width: 5, height: 10)
+        XCTAssertNil(ink([bordered]), "ink beside the prompt is none of it")
+        XCTAssertEqual(Evidence.elements([prompt], png: png, scale: 1, window: window)[0].prompt, "Name")
         XCTAssertNil(ink([Found(id: "t", role: "button", label: "Hi", frame: whole, part: true)]), "a part")
         let picture = try EvidenceTests.png([0x000000, 0x3060A0, 0x90C040, 0xF0E0D0, 0xFFFFFF])
         let over = Found(id: "t", role: "text", text: "Hi", frame: CGRect(x: 0, y: 0, width: 5, height: 1))
