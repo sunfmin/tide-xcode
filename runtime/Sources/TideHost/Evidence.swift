@@ -273,6 +273,15 @@ enum Evidence {
         }
     }
 
+    /// How `words`, those said for an element of `role` or an empty field's
+    /// `prompt`, do not fit `size`: a text's or a progress's message may be
+    /// broken inside a word, and a text or a prompt overflow its line. No
+    /// other role's label is drawn as said.
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
+        guard let words else { return (false, false) }
+        return (["text", "progress"].contains(role) && breaksAWord(words, in: size), (role == "text" || prompt) && overflows(words, in: size))
+    }
+
     /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken
     /// inside a word ("La/st/do/ne"): it takes more than a line, and a piece
     /// of it no line may break inside is wider than the line. The pieces are

@@ -417,6 +417,7 @@ final class Canvas {
                     // it draws.
                     let words = (prompt ?? element as? UILabel)?.attributedText ?? Canvas.drawn(said)
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
+                    let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
                     found.append(Found(
                         id: Evidence.id(
                             id, role: role, heading: traits.contains(.header), bar: bar,
@@ -429,9 +430,8 @@ final class Canvas {
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : role == "text_field" ? (input as? UITextView).map(Canvas.heldToALine) ?? false
-                            : (role == "text" || role == "progress") && words.map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
-                        overflows: (role == "text" || prompt != nil) && words.map { Evidence.overflows($0, in: (shown ?? frame).size) } ?? false,
+                            : (input as? UITextView).map(Canvas.heldToALine) ?? misfit.broken,
+                        overflows: misfit.overflows,
                         hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
