@@ -12,18 +12,19 @@ import XCTest
 /// The evidence read from what a canvas found and a frame's pixels, on
 /// frames drawn here: no host, no window.
 final class EvidenceTests: XCTestCase {
-    /// A PNG of `colors`, one point each in a row, at scale 1; nil is clear.
-    static func png(_ colors: [UInt32?]) throws -> Data {
+    /// A PNG of `colors`, a square of `side` points each in a row, at scale
+    /// 1; nil is clear.
+    static func png(_ colors: [UInt32?], side: Int = 1) throws -> Data {
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try XCTUnwrap(CGContext(
-            data: nil, width: colors.count, height: 1, bitsPerComponent: 8, bytesPerRow: colors.count * 4,
+            data: nil, width: colors.count * side, height: side, bitsPerComponent: 8, bytesPerRow: colors.count * side * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ))
         for (x, rgb) in colors.enumerated() {
             guard let rgb else { continue }
             context.setFillColor(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
                                  blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
-            context.fill(CGRect(x: x, y: 0, width: 1, height: 1))
+            context.fill(CGRect(x: x * side, y: 0, width: side, height: side))
         }
         let image = try XCTUnwrap(context.makeImage())
         let data = NSMutableData()
@@ -78,19 +79,19 @@ final class EvidenceTests: XCTestCase {
     /// sidebar, or in one drawn with no glass.
     func testOnlyWhatIsFilledOnASidebarsGlassHasABackground() throws {
         func plane(_ id: String, _ role: String, _ x: CGFloat, _ width: CGFloat) -> Found {
-            Found(id: id, role: role, frame: CGRect(x: x, y: 0, width: width, height: 1))
+            Found(id: id, role: role, frame: CGRect(x: x * 3, y: 0, width: width * 3, height: 3))
         }
         let found = [plane("stock", "container", 0, 3), plane("filled", "container", 3, 2), plane("pane", "container", 6, 2), plane("column", "sidebar", 0, 6)]
-        let png = try EvidenceTests.png([0xE6EAEE, 0xE6EAEE, 0xE6EAEE, 0xCC3366, 0xCC3366, 0xE6EAEE, 0xFFFFFF, 0xFFFFFF])
+        let png = try EvidenceTests.png([0xE6EAEE, 0xE6EAEE, 0xE6EAEE, 0xCC3366, 0xCC3366, 0xE6EAEE, 0xFFFFFF, 0xFFFFFF], side: 3)
         // A label on the stock row's glass, the filled row's color, no pane.
-        let drawn = try EvidenceTests.png([nil, 0x000000, nil, 0xCC3366, 0xCC3366, nil, nil, nil])
+        let drawn = try EvidenceTests.png([nil, 0x000000, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3)
         func backgrounds(_ sidebar: Data?) -> [String?] {
-            Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 8, height: 1), sidebar: sidebar).map(\.background)
+            Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 24, height: 3), sidebar: sidebar).map(\.background)
         }
-        // The column is clear in 3 of its 6 points: not most of it.
+        // The column is clear in 3 of its 6 squares: not most of it.
         XCTAssertEqual(backgrounds(drawn), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
         XCTAssertEqual(backgrounds(nil), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
-        XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil])), [nil, "#CC3366", "#FFFFFF", nil])
+        XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3)), [nil, "#CC3366", "#FFFFFF", nil])
     }
 
     /// A text is broken inside a word when it wraps and a word of it is wider
@@ -192,6 +193,30 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(fill(-4, 12, bar: nil), "#FFFFFF", "no bar")
         XCTAssertNil(fill(34, 10, bar: 30), "below a bar at the foot")
         XCTAssertEqual(fill(2, 8, bar: 30), "#FFFFFF", "above a bar at the foot")
+    }
+
+    /// A container with less than 3 points left in the open carries no fill:
+    /// what is left may be all separator, drawn here in red, as under a row
+    /// whose foot is 0.5 pt past the bar's at 2x. One with a row's height
+    /// there has its own.
+    func testAStripNoThickerThanASeparatorIsNoFill() throws {
+        // 20 by 40 points at 2x, a bar from y 12 to 16, and a separator
+        // from y 16 to 17 (the context draws from the foot up).
+        let png = try EvidenceTests.png(width: 40, height: 80, red: CGRect(x: 0, y: 46, width: 40, height: 2))
+        func fill(_ frame: CGRect, beside others: [Found] = []) -> String? {
+            let bar = Found(role: "toolbar", frame: CGRect(x: 0, y: 12, width: 20, height: 4))
+            return Evidence.elements([Found(role: "container", frame: frame), bar] + others, png: png, scale: 2, window: CGSize(width: 20, height: 40))[0].background
+        }
+        func section(to foot: Double) -> CGRect { CGRect(x: 2, y: 2, width: 16, height: foot - 2) }
+        XCTAssertNil(fill(section(to: 16.5)), "half a point past the bar")
+        XCTAssertNil(fill(section(to: 16.6)), "a little more, its frame rounded to half a point")
+        XCTAssertNil(fill(section(to: 18.5)), "a separator, its edge and a half")
+        XCTAssertEqual(fill(section(to: 19)), "#FFFFFF", "3 points past the bar")
+        XCTAssertEqual(fill(section(to: 36)), "#FFFFFF", "a row's height past the bar")
+        XCTAssertNil(fill(CGRect(x: 2, y: 38, width: 16, height: 20)), "cut by the window's edge")
+        let row = Found(role: "container", frame: CGRect(x: 4, y: 20, width: 14, height: 10))
+        XCTAssertNil(fill(CGRect(x: 2, y: 20, width: 16, height: 10), beside: [row]), "a strip beside a container in it")
+        XCTAssertEqual(fill(CGRect(x: 2, y: 20, width: 16, height: 14), beside: [row]), "#FFFFFF", "below a container in it")
     }
 
     /// The font of a label of several: the smallest, and of one size the
