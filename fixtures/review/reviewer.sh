@@ -3,7 +3,8 @@
 # reads one review request on stdin and answers one verdict, as the
 # request's instructions ask. REVIEWER_MODE picks the answer: `review` (the
 # default) examines every capture and raises one review item; `warning`
-# raises a warning instead; `partial` examines the first capture alone;
+# raises a warning instead; `elsewhere` raises that warning on no element;
+# `partial` examines the first capture alone;
 # `other` answers another request; `garbage` answers no JSON; `fail` exits 3.
 # A verdict request whose capture's detail file is missing exits 4.
 # A comparison it answers with the capture shown first, whatever the order:
@@ -11,6 +12,8 @@
 # `comparison` when set (a slip of the reviewer's: an id it saw first). A
 # comparison whose text holds REVIEWER_BAD it answers with no JSON: every
 # time, or when REVIEWER_ONCE names a directory, the first time alone.
+# A restatement it answers that its first finding restates its first standing
+# one; REVIEWER_BAD holds for it as for a comparison.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
 # model would.
 set -eu
@@ -18,7 +21,7 @@ request=$(cat)
 sleep "${REVIEWER_DELAY:-0}"
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
-    *'"kind":"tide-xcode.comparison"'*)
+    *'"kind":"tide-xcode.comparison"'* | *'"kind":"tide-xcode.restatement"'*)
         case ${REVIEWER_BAD:-} in
             ?*) case $request in
                 *"$REVIEWER_BAD"*)
@@ -28,6 +31,11 @@ case $request in
                         exit 0
                     fi ;;
                 esac ;;
+        esac
+        case $request in
+            *'"kind":"tide-xcode.restatement"'*)
+                echo '{"kind":"tide-xcode.restated","version":1,"restated":[{"finding":0,"standing":0}]}'
+                exit 0 ;;
         esac
         printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"
         exit 0 ;;
@@ -41,12 +49,14 @@ first=$(printf '%s\n' "$captures" | sed -n 1p)
 examined=$(printf '%s\n' "$captures" | paste -s -d, -)
 mode=${REVIEWER_MODE:-review}
 severity=review
+element='"submit"'
 case $mode in
     fail) echo "reviewer: no model available" >&2; exit 3 ;;
     garbage) echo "I looked at it and it is fine."; exit 0 ;;
     other) digest=fnv1a64:0000000000000000 ;;
     partial) examined=$first ;;
     warning) severity=warning ;;
+    elsewhere) severity=warning element=null ;;
 esac
-printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["AD-006"],"capture":%s,"element":"submit","finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]}\n' \
-    "$digest" "$examined" "$severity" "$first"
+printf '{"kind":"tide-xcode.verdict","version":1,"request":"%s","examined":[%s],"findings":[{"severity":"%s","guidance":["AD-006"],"capture":%s,"element":%s,"finding":"Sign in and Forgot password? compete for attention.","fix":"Set Forgot password? in the secondary text style.","evidence":"Both are 17 pt or larger on the same background."}]}\n' \
+    "$digest" "$examined" "$severity" "$first" "$element"
