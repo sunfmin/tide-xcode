@@ -80,15 +80,26 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 }
 
 ///|
+/// What makes a reviewer's finding a `warning` or a `review`: the reviewer
+/// is told it, and `help design` gives it.
+pub let severity_rule : String =
+  #|It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. A no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`.
+
+///|
 /// What the reviewer is told, before the request's data.
-pub let instructions : String =
-  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
-  #|
-  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
-  #|
-  #|A `warning` is a departure the author must correct or explain; a `review` is a judgment for the owner to weigh. Which one a finding is follows from this test, never from how much the fault matters. It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. A no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`. Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
-  #|
-  #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+pub let instructions : String = {
+  let before =
+    #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
+    #|
+    #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
+    #|
+    #|A `warning` is a departure the author must correct or explain; a `review` is a judgment for the owner to weigh. Which one a finding is follows from this test, never from how much the fault matters.
+  let after =
+    #|Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
+    #|
+    #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+  "\{before} \{severity_rule} \{after}"
+}
 
 ///|
 /// A review request: what the reviewer judges, bound to a revision and to
@@ -489,14 +500,14 @@ pub fn Record::new(
   captures~ : Array[(String, String)] = [],
   last? : Record,
 ) -> Record {
+  let (before, found) = match last {
+    Some(last) => (last.captures, last.findings)
+    None => ([], [])
+  }
   let unchanged = (j : Judged) => {
-    last is Some(last) &&
-    last.captures.iter().any(c => c.0 == j.capture && captures.contains(c))
+    before.iter().any(c => c.0 == j.capture && captures.contains(c))
   }
-  let standing = match last {
-    Some(last) => last.findings.iter().filter(unchanged).collect()
-    None => []
-  }
+  let standing = found.iter().filter(unchanged).collect()
   let findings = [
     ..standing,
     ..verdict.findings

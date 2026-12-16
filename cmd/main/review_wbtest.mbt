@@ -100,7 +100,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
       "carries a catalog of 207 entries", "from 67 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
-      "`TIDE_XCODE_REVIEWER` names a program", "A reviewer's finding is a `warning` when the guidance of an entry it cites itself names what must be",
+      "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
       "It is a `review` when someone has to weigh it",
     ] {
     assert_true(out.contains(line), msg=line)

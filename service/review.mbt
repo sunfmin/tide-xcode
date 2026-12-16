@@ -144,19 +144,18 @@ let said_limit : Int32 = 400
 /// on captures unchanged since stand; no reviewer is told of them.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
-    Some(path) => {
-      let last = read(path, "the last review record", @review.Record::read)
-      if !last.intact() {
-        raise Stop(
-          @core.Answer::input(
-            @input.BadInput(
+    Some(path) =>
+      Some(
+        read(path, "the last review record", json => {
+          let last = @review.Record::read(json)
+          guard last.intact() else {
+            raise @input.BadInput(
               "the last review record is not as `review run` wrote it: pass the record `review run` answered, unedited",
-            ),
-          ),
-        )
-      }
-      Some(last)
-    }
+            )
+          }
+          last
+        }),
+      )
     None => None
   }
   let request_text = text(path)

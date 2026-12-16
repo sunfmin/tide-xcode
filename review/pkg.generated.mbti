@@ -57,6 +57,8 @@ pub fn scope(Evidence, Evidence?) -> Scope
 
 pub fn settle(Side, Side) -> Taste
 
+pub let severity_rule : String
+
 pub fn unjudged(Array[Capture]) -> Array[Unjudged]
 
 pub let verdict_kind : String

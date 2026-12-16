@@ -119,7 +119,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|The owner's critiques are their taste memory. When the owner rejects or comments on a capture (lightbox, Moonlight verdicts), ask them for the reason in one line and keep it in a critiques file, `{"kind": "tide-xcode.critiques", "version": 1, "critiques": [{"capture": <capture as evidence holds it>, "verdict": "rejected" | "commented", "reason": "<one line>", "by": "<who>"}]}`, passed as `--critiques` to `request` and `check`. The three critiques most like each capture of scope go into the request's `critiques` and each comparison. A reason given more than once is answered under `recurring_critiques`: propose it as a review rule in an issue.
     #|
-    #|A reviewer's finding is a `warning` when the guidance of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state), and the capture breaks that by what is read off it: a frame, a measured color or size, a cut word, a missing label; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike or prominent a thing is, or what a person may think or miss; a no of the `rubric`, what no capture shows, and the look of what the platform draws and the author does not set are `review` always, and so is a finding in doubt. Undo at the foot of a Mac's window is a `warning`, as AD-019 keeps controls off that edge; a label that looks like its field's prompt is a `review`.
+    #|What makes a reviewer's finding a `warning` or a `review`, as the reviewer is told: {const:severity_rule} Undo at the foot of a Mac's window is a `warning`, as AD-019 keeps controls off that edge; a label that looks like its field's prompt is a `review`.
     #|
     #|A reviewer is a model, and two may still call one fault differently, so with `--last` a fault keeps what it was first called while its picture is unchanged. The last record's findings on captures of this scope whose digest is the same stand in the new record's `findings`, with their severity, words and `key`, whatever the new reviewer calls them or leaves unsaid; the new reviewer is told nothing of them, and its own answer stays whole in `verdict`. So a `review` never comes back as a `warning` on the same picture, and a `warning` there is cleared by an explanation, not by asking again. Two findings are one fault when they name the same element (or both none) of the same screen and state on the same platform and share a guidance id. A capture whose digest changed is judged anew.
     #|
@@ -841,6 +841,7 @@ fn manual() -> @help.Help[Command] {
   .constant("reviewer_limit", @core.reviewer_limit)
   .constant("reviewer_pool", @core.reviewer_pool)
   .constant("reviewer_budget", @review.reviewer_budget)
+  .constant("severity_rule", @review.severity_rule)
   .constant("blocked", @core.blocked_exit().get())
 }
 
