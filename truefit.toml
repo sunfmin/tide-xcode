@@ -1175,6 +1175,18 @@ source = "docs/adr/0042-partial-evidence.md:11"
 check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
 
 [[promise]]
+name = "ios-prompt-read-with-its-color"
+says = "The iOS host reads an empty field's `prompt`, apart from its `text`, with the color and font it is drawn in, and `contrast` judges it: it is often the field's only visible name, and a `foregroundStyle` corrects it."
+source = "docs/adr/0048-an-empty-fields-prompt.md:7"
+check = ["test SimulatorTests/testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads", "test contrast: an empty field is judged by its prompt, one whose color is not told is unjudged"]
+
+[[promise]]
+name = "ios-prompt-color-none-of-the-carets"
+says = "Its color is read inside the label UIKit draws it in, beside the caret: the field's border and the caret's tint would pass for it."
+source = "docs/adr/0048-an-empty-fields-prompt.md:9"
+check = ["test SimulatorTests/testAnArabicFieldsPromptStartsAtTheRightAndItsTextByItsLetters"]
+
+[[promise]]
 name = "review-item-never-returns-a-warning"
 says = "A review item on an unchanged capture never comes back as a warning, and a warning there is cleared by an explanation, not by asking again."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:9"

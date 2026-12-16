@@ -693,6 +693,58 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// An empty field's prompt is read with its color on iPhone and iPad,
+    /// light and dark, whether its field is of one line or grows: iOS's own
+    /// is under 3:1, the starter's title's 4.5:1 and more. A field holding text has none. Opt in as the tests above.
+    func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let toggle = "                Section { toggle }\n"
+        XCTAssertTrue(text.contains(toggle))
+        try text.replacingOccurrences(of: toggle, with: toggle + """
+                        Section {
+                            TextField("Line", text: .constant(""), prompt: Text("Stock line")).accessibilityIdentifier("line")
+                            TextField("Tall", text: .constant(""), prompt: Text("Stock tall"), axis: .vertical).accessibilityIdentifier("tall")
+                            TextField("Full", text: .constant("Typed"), prompt: Text("Stock full")).accessibilityIdentifier("full")
+                        }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
+            for dark in [false, true] {
+                let said = "\(platform) \(dark ? "dark" : "light")"
+                let variant = Variant("prompt-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
+                var elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                // An iPad's bar is read at its large title's height now and
+                // then, over the field, whose color is then not told: the
+                // settled bar, 54 pt, is the one judged.
+                for _ in 0..<3 where elements.contains(where: { $0.role == "toolbar" && $0.frame[3] > 100 }) && platform == "iPad" {
+                    elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
+                }
+                func field(_ id: String) throws -> Element { try XCTUnwrap(elements.first { $0.id == id }, "\(said): \(elements)") }
+                func contrast(_ id: String) throws -> Double {
+                    let element = try field(id)
+                    func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(said): \(element)") }
+                    return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
+                }
+                XCTAssertEqual(try ["detail.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["New Item", "Stock line", "Stock tall", nil], said)
+                for id in ["line", "tall"] { XCTAssertLessThan(try contrast(id), 3, "\(said), \(id)") }
+                let title = try contrast("detail.title-field")
+                XCTAssertGreaterThanOrEqual(title, 4.5, said)
+                print("the starter's prompt, \(said): \(title)")
+            }
+        }
+    }
+
     /// On an iPhone at accessibility3 a Form's menu `Picker` whose value is
     /// cut in its middle says so, and so does a name broken inside its
     /// words, each squeezed in a row the app sets side by side (a Form's own
@@ -930,6 +982,17 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(try Self.rowFill("item-1", in: added), "#0A5FCC")
             XCTAssertNotNil(added.first { $0.id == "detail.title-field" })
         }
+        // A check says done or not done whatever row is open, and is a mark,
+        // no action, however many are filled.
+        for scenario in ["detail", "list-loaded"] {
+            let shown = try elements(scenario)
+            let checks = ["item-first.check", "item-second.check"].map { id in shown.first { $0.id == id } }
+            XCTAssertEqual(checks.map { $0?.value }, ["Not done", "Done"], scenario)
+            XCTAssertEqual(checks.map { $0?.role }, ["toggle", "toggle"], scenario)
+            XCTAssertEqual(checks.map { $0?.selected }, [scenario == "detail", false], "\(scenario): the List's, of the opened row")
+        }
+        XCTAssertEqual(try elements("list-many", textSize: "accessibility3").filter(\.prominent).map(\.id), [])
+        XCTAssertEqual(try elements("list-many").filter(\.prominent).map(\.id), [])
         let large = try elements("detail", textSize: "accessibility3")
         XCTAssertEqual(try sidebar(large).frame[2], 420)
         let long = try XCTUnwrap(large.first { $0.id == "item-second" }), short = try XCTUnwrap(large.first { $0.id == "item-third" })
@@ -1109,6 +1172,19 @@ final class SimulatorTests: XCTestCase {
         // Emptied again, in turn: each prompt back at its own side.
         XCTAssertEqual(try drawn("ar").ink, right, "Arabic prompt, emptied")
         XCTAssertEqual(try drawn("en").ink, left, "English prompt, emptied")
+        // The caret, at the side the prompt starts from, is none of its color.
+        for session in ["ar", "en"] {
+            func color(_ focused: String?) throws -> String? {
+                _ = try run(HostCommand(.focus, session: session, target: focused))
+                let path = scratch.appendingPathComponent("\(session)-\(focused ?? "none").png").path
+                let field = try XCTUnwrap(try run(HostCommand(.capture, session: session, path: path)).capture).elements.first { $0.id == "tasks.draft" }
+                XCTAssertNotNil(field?.prompt, session)
+                return field?.foreground
+            }
+            let prompt = try XCTUnwrap(try color(nil), session)
+            // It blinks: several frames, so some draw it.
+            for _ in 0..<8 { XCTAssertEqual(try color("tasks.draft"), prompt, session) }
+        }
     }
 
     /// An opened task's back button is the one an app Xcode builds draws,

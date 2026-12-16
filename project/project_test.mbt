@@ -932,6 +932,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "toolbar",
         label: None,
         text: None,
+        prompt: None,
         value: None,
         frame: [0, 0, 393, 96],
         enabled: true,
@@ -952,6 +953,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "text",
         label: Some("Items"),
         text: Some("Items"),
+        prompt: None,
         value: None,
         frame: [16, 52, 87, 41],
         enabled: true,
@@ -972,6 +974,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "button",
         label: Some("Add"),
         text: None,
+        prompt: Some("Name"),
         value: Some("Empty"),
         frame: [344, 100, 33, 44],
         enabled: false,
@@ -992,6 +995,7 @@ fn host_capture(variant : String, host : String) -> @hostwire.Capture {
         role: "container",
         label: None,
         text: None,
+        prompt: None,
         value: None,
         frame: [0, 0, 393, 852],
         enabled: true,
@@ -1084,6 +1088,7 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq((read[1].points, read[1].weight), (Some(34.0), "bold"))
   assert_eq((read[3].measured, read[3].points), (false, None))
   assert_eq((read[2].value, read[0].value), (Some("Empty"), None))
+  assert_eq((read[2].prompt, read[0].prompt), (Some("Name"), None))
   guard ToJson::to_json(read[2]) is { "hit": hit, .. } else { fail("no hit") }
   assert_eq(hit, [0, 100, 393, 44])
   assert_eq((read[2].multiline, read[0].multiline), (true, false))

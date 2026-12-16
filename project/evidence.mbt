@@ -119,6 +119,7 @@ pub fn evidence(
           role: e.role,
           label: e.label,
           text: e.text,
+          prompt: e.prompt,
           value: e.value,
           localized: !(e.text is Some(t) &&
           (
