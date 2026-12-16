@@ -179,14 +179,6 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "prod_lines": 493,
-      "commits_90d": 15,
-      "commits_total": 15,
-      "reason": "the iOS host behind the small Hosting protocol (handle, reload, watch, relaunched, close) the macOS host also implements; its size is the app's build, signing, launch and device lifecycle, all hidden behind it"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Host.swift",
       "prod_lines": 324,
       "commits_90d": 13,
@@ -272,6 +264,14 @@
       "commits_90d": 40,
       "commits_total": 40,
       "reason": "the evidence file in one home, what is read and what is written: Evidence::read hides the checks and the provenance from every reader; its size and churn are the fields the hosts learned to answer"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "prod_lines": 579,
+      "commits_90d": 31,
+      "commits_total": 31,
+      "reason": "the iOS host behind the Hosting protocol the macOS host also implements; its growth is simulators and what a launch says when it fails, all private to it, and claims, signing and simulators already have files of their own"
     }
   ],
   "kept_spans": [
