@@ -1278,6 +1278,38 @@ test "a Form row's own button, stack and repeated text are judged" {
 }
 
 ///|
+test "target_size: a Form picker iOS stacks under its label is the row's, whatever the row's height; one in a tall row of the app's own is not" {
+  let picker = (id, frame) => {
+    el(id, "picker", frame, fields={ "label": "Kind, Pickled greens" })
+  }
+  let row = (y, height : Double) => {
+    section("row", [16, y, 361, height], background="#FFFFFF")
+  }
+  // As iOS 27.2 draws them: a label of one line at Large, of two, and one
+  // at accessibility3. The host reads the label in the picker's.
+  for
+    stacked in [
+      [row(203, 89), picker("kind", [36, 242.5, 316.5, 34.5])],
+      [row(240, 110.5), picker("kind", [36, 301.5, 316.5, 34.5])],
+      [row(295, 147.5), picker("kind", [36, 362, 321, 65.5])],
+    ] {
+    assert_eq(finds("target_size", stacked), [])
+  }
+  // Centred in a row the app makes 120 pt tall, its label hidden or beside.
+  for x in [36.0, 304.5] {
+    let alone = [row(350.5, 150), picker("kind", [x, 408.5, 52.5, 34.5])]
+    assert_eq(finds("target_size", alone), ["target_size:S/s#kind"])
+  }
+  // Under a text of the app's own, in a stack it spaces.
+  let stack = [
+    row(800.5, 108.5),
+    line("name", "Kind", [36, 815.5, 34.5, 20.5]),
+    picker("kind", [36, 859.5, 52.5, 34.5]),
+  ]
+  assert_eq(finds("target_size", stack), ["target_size:S/s#kind"])
+}
+
+///|
 test "mac_sizing: a date picker's calendar is as tall as macOS draws it" {
   let calendar = el("day", "picker", [691, 100, 139, 148], fields={
     "label": "Day",
