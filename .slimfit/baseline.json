@@ -296,6 +296,14 @@
       "commits_90d": 55,
       "commits_total": 55,
       "reason": "the starter's list and detail, drawn from AppState and sending AppAction, its helpers private or tested; its size and churn are each platform's idiom learned from captures. Split, every generated project would be upgraded to new files for no smaller interface"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Model.swift",
+      "prod_lines": 210,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "the app's state, actions, reducer and semantics, one concept behind the Prototype protocol, pure and tested through it in ScenarioTests"
     }
   ],
   "kept_spans": [
