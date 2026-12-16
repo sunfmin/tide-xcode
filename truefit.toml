@@ -72,6 +72,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
+name = "a-pane-under-the-sidebar-has-its-own-fill"
+says = "A pane's container that runs under the glass has the color it shows beside it."
+source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
+check = ["test EvidenceTests/testAPanesContainerUnderASidebarHasTheColorShownBesideIt, SimulatorTests/testAFormLowInAnIPadsPaneHasTheColorShownBesideTheSidebar"]
+
+[[promise]]
 name = "progress-is-an-element"
 says = "Its message is its `text`, so the rules of text judge it"
 source = "docs/adr/0041-progress-and-gauge.md:7"
