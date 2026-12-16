@@ -12,6 +12,12 @@ let most_prominent : Int32 = 2
 let ios_target : Double = 44.0
 
 ///|
+/// The least a tile is each way, in points, half again `ios_target`: macOS
+/// draws a push button around a label framed at that at most 64 pt tall, its
+/// `.extraLarge` bezel (macOS 27.2).
+let tile_least : Double = 66.0
+
+///|
 /// Sizes of iOS's text styles that no macOS text style has, in points.
 let ios_only_points : Array[Double] = [34.0, 28.0, 20.0, 16.0]
 
@@ -102,6 +108,19 @@ fn Element::wrapped_row(self : Element) -> Bool {
       sum + (if c.to_int() >= 0x2E80 { mac_body } else { mac_body / 2.0 })
     })
   set > w
+}
+
+///|
+/// Whether `self` is a button larger both ways than any push button framed
+/// to iOS's touch target: a picture or a tile, its content's size. No color
+/// tells one: a captioned tile's words are measured as a push button's are,
+/// and a red picture reads as `prominent`. A List row's (`hit`) is none: its
+/// words make its height (`wrapped_row`).
+fn Element::tile(self : Element) -> Bool {
+  self.role == "button" &&
+  self.hit is None &&
+  self.width.unwrap_or(0.0) >= tile_least &&
+  self.height.unwrap_or(0.0) >= tile_least
 }
 
 ///|
@@ -459,6 +478,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         e.role != "picker" &&
         !e.wrapped_row() &&
         !e.multiline &&
+        !e.tile() &&
         e.height.unwrap_or(0.0) >= ios_target {
         add(
           MacSizing,
