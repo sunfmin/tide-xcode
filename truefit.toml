@@ -1097,6 +1097,12 @@ source = "docs/adr/0031-ios-elements-as-touched.md:9"
 check = ["test SimulatorTests/testAnIPadSheetAndABarsStockItemsAreReadAsUIKitHitsThem"]
 
 [[promise]]
+name = "field-of-its-own-scroll-view"
+says = "Nor is it one by a field of a scroll view it is not in"
+source = "docs/adr/0031-ios-elements-as-touched.md:9"
+check = ["test SimulatorTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture"]
+
+[[promise]]
 name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
@@ -1125,6 +1131,18 @@ name = "scenario-captured-scrolled-to-its-item"
 says = "A scenario that names an item, `scroll:`, is captured scrolled to it in every variant."
 source = "docs/adr/0040-a-capture-is-one-screen.md:9"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
+
+[[promise]]
+name = "scrolled-out-is-none-of-the-capture"
+says = "An element scrolled out of its scroll view is none of the capture, though the window holds its frame"
+source = "docs/adr/0040-a-capture-is-one-screen.md:13"
+check = ["test EvidenceTests/testWhatItsScrollViewsDoNotShowIsNoneOfTheEvidence, MacCanvasInkTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture, SimulatorTests/testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture"]
+
+[[promise]]
+name = "a-cut-element-keeps-its-frame"
+says = "One an edge cuts keeps its whole frame, the window's edge or a scroll view's; its pixels are read in the part shown."
+source = "docs/adr/0040-a-capture-is-one-screen.md:13"
+check = ["test EvidenceTests/testWhatItsScrollViewsDoNotShowIsNoneOfTheEvidence"]
 
 [[promise]]
 name = "a-faded-fill-is-unread-and-counted"

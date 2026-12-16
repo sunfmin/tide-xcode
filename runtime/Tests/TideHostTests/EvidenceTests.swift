@@ -74,6 +74,30 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.id), ["shown"])
     }
 
+    /// What is scrolled out of its scroll views lies on another view's
+    /// pixels: it is left out though the window holds its frame, and one they
+    /// cut keeps its frame and tells the colors of the part they show alone:
+    /// no text's, as its words are not whole, a container's its own.
+    func testWhatItsScrollViewsDoNotShowIsNoneOfTheEvidence() throws {
+        // White with a red run on the drawing above, the list from y 10 down
+        // (the context draws from the foot up).
+        let png = try EvidenceTests.png(width: 40, height: 20, red: CGRect(x: 10, y: 16, width: 8, height: 2))
+        let port = CGRect(x: 0, y: 10, width: 40, height: 10)
+        func read(_ role: String, y: Double, height: Double, port: CGRect = .infinite) -> Element? {
+            let found = Found(id: "e", role: role, label: "Hi", text: "Hi", frame: CGRect(x: 5, y: y, width: 20, height: height), port: port)
+            return Evidence.elements([found], png: png, scale: 1, window: CGSize(width: 40, height: 20)).first
+        }
+        for role in ["text", "button", "container"] {
+            XCTAssertNotNil(read(role, y: 0, height: 8), role)
+            XCTAssertNil(read(role, y: 0, height: 8, port: port), role)
+            XCTAssertEqual(read(role, y: 0, height: 18, port: port)?.frame, [5, 0, 20, 18], role)
+        }
+        XCTAssertEqual(read("text", y: 0, height: 18)?.foreground, "#FF0000")
+        XCTAssertNil(read("text", y: 0, height: 18, port: port)?.foreground)
+        XCTAssertEqual(read("container", y: 0, height: 12, port: port)?.background, nil, "less than 3 points shown")
+        XCTAssertEqual(read("container", y: 0, height: 18, port: port)?.background, "#FFFFFF")
+    }
+
     /// What only shows a sidebar's glass has no background; what is filled on
     /// it has the color it is drawn in, and so has what lies off the
     /// sidebar, or in one drawn with no glass.
@@ -612,6 +636,27 @@ final class MacCanvasInkTests: XCTestCase {
             XCTAssertGreaterThan(above.count, 1, "\(foot)")
             for row in above { XCTAssertGreaterThan(contrast(row), 10, "\(foot): \(row)") }
         }
+    }
+
+    /// A Form under a drawing, scrolled to its end: none of the rows
+    /// scrolled out of it is read, and each button of the drawing is.
+    func testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture() throws {
+        let drawn = try elements(VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(0..<5) { row in
+                    Button {} label: { Rectangle().fill(.gray).frame(width: 300, height: 40) }
+                        .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Row \(row)")).accessibilityIdentifier("block-\(row)")
+                }
+            }
+            Form {
+                TextField("Title", text: .constant("Winter Quilt")).accessibilityIdentifier("title-field")
+                ForEach(0..<7) { Text(verbatim: "Setting \($0)").accessibilityIdentifier("setting-\($0)") }
+            }
+            .formStyle(.grouped).defaultScrollAnchor(.bottom)
+        }, height: 400)
+        XCTAssertFalse(drawn.contains { $0.id == "title-field" }, "\(drawn)")
+        XCTAssertTrue(drawn.contains { $0.id == "setting-6" }, "\(drawn)")
+        XCTAssertEqual(drawn.filter { $0.id.hasPrefix("block-") }.map { [$0.role, $0.label] }, (0..<5).map { ["button", "Row \($0)"] })
     }
 
     /// A button that is a picture has no text color and is not prominent; a
