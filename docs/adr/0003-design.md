@@ -26,4 +26,4 @@ Anthropic's frontend-design (Apache-2.0) gives only its process, restraint, copy
 
 ## Taste rules
 
-2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt, a `multiline` field (cell wraps, or text view) aside; field/row part >600/80% (Mac,iPad>640); >80 chars/line; 2 full-width fills; card inset ≥1; gaps ±0.5 off scale; edges 1–4; >4 styles. Approvals retune.
+2026-12-14: Warnings. No approvals yet; set on [todo-tide.json](../../fixtures/review/todo-tide.json) (trips; `r1` passes): >2 prominent or disabled; Mac 44 pt, a `multiline` field (cell wraps, or text view) aside; field/row part >600/80% (Mac,iPad>640); >80 chars/line; 2 full-width fills; card inset ≥1; gaps ±0.5 off scale; edges 1–4; >5 sizes. Approvals retune.

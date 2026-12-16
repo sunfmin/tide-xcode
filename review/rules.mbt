@@ -38,7 +38,7 @@ pub(all) enum Rule {
   Backgrounds
   /// Spacing off the design system's scale, or edges nearly aligned.
   Spacing
-  /// More than four text styles on a screen, or a title not the largest.
+  /// More than five text sizes on a screen, or a title not the largest.
   TypeScale
   /// Sample content that reads as developer text.
   Sample
@@ -173,7 +173,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label) (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number (`Item 1`); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
