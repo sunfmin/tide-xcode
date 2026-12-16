@@ -106,6 +106,9 @@ pub struct Request {
   /// The platforms the current evidence's hosts failed to draw: none may
   /// pass review.
   failed : FixedArray[Failed]
+  /// The platforms the current evidence, partial, left out: none may pass
+  /// review.
+  left_out : FixedArray[@design.Platform]
   findings : FixedArray[Found]
   /// What the rules could not judge of the current evidence.
   unjudged : FixedArray[Unjudged]
@@ -157,7 +160,7 @@ pub fn Request::findings(self : Request) -> Array[Found] {
 
 ///|
 /// The request's JSON, its digest aside: `uncovered` only when a scenario
-/// is, `failed` only when a platform is.
+/// is, `failed` and `left_out` only when a platform is.
 fn Request::body(self : Request) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(request_kind),
@@ -182,6 +185,9 @@ fn Request::body(self : Request) -> Map[String, Json] {
   }
   if self.failed.length() > 0 {
     body["failed"] = ToJson::to_json(self.failed)
+  }
+  if self.left_out.length() > 0 {
+    body["left_out"] = platform_names(self.left_out)
   }
   body
 }
@@ -258,6 +264,7 @@ pub fn request(
     historical: current.historical,
     uncovered: current.uncovered,
     failed: current.failed,
+    left_out: current.left_out,
     findings: FixedArray::from_array(run(all, ids, system)),
     unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
@@ -469,8 +476,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "failed", "findings", "unjudged", "guidance", "rubric", "approved",
-    "critiques", "recurring", "digest",
+    "uncovered", "failed", "left_out", "findings", "unjudged", "guidance", "rubric",
+    "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -614,6 +621,7 @@ pub fn Outcome::pass(self : Outcome) -> Bool {
   self.request.historical.length() == 0 &&
   self.request.uncovered.length() == 0 &&
   self.request.failed.length() == 0 &&
+  self.request.left_out.length() == 0 &&
   self.errors.length() == 0 &&
   self.warnings.iter().all(w => w.1 is Some(_)) &&
   (self.reviewer == Done || self.reviewer == NotNeeded)
@@ -634,6 +642,11 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   for f in self.request.failed {
     why.push(
       "\{f.platform.name()} is not covered: its \{f.host} host drew nothing: \{f.why}. Correct what the host's log names, then run `evidence` again",
+    )
+  }
+  for p in self.request.left_out {
+    why.push(
+      "\{p.name()} was not drawn: this evidence is partial, of the platforms `evidence --platform` named alone. Run `evidence` without `--platform` and review the whole evidence it writes",
     )
   }
   let errors = self.errors.length()

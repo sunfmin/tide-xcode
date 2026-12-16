@@ -684,6 +684,36 @@ test "with nothing changed since the base, no review is needed" {
 }
 
 ///|
+test "partial evidence is blocked by the platform it left out alone, and says nothing of that platform's base captures" {
+  let phones = covered("S", "s", [button("submit")])
+  let mac = capture(
+    "S",
+    "s",
+    [button("submit")],
+    platform="macOS",
+    host="macOS",
+  )
+  guard @review.drawn("r2", [], left_out=[MacOS]) is Object(file) else {
+    fail("no object")
+  }
+  file["captures"] = Json::array(phones)
+  let partial = @review.Evidence::read(Json::object(file), "the evidence")
+  let base = evidence("r1", [..phones, mac]).without(partial.left_out)
+  let r = @review.request(partial, Some(base), system(), @design.catalog())
+  assert_eq(r.scope().removed, [])
+  // The request says so under its digest, and reads back.
+  assert_eq(@review.Request::read(ToJson::to_json(r)).1, "r2")
+  let o = outcome(r, None)
+  assert_eq(o.get("status"), Some("blocked"))
+  assert_eq(
+    o.get("blocking"),
+    Some([
+      "macOS was not drawn: this evidence is partial, of the platforms `evidence --platform` named alone. Run `evidence` without `--platform` and review the whole evidence it writes",
+    ]),
+  )
+}
+
+///|
 test "an iPhone capture the macOS host drew is historical: no rule, scope or review reads it, and the check is blocked" {
   let base = evidence("r1", covered("S", "s", [button("submit")]))
   // The same images, now drawn by AppKit or naming no host.

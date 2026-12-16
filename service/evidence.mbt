@@ -8,8 +8,28 @@
 /// kept whole when it is refused; when it is not, each failed host's last
 /// completed captures are kept apart (`keep_earlier`): a run that draws
 /// nothing destroys nothing.
-async fn evidence(dir : String, tool~ : String) -> @core.Answer {
-  let out = at(dir, @project.evidence_dir)
+///
+/// With `platforms` named, only those are drawn. When that leaves out one the
+/// project targets, the evidence is partial: it names each left out, and goes
+/// to a directory of its own, the last whole evidence untouched.
+async fn evidence(
+  dir : String,
+  platforms : FixedArray[@design.Platform],
+  tool~ : String,
+) -> @core.Answer {
+  let left_out : FixedArray[@design.Platform] = if platforms.length() == 0 {
+    []
+  } else {
+    left_out(see(dir).manifest, platforms)
+  }
+  let out = at(
+    dir,
+    if left_out.length() == 0 {
+      @project.evidence_dir
+    } else {
+      @project.partial_evidence_dir
+    },
+  )
   let kept = "\{out}.kept"
   // A run that stopped part-way left the last good evidence aside.
   if @fs.exists(kept) {
@@ -19,7 +39,7 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   if @fs.exists(out) {
     @fs.rename(out, kept)
   }
-  let (answer, failed_hosts) = draw(dir, tool~, out) catch {
+  let (answer, failed_hosts) = draw(dir, tool~, out, left_out) catch {
     e => {
       @fs.remove(out, recursive=true, allow_missing=true)
       if !@fs.exists(kept) {
@@ -43,6 +63,23 @@ async fn evidence(dir : String, tool~ : String) -> @core.Answer {
   keep_earlier(kept, "\{out}.earlier", failed_hosts)
   @fs.remove(kept, recursive=true, allow_missing=true)
   answer
+}
+
+///|
+/// The platforms `m` targets that `platforms` does not name. Refused when
+/// `platforms` names one `m` does not target.
+fn left_out(
+  m : @project.Manifest,
+  platforms : FixedArray[@design.Platform],
+) -> FixedArray[@design.Platform] raise Stop {
+  if platforms.iter().find_first(p => !m.platforms.contains(p)) is Some(p) {
+    raise Stop(
+      @core.Answer::usage(
+        "`evidence --platform \{p.name()}`: the project targets \{m.platforms.iter().map(t => t.name()).join(", ")} alone",
+      ),
+    )
+  }
+  FixedArray::from_iter(m.platforms.iter().filter(p => !platforms.contains(p)))
 }
 
 ///|
@@ -86,15 +123,16 @@ async fn matrix(
 }
 
 ///|
-/// `evidence`'s drawing into `out`, empty: its answer and the hosts that
-/// captured nothing.
+/// `evidence`'s drawing into `out`, empty, of every platform but those
+/// `left_out`: its answer and the hosts that captured nothing.
 async fn draw(
   dir : String,
   tool~ : String,
   out : String,
+  left_out : FixedArray[@design.Platform],
 ) -> (@core.Answer, Array[String]) {
   let m = see(dir).manifest
-  let variants = matrix(dir, m)
+  let variants = matrix(dir, m).filter(v => !left_out.contains(v.0.platform))
   let work = at(dir, @project.check_dir)
   let revision = source_revision(dir)
   let ran : Array[@core.Ran] = []
@@ -181,6 +219,7 @@ async fn draw(
     variants,
     strings~,
     failed=lost,
+    left_out~,
     under=out,
   ) catch {
     e => raise Stop(@core.Answer::input(e))
@@ -199,6 +238,7 @@ async fn draw(
     beyond=FixedArray::from_array(written.beyond()),
     uncovered=FixedArray::from_array(written.uncovered()),
     failed=written.failed,
+    left_out~,
     steps=FixedArray::from_array(ran),
   )
   (answer, failed_hosts)

@@ -111,7 +111,7 @@ async fn answer(
       )
     Upgrade(dir~, verb=Rollback) => rollback(dir)
     Check(dir~) => check(dir)
-    Evidence(dir~) => evidence(dir, tool=provider)
+    Evidence(dir~, platforms~) => evidence(dir, platforms, tool=provider)
     Measure(dir~, samples~) => measure(dir, samples, tool=provider)
     Host(dir~, verb~, args~) =>
       hosted(dir, verb, Array::from_fixed_array(args), tool=provider)
@@ -232,7 +232,7 @@ fn absolute(request : @core.Request, here : String) -> @core.Request {
       Inspect(dir=resolve(dir), verdicts~, captures~, approved~)
     Upgrade(dir~, verb~) => Upgrade(dir=resolve(dir), verb~)
     Check(dir~) => Check(dir=resolve(dir))
-    Evidence(dir~) => Evidence(dir=resolve(dir))
+    Evidence(dir~, platforms~) => Evidence(dir=resolve(dir), platforms~)
     Measure(dir~, samples~) => Measure(dir=resolve(dir), samples~)
     Host(dir~, verb~, args~) => Host(dir=resolve(dir), verb~, args~)
     Version(dir~, bump~, to~, dry_run~, replay~) =>

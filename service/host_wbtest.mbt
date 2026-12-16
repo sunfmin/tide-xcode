@@ -226,7 +226,7 @@ async test "every host command line for a relative project names only absolute p
     defer stand_down()
     let requests : Array[@core.Request] = [
       Host(dir~, verb="captures", args=[]),
-      Evidence(dir~),
+      Evidence(dir~, platforms=[]),
       Measure(dir~, samples=1),
       Upgrade(dir~, verb=Apply(dry_run=false, resolved=[], replay=true)),
       Version(dir~, bump=Some(Patch), to=None, dry_run=false, replay=true),

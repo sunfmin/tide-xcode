@@ -1107,3 +1107,27 @@ name = "quiet-text-reads-on-every-surface"
 says = "the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass"
 source = "docs/adr/0039-text-as-drawn.md:19"
 check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]
+
+[[promise]]
+name = "evidence-draws-the-platforms-named"
+says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
+source = "docs/adr/0042-partial-evidence.md:7"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
+
+[[promise]]
+name = "partial-evidence-passes-no-review"
+says = "it names each one left out, and `review check` stays blocked on it, naming them, whatever else passes."
+source = "docs/adr/0042-partial-evidence.md:7"
+check = ["test partial evidence is blocked by the platform it left out alone, and says nothing of that platform's base captures"]
+
+[[promise]]
+name = "partial-evidence-kept-apart"
+says = "Partial evidence goes to `.build/tide/evidence.partial/`, never over the last whole evidence."
+source = "docs/adr/0042-partial-evidence.md:9"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]
+
+[[promise]]
+name = "every-platform-named-is-whole"
+says = "Naming every platform the project targets leaves none out, and is the whole evidence."
+source = "docs/adr/0042-partial-evidence.md:11"
+check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review"]

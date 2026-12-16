@@ -1,85 +1,98 @@
 ///|
+/// A new iOS and macOS project under `root`: its directory, its first iPhone
+/// variant, and what the macOS host writes of one capture of it, at the
+/// sources' revision.
+async fn todo(
+  root : String,
+) -> (String, @hostwire.Variant, @hostwire.CapturesManifest) {
+  let dir = "\{root}/Todo"
+  let created = handle(
+    New(dir~, options={
+      name: "Todo",
+      bundle_id: "com.example.todo",
+      summary: "",
+      platforms: ["iOS", "macOS"],
+      locales: ["en"],
+      editions: ["main"],
+    }),
+  )
+  assert_true(
+    created.exit_code().get() == 0,
+    msg=ToJson::to_json(created).stringify(),
+  )
+  let m = see(dir).manifest
+  let system = design_system(at(dir, @project.design_system_path))
+  let variants = @project.evidence_variants(m, system)
+  let of = (p : @design.Platform) => {
+    variants.iter().find_first(v => v.0.platform == p)
+  }
+  guard (of(MacOS), of(IOS)) is (Some((_, mac)), Some((_, phone))) else {
+    fail("no Mac or iPhone variant")
+  }
+  // What the macOS host writes of its one capture, at the sources' revision.
+  let capture : @hostwire.Capture = {
+    path: "\{root}/mac.png",
+    sha256: "ab12",
+    width: 800,
+    height: 600,
+    scale: 2,
+    session: "s",
+    scenario: "list-loaded",
+    screen: "list",
+    variant: mac.id,
+    platform: "Mac",
+    right_to_left: None,
+    host: "macOS",
+    presentation: { focus: None, scroll: None, },
+    revision: source_revision(dir),
+    semantics: [],
+    elements: Some([
+      {
+        id: "add",
+        role: "button",
+        label: Some("Add"),
+        text: None,
+        value: None,
+        frame: [10, 10, 80, 32],
+        enabled: true,
+        prominent: false,
+        heading: false,
+        selected: false,
+        part: false,
+        multiline: false,
+        truncated: false,
+        hit: None,
+        background: None,
+        points: None,
+        weight: None,
+        foreground: None,
+      },
+    ]),
+    approximations: [],
+    runtime: None,
+    undrawn: None,
+    beyond: Some({ above: 0, below: 812, }),
+  }
+  let drawn : @hostwire.CapturesManifest = {
+    host_build: None,
+    prototype: "Todo",
+    revision: source_revision(dir),
+    host: "macOS",
+    captures: [capture],
+    uncovered: [],
+    failing: {},
+    crashed: None,
+  }
+  (dir, phone, drawn)
+}
+
+///|
 async test "evidence keeps the Mac's captures when the iOS host captures nothing, and names iOS failed with its cause" {
   @scratch.with_dir("evidence-failed", async fn(root) {
-    let dir = "\{root}/Todo"
-    let created = handle(
-      New(dir~, options={
-        name: "Todo",
-        bundle_id: "com.example.todo",
-        summary: "",
-        platforms: ["iOS", "macOS"],
-        locales: ["en"],
-        editions: ["main"],
-      }),
-    )
-    assert_true(
-      created.exit_code().get() == 0,
-      msg=ToJson::to_json(created).stringify(),
-    )
-    let m = see(dir).manifest
-    let system = design_system(at(dir, @project.design_system_path))
-    guard @project.evidence_variants(m, system)
-      .iter()
-      .find_first(v => v.0.platform == MacOS)
-      is Some((_, mac)) else {
-      fail("no Mac variant")
-    }
+    let (dir, _, mac) = todo(root)
     // The session of list-long the macOS host never answered.
-    let hung = "session capture-list-long-\{mac.id}: the macOS host did not answer within 60 s, after retrying it once"
-    // What the macOS host writes of its one capture, at the sources' revision.
-    let capture : @hostwire.Capture = {
-      path: "\{root}/mac.png",
-      sha256: "ab12",
-      width: 800,
-      height: 600,
-      scale: 2,
-      session: "s",
-      scenario: "list-loaded",
-      screen: "list",
-      variant: mac.id,
-      platform: "Mac",
-      right_to_left: None,
-      host: "macOS",
-      presentation: { focus: None, scroll: None, },
-      revision: source_revision(dir),
-      semantics: [],
-      elements: Some([
-        {
-          id: "add",
-          role: "button",
-          label: Some("Add"),
-          text: None,
-          value: None,
-          frame: [10, 10, 80, 32],
-          enabled: true,
-          prominent: false,
-          heading: false,
-          selected: false,
-          part: false,
-          multiline: false,
-          truncated: false,
-          hit: None,
-          background: None,
-          points: None,
-          weight: None,
-          foreground: None,
-        },
-      ]),
-      approximations: [],
-      runtime: None,
-      undrawn: None,
-      beyond: Some({ above: 0, below: 812, }),
-    }
-    let drawn : @hostwire.CapturesManifest = {
-      host_build: None,
-      prototype: "Todo",
-      revision: source_revision(dir),
-      host: "macOS",
-      captures: [capture],
-      uncovered: [],
-      failing: {},
-      crashed: Some({ "list-long": hung }),
-    }
+    let hung = "session capture-list-long-\{mac.captures[0].variant}: the macOS host did not answer within 60 s, after retrying it once"
+    let drawn = { ..mac, crashed: Some({ "list-long": hung }), }
     @fs.write_text("\{root}/mac.json", ToJson::to_json(drawn).stringify())
     // A host in the built one's place: the iOS one fails with an error, as
     // an app that never got a window does, one capture finished; the macOS
@@ -90,7 +103,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     @process.run("chmod", ["+x", host]) |> ignore
     stand_in(host)
     defer stand_down()
-    let answer = ToJson::to_json(handle(Evidence(dir~)))
+    let answer = ToJson::to_json(handle(Evidence(dir~, platforms=[])))
     guard answer is Object(a) &&
       a.get("captures") is Some(Number(1.0, ..)) &&
       a.get("uncovered")
@@ -129,7 +142,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     // With no host drawing, there is no evidence: refused, as before, and
     // the evidence before it stays byte for byte, the refusal naming it.
     @fs.write_text(host, "#!/bin/sh\necho 'error: nothing'\nexit 1\n")
-    let none = ToJson::to_json(handle(Evidence(dir~))).stringify()
+    let none = ToJson::to_json(handle(Evidence(dir~, platforms=[]))).stringify()
     assert_true(
       none.contains("build_failed") &&
       none.contains(
@@ -145,7 +158,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     @fs.write_text(host, draws)
     let phone = "iOS/list-loaded/phone.png"
     for _ in 0..<2 {
-      handle(Evidence(dir~)) |> ignore
+      handle(Evidence(dir~, platforms=[])) |> ignore
       assert_eq(@fs.read_text("\{out}/\{phone}"), "new")
       assert_false(@fs.exists("\{out}/iOS/manifest.json"))
       assert_eq(@fs.read_text("\{out}.earlier/\{phone}"), "ios")
@@ -154,7 +167,7 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     // A later run it completed takes their place.
     put("\{out}/\{phone}", "later")
     put("\{out}/iOS/manifest.json", "{}")
-    handle(Evidence(dir~)) |> ignore
+    handle(Evidence(dir~, platforms=[])) |> ignore
     assert_eq(@fs.read_text("\{out}.earlier/\{phone}"), "later")
     // Drawn again, it needs no earlier captures.
     let ios : @hostwire.CapturesManifest = {
@@ -164,11 +177,93 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
       crashed: None,
     }
     @fs.write_text("\{root}/ios.json", ToJson::to_json(ios).stringify())
-    let both = ToJson::to_json(handle(Evidence(dir~)))
+    let both = ToJson::to_json(handle(Evidence(dir~, platforms=[])))
     guard both is Object(b) && b.get("failed") is Some([]) else {
       fail("iOS not drawn: \{both.stringify()}")
     }
     assert_false(@fs.exists("\{out}.earlier/iOS"))
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
+async test "evidence of the Mac alone runs no iOS host, leaves the whole evidence as it was, and passes no review" {
+  @scratch.with_dir("evidence-partial", async fn(root) {
+    let (dir, phone, mac) = todo(root)
+    let ios = {
+      ..mac,
+      host: "iOS",
+      captures: [
+        {
+          ..mac.captures[0],
+          host: "iOS",
+          platform: "iPhone",
+          variant: phone.id,
+        },
+      ],
+    }
+    @fs.write_text("\{root}/macOS.json", ToJson::to_json(mac).stringify())
+    @fs.write_text("\{root}/iOS.json", ToJson::to_json(ios).stringify())
+    // A host in the built one's place: each run is recorded, and writes its
+    // platform's manifest where `--out` names.
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\necho \"$on\" >> '\{root}/ran'\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    // Every platform named is the whole evidence, as none named is.
+    handle(Evidence(dir~, platforms=[MacOS, IOS])) |> ignore
+    let out = at(dir, @project.evidence_dir)
+    let whole = snapshot(out)
+    @fs.write_text("\{root}/ran", "")
+    let answer = ToJson::to_json(handle(Evidence(dir~, platforms=[MacOS])))
+    guard answer is Object(a) &&
+      a.get("evidence") is Some(String(path)) &&
+      a.get("captures") is Some(Number(1.0, ..)) &&
+      a.get("left_out") is Some([String("iOS")]) else {
+      fail("no partial evidence: \{answer.stringify()}")
+    }
+    assert_eq(@fs.read_text("\{root}/ran"), "macOS\n")
+    assert_eq(path, at(dir, ".build/tide/evidence.partial/evidence.json"))
+    assert_eq(snapshot(out), whole)
+    // Nothing the Mac shows changed since the whole evidence, so only the
+    // platform left out blocks; its captures there are not removed.
+    let checked = ToJson::to_json(
+      handle(
+        Review(
+          Check(
+            {
+              evidence: path,
+              base: Some("\{out}/evidence.json"),
+              system: at(dir, @project.design_system_path),
+              revision: mac.revision,
+              critiques: None,
+            },
+            record=None,
+            explanations=None,
+          ),
+        ),
+      ),
+    )
+    guard checked is Object(c) &&
+      c.get("status") is Some("blocked") &&
+      c.get("removed") is Some([]) &&
+      c.get("reviewer") is Some("not_needed") &&
+      c.get("blocking") is Some([String(why), ..]) else {
+      fail("the partial evidence is not blocked: \{checked.stringify()}")
+    }
+    assert_true(why.has_prefix("iOS was not drawn"), msg=why)
+    // A platform the project does not target is refused, naming those it does.
+    let other = handle(Evidence(dir~, platforms=[IPadOS]))
+    assert_eq(other.exit_code().get(), 2)
+    let said = ToJson::to_json(other).stringify()
+    assert_true(
+      said.contains("iPadOS") && said.contains("iOS, macOS"),
+      msg=said,
+    )
     @fs.remove(root, recursive=true)
   })
 }

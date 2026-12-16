@@ -220,6 +220,12 @@ test "each command's arguments are the request they name" {
       ),
     ),
   ]
+  // A platform goes by Apple's name or its code.
+  assert_eq(
+    asked(["evidence", "d", "--platform", "macOS", "--platform", "ipados"]),
+    Ok(Evidence(dir="d", platforms=[MacOS, IPadOS])),
+  )
+  assert_eq(asked(["evidence", "d"]), Ok(Evidence(dir="d", platforms=[])))
   for c in cases {
     assert_eq(asked(c.0), Ok(c.1))
   }
@@ -235,6 +241,7 @@ test "arguments that contradict or lack each other are refused, saying which" {
     (["upgrade", "d", "--rollback", "--dry-run"], "`upgrade --rollback`"),
     (["upgrade", "d", "--rollback", "--resolved", "a"], "`upgrade --rollback`"),
     (["measure", "d", "--samples", "0"], "positive number"),
+    (["evidence", "d", "--platform", "mac"], "not `mac`"),
     (["review", "run"], "--request"),
     (["review", "check", "--evidence", "e"], "`review check`"),
     (["webdriver", "--port", "65536"], "--port"),
