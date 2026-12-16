@@ -336,6 +336,14 @@
       "end": 454,
       "hash": "04356d131c2950bc",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver passes the shared Moonlight conformance suite...', '...discovers, selects, resets and changes the variant...' and '...pins a frame with the state it was drawn at...' assert each command's answer over real HTTP"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/live.mbt",
+      "start": 34,
+      "end": 261,
+      "hash": "7907378b69fe3655",
+      "reason": "run through the built program by cmd/main/live_wbtest.mbt: 'live starts a project's hosts...', 'live replaces another version's endpoint...' and 'live --unbind has Moonlight unbind the app before it serves...' assert what is started, reused, replaced and refused"
     }
   ],
   "kept_levels": [
