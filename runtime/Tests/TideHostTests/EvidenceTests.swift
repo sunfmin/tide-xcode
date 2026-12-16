@@ -338,7 +338,7 @@ final class EvidenceTests: XCTestCase {
         let run = CGRect(x: 1, y: 1, width: 2, height: 1)
         let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(width: 4, height: 3, red: run), scale: 1))
         XCTAssertEqual(pixels.dominant(in: run, excluding: []), "#FF0000")
-        XCTAssertEqual(pixels.saturatedShare(in: run), 1)
+        XCTAssertEqual(pixels.saturatedShare(in: run, outside: []), 1)
         XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 4, height: 3), excluding: []), "#FFFFFF")
     }
 
@@ -486,7 +486,7 @@ final class MacCanvasInkTests: XCTestCase {
         defer { canvas.close() }
         canvas.place(NSHostingView(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : .white).variant(variant)))
         let found = canvas.found()
-        return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size)
+        return Evidence.elements(found, png: try canvas.png().png, scale: 2, window: canvas.size, pictures: canvas.pictures)
     }
 
     /// The contrast of an element's text on what it is drawn on.
@@ -535,6 +535,12 @@ final class MacCanvasInkTests: XCTestCase {
         XCTAssertGreaterThan(contrast(icon), 10, "\(String(describing: icon))")
         let alone = try elements(Button {} label: { Image(systemName: "plus") }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")))
         XCTAssertNil(alone.first { $0.role == "button" }?.foreground, "an icon has no words: \(alone)")
+    }
+
+    /// A button that is a picture has no text color and is not prominent; a
+    /// caption under one, and a button drawn filled, are read as they are.
+    func testAPictureButtonHasNoTextColorAndIsNotProminent() throws {
+        try PictureButtons.check(elements(PictureButtons()), "Mac")
     }
 
     /// A grouped Form's switch, on or off, draws no words, and a calendar
