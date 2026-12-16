@@ -426,12 +426,18 @@ fn Capture::headed_rows(self : Capture, header : Box) -> Box {
 }
 
 ///|
+/// The innermost element of the capture around what its window shows of `e`.
+fn Capture::around(self : Capture, e : Element) -> Element? {
+  parent(Array::from_fixed_array(self.elements), e, window=window(self.variant))
+}
+
+///|
 /// Whether `e` is the field of a Mac's grouped Form, no shorter than macOS
 /// draws it: its height is the Form's, not the app's.
 fn Capture::form_field(self : Capture, e : Element) -> Bool {
   e.role == "text_field" &&
   e.height.unwrap_or(0.0) >= form_field_height - 0.5 &&
-  parent(Array::from_fixed_array(self.elements), e) is Some(s) &&
+  self.around(e) is Some(s) &&
   self.form_section(s)
 }
 
@@ -472,7 +478,7 @@ fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
 fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
   guard !(self.variant.platform is MacOS) &&
     (e.role == "text_field" || e.role == "picker" || e.role == "slider") &&
-    parent(Array::from_fixed_array(self.elements), e) is Some(row) &&
+    self.around(e) is Some(row) &&
     row.box() is Some(b) &&
     (
       b.h < 2.0 * target ||
@@ -489,7 +495,7 @@ fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
 /// as a cell is of its list, and no screen or scroll view as tall as it.
 fn Capture::listed(self : Capture, row : Element, b : Box) -> Bool {
   row.role == "container" &&
-  parent(Array::from_fixed_array(self.elements), row) is Some(list) &&
+  self.around(row) is Some(list) &&
   list.box() is Some(l) &&
   b.h < l.h - 0.5
 }
