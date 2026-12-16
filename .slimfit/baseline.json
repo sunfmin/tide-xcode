@@ -312,6 +312,14 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/keeper.mbt",
+      "start": 123,
+      "end": 592,
+      "hash": "237ab34583d971be",
+      "reason": "run through the built program by cmd/main/live_wbtest.mbt: 'the service brings a killed endpoint back...', 'once another version is installed the service becomes it...' and 'a host that fails costs its own platforms...' assert what is started, kept, stopped and listed, against real processes"
     }
   ],
   "kept_levels": [
