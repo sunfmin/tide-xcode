@@ -10,7 +10,7 @@ The whole window is that size, its title bar and toolbar in it: SwiftUI's `defau
 
 The design plan says the size, and what the main content does with more room: it grows, it shows more, or it keeps its size and the window opens smaller.
 
-A system that declares none keeps 1440 × 900, in its captures and as the size its app opens at once upgraded, so the two never differ.
+A system that declares none keeps 1440 × 900, in its captures and as the size its app opens at after an `upgrade`, so the two never differ.
 
 A Mac store screenshot stays 1440 × 900 at 2x, a size App Store Connect takes ([ADR 0010](0010-delivery.md)).
 

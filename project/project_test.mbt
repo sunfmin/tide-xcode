@@ -955,6 +955,14 @@ test "evidence: each display the platforms require, in each appearance and local
   for s in sized {
     assert_true(s.0 != MacOS || s == (MacOS, width, height))
   }
+  assert_true(
+    @project.files(manifest(), system())
+    .iter()
+    .any(f => {
+      f.path.has_prefix("App/") &&
+      f.content.contains(".defaultSize(DesignTokens.Window.size)")
+    }),
+  )
 }
 
 ///|
