@@ -438,7 +438,7 @@ final class Canvas {
 
     /// None here: a capture draws the Mac's sidebar glass as the window's
     /// background, a color a token can name.
-    var sidebar: Data? { nil }
+    var glass: Glass? { nil }
 
     /// What is presented over the window that `png` does not draw, each
     /// named (`an alert`): its capture shows the window without it.

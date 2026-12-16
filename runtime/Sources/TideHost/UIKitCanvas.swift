@@ -597,24 +597,54 @@ final class Canvas {
         return Evidence.touched(drawn, in: window.bounds) { window.hitTest($0, with: nil)?.isDescendant(of: control) == true }
     }
 
-    /// What each `sidebar` draws itself, in the window at scale 1 as a PNG;
-    /// nil when none is shown. UIKit draws its glass behind the column's
-    /// own view, so what no view of the app's or UIKit's fills is clear.
-    var sidebar: Data? {
-        let columns = sidebars(besides: covered())
+    /// The columns UIKit draws over glass, each `sidebar` and an inspector,
+    /// and what they draw themselves; nil when none is shown. UIKit draws the
+    /// glass behind the column's own view, and a stock grouped Form's
+    /// sections are left out, so what no view of the app's fills is clear.
+    var glass: Glass? {
+        let covered = self.covered()
+        var columns = sidebars(besides: covered)
+        if #available(iOS 26, *) { columns += self.columns(.inspector, besides: covered) }
         guard !columns.isEmpty else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
-        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { context in
+        let drawn = UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { context in
             for column in columns {
                 let origin = column.view.convert(column.view.bounds, to: window).origin
                 context.cgContext.saveGState()
                 context.cgContext.translateBy(x: origin.x, y: origin.y)
                 column.view.layer.render(in: context.cgContext)
                 context.cgContext.restoreGState()
+                for cell in Canvas.stockSections(under: column.view) {
+                    context.cgContext.clear(cell.convert(cell.bounds, to: window))
+                    let content = cell.contentView.convert(cell.contentView.bounds, to: window).origin
+                    context.cgContext.saveGState()
+                    context.cgContext.translateBy(x: content.x, y: content.y)
+                    cell.contentView.layer.render(in: context.cgContext)
+                    context.cgContext.restoreGState()
+                }
             }
         }
+        return Glass(columns: columns.map(\.frame), drawn: drawn)
+    }
+
+    /// The cells under `view` UIKit fills as a stock grouped List's or
+    /// Form's section: no view of the app's in their background, as SwiftUI
+    /// puts a `listRowBackground`, and the system's section color.
+    private static func stockSections(under view: UIView) -> [UICollectionViewListCell] {
+        if let cell = view as? UICollectionViewListCell {
+            guard let fill = cell.backgroundConfiguration, fill.customView == nil else { return [] }
+            // Their components, as UIKit gives one color in two color spaces.
+            func rgba(_ color: UIColor) -> [CGFloat] {
+                var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+                color.resolvedColor(with: cell.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+                return [r, g, b, a]
+            }
+            let (drawn, stock) = (rgba(fill.resolvedBackgroundColor(for: cell.tintColor)), rgba(.secondarySystemGroupedBackground))
+            return zip(drawn, stock).allSatisfy { abs($0 - $1) < 1 / 255 } ? [cell] : []
+        }
+        return view.subviews.flatMap(stockSections)
     }
 
     /// The split views of the drawn view.
@@ -628,11 +658,16 @@ final class Canvas {
     /// The primary column of each split view drawn beside its other
     /// columns, outside the layers `covered`: its view, and its frame in the
     /// window's points.
-    private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
+    private func sidebars(besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] { columns(.primary, besides: covered) }
+
+    /// The `column` of each split view as `sidebars` has the primary one.
+    /// SwiftUI draws an inspector as a split view's; at compact width that
+    /// view is collapsed and the inspector a sheet.
+    private func columns(_ column: UISplitViewController.Column, besides covered: [UIView]) -> [(view: UIView, frame: CGRect)] {
         splitViews().compactMap { split in
-            guard !split.isCollapsed, let primary = split.viewController(for: .primary)?.view, primary.window === window,
-                  !primary.isHidden, !covered.contains(where: primary.isDescendant) else { return nil }
-            return Evidence.sidebar(primary.convert(primary.bounds, to: window), in: window.bounds).map { (primary, $0) }
+            guard !split.isCollapsed, let view = split.viewController(for: column)?.view, view.window === window,
+                  !view.isHidden, !covered.contains(where: view.isDescendant) else { return nil }
+            return Evidence.column(view.convert(view.bounds, to: window), in: window.bounds).map { (view, $0) }
         }
     }
 

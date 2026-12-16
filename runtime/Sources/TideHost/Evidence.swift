@@ -59,7 +59,8 @@ public struct Element: Codable, Equatable {
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
-    /// of an iPad's sidebar, with nothing drawn on it, or where too little
+    /// of an iPad's sidebar or inspector, or a stock Form's section on it,
+    /// with nothing of the app's drawn there, or where too little
     /// is left of that area (`Evidence.open`). With a `foreground`,
     /// what that text is drawn on.
     public var background: String?
@@ -71,6 +72,14 @@ public struct Element: Codable, Equatable {
     /// (`Pixels.ink`), an empty field's its prompt's; left out where they do
     /// not tell it, as of a button that is a picture.
     public var foreground: String?
+}
+
+/// The columns a canvas draws over glass the system draws: their frames in
+/// the window's points, and the window at scale 1 as a PNG with what they
+/// draw themselves and nothing else.
+struct Glass {
+    var columns: [CGRect]
+    var drawn: Data
 }
 
 /// What a canvas found of an element before the frame's pixels are read.
@@ -235,16 +244,16 @@ enum Evidence {
     /// its prominence and background read from `png`, drawn at `scale`. One
     /// an edge cuts keeps its whole frame, as a control cut short is no
     /// small one; its pixels are read in the part shown.
-    /// `sidebar` is the window at scale 1 with what a sidebar over glass
-    /// draws itself and nothing else: where it is clear, the glass shows.
+    /// `glass` is the columns the system draws over glass: where what they
+    /// draw is clear, the glass shows.
     /// `drawings` is where the window draws its pictures and words.
-    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, sidebar: Data? = nil, drawings: Drawings = Drawings()) -> [Element] {
+    static func elements(_ found: [Found], png: Data, scale: Int, window: CGSize, glass: Glass? = nil, drawings: Drawings = Drawings()) -> [Element] {
         let scene = CGRect(origin: .zero, size: window)
         func seen(_ item: Found) -> CGRect { item.shown(item.frame).intersection(scene) }
         let shown = found.filter { !seen($0).isEmpty && $0.frame.width > 0 && $0.frame.height > 0 }
         let pixels = Pixels(png, scale: scale)
-        let onGlass = sidebar.flatMap { Pixels($0, scale: 1) }
-        let columns = shown.filter { $0.role == "sidebar" }.map(\.frame)
+        let onGlass = glass.flatMap { Pixels($0.drawn, scale: 1) }
+        let columns = shown.filter { $0.role == "sidebar" }.map(\.frame) + (glass?.columns ?? [])
         var counts: [String: Int] = [:]
         let bars = shown.filter { $0.role == "toolbar" }.map(\.frame)
         // What a bar covers or fades of what scrolls by it: the scroll edge
@@ -267,14 +276,14 @@ enum Evidence {
                 // A container's own area: what no container or picture
                 // inside it covers and no bar covers or fades, each as much
                 // of it as is shown (a scroll view runs past the window),
-                // nor a sidebar it runs under. A sidebar's is its column's,
+                // nor a sidebar or an inspector it runs under. A sidebar's is its column's,
                 // the bars aside; a section's is its rows'.
                 let own = seen(item)
                 let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + drawings.pictures.map { $0.intersection(scene) })
                     .filter { $0 != own && own.contains($0) }
                 let covered = inside + faded + columns.filter { !$0.contains(own) }
-                let glass = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
-                if !glass, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
+                let system = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
+                if !system, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
             }
             let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
@@ -403,12 +412,12 @@ enum Evidence {
         ] : [])
     }
 
-    /// A split view's primary column as the `sidebar`, in the window's
-    /// points: the part of `column` the window shows, when it is drawn
-    /// narrower than the window; nil for a full-width or unshown column.
-    static func sidebar(_ column: CGRect, in window: CGRect) -> CGRect? {
+    /// A split view's column beside its others (the `sidebar`, an
+    /// inspector), in the window's points: the part of `column` the window
+    /// shows, when it is drawn narrower than the window; nil for a full-width or unshown column.
+    static func column(_ column: CGRect, in window: CGRect) -> CGRect? {
         let frame = column.intersection(window)
-        return !frame.isNull && frame.width < window.width ? frame : nil
+        return !frame.isEmpty && frame.width < window.width ? frame : nil
     }
 
     /// The area a touch acts on a control in, `drawn` in `window` (a stock

@@ -185,6 +185,39 @@ fn window(variant : Variant) -> Box? {
 }
 
 ///|
+/// The columns that part the window, each a `container` from its head to its
+/// foot: an inspector, a split view's.
+fn Capture::columns(self : Capture) -> Array[Element] {
+  guard window(self.variant) is Some(wb) else { return [] }
+  self.elements
+  .iter()
+  .filter(e => {
+    e.role == "container" &&
+    !e.hidden &&
+    e.box() is Some(b) &&
+    b.h >= wb.h - 0.5 &&
+    b.w < wb.w - 0.5
+  })
+  .collect()
+}
+
+///|
+/// The inspector of a Mac's or an iPad's window: the column on its trailing
+/// edge. At compact width iPadOS presents one as a sheet, which is none.
+fn Capture::inspectors(self : Capture) -> Array[Element] {
+  guard !(self.variant.platform is IOS) && window(self.variant) is Some(wb) else {
+    return []
+  }
+  let edge = wb.led(self.right_to_left)
+  self
+  .columns()
+  .filter(e => {
+    e.box().map(b => b.led(self.right_to_left)) is Some(b) &&
+    b.x + b.w >= edge.x + edge.w - 0.5
+  })
+}
+
+///|
 /// Whether `role` groups others: the containers, the toolbar and sidebar.
 fn grouping(role : String) -> Bool {
   role == "container" || role == "toolbar" || role == "sidebar"
@@ -434,28 +467,16 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   // sidebar's add row) adds to the list, no form; the sidebar's buttons (its
   // rows, its toggle) navigate, and are no candidate for a confirmation. A
   // form beside a split view's sidebar, pushed under a back button, or in a
-  // Mac window's inspector, is the item opened, whose edits apply as they are
-  // made: it asks for none, and a prominent button in its bar is a Save it
-  // does not need. A sheet over that window is centred, out of its inspector.
+  // Mac's or an iPad's inspector, is the item opened, whose edits apply as
+  // they are made: it asks for none, and a prominent button in its bar is a
+  // Save it does not need. A sheet over that window is centred, out of its
+  // inspector.
   let fields = shown.filter(e => {
     e.role == "text_field" && !held(e, toolbars) && !held(e, sidebars)
   })
   let form = !fields.is_empty()
-  // The columns that part the window, each from its head to its foot: an
-  // inspector, a split view's.
-  let columns = shown.filter(e => {
-    e.role == "container" &&
-    win is Some(wb) &&
-    e.box() is Some(b) &&
-    b.h >= wb.h - 0.5 &&
-    b.w < wb.w - 0.5
-  })
-  let inspectors = columns.filter(e => {
-    mac &&
-    led(e) is Some(b) &&
-    win is Some(wb) &&
-    b.x + b.w >= (if c.right_to_left { 0.0 } else { wb.w }) - 0.5
-  })
+  let columns = c.columns()
+  let inspectors = c.inspectors()
   let modal = sidebars.is_empty() &&
     !shown.any(e => e.role == "back") &&
     !fields.iter().all(f => held(f, inspectors))
@@ -776,7 +797,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         )
       let headed = k == 0 &&
         (gap - header_gap).abs() <= 0.5 &&
-        c.section_header(a, b)
+        (c.section_header(a, b) || c.section_footer(a, b))
       let halves = k == 1 &&
         a.part &&
         b.part &&

@@ -98,9 +98,9 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(read("container", y: 0, height: 18, port: port)?.background, "#FFFFFF")
     }
 
-    /// What only shows a sidebar's glass has no background; what is filled on
-    /// it has the color it is drawn in, and so has what lies off the
-    /// sidebar, or in one drawn with no glass.
+    /// What only shows a sidebar's or an inspector's glass has no background;
+    /// what is filled on it has the color it is drawn in, and so has what
+    /// lies off the column, or in one drawn with no glass.
     func testOnlyWhatIsFilledOnASidebarsGlassHasABackground() throws {
         func plane(_ id: String, _ role: String, _ x: CGFloat, _ width: CGFloat) -> Found {
             Found(id: id, role: role, frame: CGRect(x: x * 3, y: 0, width: width * 3, height: 3))
@@ -109,13 +109,19 @@ final class EvidenceTests: XCTestCase {
         let png = try EvidenceTests.png([0xE6EAEE, 0xE6EAEE, 0xE6EAEE, 0xCC3366, 0xCC3366, 0xE6EAEE, 0xFFFFFF, 0xFFFFFF], side: 3)
         // A label on the stock row's glass, the filled row's color, no pane.
         let drawn = try EvidenceTests.png([nil, 0x000000, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3)
-        func backgrounds(_ sidebar: Data?) -> [String?] {
-            Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 24, height: 3), sidebar: sidebar).map(\.background)
+        func backgrounds(_ drawn: Data?, of found: [Found]) -> [String?] {
+            let glass = drawn.map { Glass(columns: [CGRect(x: 0, y: 0, width: 18, height: 3)], drawn: $0) }
+            return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 24, height: 3), glass: glass).map(\.background)
         }
+        func backgrounds(_ drawn: Data?) -> [String?] { backgrounds(drawn, of: found) }
         // The column is clear in 3 of its 6 squares: not most of it.
         XCTAssertEqual(backgrounds(drawn), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
         XCTAssertEqual(backgrounds(nil), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
         XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3)), [nil, "#CC3366", "#FFFFFF", nil])
+        // An inspector's column is a `container`.
+        var inspector = found
+        inspector[3] = plane("column", "container", 0, 6)
+        XCTAssertEqual(backgrounds(drawn, of: inspector), [nil, "#CC3366", "#FFFFFF", nil])
     }
 
     /// A text is broken inside a word when it wraps and a word of it is wider
@@ -454,11 +460,11 @@ final class EvidenceTests: XCTestCase {
     func testAPrimaryColumnIsASidebarOnlyWhenShownNarrowerThanTheWindow() {
         let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
         XCTAssertEqual(
-            Evidence.sidebar(CGRect(x: 0, y: -20, width: 320, height: 800), in: window),
+            Evidence.column(CGRect(x: 0, y: -20, width: 320, height: 800), in: window),
             CGRect(x: 0, y: 0, width: 320, height: 700)
         )
-        XCTAssertNil(Evidence.sidebar(CGRect(x: 0, y: 0, width: 1000, height: 700), in: window))
-        XCTAssertNil(Evidence.sidebar(CGRect(x: -330, y: 0, width: 320, height: 700), in: window))
+        XCTAssertNil(Evidence.column(CGRect(x: 0, y: 0, width: 1000, height: 700), in: window))
+        XCTAssertNil(Evidence.column(CGRect(x: -330, y: 0, width: 320, height: 700), in: window))
     }
 
     func testAControlIsTouchedAsFarAsItActsWithinTheWindowWhenThatIsAPointMoreThanDrawn() {

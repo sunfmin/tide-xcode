@@ -216,7 +216,8 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
     )
   }
   assert_eq(judged(opened, "macOS", false), [])
-  assert_eq(judged(opened, "iPadOS", false), ["primary_action:S/s"])
+  // No iPhone has one.
+  assert_eq(judged(opened, "iOS", false), ["primary_action:S/s"])
   // Its edits apply as they are made: a prominent Save in the bar trips it.
   let save = button("save")
   save["frame"] = [1380, 14, 40, 24]
@@ -241,6 +242,71 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
   assert_eq(judged(opened, "macOS", false), asked)
   inspector["frame"] = [1120, 52, 320, 848]
   assert_eq(judged(opened, "macOS", false), asked)
+}
+
+///|
+/// A day opened in an iPad's inspector as the iOS host reads it (iPadOS
+/// 27.2, 1032 pt wide): the glass and a stock Form's sections on it have no
+/// `background`, the footer `gap` over the next section.
+fn ipad_inspector(gap~ : Double = 17.5) -> Array[Map[String, Json]] {
+  let next = 415.5 + gap
+  [
+    section("window", [0, 0, 1032, 1376], background="#FFFFFF"),
+    el("item-biella", "button", [24, 1010, 654, 52], fields={
+      "label": "Rifugio Biella",
+    }),
+    el("inspector", "container", [702, 0, 330, 1376]),
+    el("distance-row", "container", [718, 265.5, 298, 52]),
+    el("detail.distance", "text_field", [813, 280.5, 155.5, 22], fields={
+      "label": "Distance",
+    }),
+    el("via-row", "container", [718, 317.5, 298, 52]),
+    el("footer", "container", [718, 369.5, 298, 46]),
+    el("climb-row", "container", [718, next, 298, 52]),
+    el("content-bar", "toolbar", [0, 32, 1032, 54]),
+    el("inspector-bar", "toolbar", [702, 32, 330, 54]),
+  ]
+}
+
+///|
+test "an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do" {
+  let of = (rule : String, elements : Array[Map[String, Json]]) => {
+    finds(rule, elements, platform="iPadOS", size="1032x1376")
+  }
+  for rule in ["primary_action", "off_token", "spacing", "card"] {
+    assert_eq(of(rule, ipad_inspector()), [], msg=rule)
+  }
+  // The glass and the sections are the system's, none left unjudged; a
+  // container elsewhere whose fill is not read is.
+  let unread = (elements : Array[Map[String, Json]]) => {
+    unjudged([capture("S", "s", elements, platform="iPadOS", size="1032x1376")]).filter(u => {
+        u.0 == "off_token"
+      },
+    )
+  }
+  assert_eq(unread(ipad_inspector()), [])
+  let pane = el("pane", "container", [24, 154, 654, 200])
+  assert_eq(unread([..ipad_inspector(), pane]), [("off_token", 1, 2)])
+  // A fill of the app's own, of a row or of the whole column.
+  for id in ["via-row", "inspector"] {
+    let filled = ipad_inspector().map(e => {
+      if e["id"] == Json::string(id) {
+        e["background"] = "#CC3366"
+      }
+      e
+    })
+    assert_eq(of("off_token", filled), ["off_token:S/s#\{id}"])
+  }
+  // A form in a sheet, which the host reads without the window it covers,
+  // and one over a window still read.
+  let asked = ["primary_action:S/s"]
+  let sheet = [
+    section("sheet", [160, 180, 712, 1016], background="#F2F2F7"),
+    el("name", "text_field", [196, 280, 640, 22], fields={ "label": "Name" }),
+    el("cancel", "button", [176, 196, 44, 44], fields={ "label": "Cancel" }),
+  ]
+  assert_eq(of("primary_action", sheet), asked)
+  assert_eq(of("primary_action", [..ipad_inspector(), ..sheet]), asked)
 }
 
 ///|
@@ -1504,6 +1570,56 @@ test "spacing: the gap iOS draws before a grouped List's section header is the s
   assert_eq(list_finds(17.5, fill="#F2F2F7"), judged)
   // macOS draws no such gap.
   assert_eq(list_finds(17.5, platform="macOS"), judged)
+}
+
+///|
+test "spacing: the gap iOS draws from a grouped Form's section's footer to the next section is the system's; another is judged" {
+  let white : Json = "#FFFFFF"
+  let grey : Json = "#F2F2F7"
+  // A section's last row, its footer `under` it, and the next section.
+  let form = (
+    gap : Double,
+    under : Double,
+    fills : (Json?, Json?, Json?),
+    platform : String,
+  ) => {
+    let cell = (id : String, y : Double, h : Double, fill : Json?) => {
+      let e = el(id, "container", [16, y, 361, h])
+      if fill is Some(f) {
+        e["background"] = f
+      }
+      e
+    }
+    finds(
+      "spacing",
+      [
+        cell("row", 100, 52, fills.0),
+        cell("footer", 152 + under, 46, fills.1),
+        cell("next", 198 + under + gap, 52, fills.2),
+      ],
+      platform~,
+    )
+  }
+  let drawn = (Some(white), Some(grey), Some(white))
+  for platform in ["iOS", "iPadOS"] {
+    for gap in [17.0, 17.5, 18.0] {
+      assert_eq(form(gap, 0, drawn, platform), [])
+    }
+  }
+  // On glass, or under a bar, none is read.
+  assert_eq(form(17.5, 0, (None, None, None), "iPadOS"), [])
+  // A footer over the next section's header, filled as it is.
+  assert_eq(form(17.5, 0, (Some(white), Some(grey), Some(grey)), "iOS"), [])
+  // A spacing the app sets; a row of the section, no footer; one that
+  // touches no row; and macOS, which draws no such gap.
+  let judged = ["spacing:S/s#next"]
+  assert_eq(form(12, 0, drawn, "iOS"), judged)
+  assert_eq(
+    form(17.5, 0, (Some(white), Some(white), Some(white)), "iOS"),
+    judged,
+  )
+  assert_eq(form(17.5, 8, drawn, "iOS"), judged)
+  assert_eq(form(17.5, 0, drawn, "macOS"), judged)
 }
 
 ///|

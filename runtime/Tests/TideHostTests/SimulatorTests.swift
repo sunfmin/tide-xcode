@@ -1272,6 +1272,64 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// An iPad's inspector is glass the system draws, and so are the
+    /// sections of a stock grouped Form on it: neither has a `background`.
+    /// What the app fills there, a row or the whole column, has the color it
+    /// fills it with. Opt in as the tests above.
+    func testOnlyWhatTheAppFillsInAnIPadsInspectorHasABackground() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let split = "NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }\n            .navigationSplitViewStyle(.balanced)"
+        XCTAssertTrue(text.contains(split))
+        // A row filled, one filled translucent, and the column itself once
+        // no item is in it.
+        let filled = "Color(red: 0.8, green: 0.2, blue: 0.4)"
+        try text.replacingOccurrences(of: split, with: """
+        NavigationStack { Color.white.navigationTitle(Text(verbatim: "Tasks")) }
+                    .inspector(isPresented: .constant(true)) {
+                        NavigationStack {
+                            Form {
+                                Section { Text(verbatim: "Soup").accessibilityIdentifier("stock") } footer: { Text(verbatim: "Hot") }
+                                Section { Text(verbatim: "Bread").accessibilityIdentifier("filled").listRowBackground(\(filled)) }
+                                Section { Text(verbatim: "Salt").accessibilityIdentifier("tinted").listRowBackground(\(filled).opacity(0.2)) }
+                            }
+                            .formStyle(.grouped)
+                            .scrollContentBackground(state.items.isEmpty ? .hidden : .automatic)
+                            .background(state.items.isEmpty ? \(filled) : .clear)
+                            .navigationTitle(Text(verbatim: "Day"))
+                            .navigationBarTitleDisplayMode(.inline)
+                        }
+                        .inspectorColumnWidth(330)
+                    }
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (dark, locale) in [(false, "en"), (true, "en"), (false, "fa")] {
+            let said = "\(locale), dark \(dark)"
+            func elements(_ scenario: String) throws -> [Element] {
+                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark, locale: locale)
+                return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+            }
+            func column(_ elements: [Element]) throws -> Element {
+                try XCTUnwrap(elements.first { $0.role == "container" && $0.frame == [locale == "fa" ? 0 : 702, 0, 330, 1376] }, "\(said): \(elements)")
+            }
+            let loaded = try elements("list-loaded")
+            XCTAssertNil(try column(loaded).background, said)
+            XCTAssertNil(try Self.rowFill("stock", in: loaded), "a stock section, \(said)")
+            XCTAssertEqual(try Self.rowFill("filled", in: loaded), "#CC3366", said)
+            XCTAssertNotNil(try Self.rowFill("tinted", in: loaded), "translucent, \(said)")
+            XCTAssertEqual(try column(elements("list-empty")).background, "#CC3366", "the column, \(said)")
+        }
+    }
+
     /// A grouped Form low in an iPad's pane, under a button's white `Canvas`
     /// on the same background, runs under the sidebar, which at
     /// accessibility3 covers more of it than its rows leave in the pane: its

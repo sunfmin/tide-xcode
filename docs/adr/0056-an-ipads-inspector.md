@@ -1,0 +1,17 @@
+# 0056 · An iPad's inspector is read as its sidebar is
+
+Accepted 2026-12-17, Claude for Felix, after a trial kept an opened item's form in SwiftUI's `.inspector` on an iPad at regular width: the rules held the form modal, and its glass, its sections and a gap iOS draws were 36 warnings the app could not correct. It extends [ADR 0029](0029-add-opens-edits-apply.md) and [ADR 0036](0036-ios-host-linked-with-its-sdk.md).
+
+## Decision
+
+An iPad's inspector is the window-high `container` on the window's trailing edge, as a Mac's is: its form is the item opened, asked for no confirmation. At compact width iPadOS presents the same content as a sheet, judged as one.
+
+UIKit draws the inspector as a split view's column, over glass. The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged. A stock section is a cell whose background has no view of the app's and is the system's section color. A row or a column the app fills keeps its color, and is judged.
+
+Rejected: naming the fills by value in the rules. A dark section is drawn one level apart at two widths, and an app's own fill of that value would pass.
+
+iOS draws a section's footer 17.5 pt over the next section, on an iPhone too: `spacing` takes that gap for the system's. A footer is the cell that starts where a row as wide ends and is not filled as it is.
+
+## Limits
+
+Measured on iPadOS 27.2. An inspector whose content starts lower than the window, with no scroll view as high as it, is read as no inspector.
