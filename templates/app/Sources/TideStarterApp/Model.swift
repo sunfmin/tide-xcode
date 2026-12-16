@@ -15,7 +15,7 @@ public struct Item: Codable, Equatable, Identifiable, Sendable {
         self.done = done
     }
 
-    /// Whether its title is still to be typed: left so, it is no item.
+    /// Its title is still to be typed, or was cleared.
     var isBlank: Bool { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 

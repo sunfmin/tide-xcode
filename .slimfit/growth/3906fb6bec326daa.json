@@ -1,0 +1,10 @@
+{
+  "tree": "55cae1401a01c05ba30cad0561a9cd48bf2e35d3+aac9e7a8515dd238",
+  "lines": 130,
+  "serves": "tide-xcode#220",
+  "considered": "IOSHost.launch's loop that waited for one simulator: moved into Simulator.hold, which both it and the choice between two use. Simulator.kept and find: rewritten in place for two. Claims: reused as it is, for tide-host and on-simulator.sh. simctl boot --disabledJob in place of trim: turned nothing off on iOS 27.2.",
+  "reviewer": "codex:01a27d92-ff9f-73d1-b48b-659de436e929:default",
+  "author": "claude-code:715f8dba-c898-5f93-afdd-4def4e677095:opus",
+  "cut": "In runtime/Sources/TideHost/Simulator.swift, have find return only the requested slot and the primary simulator’s model, so made can drop the array lookup and bounds check. Use a throwing nil-coalescing fallback to newest when the primary has no model. Repository access was unavailable, so this review covers the supplied diff.",
+  "answer": "Done: find returns the one asked for and the first's model, and made falls back to newest with ??."
+}

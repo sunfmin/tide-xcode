@@ -35,6 +35,7 @@ public struct Builder {
     /// Builds the product; answers where `file`, named as the product
     /// builds it, is put, and the build's seconds.
     func build(_ file: String) throws -> (URL, Double) {
+        Mark(.build, of: product).say()
         let built = try Command.run(["swift", "build", "--package-path", package.path, "--product", product] + arguments, forSimulator: forSimulator)
         guard built.status == 0 else {
             let errors = built.output.split(separator: "\n").filter { $0.contains("error:") }

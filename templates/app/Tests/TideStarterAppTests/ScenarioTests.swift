@@ -230,29 +230,36 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(app.run.state.items, TideStarter.sample)
     }
 
-    /// The Mac window is titled by its list in every scenario, and its
-    /// toolbar holds the same items, the + among them: none comes or goes
-    /// as loading ends.
+    /// The Mac window is titled by the opened item, "New Item" while its
+    /// title is blank, and by the list with none open; its toolbar holds the
+    /// same items in every scenario, the + among them: none comes or goes as
+    /// loading ends.
     @MainActor
-    func testEveryScenariosWindowIsTitledByItsListUnderOneToolbar() {
+    func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
+        let newItem = String(localized: "New Item", bundle: .module)
+        var spaced = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
+        spaced.send(.editTitle(text: "  "))
+        let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) } + [("spaced", spaced.state)]
+        let opened = ["detail": TideStarter.sample[0].title, "new-item": newItem, "spaced": newItem]
         var toolbars: [String: Int] = [:]
-        for scenario in TideStarter.scenarios {
+        for (id, state) in shown {
+            let title = opened[id] ?? String(localized: "Items", bundle: .module)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
             defer { window.close() }
-            window.contentView = NSHostingView(rootView: AppRoot(state: scenario.finish.state) { _ in })
+            window.contentView = NSHostingView(rootView: AppRoot(state: state) { _ in })
             let end = Date().addingTimeInterval(5)
-            while Date() < end, window.title.isEmpty || window.toolbar == nil {
+            while Date() < end, window.title != title || window.toolbar == nil {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
                 window.layoutIfNeeded()
             }
-            XCTAssertEqual(window.title, String(localized: "Items", bundle: .module), scenario.id)
-            toolbars[scenario.id] = window.toolbar?.items.count
+            XCTAssertEqual(window.title, title, id)
+            toolbars[id] = window.toolbar?.items.count
         }
-        XCTAssertEqual(toolbars.count, TideStarter.scenarios.count)
+        XCTAssertEqual(toolbars.count, shown.count)
         XCTAssertEqual(Set(toolbars.values).count, 1, "\(toolbars)")
     }
 
@@ -326,6 +333,24 @@ final class ScenarioTests: XCTestCase {
         }
         XCTAssertLessThan(try darkest(selected: true), 0.3)
         XCTAssertGreaterThan(try darkest(selected: false), 0.4)
+    }
+
+    /// Each full-pane state's heading is in the primary text color, darker
+    /// than the sentence under it: the Mac's own for it is a paler grey.
+    @MainActor
+    func testEachStatesHeadingIsDarkerThanItsSentence() throws {
+        func darkest(_ view: some View) throws -> CGFloat {
+            let framed = view.frame(width: 400, height: 400).background(Color.white).environment(\.colorScheme, .light)
+            let image = NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: framed).cgImage))
+            return (0..<image.pixelsWide).flatMap { x in
+                (0..<image.pixelsHigh).compactMap { image.colorAt(x: x, y: $0)?.usingColorSpace(.sRGB)?.brightnessComponent }
+            }.min() ?? 1
+        }
+        let sentence = try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
+        for list in [ListPhase.loaded(TideStarter.sample), .loaded([]), .failed(TideStarter.failure), .denied] {
+            let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
+            XCTAssertLessThan(try darkest(pane), sentence - 0.1, "\(list)")
+        }
     }
 
     /// The stack shows its empty list as it shows a failure and a denial:

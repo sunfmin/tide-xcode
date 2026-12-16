@@ -154,3 +154,52 @@ pub fn evidence(
   }
   @review.drawn(revision, drawn, uncovered~, failed~, left_out~)
 }
+
+///|
+/// The seconds of a host's run by what it was doing; they add up to the
+/// run's.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Phases {
+  build : Double
+  boot : Double
+  wait : Double
+  draw : Double
+}
+
+///|
+/// How a run of `seconds` that left `marks` divides: each phase from its
+/// mark to the next, what came before the first mark the first's. A run that
+/// left none never got past its build. In tenths, as `seconds` is, so no
+/// rounding loses any.
+pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
+  let tenths = (s : Double) => (s * 10.0).round().to_int()
+  let end = tenths(seconds)
+  let spent : Map[@hostwire.Phase, Int32] = Map([])
+  let mut phase = if marks is [first, ..] {
+    first.phase
+  } else {
+    @hostwire.Build
+  }
+  let mut since = 0
+  let spend = (until : Int32) => {
+    let until = until.clamp(min=since, max=end)
+    spent[phase] = spent.get_or_default(phase, 0) + until - since
+    since = until
+  }
+  for mark in marks {
+    if mark.phase != phase {
+      spend(tenths(mark.at))
+      phase = mark.phase
+    }
+  }
+  spend(end)
+  let seconds = (phase : @hostwire.Phase) => {
+    spent.get_or_default(phase, 0).to_double() / 10.0
+  }
+  {
+    build: seconds(Build),
+    boot: seconds(Boot),
+    wait: seconds(Wait),
+    draw: seconds(Draw),
+  }
+}

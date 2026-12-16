@@ -28,7 +28,9 @@ let usage = """
                 the variants of those target platforms, drawn or uncovered.
                 The macOS host draws in a `draw` of its own, as the iOS
                 host's app does: launched again when it ends or does not
-                answer a command within 60 s, only that session at stake
+                answer a command within 60 s, only that session at stake.
+                Its stderr says where the run is, a JSON line as each
+                phase begins and after each capture (Mark)
       draw      what captures runs to draw on the macOS host: answers as
                 serve does on --library, the prototype's as built, its
                 sources' digest --revision, and reloads nothing
@@ -67,7 +69,9 @@ let usage = """
     --runtime picks where the iOS host's app runs: `mac`, as an iOS app on
     this Mac, signed, its session unlocked; `simulator`, in the kept iOS
     simulators, `tide-xcode iPhone` and `tide-xcode iPad`, made on the newest
-    iOS runtime installed and booted once, never shut down: unsigned, needing
+    iOS runtime installed and booted once, never shut down, or their twins,
+    `tide-xcode iPhone-2` and `tide-xcode iPad-2`, while another run draws
+    there: unsigned, needing
     no signing credentials and no unlocked session, its text growing with
     the text size. Each iPhone variant draws in the iPhone's, each iPad
     variant in the iPad's. Left out, `captures` runs in the simulators, and
@@ -181,6 +185,7 @@ func fail(_ message: String) -> Never {
 
 @MainActor
 func main() {
+    _ = Mark.began
     let options: Options
     do { options = try Options(Array(CommandLine.arguments.dropFirst())) } catch { fail("\(error)") }
     let scratch = Scratch.directory

@@ -54,14 +54,15 @@ final class BuilderTests: XCTestCase {
             done.signal()
         }
         // Held until SwiftPM is seen waiting on the lock: another process
-        // has it open.
-        let start = Date()
-        while BuilderTests.openers(lock).allSatisfy({ $0 == getpid() }), Date().timeIntervalSince(start) < 60 {
-            usleep(20_000)
+        // has it open. However slow it is to start, it comes to the lock or
+        // ends without it.
+        var ended = false
+        while !ended, BuilderTests.openers(lock).allSatisfy({ $0 == getpid() }) {
+            ended = done.wait(timeout: .now() + .milliseconds(20)) == .success
         }
-        XCTAssertLessThan(Date().timeIntervalSince(start), 60, "SwiftPM never waited on \(lock.path)")
+        XCTAssertFalse(ended, "SwiftPM ended without waiting on \(lock.path)")
         close(fd)
-        done.wait()
+        if !ended { done.wait() }
 
         let bin = try XCTUnwrap(asked).get()
         XCTAssertTrue(bin.path.hasPrefix(scratch.path + "/"), bin.path)

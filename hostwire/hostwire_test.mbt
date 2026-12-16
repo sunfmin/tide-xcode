@@ -65,6 +65,8 @@ async test "the host's reply, catalog and files read back as the host wrote them
     @hostwire.module_fault("building\n\{ToJson::to_json(fault).stringify()}\n"),
     Some(fault),
   )
+  let mark : @hostwire.Mark = round_trip("mark.json")
+  assert_eq(mark.of, Some("tide-xcode iPhone"))
   assert_eq(@hostwire.module_fault("error: x\n{\"error\":\"y\"}"), None)
 }
 

@@ -99,13 +99,13 @@ struct AppRoot: View {
             : ColumnWidth(min: 220, ideal: 280, max: 360)
     }
 
-    private var pane: some View {
+    var pane: some View {
         Group {
             if let item = opened {
                 ItemDetailScreen(item: item, send: send)
             } else if !state.items.isEmpty {
                 ContentUnavailableView {
-                    Label { Text("No Item Selected", bundle: .module) } icon: { Image(systemName: "checklist") }
+                    stateHeading("checklist", Text("No Item Selected", bundle: .module))
                 } description: {
                     Text("Select an item to rename it or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
                 }
@@ -116,9 +116,10 @@ struct AppRoot: View {
             }
         }
         #if os(macOS)
-        // The window's, which the Mac takes from this column: the list's
-        // name, as the opened item's is said once, in its field.
-        .navigationTitle(Text("Items", bundle: .module))
+        // The window's, which the Mac takes from this column and shows in
+        // the Window menu, Mission Control and the Dock: the opened item's
+        // name, or the list's with none open.
+        .navigationTitle(opened.map(name) ?? Text("Items", bundle: .module))
         #endif
     }
 }
@@ -401,6 +402,13 @@ public struct ItemListScreen: View {
     #endif
 }
 
+/// A full-pane state's heading, in the primary text color on every platform:
+/// the Mac's own is a grey paler than the sentence under it.
+@MainActor
+private func stateHeading(_ symbol: String, _ title: some View) -> some View {
+    Label { title.foregroundStyle(DesignTokens.Colors.textPrimary) } icon: { Image(systemName: symbol) }
+}
+
 /// Why the list shows no items: loading, failed, denied, or none yet, each
 /// with its one action (none yet: Add Item, beside the bar's +). Nothing
 /// while it has items.
@@ -429,7 +437,7 @@ struct ListStatus: View {
                    id: StarterID.denied, button: (Text(LocalizedStringKey(TideStarter.openSettings), bundle: .module), StarterID.openSettings, .openSettings))
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView {
-                Label { Text("No Items Yet", bundle: .module).semantic(StarterID.empty) } icon: { Image(systemName: "checklist") }
+                stateHeading("checklist", Text("No Items Yet", bundle: .module).semantic(StarterID.empty))
             } description: {
                 Text("Add the first thing you want to get done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
             } actions: {
@@ -457,7 +465,7 @@ struct ListStatus: View {
         button: (Text, String, AppAction)
     ) -> some View {
         ContentUnavailableView {
-            Label { title } icon: { Image(systemName: symbol) }
+            stateHeading(symbol, title)
         } description: {
             description.foregroundStyle(DesignTokens.Colors.textSecondary).semantic(id)
         } actions: {
@@ -506,14 +514,12 @@ struct ItemTitle: View {
 
     var body: some View {
         // A long title wraps, as people write them: never cut.
-        Group {
-            if item.title.isEmpty { Text("New Item", bundle: .module) } else { Text(verbatim: item.title) }
-        }
-        // The Mac's sidebar sets its rows to one line.
-        .lineLimit(nil)
-        .fixedSize(horizontal: false, vertical: true)
-        .strikethrough(item.done)
-        .foregroundStyle(prominence.style(!selected && (item.done || item.title.isEmpty) ? DesignTokens.Colors.textSecondary : Color.primary))
+        name(item)
+            // The Mac's sidebar sets its rows to one line.
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .strikethrough(item.done)
+            .foregroundStyle(prominence.style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
     }
 }
 
@@ -571,7 +577,7 @@ struct TickableRow: View {
             // Plain, not borderless, whose tint would hide it on the selection.
             .buttonStyle(.plain)
             .padding(.top, stacked ? inset : 0)
-            .accessibilityLabel(Text(item.done ? "Mark “\(item.title)” as not done" : "Mark “\(item.title)” as done", bundle: .module))
+            .accessibilityLabel(Text(item.done ? "Mark “\(name(item))” as not done" : "Mark “\(name(item))” as done", bundle: .module))
             .semantic(StarterID.check(item.id))
             opener(stacked)
                 .accessibilityValue(doneness(item))
@@ -595,9 +601,9 @@ struct TickableRow: View {
 }
 
 /// One item, opened: its typed input is the item. Its title is said once,
-/// in its own field, and applies as it is typed: a selected item is no
-/// modal, so there is no Save. An untitled one, just added, opens with the
-/// cursor in its title.
+/// in its own field, beside the Mac window's title, and applies as it is
+/// typed: a selected item is no modal, so there is no Save. An untitled
+/// one, just added, opens with the cursor in its title.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
@@ -703,6 +709,12 @@ public struct ItemDetailScreen: View {
         let margin = (width - readable) / 2
         return margin > 20 ? margin : nil
     }
+}
+
+/// What `item` is called, on its row and as the Mac window's title: its
+/// title, or "New Item" while that is blank.
+func name(_ item: Item) -> Text {
+    item.isBlank ? Text("New Item", bundle: .module) : Text(verbatim: item.title)
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

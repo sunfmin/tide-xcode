@@ -1,0 +1,10 @@
+{
+  "tree": "af8fe0dc422cb52f6c76202d6d285ee336dfbfb9+31c6e341f8ed7cd2",
+  "lines": 225,
+  "serves": "tide-xcode#228",
+  "considered": "module_fault's line reading (now shared as typed), step (kept as the one way to run a program), review.progress (estimates comparisons left, has no phases)",
+  "reviewer": "codex:01a27dbc-e386-7473-a867-435941202eab:default",
+  "author": "claude-code:3eef88d2-235b-57b3-b631-87f674c2af15:opus",
+  "cut": "In service/evidence.mbt, return `step`’s result from the task group and let the group cancel the polling task before the final log read, deleting the shared `running` flag and mutable result placeholder. In project/evidence.mbt, accumulate integer tenths in one map keyed by phase, replacing the four mutable counters and the dispatch match while keeping the existing clamping and build fallback. In hostwire/mark.mbt, share the per-line JSON decoding with `module_fault`, keeping each caller’s own selection and ordering rules.",
+  "answer": "Done: the seconds are kept in one map keyed by phase, and module_fault and marks share typed. Not done: cancelling the polling task, as with_task_group answers nothing, so ran stays, and a cancel while a line is written would lose or repeat it, so the flag lets the last round end"
+}
