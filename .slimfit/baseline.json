@@ -264,6 +264,14 @@
       "commits_90d": 56,
       "commits_total": 56,
       "reason": "deep behind run and unjudged: each rule's help and finding, and the geometry of the system's own controls, private and shared with taste.mbt; its churn is what trials taught of that geometry, and a split would only spread one reading of a capture"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/evidence.mbt",
+      "prod_lines": 541,
+      "commits_90d": 40,
+      "commits_total": 40,
+      "reason": "the evidence file in one home, what is read and what is written: Evidence::read hides the checks and the provenance from every reader; its size and churn are the fields the hosts learned to answer"
     }
   ],
   "kept_spans": [
