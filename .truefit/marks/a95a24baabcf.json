@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/rules.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "its fixes keep promises whose checks are tests, which truefit cannot tie to the file: a slider in a row is measured by the row (a-slider-in-a-row-is-measured-by-the-row), a control's words are read in their own layers (a-controls-words-are-read-in-their-own-layers); the Mac's tile buttons and centred stacks are each one rule's bound, held by its own test in review/taste_test.mbt"
+}

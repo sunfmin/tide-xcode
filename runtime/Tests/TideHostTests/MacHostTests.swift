@@ -8,20 +8,31 @@ import XCTest
 /// `tide-host draw` on the reference prototype, stopped or ended mid-run.
 @MainActor
 final class MacHostTests: XCTestCase {
-    /// `host`, with `before` told of each command just before it is given.
+    /// `host` on its first three scenarios, with `before` told of each
+    /// command just before it is given. A launch has its whole patience back,
+    /// whatever `before` left of it.
     final class Meddled: Hosting {
         let host: MacHost
         let before: (HostCommand, MacHost) -> Void
-        init(_ host: MacHost, _ before: @escaping (HostCommand, MacHost) -> Void) { (self.host, self.before) = (host, before) }
+        let catalog: Catalog
+        private let patience: TimeInterval
+        init(_ host: MacHost, _ before: @escaping (HostCommand, MacHost) -> Void) {
+            (self.host, self.before, patience) = (host, before, host.patience)
+            var few = host.catalog
+            few.scenarios = Array(few.scenarios.prefix(3))
+            catalog = few
+        }
         var platform: HostPlatform { host.platform }
-        var catalog: Catalog { host.catalog }
         var revision: String { host.revision }
         func handle(_ command: HostCommand) -> HostReply {
             before(command, host)
             return host.handle(command)
         }
         func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
-        func relaunched() throws -> Relaunch? { try host.relaunched() }
+        func relaunched() throws -> Relaunch? {
+            host.patience = patience
+            return try host.relaunched()
+        }
     }
 
     /// One session that never answers, its process stopped at each `open`
@@ -32,14 +43,18 @@ final class MacHostTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: out) }
         let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
         let host = try MacHost(Builder(package: HostTests.package, product: "TasksScenes"), executable: executable,
-                               scratch: out.appendingPathComponent("scratch"), patience: 15)
+                               scratch: out.appendingPathComponent("scratch"))
         defer { host.close() }
-        let scenarios = host.catalog.scenarios.map(\.id)
+        let scenarios = host.catalog.scenarios.prefix(3).map(\.id)
         let (silent, ended) = ("capture-\(scenarios[0])-mac-dark", "capture-\(scenarios[1])-mac-light")
         var toEnd = true
         let meddled = Meddled(host) { command, host in
             guard command.command == .open else { return }
-            if command.session == silent { kill(host.pid, SIGSTOP) }
+            if command.session == silent {
+                kill(host.pid, SIGSTOP)
+                // Stopped, it never answers: no need to wait longer.
+                host.patience = 1
+            }
             if command.session == ended, toEnd {
                 toEnd = false
                 kill(host.pid, SIGTERM)
@@ -53,7 +68,7 @@ final class MacHostTests: XCTestCase {
         for capture in manifest.captures { XCTAssertTrue(FileManager.default.fileExists(atPath: capture.path), capture.path) }
         XCTAssertEqual(Array(manifest.crashed.keys), [scenarios[0]], said)
         XCTAssertTrue(manifest.crashed[scenarios[0]]?.contains("session \(silent)") == true, said)
-        XCTAssertTrue(manifest.crashed[scenarios[0]]?.contains("did not answer within 15 s") == true, said)
+        XCTAssertTrue(manifest.crashed[scenarios[0]]?.contains("did not answer within 1 s") == true, said)
         XCTAssertTrue(said.contains("ended by signal 15"), said)
     }
 

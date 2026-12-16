@@ -907,7 +907,7 @@ name = "ios-app-lifecycle"
 spec = "models/IOSAppLifecycle.tla"
 config = "models/IOSAppLifecycle.cfg"
 limit = 120
-commit = "dd9695e4dd699a0478b37d69dcdd28d567d08782"
+commit = "9c03dfc0a715b2f68a280f0245710cc0b295324e"
 covers = [
     { action = "Take", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::take" },
     { action = "OpenStart", file = "runtime/Sources/TideHost/IOSHost.swift", function = "Launched::init" },
@@ -919,6 +919,7 @@ covers = [
     { action = "Close", file = "runtime/Sources/TideHost/IOSHost.swift", function = "IOSHost::close" },
     { action = "Exit", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endOnExit" },
     { action = "Signal", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endOnExit" },
+    { action = "Signal", file = "runtime/Sources/TideHost/Scratch.swift", function = "Signals::exit" },
     { action = "EndAll", file = "runtime/Sources/TideHost/Claims.swift", function = "Claims::endAll" },
 ]
 
@@ -1209,6 +1210,12 @@ name = "quiet-text-reads-on-every-surface"
 says = "the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass"
 source = "docs/adr/0039-text-as-drawn.md:25"
 check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]
+
+[[promise]]
+name = "a-slider-in-a-row-is-measured-by-the-row"
+says = "On iOS and iPadOS a `slider` in a list row is measured by the row's height, whatever that is, and by its own width."
+source = "docs/adr/0044-a-slider-is-its-rows.md:7"
+check = ["test target_size: a slider in a list row of any height is measured by the row's; one in no row is not, whatever its frame"]
 
 [[promise]]
 name = "a-picture-is-no-text-and-no-fill"

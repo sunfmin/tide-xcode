@@ -16,7 +16,9 @@ public final class MacHost: Hosting {
     private let command: [String]
     /// Its temporary directory, removed with this host's `scratch`.
     private let scratch: URL
-    private let patience: TimeInterval
+    /// How long a command, or a launch, may take before the drawing process
+    /// is taken for hung.
+    var patience: TimeInterval
     private var drawing: Drawing
     /// Why the drawing process answers no more, until it is launched again.
     private var stopped: Relaunch?

@@ -11,6 +11,22 @@ final class SupportTests: XCTestCase {
         ])
     }
 
+    /// What is typed in the field edits the draft it shows; Send sends, and
+    /// Close closes.
+    @MainActor
+    func testTheFieldEditsTheDraftAndEachButtonsTapSendsItsAction() throws {
+        var state = SupportFlow.State()
+        state.draft = "Hello"
+        var sent: [SupportFlow.Action] = []
+        let screen = try XCTUnwrap(SupportFlow.view(state) { sent.append($0) } as? CapabilityScreen)
+        let draft = try XCTUnwrap(screen.field?.text)
+        XCTAssertEqual(draft.wrappedValue, "Hello")
+        draft.wrappedValue = "Hello there"
+        screen.tap(SupportID.send)
+        screen.tap(SupportID.close)
+        XCTAssertEqual(sent, [.edit("Hello there"), .send, .close])
+    }
+
     func testDiagnosticsGoOnlyWithConsent() {
         let diagnostics = Diagnostics(appVersion: "1.0", system: "test")
         XCTAssertNil(Feedback(message: "m", consent: .undecided, diagnostics: diagnostics).diagnostics)

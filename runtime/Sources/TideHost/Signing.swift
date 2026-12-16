@@ -250,13 +250,20 @@ public struct Profile: Equatable {
             ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
                 .filter { $0.pathExtension == "mobileprovision" }
         }
-        var refused: [String] = []
-        var fitting: [Profile] = []
-        for file in files.sorted(by: { $0.path < $1.path }) {
+        let profiles = files.sorted { $0.path < $1.path }.compactMap { file -> Profile? in
             guard let decoded = try? Command.run(["security", "cms", "-D", "-i", file.path]), decoded.status == 0,
                   let plist = try? PropertyListSerialization.propertyList(from: Data(decoded.output.utf8), format: nil) as? [String: Any]
-            else { continue }
-            let profile = Profile(plist, path: file)
+            else { return nil }
+            return Profile(plist, path: file)
+        }
+        return try pick(profiles, team: team, bundleID: bundleID, certificate: certificate, device: device, in: directories)
+    }
+
+    /// `find`'s choice among `profiles`, those read from `directories`.
+    static func pick(_ profiles: [Profile], team: String, bundleID: String, certificate: String, device: String, in directories: [URL]) throws -> Profile {
+        var refused: [String] = []
+        var fitting: [Profile] = []
+        for profile in profiles {
             if let why = profile.refusal(team: team, bundleID: bundleID, certificate: certificate, device: device) {
                 refused.append("\(profile.name): \(why)")
             } else {
