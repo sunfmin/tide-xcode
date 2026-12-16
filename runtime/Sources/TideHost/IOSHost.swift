@@ -207,6 +207,7 @@ public final class IOSHost: Hosting {
             let key = try Simulator.hold([{ simulator }], claims: claims).claim
             do {
                 let bundle = try first ?? assemble(candidates[0])
+                Mark(.draw).say()
                 let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
                 claims.launched(key, app: launched.runtime.pid)
                 return (launched, candidates[0], bundle.seconds)

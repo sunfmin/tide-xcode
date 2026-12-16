@@ -325,3 +325,40 @@ async test "a copied evidence directory, as a later --base, reads its own images
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "a host's phases are told while it runs, and its seconds are theirs" {
+  @scratch.with_dir("evidence-told", async fn(root) {
+    // A host that goes on drawing only once its build was told: nothing but
+    // a line told meanwhile lets it end well.
+    let script = "echo '{\"phase\":\"build\",\"of\":\"TodoScenes\",\"at\":0}'\nfor _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -f '\{root}/told' ] && break; sleep 0.5; done\n[ -f '\{root}/told' ] || exit 1\necho '{\"phase\":\"draw\",\"at\":0.1,\"drawn\":2,\"total\":2}'\n"
+    let log = "\{root}/host.log"
+    // An earlier run's log says nothing of this one.
+    @fs.write_text(log, "{\"phase\":\"boot\",\"of\":\"old\",\"at\":0}\n")
+    let said = []
+    let (seconds, code, phases) = told(
+      ["/bin/sh", "-c", script],
+      log,
+      "macOS",
+      tell=line => {
+        said.push(line)
+        @fs.write_text("\{root}/told", "", create_mode=CreateOrTruncate)
+      },
+    )
+    assert_eq(code, 0)
+    assert_eq(said[:4].to_owned(), [
+      "evidence: macOS: building TodoScenes", "evidence: macOS: built TodoScenes in 0.1 s",
+      "evidence: macOS: drawing", "evidence: macOS: 2 of 2 captures drawn",
+    ])
+    assert_true(
+      said is [.., last] && last.has_suffix(" s, 2 of 2 captures drawn"),
+      msg=said.join("\n"),
+    )
+    assert_eq(phases, {
+      build: 0.1,
+      boot: 0.0,
+      wait: 0.0,
+      draw: ((seconds - 0.1) * 10.0).round() / 10.0,
+    })
+  })
+}

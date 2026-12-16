@@ -404,12 +404,15 @@ pub impl @help.Table for Refusal with fn help(self) {
 }
 
 ///|
-/// One check `check` ran: its command line, the seconds it took and its log.
+/// One check `check` ran, or one host's drawing: its command line, the
+/// seconds it took, its log, and, of a host `evidence` ran, those seconds by
+/// phase.
 #derive(Eq, Debug, ToJson)
 pub(all) struct Ran {
   command : String
   seconds : Double
   log : String
+  phases : @project.Phases?
 }
 
 ///|
