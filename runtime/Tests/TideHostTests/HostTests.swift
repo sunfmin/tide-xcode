@@ -1161,6 +1161,51 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(canvas.found().filter { $0.role == "slider" }.map(\.frame.height), [16, 16, 14])
     }
 
+    /// A tinted Slider in a grouped Form is drawn as the Mac layers it,
+    /// in a pane, an inspector and a sidebar: its groove, vibrant over
+    /// glass, under its fill, and its knob white over both. The fill is the
+    /// tint to within 6: macOS lays a groove, 20 levels from what is under
+    /// it, between the tint and a second coat of it at three quarters, and
+    /// each layer rounds.
+    func testAMacSlidersFillIsItsTintAndItsKnobWhiteOverItsGrooveWhereverItsFormStands() throws {
+        Accessibility.enable()
+        let tint = [0x8E, 0x2F, 0x3E]
+        let form = Form {
+            Section {
+                Slider(value: .constant(4), in: 0...8, step: 1) { Text(verbatim: "Stepped") }.accessibilityIdentifier("stepped")
+                Slider(value: .constant(4), in: 0...8) { Text(verbatim: "Smooth") }.accessibilityIdentifier("smooth")
+            }
+        }.formStyle(.grouped).labelsHidden().tint(Color(.sRGB, red: 0x8E / 255, green: 0x2F / 255, blue: 0x3E / 255))
+        let places: [(String, AnyView)] = [
+            ("pane", AnyView(form)),
+            ("inspector", AnyView(Color.clear.inspector(isPresented: .constant(true)) { form.inspectorColumnWidth(340) })),
+            ("sidebar", AnyView(NavigationSplitView { form.navigationSplitViewColumnWidth(340) } detail: { Color.clear })),
+        ]
+        for dark in [false, true] {
+            for (place, view) in places {
+                let canvas = Canvas(Variant("mac", platform: "Mac", width: 1000, height: 700, dark: dark), whole: false)
+                defer { canvas.close() }
+                canvas.place(NSHostingView(rootView: view))
+                for _ in 0..<5 { canvas.turn() }
+                let found = canvas.found()
+                let path = out.appendingPathComponent("slider-\(place)-\(dark).png")
+                try Session.write(try canvas.png(opaque: true).png, to: path)
+                let pixels = try Pixels(path.path)
+                for id in ["stepped", "smooth"] {
+                    let at = "\(id), \(place), dark \(dark)"
+                    let frame = try XCTUnwrap(found.first { $0.id == id }, "\(at): \(found)").frame
+                    func color(_ x: Double) -> [Int] {
+                        let pixel = pixels.within(x: x, y: frame.midY, width: 0.5, height: 0.5)[0]
+                        return [pixel.red, pixel.green, pixel.blue].map { Int(($0 * 255).rounded()) }
+                    }
+                    let fill = color(frame.minX + frame.width * 0.3), knob = color(frame.midX)
+                    XCTAssertTrue(zip(fill, tint).allSatisfy { abs($0 - $1) <= 6 }, "\(at): the fill is \(fill), the tint \(tint)")
+                    XCTAssertTrue(knob.allSatisfy { $0 >= 250 }, "\(at): the knob is \(knob)")
+                }
+            }
+        }
+    }
+
     /// A grouped Form's stock rows are read as the Mac shows them: each row
     /// a `container` of its section's fill, the section keeping its own; a
     /// `LabeledContent`'s value once, named by its own text, though two

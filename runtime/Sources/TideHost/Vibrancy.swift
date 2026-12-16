@@ -19,12 +19,6 @@ struct Vibrancy {
     /// The filter's color matrix: rows red, green, blue and alpha, each of
     /// the four channels then a bias, as `CAColorMatrix`.
     let matrix: [Float]
-    /// Whether the layer is drawn under the views: a selection's fill,
-    /// composited through the filter; or a plain color, filtered (a grouped
-    /// Form's section in an inspector), with nothing but vibrant layers
-    /// under it. Text, a symbol, and a separator over a row's own color are
-    /// drawn over them.
-    let fill: Bool
     /// Where the layer is drawn, in the frame's points, and the part of it
     /// shown: its scroll view's, within its column.
     let rect: NSRect
@@ -33,16 +27,40 @@ struct Vibrancy {
     /// corners), in the frame's points, if any.
     let corners: (rect: NSRect, radius: Double)?
 
-    /// The vibrant layers under `view` (a column's content), in drawing
-    /// order, framed in `frame`'s points: each clipped to the column's
-    /// `shape` and to the part its scroll view shows.
-    static func layers(in view: NSView, shape: NSRect, frame: NSView) -> [Vibrancy] {
-        guard let root = view.layer else { return [] }
-        var found: [Vibrancy] = []
-        // Where the layers walked so far that are not vibrant draw.
-        var plain: [NSRect] = []
-        func walk(_ layer: CALayer, clip: NSRect, corners: (rect: NSRect, radius: Double)?) {
-            guard !layer.isHidden, layer.opacity > 0 else { return }
+    /// One step of drawing a column: its vibrant layers, painted in order,
+    /// then the views with `hidden` left out.
+    struct Pass {
+        var vibrant: [Vibrancy] = []
+        var hidden: [CALayer] = []
+    }
+
+    /// The passes that draw `view` (a column's content) in the order its
+    /// layer tree has, as few as that takes, framed in `frame`'s points:
+    /// each vibrant layer clipped to the column's `shape` and to the part
+    /// its scroll view shows.
+    ///
+    /// A layer is drawn in the first pass that puts it over what it meets
+    /// of those before it: a grouped Form's section under its rows, a
+    /// slider's groove under its fill. The first pass's views hold what a
+    /// view draws with no sign of it on its layer, so text and symbols wait
+    /// for the second. A layer that draws is one with all it holds: a
+    /// vibrant layer inside it is painted over the whole.
+    static func passes(in view: NSView, shape: NSRect, frame: NSView) -> [Pass] {
+        guard let root = view.layer else { return [Pass()] }
+        var passes = [Pass()]
+        // Where the layers walked so far draw, and in which pass.
+        var vibrant: [(rect: NSRect, pass: Int)] = [], plain: [(rect: NSRect, pass: Int)] = []
+        // The layers walked that are not vibrant, each with the passes it
+        // or a layer under it is drawn in.
+        var walked: [(layer: CALayer, passes: Set<Int>)] = []
+        func last(_ drawn: [(rect: NSRect, pass: Int)], meeting rect: NSRect) -> Int? {
+            drawn.filter { $0.rect.intersects(rect) }.map(\.pass).max()
+        }
+        /// Answers the passes `layer` is drawn in; `whole` is that of the
+        /// layer it is drawn as one with.
+        @discardableResult
+        func walk(_ layer: CALayer, clip: NSRect, corners: (rect: NSRect, radius: Double)?, whole: Int?) -> Set<Int> {
+            guard !layer.isHidden, layer.opacity > 0 else { return [] }
             var clip = clip
             var corners = corners
             if let document = layer.delegate as? NSView, let scroll = document.enclosingScrollView, scroll.documentView === document {
@@ -54,18 +72,31 @@ struct Vibrancy {
                 if layer.cornerRadius > 0 { corners = (rect, min(layer.cornerRadius, rect.width / 2, rect.height / 2)) }
             }
             let shown = rect.intersection(clip)
-            if let matrix = matrix(of: layer.compositingFilter) {
-                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: true, rect: rect, clip: clip, corners: corners))
+            let composited = matrix(of: layer.compositingFilter)
+            if let matrix = composited ?? layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
+                let fill = composited != nil || colored(layer) && layer.contents == nil
+                let pass = max(fill ? 0 : 1, last(vibrant, meeting: shown) ?? 0, last(plain, meeting: shown).map { $0 + 1 } ?? 0)
+                while passes.count <= pass { passes.append(Pass()) }
+                passes[pass].vibrant.append(Vibrancy(layer: layer, matrix: matrix, rect: rect, clip: clip, corners: corners))
+                vibrant.append((shown, pass))
+                return []
             }
-            if let matrix = layer.filters?.lazy.compactMap({ matrix(of: $0) }).first {
-                let under = colored(layer) && layer.contents == nil && !plain.contains { $0.intersects(shown) }
-                return found.append(Vibrancy(layer: layer, matrix: matrix, fill: under, rect: rect, clip: clip, corners: corners))
+            var whole = whole
+            let outermost = whole == nil
+            if colored(layer) || layer.contents != nil || layer.shadowOpacity > 0 {
+                let pass = whole ?? max(last(vibrant, meeting: shown) ?? 0, last(plain, meeting: shown) ?? 0)
+                plain.append((shown, pass))
+                whole = pass
             }
-            if colored(layer) || layer.contents != nil { plain.append(shown) }
-            for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip, corners: corners) }
+            var drawn: Set = [whole ?? 0]
+            for sublayer in layer.sublayers ?? [] { drawn.formUnion(walk(sublayer, clip: clip, corners: corners, whole: whole)) }
+            if outermost { walked.append((layer, drawn)) }
+            return drawn
         }
-        walk(root, clip: shape, corners: nil)
-        return found
+        walk(root, clip: shape, corners: nil, whole: nil)
+        let masks = passes.flatMap { $0.vibrant.map(\.layer) }
+        for pass in passes.indices { passes[pass].hidden = masks + walked.filter { !$0.passes.contains(pass) }.map(\.layer) }
+        return passes
     }
 
     /// Whether `layer` fills itself with a color.
@@ -82,8 +113,9 @@ struct Vibrancy {
         return matrix
     }
 
-    /// Runs `body` with `layers` hidden, then shows them again.
+    /// Runs `body` with `layers` hidden, then shows again those it hid.
     static func hiding(_ layers: [CALayer], _ body: () -> Void) {
+        let layers = layers.filter { !$0.isHidden }
         func hide(_ hidden: Bool) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
