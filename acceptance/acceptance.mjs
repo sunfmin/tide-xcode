@@ -27,9 +27,13 @@ const SEMANTIC = profile.locatorStrategies[0].name
 const SECRET = 'hunter2'
 const SENTINEL = 'sentinel-token-7f3a'
 
+// A new directory under $TMPDIR, named as scratch/scratch.mbt names a test's,
+// its maker's pid in it: scripts/scratch-left.sh removes what a killed run left.
+const scratchDir = (name) => mkdtempSync(join(tmpdir(), `tide-xcode-acceptance-${name}.${process.pid}.`))
+
 // The registry of every endpoint started here: their own, so no Moonlight on
 // this Mac shows a test's endpoint or registers its app in Factorium.
-const stateHome = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-state-'))
+const stateHome = scratchDir('state')
 process.on('exit', () => rmSync(stateHome, { recursive: true, force: true }))
 
 // The endpoint, started as its help says: its first line is where it serves.
@@ -201,7 +205,7 @@ const cases = [
     // What `inspect` asks the owner to approve is the captures manifest's
     // frame; a session's capture is the only one Moonlight takes as a version.
     // The manifest names a digest as its hex, a Moonlight capture as sha256:<hex>.
-    const out = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-captures-'))
+    const out = scratchDir('captures')
     ctx.cleanup.push(() => rmSync(out, { recursive: true, force: true }))
     execFileSync(opt('--tide-host'), ['captures', '--package', opt('--package'), '--product', 'TasksScenes', '--out', out], { stdio: ['ignore', 'pipe', 'pipe'] })
     const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
@@ -230,7 +234,7 @@ const cases = [
   ["shows a project in its own variants: each listed apart, and drawn as the captures manifest names it", async (ctx) => {
     // A project `tide-xcode new` wrote, in en and es, on the macOS host: its
     // review matrix, as `evidence` gives it to `captures --variants`.
-    const pkg = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-project-'))
+    const pkg = scratchDir('project')
     ctx.cleanup.push(() => rmSync(pkg, { recursive: true, force: true }))
     cpSync('bench/habit-streaks/app', pkg, { recursive: true, filter: (path) => !path.endsWith('/.build') })
     const matrix = ['light', 'dark'].flatMap((appearance) => ['en', 'es'].map((locale) => ({
@@ -337,7 +341,7 @@ const cases = [
   }],
 
   ['reloads on a saved source without a restart, and times it', async (ctx) => {
-    const pkg = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-pkg-'))
+    const pkg = scratchDir('pkg')
     ctx.cleanup.push(() => rmSync(pkg, { recursive: true, force: true }))
     const from = opt('--package')
     for (const part of ['Sources', 'Tests']) cpSync(join(from, part), join(pkg, part), { recursive: true })
@@ -500,7 +504,7 @@ const cases = [
   }],
 
   ['writes no live image anywhere', async (ctx) => {
-    const scratch = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-tmp-'))
+    const scratch = scratchDir('tmp')
     ctx.cleanup.push(() => rmSync(scratch, { recursive: true, force: true }))
     const watched = [scratch, opt('--package'), process.cwd()]
     const before = new Set(watched.flatMap(files))
@@ -585,7 +589,7 @@ const cases = [
   ["draws every scenario of the app template as the host's captures do", async (ctx) => {
     // A Mac toolbar's symbol is drawn otherwise before its window's elements
     // are read than after: a session has read them, so a capture must have.
-    const out = mkdtempSync(join(tmpdir(), 'tide-xcode-acceptance-captures-'))
+    const out = scratchDir('captures')
     ctx.cleanup.push(() => rmSync(out, { recursive: true, force: true }))
     const app = { pkg: resolve('templates/app'), product: 'TideStarterScenes' }
     execFileSync(opt('--tide-host'), ['captures', '--package', app.pkg, '--product', app.product, '--targets', 'macOS', '--out', out], { stdio: ['ignore', 'pipe', 'pipe'] })

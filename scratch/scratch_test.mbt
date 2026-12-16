@@ -1,5 +1,3 @@
-// tide-cli skeleton 27, b419e844a06ae69a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 async test "a scratch directory is new and empty, named by the prefix, and gone after" {
   let mut seen = ""
@@ -75,4 +73,69 @@ fn restore_path(path : String?) -> Unit {
     Some(value) => @env.set_env_var("PATH", value)
     None => @env.unset_env_var("PATH")
   }
+}
+
+///|
+/// What a script run here finds its programs through: the test above points
+/// this process's own `PATH` elsewhere, maybe meanwhile.
+let system_path : String = "/usr/bin:/bin"
+
+///|
+/// A run ended by SIGKILL removes nothing: what it leaves stays out of the
+/// `/tmp` every user's programs share, where the next gate's sweep looks.
+async test "a scratch directory is under $TMPDIR, where scratch-left.sh lists it" {
+  guard @env.get_env_var("TMPDIR") is Some(tmp) else { return }
+  let base = tmp.trim_end(chars="/").to_owned()
+  @scratch.with_dir("scratch-listed", async fn(dir) {
+    assert_true(
+      dir.has_prefix("\{base}/\{@scratch.prefix}scratch-listed."),
+      msg=dir,
+    )
+    let listed = @process.run(
+      "scripts/scratch-left.sh",
+      ["list"],
+      extra_env={ "PATH": system_path },
+      stdout=Collect,
+    )
+    assert_true(
+      listed.stdout_text().split("\n").any(line => line == dir),
+      msg="\{dir} is not in:\n\{listed.stdout_text()}",
+    )
+  })
+}
+
+///|
+/// The sweep removes by name what others may be using: a name that states
+/// no maker is not known to be left, so it is nobody's to remove.
+async test "scratch-left.sh sweep removes the directory of a maker that ended, and leaves a running one's and one that names none" {
+  @scratch.with_dir("scratch-sweep", async fn(tmp) {
+    let ended = @process.run("/bin/sh", ["-c", "echo $$"], stdout=Collect)
+    let running = @process.run("/bin/sh", ["-c", "echo $PPID"], stdout=Collect)
+    let name = (what : String, pid : String) => {
+      "\{tmp}/\{@scratch.prefix}\{what}.\{pid.trim()}.a1"
+    }
+    let left = name("left", ended.stdout_text())
+    let live = name("live", running.stdout_text())
+    let unnamed = "\{tmp}/\{@scratch.prefix}acceptance-state-Ab12Cd"
+    for dir in [left, live, unnamed] {
+      @fs.mkdir(dir)
+    }
+    let swept = @process.run(
+      "scripts/scratch-left.sh",
+      ["sweep"],
+      extra_env={ "TMPDIR": tmp, "PATH": system_path },
+      stderr=Collect,
+    )
+    let said = swept.stderr_text()
+    assert_true(said.contains("\{left},"), msg="\{left}\n\{said}")
+    assert_false(@fs.exists(left))
+    assert_true(@fs.exists(unnamed))
+    let listed = @process.run(
+      "scripts/scratch-left.sh",
+      ["list"],
+      extra_env={ "TMPDIR": tmp, "PATH": system_path },
+      stdout=Collect,
+    )
+    assert_eq(listed.stdout_text(), "\{live}\n")
+  })
 }

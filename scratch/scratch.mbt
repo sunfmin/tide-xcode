@@ -1,14 +1,12 @@
-// tide-cli skeleton 27, ccac0720e9d6f18a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
-/// How the name of every scratch directory starts, in the system's
-/// temporary directory: `scripts/scratch-left.sh` reads it from this line,
+/// How the name of every scratch directory starts, in `$TMPDIR`:
+/// `scripts/scratch-left.sh` reads it from this line,
 /// and the gate fails on one of them the tests leave.
 pub let prefix : String = "tide-xcode-"
 
 ///|
 /// `body` run on a new, empty directory of its own,
-/// `<tmp>/<prefix><name>.<pid>.<random>`, which is removed with all it
+/// `$TMPDIR/<prefix><name>.<pid>.<random>`, which is removed with all it
 /// holds when `body` ends, whether it returns, raises or is cancelled.
 pub async fn[T] with_dir(name : StringView, body : async (String) -> T) -> T {
   let dir = dir(name)
@@ -17,11 +15,32 @@ pub async fn[T] with_dir(name : StringView, body : async (String) -> T) -> T {
 }
 
 ///|
-/// A new, empty directory `<tmp>/<prefix><name>.<pid>.<random>`, for what
+/// A new, empty directory `$TMPDIR/<prefix><name>.<pid>.<random>`, for what
 /// outlives one block (a bench its tests share): its maker removes it with
 /// `remove`. A block's own is `with_dir`'s.
+///
+/// Under the user's own `$TMPDIR` (`/tmp` only where none is set), not by
+/// `@fs.tmpdir`, which on macOS takes `/tmp` whatever `$TMPDIR` says: a run
+/// ended by SIGKILL leaves its directories, and `/tmp` is every program's.
+/// `$PPID` is this process, the shell's parent; both programs are named by
+/// path, as a test may point `PATH` elsewhere.
 pub async fn dir(name : StringView) -> String {
-  @fs.tmpdir(prefix="\{prefix}\{name}")
+  let made = @process.run(
+    "/bin/sh",
+    [
+      "-c",
+      "base=${TMPDIR:-/tmp}; exec /usr/bin/mktemp -d \"${base%/}/$1.$PPID.XXXXXXXX\"",
+      "sh",
+      "\{prefix}\{name}",
+    ],
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+  guard made.exit_code == 0 else {
+    fail("no scratch directory: \{made.stderr_text()}")
+  }
+  made.stdout_text().trim_end(chars="\n").to_owned()
 }
 
 ///|
