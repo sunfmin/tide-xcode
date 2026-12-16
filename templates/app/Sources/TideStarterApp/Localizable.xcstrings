@@ -111,7 +111,7 @@
         }
       }
     },
-    "Mark as done": {
+    "Mark as Done": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -121,7 +121,7 @@
         }
       }
     },
-    "Mark as not done": {
+    "Mark as Not Done": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

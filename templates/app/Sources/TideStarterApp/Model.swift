@@ -205,7 +205,7 @@ public enum TideStarter: Prototype {
             return [
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
                 SemanticItem(StarterID.titleField, role: "field", label: "Title"),
-                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as not done" : "Mark as done"),
+                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as Not Done" : "Mark as Done"),
                 SemanticItem(StarterID.delete, role: "button", label: "Delete Item"),
             ]
         case nil:
