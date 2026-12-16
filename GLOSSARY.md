@@ -11,6 +11,7 @@
 - A **visual approval** covers a specified rendering. A **flow approval** covers behavior along a specified path.
 - A **guidance entry** is one line of the design catalog: Apple's guidance, or a **taste entry** (kind `taste`: what makes a screen good beyond conformance, with its basis and its source's licence), paraphrased under a stable `AD-` id, with its kind, method, evidence and source.
 - A **design system** is the project's one file of SwiftUI tokens (colors, type, spacing, controls, motion) and the variants every screen covers.
+- An app's **signature** is the one element that shows its subject rather than names it.
 - **Evidence** is every capture the host made at one source revision. A **capture** is one screen in one state in one variant, its digest, elements and height **beyond** it.
 - The **scope** of a change is the captures added or changed (ADR 0037) since the base evidence, the evidence last reviewed.
 - A **review request** binds the scope, the rules' findings and the relevant guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. The reviewer reads it as a **verdict request**: each capture's elements and the findings on it in a **detail** file, the findings counted by rule, sized for an agent's context.
@@ -48,4 +49,4 @@
 - A **module** is a capability `add` writes into a project (data, API, consent, accounts, purchases, analytics, support, push): production Swift behind a replaceable dependency, with its **fixtures** for success, cancellation, denial and recovery, and a scenario on each.
 - A **replay** runs every scenario of a project through each host its platforms need and records each one's **semantics**: expectations and failures, screens, the run reached and the elements shown, never pixels.
 - An **owner verdict** is the owner's approve or reopen of one capture's subject or one recorded flow in Moonlight, signed with their passkey. The **owner key** is that passkey's public key, which the manifest pins.
-- A **scratch directory** is a directory of its own in the system's temporary directory that a test, or a command for as long as it runs, makes and removes when it ends, whether it passes or fails (`@scratch.with_dir`, scratch/scratch.mbt); `gate.sh` fails on one left after the tests.
+- A **scratch directory** is a directory of its own in the system's temporary directory a test or a command makes and removes as it ends (`@scratch.with_dir`, scratch/scratch.mbt).

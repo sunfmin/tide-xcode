@@ -406,6 +406,7 @@ final class Canvas {
                     // A spinner's value, "1", says only that it turns.
                     let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
                     if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
+                    let words = Canvas.drawn(said)
                     found.append(Found(
                         id: Evidence.id(
                             id, role: role, heading: traits.contains(.header), bar: bar,
@@ -418,7 +419,9 @@ final class Canvas {
                         enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
                         selected: traits.contains(.selected),
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
-                            : (role == "text" || role == "progress") && Canvas.drawn(said).map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
+                            : role == "text_field" ? (input as? UITextView).map(Canvas.heldToALine) ?? false
+                            : (role == "text" || role == "progress") && words.map { Evidence.breaksAWord($0, in: frame.size) } ?? false,
+                        overflows: role == "text" && words.map { Evidence.overflows($0, in: frame.size) } ?? false,
                         hit: bar ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
@@ -427,7 +430,7 @@ final class Canvas {
                         ),
                         font: Canvas.font(of: element, said: said, input: prompt ?? input),
                         indicator: indicator?.frame,
-                        words: input.flatMap { input in prompt.map { words(of: $0, in: input) } }
+                        words: input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
                     ))
                 }
             }
@@ -444,6 +447,13 @@ final class Canvas {
     private static func cut(_ view: UIView) -> Bool {
         if let label = view as? UILabel, label.numberOfLines == 1, label.intrinsicContentSize.width > label.bounds.width + 0.5 { return true }
         return view.subviews.contains(where: cut)
+    }
+
+    /// Whether a field of a vertical axis, which grows with its lines, is
+    /// held to one its words do not fit. A `UITextField` is one line by
+    /// design, its value scrolled as it is edited, and is not judged.
+    private static func heldToALine(_ view: UITextView) -> Bool {
+        Evidence.overflows(view.attributedText, in: view.bounds.inset(by: view.textContainerInset).insetBy(dx: view.textContainer.lineFragmentPadding, dy: 0).size)
     }
 
     /// Whether `element` is a spinner or a bar UIKit draws.
@@ -710,7 +720,7 @@ final class Canvas {
     /// Where `input` draws its `prompt`, in the window's points: beside the
     /// caret of a field being edited, the wider side of it, as the caret's
     /// color is none of the prompt's.
-    private func words(of prompt: UILabel, in input: UIView) -> CGRect {
+    private func promptFrame(_ prompt: UILabel, in input: UIView) -> CGRect {
         func caret(_ view: UIView) -> UIView? { view is any UITextCursorView ? view : view.subviews.lazy.compactMap(caret).first }
         let box = prompt.convert(prompt.bounds, to: window)
         guard let drawn = caret(input).map({ $0.convert($0.bounds, to: window).insetBy(dx: -1, dy: 0) }), drawn.intersects(box) else { return box }

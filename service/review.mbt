@@ -12,6 +12,18 @@ async fn read_evidence(path : String, what : String) -> @review.Evidence {
 }
 
 ///|
+/// The text of the design plan of the design system at `system`: the
+/// `plan.md` beside it, where `new` writes both; none when there is none.
+async fn design_plan(system : String) -> String? {
+  let path = "\{parent(system)}/plan.md"
+  if @fs.exists(path) {
+    Some(text(path))
+  } else {
+    None
+  }
+}
+
+///|
 /// The review request of `change`, with the design system and the base
 /// evidence it was made from. Refused when the design system has errors or
 /// the evidence is of another revision.
@@ -47,7 +59,14 @@ async fn review_request(
     None => []
   }
   (
-    @review.request(evidence, base, system, @design.catalog(), critiques~),
+    @review.request(
+      evidence,
+      base,
+      system,
+      @design.catalog(),
+      critiques~,
+      plan?=design_plan(change.system),
+    ),
     system,
     base,
   )

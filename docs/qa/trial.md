@@ -1,11 +1,11 @@
 # QA trial of a tide-xcode release
 
-You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files for a release newer than every row of `docs/qa/trials.jsonl`. Build a small new app with the installed `tide-xcode`, as a careful first-time user, and find the tool's friction, slowness and ugliness, with exact times.
+You are the worker of the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files for a release newer than every row of `docs/qa/trials.jsonl`. As a careful first-time user, build a small app with the installed `tide-xcode` and find its friction, slowness and ugliness, with exact times.
 
 ## Before you start
 
 - `tide-xcode --version` must print the issue's version. A newer one installed since: trial the newer, and name both in the log. An older one: the cut that filed it has not installed its formula yet; `factorium worker exclusive -- brew upgrade sunfmin/tap/tide-xcode`.
-- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick a subject, a platform mix (iPhone, iPad, Mac; two of them) and two locales that no row holds yet. One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
+- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick a subject, two platforms (of iPhone, iPad, Mac) and two locales that no row holds yet, and a main screen of another shape than the last three rows' `shape` (none: a list with checks), one the subject asks for (`help design`, "The design plan"). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see. Each is verified in this trial.
 - Start the clock: `date +%s` is the log's start epoch.
 
@@ -15,7 +15,7 @@ The host's queue is not its work: `scripts/qa-clock.sh <your issue's number> <st
 
 1. Create the app at `~/Developments/tide-trials/<app>` with `tide-xcode new` (read `tide-xcode new --help` first), never inside this repo. Local git only: commit at milestones, no remote, never push.
 2. Read the manual as a newcomer would: `tide-xcode --help`, `help all`, `help project`, `help design`, `guidance --kind taste`, `doctor`. Follow its workflow: check, evidence, look at your captures, review request, review run, review check, until `review check` passes or the budget is spent.
-3. Before each heavy run, outside the queue, `<this repo>/scripts/qa-preflight.sh <app>` finds compile errors in seconds. Queue only what passes. A compile error it missed and check finds is the script's fault: file it.
+3. Before each heavy run, outside the queue, `<this repo>/scripts/qa-preflight.sh <app>` finds compile errors in seconds. Queue only what passes. A compile error it missed is the script's fault: file it.
 4. Every heavy command (anything that builds) runs in a script through `factorium worker exclusive -- <script>`; the script times each step with `date +%s`. A run's queue wait is its wall time less the answer's `took_ms`. Evidence for iPhone or iPad takes a `tide-simulator` slot, its script alone: `factorium worker exclusive --resource host --resource tide-simulator -- <this repo>/scripts/on-simulator.sh <script>`.
 5. The reviewer is `scripts/qa-reviewer.sh` of this repo: export `TIDE_XCODE_REVIEWER` as its absolute path and `QA_REVIEWER_LOG` as a directory of your own.
 6. After each evidence run, Read your PNG captures and judge them before the reviewer does.
@@ -25,23 +25,23 @@ Never touch a simulator, a process or a project you did not start. Never edit th
 
 ## Taste
 
-Look at the final captures as a demanding platform designer: hierarchy, use of the width (iPad and Mac are not a stretched phone), native controls, type, colour, both appearances, every locale and the largest text size. Name what is good as well as what is wrong, each with its capture's path. Say which faults are the tool's (template, host, rules, reviewer) and which the app's own.
+Judge the final captures as a demanding platform designer: hierarchy, use of the width (iPad and Mac are not a stretched phone), native controls, type, colour, both appearances, every locale and the largest text size. Name what is good as well as what is wrong, each with its capture's path. Say which faults are the tool's and which the app's own.
 
 ## The log, `docs/qa/v<X>.md`
 
 - A header: the version, the app, platforms, locales, the start epoch, the app's path.
 - A table `| # | Step | Command | Wall s | Result | Friction |`, one row per step: each pre-flight its own, with its seconds; a queued run's splits queue wait and run.
-- "Fixes verified": each fix collected above, verified or not, with the evidence (a path, a number, a capture).
+- "Fixes verified": each fix collected above, verified or not, with its evidence.
 - "Taste": the judgement above.
-- "Not verifiable": what this trial could not show, and why.
+- "Not verifiable": what it could not show, and why.
 - "Timing": reading and writing, pre-flights, heavy runs, reviewer, the end epoch (the last `review check`), what the clock prints with it as third argument, and the last revision (its commit) with its verdict.
-- "Friction, ranked": by what it costs in time or ugliness, most first.
+- "Friction, ranked": costliest first, in time or ugliness.
 
 Write no issue numbers in it: the comment on your issue (below) names them.
 
 ## The record, `docs/qa/trials.jsonl`
 
-Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed) and `moonlight` (the project's name). Before 0.1.54, `queue_s` may sum overlapping waits. `scripts/qa-trial-next.sh` reads it: a version with a row is trialed. Commit the log and the row together.
+Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `shape` (the main screen's), `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed) and `moonlight` (the project's name). Before 0.1.54, `queue_s` may sum overlapping waits. Commit the log and the row together.
 
 ## The captures, Moonlight
 

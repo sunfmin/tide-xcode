@@ -47,8 +47,9 @@ public struct Element: Codable, Equatable {
     /// axis, a `TextEditor`): as tall as its lines, not as its control. No
     /// other platform's says so.
     public var multiline: Bool
-    /// Its words do not fit its width: a menu `Picker`'s value cut with an
-    /// ellipsis, or a text broken inside a word. Read on iOS alone.
+    /// Its words do not fit its width: a menu `Picker`'s value or a one-line
+    /// text cut with an ellipsis, a field of a vertical axis held to one line
+    /// too narrow, or a text broken inside a word. Read on iOS alone.
     public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
@@ -93,6 +94,9 @@ struct Found {
     var multiline = false
     /// Cut off or broken inside a word, as `Element.truncated`.
     var truncated = false
+    /// One line narrower than the words said for it (`Evidence.overflows`):
+    /// cut, if the frame's pixels show an ellipsis.
+    var overflows = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
     var row = false
@@ -245,7 +249,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && pixels?.ellipsis(in: item.frame) == true), hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -272,19 +276,32 @@ enum Evidence {
     /// inside a word ("La/st/do/ne"): it takes more than a line, and a piece
     /// of it no line may break inside is wider than the line. The pieces are
     /// Unicode's: a word, a Chinese character, a hyphenated word's halves. One
-    /// line too narrow is cut or scaled, not broken, and is not judged.
+    /// line too narrow is cut or scaled (`overflows`), not broken.
     static func breaksAWord(_ text: NSAttributedString, in size: CGSize) -> Bool {
-        var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
-        _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), &ascent, &descent, nil)
-        guard size.height > 1.5 * (ascent + descent) else { return false }
+        guard line(text).height * 1.5 < size.height else { return false }
         let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
         while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
             let range = CFStringTokenizerGetCurrentTokenRange(pieces)
-            let piece = CTLineCreateWithAttributedString(text.attributedSubstring(from: NSRange(location: range.location, length: range.length)))
-            let width = CTLineGetTypographicBounds(piece, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(piece)
-            if width > size.width + 1 { return true }
+            if line(text.attributedSubstring(from: NSRange(location: range.location, length: range.length))).width > size.width + 1 { return true }
         }
         return false
+    }
+
+    /// Whether `text`, set in its `.font`s, has one line in `size` and needs
+    /// a wider one. Of an accessibility label that is not yet a cut: the
+    /// words said may be drawn narrower (tracked, scaled) or not at all.
+    static func overflows(_ text: NSAttributedString, in size: CGSize) -> Bool {
+        let needed = line(text)
+        return size.height <= 1.5 * needed.height && needed.width > size.width + 1
+    }
+
+    /// The size of `text` set in its `.font`s on one line, the spaces at its
+    /// end aside.
+    private static func line(_ text: NSAttributedString) -> CGSize {
+        var (ascent, descent): (CGFloat, CGFloat) = (0, 0)
+        let line = CTLineCreateWithAttributedString(text)
+        let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil) - CTLineGetTrailingWhitespaceWidth(line)
+        return CGSize(width: width, height: ascent + descent)
     }
 
     /// The text a found element carries: a text field's is its input's, a
@@ -468,24 +485,10 @@ struct Pixels {
     /// the faintest run wide enough to be words is the one answered. One at
     /// the rect's top or bottom is the control's own outline.
     func ink(in rect: CGRect, excluding: [CGRect], label: Bool) -> (text: String, on: String)? {
+        guard let drawn = contrasts(in: rect, excluding: excluding) else { return nil }
         let s = Double(scale)
-        let (x0, x1) = (max(0, Int(rect.minX * s)), min(width, Int((rect.maxX * s).rounded(.up))))
-        let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
-        guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
-        let (columns, rows) = (x1 - x0, y1 - y0)
-        // Each color's contrast with the ground, worked out once.
-        var known: [UInt32: Double] = [:]
-        var contrast = [Double](repeating: 1, count: columns * rows)
-        for y in 0..<rows {
-            for x in 0..<columns {
-                let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
-                if excluding.contains(where: { $0.contains(at) }) { continue }
-                let rgb = color(x0 + x, y0 + y)
-                let found = known[rgb] ?? Pixels.contrast(rgb, ground)
-                known[rgb] = found
-                contrast[y * columns + x] = found
-            }
-        }
+        let (x0, y0, columns, rows, contrast, ground) = (drawn.x, drawn.y, drawn.columns, drawn.rows, drawn.contrast, drawn.ground)
+        let on = String(format: "#%06X", ground)
         func inked(_ x: Int, _ y: Int) -> Bool { contrast[y * columns + x] > Pixels.inked }
         /// The strongest pixel of a part of the rect, when ink covers no
         /// more of it than text does.
@@ -522,6 +525,51 @@ struct Pixels {
             found = strongest(0..<columns, 0..<rows)
         }
         return found.map { (String(format: "#%06X", $0.color), on) }
+    }
+
+    /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,
+    /// on one level, evenly apart and nothing over or under them, as iOS
+    /// draws where it cuts a text's end or its middle.
+    func ellipsis(in rect: CGRect) -> Bool {
+        guard let drawn = contrasts(in: rect, excluding: []) else { return false }
+        func inked(_ x: Int, _ y: Int) -> Bool { drawn.contrast[y * drawn.columns + x] > Pixels.inked }
+        // Smoothing moves an edge by a pixel.
+        func alike(_ a: Int, _ b: Int) -> Bool { abs(a - b) <= 1 }
+        let glyphs = Pixels.spans(0..<drawn.columns, gap: 0) { x in (0..<drawn.rows).contains { inked(x, $0) } }.map { xs in
+            (xs: xs, ys: Pixels.spans(0..<drawn.rows, gap: 0) { y in xs.contains { inked($0, y) } })
+        }
+        return glyphs.indices.dropLast(2).contains { i in
+            guard let dot = glyphs[i].ys.first, dot.count * 4 <= drawn.rows else { return false }
+            return glyphs[i...i + 2].allSatisfy {
+                $0.ys.count == 1 && alike($0.ys[0].lowerBound, dot.lowerBound) && alike($0.ys[0].upperBound, dot.upperBound)
+                    && abs($0.xs.count - dot.count) <= 2
+            } && alike(glyphs[i + 1].xs.lowerBound - glyphs[i].xs.lowerBound, glyphs[i + 2].xs.lowerBound - glyphs[i + 1].xs.lowerBound)
+        }
+    }
+
+    /// Each pixel of `rect` by its contrast with `ground`, the color most of
+    /// the rect shows, row by row from the pixel `x`, `y`; 1 in `excluding`.
+    /// Nil when none of the rect is in the frame.
+    private func contrasts(in rect: CGRect, excluding: [CGRect]) -> (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], ground: UInt32)? {
+        let s = Double(scale)
+        let (x0, x1) = (max(0, Int(rect.minX * s)), min(width, Int((rect.maxX * s).rounded(.up))))
+        let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
+        guard x1 > x0, y1 > y0, let on = dominant(in: rect, excluding: excluding), let ground = UInt32(on.dropFirst(), radix: 16) else { return nil }
+        let (columns, rows) = (x1 - x0, y1 - y0)
+        // Each color's contrast with the ground, worked out once.
+        var known: [UInt32: Double] = [:]
+        var contrast = [Double](repeating: 1, count: columns * rows)
+        for y in 0..<rows {
+            for x in 0..<columns {
+                let at = CGPoint(x: (Double(x0 + x) + 0.5) / s, y: (Double(y0 + y) + 0.5) / s)
+                if excluding.contains(where: { $0.contains(at) }) { continue }
+                let rgb = color(x0 + x, y0 + y)
+                let found = known[rgb] ?? Pixels.contrast(rgb, ground)
+                known[rgb] = found
+                contrast[y * columns + x] = found
+            }
+        }
+        return (x0, y0, columns, rows, contrast, ground)
     }
 
     /// The runs of `all` that are `on`, two no more than `gap` apart one.
