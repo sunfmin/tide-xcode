@@ -23,7 +23,7 @@ On the Studio, iOS 27.2, 120 s after a restart. Boot is a restart, the runtime's
 | iPad, stock | 211 | 10.5 GB | 2.3 % | 3.2 s | |
 | iPad, trimmed | 98 | 3.4 GB | 1.1 % | 1.9 s | |
 
-Two runs, trimmed: 452 and 453 s in turn, 220 and 226 s at once, the host at load 28 to 38; 238 and 230 s at once in the kept ones. A run mostly waits on its screens, so the CPU is not the limit. Two stock pairs were as fast, at 42 GB against 14.
+Two runs, trimmed: 452 and 453 s in turn, 220 and 226 s at once, the host at load 28 to 38; 238 and 230 s at once in the kept ones. Each is bound by its app's main thread, so by one core ([ADR 0052](0052-the-host-is-optimised.md)). Two stock pairs were as fast, at 42 GB against 14.
 
 ## The same pictures
 
