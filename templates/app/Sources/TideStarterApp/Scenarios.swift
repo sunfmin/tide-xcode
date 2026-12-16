@@ -80,10 +80,10 @@ extension TideStarter {
             expect: [.screen("list"), .shows("item-third")]
         ),
         Scenario(
-            "delete-item", "Deletes an item from the list, which offers to undo it", state: AppState(list: .loaded(sample)),
+            "delete-item", "Deletes an item from a list longer than the screen, which offers to undo it", state: AppState(list: .loaded(many)),
             fixtures: loadsSample,
             steps: [.send(.delete(id: "item-second"))],
-            expect: [.screen("list"), .items(role: "row", ids: ["item-first", "item-third"]), .shows(StarterID.undo)]
+            expect: [.screen("list"), .items(role: "row", ids: many.map(\.id).filter { $0 != "item-second" }), .shows(StarterID.undo)]
         ),
         Scenario(
             "detail", "An item opened",
