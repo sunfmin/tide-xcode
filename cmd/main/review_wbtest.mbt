@@ -539,6 +539,96 @@ async test "the author cannot assert the review: an edited or stale or partial r
 }
 
 ///|
+async test "the request is the evidence's, however its path is spelled; a changed evidence is stale" {
+  let exe = binary()
+  guard @env.current_dir() is Some(here) else { fail("no current directory") }
+  @scratch.with_dir("spelled", async fn(dir) {
+    // Requested by absolute paths, checked by relative ones to the same files.
+    let spelled = (evidence : String, base : String) => {
+      [
+        "--evidence",
+        evidence,
+        "--system",
+        "\{fixtures}/design-system.json",
+        "--revision",
+        "r2",
+        "--base",
+        base,
+      ]
+    }
+    let (_, request) = tide(
+      exe,
+      [
+        "review",
+        "request",
+        ..spelled("\{here}/\{fixtures}/r2.json", "\{here}/\{fixtures}/r1.json"),
+      ],
+    )
+    let (_, record) = tide(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      env=reviewer("review"),
+    )
+    let record_path = save(dir, "review.json", record)
+    let check = async fn(args : Array[String]) -> (Int32, Json) {
+      let (code, json) = tide(
+        exe,
+        ["review", "check", ..args, "--record", record_path],
+      )
+      (code, field(json, "reviewer"))
+    }
+    assert_eq(
+      check(spelled("\{fixtures}/r2.json", "\{fixtures}/../review/r1.json")),
+      (20, "done"),
+    )
+    // The same evidence, changed: the record no longer answers it.
+    @process.run("cp", ["-R", fixtures, "\{dir}/kept"]) |> ignore
+    let kept = "\{dir}/kept/r2.json"
+    let (_, request) = tide(
+      exe,
+      ["review", "request", ..spelled(kept, "\{fixtures}/r1.json")],
+    )
+    let (_, record) = tide(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      env=reviewer("review"),
+    )
+    @fs.write_text(record_path, record.stringify())
+    assert_eq(check(spelled(kept, "\{fixtures}/r1.json")), (20, "done"))
+    @fs.write_text(
+      kept,
+      @fs.read_text(kept).replace(
+        old="signin-r2-light-en-large",
+        new="signin-r2-light-en-large-again",
+      ),
+    )
+    assert_eq(check(spelled(kept, "\{fixtures}/r1.json")).1, "stale")
+    // It says which input differs: the capture whose digest changed.
+    let (_, json) = tide(
+      exe,
+      [
+        "review",
+        "check",
+        ..spelled(kept, "\{fixtures}/r1.json"),
+        "--record",
+        record_path,
+      ],
+    )
+    guard field(json, "blocking") is Array(blocking) &&
+      blocking.iter().find_first(b => b is String(s) && s.contains("stale"))
+      is Some(String(stale)) else {
+      fail("no stale reason: \{json.stringify()}")
+    }
+    assert_true(
+      stale.contains(
+        "the captures of scope differ: SignIn/empty@iOS,390x844,light,en,large",
+      ),
+      msg=stale,
+    )
+  })
+}
+
+///|
 async test "an unavailable reviewer is refused and the change stays blocked" {
   let exe = binary()
   @scratch.with_dir("unavailable", async fn(dir) {

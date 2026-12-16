@@ -519,6 +519,34 @@ fn Record::seal(self : Record) -> String {
 }
 
 ///|
+/// Which input of `request` the record's request did not have, in words:
+/// the revision, else the captures of scope or their digests, else what
+/// the record does not keep (the findings, guidance, plan, critiques and
+/// images it was made with).
+fn Record::differs(self : Record, request : Request) -> String {
+  if self.revision != request.revision {
+    return "the revision differs"
+  }
+  let now = request.captures.iter().map(c => (c.id(), c.digest)).collect()
+  let was = Array::from_fixed_array(self.captures)
+  let changed = []
+  for c in now {
+    if !was.contains(c) {
+      changed.push(c.0)
+    }
+  }
+  for c in was {
+    if !now.iter().any(n => n.0 == c.0) {
+      changed.push(c.0)
+    }
+  }
+  if !changed.is_empty() {
+    return "the captures of scope differ: \{changed.join(", ")}"
+  }
+  "the revision and the captures of scope are the same, so the findings, guidance, design plan, critiques or approved captures differ"
+}
+
+///|
 /// Whether the record is as `review run` wrote it: it matches its digest,
 /// and its verdict answers its request.
 pub fn Record::intact(self : Record) -> Bool {
@@ -940,7 +968,7 @@ fn judge(
   if record.request != request.digest {
     return (
       Stale,
-      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: run `review request` and `review run` again",
+      "the record answers request \{record.request} of revision \{record.revision}, not \{request.digest}: \{record.differs(request)}; run `review request` and `review run` again",
     )
   }
   let unexamined = ids.filter(id => {
