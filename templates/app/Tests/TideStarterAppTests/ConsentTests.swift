@@ -11,6 +11,20 @@ final class ConsentTests: XCTestCase {
         ])
     }
 
+    /// Each button the screen shows does what it says, and no other.
+    @MainActor
+    func testEachButtonsTapSendsItsChoice() throws {
+        for (id, action) in [
+            (ConsentID.accept, ConsentFlow.Action.acceptAll), (ConsentID.reject, .rejectAll), (ConsentID.dismiss, .dismiss),
+            (ConsentID.choose, .choose), (ConsentID.retry, .retry),
+        ] {
+            var sent: [ConsentFlow.Action] = []
+            let screen = try XCTUnwrap(ConsentFlow.view(ConsentFlow.State()) { sent.append($0) } as? CapabilityScreen)
+            screen.tap(id)
+            XCTAssertEqual(sent, [action], id)
+        }
+    }
+
     func testNothingPassesTheGateBeforeTheDecision() {
         XCTAssertTrue(ConsentPurpose.allCases.allSatisfy { !ConsentState.undecided.permits($0) })
         let refused = ConsentState.decided(granted: [], at: Date())
