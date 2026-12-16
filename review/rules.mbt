@@ -145,7 +145,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Coverage =>
       "Error. A screen and state in scope lacking a capture in `light` or `dark`, in one of the design system's locales, or at one of its text sizes on iOS and iPadOS, macOS having no Dynamic Type (AD-024, AD-074, AD-122)."
     Truncated =>
-      "Warning. An element the host marks `truncated`: its words do not fit the width it is drawn in. On iOS and iPadOS two things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`), and a text broken inside a word (`La/st/do/ne`), as one wrapped between its words is not. No other cut is marked (an app's own `lineLimit`, a bar's title, a button's label), and nothing on macOS: look at the image for those (AD-074, AD-124)."
+      "Warning. An element the host marks `truncated`: its words do not fit the width it is drawn in. On iOS and iPadOS four things are looked at: the value a menu `Picker` draws, cut with an ellipsis (`Ev…hs`); a `text` of one line whose words are wider than its frame and which draws an ellipsis (`Κατασκευασ…`, a `LabeledContent`'s label beside its value); a text broken inside a word (`La/st/do/ne`), as one wrapped between its words is not; and a `text_field` of a vertical axis held to one line its value is wider than, which draws no mark. No other cut is marked (the last of several lines, a text alone in its Form row, a `TextField` of one line, which scrolls, a field's prompt, a bar's title, a button's label), and nothing on macOS: look at the image for those (AD-074, AD-124)."
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
