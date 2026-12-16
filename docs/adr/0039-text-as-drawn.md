@@ -29,13 +29,3 @@ So the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 o
 Smoothing has small text on the Mac measured fainter than its color: 2.85:1 at 10 pt as 2.65:1. As no explanation clears an error, small text up to a tenth under its need is unjudged, not faint; large text is drawn whole and has no such margin.
 
 Text 18 pt and above is asked 3:1, so a quiet row passes at the accessibility sizes and fails at the default.
-
-## A picture in a control
-
-Amended 2026-12-16, Claude for Felix, after a trial whose quilt of `Canvas` buttons was an error at 1.94:1, two cloths read as words, and 61 prominent actions.
-
-Neither a control's text color nor its prominence is read where it draws a picture: a `Canvas` or an image, each of which SwiftUI draws in a layer of its own class. A caption beside the picture and a fill around a symbol are read as before. Text over a picture is unjudged.
-
-Rejected: the button's size, as `mac_sizing` tells a tile. A large `.borderedProminent` button is as large, and a quilt's small blocks are smaller. Nor does accessibility tell: a label reads the same over a picture as over words.
-
-A picture put together from shapes is still read as a fill: SwiftUI draws a button's own background in the same layers.
