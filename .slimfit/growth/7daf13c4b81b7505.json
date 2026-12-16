@@ -1,0 +1,10 @@
+{
+  "tree": "6e027e11d87b3a2f083ab7b62cccf14840454dc9+5d9e6ffe6555126a",
+  "lines": 284,
+  "serves": "tide-xcode#197",
+  "considered": "Pixels.dominant and sample (reused for the ground and each pixel), breaksAWord's font tokens (the same names read), tokens' contrast, large_text and minimum_contrast (reused by the rule), off_token's judgement of text (kept for exact colors), accessibility's own foreground color (wrong for a grey row on macOS)",
+  "reviewer": "codex:01a27bd4-5946-7f62-80de-74d4dcc7c7ba:default",
+  "author": "claude-code:58eb223e-8ce6-5db4-986e-f1bb8210d3ac:opus",
+  "cut": "In review/rules.mbt, count visible nonempty text and missing sizes once for each of three groups (all, Dynamic Type, macOS), and reuse the all-platform counts for type_scale and readable_width. In review/workflow.mbt, convert current.captures once for both run and unjudged. In runtime/Sources/TideHost/Evidence.swift and runtime/Tests/TideHostTests/EvidenceTests.swift, share WCAG luminance and contrast arithmetic through Pixels and remove the test’s duplicate implementation while keeping its independently specified expected ratios.",
+  "answer": "All made: one count per group of text, captures converted once, WCAG arithmetic shared through Pixels.contrast."
+}

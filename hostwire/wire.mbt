@@ -48,6 +48,9 @@ pub(all) struct Element {
   truncated : Bool
   hit : Array[Double]?
   background : String?
+  points : Double?
+  weight : String?
+  foreground : String?
 }
 
 ///|

@@ -8,7 +8,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 
 ## Tokens
 
-- Tint: the design system's `accent`, on every interactive element and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white text, on a prominent button and a selected row, as no one dark-mode value does both (AD-075). All other colors are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).
+- Tint: the design system's `accent`, on every interactive element and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white text, on a prominent button and a selected row, as no one dark-mode value does both (AD-075). Quiet text (`text.secondary`: a done item's title, a state's description) is a grey of the app's own, 4.5:1 and more on every surface, the sidebar's glass among them, where the system's `secondaryLabel` is 3:1 and less. All other colors are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).
 - Type roles: the platform's text styles, no custom sizes. iOS: large title on the iPhone's list, the sidebar's own small one on the iPad (AD-158), `title3` semibold for the item's title on its own screen, `body` for rows. Mac: 13 pt `body`, `title2` semibold for the opened item's heading (AD-175). Three sizes a screen at most (AD-151).
 - Spacing: the design system's 4/8/16/24 scale; the Mac window's margins 20 pt, related controls 8 pt (AD-183).
 - Controls: 44 pt targets on iOS, where a List sizes its own rows, past that already; on the Mac `.controlSize` decides, never 44 pt.

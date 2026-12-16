@@ -82,7 +82,7 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 ///|
 /// What the reviewer is told, before the request's data.
 pub let instructions : String =
-  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`.
+  #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
   #|
   #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
   #|
@@ -107,6 +107,8 @@ pub struct Request {
   /// pass review.
   failed : FixedArray[Failed]
   findings : FixedArray[Found]
+  /// What the rules could not judge of the current evidence.
+  unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
   /// The base's capture of each changed id: what taste is compared with.
   approved : FixedArray[Capture]
@@ -168,6 +170,7 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "removed": ToJson::to_json(self.scope.removed),
     "historical": historical_json(self.historical),
     "findings": ToJson::to_json(self.findings),
+    "unjudged": ToJson::to_json(self.unjudged),
     "guidance": ToJson::to_json(self.guidance),
     "rubric": rubric(self.guidance),
     "approved": ToJson::to_json(self.approved),
@@ -239,10 +242,8 @@ pub fn request(
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
-  let captures = current.captures
-    .iter()
-    .filter(c => ids.contains(c.id()))
-    .collect()
+  let all = Array::from_fixed_array(current.captures)
+  let captures = all.iter().filter(c => ids.contains(c.id())).collect()
   let platforms = @design.Platform::all().filter(p => {
     captures.iter().any(c => c.variant.platform == p)
   })
@@ -257,9 +258,8 @@ pub fn request(
     historical: current.historical,
     uncovered: current.uncovered,
     failed: current.failed,
-    findings: FixedArray::from_array(
-      run(Array::from_fixed_array(current.captures), ids, system),
-    ),
+    findings: FixedArray::from_array(run(all, ids, system)),
+    unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
     approved: FixedArray::from_array(
       match base {
@@ -469,8 +469,8 @@ pub fn Request::read(json : Json) -> (String, String) raise @input.InputError {
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "failed", "findings", "guidance", "rubric", "approved", "critiques",
-    "recurring", "digest",
+    "uncovered", "failed", "findings", "unjudged", "guidance", "rubric", "approved",
+    "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -685,6 +685,7 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "historical": historical_json(self.request.historical),
     "reviewer": Json::string(@help.Table::code(self.reviewer)),
     "errors": ToJson::to_json(self.errors),
+    "unjudged": ToJson::to_json(self.request.unjudged),
     "warnings": Json::array(warnings),
     "corrected": ToJson::to_json(self.corrected),
     "review": ToJson::to_json(self.review),
