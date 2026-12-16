@@ -1,4 +1,4 @@
-# 0045 · An empty field's prompt is judged as its text, on iOS and iPadOS
+# 0048 · An empty field's prompt is judged as its text, on iOS and iPadOS
 
 Accepted 2026-12-16, Claude for Felix, after a trial whose stock prompts, at 1.7:1 in light and 2.5:1 in dark, drew no finding. It extends [ADR 0039](0039-text-as-drawn.md).
 

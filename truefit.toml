@@ -1177,11 +1177,11 @@ check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evid
 [[promise]]
 name = "ios-prompt-read-with-its-color"
 says = "The iOS host reads an empty field's `prompt`, apart from its `text`, with the color and font it is drawn in, and `contrast` judges it: it is often the field's only visible name, and a `foregroundStyle` corrects it."
-source = "docs/adr/0045-an-empty-fields-prompt.md:7"
+source = "docs/adr/0048-an-empty-fields-prompt.md:7"
 check = ["test SimulatorTests/testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads", "test contrast: an empty field is judged by its prompt, one whose color is not told is unjudged"]
 
 [[promise]]
 name = "ios-prompt-color-none-of-the-carets"
 says = "Its color is read inside the label UIKit draws it in, beside the caret: the field's border and the caret's tint would pass for it."
-source = "docs/adr/0045-an-empty-fields-prompt.md:9"
+source = "docs/adr/0048-an-empty-fields-prompt.md:9"
 check = ["test SimulatorTests/testAnArabicFieldsPromptStartsAtTheRightAndItsTextByItsLetters"]
