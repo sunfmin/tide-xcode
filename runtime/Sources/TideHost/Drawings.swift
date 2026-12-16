@@ -14,6 +14,11 @@ struct Drawings {
     /// picture nor words: a `.borderedProminent` button's bezel on the Mac,
     /// its fill on iOS. A transparent button (`Color.clear`) draws none.
     var fills: [Fill] = []
+    /// Each fill SwiftUI draws of a view's shape (a `RoundedRectangle`'s
+    /// `.fill`, a `Circle`'s): a plain button's label, a tray's cell, a
+    /// chart's bar. None is a button style's bezel, which SwiftUI draws in
+    /// a layer of the same kind (`isBezel`).
+    var shapes: [CGRect] = []
 
     /// A fill, and how many of `pictures` are drawn before it, under it.
     struct Fill {
@@ -40,6 +45,7 @@ struct Drawings {
                 if !shown.isEmpty { words.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
                 fills.append(Fill(frame: inScene(shown), over: pictures.count))
+                if Drawings.isShape(layer), !Drawings.isBezel(layer) { shapes.append(inScene(shown)) }
             }
             let clip = layer.masksToBounds ? clip.intersection(rect) : clip
             for sublayer in layer.sublayers ?? [] { walk(sublayer, clip: clip) }
@@ -47,15 +53,46 @@ struct Drawings {
         walk(root, clip: .infinite)
     }
 
-    init(pictures: [CGRect] = [], words: [CGRect] = [], fills: [Fill] = []) {
+    init(pictures: [CGRect] = [], words: [CGRect] = [], fills: [Fill] = [], shapes: [CGRect] = []) {
         self.pictures = pictures
         self.words = words
         self.fills = fills
+        self.shapes = shapes
     }
 
     /// These, then `later`'s, drawn over them.
     func then(_ later: Drawings) -> Drawings {
         Drawings(pictures: pictures + later.pictures, words: words + later.words,
-                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) })
+                 fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
+                 shapes: shapes + later.shapes)
+    }
+
+    /// Whether `layer` is a fill of SwiftUI's own: a plain `CALayer` it
+    /// colors, none of AppKit's or UIKit's views.
+    private static func isShape(_ layer: CALayer) -> Bool {
+        type(of: layer) == CALayer.self && layer.backgroundColor != nil
+            && layer.delegate.map { String(describing: type(of: $0)) } == "_SwiftUILayerDelegate"
+    }
+
+    /// Whether the fill `layer` is the bezel of a button style
+    /// (`.borderedProminent`, the default action), as SwiftUI draws it
+    /// (macOS 27.2, iOS 27.2) and draws no shape of a label: on the Mac
+    /// doubled by a layer of its frame in its color, more translucent, next
+    /// to it; on iOS the one layer inside a clear one of its frame.
+    private static func isBezel(_ layer: CALayer) -> Bool {
+        guard let parent = layer.superlayer, let siblings = parent.sublayers,
+              let at = siblings.firstIndex(where: { $0 === layer }) else { return false }
+        if siblings.count == 1, parent.backgroundColor == nil, parent.contents == nil,
+           parent.bounds.size == layer.frame.size, layer.frame.origin == .zero,
+           parent.delegate.map({ String(describing: type(of: $0)) }) == "_SwiftUILayerDelegate" {
+            return true
+        }
+        func doubles(_ other: CALayer) -> Bool {
+            guard isShape(other), other.frame == layer.frame,
+                  let mine = layer.backgroundColor?.components, let its = other.backgroundColor?.components,
+                  mine.count == its.count, mine.count >= 2 else { return false }
+            return zip(mine.dropLast(), its.dropLast()).allSatisfy { abs($0 - $1) < 0.001 } && mine.last != its.last
+        }
+        return [at - 1, at + 1].contains { siblings.indices.contains($0) && doubles(siblings[$0]) }
     }
 }

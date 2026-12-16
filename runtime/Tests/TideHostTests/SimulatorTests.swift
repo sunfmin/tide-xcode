@@ -757,6 +757,13 @@ final class SimulatorTests: XCTestCase {
         try capture("PictureButtons()", declared: PictureButtons.source, PictureButtons.check)
     }
 
+    /// A tray's cells, plain buttons each labelled by a filled drawing, are
+    /// no prominent action on iPhone and iPad; the `.borderedProminent` ones
+    /// beside them, one tinted, are. Opt in as the tests above.
+    func testAPlainButtonLabelledByAFilledDrawingIsNotProminent() throws {
+        try capture("TrayButtons()", declared: TrayButtons.source, TrayButtons.check)
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, on iPhone and iPad, as words alone and words in
     /// a fill are. Opt in as the tests above.

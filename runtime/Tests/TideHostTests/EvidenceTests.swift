@@ -714,6 +714,13 @@ final class MacCanvasInkTests: XCTestCase {
         try PictureButtons.check(elements(PictureButtons()), "Mac")
     }
 
+    /// A tray's cells, plain buttons each labelled by a filled drawing, are
+    /// no prominent action; the `.borderedProminent` ones beside them, one
+    /// tinted, are.
+    func testAPlainButtonLabelledByAFilledDrawingIsNotProminent() throws {
+        try TrayButtons.check(elements(TrayButtons()), "Mac")
+    }
+
     /// A button's words over a bar of shapes are as faint as they are drawn,
     /// whichever covers more, as words alone and words in a fill are.
     func testWordsOverABarOfShapesAreReadAsTheyAreDrawn() throws {
