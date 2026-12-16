@@ -304,6 +304,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "the app's state, actions, reducer and semantics, one concept behind the Prototype protocol, pure and tested through it in ScenarioTests"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
+      "prod_lines": 141,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "what every module shares: the four fixtures it must have, and one screen that draws any flow's semantic items, so no module writes its own layout"
     }
   ],
   "kept_spans": [
