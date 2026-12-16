@@ -158,7 +158,7 @@ pub impl @help.Table for Module with fn help(self) {
     Support =>
       "A message to support, its draft kept until sent, with app and system versions attached only while consent permits diagnostics."
     Push =>
-      "Remote notifications asked for only with the user's consent and an account: the app's own question first, then the system's prompt, then APNs registration and the token uploaded for the account."
+      "Remote notifications asked for only with the user's consent and an account: the app's own question first, then the system's prompt, then APNs registration and the token uploaded for the account. A refusal offers the app's notification settings: the app's shell opens them, by `LivePushClient.openSettings()`, on the flow's `openSettings`."
   }
 }
 
