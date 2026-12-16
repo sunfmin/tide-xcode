@@ -1334,7 +1334,7 @@ final class SimulatorTests: XCTestCase {
             let shown = try Captures.capture(hosts, "delete-item", store: variant, to: path).elements
             func frame(_ id: String) throws -> [Double] { try XCTUnwrap(shown.first { $0.id == id }, "\(variant.id): \(shown)").frame }
             let (words, undo, column) = (try frame("items.deleted"), try frame("items.undo"), try frame("sidebar"))
-            let foot = max(words[1] + words[3], undo[1] + undo[3]) + 4 + 2
+            let foot = max(words[1] + words[3], undo[1] + undo[3]) + 8 + 2
             let below = try Pixels(path).within(x: 20, y: foot, width: column[2] - 40, height: 1376 - foot)
             let ground = try XCTUnwrap(below.first)
             XCTAssertTrue(below.allSatisfy { abs($0.red - ground.red) < 0.03 && abs($0.blue - ground.blue) < 0.03 }, "\(variant.id): a row shows below the bar")

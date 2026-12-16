@@ -293,7 +293,8 @@ public struct ItemListScreen: View {
                 #endif
                 content
                 #if !os(macOS)
-                if undoable { undoBar }
+                // A line where the rows end: cut on one color, they look broken.
+                if undoable { Divider(); undoBar }
                 #endif
             }
         } else {
@@ -323,7 +324,7 @@ public struct ItemListScreen: View {
         }
         // At the edge of the rows' text, 4 pt further in on the iPhone.
         .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
-        .padding(.vertical, DesignTokens.Spacing.xs)
+        .padding(.vertical, typeSize.isAccessibilitySize ? DesignTokens.Spacing.s : DesignTokens.Spacing.xs)
         .background(Self.barColor, in: shape)
         // A row, and a sidebar, is the bar's own color, or nearly: its edge
         // shows it.
