@@ -109,7 +109,7 @@ public final class IOSHost: Hosting {
     /// Mac: signed for it, installed and launched there by `devicectl`.
     /// With `simulator`, the app runs in that kept simulator: built for
     /// the simulator, unsigned, installed and launched by `simctl`; it
-    /// needs no signing credentials and no unlocked session.
+    /// needs no signing credentials and no session on the console.
     public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil, pool: Pool = .host,
                 environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -118,8 +118,8 @@ public final class IOSHost: Hosting {
         self.simulator = simulator
         self.pool = pool
         signing = simulator == nil ? try IOSHost.signing(environment, for: device, pool: pool, scratch: scratch) : nil
-        // Before the build, not after it: launched on a locked session, the
-        // app writes nothing until a watchdog ends it.
+        // Before the build, not after it: launched with no session on the
+        // console, the app writes nothing until a watchdog ends it.
         if device == nil, simulator == nil, let refusal = Console.refusal() { throw HostError.refused(refusal) }
         let package = package.standardizedFileURL
         (builder, app) = try IOSHost.builders(package, product, arguments, forSimulator: simulator != nil)
@@ -175,8 +175,8 @@ public final class IOSHost: Hosting {
     }
 
     /// Builds what a host of `product` on this Mac would launch, and
-    /// launches nothing: no identifier is claimed and no app runs, so an
-    /// unlocked session is not needed either. Answers the runtime the app
+    /// launches nothing: no identifier is claimed and no app runs, so no
+    /// session on the console is needed either. Answers the runtime the app
     /// will report. Refused without the signing credentials, as `init` is.
     public static func prepare(package: URL, product: String, arguments: [String] = [], scratch: URL, pool: Pool = .host,
                                environment: [String: String] = ProcessInfo.processInfo.environment) throws -> HostRuntime {

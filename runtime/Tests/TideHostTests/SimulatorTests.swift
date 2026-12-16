@@ -311,7 +311,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try trimmed(Array(services.dropLast()), keeps: false), ["disable system/\(services.last!)"], "a service that stays on restarts nothing: the captures are drawn")
     }
 
-    func testInASimulatorTheIOSHostNeedsNoUnlockedSessionAndAsksXcrunForTheSimulatorsSDK() throws {
+    func testInASimulatorTheIOSHostNeedsNoSessionOnTheConsoleAndAsksXcrunForTheSimulatorsSDK() throws {
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-init-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let before = Command.ran.count
