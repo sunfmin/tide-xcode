@@ -1,7 +1,7 @@
 // A fresh reviewer, told nothing of the record before, names a standing
-// fault again in its own words, often on another element or platform. Once
-// its verdict is in, a reviewer is asked which of its findings restate
-// standing ones, so that each fault is listed once (ADR 0049).
+// fault again in its own words, often on another element, state or
+// platform. Once its verdict is in, a reviewer is asked which of its findings
+// restate standing ones, so that each fault is listed once (ADR 0051).
 
 ///|
 /// The kind of the question which findings restate standing ones.
@@ -14,7 +14,7 @@ pub let restated_kind : String = "tide-xcode.restated"
 ///|
 /// What the reviewer is told of a restatement, before its data.
 pub let restatement_instructions : String =
-  #|Two reviewers, one after the other, judged the same unchanged captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen and state. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite or the platform they saw it on differ. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
+  #|Two reviewers, one after the other, judged the same unchanged captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
   #|
   #|Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.restated", "version": 1, "restated": [{"finding": <its number in `findings`>, "standing": <the candidate's number>}]}, `restated` empty when none does.
 
@@ -58,8 +58,8 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 ///|
 /// The question to ask of `verdict`, given on `captures`, when `last` is the
 /// record before it: each of its findings on an unchanged capture that names
-/// no standing fault by its parts, with the standing ones of its screen and
-/// state. None when no finding has such a candidate.
+/// no standing fault by its parts, with the standing ones of its screen, in
+/// any state. None when no finding has such a candidate.
 pub fn Restatement::new(
   verdict : Verdict,
   captures~ : Array[(String, String)],
@@ -73,7 +73,7 @@ pub fn Restatement::new(
     guard last.holds(finding, captures) else { continue }
     let candidates = []
     for i, s in carried.standing {
-      if s.state() == finding.state() {
+      if s.screen() == finding.screen() {
         candidates.push(i)
       }
     }

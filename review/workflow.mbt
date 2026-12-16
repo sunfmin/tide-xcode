@@ -337,6 +337,16 @@ fn Judged::state(self : Judged) -> String {
 }
 
 ///|
+/// The finding's screen, in whichever state.
+fn Judged::screen(self : Judged) -> String {
+  let state = self.state()
+  match state.find("/") {
+    Some(i) => state[:i].to_owned()
+    None => state
+  }
+}
+
+///|
 /// Whether the finding is on the app's signature, as the instructions have
 /// it cited: it rests on the plan and every screen that holds the
 /// signature, not on its capture alone.
