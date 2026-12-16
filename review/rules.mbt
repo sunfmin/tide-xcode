@@ -149,7 +149,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. A `slider` in a list row, a `container` of any height shorter than the one around it, is measured by the row's height and its own width. UIKit gives a stock `Slider` no more than the 31 pt it draws: its hit testing takes no touch above or below them, in a row or under a taller `.frame`, and within them only one on the thumb drags it (iOS 27.2). That height is the system's, so in a row it is not judged; in no row it warns, and no frame clears it: put it in a List's or Form's row, or explain it. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -434,7 +434,8 @@ fn Capture::form_field(self : Capture, e : Element) -> Bool {
 /// How tall `e` is hit: its `hit` area's height, as the host reads it, or
 /// its drawn one. As UIKit hits it on iOS and iPadOS, too: across a bar's
 /// height in a `toolbar`; a field or a picker across its `list_row`;
-/// elsewhere its drawn height.
+/// elsewhere its drawn height. A slider in a `list_row` is given the row's
+/// too, though UIKit hits it in its own 31 pt alone, which no app changes.
 fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
   let drawn = e.hit.map_or(e.height.unwrap_or(1000.0), h => h.h)
   guard !(self.variant.platform is MacOS) else { drawn }
@@ -450,19 +451,33 @@ fn Capture::hit_height(self : Capture, e : Element, target : Double) -> Double {
 }
 
 ///|
-/// The list row of `e`, a `text_field` or a `picker` on iOS or iPadOS, whose
-/// size in a row is the system's: the innermost container holding it, when
-/// that is under twice `target` tall, one row of controls, or is a picker's
-/// `stacked` under its label.
+/// The list row of `e`, a `text_field`, a `picker` or a `slider` on iOS or
+/// iPadOS, whose size in a row is the system's: the innermost container
+/// holding it, when that is under twice `target` tall, one row of controls,
+/// or is a picker's `stacked` under its label, or a slider's `listed`.
 fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
   guard !(self.variant.platform is MacOS) &&
-    (e.role == "text_field" || e.role == "picker") &&
+    (e.role == "text_field" || e.role == "picker" || e.role == "slider") &&
     parent(Array::from_fixed_array(self.elements), e) is Some(row) &&
     row.box() is Some(b) &&
-    (b.h < 2.0 * target || self.stacked(e, b)) else {
+    (
+      b.h < 2.0 * target ||
+      self.stacked(e, b) ||
+      (e.role == "slider" && self.listed(row, b))
+    ) else {
     return None
   }
   Some(b)
+}
+
+///|
+/// Whether `row`, a container at `b`, is one of a taller container's rows,
+/// as a cell is of its list, and no screen or scroll view as tall as it.
+fn Capture::listed(self : Capture, row : Element, b : Box) -> Bool {
+  row.role == "container" &&
+  parent(Array::from_fixed_array(self.elements), row) is Some(list) &&
+  list.box() is Some(l) &&
+  b.h < l.h - 0.5
 }
 
 ///|
@@ -818,7 +833,11 @@ pub fn run(
           Target.finding(
             at,
             "`\{e.id}` is smaller than \{target} pt on \{c.variant.platform.name()}",
-            "enlarge its hit area to the platform's minimum, or explain why it may stay",
+            if e.role == "slider" && !narrow && !(c.variant.platform is MacOS) {
+              "put it in a List's or Form's row, as a frame leaves a stock Slider's hit area 31 pt tall, or explain why it may stay"
+            } else {
+              "enlarge its hit area to the platform's minimum, or explain why it may stay"
+            },
           ),
           id,
         )
