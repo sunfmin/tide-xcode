@@ -1,0 +1,7 @@
+{
+  "tree": "226b2f828a96499499b9831ecf9b8edf4cb0132a+d1fba762150c532c",
+  "picker": "codex:01a27c7d-03a7-7111-bf5e-172b9fcd1105:default",
+  "author": "claude-code:891bc07e-bc67-56b3-b9bc-fff377b50b40:opus",
+  "none": "All four suite candidate lists are empty, so there is no mutant to run.",
+  "added_lines": 3
+}
