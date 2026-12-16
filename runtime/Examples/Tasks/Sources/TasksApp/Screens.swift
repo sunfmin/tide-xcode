@@ -40,7 +40,7 @@ struct TasksRoot: View {
     private var screens: some View {
         if state.selects {
             NavigationSplitView(columnVisibility: .constant(.all)) {
-                TaskSidebar(items: state.items, selected: selected?.id, send: send)
+                sidebar
             } detail: {
                 if let selected { TaskDetailScreen(item: selected, send: send) } else { Text("No Task Selected") }
             }
@@ -71,6 +71,19 @@ struct TasksRoot: View {
     private var selected: TaskItem? {
         guard case .detail(let id)? = state.path.last else { return nil }
         return state.items.first { $0.id == id }
+    }
+
+    /// The tasks as a sidebar's rows, which only selecting opens: a row's
+    /// title is plain text, beside a button of its own.
+    private var sidebar: some View {
+        List(state.items, selection: Binding(get: { selected?.id }, set: { if let id = $0 { send(.open(id: id)) } })) { item in
+            HStack {
+                Text(item.title).semantic(item.id)
+                Button(item.done ? "Reopen" : "Finish") { send(.toggle(id: item.id)) }.buttonStyle(.borderless)
+            }
+            // A task done is no longer one to select.
+            .selectionDisabled(item.done)
+        }
     }
 
     /// Whether the composer is the toolbar's, not the list's.
@@ -175,25 +188,6 @@ public struct TaskListScreen: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-    }
-}
-
-/// The tasks as a sidebar's rows, which only selecting opens: a row's title
-/// is plain text, beside a button of its own.
-struct TaskSidebar: View {
-    let items: [TaskItem]
-    let selected: String?
-    let send: (TasksAction) -> Void
-
-    var body: some View {
-        List(items, selection: Binding(get: { selected }, set: { if let id = $0 { send(.open(id: id)) } })) { item in
-            HStack {
-                Text(item.title).semantic(item.id)
-                Button(item.done ? "Reopen" : "Finish") { send(.toggle(id: item.id)) }.buttonStyle(.borderless)
-            }
-            // A task done is no longer one to select.
-            .selectionDisabled(item.done)
-        }
     }
 }
 
