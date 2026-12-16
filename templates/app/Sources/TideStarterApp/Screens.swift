@@ -434,7 +434,7 @@ public struct ItemListScreen: View {
     #if os(macOS)
     /// A row's context menu: what the Item menu does to the opened one.
     @ViewBuilder private func commands(_ item: Item) -> some View {
-        Button { send(.toggle(id: item.id)) } label: { Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module) }
+        Button { send(.toggle(id: item.id)) } label: { Text(item.done ? "Mark as Not Done" : "Mark as Done", bundle: .module) }
         Divider()
         Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text("Delete Item", bundle: .module) }
     }
@@ -798,7 +798,7 @@ public struct ItemDetailScreen: View {
     private var toggle: some View {
         Button { send(.toggle(id: item.id)) } label: {
             Label {
-                Text(item.done ? "Mark as not done" : "Mark as done", bundle: .module)
+                Text(item.done ? "Mark as Not Done" : "Mark as Done", bundle: .module)
             } icon: {
                 Image(systemName: item.done ? "arrow.uturn.backward.circle" : "checkmark.circle")
             }
