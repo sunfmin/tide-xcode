@@ -1254,6 +1254,26 @@ final class SimulatorTests: XCTestCase {
             let undo = try XCTUnwrap(shown.first { $0.id == "items.undo" }, "\(shown)").frame
             XCTAssertLessThanOrEqual(undo[1] + undo[3], safe, platform)
         }
+        // Over the iPhone's rows, which run past the screen and are the bar's
+        // own color, it stands on ground of its own inside an edge.
+        for textSize in ["large", "accessibility3"] {
+            for dark in [false, true] {
+                let variant = Variant("bar-\(textSize)-\(dark)", platform: "iPhone", width: 393, height: 852, dark: dark, textSize: textSize)
+                let path = scratch.appendingPathComponent("\(variant.id).png").path
+                let shown = try Captures.capture(hosts, "delete-item", store: variant, to: path).elements
+                let words = try XCTUnwrap(shown.first { $0.id == "items.deleted" }, "\(shown)").frame
+                let pixels = try Pixels(path)
+                func apart(_ a: Pixels.RGB, _ b: Pixels.RGB) -> Double { max(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue)) }
+                func across(_ y: Double) -> [Pixels.RGB] { pixels.within(x: 40, y: y, width: 313, height: 0.5) }
+                let bar = try XCTUnwrap(pixels.within(x: words[0] - 4, y: words[1] + words[3] / 2, width: 0.5, height: 0.5).first)
+                let edge = try XCTUnwrap(stride(from: words[1], to: words[1] - 40, by: -0.5).first { y in across(y).allSatisfy { apart($0, bar) > 0.04 } }, "\(variant.id): no edge")
+                // The rows end above it, past the edge's blur: one color, not theirs.
+                let ground = (4..<14).flatMap { across(edge - Double($0) / 2) }
+                XCTAssertTrue(ground.allSatisfy { apart($0, ground[0]) < 0.02 }, "\(variant.id): a row reaches the bar")
+                XCTAssertGreaterThan(apart(ground[0], bar), 0.02, "\(variant.id): the ground is the rows' color")
+                XCTAssertGreaterThan(apart(across(edge)[0], ground[0]), 0.04, "\(variant.id): the edge is the ground's color")
+            }
+        }
     }
 
     /// The starter's opened item, its form longer than an iPhone's screen:

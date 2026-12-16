@@ -118,7 +118,8 @@ final class ScenarioTests: XCTestCase {
 
     /// Each Undo puts the last one deleted back where it was, done or not.
     func testUndoPutsDeletedItemsBackOneByOneWhereTheyWere() {
-        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        run.send(.delete(id: "item-second"))
         run.send(.delete(id: "item-first"))
         run.send(.undoDelete)
         XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
@@ -400,24 +401,25 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(loading.maxX, failed.maxX, accuracy: 8)
     }
 
-    /// The sidebar is the bar's own color, or nearly: an edge all round it
-    /// shows the undo bar as one, in both appearances.
+    /// The sidebar, and a row of the stack, is the bar's own color, or
+    /// nearly: an edge all round it shows the undo bar as one, in both
+    /// appearances.
     @MainActor
-    func testTheSidebarsUndoBarHasAnEdgeOfAnotherColor() throws {
-        for name in [NSAppearance.Name.aqua, .darkAqua] {
+    func testTheUndoBarHasAnEdgeOfAnotherColor() throws {
+        for (name, sidebar) in [(NSAppearance.Name.aqua, true), (.darkAqua, true), (.aqua, false), (.darkAqua, false)] {
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
                 styleMask: [.titled], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: name)
-            window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(TideStarter.sample), sidebar: true, undoable: true) { _ in })
+            window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(TideStarter.sample), sidebar: sidebar, undoable: true) { _ in })
             window.orderBack(nil)
             defer { window.close() }
             let view = try XCTUnwrap(window.contentView)
-            // The sidebar beside the bar, the bar's edge, and the bar inside
+            // What is beside the bar, the bar's edge, and the bar inside
             // it, along a line through the bar's middle.
-            func brightness() throws -> (sidebar: CGFloat, edge: CGFloat, bar: CGFloat) {
+            func brightness() throws -> (beside: CGFloat, edge: CGFloat, bar: CGFloat) {
                 let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: image)
                 let scale = CGFloat(image.pixelsWide) / view.bounds.width
@@ -430,12 +432,12 @@ final class ScenarioTests: XCTestCase {
             }
             var drawn = try brightness()
             let end = Date().addingTimeInterval(5)
-            while Date() < end, abs(drawn.edge - drawn.sidebar) < 0.04 {
+            while Date() < end, abs(drawn.edge - drawn.beside) < 0.04 {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
                 drawn = try brightness()
             }
-            XCTAssertGreaterThan(abs(drawn.edge - drawn.sidebar), 0.04, "\(name.rawValue): beside the sidebar, \(drawn)")
-            XCTAssertGreaterThan(abs(drawn.edge - drawn.bar), 0.04, "\(name.rawValue): around the bar, \(drawn)")
+            XCTAssertGreaterThan(abs(drawn.edge - drawn.beside), 0.04, "\(name.rawValue), sidebar \(sidebar): beside the bar, \(drawn)")
+            XCTAssertGreaterThan(abs(drawn.edge - drawn.bar), 0.04, "\(name.rawValue), sidebar \(sidebar): around the bar, \(drawn)")
         }
     }
 

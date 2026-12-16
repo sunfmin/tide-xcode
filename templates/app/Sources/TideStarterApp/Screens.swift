@@ -306,10 +306,13 @@ public struct ItemListScreen: View {
         .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
         .padding(.vertical, DesignTokens.Spacing.xs)
         .background(Self.barColor, in: shape)
-        // A sidebar is the bar's own color, or nearly: its edge shows it.
-        .overlay { if sidebar { shape.strokeBorder(.separator, lineWidth: 1) } }
+        // A row, and a sidebar, is the bar's own color, or nearly: its edge
+        // shows it.
+        .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
         .padding(.horizontal, DesignTokens.Spacing.m)
-        .padding(.bottom, DesignTokens.Spacing.s)
+        .padding(sidebar ? .bottom : .vertical, DesignTokens.Spacing.s)
+        // The stack's rows end above it, on the list's own ground.
+        .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
     }
 
     /// A row's own, by the system's name: the design system of a project made
@@ -319,6 +322,15 @@ public struct ItemListScreen: View {
         Color(nsColor: .controlBackgroundColor)
         #else
         Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
+    }
+
+    /// The stack's list's own, by the system's name for the same reason.
+    private static var groundColor: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemGroupedBackground)
         #endif
     }
 
