@@ -153,6 +153,38 @@ fn said(out : String, err : String) -> String {
 let said_limit : Int32 = 400
 
 ///|
+/// What `read` makes of the reviewer's answer to `text`, the `question`. An
+/// `answer` that does not read is asked for once more, fresh; a second one
+/// leaves the question unanswered, said on stderr, and what else the
+/// reviewer answered stands.
+async fn[T] ask_twice(
+  reviewer : String,
+  text : String,
+  input~ : String,
+  question~ : String,
+  answer~ : String,
+  read : (Json) -> T raise @input.InputError,
+) -> T? {
+  for again in [true, false] {
+    let (out, err) = ask(reviewer, text, input~)
+    return Some(read(@input.parse(out, "the \{answer}"))) catch {
+      e => {
+        let why = "\{e.message()}; \{said(out, err)}"
+        say(
+          if again {
+            "review run: the reviewer answered no \{answer} on \{question}, asking once more: \{why}"
+          } else {
+            "review run: left \{question} unanswered, after a second answer that is no \{answer}: \{why}"
+          },
+        )
+        continue
+      }
+    }
+  }
+  None
+}
+
+///|
 /// Starts the reviewer on the request at `path`, given nothing but its
 /// verdict request on stdin, the detail files in a directory of their own, and once more, fresh, on each comparison of a changed
 /// capture with its approved one, in each order: all of them at once, at
@@ -160,7 +192,9 @@ let said_limit : Int32 = 400
 /// stderr with how many are left. Answers the record of its verdict and
 /// preferences: a comparison answered no preference twice is left out of it,
 /// any other refusal stops the rest. Of the record at `last`, the findings
-/// on captures unchanged since stand; no reviewer is told of them.
+/// on captures unchanged since stand. The verdict's reviewer is told nothing
+/// of them; once it has answered, one more is asked which of its findings
+/// restate them.
 async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   let last = match last {
     Some(path) =>
@@ -203,40 +237,23 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     )
     say("review run: \{verdict_request.size()}")
     let mut compared = 0
-    // An answer that does not read is asked once more, fresh; a second one
-    // leaves that comparison unanswered, for `review check` to name, and the
-    // verdict and every other comparison stand.
     let compare = async fn(c : @review.Comparison) -> @review.Preference? {
-      let attempt = async fn() -> Result[@review.Preference, String] {
-        let name = c.digest().replace_all(old=":", new="-")
-        let (out, err) = ask(reviewer, c.text(), input="\{dir}/\{name}.json")
-        Ok(@review.Preference::read(@input.parse(out, "the preference"), c)) catch {
-          e => Err("\{e.message()}; \{said(out, err)}")
-        }
-      }
-      let answer = match attempt() {
-        Err(first) => {
-          say(
-            "review run: the reviewer answered no preference on comparison \{c.digest()}, asking once more: \{first}",
-          )
-          attempt()
-        }
-        ok => ok
-      }
+      let name = c.digest().replace_all(old=":", new="-")
+      let answer = ask_twice(
+        reviewer,
+        c.text(),
+        input="\{dir}/\{name}.json",
+        question="comparison \{c.digest()}",
+        answer="preference",
+        json => @review.Preference::read(json, c),
+      )
       compared += 1
       say(@review.progress(compared, asked.length(), @async.now() - start))
-      match answer {
-        Ok(preference) => Some(preference)
-        Err(why) => {
-          say(
-            "review run: left comparison \{c.digest()} unanswered, after a second answer that is no preference: \{why}",
-          )
-          None
-        }
-      }
+      answer
     }
     let verdict : Ref[@review.Verdict?] = { val: None, }
     let mut preferences = []
+    let mut restated = []
     @async.with_task_group(group => {
       group.spawn_bg(() => {
         let (out, err) = ask(
@@ -256,6 +273,18 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           )
         }
         verdict.val = Some(answer)
+        if last is Some(last) &&
+          @review.Restatement::new(answer, captures~, last~) is Some(question) {
+          say("review run: asking which findings restate standing ones")
+          restated = ask_twice(
+            reviewer,
+            question.text,
+            input="\{dir}/restatement.json",
+            question="the restatement question",
+            answer="restated list",
+            json => question.read(json),
+          ).unwrap_or([])
+        }
       })
       preferences = @async.all(
         asked.map(c => () => compare(c)),
@@ -270,6 +299,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       preferences~,
       captures~,
       last?,
+      restated~,
     )
   })
 }

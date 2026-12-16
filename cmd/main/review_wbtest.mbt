@@ -419,6 +419,49 @@ async test "review run --last: a review item stands when the next reviewer calls
 }
 
 ///|
+async test "review run --last: the reviewer is asked which findings restate standing ones, and one that does is listed once; unanswered, it is listed apart" {
+  let exe = binary()
+  @scratch.with_dir("restated", async fn(dir) {
+    let (_, request) = tide(exe, ["review", "request", ..change("r2", "r2")])
+    let path = save(dir, "request.json", request)
+    let run = async fn(
+      env : Map[String, String],
+      last : Array[String],
+    ) -> (Json, String) {
+      let ran = @process.run(
+        exe,
+        ["review", "run", "--request", path, ..last],
+        extra_env=env,
+        stdin=Empty,
+        stdout=Collect,
+        stderr=Collect,
+      )
+      (@json.parse(ran.stdout_text()), ran.stderr_text())
+    }
+    let (first, _) = run(reviewer("review"), [])
+    let last = ["--last", save(dir, "first.json", first)]
+    // The fault again, a warning on no element: the standing item alone.
+    let elsewhere = reviewer("elsewhere")
+    let (record, _) = run(elsewhere, last)
+    assert_eq(field(record, "findings"), field(first, "findings"))
+    assert_eq(field(record, "restated"), [{ "finding": 0, "standing": 0 }])
+    guard field(field(record, "verdict"), "findings") is Array([said]) else {
+      fail("the verdict is not whole")
+    }
+    assert_eq(field(said, "severity"), "warning")
+    // No answer that reads, twice: the verdict stands, its finding apart.
+    elsewhere["REVIEWER_BAD"] = "tide-xcode.restatement"
+    let (record, err) = run(elsewhere, last)
+    assert_eq(field(record, "restated"), Json::null())
+    assert_eq(keys(field(record, "findings")).length(), 2)
+    assert_true(
+      err.contains("left the restatement question unanswered"),
+      msg=err,
+    )
+  })
+}
+
+///|
 async test "the author cannot assert the review: an edited or stale or partial record blocks" {
   let exe = binary()
   @scratch.with_dir("forged", async fn(dir) {

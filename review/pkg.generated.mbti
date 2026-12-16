@@ -49,6 +49,12 @@ pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], 
 
 pub let request_kind : String
 
+pub let restated_kind : String
+
+pub let restatement_instructions : String
+
+pub let restatement_kind : String
+
 pub let reviewer_budget : Int32
 
 pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
@@ -289,11 +295,12 @@ pub struct Record {
   captures : FixedArray[(String, String)]
   verdict : Verdict
   findings : FixedArray[Judged]
+  restated : FixedArray[Restated]
   preferences : FixedArray[Preference]
   digest : String
 }
 pub fn Record::intact(Self) -> Bool
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
 
@@ -330,6 +337,19 @@ pub fn Request::recurring(Self) -> Array[Recurring]
 pub fn Request::revision(Self) -> String
 pub fn Request::scope(Self) -> Scope
 pub impl @json.ToJson for Request
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Restated {
+  finding : Int32
+  standing : Int32
+}
+
+pub struct Restatement {
+  text : String
+  candidates : Array[(Int32, Array[Int32])]
+}
+pub fn Restatement::new(Verdict, captures~ : Array[(String, String)], last~ : Record) -> Self?
+pub fn Restatement::read(Self, @json.Json) -> Array[Restated] raise @input.InputError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Reviewer {

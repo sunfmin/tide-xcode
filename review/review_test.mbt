@@ -609,11 +609,12 @@ test "a reviewer's review item is carried with its evidence, judged by the revie
 
 ///|
 /// The record a reviewer's `findings` on `request` make, `last` the record
-/// of the review before it.
+/// of the review before it, `restated` what the next reviewer said restates it.
 fn reviewed(
   request : @review.Request,
   findings : Array[Json],
   last? : @review.Record,
+  restated~ : Array[@review.Restated] = [],
 ) -> @review.Record raise {
   let (digest, revision, captures) = @review.Request::read(
     ToJson::to_json(request),
@@ -625,6 +626,7 @@ fn reviewed(
     verdict(request, findings),
     captures~,
     last?,
+    restated~,
   )
   // As `review run` saves it and the next command reads it.
   let read = @review.Record::read(ToJson::to_json(record))
@@ -1385,4 +1387,212 @@ test "contrast: a Mac sidebar's section header is macOS's, counted unjudged; tex
     "contrast:S/s#header", "contrast:S/s#row", "contrast:S/s#outside",
   ])
   assert_eq(unjudged([on("macOS")]), [("contrast", 1, 3)])
+}
+
+///|
+/// The question `review run` asks of what the next reviewer found on `r`
+/// after `last`, and the record its answer, the pairs `said`, makes.
+fn restating(
+  r : @review.Request,
+  findings : Array[Json],
+  last : @review.Record,
+  said : Array[(Int32, Int32)],
+) -> (Json, @review.Record) raise {
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
+  guard @review.Restatement::new(verdict(r, findings), captures~, last~)
+    is Some(question) else {
+    fail("no question")
+  }
+  let restated = question.read(restated_answer(said))
+  (
+    @input.parse(question.text, "the question"),
+    reviewed(r, findings, last~, restated~),
+  )
+}
+
+///|
+/// A reviewer's answer that pairs each finding with a standing one.
+fn restated_answer(pairs : Array[(Int32, Int32)]) -> Json {
+  {
+    "kind": "tide-xcode.restated",
+    "version": 1,
+    "restated": Json::array(
+      pairs.map(p => {
+        (
+          {
+            "finding": Json::number(p.0.to_double()),
+            "standing": Json::number(p.1.to_double()),
+          } : Json)
+      }),
+    ),
+  }
+}
+
+///|
+/// The findings a trial's two reviews made on the list of an app, in short:
+/// `judged` on `element` of `capture`, the entry `guidance`.
+fn on(
+  r : @review.Request,
+  capture : String,
+  element : String?,
+  guidance : String,
+  severity~ : String = "review",
+) -> Json {
+  guard judged(r, severity, guidance~, capture~) is Object(f) else {
+    Json::null()
+  }
+  f["element"] = match element {
+    Some(e) => Json::string(e)
+    None => Json::null()
+  }
+  Json::object(f)
+}
+
+///|
+test "a fault the next reviewer names on another element, entry or platform is listed once, as first judged" {
+  let ios = "list/loaded@iOS,390x844,light,en,large"
+  let mac = "list/loaded@macOS,1440x900,light,en,large"
+  let r = @review.request(
+    evidence("r1", [
+      capture("list", "loaded", [button("day.12-1")]),
+      capture(
+        "list",
+        "loaded",
+        [text("month")],
+        platform="macOS",
+        size="1440x900",
+        host="macOS",
+      ),
+      capture("list", "empty", [button("add")]),
+    ]),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let empty = "list/empty@iOS,390x844,light,en,large"
+  let last = reviewed(r, [
+    on(r, ios, Some("day.12-1"), "AD-145"),
+    on(r, empty, Some("add"), "AD-194"),
+  ])
+  let found = [
+    // The blank boxes again: on another day, as a warning, and on the Mac.
+    on(r, ios, Some("day.12-20"), "AD-145", severity="warning"),
+    on(r, mac, None, "AD-145"),
+    // What VoiceOver says of that day is another fault.
+    on(r, ios, Some("day.12-20"), "AD-082"),
+    // The cut button, on no element and by another entry.
+    on(r, empty, None, "AD-145"),
+  ]
+  let (question, record) = restating(r, found, last, [(0, 0), (1, 0), (3, 1)])
+  let o = outcome(r, Some(record))
+  guard o.get("review") is Some(Array(items)) else { fail("no review") }
+  assert_eq(o.get("warnings"), Some([]))
+  assert_eq(
+    items.map(i => {
+      guard i is Object(i) else { None }
+      i.get("key")
+    }),
+    [
+      Some("reviewer:AD-145:list/loaded#day.12-1"),
+      Some("reviewer:AD-194:list/empty#add"),
+      Some("reviewer:AD-082:list/loaded#day.12-20"),
+    ],
+  )
+  // Each is asked against the standing ones of its own screen and state, by
+  // its words, with no severity to lead the answer.
+  guard question is Object(q) && q.get("findings") is Some(Array(asked)) else {
+    fail("no findings")
+  }
+  assert_eq(
+    asked.map(f => {
+      guard f is Object(f) else { None }
+      assert_true(!f.contains("severity"))
+      f.get("candidates")
+    }),
+    [Some([0]), Some([0]), Some([0]), Some([1])],
+  )
+  // An answer that says none restates leaves every finding in the list.
+  let (_, record) = restating(r, found, last, [])
+  guard outcome(r, Some(record)).get("warnings") is Some(Array([_])) else {
+    fail("the warning is not listed")
+  }
+}
+
+///|
+test "no restatement is asked of a fault named by its parts, on a changed capture or on a screen with none standing" {
+  let request = (digest : String) => {
+    @review.request(
+      evidence(
+        "r",
+        [
+          ..covered("S", "s", [button("submit")], digest~),
+          ..covered("T", "t", [button("send")]),
+        ],
+      ),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let r = request("d1")
+  let last = reviewed(r, [judged(r, "review")])
+  let asked = (r : @review.Request, finding : Json) => {
+    let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
+    @review.Restatement::new(verdict(r, [finding]), captures~, last~) is Some(_)
+  }
+  let s = r.scope().ids()[0]
+  let t = r.scope().ids()[4]
+  assert_true(asked(r, on(r, s, Some("title"), "AD-006")))
+  assert_true(!asked(r, judged(r, "warning")))
+  assert_true(!asked(r, on(r, t, Some("title"), "AD-006")))
+  // The signature's finding rests on the plan: none may hide it.
+  assert_true(!asked(r, on(r, s, None, "AD-148")))
+  let changed = request("d2")
+  assert_true(!asked(changed, on(changed, s, Some("title"), "AD-006")))
+}
+
+///|
+test "a restated list that pairs a finding with no candidate, or twice, is refused" {
+  let r = @review.request(
+    evidence("r1", covered("S", "s", [button("submit")])),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let s = r.scope().ids()[0]
+  let last = reviewed(r, [
+    on(r, s, Some("submit"), "AD-006"),
+    on(r, s, Some("title"), "AD-075"),
+  ])
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(r))
+  let found = verdict(r, [on(r, s, None, "AD-006")])
+  guard @review.Restatement::new(found, captures~, last~) is Some(question) else {
+    fail("no question")
+  }
+  assert_eq(question.read(restated_answer([(0, 1)])).length(), 1)
+  let refused = (json : Json) => {
+    try {
+      question.read(json) |> ignore
+      ""
+    } catch {
+      @input.BadInput(m) => m
+      _ => "other"
+    }
+  }
+  for
+    c in [
+      (restated_answer([(0, 2)]), "no candidate"),
+      (restated_answer([(0, 0), (0, 1)]), "again"),
+      ({ "kind": "tide-xcode.restated", "version": 1 }, "lacks `restated`"),
+      (
+        {
+          "kind": "tide-xcode.restated",
+          "version": 1,
+          "restated": [{ "finding": 0.5, "standing": 0 }],
+        },
+        "no whole number",
+      ),
+    ] {
+    assert_true(refused(c.0).contains(c.1), msg=refused(c.0))
+  }
 }

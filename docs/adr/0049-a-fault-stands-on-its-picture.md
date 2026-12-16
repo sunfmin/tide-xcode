@@ -33,4 +33,4 @@ The catalog's method as a bound: one fault cites a manual entry and an assisted 
 
 ## Limits
 
-Which faults a reviewer names still varies, so a later review may add a warning on an old picture, one no review had named. A fault laid on another element is another fault. Without `--last` nothing stands. A capture redrawn one color level apart has another digest and is judged anew.
+Which faults a reviewer names still varies, so a later review may add a warning on an old picture, one no review had named. A fault laid on another element is another by these parts; the reviewer is asked whether it is ([ADR 0051](0051-a-restated-fault-is-listed-once.md)). Without `--last` nothing stands. A capture redrawn one color level apart has another digest and is judged anew.
