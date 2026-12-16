@@ -18,6 +18,8 @@ public final class Session {
     public private(set) var semantics: [SemanticItem]
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
+    /// The target the drawn view was last scrolled to.
+    private var scrolled: String?
     let canvas: Canvas
     /// A store screenshot's session: the whole window the variant's size,
     /// its captures opaque.
@@ -59,12 +61,26 @@ public final class Session {
     }
 
     /// Draws the run with `module`, until the frame is complete. A new
-    /// library draws into a new view: `fresh` after a reload. A view
-    /// scrolled to an item scrolls again once its rows are laid out
-    /// (`scrolls(_:)`), so it is settled before its frame or elements are read.
+    /// library draws into a new view: `fresh` after a reload. A list
+    /// scrolls by the heights it estimates for rows not laid out, and stops
+    /// short at a large text size: a newly given target is scrolled to again,
+    /// its rows laid out, until that moves nothing.
     func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-        try canvas.draw(module, RenderRequest(run: run, presentation: presentation, variant: variant), fresh: fresh, of: scenario)
-        if presentation.scroll != nil { _ = settledControls() }
+        func draw(_ shown: Presentation, fresh: Bool = false) throws {
+            try canvas.draw(module, RenderRequest(run: run, presentation: shown, variant: variant), fresh: fresh, of: scenario)
+        }
+        try draw(presentation, fresh: fresh)
+        defer { scrolled = presentation.scroll }
+        guard presentation.scroll != nil, fresh || presentation.scroll != scrolled else { return }
+        _ = settledControls()
+        for _ in 0..<5 {
+            let before = canvas.beyond
+            // The view follows a change of target alone.
+            try draw(Presentation(focus: presentation.focus))
+            try draw(presentation)
+            _ = settledControls()
+            if canvas.beyond == before { break }
+        }
     }
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,

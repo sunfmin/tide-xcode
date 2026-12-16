@@ -69,10 +69,6 @@ private struct ScrollFollower: ViewModifier {
     }
 
     private func scroll(to target: String?) {
-        guard let target else { return }
-        proxy.scrollTo(target, anchor: .top)
-        // The first goes by the heights a list estimates for rows it has not
-        // laid out, and stops short at a large text size; they are now laid out.
-        DispatchQueue.main.async { proxy.scrollTo(target, anchor: .top) }
+        if let target { proxy.scrollTo(target, anchor: .top) }
     }
 }

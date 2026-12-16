@@ -8,7 +8,7 @@ Each host measures its scroll containers as it reads a frame. Where one holds mo
 
 A scenario that names an item, `scroll:`, is captured scrolled to it in every variant. The rest of a form is then a state like any other, with no second kind of capture for coverage, the rules or approval. A scenario scrolled to an item its capture does not show is `failing`.
 
-The host reads a scrolled session once it has settled. A list scrolls by the heights it estimates for rows not yet laid out, so the first scroll stops short at a large text size, and the view scrolls once more when they are.
+A list scrolls by the heights it estimates for rows not yet laid out, so one scroll stops short at a large text size (150 pt, iOS 27.2). The host scrolls to a newly given item again until that moves nothing, then reads the frame.
 
 ## Rejected
 
