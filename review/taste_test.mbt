@@ -262,6 +262,7 @@ fn ipad_inspector(gap~ : Double = 17.5) -> Array[Map[String, Json]] {
     }),
     el("via-row", "container", [718, 317.5, 298, 52]),
     el("footer", "container", [718, 369.5, 298, 46]),
+    line("note", "The highest pass.", [718, 369.5, 298, 46]),
     el("climb-row", "container", [718, next, 298, 52]),
     el("content-bar", "toolbar", [0, 32, 1032, 54]),
     el("inspector-bar", "toolbar", [702, 32, 330, 54]),
@@ -1595,7 +1596,12 @@ test "spacing: the gap iOS draws from a grouped Form's section's footer to the n
       [
         cell("row", 100, 52, fills.0),
         cell("footer", 152 + under, 46, fills.1),
+        // Its text fills it, and the next section's button its row.
+        line("note", "The highest pass.", [16, 152 + under, 361, 46]),
         cell("next", 198 + under + gap, 52, fills.2),
+        el("delete", "button", [16, 198 + under + gap, 361, 52], fields={
+          "label": "Delete",
+        }),
       ],
       platform~,
     )

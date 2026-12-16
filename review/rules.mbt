@@ -427,32 +427,38 @@ fn Capture::section_header(
 
 ///|
 /// Whether `footer` is the footer of a grouped List's or Form's section on
-/// iOS or iPadOS, over `next`, a cell of the next section or what fills it:
-/// a cell as wide as the section's last row, starting where that row ends
-/// and without its fill, where the host could read one.
+/// iOS or iPadOS, or what fills it, as its text does, over `next`, a cell of
+/// the next section or what fills it. A footer is a cell as wide as the
+/// section's last row, starting where that row ends and without its fill,
+/// where the host could read one.
 fn Capture::section_footer(
   self : Capture,
   footer : Element,
   next : Element,
 ) -> Bool {
   guard !(self.variant.platform is MacOS) &&
-    footer.role == "container" &&
-    !footer.heading &&
-    next.role == "container" &&
     footer.box() is Some(f) &&
     next.box() is Some(n) else {
     return false
   }
   let column = (b : Box) => { ..b, y: 0.0, h: 0.0, }
+  let cells = self.elements.iter().filter(c => c.role == "container").collect()
+  let fills = (b : Box, cell : Element) => cell.box() is Some(c) && c.same(b)
   column(f).same(column(n)) &&
-  self.elements
+  cells.iter().any(c => fills(n, c)) &&
+  cells
   .iter()
-  .any(row => {
-    row.role == "container" &&
-    (row.background is None || row.background != footer.background) &&
-    row.box() is Some(r) &&
-    column(r).same(column(f)) &&
-    (r.y + r.h - f.y).abs() <= 0.5
+  .any(cell => {
+    !cell.heading &&
+    fills(f, cell) &&
+    cells
+    .iter()
+    .any(row => {
+      (row.background is None || row.background != cell.background) &&
+      row.box() is Some(r) &&
+      column(r).same(column(f)) &&
+      (r.y + r.h - f.y).abs() <= 0.5
+    })
   })
 }
 
