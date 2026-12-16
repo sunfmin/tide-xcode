@@ -69,12 +69,19 @@ pub struct Element {
   selected : Bool
   /// A part the system draws of a stock control (a stepper's arrow, a
   /// scroller's, the switch of an iOS `Toggle`), named as its control is: sized by the system, never by
-  /// the app.
+  /// the app. Of a `container`, what a Mac's `Table` lays out (`table_part`).
   part : Bool
   /// A Mac's field that holds several lines (a `TextField` of a vertical
   /// axis, a `TextEditor`): as tall as its lines, not as its control;
   /// `false` in evidence written before its host said so.
   multiline : Bool
+}
+
+///|
+/// Whether `self` is a cell or the header of a Mac's `Table`: the system
+/// places and fills it, and what it holds is the app's.
+fn Element::table_part(self : Element) -> Bool {
+  self.part && self.role == "container"
 }
 
 ///|
