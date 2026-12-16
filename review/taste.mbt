@@ -952,11 +952,18 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       )
     }
   }
-  // Sample content.
+  // Sample content: the words a capture shows. A button's label counts where
+  // its words are drawn, their color read off the capture; one no pixel
+  // shows (a drawing's VoiceOver label, "Cell 1") is the interface's.
   for e in shown {
     let said = match e.text {
       Some(t) => Some(t)
-      None => if e.role == "button" { e.label } else { None }
+      None =>
+        if e.role == "button" && e.foreground is Some(_) {
+          e.label
+        } else {
+          None
+        }
     }
     guard said is Some(t) && developer(t) is Some(why) else { continue }
     add(

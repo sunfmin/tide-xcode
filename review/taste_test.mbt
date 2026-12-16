@@ -1012,8 +1012,30 @@ test "sample_content: developer text trips it; what a person would write does no
   let row = el("row", "button", [16, 100, 358, 44], fields={
     "label": "Review it on the host",
     "prominent": true,
+    "foreground": "#FFFFFF",
+    "measured": true,
   })
   assert_eq(finds("sample_content", [row]), ["sample_content:S/s#row"])
+  // A row whose shown title is a placeholder.
+  let item = el("item", "button", [16, 100, 358, 44], fields={
+    "label": "Item 1",
+    "foreground": "#000000",
+    "measured": true,
+  })
+  assert_eq(finds("sample_content", [item]), ["sample_content:S/s#item"])
+}
+
+///|
+test "sample_content: a button's label that no pixel shows is the interface's, not sample content" {
+  // A seed tray's cell, a drawing whose VoiceOver label "Cell 1" is a key of
+  // the string catalog: the host reads no color of words off it.
+  let cell = el("tray.cell-1", "button", [396, 234, 56, 56], fields={
+    "label": "Cell 1",
+    "value": "empty",
+    "points": 17,
+  })
+  assert_eq(finds("sample_content", [cell]), [])
+  assert_eq(finds("sample_content", [cell], platform="macOS"), [])
 }
 
 ///|
