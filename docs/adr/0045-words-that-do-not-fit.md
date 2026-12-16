@@ -1,4 +1,4 @@
-# 0044 · Words that do not fit their width are one mark, `truncated`
+# 0045 · Words that do not fit their width are one mark, `truncated`
 
 Accepted 2026-12-16, Claude for Felix, after a trial where only the independent reviewer saw a Form's label cut ("Κατασκευασ…"). It takes over what [ADR 0035](0035-form-rows-as-drawn.md) said of cut words.
 

@@ -1177,5 +1177,5 @@ check = ["test evidence of the Mac alone runs no iOS host, leaves the whole evid
 [[promise]]
 name = "words-that-do-not-fit-are-truncated"
 says = "On iOS and iPadOS an element whose words do not fit its width is `truncated`."
-source = "docs/adr/0044-words-that-do-not-fit.md:7"
+source = "docs/adr/0045-words-that-do-not-fit.md:7"
 check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes"]

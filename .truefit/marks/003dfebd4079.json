@@ -1,6 +1,6 @@
 {
   "mark": "not",
   "sentence": "Accepted 2026-12-16, Claude for Felix, after a trial where only the independent reviewer saw a Form's label cut (\"Κατασκευασ…\"). It takes over what [ADR 0035](0035-form-rows-as-drawn.md) said of cut words.",
-  "source": "docs/adr/0044-words-that-do-not-fit.md:3",
+  "source": "docs/adr/0045-words-that-do-not-fit.md:3",
   "why": "how the decision came about, no behaviour"
 }
