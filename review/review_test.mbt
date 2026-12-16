@@ -1756,7 +1756,7 @@ test "the reviewer is told to warn on the starter's list kept with no reason, as
   for
     line in [
       "the check on every row, the line through a done item's name, and the split view's empty pane beside the list",
-      "\"As the starter's\", or the starter's own lines left in the plan, is no reason",
+      "a to-do's reason is one only for a to-do list. \"As the starter's\" is none",
       "the shape of the item it opens is not the first screen's",
     ] {
     assert_true(told.contains(line), msg=line)
