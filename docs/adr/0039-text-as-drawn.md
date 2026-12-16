@@ -12,6 +12,8 @@ Where the pixels do not tell, the fields are left out. `review request` and `rev
 
 A measured color is near its token's, not equal to it, so `off_token` judges no text of a capture.
 
+A container's fill is read where no bar covers or fades it. iOS 27.2 fades what scrolls from a bar to the window's nearer edge, white to #F8F8F9, so a container wholly there has no fill, and is counted unjudged. (Amended 2026-12-16, Claude for Felix.)
+
 ## Text the system draws
 
 The section headers of a Mac's sidebar, 2.1:1 in both appearances, are macOS's own in every app: counted unjudged, as an error no explanation clears would have each app restyle the system. Nothing else the system draws is excused. iOS's `secondaryLabel`, 3.4:1 on white, is what an app accepts by leaving a default in place, and a `foregroundStyle` corrects it.

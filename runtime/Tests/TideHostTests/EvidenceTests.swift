@@ -173,6 +173,27 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.elements([over], png: picture, scale: 1, window: CGSize(width: 5, height: 1))[0].foreground, "over a picture")
     }
 
+    /// A container's fill is read where no bar's scroll edge effect fades
+    /// it, from the bar to the window's nearer edge: none of one wholly
+    /// there, its own of one that comes out of it or lies in the open.
+    func testAContainerABarFadesCarriesNoFill() throws {
+        // White down to y 12, a bar at 12 to 16 and red from there on
+        // (the context draws from the foot up).
+        let png = try EvidenceTests.png(width: 10, height: 40, red: CGRect(x: 0, y: 0, width: 10, height: 24))
+        func fill(_ y: Double, _ height: Double, bar: Double? = 12) -> String? {
+            let section = Found(role: "container", frame: CGRect(x: 1, y: y, width: 8, height: height))
+            let bars = bar.map { [Found(role: "toolbar", frame: CGRect(x: 0, y: $0, width: 10, height: 4))] } ?? []
+            return Evidence.elements([section] + bars, png: png, scale: 1, window: CGSize(width: 10, height: 40))[0].background
+        }
+        XCTAssertNil(fill(-4, 12), "above the bar, past the window's top")
+        XCTAssertNil(fill(2, 13), "down to under the bar")
+        XCTAssertEqual(fill(2, 18), "#FF0000", "most of it faded, the rest in the open")
+        XCTAssertEqual(fill(20, 8), "#FF0000", "in the open")
+        XCTAssertEqual(fill(-4, 12, bar: nil), "#FFFFFF", "no bar")
+        XCTAssertNil(fill(34, 10, bar: 30), "below a bar at the foot")
+        XCTAssertEqual(fill(2, 8, bar: 30), "#FFFFFF", "above a bar at the foot")
+    }
+
     /// The font of a label of several: the smallest, and of one size the
     /// lighter, as contrast asks the most of it.
     func testALabelsFontIsItsSmallestAndLightest() {
