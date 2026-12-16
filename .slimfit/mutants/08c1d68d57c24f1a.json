@@ -1,0 +1,34 @@
+{
+  "tree": "5b39a1f03ec610381d981059d4d080fdb636e71a+ae3d17eae92dccdf",
+  "picker": "codex:01a27cef-eaca-7cc3-b9a0-f459070c0023:default",
+  "author": "claude-code:d60f2fac-3c99-5ea1-8044-a16a25500c43:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:576:46: replace && with || in Canvas.walk",
+        "why": "The Gauge test covers AXUnknown with a value, leaving open whether an AXUnknown element with no value is incorrectly emitted as progress.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:580:46: replace && with || in Canvas.walk",
+        "why": "The percentage fallback could leak into a non-progress control with numeric accessibility bounds while all four progress fixtures still pass.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:406:55: replace || with && in Canvas.walk",
+        "why": "The progress fixtures still get their expected values, while a text field could expose its accessibility value alongside its text.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:419:55: replace == with != in Canvas.walk",
+        "why": "A progress message broken inside a word would lose its truncation flag, and the simulator fixture checks short messages without asserting truncation.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 79
+}

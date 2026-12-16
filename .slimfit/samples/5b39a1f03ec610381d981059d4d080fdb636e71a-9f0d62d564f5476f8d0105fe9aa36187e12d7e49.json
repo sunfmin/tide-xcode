@@ -1,0 +1,36 @@
+{
+  "tip": "5b39a1f03ec610381d981059d4d080fdb636e71a",
+  "from": "9f0d62d564f5476f8d0105fe9aa36187e12d7e49",
+  "pool": 37,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:673:39: replace || with && in taste [m-560ca653236542fc]",
+        "outcome": "killed",
+        "at": "673:39"
+      },
+      {
+        "name": "review/taste.mbt:672:29: replace && with || in taste [m-0bc8fc6d159548fc]",
+        "outcome": "killed",
+        "at": "672:29"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:277:59: replace == with != in Evidence.message",
+        "outcome": "killed",
+        "at": "277:59"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:153:25: replace != with == in Evidence.ink",
+        "outcome": "killed",
+        "at": "153:25"
+      },
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:641:24: replace - with + in Canvas.share",
+        "outcome": "survived",
+        "at": "641:24"
+      }
+    ]
+  }
+}

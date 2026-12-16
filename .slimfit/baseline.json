@@ -1,39 +1,39 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 19612,
-      "test_lines": 12153,
-      "tests": 394,
+      "prod_lines": 19842,
+      "test_lines": 12532,
+      "tests": 407,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5203,
+      "covered_lines": 5283,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 5666,
-      "test_lines": 4027,
-      "tests": 171,
+      "prod_lines": 5928,
+      "test_lines": 4351,
+      "tests": 183,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 2856,
+      "covered_lines": 3058,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 2920,
-      "test_lines": 767,
+      "prod_lines": 2915,
+      "test_lines": 781,
       "tests": 68,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1149,
+      "covered_lines": 1147,
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 483,
+      "prod_lines": 488,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
       "test_seconds": 0.462,
-      "covered_lines": 104,
+      "covered_lines": 105,
       "uncovered_lines": 122
     }
   },
@@ -93,6 +93,13 @@
       "from": 0.0,
       "to": 1.0,
       "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test never builds Canvas.walk's menu Picker check (changesSelectionAsPrimaryAction); the opt-in SimulatorTests.testAnIPadFormsPickerAndDatePickerAreEachOnePickerWithItsID passes unmutated and fails on the mutant (run 2026-12-16)"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 2.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test builds neither pick in Canvas.walk: 406:55, a text's or a field's value left unsaid, and 419:55, a progress's message marked truncated where it breaks a word. Only the opt-in SimulatorTests run that code, and they assert neither; Evidence.breaksAWord and Evidence.message, which it calls, are tested in EvidenceTests"
     }
   ],
   "kept": [
@@ -299,15 +306,6 @@
     },
     {
       "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
-      "start": 105,
-      "end": 108,
-      "function": "$s8TasksApp0A0O7previewyQrSSFZ",
-      "hash": "7e0eeb4443c02d13",
-      "reason": "what Xcode's #Preview draws, called by nothing else: a fast test could only run it, the scenario's state it shows being asserted by TasksTests"
-    },
-    {
-      "suite": "tasks",
       "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
       "start": 193,
       "end": 195,
@@ -380,20 +378,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2224,
-      "test_seconds": 1312.468
+      "uncovered_lines": 2221,
+      "test_seconds": 1148.642
     },
     "runtime": {
-      "uncovered_lines": 863,
-      "test_seconds": 316.446
+      "uncovered_lines": 857,
+      "test_seconds": 259.01
     },
     "starter": {
       "uncovered_lines": 361,
-      "test_seconds": 9.454
+      "test_seconds": 6.689
     },
     "tasks": {
       "uncovered_lines": 166,
-      "test_seconds": 0.857
+      "test_seconds": 0.587
     }
   }
 }
