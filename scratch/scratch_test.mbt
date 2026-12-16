@@ -1,5 +1,3 @@
-// tide-cli skeleton 27, b419e844a06ae69a: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
-
 ///|
 async test "a scratch directory is new and empty, named by the prefix, and gone after" {
   let mut seen = ""
@@ -75,4 +73,32 @@ fn restore_path(path : String?) -> Unit {
     Some(value) => @env.set_env_var("PATH", value)
     None => @env.unset_env_var("PATH")
   }
+}
+
+///|
+/// A run ended by SIGKILL removes nothing: what it leaves is in a directory
+/// that holds nothing else, where the next gate's sweep looks.
+async test "a scratch directory is in the tool's own cache directory, where scratch-left.sh lists it" {
+  if @env.get_env_var("OS") is Some("Windows_NT") {
+    return
+  }
+  let cache = match @env.get_env_var("XDG_CACHE_HOME") {
+    Some(cache) if cache != "" => cache
+    _ => "\{@env.get_env_var("HOME").unwrap_or("")}/.cache"
+  }
+  let start = "\{cache}/\{@scratch.prefix}scratch/\{@scratch.prefix}scratch-listed."
+  @scratch.with_dir("scratch-listed", async fn(dir) {
+    assert_true(dir.has_prefix(start), msg=dir)
+    let listed = @process.run(
+      "scripts/scratch-left.sh",
+      ["list"],
+      // The test above points this process's own elsewhere, maybe now.
+      extra_env={ "PATH": "/usr/bin:/bin" },
+      stdout=Collect,
+    ).stdout_text()
+    assert_true(
+      listed.split("\n").any(line => line == dir),
+      msg="\{dir} is not in:\n\{listed}",
+    )
+  })
 }
