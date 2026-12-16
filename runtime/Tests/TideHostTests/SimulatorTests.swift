@@ -1004,6 +1004,77 @@ final class SimulatorTests: XCTestCase {
         XCTAssertLessThan(notes[1] + notes[3], 874, "its elements are read where its frame draws them")
     }
 
+    /// A Form under a drawing, scrolled to its end: its rows scrolled out of
+    /// it are drawn nowhere and read nowhere, though they would lie on the
+    /// drawing, whose buttons keep their own role and words; what it shows is
+    /// read. Opt in as the tests above.
+    func testRowsScrolledOutOfAFormUnderADrawingAreNoneOfItsCapture() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        func edit(_ file: String, _ old: String, _ new: String) throws {
+            let url = copy.appendingPathComponent("Sources/TasksApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        try edit("Screens.swift", "    public var body: some View {\n        Form {\n            Text(item.title)", """
+            public var body: some View {
+                VStack(spacing: 0) {
+                    Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                        ForEach(1..<9) { row in
+                            GridRow {
+                                ForEach(1..<9) { block in
+                                    Button {} label: { Rectangle().fill(.gray).frame(width: 60, height: 60) }
+                                        .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Row \\(row), Block \\(block)"))
+                                        .accessibilityIdentifier("block-\\(row)-\\(block)")
+                                }
+                            }
+                        }
+                    }
+                    ScrollViewReader { proxy in
+                        Form {
+                            TextField("Title", text: .constant("Winter Quilt")).accessibilityIdentifier("title-field")
+                            Text(verbatim: "Blocks Across").accessibilityIdentifier("across")
+                            ForEach(0..<10) { Text(verbatim: "Setting \\($0)") }
+                            TextField("Notes", text: .constant("For Noor")).semantic("notes")
+                        }
+                        .scrolls(proxy)
+                    }
+                }
+            }
+
+            private var plain: some View {
+                Form {
+                    Text(item.title)
+        """)
+        try edit("Tasks.swift", "                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n",
+                 "                SemanticItem(TasksID.delete, role: \"button\", label: \"Delete\"),\n                SemanticItem(\"notes\", role: \"field\", label: \"Notes\"),\n")
+        try edit("Scenarios.swift", "        Scenario(\n            \"complete-task\",", """
+                Scenario(
+                    "detail-end", "A task opened, its end", state: TasksState(path: [.detail("task-groceries")], list: .loaded(sample)),
+                    fixtures: loadsSample, scroll: "notes"
+                ),
+                Scenario(
+                    "complete-task",
+        """)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
+        let drawn = try Captures.capture(hosts, "detail-end", store: variant, to: scratch.appendingPathComponent("end.png").path)
+        XCTAssertGreaterThan(try XCTUnwrap(drawn.beyond).above, 100)
+        XCTAssertEqual(drawn.beyond?.below, 0)
+        for gone in ["title-field", "across"] { XCTAssertFalse(drawn.elements.contains { $0.id == gone }, "\(gone): \(drawn.elements)") }
+        XCTAssertEqual(drawn.elements.first { $0.id == "notes" }?.text, "For Noor", "what it shows is read: \(drawn.elements)")
+        let blocks = drawn.elements.filter { $0.id.hasPrefix("block-") }
+        XCTAssertEqual(blocks.count, 64)
+        for block in blocks {
+            let at = block.id.split(separator: "-")
+            XCTAssertEqual([block.role, block.label, block.text], ["button", "Row \(at[1]), Block \(at[2])", nil], block.id)
+        }
+    }
+
     /// The starter's iPad sidebar, as drawn: one colour with items and with
     /// none, 280 pt at Large, and at accessibility3 the 420 its code
     /// asks for, so a long name stays whole, as tall as a short one. The

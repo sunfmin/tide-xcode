@@ -10,10 +10,13 @@ A scenario that names an item, `scroll:`, is captured scrolled to it in every va
 
 A list scrolls by the heights it estimates for rows not yet laid out, so one scroll stops short at a large text size (150 pt, iOS 27.2). The host scrolls to a newly given item again until that moves nothing, then reads the frame.
 
+An element scrolled out of its scroll view is none of the capture, though the window holds its frame, as over a drawing a Form stands under. One an edge cuts keeps its whole frame, the window's edge or a scroll view's; its pixels are read in the part shown.
+
 ## Rejected
 
 - Capturing the rest of every long screen unasked: each needs an id of its own in coverage, scope and approval, no live session shows it, and a list of forty rows makes pages nobody reviews. A scenario costs one capture a variant, only where the app's author wants it.
 - One frame as tall as the content: no device shows it.
+- A cut element's frame cut too: a button scrolled half out would be a target too small, a fault no app can correct.
 
 ## Limits
 

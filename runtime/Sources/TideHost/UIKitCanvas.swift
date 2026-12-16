@@ -347,7 +347,7 @@ final class Canvas {
         let indicators = Canvas.indicators(in: window).map { (view: $0, frame: box($0)) }
         // An element under an accessibility element is none of its own, as
         // VoiceOver reads it; a view drawn fully transparent shows nothing.
-        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, scrolls: [ObjectIdentifier]) {
+        func walk(_ element: NSObject, bar: Bool, within: Bool, stepper: Bool, scrolls: [ObjectIdentifier], port: CGRect) {
             guard visited.insert(ObjectIdentifier(element)).inserted else { return }
             if let view = element as? UIView, view.alpha < 0.01 { return }
             var bar = bar
@@ -368,7 +368,7 @@ final class Canvas {
                     // UIKit gives a List's or Form's section header the
                     // trait on its cell whatever it holds; SwiftUI gives it
                     // to a `Text` in it and not to a `Label` (iOS 27.2).
-                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header)))
+                    found.append(Found(id: id, role: "container", frame: box(view), heading: view.accessibilityTraits.contains(.header), port: port))
                 }
                 // One control: its days and its wheels are the system's.
                 if let picker = view as? UIDatePicker {
@@ -376,7 +376,7 @@ final class Canvas {
                     if !within {
                         found.append(Found(
                             id: id, role: "picker", label: [picker, shown].lazy.compactMap { $0?.accessibilityLabel }.first { !$0.isEmpty },
-                            value: shown?.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }, frame: box(picker), enabled: picker.isEnabled
+                            value: shown?.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }, frame: box(picker), enabled: picker.isEnabled, port: port
                         ))
                     }
                     return
@@ -440,14 +440,17 @@ final class Canvas {
                         ),
                         font: Canvas.font(of: element, said: said, input: prompt ?? input),
                         indicator: indicator?.frame,
-                        words: shown, scrolls: scrolls
+                        words: shown, scrolls: scrolls, port: port
                     ))
                 }
             }
-            let inner = element is UIScrollView ? scrolls + [ObjectIdentifier(element)] : scrolls
-            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper, scrolls: inner) }
+            let scroll = element as? UIScrollView
+            let inner = scroll.map { scrolls + [ObjectIdentifier($0)] } ?? scrolls
+            // One made not to clip (`.scrollClipDisabled()`) draws past itself.
+            let open = scroll.flatMap { $0.clipsToBounds ? port.intersection(box($0)) : nil } ?? port
+            for child in Canvas.children(element) { walk(child, bar: bar, within: within || element.isAccessibilityElement, stepper: stepper, scrolls: inner, port: open) }
         }
-        walk(window, bar: false, within: false, stepper: false, scrolls: [])
+        walk(window, bar: false, within: false, stepper: false, scrolls: [], port: .infinite)
         Evidence.nameParts(&found, stock: stock)
         found += sidebars(besides: covered).map { Found(id: nil, role: "sidebar", frame: $0.frame) }
         return found
@@ -567,12 +570,15 @@ final class Canvas {
     /// `covered`.
     var pictures: [CGRect] { Pictures.frames(under: window.layer, besides: covered().map(\.layer)) }
 
-    /// The window's layer `element` is drawn in, as `covered` has them.
-    private func layer(of element: NSObject) -> UIView? {
+    /// What `element` is drawn in: the innermost scroll view around it, or
+    /// in none the window's layer, as `covered` has them. A text view scrolls
+    /// its own lines alone.
+    private func ground(of element: NSObject) -> UIView? {
         var at: NSObject? = element
         while let here = at {
             if let view = here as? UIView {
                 if view.superview === window { return view }
+                if view !== element, view is UIScrollView, !(view is UITextView) { return view }
                 at = view.superview
             } else {
                 // Read by selector: SwiftUI's elements answer it undeclared.
@@ -688,13 +694,14 @@ final class Canvas {
         return all(window)
     }
 
-    /// The text input `element` is, or the one drawn where it is, in its own
-    /// layer: a field of the screen a sheet covers is no field of the sheet's.
+    /// The text input `element` is, or the one drawn where it is, on its own
+    /// `ground`: a field of the screen a sheet covers is no field of the
+    /// sheet's, nor one scrolled out of a Form of what is drawn beside it.
     private func textInput(of element: NSObject, among fields: [(input: UIView, frame: CGRect)]) -> UIView? {
         if let input = (element as? UIView).flatMap(Canvas.textInput) { return input }
         guard let frame = frame(of: element) else { return nil }
-        let layer = layer(of: element)
-        return input(in: fields.filter { layer.map($0.input.isDescendant) ?? true }, at: frame)
+        guard let ground = ground(of: element) else { return input(in: fields, at: frame) }
+        return input(in: fields.filter { self.ground(of: $0.input) === ground }, at: frame)
     }
 
     /// `element`'s frame in the window's points.

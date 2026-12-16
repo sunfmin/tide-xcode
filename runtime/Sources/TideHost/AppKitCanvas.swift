@@ -567,7 +567,7 @@ final class Canvas {
         // `control`: the stock control `element` is a part of, if any;
         // `rows`: the rows its window's Forms draw.
         // `indicators`: the spinners and bars AppKit draws in it.
-        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], indicators: [NSRect], scrolls: [ObjectIdentifier] = [], of control: NSObject? = nil) {
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], indicators: [NSRect], scrolls: [ObjectIdentifier] = [], port: CGRect = .infinite, of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
@@ -602,17 +602,18 @@ final class Canvas {
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: Accessibility.font(element, text: text),
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
-                    words: Canvas.words(of: element, in: frame), scrolls: scrolls
+                    words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
-                    found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
+                    found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true, port: port) }
                 }
             }
             // One control, its arrows and its calendar the system's.
             if role == "AXDateTimeArea" { return }
             let stock = Canvas.stockControls.contains(role) ? element : control
             let inner = role == "AXScrollArea" ? scrolls + [ObjectIdentifier(element)] : scrolls
-            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, scrolls: inner, of: stock) }
+            let open = role == "AXScrollArea" ? Canvas.port(of: element).map { port.intersection(inScene($0)) } ?? port : port
+            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, scrolls: inner, port: open, of: stock) }
         }
         for (window, elements, inScene) in drawnWindows {
             // SwiftUI lays a view over each of a grouped Form's rows for its
@@ -632,6 +633,15 @@ final class Canvas {
             title.id = item.id ?? "navigation-title"
             return title
         }
+    }
+
+    /// The screen frame the scroll area `element` shows its content in: its
+    /// view's, the part under a bar among it, which its accessibility frame
+    /// leaves out; nil for one made not to clip (`.scrollClipDisabled()`),
+    /// which draws past itself.
+    private static func port(of element: NSObject) -> NSRect? {
+        guard let scroll = element as? NSScrollView, let window = scroll.window else { return Accessibility.frame(element) }
+        return scroll.contentView.clipsToBounds ? window.convertToScreen(scroll.convert(scroll.bounds, to: nil)) : nil
     }
 
     /// Where the window, and each sheet drawn over it, draws its pictures, in
