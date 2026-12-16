@@ -370,6 +370,15 @@
       "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
       "hash": "4a061a28ba82465a",
       "reason": "gives commands to the running app, relaunches it and opens its sessions again: asserted by the tests that run that app, testAnEditRelaunchesTheAppKeepingEachRunThatStillReads and testASceneThatCrashesTheAppNamesTheCrashAndTheScenario among them (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 200,
+      "end": 243,
+      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
+      "hash": "9c965c548829df14",
+      "reason": "claims an identifier and launches the real app under it: asserted by testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch. Which identifier is taken is ClaimsTests', and the order of claim, launch and release is the model's, models/IOSAppLifecycle.tla"
     }
   ],
   "kept_levels": [
