@@ -279,13 +279,14 @@ public struct ItemListScreen: View {
 /// while it has items.
 struct ListStatus: View {
     let list: ListPhase
+    var loading = Text("Loading your items…", bundle: .module)
     let send: (AppAction) -> Void
 
     var body: some View {
         switch list {
         case .loading:
             // Each line centred, where a translation or a large size wraps.
-            ProgressView { Text("Loading your items…", bundle: .module).multilineTextAlignment(.center) }
+            ProgressView { loading.multilineTextAlignment(.center) }
                 .semantic(StarterID.loading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let reason):
