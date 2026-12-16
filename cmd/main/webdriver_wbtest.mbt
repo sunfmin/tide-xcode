@@ -26,17 +26,9 @@ async fn tide_host() -> String {
 }
 
 ///|
-/// Runs the WebdriverIO acceptance cases of acceptance/acceptance.mjs whose
-/// name holds `only`, against this binary's `webdriver` and the Tasks
-/// prototype: fails with what they printed unless every one passes. The
-/// pinned client is installed first unless the lock it was installed from is
-/// the lock now (`npm ci`, scripts off). Nothing runs when `mutated`.
-async fn acceptance(only : String) -> Unit {
-  guard !mutated() else { return }
-  one_at_a_time.acquire()
-  defer one_at_a_time.release()
-  let exe = binary()
-  let host = tide_host()
+/// Installs the pinned WebdriverIO client of acceptance/, unless the lock it
+/// was installed from is the lock now (`npm ci`, scripts off).
+async fn install_client() -> Unit {
   let installed = @process.run(
     "sh",
     [
@@ -49,6 +41,20 @@ async fn acceptance(only : String) -> Unit {
   if installed.exit_code != 0 {
     fail("`npm ci` in acceptance/ failed: \{installed.stderr_text()}")
   }
+}
+
+///|
+/// Runs the WebdriverIO acceptance cases of acceptance/acceptance.mjs whose
+/// name holds `only`, against this binary's `webdriver` and the Tasks
+/// prototype: fails with what they printed unless every one passes. Nothing
+/// runs when `mutated`.
+async fn acceptance(only : String) -> Unit {
+  guard !mutated() else { return }
+  one_at_a_time.acquire()
+  defer one_at_a_time.release()
+  let exe = binary()
+  let host = tide_host()
+  install_client()
   let ran = @process.run(
     "node",
     [
@@ -62,6 +68,61 @@ async fn acceptance(only : String) -> Unit {
   if ran.exit_code != 0 {
     fail("\{ran.stdout_text()}\{ran.stderr_text()}")
   }
+}
+
+///|
+/// The stand-in for the host ends the run by SIGKILL once its directories
+/// are made, so the run removes none.
+async test "an acceptance run ended by SIGKILL leaves its directories to its own gate's check alone" {
+  guard !mutated() else { return }
+  one_at_a_time.acquire()
+  defer one_at_a_time.release()
+  install_client()
+  @scratch.with_dir("acceptance-killed", async fn(root) {
+    let kills = "\{root}/tide-host"
+    @fs.write_text(kills, "#!/bin/sh\nkill -9 $PPID\n")
+    @fs.chmod(kills, 0o755)
+    let env = fn(gate : String) {
+      {
+        "XDG_CACHE_HOME": "\{root}/cache",
+        "TIDE_CLI_SCRATCH": "\{root}/\{gate}",
+      }
+    }
+    ignore(
+      @process.run(
+        "node",
+        [
+          "acceptance/acceptance.mjs", "--binary", kills, "--tide-host", kills, "--package",
+          "runtime/Examples/Tasks", "--only", "shows a project in its own variants",
+        ],
+        extra_env=env("its-gate"),
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      ),
+    )
+    let check = async fn(gate) {
+      @process.run(
+        "scripts/scratch-left.sh",
+        ["check"],
+        extra_env=env(gate),
+        stdout=Collect,
+        stderr=Collect,
+        accepted_exit_code=_ => true,
+      )
+    }
+    let own = check("its-gate")
+    let said = own.stderr_text()
+    assert_eq(own.exit_code, 1, msg=said)
+    for name in ["state", "project"] {
+      assert_true(
+        said.contains("\{root}/its-gate/tide-xcode-acceptance-\{name}."),
+        msg=said,
+      )
+    }
+    let other = check("another-gate")
+    assert_eq(other.exit_code, 0, msg=other.stderr_text())
+  })
 }
 
 ///|
