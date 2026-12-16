@@ -1335,3 +1335,15 @@ name = "a-window-change-renames-mac-captures"
 says = "A capture's id holds its size, so a changed `window` makes every Mac capture new to the review."
 source = "docs/adr/0055-a-macs-capture-is-its-opening-window.md:25"
 check = ["test evidence: a German Mac capture of a title the catalog has only in English is a `localized` error"]
+
+[[promise]]
+name = "a-tables-cells-are-the-systems"
+says = "The macOS host marks each cell of a SwiftUI `Table`, and its header, as a `part`"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test HostTests/testAMacTablesCellsAreTheSystemsAndWhatTheAppDrawsInThemIsNot"]
+
+[[promise]]
+name = "a-tables-rows-are-unjudged-what-they-hold-is-not"
+says = "What the app draws in a cell is judged as anywhere"
+source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
+check = ["test a Mac Table's rows trip no rule, alternating or selected, its cells' values equal", "test a card the app draws beside a Mac Table, and what it draws in a cell, are still judged"]

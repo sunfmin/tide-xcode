@@ -1146,6 +1146,53 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(found.map(\.value), ["50%", nil])
     }
 
+    /// A `Table`'s cells and its header are the system's, each a `part`,
+    /// with the fill its row is drawn in: alternating, selected. What the app
+    /// draws in a cell is none of the system's, its text read in its color;
+    /// nor is a group or a view of AppKit's it draws in a List's row, or the
+    /// card beside the Table.
+    func testAMacTablesCellsAreTheSystemsAndWhatTheAppDrawsInThemIsNot() throws {
+        struct Leg: Identifiable { let id: String }
+        struct Boxed: NSViewRepresentable {
+            func makeNSView(context: Context) -> NSView {
+                let view = NSView()
+                view.setAccessibilityElement(true)
+                view.setAccessibilityRole(.group)
+                return view
+            }
+            func updateNSView(_ view: NSView, context: Context) {}
+        }
+        Accessibility.enable()
+        let legs = ["Biella", "Fanes", "Lagazuoi", "Nuvolau"].map(Leg.init)
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 700, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack(spacing: 0) {
+            Table(legs, selection: .constant("Biella")) {
+                TableColumn("Night at") { Text($0.id) }
+                TableColumn("Climb") { _ in HStack { Text("0 m"); GroupBox { Text("Rest") } } }
+            }
+            .frame(height: 250)
+            List(legs) { leg in HStack { GroupBox { Text("Hut") }; Boxed().frame(width: 40, height: 20) } }.frame(height: 200)
+            GroupBox { Text("Card") }
+        }.background(.white)))
+        for _ in 0..<5 { canvas.turn() }
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 700, height: 600))
+        let parts = elements.filter { $0.role == "container" && $0.part }
+        XCTAssertEqual(parts.count, 9, "two cells a row and the header: \(parts)")
+        for leg in legs {
+            let name = try XCTUnwrap(elements.first { $0.text == leg.id })
+            func holds(_ cell: Element) -> Bool { cell.frame[1] <= name.frame[1] && cell.frame[1] + cell.frame[3] >= name.frame[1] + name.frame[3] }
+            let row = parts.filter(holds)
+            XCTAssertEqual(row.count, 2, "\(leg.id)'s row: \(row)")
+            XCTAssertEqual(Set(row.map(\.background)).count, 1, "one fill along the row: \(row)")
+            XCTAssertEqual(name.background, row.first?.background, "the text is drawn on its row's fill")
+            XCTAssertNotNil(name.foreground, "its color is read, the cell no part its words leave out")
+        }
+        XCTAssertEqual(Set(parts.map(\.background)).count, 3, "the selected row's fill, and the two that alternate: \(parts)")
+        let own = elements.filter { $0.role == "container" && !$0.part && $0.frame[2] < 400 }
+        XCTAssertGreaterThanOrEqual(own.count, 4 + 4 + 4 + 1, "the app's groups in the cells, in the List's rows and beside them: \(own)")
+    }
+
     /// A Slider is as tall as its control size, whatever its frame: the
     /// height review leaves unjudged on a Mac (`slider_height`).
     func testAMacSliderIsAsTallAsItsControlSizeWhateverItsFrame() {
