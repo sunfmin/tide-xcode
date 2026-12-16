@@ -87,7 +87,7 @@ struct AppRoot: View {
     }
 
     /// The sidebar's width at text size `size`: at an accessibility size
-    /// wider, so a title's words stay whole beside its check, not broken
+    /// wider, so a title's words stay whole under its check, not broken
     /// mid-word beside a pane left empty. The Mac keeps `large`.
     static func sidebarWidth(_ size: DynamicTypeSize) -> ColumnWidth {
         size.isAccessibilitySize
@@ -351,10 +351,11 @@ struct ListStatus: View {
     }
 }
 
-/// One item as a row: its check, then its title, wrapped; "New Item" while
-/// its title is still to be typed. That and a done item's title are quiet,
-/// but not on the selected row: the Mac fills it with a grey, the cursor in
-/// the item's field, on which quiet text does not read.
+/// One item as a row: its check, then its title, wrapped, every line of it
+/// at one edge; "New Item" while its title is still to be typed. That and a
+/// done item's title are quiet, but not on the selected row: the
+/// Mac fills it with a grey, the cursor in the item's field, on which quiet
+/// text does not read.
 struct ItemRow: View {
     let item: Item
     /// The sidebar's selected row, whatever its fill.
@@ -378,6 +379,7 @@ struct ItemRow: View {
             Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(style(item.done ? DesignTokens.Colors.accent : Color.secondary))
         }
+        .labelStyle(RowLabelStyle())
         .accessibilityElement(children: .combine)
         .accessibilityValue(doneness(item))
         .semantic(item.id)
@@ -388,6 +390,25 @@ struct ItemRow: View {
     /// which a link's icon draws in the tint.
     private func style(_ color: Color) -> AnyShapeStyle {
         prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
+    }
+}
+
+/// A row's label: the system's, its icon beside its text, but at an
+/// accessibility size the icon above it. There a List's own wraps the text
+/// back under the icon, so its lines, and any the app adds under the title,
+/// start at different edges.
+private struct RowLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
     }
 }
 

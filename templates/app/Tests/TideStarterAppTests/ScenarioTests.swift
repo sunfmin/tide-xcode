@@ -220,6 +220,23 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
+    /// At an accessibility size a row's title starts every line at one edge,
+    /// the check's, with the check alone above it; below those it sits beside
+    /// the check.
+    @MainActor
+    func testARowsTitleStartsEveryLineAtOneEdge() throws {
+        func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
+            let row = ItemRow(item: Item("item-1", "Height Height Height Height"))
+                .frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
+            return try Self.lines(row, width: 110, height: 200)
+        }
+        let stacked = try lines(.accessibility1)
+        XCTAssertGreaterThan(stacked.count, 2, "the check, then a title that wraps")
+        XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "the check is alone on its line")
+        for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2) }
+        XCTAssertGreaterThan(try XCTUnwrap(lines(.xxxLarge).first).width, 40, "the title is beside the check")
+    }
+
     /// Where `view` draws anything in a frame of that size, from its top
     /// left; nil where it draws nothing.
     @MainActor
@@ -310,7 +327,7 @@ final class ScenarioTests: XCTestCase {
 
     /// The split view's sidebar keeps its width up to the largest standard
     /// text size, and widens at the accessibility sizes, so a title's words
-    /// stay whole beside the check.
+    /// stay whole under the check.
     func testTheSidebarWidensOnlyAtAccessibilitySizes() {
         XCTAssertEqual(AppRoot.sidebarWidth(.xxxLarge), AppRoot.sidebarWidth(.large))
         XCTAssertEqual(AppRoot.sidebarWidth(.large).ideal, 280)

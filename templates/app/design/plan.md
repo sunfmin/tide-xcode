@@ -22,6 +22,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 - States: loading says what it loads, and a failure says what happened and offers Try Again. An empty list invites the first item with Add Item (AD-187, AD-193, AD-194). In the stack each sits centred on the list's grouped background, in place of the list, so the screen keeps its base from state to state; in a split view (the Mac, a regular-width iPad) each fills the plain pane, as "No Item Selected" does, and the sidebar keeps its list's background. A long title wraps; many items scroll (AD-190).
 - Denied says access is off and what it is for, and offers Open Settings: the system asks once. The first load brings up its prompt, with no screen before it; an app that must explain first gives that screen one button, Continue (AD-104).
 - Primary actions stay enabled at rest (AD-196): Add asks for nothing first. Where there is no list to add to (loading, failed, denied) the `+` stays in its bar, disabled, so neither it nor the title moves as loading ends (AD-004).
+- A row's text starts every line at one edge, at each text size: after the check, and at the accessibility sizes under it, the check alone above the text. There the system's own row wraps a title back under the check, and a title kept beside it would lose about a quarter of the iPhone's width, where a long word can break.
 
 ## The one bold place
 
