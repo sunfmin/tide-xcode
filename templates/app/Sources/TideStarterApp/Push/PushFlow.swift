@@ -39,6 +39,14 @@ public enum PushFlow: Prototype {
 
     public static let name = "Push"
 
+    // The system's app is System Settings on the Mac, Settings on the iPhone
+    // and the iPad.
+    #if os(macOS)
+    static let denial = "Notifications are off. Turn them on in System Settings."
+    #else
+    static let denial = "Notifications are off. Turn them on in Settings."
+    #endif
+
     public static func screen(of state: State) -> String { "notifications" }
 
     public static func reduce(_ state: inout State, _ action: Action, _ world: inout World<Action, PushFixtures>) {
@@ -92,7 +100,7 @@ public enum PushFlow: Prototype {
         case .notNow:
             shown.append(SemanticItem(PushID.later, role: "banner", label: "You can turn notifications on later."))
         case .denied:
-            shown.append(SemanticItem(PushID.denied, role: "banner", label: "Notifications are off. Turn them on in Settings."))
+            shown.append(SemanticItem(PushID.denied, role: "banner", label: denial))
         case .failed(let reason):
             shown.append(SemanticItem(PushID.failure, role: "banner", label: reason))
             shown.append(SemanticItem(PushID.retry, role: "button", label: "Try Again"))
