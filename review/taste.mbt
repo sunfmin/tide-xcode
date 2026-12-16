@@ -310,6 +310,23 @@ fn lines(text : String) -> Array[String] {
 }
 
 ///|
+/// Whether `word` is a number in digits.
+fn number(word : String) -> Bool {
+  word.iter().all(c => c >= '0' && c <= '9')
+}
+
+///|
+/// Whether `line` is one coordinate of a place, as `Block 2` beside `Row 3`:
+/// a noun and its number, and no placeholder's noun.
+fn coordinate(line : String) -> Bool {
+  words(line) is [noun, n] &&
+  !number(noun) &&
+  number(n) &&
+  !generic_nouns.contains(noun) &&
+  !developer_words.contains(noun)
+}
+
+///|
 /// Why `text` reads as developer text, or `None`.
 fn developer(text : String) -> String? {
   let ws = words(text)
@@ -319,8 +336,9 @@ fn developer(text : String) -> String? {
       return Some("\"\{phrase}\"")
     }
   }
-  let number = (w : String) => w.iter().all(c => c >= '0' && c <= '9')
-  for line in lines(text) {
+  let lines = lines(text)
+  let place = lines.iter().any(coordinate)
+  for line in lines {
     let said = words(line)
     if said.iter().any(w => developer_words.contains(w)) &&
       said
@@ -331,7 +349,9 @@ fn developer(text : String) -> String? {
       return Some("nothing but \"\{said.join(" ")}\"")
     }
     for i in 1..<said.length() {
-      if generic_nouns.contains(said[i - 1]) && number(said[i]) {
+      if generic_nouns.contains(said[i - 1]) &&
+        number(said[i]) &&
+        !(place && said[i - 1] == "row") {
         return Some("a placeholder \"\{said[i - 1]} \{said[i]}\"")
       }
     }
@@ -804,13 +824,16 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     best
   }
   for e in shown {
-    guard e.heading &&
-      !chrome(e) &&
-      e.points is Some(p) &&
-      largest(c.headed_by(e).map(h => c.headed_rows(h))) is Some((l, lp)) else {
-      continue
+    guard e.heading && !chrome(e) && e.points is Some(p) else { continue }
+    let form = c.form_headed(e, shown)
+    let rows = match form {
+      Some(_) => form
+      None => c.headed_by(e).map(h => c.headed_rows(h))
     }
-    if p < lp {
+    guard largest(rows) is Some((l, lp)) else { continue }
+    // As macOS draws a Form's header, it heads rows of the body's size.
+    let drawn = form is Some(_) && p >= form_header && lp <= mac_body
+    if p < lp && !drawn {
       add(
         TypeScale,
         c.at(e.id),

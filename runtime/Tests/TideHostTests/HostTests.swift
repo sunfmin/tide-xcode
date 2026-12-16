@@ -1273,6 +1273,40 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// macOS draws a grouped Form's header at its rows' size in a pane, and
+    /// smaller and closer to its section in an inspector (`form_header`,
+    /// `form_inspector_gap`, review/rules.mbt): the first section's and the
+    /// next one's alike.
+    func testAMacFormsHeaderIsSmallerAndCloserToItsSectionInAnInspector() throws {
+        Accessibility.enable()
+        let form = Form {
+            ForEach(["A", "B"], id: \.self) { name in
+                Section { Text(verbatim: "Row \(name)") } header: { Text(verbatim: "Head \(name)") }
+            }
+        }.formStyle(.grouped)
+        let places: [(String, AnyView, points: Double, gap: Double)] = [
+            ("pane", AnyView(form), 13, 10),
+            ("inspector", AnyView(Color.clear.inspector(isPresented: .constant(true)) { form.inspectorColumnWidth(340) }), 11, 6),
+        ]
+        for (place, view, points, gap) in places {
+            let canvas = Canvas(Variant("mac", platform: "Mac", width: 1000, height: 700), whole: false)
+            defer { canvas.close() }
+            canvas.place(NSHostingView(rootView: view))
+            for _ in 0..<5 { canvas.turn() }
+            let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: canvas.size)
+            for name in ["A", "B"] {
+                let header = try XCTUnwrap(elements.first { $0.text == "Head \(name)" }, "\(place): \(elements)")
+                let row = try XCTUnwrap(elements.first { $0.text == "Row \(name)" }, "\(place): \(elements)")
+                let foot = header.frame[1] + header.frame[3]
+                let section = try XCTUnwrap(elements.filter { $0.role == "container" && $0.frame[1] >= foot }.min { $0.frame[1] < $1.frame[1] })
+                XCTAssertTrue(header.heading, place)
+                XCTAssertEqual(header.points, points, place)
+                XCTAssertEqual(row.points, 13, place)
+                XCTAssertEqual(section.frame[1] - foot, gap, place)
+            }
+        }
+    }
+
     /// A Stepper's arrows are read enabled exactly when they are: the
     /// increment below its upper bound, the decrement above its lower one,
     /// at the middle, the minimum and the maximum of its range.
