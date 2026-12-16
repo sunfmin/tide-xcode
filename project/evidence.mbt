@@ -103,6 +103,10 @@ pub fn evidence(
         } else {
           c.path
         },
+        beyond: c.beyond.map(b => {
+          above: b.above.to_double(),
+          below: b.below.to_double(),
+        }),
         elements: elements.map(e => {
           id: e.id,
           role: e.role,

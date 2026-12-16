@@ -105,6 +105,7 @@ public final class SceneHost {
             let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario,
                                       variant: try command.store ?? variant(command.variant, of: module), reply: reply,
                                       whole: command.store != nil)
+            if command.finished == true { session.present(Presentation(scroll: module.scroll(of: scenario))) }
             try session.draw(module)
             sessions[id] = session
             return HostReply(session: session.summary)
@@ -120,6 +121,9 @@ public final class SceneHost {
                 throw HostError.refused("\(scenario) is not a scenario of \(session.prototype): open a session on it")
             }
             try session.take(try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario)), scenario: scenario)
+            if command.finished == true {
+                session.present(Presentation(focus: session.presentation.focus, scroll: module.scroll(of: scenario)))
+            }
         case .send:
             try session.take(try module.ask(ModuleRequest(.send, run: session.run, action: try need(command.action, "action"))))
         case .advance:

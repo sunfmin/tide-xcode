@@ -62,6 +62,12 @@ pub let verdict_kind : String
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Beyond {
+  above : Double
+  below : Double
+}
+
 #derive(Eq, @debug.Debug)
 type Box
 
@@ -74,6 +80,7 @@ pub struct Capture {
   host : String?
   digest : String
   image : String?
+  beyond : Beyond?
   elements : FixedArray[Element]
 }
 pub fn Capture::id(Self) -> String
@@ -116,6 +123,7 @@ pub(all) struct Drawn {
   host : String
   sha256 : String
   image : String
+  beyond : Beyond?
   elements : Array[DrawnElement]
 }
 
@@ -180,6 +188,7 @@ pub struct Evidence {
   uncovered : FixedArray[Uncovered]
   failed : FixedArray[Failed]
 }
+pub fn Evidence::beyond(Self) -> Array[RunsPast]
 pub fn Evidence::captures(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::keeping(Self, Map[String, String]) -> Self
@@ -348,6 +357,12 @@ pub(all) enum Rule {
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity
 pub impl @help.Table for Rule
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RunsPast {
+  state : String
+  variants : FixedArray[String]
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Scope {

@@ -32,6 +32,8 @@ public struct Catalog: Codable, Equatable {
         public var expect: [Expectation]
         /// What the expectations found, empty when every one holds.
         public var failures: [String]
+        /// The item its finished frame is scrolled to; none in the top's.
+        public var scroll: String?
     }
 }
 
@@ -48,7 +50,8 @@ extension Catalog {
                     (try? JSONValue(encoding: step, with: encoder)) ?? .null
                 },
                 expect: scenario.expect,
-                failures: scenario.failures()
+                failures: scenario.failures(),
+                scroll: scenario.scroll
             )
         }
         var screens: [String] = []

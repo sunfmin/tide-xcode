@@ -1036,9 +1036,37 @@ final class HostTests: XCTestCase {
     func testACaptureMissingWhatItsScenarioPresentsFailsTheScenario() {
         var drawn = Samples.capture
         drawn.undrawn = nil
+        drawn.presentation.scroll = "add"
         XCTAssertNil(Captures.failing(host.catalog, [drawn])["list-two"])
-        let failing = Captures.failing(host.catalog, [drawn, Samples.capture])
+        var alert = drawn
+        alert.undrawn = ["an alert"]
+        let failing = Captures.failing(host.catalog, [drawn, alert])
         XCTAssertEqual(failing["list-two"], ["list-two presents an alert this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"])
+    }
+
+    /// A frame is one screen of its content: its capture says how much lies
+    /// above and below it, and nothing when it shows all. A scenario that
+    /// names an item is captured scrolled to it, and fails where its screen
+    /// does not follow.
+    func testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest() throws {
+        func drawn(_ scenario: String) throws -> Capture {
+            try Captures.capture(host, scenario, variant: "mac-light", to: out.appendingPathComponent("\(scenario).png").path)
+        }
+        let top = try drawn("list-long"), end = try drawn("list-end")
+        XCTAssertEqual(top.beyond?.above, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(top.beyond).below, 100)
+        XCTAssertFalse(top.elements.contains { $0.id == "task-40" })
+        XCTAssertEqual(end.beyond, top.beyond.map { Beyond([(above: CGFloat($0.below), below: 0)])! })
+        XCTAssertTrue(end.elements.contains { $0.id == "task-40" })
+        for whole in ["list-loaded", "list-empty", "detail", "settings", "compose"] { XCTAssertNil(try drawn(whole).beyond, whole) }
+        XCTAssertNil(Captures.failing(host.catalog, [end])["list-end"])
+        var unmoved = end
+        unmoved.elements = top.elements
+        XCTAssertEqual(Captures.failing(host.catalog, [unmoved])["list-end"]?.count, 1)
+        // A session's switch to the scenario, finished, shows the same part.
+        ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
+        ok(HostCommand(.scenario, session: "a", scenario: "list-end", finished: true))
+        XCTAssertEqual(capture("a", "switched").beyond, end.beyond)
     }
 
     /// ADR 0002: the macOS host draws macOS alone. A mobile variant is

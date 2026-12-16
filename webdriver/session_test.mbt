@@ -190,6 +190,7 @@ test "a catalog keeps the variants the profile writes, and a scenario finds its 
         steps: [],
         expect: [],
         failures: [],
+        scroll: None,
       },
     ],
   }
@@ -1009,6 +1010,7 @@ test "a project's own variants replace its prototype's: each listed apart by its
         steps: [],
         expect: [],
         failures: [],
+        scroll: None,
       },
     ],
   }

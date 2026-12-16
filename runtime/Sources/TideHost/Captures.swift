@@ -164,13 +164,19 @@ public enum Captures {
     }
 
     /// Each scenario whose expectations did not hold, with what was found,
-    /// and each whose capture leaves out what its screen presents: a frame
-    /// of the presenting screen alone stands for no scenario.
+    /// and each whose capture leaves out what its screen presents, or the
+    /// item it is scrolled to: a frame of the presenting screen alone, or of
+    /// the top, stands for no scenario.
     static func failing(_ catalog: Catalog, _ captures: [Capture]) -> [String: [String]] {
         var failing = Dictionary(uniqueKeysWithValues: catalog.scenarios.filter { !$0.failures.isEmpty }.map { ($0.id, $0.failures) })
         for capture in captures {
-            for presented in capture.undrawn ?? [] {
-                let fault = "\(capture.scenario) presents \(presented) this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"
+            var faults = (capture.undrawn ?? []).map {
+                "\(capture.scenario) presents \($0) this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"
+            }
+            if let target = capture.presentation.scroll, !capture.elements.contains(where: { $0.id == target }) {
+                faults.append("\(capture.scenario) is scrolled to \(target), which its capture does not show: name the control by `.semantic(_:)` and have its `Form` or `List` follow by `.scrolls(_:)` (`tide-xcode help design`)")
+            }
+            for fault in faults {
                 if failing[capture.scenario]?.contains(fault) != true { failing[capture.scenario, default: []].append(fault) }
             }
         }

@@ -18,6 +18,8 @@ public final class Session {
     public private(set) var semantics: [SemanticItem]
     public private(set) var presentation = Presentation()
     public private(set) var variant: Variant
+    /// The target the drawn view was last scrolled to.
+    private var scrolled: String?
     let canvas: Canvas
     /// A store screenshot's session: the whole window the variant's size,
     /// its captures opaque.
@@ -59,9 +61,26 @@ public final class Session {
     }
 
     /// Draws the run with `module`, until the frame is complete. A new
-    /// library draws into a new view: `fresh` after a reload.
+    /// library draws into a new view: `fresh` after a reload. A list
+    /// scrolls by the heights it estimates for rows not laid out, and stops
+    /// short at a large text size: a newly given target is scrolled to again,
+    /// its rows laid out, until that moves nothing.
     func draw(_ module: LoadedModule, fresh: Bool = false) throws {
-        try canvas.draw(module, RenderRequest(run: run, presentation: presentation, variant: variant), fresh: fresh, of: scenario)
+        func draw(_ shown: Presentation, fresh: Bool = false) throws {
+            try canvas.draw(module, RenderRequest(run: run, presentation: shown, variant: variant), fresh: fresh, of: scenario)
+        }
+        try draw(presentation, fresh: fresh)
+        defer { scrolled = presentation.scroll }
+        guard presentation.scroll != nil, fresh || presentation.scroll != scrolled else { return }
+        _ = settledControls()
+        for _ in 0..<5 {
+            let before = canvas.beyond
+            // The view follows a change of target alone.
+            try draw(Presentation(focus: presentation.focus))
+            try draw(presentation)
+            _ = settledControls()
+            if canvas.beyond == before { break }
+        }
     }
 
     /// The window as drawn, or the part of it `rect` (scene points) covers,
@@ -83,7 +102,7 @@ public final class Session {
         // Read before the frame is drawn: the first reading of a window's
         // elements changes what it draws, a selected row's fill on iOS and
         // a toolbar's symbol on the Mac, and a live session has read them.
-        let found = canvas.found()
+        let found = canvas.found(), beyond = canvas.beyond
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {
@@ -102,7 +121,7 @@ public final class Session {
             presentation: presentation, revision: revision, semantics: semantics,
             elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar),
             approximations: Canvas.approximations(of: variant), runtime: .current,
-            undrawn: undrawn.isEmpty ? nil : undrawn
+            undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond
         )
         return (capture, png)
     }

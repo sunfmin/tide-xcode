@@ -84,6 +84,11 @@ final class SceneTests: XCTestCase {
             "none is not shown",
             "count is shown",
         ])
+        scenario.expect = []
+        scenario.scroll = "save-2"
+        XCTAssertEqual(scenario.failures(), [])
+        scenario.scroll = "save-3"
+        XCTAssertEqual(scenario.failures(), ["save-3 is not shown"], "nothing to scroll to")
     }
 
     func testStepsAndExpectationsReadAsOneKeyNamingTheirCase() throws {

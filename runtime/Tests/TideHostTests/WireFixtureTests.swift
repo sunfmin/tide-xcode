@@ -138,7 +138,7 @@ enum Samples {
         "scenarios": .array([.object([
             "id": .string("list-two"), "title": .string("Two tasks"), "screen": .string("list"), "ends": .string("detail"),
             "steps": .array(steps), "expect": try! JSONValue(encoding: expect),
-            "failures": .array([.string("screen is list, not detail")]),
+            "failures": .array([.string("screen is list, not detail")]), "scroll": .string("task-1"),
         ])]),
     ]).decode(Catalog.self)
 
@@ -156,7 +156,8 @@ enum Samples {
             Element(id: "container", role: "container", label: nil, text: nil, value: nil, frame: [0, 0, 393, 852], enabled: true,
                     prominent: false, heading: false, selected: false, part: false, multiline: false, truncated: false, hit: nil, background: "#F2F2F7"),
         ],
-        approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"]
+        approximations: ["text drawn at the Mac's text size"], runtime: runtime, undrawn: ["an alert"],
+        beyond: Beyond([(above: 0, below: 10), (above: 12.4, below: 640)])
     )
     static let uncovered = Uncovered(variant: "mac-light", platform: "Mac", reason: "only a macOS host renders macOS")
 
