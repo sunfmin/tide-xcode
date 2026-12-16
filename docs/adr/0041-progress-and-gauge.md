@@ -10,7 +10,7 @@ Its message is the app's words alone. iOS reads a spinner as "In progress, Loadi
 
 Its text's color is read outside the indicator's frame: a tinted bar is wide ink, and passes for words. A `Gauge` is drawn by SwiftUI with no view to say where, so its text's color is counted `unjudged`.
 
-Neither system gives a `Gauge` a role or trait: an element with a value and no role is read as a `progress`, an app's own chart with a value among them.
+Neither system gives a `Gauge` a role or trait: an element with a value and no role is read as a `progress`, an app's own chart with a value among them, but a Swift Charts `Chart` (ADR 0059).
 
 ## Limits
 

@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import Foundation
 import ImageIO
 import SwiftUI
@@ -1112,6 +1113,42 @@ final class HostTests: XCTestCase {
             XCTAssertEqual(Double(drawn & 0xFF), 0.6 * 255, accuracy: 8, "\(said.id)'s text, not what turns beside it: \(said)")
         }
         XCTAssertNil(elements.last?.foreground, "a gauge's own drawing is told from its text by nothing")
+    }
+
+    /// A Swift Charts `Chart` is a `chart`, one element whatever it draws,
+    /// with the label and the value the app gives it, its marks none of
+    /// their own: one the app makes one element of
+    /// (`.accessibilityElement(children: .ignore)`) as one it leaves as
+    /// Swift Charts makes it. A `Gauge` stays a `progress`.
+    func testAMacChartIsAChartWithItsLabelAndValueAndItsMarksAreNoneOfTheirOwn() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        let laps: [(lap: Int, time: Double)] = [(1, 36.8), (2, 37.2), (3, 38.4)]
+        canvas.place(NSHostingView(rootView: VStack {
+            Chart {
+                ForEach(laps, id: \.lap) { BarMark(x: .value("Lap", "\($0.lap)"), y: .value("Time", $0.time)) }
+                RuleMark(y: .value("Target", 38.0)).annotation(position: .top) { Text("Target 38.0") }
+            }
+            .frame(height: 200)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Laps")
+            .accessibilityValue("3 laps, best 36.8")
+            .accessibilityIdentifier("laps")
+            Chart(laps, id: \.lap) { BarMark(x: .value("Lap", "\($0.lap)"), y: .value("Time", $0.time)) }
+                .frame(height: 100)
+                .accessibilityLabel("Times")
+            Gauge(value: 15, in: 10...20) { Text("Water") }
+        }.background(.white)))
+        for _ in 0..<5 { canvas.turn() }
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500))
+        let charts = elements.filter { $0.role == "chart" }
+        XCTAssertEqual(charts.map(\.id), ["laps", "chart"], "\(elements)")
+        XCTAssertEqual(charts.map(\.label), ["Laps", "Times"])
+        XCTAssertEqual(charts.first?.value, "3 laps, best 36.8")
+        XCTAssertEqual(charts.first.map { [$0.frame[2], $0.frame[3]] }, [600, 200], "the chart's own frame")
+        XCTAssertEqual(elements.filter { $0.role == "progress" }.map(\.text), ["Water"], "a chart is no progress")
+        XCTAssertEqual(elements.filter { ["1", "2", "3", "Target 38.0"].contains($0.label ?? $0.text ?? "") }.map(\.id), [], "a chart's marks are its own")
     }
 
     /// How far a `progress` is, is counted from its least: a view an app

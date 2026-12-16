@@ -709,6 +709,45 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A Swift Charts `Chart` is a `chart` on iPhone and iPad, never a
+    /// `progress`: one element with the label and the value the app gives
+    /// it, its marks none of their own, one the app makes one element of
+    /// as one it leaves as Swift Charts makes it. Opt in as the tests above.
+    func testAChartIsAChartWithItsLabelAndValueAndItsMarksAreNoneOfTheirOwn() throws {
+        try capture("Laps()", declared: """
+
+            import Charts
+
+            struct Laps: View {
+                let laps: [(lap: Int, time: Double)] = [(1, 36.8), (2, 37.2), (3, 38.4)]
+                var body: some View {
+                    Chart {
+                        ForEach(laps, id: \\.lap) { BarMark(x: .value("Lap", "\\($0.lap)"), y: .value("Time", $0.time)) }
+                        RuleMark(y: .value("Target", 38.0)).annotation(position: .top) { Text("Target 38.0") }
+                    }
+                    .frame(height: 200)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Laps")
+                    .accessibilityValue("3 laps, best 36.8")
+                    .accessibilityIdentifier("laps")
+                    Chart(laps, id: \\.lap) { BarMark(x: .value("Lap", "\\($0.lap)"), y: .value("Time", $0.time)) }
+                        .frame(height: 100)
+                        .accessibilityLabel("Times")
+                }
+            }
+
+            """) { elements, variant, file, line in
+            let charts = elements.filter { $0.role == "chart" }
+            XCTAssertEqual(charts.map(\.id), ["laps", "chart"], "\(variant): \(elements)", file: file, line: line)
+            XCTAssertEqual(charts.map(\.label), ["Laps", "Times"], variant, file: file, line: line)
+            XCTAssertEqual(charts.first?.value, "3 laps, best 36.8", variant, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(charts.first?.frame[3] ?? 0, 200, "\(variant): its frame, at least the chart's", file: file, line: line)
+            XCTAssertEqual(elements.filter { $0.role == "progress" }.map(\.id), [], "\(variant): a chart is no progress", file: file, line: line)
+            XCTAssertEqual(elements.filter { ["1", "2", "3", "Target 38.0"].contains($0.label ?? $0.text ?? "") }.map(\.id), [],
+                           "\(variant): a chart's marks are its own", file: file, line: line)
+        }
+    }
+
     /// A button that is a picture, a two-color `Canvas` or an image under a
     /// label, has no text color and is not prominent, on iPhone and iPad; a
     /// caption under one is read as faint as it is, and a
