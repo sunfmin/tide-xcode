@@ -258,6 +258,7 @@ final class SimulatorTests: XCTestCase {
             case "$2 $5" in
               "spawn print-disabled") printf '\\t\\t"com.apple.SpringBoard" => enabled\\n'; cat '\(state.path)';;
               "spawn disable") echo "disable $6" >> "$LOG"; \(keeps ? "printf '\\t\\t\"%s\" => disabled\\n' \"${6#system/}\" >> '\(state.path)'" : ":");;
+              "spawn enable") echo "enable $6" >> "$LOG"; sed -i '' "/\"${6#system/}\"/d" '\(state.path)';;
               *) echo "$2 $3" >> "$LOG";;
             esac
             """) { try Simulator(udid: "U", family: "iPhone").trim() }.split(separator: "\n").map(String.init)
@@ -270,6 +271,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try trimmed([]), services.map { "disable system/\($0)" } + restart)
         XCTAssertEqual(try trimmed(Array(services.dropLast())), ["disable system/\(services.last!)"] + restart, "a service added to the list")
         XCTAssertEqual(try trimmed(services), [], "trimmed before: left as it runs")
+        XCTAssertEqual(try trimmed(services + ["com.apple.back"]), ["enable system/com.apple.back"] + restart, "a service taken off the list")
         XCTAssertEqual(try trimmed(Array(services.dropLast()), keeps: false), ["disable system/\(services.last!)"], "a service that stays on restarts nothing: the captures are drawn")
     }
 

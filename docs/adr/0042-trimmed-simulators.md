@@ -4,17 +4,17 @@ Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws picture
 
 ## Decision
 
-A kept simulator runs without the 94 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it, so a change to the list reaches each at its next run and never under another run.
+A kept simulator runs without the 93 services no capture needs, `Simulator.unused`. The run that holds one turns off those still on, with `launchctl disable`, and restarts it; one taken off the list comes back on the same way. So the list reaches each simulator at its next run and never under another run.
 
 There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds. The host's `ios-simulator` resource may have two slots.
 
 ## What may be off
 
-A service whose clients retry without end costs more than it saves. `sleepd` stays on, as SpringBoard retries it. The widgets' retries ended with `chronod`, which runs them. With 17 more off, `identityservicesd` and `callservicesd` among them, the boot never finished. `simctl boot --disabledJob` turned nothing off on iOS 27.2.
+A service whose clients retry without end costs more than it saves. `sleepd` stays on, as SpringBoard retries it; `MapKit.SnapshotService` stays on, as it draws an app's map pictures. The widgets' retries ended with `chronod`, which runs them. With 17 more off, `identityservicesd` and `callservicesd` among them, the boot never finished. `simctl boot --disabledJob` turned nothing off on iOS 27.2.
 
 ## Measured
 
-On the Studio, iOS 27.2, 120 s after a restart. Boot is a restart, the runtime's files cached. The run is 208 captures, en, ar, ur and th, iPhone and iPad in one, its build warm.
+On the Studio, iOS 27.2, 120 s after a restart. Boot is a restart, the runtime's files cached. The run is 208 captures, en, ar, ur and th, iPhone and iPad in one, its build warm. `MapKit.SnapshotService`, about 40 MB, was off too.
 
 | | processes | footprint | idle CPU | boot | run |
 |---|---|---|---|---|---|
@@ -33,4 +33,4 @@ The en, ar, ur and th keyboards were the same files, but once the iPad's Arabic 
 
 ## Limits
 
-A screen that shows a system service's own content, such as a map or a widget, was not compared: should one draw empty, its service comes off the list.
+A screen that shows a system service's own content, such as a map, was not compared: should one draw empty, its service comes off the list.

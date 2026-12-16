@@ -141,8 +141,8 @@ public struct Simulator: Equatable, Sendable {
         _ = try Simulator.simctl(["bootstatus", udid, "-b"])
     }
 
-    /// Turns the `unused` services off and restarts it, when one is still
-    /// on: the simulator keeps them off from then on. The run that calls
+    /// Turns the `unused` services off, and any other back on, and restarts
+    /// it, when one is not so: the simulator keeps them so from then on. The run that calls
     /// it holds the simulator, so no other draws there. A service
     /// that will not go off costs memory alone, and the captures are drawn.
     func trim() throws {
@@ -151,9 +151,10 @@ public struct Simulator: Equatable, Sendable {
             return Set(said.split(separator: "\n").filter { $0.hasSuffix("=> disabled") }.compactMap { $0.split(separator: "\"").dropFirst().first.map(String.init) })
         }
         let before = try off()
-        let on = Simulator.unused.filter { !before.contains($0) }
-        guard !on.isEmpty else { return }
-        for service in on { _ = try Command.simulate(["spawn", udid, "launchctl", "disable", "system/\(service)"]) }
+        let changes = Simulator.unused.filter { !before.contains($0) }.map { ("disable", $0) }
+            + before.subtracting(Simulator.unused).sorted().map { ("enable", $0) }
+        guard !changes.isEmpty else { return }
+        for (verb, service) in changes { _ = try Command.simulate(["spawn", udid, "launchctl", verb, "system/\(service)"]) }
         guard try off() != before else { return }
         _ = try Simulator.simctl(["shutdown", udid])
         try boot()
@@ -252,7 +253,6 @@ extension Simulator {
         intelligenceplatformd
         itunesstored
         jetpackassetd
-        MapKit.SnapshotService
         Maps.mapssyncd
         mediaanalysisd
         medialibraryd
