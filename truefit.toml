@@ -1059,3 +1059,15 @@ name = "typeface-given-only-where-the-language-has-its-own"
 says = "The typeface is given only where the language has one other than the process's, so English and Arabic keep theirs."
 source = "docs/adr/0038-a-captures-own-language.md:7"
 check = ["test HostTests/testAMacTitleAndAPromptAreInTheFaceOfTheVariantsLanguage"]
+
+[[promise]]
+name = "mac-sidebar-headers-unjudged"
+says = "The section headers of a Mac's sidebar, 2.1:1 in both appearances, are macOS's own in every app: counted unjudged"
+source = "docs/adr/0039-text-as-drawn.md:17"
+check = ["test contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged"]
+
+[[promise]]
+name = "quiet-text-reads-on-every-surface"
+says = "the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass"
+source = "docs/adr/0039-text-as-drawn.md:19"
+check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]

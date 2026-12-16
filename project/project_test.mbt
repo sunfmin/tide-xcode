@@ -1248,6 +1248,53 @@ test "evidence: a Korean Mac capture titled in English, its catalog holding the 
 }
 
 ///|
+test "the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass" {
+  let source = @json.parse(@project.template_text(@project.design_system_path))
+  guard source is { "colors": Object(colors), "contrast": Array(pairs), .. } &&
+    colors.get("text.secondary")
+    is Some({ "light": String(light), "dark": String(dark), .. }) &&
+    @tokens.Rgb::parse(light) is Some(on_light) &&
+    @tokens.Rgb::parse(dark) is Some(on_dark) else {
+    fail("no fixed text.secondary")
+  }
+  // A surface is the system's, which the design system's own check resolves
+  // and holds to 4.5:1, where a pair names it as under body text.
+  let surfaces = colors
+    .iter()
+    .map(c => c.0)
+    .filter(name => name.has_prefix("surface."))
+    .collect()
+  assert_true(surfaces.length() > 0)
+  for surface in surfaces {
+    assert_true(
+      pairs.contains({
+        "foreground": "text.secondary",
+        "background": Json::string(surface),
+        "text": "body",
+      }),
+      msg=surface,
+    )
+  }
+  assert_eq(@tokens.read(source).check().map(f => f.key()), [])
+  // No token names the glass: what captures of the starter's sidebar showed
+  // under its text, an iPad's and a Mac's, iOS and macOS 27.2.
+  for
+    glass in [
+      (on_light, "#E6EAEE"),
+      (on_light, "#E2E6F0"),
+      (on_light, "#FFFFFF"),
+      (on_dark, "#181E20"),
+      (on_dark, "#1E1E1E"),
+    ] {
+    guard @tokens.Rgb::parse(glass.1) is Some(under) else { fail(glass.1) }
+    assert_true(
+      @tokens.contrast(glass.0, under) >= @tokens.minimum_contrast(false),
+      msg=glass.1,
+    )
+  }
+}
+
+///|
 test "the starter's design system is the system's colors but its tint and quiet text, and passes its check on every platform combination" {
   let all = [
     @design.Platform::IOS,
