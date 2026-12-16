@@ -817,9 +817,12 @@ test "no record, a stale one, an altered one, an incomplete or invalid verdict: 
     verdict(r, [], examined=[r.scope().ids()[0]]),
   )
   assert_eq(outcome(r, Some(partial)).get("reviewer"), Some("incomplete"))
-  // Invalid: an unknown entry, a capture outside scope.
+  // Invalid: no entry, an unknown entry, a capture outside scope.
+  guard judged(r, "review") is Object(uncited) else { fail("no finding") }
+  uncited["guidance"] = []
   for
     bad in [
+      Json::object(uncited),
       judged(r, "review", guidance="AD-999"),
       judged(r, "review", capture="Other/s@iOS,390x844,light,en,large"),
     ] {
@@ -1595,4 +1598,33 @@ test "a restated list that pairs a finding with no candidate, or twice, is refus
     ] {
     assert_true(refused(c.0).contains(c.1), msg=refused(c.0))
   }
+}
+
+///|
+test "the restatement question holds the standing findings that are candidates, and no other" {
+  let r = @review.request(
+    evidence(
+      "r1",
+      [
+        ..covered("S", "s", [button("submit")]),
+        ..covered("T", "t", [button("send")]),
+      ],
+    ),
+    None,
+    system(),
+    @design.catalog(),
+  )
+  let t = r.scope().ids()[4]
+  let last = reviewed(r, [judged(r, "review"), on(r, t, Some("send"), "AD-006")])
+  let (question, _) = restating(r, [on(r, t, None, "AD-006")], last, [])
+  guard question is Object(q) && q.get("standing") is Some(Array(standing)) else {
+    fail("no standing")
+  }
+  assert_eq(
+    standing.map(s => {
+      guard s is Object(s) else { (None, None) }
+      (s.get("standing"), s.get("element"))
+    }),
+    [(Some(1), Some("send"))],
+  )
 }

@@ -1,0 +1,34 @@
+{
+  "tree": "3b93dce2581d1072b59c5aae49ae18b38244a07f+03da61b9588417b2",
+  "picker": "codex:01a27f2d-ceb8-7a01-b052-aab50eb511ff:default",
+  "author": "claude-code:f1859dbf-b10d-5754-8f60-a6e2d9ef067a:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/restatement.mbt:90:8: replace asked.iter().any(a => a.1.contains(i)) with false in Restatement::new [m-c8ccd6578f349a82]",
+        "why": "The tests check candidate indices and supply canned answers, so they may miss a question that omits every standing finding the reviewer needs to read.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/restatement.mbt:90:8: replace asked.iter().any(a => a.1.contains(i)) with true in Restatement::new [m-597fb012fdc43645]",
+        "why": "Every standing finding in the asserted question is referenced, leaving untested whether unrelated standing findings leak into the reviewer’s input.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/review.mbt:168:17: replace true with false in ask_twice [m-6134037535f1965b]",
+        "why": "Both attempts still run and the final diagnostic still appears, so the test can pass even if the first failure is reported as the second.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/workflow.mbt:326:18: replace self.guidance.length() > 0 with true in Judged::key [m-03373f65320c7963]",
+        "why": "The asserted keys all have a guidance ID, leaving the empty-guidance fallback unexercised.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 216
+}
