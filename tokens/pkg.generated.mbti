@@ -10,6 +10,8 @@ import {
 }
 
 // Values
+pub let accent_fill_token : String
+
 pub let accent_token : String
 
 pub fn base(String) -> Rgb

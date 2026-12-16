@@ -32,8 +32,13 @@ pub fn has_accent(system : @tokens.DesignSystem) -> Bool {
 }
 
 ///|
-/// An asset catalog color of `rgb`, for the dark appearance when `dark`.
-fn catalog_color(rgb : @tokens.Rgb, dark~ : Bool) -> Json {
+/// An asset catalog color of `rgb` on the devices of `idiom`, for the dark
+/// appearance when `dark`.
+fn catalog_color(
+  rgb : @tokens.Rgb,
+  dark~ : Bool,
+  idiom~ : String = "universal",
+) -> Json {
   let hex = rgb.hex()
   let channel = (i : Int32) => Json::string("0x" + hex[i:i + 2].to_owned())
   let entry : Map[String, Json] = {
@@ -46,7 +51,7 @@ fn catalog_color(rgb : @tokens.Rgb, dark~ : Bool) -> Json {
         "red": channel(1),
       },
     },
-    "idiom": "universal",
+    "idiom": Json::string(idiom),
   }
   if dark {
     entry["appearances"] = [{ "appearance": "luminosity", "value": "dark" }]
@@ -68,7 +73,8 @@ fn unit(channel : Int32) -> String {
 
 ///|
 /// The asset catalog and the app icon of `m`, from `system`'s accent: the
-/// catalog's accent color in each appearance, and an icon of the app's
+/// catalog's accent color in each appearance, on a Mac the accent's fill, as
+/// AppKit puts a selected row's white text on it, and an icon of the app's
 /// initial on the accent. tide-xcode's until edited, as every file it writes
 /// is: replace the icon's glyph with the app's own, and an upgrade keeps it.
 pub fn assets(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
@@ -87,6 +93,13 @@ pub fn assets(m : Manifest, system : @tokens.DesignSystem) -> Array[File] {
   let colors = [catalog_color(light, dark=false)]
   if dark is Some(dark) && dark != light {
     colors.push(catalog_color(dark, dark=true))
+  }
+  let fill = color(system, @tokens.accent_fill_token)
+  if fill is (Some(fill_light), fill_dark) && fill != (Some(light), dark) {
+    colors.push(catalog_color(fill_light, dark=false, idiom="mac"))
+    if fill_dark is Some(fill_dark) {
+      colors.push(catalog_color(fill_dark, dark=true, idiom="mac"))
+    }
   }
   file("\{catalog_path}/AccentColor.colorset/Contents.json", {
     "colors": Json::array(colors),

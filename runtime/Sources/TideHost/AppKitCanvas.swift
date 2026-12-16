@@ -197,6 +197,7 @@ final class Canvas {
                                                 "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
             + (AppDirection.available || variant.layoutDirection == .leftToRight ? [] : ["the window's title bar, toolbar and fields are laid out left to right: this macOS's AppKit does not ask for the app's direction where the host answers it"])
             + AppLanguage.approximations(of: Locale(identifier: variant.locale))
+            + AppAccent.approximations
     }
 
     /// Turns to `variant`. One in another locale or of the other appearance
