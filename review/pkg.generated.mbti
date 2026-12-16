@@ -45,7 +45,7 @@ pub let record_kind : String
 
 pub fn recurring(Array[Critique]) -> Array[Recurring]
 
-pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique]) -> Request
+pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique], plan? : String) -> Request
 
 pub let request_kind : String
 
@@ -315,6 +315,7 @@ pub struct Request {
   findings : FixedArray[Found]
   unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
+  plan : String?
   approved : FixedArray[Capture]
   critiques : FixedArray[Recalled]
   recurring : FixedArray[Recurring]

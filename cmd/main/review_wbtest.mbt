@@ -595,7 +595,8 @@ async test "help design asks for the design plan before any screen is built, rev
   for
     line in [
       "## The design plan", "Before the first screen is built or rebuilt, write the app's design plan in `design/plan.md`",
-      "the one place boldness goes", "review the plan against the brief and the taste entries above",
+      "`## The signature`", "\"None, because …\" is a valid answer", "The plan chooses the main screen's shape from the content",
+      "review the plan against the brief and the taste entries above",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -879,5 +880,48 @@ async test "a screen drawn again one colour level apart is unchanged, and two le
     assert_eq(field(json, "changed"), [
       "Moved/open@iOS,393x852,light,en,large", "Replaced/open@iOS,393x852,light,en,large",
     ])
+  })
+}
+
+///|
+async test "a review request carries the design plan beside the design system, and an edited plan makes another request" {
+  let exe = binary()
+  @scratch.with_dir("plan", async fn(dir) {
+    @fs.write_text(
+      "\{dir}/design-system.json",
+      @fs.read_text("\{fixtures}/design-system.json"),
+    )
+    let ask = async fn() {
+      let (code, json) = tide(exe, [
+        "review",
+        "request",
+        "--evidence",
+        "\{fixtures}/r1.json",
+        "--system",
+        "\{dir}/design-system.json",
+        "--revision",
+        "r1",
+      ])
+      assert_eq(code, 0)
+      json
+    }
+    let none = ask()
+    assert_eq(field(none, "plan"), Json::null())
+    @fs.write_text("\{dir}/plan.md", "## The signature\n\nThe glaze swatch.\n")
+    let named = ask()
+    assert_eq(field(named, "plan"), "## The signature\n\nThe glaze swatch.\n")
+    assert_true(field(named, "digest") != field(none, "digest"))
+    // The reviewer is told to warn, and `review run` takes the request.
+    guard field(named, "instructions") is String(told) else { fail("none") }
+    assert_true(
+      told.contains("neither a signature nor a reason for none") &&
+      told.contains("Raise one `warning`"),
+    )
+    let (code, _) = tide(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", named)],
+      env=reviewer("pass"),
+    )
+    assert_eq(code, 0)
   })
 }

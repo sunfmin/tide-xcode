@@ -116,6 +116,29 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
     }
 
+    /// A text is cut when its words are wider than the one line it has and
+    /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
+    /// whole, wrapped between words, or wider only as they are said and not
+    /// as they are drawn ("3/4", read as "3 of 4 done"), are not, nor are
+    /// three dots of an app's own text that fits.
+    func testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis() throws {
+        func cut(_ said: String, drawn: String, _ width: CGFloat, lines: CGFloat = 1) throws -> Bool {
+            let font = NSFont.systemFont(ofSize: 40)
+            let frame = CGRect(x: 10, y: 10, width: width, height: lines * 48)
+            let overflows = Evidence.overflows(NSAttributedString(string: said, attributes: [.font: font]), in: frame.size)
+            let found = [Found(id: "said", role: "text", text: said, frame: frame, overflows: overflows)]
+            let png = try EvidenceTests.png(drawing: NSAttributedString(string: drawn, attributes: [.font: font, .foregroundColor: NSColor.black]), in: frame)
+            return try XCTUnwrap(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200)).first).truncated
+        }
+        XCTAssertTrue(try cut("Κατασκευαστής", drawn: "Κατασκευασ…", 245.5))
+        XCTAssertTrue(try cut("limited to a single line", drawn: "limit…e line", 260), "cut in its middle")
+        XCTAssertFalse(try cut("Κατασκευαστής", drawn: "Κατασκευαστής", 285))
+        XCTAssertFalse(try cut("Left in the Bottle", drawn: "Left in the", 250, lines: 2))
+        XCTAssertFalse(try cut("3 of 4 done", drawn: "3/4", 60.5))
+        XCTAssertFalse(try cut("Iiii.. illi", drawn: "Iii:..", 90), "dots, but not three alike")
+        XCTAssertFalse(try cut("Loading…", drawn: "Loading…", 200))
+    }
+
     /// A bar's button in its confirmation placement is the prominent
     /// action, though iOS draws it unfilled: its label bold, semibold or
     /// heavier, as the bar draws `.confirmationAction` (measured on iOS
@@ -255,6 +278,23 @@ final class EvidenceTests: XCTestCase {
         CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         return data as Data
+    }
+
+    /// `text` drawn at `frame`'s top left on white, a 500 by 200 pt window
+    /// at 2x.
+    static func png(drawing text: NSAttributedString, in frame: CGRect) throws -> Data {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 1000, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        bitmap.size = NSSize(width: 500, height: 200)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: 500, height: 200).fill()
+        text.draw(at: NSPoint(x: frame.minX, y: 200 - frame.minY - text.size().height))
+        return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
     }
 
     /// A red run in the middle row of a white frame: the rect over it shows

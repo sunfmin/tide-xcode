@@ -10,6 +10,8 @@ The reviewer's instructions tell the two severities apart by a test, which `help
 
 The reviewer stays fresh: it is told nothing of the last record, and its own answer stays whole in the new one. Findings are one fault by platform, screen, state, element and a shared guidance id, as reviewers kept those and not the order of the ids or the words.
 
+A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture. It alone may come back as a warning.
+
 ## Evidence
 
 Five fresh reviewers each on one unchanged evidence of 192 captures. A fault counts when two or more named it, and flips when they differ on its severity.
@@ -19,8 +21,9 @@ Five fresh reviewers each on one unchanged evidence of 192 captures. A fault cou
 | a line for each severity, as before | 8 | 2 |
 | the test | 11 | 2, others than before |
 | the test, with small harm and the platform's own drawing settled | 12 | 0 |
+| the same, with the plan's signature ([ADR 0047](0047-the-plan-names-a-signature.md)) | 13 | 1, a warning in four of five |
 
-The last wording answers the flips of the second on the same evidence, so another app may show more. Run through `--last` in turn, the first row's verdicts no longer flip either fault.
+So the test steadies the two faults of the trial and makes flips rarer, not impossible, and it was worded on this same evidence: another app may show more. The last record is what holds. Run through `--last` in turn, the verdicts of the first row and of the last no longer flip a fault.
 
 Measure again: `review request` once, `review run --request r.json > <n>.json` five times without `--last`, then compare the records' `verdict.findings` by the parts above.
 

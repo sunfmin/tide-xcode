@@ -280,7 +280,7 @@ test "a new project starts with the starter's design plan, the project's to rewr
   assert_eq(plan.length(), 1)
   assert_true(plan[0].ownership is Seed)
   assert_true(plan[0].content.has_prefix("# Design plan\n"))
-  assert_true(plan[0].content.contains("## The one bold place"))
+  assert_true(plan[0].content.contains("## The signature"))
 }
 
 ///|

@@ -735,6 +735,53 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try cut("large"), [])
     }
 
+    /// On an iPad at accessibility3 a `LabeledContent`'s label cut with an
+    /// ellipsis says so, as does one cut in its middle and a field of a
+    /// vertical axis held to one line its words do not fit; the same label
+    /// whole or wrapped does not, nor does a text drawn whole though its
+    /// label's words in its font are wider than it: one read by another
+    /// name, tracked, narrower, scaled, or holding a symbol. Opt in as the
+    /// tests above.
+    func testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Group {
+                        LabeledContent { TextField("Maker", text: .constant("Marlow & Finch"), axis: .vertical).multilineTextAlignment(.trailing) }
+                            label: { Text("Κατασκευαστής").accessibilityIdentifier("cut") }
+                            .frame(width: 520)
+                        LabeledContent { Text("Marlow & Finch") } label: { Text("Κατασκευαστής").accessibilityIdentifier("whole") }
+                        HStack { Text("limited to a single line").lineLimit(1).truncationMode(.middle).accessibilityIdentifier("middle").frame(width: 300); Spacer(); Text("z") }
+                        HStack { Text("Left in the Bottle").accessibilityIdentifier("wrapped").frame(width: 250); Spacer(); Text("z") }
+                    }
+                    Group {
+                        HStack { Text("3/4").accessibilityLabel(Text("3 of 4 done")).accessibilityIdentifier("renamed"); Spacer(); Text("z") }
+                        HStack { Text("Tracked closely").tracking(-2).accessibilityIdentifier("tracked"); Spacer(); Text("z") }
+                        HStack { Text("Compressed").fontWidth(.compressed).accessibilityIdentifier("compressed"); Spacer(); Text("z") }
+                        HStack { Text("Scaled down to fit").lineLimit(1).minimumScaleFactor(0.3).accessibilityIdentifier("scaled").frame(width: 290); Spacer(); Text("z") }
+                        HStack { Text("\\(Image(systemName: "star")) Star").accessibilityIdentifier("symbol"); Spacer(); Text("z") }
+                    }
+                    Group {
+                        HStack { TextField("Pen", text: .constant("Black piston filler"), axis: .vertical).lineLimit(1).accessibilityIdentifier("line").frame(width: 200); Spacer() }
+                        HStack { TextField("Pen", text: .constant("Black piston"), axis: .vertical).accessibilityIdentifier("lines").frame(width: 200); Spacer() }
+                        HStack { TextField("Pen", text: .constant("Black piston filler")).accessibilityIdentifier("scrolls").frame(width: 200); Spacer() }
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
+        let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("cut.png").path).elements
+        XCTAssertTrue(elements.contains { $0.id == "scrolls" }, "the last of them is captured: \(elements)")
+        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "middle", "line"], "\(elements)")
+    }
+
     /// A Form taller than an iPhone's screen at accessibility3 says what its
     /// capture leaves out, and at Large, where it fits, nothing; a scenario
     /// scrolled to its last row draws the rest, where a menu `Picker`'s cut

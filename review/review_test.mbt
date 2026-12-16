@@ -693,6 +693,32 @@ test "a fault on an unchanged capture stands as first judged, whatever the next 
 }
 
 ///|
+test "a finding on the app's signature never stands, and none hides it: it rests on the plan" {
+  let r = @review.request(
+    evidence("r1", covered("S", "s", [button("submit")])),
+    None,
+    system(),
+    @design.catalog(),
+    plan="The signature is a ring, on S.",
+  )
+  let signature = (severity : String) => {
+    guard judged(r, severity, guidance="AD-148") is Object(f) else {
+      Json::null()
+    }
+    f["element"] = Json::null()
+    Json::object(f)
+  }
+  // The plan was corrected, the pictures were not: nothing is left to clear.
+  let warned = reviewed(r, [signature("warning")])
+  let o = outcome(r, Some(reviewed(r, [], last=warned)))
+  assert_eq(o.get("status"), Some("pass"))
+  // A review item on the same entry lets no later warning by.
+  let let_by = reviewed(r, [signature("review")])
+  let o = outcome(r, Some(reviewed(r, [signature("warning")], last=let_by)))
+  assert_eq(o.get("status"), Some("blocked"))
+}
+
+///|
 test "nothing stands on a changed capture, and another fault is judged anew" {
   let r = @review.request(
     evidence("r1", covered("S", "s", [button("submit")])),

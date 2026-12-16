@@ -83,7 +83,7 @@ pub fn scope(current : Evidence, base : Evidence?) -> Scope {
 /// What makes a reviewer's finding a `warning` or a `review`: the reviewer
 /// is told it, and `help design` gives it.
 pub let severity_rule : String =
-  #|It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. A no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`.
+  #|It is a `warning` when both hold: the `guidance` of an entry it cites itself names what must be, or must not be, there (a limit, a place, a part, a state); and the capture breaks that by what is read off it, a frame, a measured color or size, a cut word, a missing label, with nothing left to weigh; that its harm is small makes it no `review`. It is a `review` when someone has to weigh it: how clear, faint, crowded, alike, prominent or memorable a thing is, or what a person may think, miss or mistake. The app's signature is a `warning` as the paragraph on `plan` says. Any other no to a question of `rubric`, what no capture shows, and the look of what the platform draws and the author does not set (a Mac sidebar's grey section header) are `review` always. In doubt, it is a `review`.
 
 ///|
 /// What the reviewer is told, before the request's data.
@@ -98,6 +98,8 @@ pub let instructions : String = {
     #|Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
     #|
     #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+    #|
+    #|`plan` is the text of the app's design plan, null when it has none. A plan names the app's signature: the one element that shows the app's subject rather than names it, and the screens that hold it; or it says there is none and why, a valid answer for an app that is better plain. Compare the captures with it, once for the app, and let that stand for the AD-148 question of `rubric`. Raise one `warning`, AD-148 first in its `guidance` and its `element` null, on the first capture of scope of the main screen that holds content, when the plan has neither a signature nor a reason for none, or when the signature it names is not drawn on a screen it says holds it. What an app of any subject could show as it is (a check, a stock symbol, the accent color, a feeling, the words alone) is no signature, whatever the plan calls it. Raise nothing about it when the signature is drawn, when the plan gives its reason for none, or when no capture of scope is of a screen and state that should hold it. The plan is here for this comparison alone: a departure from any other part of it is no finding.
   "\{before} \{severity_rule} \{after}"
 }
 
@@ -124,6 +126,9 @@ pub struct Request {
   /// What the rules could not judge of the current evidence.
   unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
+  /// The text of the app's design plan, whose signature the captures are
+  /// compared with; none when the project has no plan.
+  plan : String?
   /// The base's capture of each changed id: what taste is compared with.
   approved : FixedArray[Capture]
   /// The owner's critiques recalled for each capture of scope.
@@ -187,6 +192,10 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "unjudged": ToJson::to_json(self.unjudged),
     "guidance": ToJson::to_json(self.guidance),
     "rubric": rubric(self.guidance),
+    "plan": match self.plan {
+      Some(plan) => Json::string(plan)
+      None => Json::null()
+    },
     "approved": ToJson::to_json(self.approved),
     "critiques": ToJson::to_json(self.critiques),
     "recurring": ToJson::to_json(self.recurring),
@@ -248,14 +257,15 @@ pub impl ToJson for Request with fn to_json(self) {
 /// The request for `current`'s review against `base`, the evidence last
 /// reviewed: the captures in scope, every finding the rules make on all of
 /// `current`, the catalog entries a reviewer judges on their platforms,
-/// each changed capture's approved one, and the owner's `critiques`
-/// recalled for the captures most like them.
+/// each changed capture's approved one, the app's design `plan`, and the
+/// owner's `critiques` recalled for the captures most like them.
 pub fn request(
   current : Evidence,
   base : Evidence?,
   system : @tokens.DesignSystem,
   catalog : Array[@design.Entry],
   critiques~ : Array[Critique] = [],
+  plan? : String,
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
@@ -279,6 +289,7 @@ pub fn request(
     findings: FixedArray::from_array(run(all, ids, system)),
     unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
+    plan,
     approved: FixedArray::from_array(
       match base {
         Some(base) =>
@@ -318,6 +329,14 @@ pub fn Judged::key(self : Judged) -> String {
   }
   let first = if self.guidance.length() > 0 { self.guidance[0] } else { "" }
   "reviewer:\{first}:\{state}#\{self.element.unwrap_or("")}"
+}
+
+///|
+/// Whether the finding is on the app's signature, as the instructions have
+/// it cited: it rests on the plan and every screen that holds the
+/// signature, not on its capture alone.
+fn Judged::on_signature(self : Judged) -> Bool {
+  self.element is None && self.guidance.iter().next() == Some("AD-148")
 }
 
 ///|
@@ -490,7 +509,8 @@ pub fn Record::intact(self : Record) -> Bool {
 /// an id and a digest. Of `last`, the record of the review before, the
 /// findings on captures this request holds with the same digest stand: a
 /// fault on a picture that did not change keeps the severity and the key it
-/// was first given, whatever this reviewer calls it, or leaves unsaid.
+/// was first given, whatever this reviewer calls it, or leaves unsaid. One
+/// on the app's signature never stands.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -505,6 +525,7 @@ pub fn Record::new(
     None => ([], [])
   }
   let unchanged = (j : Judged) => {
+    !j.on_signature() &&
     before.iter().any(c => c.0 == j.capture && captures.contains(c))
   }
   let standing = found.iter().filter(unchanged).collect()
@@ -583,7 +604,7 @@ pub fn Request::read(
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
     "uncovered", "failed", "left_out", "findings", "unjudged", "guidance", "rubric",
-    "approved", "critiques", "recurring", "digest",
+    "plan", "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -678,7 +699,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Missing =>
       "No review record was given: run `review run` on this request. When the reviewer is unavailable, the change waits; nothing stands in for the review."
     Stale =>
-      "The record answers another request: the evidence, the design system or the base changed since. Run `review request` and `review run` again."
+      "The record answers another request: the evidence, the design system, the design plan or the base changed since. Run `review request` and `review run` again."
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
