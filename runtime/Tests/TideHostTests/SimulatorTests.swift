@@ -106,8 +106,8 @@ final class SimulatorTests: XCTestCase {
     func testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened() {
         let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
                         Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)]
-        func device(_ command: HostCommand, opened: [String: String] = [:]) -> String {
-            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants)
+        func device(_ command: HostCommand, opened: [String: String] = [:], first: String = "iPhone") -> String {
+            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants, first: first)
         }
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "ipad-dark")), "iPad")
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "iphone-light")), "iPhone")
@@ -115,7 +115,10 @@ final class SimulatorTests: XCTestCase {
         store.store = Variant("ipad-13", platform: "iPad", width: 1032, height: 1376)
         XCTAssertEqual(device(store), "iPad", "a store screenshot's display")
         XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a": "iPad"]), "iPad")
-        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the iPhone's")
+        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the first's")
+        XCTAssertEqual(device(HostCommand(.catalog), first: "iPad"), "iPad")
+        store.store = Variant("mac", platform: "Mac", width: 900, height: 600)
+        XCTAssertEqual(device(store), "iPhone", "no simulator is a Mac's: the first refuses it")
     }
 
     /// A host of one simulator that draws nothing: what each was asked, and
@@ -172,6 +175,23 @@ final class SimulatorTests: XCTestCase {
         }
         XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
         XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+    }
+
+    func testOnlyTheSimulatorsOfTheTargetsStart() throws {
+        func started(_ targets: Set<String>, _ variants: [String]) throws -> [String] {
+            var started: [String] = []
+            let hosts = try SimulatorHosts(targets: targets) { device in
+                started.append(device)
+                return StillHost(device)
+            }
+            XCTAssertEqual(hosts.catalog.prototype, "P")
+            _ = hosts.handle(HostCommand(.catalog))
+            for variant in variants { _ = hosts.handle(HostCommand(.open, session: variant, scenario: "s", variant: variant)) }
+            return started
+        }
+        XCTAssertEqual(try started(["iPadOS", "macOS"], ["ipad"]), ["iPad"])
+        XCTAssertEqual(try started(["iOS", "iPadOS"], ["iphone", "ipad"]), ["iPhone", "iPad"])
+        XCTAssertEqual(try started(["iOS", "macOS"], ["iphone"]), ["iPhone"])
     }
 
     func testAReloadIsEverySimulatorsWithTheFirstError() throws {

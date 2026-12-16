@@ -323,26 +323,31 @@ public final class SimulatorHosts: Hosting {
     private var classes: [String: String] = [:]
     private var changed: (@MainActor (ReloadReport) -> Void)?
 
-    /// Starts the iPhone's at once: its catalog is the prototype's.
-    public init(_ start: @escaping (String) throws -> any SimulatorHosting) throws {
+    /// The device class started at once, its catalog the prototype's: every
+    /// command that names no session or variant goes to it.
+    private let firstClass: String
+
+    /// Starts the iPad's at once where `targets`, the target platforms the
+    /// project declares, name iPadOS and not iOS, else the iPhone's.
+    public init(targets: Set<String>? = nil, _ start: @escaping (String) throws -> any SimulatorHosting) throws {
         self.start = start
-        hosts["iPhone"] = try start("iPhone")
+        firstClass = targets.map { $0.contains("iPadOS") && !$0.contains("iOS") } == true ? "iPad" : "iPhone"
+        hosts[firstClass] = try start(firstClass)
     }
 
-    /// The iOS host every command without a session or variant goes to.
-    private var first: any SimulatorHosting { hosts["iPhone"]! }
+    private var first: any SimulatorHosting { hosts[firstClass]! }
     public var catalog: Catalog { first.catalog }
     public var revision: String { first.revision }
-    /// The runtime the iPhone's simulator reported at its launch.
+    /// The runtime the first simulator reported at its launch.
     public var runtime: HostRuntime { first.runtime }
 
     /// The device class `command` draws in: its session's, `opened` the
-    /// class of each open session, else its variant's, the iPhone's when
-    /// it names none.
-    static func deviceClass(of command: HostCommand, opened: [String: String], variants: [Variant]) -> String {
+    /// class of each open session, else its variant's, `first` when it
+    /// names none or one no simulator draws, which that host refuses.
+    static func deviceClass(of command: HostCommand, opened: [String: String], variants: [Variant], first: String) -> String {
         if let session = command.session, let known = opened[session] { return known }
         let platform = command.store?.platform ?? command.variant.flatMap { id in variants.first { $0.id == id }?.platform }
-        return platform == "iPad" ? "iPad" : "iPhone"
+        return platform.flatMap { Variant.devices[$0]?.host == .iOS ? $0 : nil } ?? first
     }
 
     public func handle(_ command: HostCommand) -> HostReply {
@@ -354,7 +359,7 @@ public final class SimulatorHosts: Hosting {
             merged.buildSeconds = reports.map(\.buildSeconds).reduce(0, +)
             return HostReply(reload: merged)
         }
-        let device = SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants)
+        let device = SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants, first: firstClass)
         let host: any SimulatorHosting
         do {
             host = try hosts[device] ?? started(device)
