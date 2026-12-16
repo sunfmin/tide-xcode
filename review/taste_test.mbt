@@ -2119,8 +2119,10 @@ test "target_size: a Form DatePicker iOS puts under its label is the row's; a pi
 ///|
 test "mac_sizing: a grid's plain picture buttons are as tall as their pictures; a push button or field framed 44 pt is sized to a touch target" {
   let sized = (role, w : Double, h : Double, prominent : Bool) => {
+    // A label that fits one line of the narrowest: a wrapped one makes its
+    // button's height.
     el("day", role, [643, 93, w, h], fields={
-      "label": "December 1, no kolam",
+      "label": "Dec 1",
       "points": 13.0,
       "prominent": Json::boolean(prominent),
     })
@@ -2207,4 +2209,21 @@ test "spacing: a column aligned on its trailing edge has leading edges where its
   assert_eq(mirrored([first, second]), [])
   let off = line("text-2", "6 AM – 9 AM", [298, 370.5, 62, 13], points=13)
   assert_eq(mirrored([first, off]), ["spacing:S/s#text-2"])
+}
+
+///|
+test "mac_sizing: a plain button outside a List whose label wraps is as tall as its lines; one of a short label framed 44 pt is judged" {
+  let button = (label : String) => {
+    el("item-long", "button", [1084, 188, 309, 56], fields={
+      "label": Json::string(label),
+      "points": 13.0,
+    })
+  }
+  // A name of 100 characters, wrapped to three lines of 13 pt text.
+  let long = "Raga of the late evening, sung after sunset when the lamps are lit and the long day is done, slowly."
+  assert_eq(long.length(), 100)
+  assert_eq(finds("mac_sizing", [button(long)], platform="macOS"), [])
+  assert_eq(finds("mac_sizing", [button("Add")], platform="macOS"), [
+    "mac_sizing:S/s#item-long",
+  ])
 }
