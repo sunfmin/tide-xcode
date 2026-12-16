@@ -723,13 +723,7 @@ final class SimulatorTests: XCTestCase {
             for dark in [false, true] {
                 let said = "\(platform) \(dark ? "dark" : "light")"
                 let variant = Variant("prompt-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
-                var elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
-                // An iPad's bar is read at its large title's height now and
-                // then, over the field, whose color is then not told: the
-                // settled bar, 54 pt, is the one judged.
-                for _ in 0..<3 where elements.contains(where: { $0.role == "toolbar" && $0.frame[3] > 100 }) && platform == "iPad" {
-                    elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
-                }
+                let elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
                 func field(_ id: String) throws -> Element { try XCTUnwrap(elements.first { $0.id == id }, "\(said): \(elements)") }
                 func contrast(_ id: String) throws -> Double {
                     let element = try field(id)

@@ -213,7 +213,8 @@ final class Canvas {
     }
 
     /// Turns the run loop while a view controller transition, such as a
-    /// navigation push, is under way, for at most a second: a frame is of
+    /// navigation push, is under way, or a bar whose title is inline still
+    /// has its large title's height, for at most a second: a frame is of
     /// the state reached, never of the way to it. A scroll indicator's fade
     /// is no transition.
     private func settle() {
@@ -221,8 +222,14 @@ final class Canvas {
             controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
                 || controller.presentedViewController.map(transitioning) == true
         }
+        // UIKit lowers such a bar a turn or two after it is laid out, in no
+        // transition: 4 of 300 iPad captures read 106 pt for 54 (iOS 27.2).
+        func lowering(_ view: UIView) -> Bool {
+            guard let bar = view as? UINavigationBar else { return view.subviews.contains(where: lowering) }
+            return bar.topItem?.largeTitleDisplayMode == .never && bar.bounds.height > bar.sizeThatFits(bar.bounds.size).height + 0.5
+        }
         let deadline = Date().addingTimeInterval(1)
-        while transitioning(container), Date() < deadline {
+        while transitioning(container) || lowering(window), Date() < deadline {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
         window.layoutIfNeeded()
