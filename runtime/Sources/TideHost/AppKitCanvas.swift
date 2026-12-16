@@ -629,6 +629,15 @@ final class Canvas {
                let pane = Accessibility.frame(first).map(inScene), pane.width < scene.width {
                 found.append(Found(id: nil, role: "sidebar", frame: pane))
             }
+            // A chart is one element whatever it draws, its marks its own:
+            // its label and its value the app's, as VoiceOver reads them.
+            if role == "AXUnknown" || role == "AXGroup", Evidence.isChart(element), let frame = Canvas.drawnFrame(element).map(inScene) {
+                found.append(Found(
+                    id: Accessibility.string(element, "Identifier"), role: "chart", label: Accessibility.label(element),
+                    value: Accessibility.string(element, "ValueDescription"), frame: frame, scrolls: scrolls, port: port
+                ))
+                return
+            }
             // SwiftUI gives a `Gauge` a value and no role (macOS 27.2).
             let valued = role == "AXUnknown" && Accessibility.attribute(element, "Value") != nil
             if var mapped = Canvas.roles[role] ?? (valued ? "progress" : nil), let frame = Canvas.drawnFrame(element).map(inScene) {

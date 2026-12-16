@@ -203,6 +203,19 @@ enum Evidence {
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
 
+    /// Whether `element` is a Swift Charts `Chart`: it carries the chart
+    /// descriptor Swift Charts gives VoiceOver (`AXChartDescriptor`),
+    /// itself or, where the app makes it one element over its marks
+    /// (`.accessibilityElement(children: .ignore)`), on the node of SwiftUI's
+    /// it hides, which no accessibility child reaches (macOS 27.2).
+    static func isChart(_ element: NSObject) -> Bool {
+        func describes(_ node: NSObject) -> Bool {
+            node.responds(to: NSSelectorFromString("accessibilityChartDescriptor")) && node.value(forKey: "accessibilityChartDescriptor") != nil
+        }
+        let hidden = Mirror(reflecting: element).children.first { $0.label == "children" }?.value as? [NSObject] ?? []
+        return describes(element) || hidden.contains(where: describes)
+    }
+
     /// Reads each unnamed stock control of `found` at the indexes `stock`
     /// (an iOS `Toggle`'s `UISwitch`) lying within a named
     /// element of its role as that element's `part`, named as it is: as

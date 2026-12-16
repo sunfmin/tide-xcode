@@ -1711,3 +1711,41 @@ test "the restatement question holds the standing findings that are candidates, 
     [(Some(1), Some("send"))],
   )
 }
+
+///|
+test "contrast: a chart's own text is in no element, and the chart is counted under unjudged, saying so" {
+  // As the hosts read a Swift Charts `Chart` the app labels: one element,
+  // its axis labels and annotations drawn in it and read by no host.
+  let chart : Map[String, Json] = {
+    "id": "laps",
+    "role": "chart",
+    "label": "Laps",
+    "value": "8 laps, best 36.8",
+    "frame": [16, 120, 358, 210],
+  }
+  for
+    platform in [("iPadOS", "iOS", "1032x1376"), ("macOS", "macOS", "880x560")] {
+    let captures = [
+      capture(
+        "S",
+        "s",
+        [chart, text("title")],
+        platform=platform.0,
+        host=platform.1,
+        size=platform.2,
+      ),
+    ]
+    assert_eq(found(captures).filter(f => f.0.has_prefix("contrast")), [])
+    let counted = @review.unjudged(evidence("r1", captures).captures())
+      .filter(u => u.rule == "contrast")
+      .map(u => (u.elements, u.of, u.why.contains("chart")))
+    assert_eq(counted, [(1, 2, true)])
+  }
+  // One hidden from VoiceOver shows nothing a rule reads.
+  let hidden = chart.copy()
+  hidden["hidden"] = true
+  assert_eq(
+    unjudged([capture("S", "s", [hidden])]).filter(u => u.0 == "contrast"),
+    [],
+  )
+}

@@ -300,6 +300,7 @@ let roles : Array[String] = [
   "toolbar",
   "sidebar",
   "progress",
+  "chart",
   ..Array::from_fixed_array(interactive),
 ]
 
