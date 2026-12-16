@@ -328,6 +328,14 @@
       "end": 779,
       "hash": "389e0a3db3e671d0",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver clicks, types and scrolls the Tasks list through its own views', '...pushes each frame to every attached client, and a reload starts a new generation' and '...reconnects a socket...' assert the inputs, frames, reloads and sockets over real HTTP"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 284,
+      "end": 454,
+      "hash": "04356d131c2950bc",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver passes the shared Moonlight conformance suite...', '...discovers, selects, resets and changes the variant...' and '...pins a frame with the state it was drawn at...' assert each command's answer over real HTTP"
     }
   ],
   "kept_levels": [
