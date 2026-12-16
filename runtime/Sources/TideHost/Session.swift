@@ -119,7 +119,7 @@ public final class Session {
             session: id, scenario: scenario, screen: screen, variant: variant.id,
             platform: variant.platform, rightToLeft: variant.layoutDirection == .rightToLeft, host: Session.host.rawValue,
             presentation: presentation, revision: revision, semantics: semantics,
-            elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar),
+            elements: Evidence.elements(found, png: png, scale: scale, window: canvas.size, sidebar: canvas.sidebar, pictures: canvas.pictures),
             approximations: Canvas.approximations(of: variant), runtime: .current,
             undrawn: undrawn.isEmpty ? nil : undrawn, beyond: beyond
         )

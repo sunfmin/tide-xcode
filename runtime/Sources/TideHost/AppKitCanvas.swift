@@ -633,6 +633,16 @@ final class Canvas {
         }
     }
 
+    /// Where the window, and each sheet drawn over it, draws its pictures, in
+    /// the scene's points.
+    var pictures: [CGRect] {
+        drawnWindows.flatMap { window, _, inScene in
+            guard let content = window.contentView else { return [CGRect]() }
+            let frame = content.superview ?? content
+            return (frame.layer.map { Pictures.frames(under: $0) } ?? []).map { inScene(window.convertToScreen(frame.convert(frame.convertFromLayer($0), to: nil))) }
+        }
+    }
+
     /// The screen frames of the views shown in `window` that are `wanted`.
     private static func shown(in window: NSWindow, _ wanted: (NSView) -> Bool) -> [NSRect] {
         guard let content = window.contentView else { return [] }

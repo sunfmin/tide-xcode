@@ -1157,6 +1157,12 @@ source = "docs/adr/0039-text-as-drawn.md:25"
 check = ["test the starter's quiet text is 4.5:1 and more on every surface and on the sidebar's glass"]
 
 [[promise]]
+name = "a-picture-is-no-text-and-no-fill"
+says = "Neither a control's text color nor its prominence is read where it draws a picture"
+source = "docs/adr/0053-a-picture-in-a-control.md:7"
+check = ["test MacCanvasInkTests/testAPictureButtonHasNoTextColorAndIsNotProminent, SimulatorTests/testAPictureButtonHasNoTextColorAndIsNotProminent"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"
