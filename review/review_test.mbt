@@ -1414,6 +1414,16 @@ fn restating(
 }
 
 ///|
+/// The candidates of each finding the question asks of.
+fn candidates(question : Json) -> Array[Json?] {
+  guard question is Object({ "findings": Array(asked), .. }) else { [] }
+  asked.map(f => {
+    guard f is Object(f) else { None }
+    f.get("candidates")
+  })
+}
+
+///|
 /// A reviewer's answer that pairs each finding with a standing one.
 fn restated_answer(pairs : Array[(Int32, Int32)]) -> Json {
   {
@@ -1501,24 +1511,63 @@ test "a fault the next reviewer names on another element, entry or platform is l
       Some("reviewer:AD-082:list/loaded#day.12-20"),
     ],
   )
-  // Each is asked against the standing ones of its own screen and state, by
+  // Each is asked against the standing ones of its own screen, by
   // its words, with no severity to lead the answer.
-  guard question is Object(q) && q.get("findings") is Some(Array(asked)) else {
-    fail("no findings")
-  }
-  assert_eq(
-    asked.map(f => {
-      guard f is Object(f) else { None }
-      assert_true(!f.contains("severity"))
-      f.get("candidates")
-    }),
-    [Some([0]), Some([0]), Some([0]), Some([1])],
-  )
+  assert_true(!question.stringify().contains("severity"))
+  assert_eq(candidates(question), Array::make(4, Some([0, 1])))
   // An answer that says none restates leaves every finding in the list.
   let (_, record) = restating(r, found, last, [])
   guard outcome(r, Some(record)).get("warnings") is Some(Array([_])) else {
     fail("the warning is not listed")
   }
+}
+
+///|
+test "a fault the next reviewer cites on another state of its screen is listed once; another screen's, or a redrawn picture's, is no candidate" {
+  let request = (redrawn : String) => {
+    let list = (state, platform, digest) => {
+      let shown = [button("shoots")]
+      capture("list", state, shown, platform~, host=platform, digest~)
+    }
+    @review.request(
+      evidence("r", [
+        list("many", "macOS", "d1"),
+        list("many", "iOS", "d1"),
+        list("long", "iOS", redrawn),
+        list("loaded", "macOS", "d1"),
+        list("loaded", "iOS", "d1"),
+        capture("detail", "many", [button("delete")]),
+      ]),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let r = request("d1")
+  guard r.scope().ids() is [many_mac, many, long, loaded_mac, loaded, detail] else {
+    fail("another scope")
+  }
+  let last = reviewed(r, [
+    on(r, many_mac, Some("shoots"), "AD-145"),
+    on(r, many, None, "AD-145"),
+    on(r, long, None, "AD-190"),
+  ])
+  let found = [
+    on(r, loaded_mac, Some("shoots"), "AD-010"),
+    on(r, loaded, None, "AD-076"),
+    on(r, many, None, "AD-190"),
+    on(r, detail, None, "AD-190"),
+  ]
+  let (question, record) = restating(r, found, last, [(0, 0), (1, 1), (2, 2)])
+  assert_eq(candidates(question), Array::make(3, Some([0, 1, 2])))
+  assert_eq(record.restated.length(), 3)
+  assert_eq(record.findings.map(f => f.key()), [
+    "reviewer:AD-145:list/many#shoots", "reviewer:AD-145:list/many#", "reviewer:AD-190:list/long#",
+    "reviewer:AD-190:detail/many#",
+  ])
+  // The long list drawn anew: what stood on it is no candidate.
+  let (question, _) = restating(request("d2"), found, last, [])
+  assert_eq(candidates(question), Array::make(3, Some([0, 1])))
 }
 
 ///|
