@@ -159,6 +159,17 @@ fn Box::union(self : Box, other : Box) -> Box {
 }
 
 ///|
+/// Whether `self` and `other` partly cover each other, by more than half a
+/// point each way, neither within the other.
+fn Box::overlaps(self : Box, other : Box) -> Bool {
+  let wide = @cmp.minimum(self.x + self.w, other.x + other.w) -
+    @cmp.maximum(self.x, other.x)
+  let tall = @cmp.minimum(self.y + self.h, other.y + other.h) -
+    @cmp.maximum(self.y, other.y)
+  wide > 0.5 && tall > 0.5 && !self.within(other) && !other.within(self)
+}
+
+///|
 /// Whether `self` lies within `other`, to half a point.
 fn Box::within(self : Box, other : Box) -> Bool {
   self.x >= other.x - 0.5 &&
@@ -783,15 +794,50 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       guard i != j && parent_of[i] == parent_of[j] && b.box() is Some(bb) else {
         continue
       }
-      let wide = @cmp.minimum(ab.x + ab.w, bb.x + bb.w) -
-        @cmp.maximum(ab.x, bb.x)
-      let tall = @cmp.minimum(ab.y + ab.h, bb.y + bb.h) -
-        @cmp.maximum(ab.y, bb.y)
-      if wide > 0.5 && tall > 0.5 && !ab.within(bb) && !bb.within(ab) {
+      if ab.overlaps(bb) {
         return true
       }
     }
     false
+  })
+  // A bar the app insets over a scroll view's edge (the starter's undo bar,
+  // any `safeAreaInset`) lies in that edge's half of the window and stands
+  // over what scrolls past the edge there. What lies whole between the top
+  // of what stands so and the foot (or its foot and the head) is the bar's:
+  // the gap from it to what scrolls is the scroll position's, not the
+  // layout's, whether or not the two overlap.
+  let mut bar_top : Double? = None
+  let mut bar_foot : Double? = None
+  if win is Some(wb) {
+    let middle = wb.y + wb.h / 2.0
+    for a in placed {
+      guard a.box() is Some(ab) && ab.within(wb) else { continue }
+      for b in placed {
+        // What no `container` holds stands over what it lies in: a row that
+        // is a button holds no other element.
+        guard b.box() is Some(bb) &&
+          (ab.overlaps(bb) || (ab.within(bb) && !grouping(b.role))) else {
+          continue
+        }
+        if bb.y + bb.h > wb.y + wb.h + 0.5 &&
+          ab.y >= middle &&
+          (bar_top is None || bar_top.unwrap() > ab.y) {
+          bar_top = Some(ab.y)
+        }
+        if bb.y < wb.y - 0.5 &&
+          ab.y + ab.h <= middle &&
+          (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) {
+          bar_foot = Some(ab.y + ab.h)
+        }
+      }
+    }
+  }
+  let barred = placed.map(a => {
+    guard a.box() is Some(ab) && win is Some(wb) && ab.within(wb) else {
+      return false
+    }
+    (bar_top is Some(t) && ab.y >= t - 0.5) ||
+    (bar_foot is Some(f) && ab.y + ab.h <= f + 0.5)
   })
   // Whether `e` lies in the rows of the section whose header holds `header`,
   // on iOS or iPadOS: the List or Form lays it out there, not under it.
@@ -812,6 +858,7 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     for j, b in placed {
       guard i != j &&
         !covered[j] &&
+        barred[i] == barred[j] &&
         parent_of[i] == parent_of[j] &&
         !in_section(a, b) &&
         !in_section(b, a) &&

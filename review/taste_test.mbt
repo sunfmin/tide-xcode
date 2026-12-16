@@ -2373,3 +2373,61 @@ test "mac_sizing: a plain button whose label is a drawing is as tall as it; one 
     "mac_sizing:S/s#tray.cell-1",
   ])
 }
+
+///|
+test "spacing: a grid tile scrolled under the undo bar, its foot hidden by the bar's ground, is not measured against the bar; siblings 2 pt apart are" {
+  let size = "393x852"
+  let tile = (id : String, frame : Array[Double], filled : Bool) => {
+    el(
+      id,
+      "button",
+      frame,
+      fields=if filled {
+        { "label": Json::string(id), "background": "#FFFFFF" }
+      } else {
+        { "label": Json::string(id) }
+      },
+    )
+  }
+  // Marani's cellar floor in `delete-item` (tide-xcode 0.1.79, iPhone).
+  let screen = [
+    el("container", "container", [0, 0, 393, 852], fields={
+      "background": "#FFFFFF",
+    }),
+    el("container-2", "container", [0, 0, 393, 852], fields={
+      "background": "#FFFFFF",
+    }),
+    tile("item-first", [16, 184, 172.5, 188.5], true),
+    tile("item-third", [204.5, 184, 172.5, 166.5], true),
+    tile("item-4", [16, 388.5, 172.5, 188.5], true),
+    tile("item-5", [204.5, 388.5, 172.5, 188.5], true),
+    tile("item-6", [16, 593.5, 172.5, 166.5], true),
+    tile("item-7", [204.5, 593.5, 172.5, 188.5], true),
+    tile("item-8", [16, 798, 172.5, 188.5], false),
+    tile("item-9", [204.5, 798, 172.5, 188.5], false),
+    line("items.deleted", "Qvevri Deleted", [36, 796, 112.5, 20.5]),
+    el("items.undo", "button", [313, 784, 44, 44], fields={
+      "label": "Undo",
+      "background": "#FFFFFF",
+    }),
+  ]
+  assert_eq(finds("spacing", screen, size~), [])
+  // A List's last visible row ends 1 pt above the Undo; the next runs
+  // under the bar and past the window's foot.
+  let rows = [
+    screen[0],
+    screen[1],
+    tile("row-6", [16, 700, 361, 83], true),
+    tile("row-7", [16, 783, 361, 83], true),
+    line("items.deleted", "Qvevri Deleted", [36, 796, 112.5, 20.5]),
+    el("items.undo", "button", [313, 784, 44, 44], fields={
+      "label": "Undo",
+      "background": "#FFFFFF",
+    }),
+  ]
+  assert_eq(finds("spacing", rows, size~), [])
+  // Two siblings laid out 2 pt apart, under no bar.
+  let one = tile("one", [16, 184, 172.5, 100], true)
+  let two = tile("two", [16, 286, 172.5, 100], true)
+  assert_eq(finds("spacing", [one, two], size~), ["spacing:S/s#two"])
+}
