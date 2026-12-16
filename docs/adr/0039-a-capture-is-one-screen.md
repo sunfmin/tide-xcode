@@ -6,7 +6,7 @@ Accepted 2026-12-16. Claude, for Felix, from the trial of 0.1.51: on the iPhone 
 
 Each host measures its scroll containers as it reads a frame. Where one holds more than it shows, the capture carries `beyond`, the points of content above and below. `evidence` names each such state with its variants, and the reviewer is told that what lies beyond was not seen. It blocks nothing: a long list runs past any screen.
 
-A scenario may name the item its finished frame is scrolled to, `scroll:`. The rest of a form is then a state like any other: captured in every variant, covered by the rules and approved in Moonlight with no second kind of capture. A scenario scrolled to an item its capture does not show is `failing`.
+A scenario that names an item, `scroll:`, is captured scrolled to it in every variant. The rest of a form is then a state like any other, with no second kind of capture for coverage, the rules or approval. A scenario scrolled to an item its capture does not show is `failing`.
 
 The host reads a scrolled session once it has settled. A list scrolls by the heights it estimates for rows not yet laid out, so the first scroll stops short at a large text size, and the view scrolls once more when they are.
 

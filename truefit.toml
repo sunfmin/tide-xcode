@@ -1065,3 +1065,9 @@ name = "scrolled-to-nothing-is-failing"
 says = "A scenario scrolled to an item its capture does not show is `failing`."
 source = "docs/adr/0039-a-capture-is-one-screen.md:9"
 check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest"]
+
+[[promise]]
+name = "scenario-captured-scrolled-to-its-item"
+says = "A scenario that names an item, `scroll:`, is captured scrolled to it in every variant."
+source = "docs/adr/0039-a-capture-is-one-screen.md:9"
+check = ["test HostTests/testACaptureSaysWhatItsScreenHoldsBeyondItAndAScenarioScrollsToTheRest, SimulatorTests/testAFormsLowerHalfIsNamedAndCapturedWhereItsCutPickerSaysSo"]
