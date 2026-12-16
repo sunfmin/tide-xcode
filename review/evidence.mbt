@@ -170,6 +170,28 @@ pub struct Evidence {
   uncovered : FixedArray[Uncovered]
   /// Each platform whose host failed, drawing none of it.
   failed : FixedArray[Failed]
+  /// Each platform of the project the run was not asked to draw: with any,
+  /// the evidence is partial, and passes no review.
+  left_out : FixedArray[@design.Platform]
+}
+
+///|
+/// The evidence without its captures of `platforms`: what partial evidence
+/// that left them out is compared with, as it says nothing of them.
+pub fn Evidence::without(
+  self : Evidence,
+  platforms : FixedArray[@design.Platform],
+) -> Evidence {
+  let kept = self.captures
+    .iter()
+    .filter(c => !platforms.contains(c.variant.platform))
+  { ..self, captures: FixedArray::from_iter(kept), }
+}
+
+///|
+/// `platforms` as JSON, each by its name.
+pub fn platform_names(platforms : FixedArray[@design.Platform]) -> Json {
+  ToJson::to_json(platforms.map(p => p.name()))
 }
 
 ///|
@@ -307,13 +329,13 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
 }
 
 ///|
-/// The platform `o` names under `platform`.
-fn platform(o : @input.Obj) -> @design.Platform raise @input.InputError {
-  let name = o.string("platform")
+/// The platform named `name`, which `at` holds.
+fn platform(
+  name : String,
+  at : String,
+) -> @design.Platform raise @input.InputError {
   guard @design.Platform::parse(name) is Some(platform) else {
-    raise @input.BadInput(
-      "\{o.at("platform")} `\{name}` is none of iOS, iPadOS, macOS",
-    )
+    raise @input.BadInput("\{at} `\{name}` is none of iOS, iPadOS, macOS")
   }
   platform
 }
@@ -331,7 +353,7 @@ fn capture(json : Json, path : String) -> Capture raise @input.InputError {
       ])
     None => raise @input.BadInput("\{path} lacks `variant`")
   }
-  let platform = platform(v)
+  let platform = platform(v.string("platform"), v.at("platform"))
   {
     screen: o.string("screen"),
     state: o.string("state"),
@@ -375,7 +397,7 @@ pub fn Evidence::read(
   at~ : String = "",
 ) -> Evidence raise @input.InputError {
   let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
-    "revision", "captures", "uncovered", "failed",
+    "revision", "captures", "uncovered", "failed", "left_out",
   ])
   let captures = o
     .items("captures")
@@ -418,14 +440,22 @@ pub fn Evidence::read(
       let f = @input.Obj::new(f, "\{o.at("failed")}[\{i}]", [
         "platform", "host", "why",
       ])
-      { platform: platform(f), host: f.string("host"), why: f.string("why"), }
+      {
+        platform: platform(f.string("platform"), f.at("platform")),
+        host: f.string("host"),
+        why: f.string("why"),
+      }
     })
+  let left_out = o
+    .strings("left_out")
+    .map(name => platform(name, o.at("left_out")))
   {
     revision: o.string("revision"),
     captures: FixedArray::from_array(trusted),
     historical: FixedArray::from_array(historical),
     uncovered: FixedArray::from_array(uncovered),
     failed: FixedArray::from_array(failed),
+    left_out: FixedArray::from_array(left_out),
   }
 }
 
@@ -629,14 +659,15 @@ pub(all) struct Drawn {
 
 ///|
 /// The evidence file of `revision` holding `captures`, the scenarios left
-/// `uncovered` when any is, and the platforms whose host `failed` when any
-/// did, as `Evidence::read` reads it. What a host does not read, it leaves
-/// out.
+/// `uncovered` when any is, the platforms whose host `failed` when any did,
+/// and those `left_out` when the run was asked for others alone, as
+/// `Evidence::read` reads it. What a host does not read, it leaves out.
 pub fn drawn(
   revision : String,
   captures : Array[Drawn],
   uncovered~ : Array[Uncovered] = [],
   failed~ : Array[Failed] = [],
+  left_out~ : FixedArray[@design.Platform] = [],
 ) -> Json {
   let file = captures.map(c => {
     let capture : Map[String, Json] = {
@@ -662,6 +693,9 @@ pub fn drawn(
   }
   if !failed.is_empty() {
     json["failed"] = ToJson::to_json(failed)
+  }
+  if left_out.length() > 0 {
+    json["left_out"] = platform_names(left_out)
   }
   Json::object(json)
 }

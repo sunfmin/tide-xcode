@@ -1,0 +1,10 @@
+{
+  "tree": "698d7dd9d9bccb0822312e451f2523794049ca29+7c9d979c1ea57e60",
+  "lines": 118,
+  "serves": "tide-xcode#219",
+  "considered": "the failed-platform path of evidence, review and check (reused where its shape fits; its message names a host's failure, so left_out is its own field), the set-aside of the last evidence (reused for both directories), Platform::parse and coded (reused)",
+  "reviewer": "codex:01a27cc4-64d9-7a33-87f6-e431086eb6c5:default",
+  "author": "claude-code:52c4198d-c622-533e-a0a3-0d76152050c0:opus",
+  "cut": "In core/json.mbt, feed the existing coded decoder through filter_map into FixedArray::from_iter, keeping the empty default for older requests. In review/evidence.mbt, build the filtered FixedArray directly from the captures iterator. In service/evidence.mbt, use find_first to report the first unsupported platform and pass the manifest already read for explicit selections into draw. In service/evidence_wbtest.mbt, reuse the successful two-host setup for the partial-run assertions, including the host invocation log and whole-evidence snapshot.",
+  "answer": "Made the cuts in core/json.mbt and review/evidence.mbt, and find_first in service/evidence.mbt. Not passing the manifest into draw: without --platform draw must read it itself, inside the set-aside that names the evidence kept, so a parameter adds a case and saves no line. Not merging the tests: they share the project and manifest by the fixture todo, and one test for a failed host and a partial run would hide which broke."
+}

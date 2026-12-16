@@ -35,14 +35,20 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
-    /// iOS shows its prompt once, so a refused list offers Settings, and
-    /// nothing asks again.
+    /// The system shows its prompt once, so a refused list offers Settings,
+    /// by the name the platform's app has, and nothing asks again.
     func testARefusedListOffersSettingsAndAsksNoMore() {
         let run = TideStarter.scenarios.first { $0.id == "list-denied" }!.finish
         XCTAssertEqual(run.state.list, .denied)
         XCTAssertEqual(run.world.pending, [])
         let buttons = TideStarter.semantics(of: run.state).filter { $0.role == "button" }
-        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open Settings"])
+        #if os(macOS)
+        let settings = "System Settings"
+        #else
+        let settings = "Settings"
+        #endif
+        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open \(settings)"])
+        XCTAssertTrue(TideStarter.denial.hasSuffix(" Turn it on in \(settings)."), TideStarter.denial)
     }
 
     /// Add asks for nothing first: it adds an untitled item and opens it,
@@ -220,6 +226,23 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
+    /// At an accessibility size a row's title starts every line at one edge,
+    /// the check's, with the check alone above it; below those it sits beside
+    /// the check.
+    @MainActor
+    func testARowsTitleStartsEveryLineAtOneEdge() throws {
+        func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
+            let row = ItemRow(item: Item("item-1", "Height Height Height Height"))
+                .frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
+            return try Self.lines(row, width: 110, height: 200)
+        }
+        let stacked = try lines(.accessibility1)
+        XCTAssertGreaterThan(stacked.count, 2, "the check, then a title that wraps")
+        XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "the check is alone on its line")
+        for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2) }
+        XCTAssertGreaterThan(try XCTUnwrap(lines(.xxxLarge).first).width, 40, "the title is beside the check")
+    }
+
     /// Where `view` draws anything in a frame of that size, from its top
     /// left; nil where it draws nothing.
     @MainActor
@@ -310,7 +333,7 @@ final class ScenarioTests: XCTestCase {
 
     /// The split view's sidebar keeps its width up to the largest standard
     /// text size, and widens at the accessibility sizes, so a title's words
-    /// stay whole beside the check.
+    /// stay whole under the check.
     func testTheSidebarWidensOnlyAtAccessibilitySizes() {
         XCTAssertEqual(AppRoot.sidebarWidth(.xxxLarge), AppRoot.sidebarWidth(.large))
         XCTAssertEqual(AppRoot.sidebarWidth(.large).ideal, 280)
@@ -340,10 +363,13 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(Self.untranslated(object), ["Title: ja"])
     }
 
-    /// The reason a load failed is the app's words, so it is translated too.
-    func testTheFailureReasonIsAStringOfTheCatalog() throws {
+    /// The words a screen reads from a constant are the app's, so they are
+    /// translated too.
+    func testTheWordsOfTheStatesAreStringsOfTheCatalog() throws {
         let strings = try Self.catalog()["strings"] as! [String: Any]
-        XCTAssertNotNil(strings[TideStarter.failure])
+        for words in [TideStarter.failure, TideStarter.denial, TideStarter.openSettings] {
+            XCTAssertNotNil(strings[words], words)
+        }
     }
 
     private static func catalog() throws -> [String: Any] {

@@ -34,7 +34,8 @@ async fn review_request(
     )
   }
   let base = match change.base {
-    Some(path) => Some(read_evidence(path, "the base evidence"))
+    Some(path) =>
+      Some(read_evidence(path, "the base evidence").without(evidence.left_out))
     None => None
   }
   let evidence = match base {
