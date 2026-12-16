@@ -153,7 +153,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` wholly under a bar or between it and the window's edge, where iOS fades what scrolls there and the host reads no `background` (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar, of which the host reads no `background`, where a row or a sidebar the app fills is. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing (AD-143, AD-144)."
     Primary =>
@@ -173,7 +173,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label) (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text (AD-151, AD-144)."
+      "Warning, taste. More than \{styles_most} distinct size and weight pairs among a capture's text, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number (`Item 1`); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
   }
@@ -361,7 +361,7 @@ fn Capture::form_row(
 /// Whether `header` is the header of a grouped List's or Form's section on
 /// iOS or iPadOS, under `above`, the last row of the section before or what
 /// fills it: a cell read as a heading, as wide as the row and without the
-/// row's fill.
+/// row's fill, where the host could read one.
 fn Capture::section_header(
   self : Capture,
   above : Element,
@@ -380,10 +380,44 @@ fn Capture::section_header(
   .iter()
   .any(row => {
     row.role == "container" &&
-    row.background != header.background &&
+    (row.background is None || row.background != header.background) &&
     row.box() is Some(r) &&
     r.same(a)
   })
+}
+
+///|
+/// The header `e` is in of a List's or Form's section on iOS or iPadOS,
+/// whose cell the host reads as a heading whatever it holds.
+fn Capture::headed_by(self : Capture, e : Element) -> Box? {
+  guard !(self.variant.platform is MacOS) && e.box() is Some(b) else {
+    return None
+  }
+  self.elements
+  .iter()
+  .filter(c => c.role == "container" && c.heading)
+  .filter_map(Element::box)
+  .find_first(h => b.within(h))
+}
+
+///|
+/// The section under `header`, as one box with it: the cells as wide, each
+/// starting where the one above it ends, to half a point as frames round.
+fn Capture::headed_rows(self : Capture, header : Box) -> Box {
+  let mut rows = header
+  while self.elements
+        .iter()
+        .filter(c => c.role == "container" && !c.heading)
+        .filter_map(Element::box)
+        .find_first(r => {
+          r.h > 0.5 &&
+          { ..r, y: 0.0, h: 0.0, }.same({ ..header, y: 0.0, h: 0.0, }) &&
+          (r.y - (rows.y + rows.h)).abs() <= 0.5
+        })
+        is Some(next) {
+    rows = rows.union(next)
+  }
+  rows
 }
 
 ///|
@@ -549,20 +583,6 @@ fn Capture::legible(self : Capture, e : Element) -> Legible {
 }
 
 ///|
-/// Whether `e` is in the header of a List's or Form's section on iOS or
-/// iPadOS, whose cell the host reads as a heading whatever it holds.
-fn Capture::in_section_header(self : Capture, e : Element) -> Bool {
-  !(self.variant.platform is MacOS) &&
-  held(
-    e,
-    self.elements
-    .iter()
-    .filter(c => c.role == "container" && c.heading)
-    .collect(),
-  )
-}
-
-///|
 /// Elements a rule could not judge, so that no finding is read as a pass.
 #derive(Eq, Debug, ToJson)
 pub struct Unjudged {
@@ -580,13 +600,28 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
   let unsure : Map[String, Int32] = Map([])
   let mut drawn = 0
   let mut measured = 0
+  let mut planes = 0
+  let mut faded = 0
   // Text and how much of it has no known size: all, that of a platform with
   // Dynamic Type, the Mac's.
   let every = Ref((0, 0))
   let scaled = Ref((0, 0))
   let mac = Ref((0, 0))
   for c in captures {
+    let system = c.elements
+      .iter()
+      .filter(e => e.role == "toolbar" || e.role == "sidebar")
+      .collect()
     for e in c.elements {
+      if e.role == "container" &&
+        !e.hidden &&
+        e.box() is Some(_) &&
+        !held(e, system) {
+        planes += 1
+        if e.background is None {
+          faded += 1
+        }
+      }
       match c.legible(e) {
         NoText => ()
         Unsure(why) => {
@@ -637,6 +672,12 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
     drawn,
     "a text's color is measured on its pixels, near its token's and not exact",
   )
+  add(
+    Token,
+    faded,
+    planes,
+    "a container's fill is not read where a bar covers or fades all of it",
+  )
   for
     s in [
       (TypeScale, every),
@@ -673,7 +714,7 @@ pub fn run(
           Contrast.finding(
             at,
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-            if c.in_section_header(e) {
+            if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
             } else {
               "use a foreground and background token pair the design system checks for contrast"

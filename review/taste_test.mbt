@@ -501,6 +501,52 @@ test "type_scale: five text styles, or a heading not the largest, trips it" {
 }
 
 ///|
+test "type_scale: an iOS section's header is the heading of its own rows, not of the section before" {
+  // The starter's title field, its section alone, then a headed section
+  // (iOS 27.2, 393 pt wide).
+  let cell = (id : String, y : Double, h : Double, heading : Bool) => {
+    el(id, "container", [16, y, 361, h], fields={
+      "heading": Json::boolean(heading),
+    })
+  }
+  let field = el("title-field", "text_field", [36, 166, 321, 25], fields={
+    "label": "Title",
+    "text": "Lemon rice",
+    "points": 20,
+    "weight": "semibold",
+  })
+  let title = line("title", "Notes", [16, 531.5, 361, 40.5], weight="semibold")
+  title["heading"] = true
+  let notes = line("notes", "Peanuts apart.", [36, 586.5, 321, 20])
+  let more = line("more", "Until noon.", [36, 680, 321, 20])
+  let after = line("after", "Large", [36, 780, 321, 25], points=20.0)
+  let form = [
+    cell("first", 151, 55, false),
+    field,
+    cell("header", 531.5, 40.5, true),
+    title,
+    // Half a point off the header's foot, as frames round.
+    cell("row", 571.5, 94.5, false),
+    notes,
+    cell("row-2", 666, 52, false),
+    more,
+    cell("apart", 766, 52, false),
+    after,
+  ]
+  assert_eq(finds("type_scale", form), [])
+  // Drawn smaller than a row of its own section, any of them, it is judged.
+  title["points"] = 15.0
+  assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
+  title["points"] = 17.0
+  more["points"] = 20.0
+  assert_eq(finds("type_scale", form), ["type_scale:S/s#title"])
+  more["points"] = 17.0
+  // A title in no section's header is the screen's.
+  let screen = form.filter(e => e.get("id") != Some("header"))
+  assert_eq(finds("type_scale", screen), ["type_scale:S/s#title"])
+}
+
+///|
 test "sample_content: developer text trips it; what a person would write does not" {
   for
     said in [
@@ -1047,6 +1093,19 @@ test "spacing: the gap iOS draws before a grouped List's section header is the s
   assert_eq(list_finds(17.5, fill="#F2F2F7"), judged)
   // macOS draws no such gap.
   assert_eq(list_finds(17.5, platform="macOS"), judged)
+}
+
+///|
+test "spacing: a section's header whose fill a bar took, as its row's, is still its header" {
+  let row = el("row", "container", [16, -10, 361, 44])
+  let header = el("header", "container", [16, 51.5, 361, 40.5], fields={
+    "heading": true,
+  })
+  assert_eq(finds("spacing", [row, header]), [])
+  // Both read, and filled alike, they are the app's.
+  row["background"] = "#FFFFFF"
+  header["background"] = "#FFFFFF"
+  assert_eq(finds("spacing", [row, header]), ["spacing:S/s#header"])
 }
 
 ///|
