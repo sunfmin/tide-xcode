@@ -137,7 +137,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1."
+      "Error. Visible, enabled text, a control's label among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (an icon's control, a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, and the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -549,6 +549,20 @@ fn Capture::legible(self : Capture, e : Element) -> Legible {
 }
 
 ///|
+/// Whether `e` is in the header of a List's or Form's section on iOS or
+/// iPadOS, whose cell the host reads as a heading whatever it holds.
+fn Capture::in_section_header(self : Capture, e : Element) -> Bool {
+  !(self.variant.platform is MacOS) &&
+  held(
+    e,
+    self.elements
+    .iter()
+    .filter(c => c.role == "container" && c.heading)
+    .collect(),
+  )
+}
+
+///|
 /// Elements a rule could not judge, so that no finding is read as a pass.
 #derive(Eq, Debug, ToJson)
 pub struct Unjudged {
@@ -659,7 +673,11 @@ pub fn run(
           Contrast.finding(
             at,
             "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
-            "use a foreground and background token pair the design system checks for contrast",
+            if c.in_section_header(e) {
+              "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
+            } else {
+              "use a foreground and background token pair the design system checks for contrast"
+            },
           ),
           id,
         )

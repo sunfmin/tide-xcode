@@ -1109,6 +1109,41 @@ test "unjudged: what a rule lacks to judge is counted, so no finding is not read
 }
 
 ///|
+test "contrast: the header of an iPhone's section is an error that says how the app colors it" {
+  // As the iOS host reads it: a text in its cell, a `container` of a heading.
+  let header = text("header")
+  header["foreground"] = "#7F7F85"
+  header["background"] = "#F2F2F7"
+  header["frame"] = [16, 168, 361, 40]
+  let cell : Map[String, Json] = {
+    "id": "cell",
+    "role": "container",
+    "heading": true,
+    "frame": [16, 168, 361, 40],
+  }
+  let row = cell.copy()
+  row["heading"] = false
+  let says_how = (cell : Map[String, Json], platform : String) => {
+    let e = evidence("r1", [
+      capture("S", "s", [cell, header], platform~, host=platform),
+    ])
+    @review.run(e.captures(), [], system())
+    .map(f => f.finding())
+    .filter(f => f.key() == "contrast:S/s#header")
+    .map(f => {
+      ToJson::to_json(f) is Object({ "fix": String(fix), .. }) &&
+      fix.contains("header: {")
+    })
+  }
+  assert_eq(says_how(cell, "iOS"), [true])
+  assert_eq(says_how(row, "iOS"), [false])
+  assert_eq(says_how(cell, "macOS"), [false])
+  // In a color of the app's that reads, it is none.
+  header["foreground"] = "#5C5C61"
+  assert_eq(says_how(cell, "iOS"), [])
+}
+
+///|
 test "contrast: a Mac sidebar's section header is macOS's, counted unjudged; text beside it is judged" {
   let sidebar : Map[String, Json] = {
     "id": "sidebar",
