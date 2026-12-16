@@ -232,6 +232,26 @@ test "localization: text the locale lacks is an error; verbatim or same-reading 
 }
 
 ///|
+test "a progress's message is judged as text is, and it needs no name or target as a control does" {
+  let waiting = text("loading", label="Loading")
+  waiting["role"] = "progress"
+  waiting["frame"] = [100, 400, 80, 30]
+  waiting["localized"] = false
+  waiting["foreground"] = "#8E8E93"
+  let bare : Map[String, Json] = {
+    "id": "spinner",
+    "role": "progress",
+    "frame": [100, 500, 20, 20],
+  }
+  assert_eq(
+    found([capture("S", "s", [waiting, bare])]).filter(f => {
+      !f.0.has_prefix("coverage")
+    }),
+    [("contrast:S/s#loading", "error"), ("localized:S/s#loading", "error")],
+  )
+}
+
+///|
 test "text scaling: text the same size at an accessibility size, or cut off, is a warning" {
   let fixed = text("title")
   let cut = text("caption", label="Cut off")

@@ -961,6 +961,37 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.map(\.multiline), fields.map(\.multiline), "the evidence says it")
     }
 
+    /// A `ProgressView` and a `Gauge` are each a `progress`: the message its
+    /// text, in the font and the color it is drawn in, never its spinner's
+    /// or its bar's, and how far it is its value, none for a spinner's.
+    func testAMacProgressViewAndAGaugeAreReadWithTheirMessageAndHowFarTheyAre() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        let grey = Color(.sRGB, red: 0.6, green: 0.6, blue: 0.6)
+        canvas.place(NSHostingView(rootView: VStack(spacing: 20) {
+            ProgressView { Text("Loading your items…").foregroundStyle(grey) }.accessibilityIdentifier("spinner")
+            ProgressView(value: 1, total: 4) { Text("Copying").foregroundStyle(grey) }.accessibilityIdentifier("bar")
+            ProgressView().accessibilityIdentifier("bare")
+            Gauge(value: 15, in: 10...20) { Text("Water") }.accessibilityIdentifier("gauge")
+        }.background(.white)))
+        for _ in 0..<5 { canvas.turn() }
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500))
+            .filter { $0.role == "progress" }
+        XCTAssertEqual(elements.map(\.id), ["spinner", "bar", "bare", "gauge"])
+        XCTAssertEqual(elements.map(\.text), ["Loading your items…", "Copying", nil, "Water"])
+        XCTAssertEqual(elements.map(\.label), elements.map(\.text))
+        XCTAssertEqual(elements.map(\.value), [nil, "25%", nil, "50%"])
+        XCTAssertTrue(elements.allSatisfy { $0.enabled && $0.frame[2] > 0 && $0.frame[3] > 0 }, "\(elements)")
+        for said in elements.prefix(2) {
+            XCTAssertEqual(said.points, 13, said.id)
+            XCTAssertEqual(said.background, "#FFFFFF", said.id)
+            let drawn = try XCTUnwrap(said.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, said.id)
+            XCTAssertEqual(Double(drawn & 0xFF), 0.6 * 255, accuracy: 8, "\(said.id)'s text, not what turns beside it: \(said)")
+        }
+        XCTAssertNil(elements.last?.foreground, "a gauge's own drawing is told from its text by nothing")
+    }
+
     /// A grouped Form's stock rows are read as the Mac shows them: each row
     /// a `container` of its section's fill, the section keeping its own; a
     /// `LabeledContent`'s value once, named by its own text, though two

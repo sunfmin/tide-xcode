@@ -1116,6 +1116,38 @@ test "spacing: the gap iOS draws between a stock Stepper's halves is the system'
 }
 
 ///|
+test "spacing: the gap beside a stock control's part and a text on its row is the system's; an app's button, or a text under the part, is judged" {
+  // A Mac's Stepper as a LabeledContent's value: its arrows, then its label
+  // 5 pt after them, where AppKit puts it.
+  let row = section("row", [600, 281, 520, 41])
+  let number = line("number", "Number", [610, 293.5, 50, 16])
+  let arrow = (id, y : Double, part : Bool) => {
+    el(id, "button", [1043, y, 20, 12], fields={
+      "label": "2 birds",
+      "part": Json::boolean(part),
+    })
+  }
+  let label = line("label", "2 birds", [1068, 293.5, 42, 16])
+  let found = elements => finds("spacing", elements, platform="macOS")
+  let up = arrow("up", 290, true)
+  let down = arrow("down", 302, true)
+  assert_eq(found([row, number, up, down, label]), [])
+  // The text before the part.
+  let before = line("before", "2 birds", [996, 293.5, 42, 16])
+  assert_eq(found([row, before, up, down]), [])
+  // A button of the app's own, on either side of the text.
+  let own = arrow("own", 290, false)
+  assert_eq(found([row, own, label]), ["spacing:S/s#label"])
+  assert_eq(found([row, before, own]), ["spacing:S/s#own"])
+  // The app's own button beside the part is no text.
+  let go = el("go", "button", [1068, 290, 42, 24], fields={ "label": "Go" })
+  assert_eq(found([row, up, go]), ["spacing:S/s#go"])
+  // A text the app sets under the part.
+  let under = line("under", "At most 999", [1043, 319, 70, 16])
+  assert_eq(found([up, down, under]), ["spacing:S/s#under"])
+}
+
+///|
 test "target_size: a bar's item is measured by its hit area, when UIKit gives it more than its frame" {
   let bar = el("navigation-bar", "toolbar", [-100, 32, 380, 107.5])
   // A stock `+` in an iPad's sidebar bar.

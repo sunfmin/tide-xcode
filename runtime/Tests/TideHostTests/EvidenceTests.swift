@@ -33,6 +33,34 @@ final class EvidenceTests: XCTestCase {
         return data as Data
     }
 
+    /// A spinner a fraction of a point out of its `progress` is its own, one
+    /// beside it is not.
+    func testAProgressHoldsTheIndicatorItsLayoutRoundsOutOfIt() {
+        let frame = CGRect(x: 23, y: 470.5, width: 346.5, height: 106)
+        XCTAssertTrue(Evidence.holds(frame, CGRect(x: 186, y: 470.33, width: 20, height: 20)))
+        XCTAssertFalse(Evidence.holds(frame, CGRect(x: 186, y: 450, width: 20, height: 20)))
+    }
+
+    /// A `progress`'s message is its label without its indicator's own
+    /// words, once and whatever their place; a label of one piece is whole.
+    func testAProgressesMessageLeavesOutItsIndicatorsWords() {
+        func label(_ pieces: String...) -> NSAttributedString {
+            let label = NSMutableAttributedString()
+            for (n, piece) in pieces.enumerated() {
+                if n > 0 { label.append(NSAttributedString(string: ", ")) }
+                label.append(NSAttributedString(string: piece, attributes: [.kern: 1]))
+            }
+            return label
+        }
+        func message(_ label: NSAttributedString, _ own: String?) -> String { Evidence.message(label, indicator: own).string }
+        XCTAssertEqual(message(label("In progress", "Loading, slowly"), "In progress"), "Loading, slowly")
+        XCTAssertEqual(message(label("Copying", "Progress", "4 of 10"), "Progress"), "Copying, 4 of 10")
+        XCTAssertEqual(message(label("Progress", "Progress"), "Progress"), "Progress", "the app's own word stays")
+        XCTAssertEqual(message(label("In progress"), "In progress"), "")
+        XCTAssertEqual(message(label("Water", "30 %"), nil), "Water, 30 %", "a gauge")
+        XCTAssertEqual(message(NSAttributedString(string: "Plain"), "In progress"), "Plain")
+    }
+
     /// An element the window does not show, however large its frame, is
     /// left out of the evidence; one it shows is kept.
     func testAnElementOutsideTheWindowIsNoneOfTheEvidence() throws {

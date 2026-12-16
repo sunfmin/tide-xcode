@@ -548,6 +548,7 @@ final class Canvas {
         "AXHeading": "text", "AXImage": "image", "AXCheckBox": "toggle", "AXSwitch": "toggle", "AXLink": "link",
         "AXSlider": "slider", "AXPopUpButton": "picker", "AXDateTimeArea": "picker", "AXMenuButton": "menu", "AXRadioButton": "tab",
         "AXToolbar": "toolbar", "AXGroup": "container", "AXScrollArea": "container",
+        "AXBusyIndicator": "progress", "AXProgressIndicator": "progress",
     ]
 
     /// Every element of the window, its toolbar among them, and of each
@@ -562,7 +563,8 @@ final class Canvas {
         var found: [Found] = []
         // `control`: the stock control `element` is a part of, if any;
         // `rows`: the rows its window's Forms draw.
-        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], of control: NSObject? = nil) {
+        // `indicators`: the spinners and bars AppKit draws in it.
+        func walk(_ element: NSObject, _ inScene: @escaping (NSRect) -> CGRect, rows: [NSRect], indicators: [NSRect], of control: NSObject? = nil) {
             let role = Accessibility.string(element, "Role") ?? ""
             let children = Accessibility.children(element)
             if role == "AXSplitGroup", let first = children.first,
@@ -570,17 +572,20 @@ final class Canvas {
                let pane = Accessibility.frame(first).map(inScene), pane.width < scene.width {
                 found.append(Found(id: nil, role: "sidebar", frame: pane))
             }
-            if var mapped = Canvas.roles[role], let frame = Canvas.drawnFrame(element).map(inScene) {
+            // SwiftUI gives a `Gauge` a value and no role (macOS 27.2).
+            let valued = role == "AXUnknown" && Accessibility.attribute(element, "Value") != nil
+            if var mapped = Canvas.roles[role] ?? (valued ? "progress" : nil), let frame = Canvas.drawnFrame(element).map(inScene) {
                 if mapped == "button", Canvas.isBack(element) { mapped = "back" }
                 let value = Canvas.date(element) ?? Accessibility.attribute(element, "Value") as? String
+                    ?? (mapped == "progress" && role != "AXBusyIndicator" ? share(element) : nil)
                 // A text is named by itself: the label titling a
                 // `LabeledContent`'s value is a text of its own. A part is
                 // named as its control: a scroller, which no app names, by
                 // its role (`scroll bar`), as VoiceOver reads it.
                 let label = control.map { Accessibility.name($0) ?? Accessibility.string($0, "RoleDescription") }
                     ?? (mapped == "text" ? Accessibility.label(element) : Accessibility.name(element))
-                let text = mapped == "text" || mapped == "text_field" ? (value ?? (mapped == "text" ? label : nil)) : nil
-                let acted = !["text", "image", "container", "toolbar"].contains(mapped)
+                let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? value ?? label : label)
+                let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -589,7 +594,8 @@ final class Canvas {
                     selected: acted && Accessibility.selected(element), part: control != nil,
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
-                    font: Accessibility.font(element, text: text)
+                    font: Accessibility.font(element, text: text),
+                    indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil
                 ))
                 if role == "AXGroup", let section = Accessibility.frame(element) {
                     found += Canvas.rows(of: section, among: rows).map { Found(id: nil, role: "container", frame: inScene($0), row: true) }
@@ -598,11 +604,16 @@ final class Canvas {
             // One control, its arrows and its calendar the system's.
             if role == "AXDateTimeArea" { return }
             let stock = Canvas.stockControls.contains(role) ? element : control
-            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, of: stock) }
+            for child in children where !Canvas.repeats(child, element) { walk(child, inScene, rows: rows, indicators: indicators, of: stock) }
         }
         for (window, elements, inScene) in drawnWindows {
-            let rows = Canvas.formRows(in: window)
-            for element in elements { walk(element, inScene, rows: rows) }
+            // SwiftUI lays a view over each of a grouped Form's rows for its
+            // focus ring, as wide as its section, its separator shown or not;
+            // a control's own ring is among them. The rows are no
+            // accessibility elements (macOS 27.2).
+            let rows = Canvas.shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
+            let indicators = Canvas.shown(in: window) { $0 is NSProgressIndicator }
+            for element in elements { walk(element, inScene, rows: rows, indicators: indicators) }
         }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
@@ -615,14 +626,19 @@ final class Canvas {
         }
     }
 
-    /// The screen frames of the views SwiftUI lays over a grouped Form's
-    /// rows for their focus rings, one as wide as its section for each row,
-    /// its separator shown or not; a control's own ring is among them. The
-    /// rows are no accessibility elements (macOS 27.2).
-    private static func formRows(in window: NSWindow) -> [NSRect] {
+    /// The screen frames of the views shown in `window` that are `wanted`.
+    private static func shown(in window: NSWindow, _ wanted: (NSView) -> Bool) -> [NSRect] {
         guard let content = window.contentView else { return [] }
-        return views(in: content).filter { String(describing: type(of: $0)) == "_FocusRingView" && !$0.isHiddenOrHasHiddenAncestor }
+        return views(in: content).filter { wanted($0) && !$0.isHiddenOrHasHiddenAncestor }
             .map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
+    }
+
+    /// How far `element`'s value is from its least to its most, in percent,
+    /// as iOS words it; nil where it has no such number.
+    private func share(_ element: NSObject) -> String? {
+        func number(_ name: String) -> Double? { (Accessibility.attribute(element, name) as? NSNumber)?.doubleValue }
+        guard let value = number("Value"), let least = number("MinValue"), let most = number("MaxValue"), most > least else { return nil }
+        return ((value - least) / (most - least)).formatted(.percent.precision(.fractionLength(0)).locale(locale))
     }
 
     /// Those of `rows` a Form's `section` is made of, from its top: each as
