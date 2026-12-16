@@ -159,13 +159,29 @@ let said_limit : Int32 = 400
 /// most `@core.reviewer_pool` running, each comparison answered said on
 /// stderr with how many are left. Answers the record of its verdict and
 /// preferences: a comparison answered no preference twice is left out of it,
-/// any other refusal stops the rest.
-async fn run_reviewer(path : String) -> @review.Record {
+/// any other refusal stops the rest. Of the record at `last`, the findings
+/// on captures unchanged since stand; no reviewer is told of them.
+async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
+  let last = match last {
+    Some(path) =>
+      Some(
+        read(path, "the last review record", json => {
+          let last = @review.Record::read(json)
+          guard last.intact() else {
+            raise @input.BadInput(
+              "the last review record is not as `review run` wrote it: pass the record `review run` answered, unedited",
+            )
+          }
+          last
+        }),
+      )
+    None => None
+  }
   let request_text = text(path)
-  let (request, digest, revision) = try {
+  let (request, digest, revision, captures) = try {
     let json = @input.parse(request_text, "the review request")
-    let (digest, revision) = @review.Request::read(json)
-    (json, digest, revision)
+    let (digest, revision, captures) = @review.Request::read(json)
+    (json, digest, revision, captures)
   } catch {
     e => raise Stop(@core.Answer::input(e))
   }
@@ -252,6 +268,8 @@ async fn run_reviewer(path : String) -> @review.Record {
       reviewer,
       verdict.val.unwrap(),
       preferences~,
+      captures~,
+      last?,
     )
   })
 }

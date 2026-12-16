@@ -26,8 +26,13 @@ pub impl ToJson for Request with fn to_json(self) {
         "system": Json::string(system),
       }
     Review(Ask(change)) => change_json("request", change)
-    Review(Run(request~)) =>
-      { "command": "review", "verb": "run", "request": Json::string(request) }
+    Review(Run(request~, last~)) =>
+      {
+        "command": "review",
+        "verb": "run",
+        "request": Json::string(request),
+        "last": optional_json(last),
+      }
     Review(Check(change, record~, explanations~)) => {
       guard change_json("check", change) is Object(o) else { Json::null() }
       o["record"] = optional_json(record)
@@ -229,7 +234,7 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       guard object.get("request") is Some(String(request)) else {
         raise path.error("`review run` names its `request`")
       }
-      Review(Run(request~))
+      Review(Run(request~, last=optional_from(object.get("last"), path)))
     }
     ("review", "check") =>
       Review(

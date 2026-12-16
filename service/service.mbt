@@ -137,7 +137,7 @@ async fn answer(
       say("review request: \{sized.size()}")
       Asked(request)
     }
-    Review(Run(request~)) => Recorded(run_reviewer(request))
+    Review(Run(request~, last~)) => Recorded(run_reviewer(request, last~))
     Review(Check(change, record~, explanations~)) => {
       let (request, system, base) = review_request(change)
       let record = match record {
