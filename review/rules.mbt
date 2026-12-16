@@ -149,7 +149,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Scaling =>
       "Warning. Text whose `points` are the same at `large` and at an accessibility size, the variant otherwise the same (AD-074, AD-121)."
     Target =>
-      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
+      "Warning. A visible control narrower or shorter than the design system's target on its platform: `controls.minimum_target`, 44 pt or more, on iOS and iPadOS; on macOS, where a control's size is its `.controlSize`, 20 pt, a `small` control's height. On iOS and iPadOS a control is measured by its hit area as UIKit hits it: in a `toolbar`, by the bar's height and its `hit` area's width, which UIKit gives its own button (a plain `+`) and not a label the app frames; a `text_field`, or a `picker` (a menu `Picker`, a `DatePicker`), in a list row (its innermost `container`, under twice the target tall, or of any height where a `picker` is all it holds and stands at its foot, as iOS puts a long value under its label, or a `DatePicker` stands there \{label_gap} pt under texts alone, as iOS puts one under a long label), by the row's height, a `picker` by its width too, the app's own button there by its frame. On macOS a List row's button is measured by its `hit` area, the row a click selects; a `text_field` in a grouped Form's section is as tall as the system draws it (\{form_field_height} pt) and its height not judged, a shorter one is. A stock control's `part` is sized by the system and not judged (AD-068, AD-069, AD-070, AD-175)."
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
@@ -437,20 +437,40 @@ fn Capture::list_row(self : Capture, e : Element, target : Double) -> Box? {
 let row_foot : Double = 15.5
 
 ///|
-/// Whether `e` is a picker iOS put under its label in `row`, as it does with
-/// a value too long to stand beside it: the one element there, as the host
-/// reads the label in the picker's, at the row's foot. One the app frames
-/// tall floats in its row, and one the app stacks under a text has that text
-/// beside it in the row.
+/// The space iOS leaves between a stock `DatePicker` and the label it puts
+/// it under, in points (iOS 27.2, at every text size measured).
+let label_gap : Double = 4.0
+
+///|
+/// Whether `e` is a picker iOS put under its label in `row`, as it does where
+/// the two are too long to stand side by side: at the row's foot, under
+/// nothing but that label. A menu's is in the picker's own, so the menu is
+/// the one element there; a `DatePicker`, told by the date that is its
+/// `value`, is `label_gap` under the last of its label's texts. One the app
+/// frames tall floats in its row, and one it stacks under a text is as far
+/// from it as the app says.
 fn Capture::stacked(self : Capture, e : Element, row : Box) -> Bool {
-  e.role == "picker" &&
-  e.box() is Some(b) &&
-  row.y + row.h - (b.y + b.h) <= row_foot &&
-  !self.elements
-  .iter()
-  .any(t => {
-    t.id != e.id && !grouping(t.role) && t.box() is Some(o) && o.within(row)
-  })
+  guard e.role == "picker" &&
+    e.box() is Some(b) &&
+    row.y + row.h - (b.y + b.h) <= row_foot else {
+    return false
+  }
+  let mut label_foot : Double? = None
+  for t in self.elements {
+    guard t.id != e.id &&
+      !grouping(t.role) &&
+      t.box() is Some(o) &&
+      o.within(row) else {
+      continue
+    }
+    guard t.role == "text" else { return false }
+    label_foot = Some(@cmp.maximum(label_foot.unwrap_or(o.y), o.y + o.h))
+  }
+  match label_foot {
+    None => true
+    // Each frame rounds to half a point.
+    Some(foot) => e.value is Some(_) && (b.y - foot - label_gap).abs() <= 0.5
+  }
 }
 
 ///|

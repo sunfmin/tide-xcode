@@ -1342,6 +1342,74 @@ test "target_size: a Form picker iOS stacks under its label is the row's, whatev
 }
 
 ///|
+test "target_size: a Form DatePicker iOS puts under its label is the row's; a picker the app stacks under a text is not" {
+  let row = (y, height : Double) => {
+    section("row", [16, y, 361, height], background="#FFFFFF")
+  }
+  let date = frame => {
+    el("day", "picker", frame, fields={
+      "label": "Date Picker",
+      "value": "Nov 15, 2023",
+    })
+  }
+  let label = frame => line("name", "The day it was opened", frame)
+  // As iOS 27.2 draws them: the date and the time at Large, a date alone,
+  // one under a label of two texts, and both sizes of accessibility3.
+  for
+    stock in [
+      [row(168, 112.5), label([36, 183, 245, 42.5]), date([36, 229.5, 216, 36])],
+      [
+        row(280.5, 110.5),
+        label([36, 295.5, 278, 42.5]),
+        date([36, 341.5, 125, 34.5]),
+      ],
+      [
+        row(280.5, 134.5),
+        label([36, 295.5, 245, 42.5]),
+        line("more", "A second line", [36, 341.5, 92, 18]),
+        date([36, 363.5, 216, 36]),
+      ],
+      [
+        row(181.5, 306),
+        label([36, 196.5, 284, 144]),
+        date([36, 344.5, 253.5, 128]),
+      ],
+      [
+        row(487.5, 336),
+        label([36, 502.5, 284, 240]),
+        date([36, 746.5, 253.5, 62]),
+      ],
+    ] {
+    assert_eq(finds("target_size", stock), [])
+  }
+  // The app's own stacks: SwiftUI's spacing, 10.5 pt, and 24; 4 pt over a
+  // menu, whose stock label is in it; 4 pt with the app's room under it; and
+  // 4 pt under a button.
+  let judged = ["target_size:S/s#day"]
+  let name = label([36, 183, 44.5, 20.5])
+  for
+    own in [
+      [row(168, 95.5), name, date([36, 214, 125, 34.5])],
+      [row(168, 108.5), name, date([36, 227, 125, 34.5])],
+      [
+        row(168, 89),
+        name,
+        el("day", "picker", [36, 207.5, 66.5, 34.5], fields={
+          "label": "Kind, Light",
+        }),
+      ],
+      [row(168, 120), name, date([36, 207.5, 125, 34.5])],
+      [
+        row(168, 112.5),
+        el("go", "button", [36, 183, 60, 44], fields={ "label": "Go" }),
+        date([36, 231, 125, 34.5]),
+      ],
+    ] {
+    assert_eq(finds("target_size", own), judged)
+  }
+}
+
+///|
 test "mac_sizing: a date picker's calendar is as tall as macOS draws it" {
   let calendar = el("day", "picker", [691, 100, 139, 148], fields={
     "label": "Day",
