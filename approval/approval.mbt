@@ -487,7 +487,7 @@ pub fn recorded(
 ///|
 /// The host's source revision of a package: the first six bytes of the
 /// SHA-256 over each file's path from the package's root (`/Package.swift`
-/// first, then every `/Sources/**.swift` in order of path) followed by its
+/// first, then each of `sources` in order of path, by UTF-16) followed by its
 /// bytes, as `tide-xcode host <dir> captures` stamps its manifest.
 pub fn revision(manifest : Bytes, sources : Array[(String, Bytes)]) -> String {
   let sorted = sources.copy()

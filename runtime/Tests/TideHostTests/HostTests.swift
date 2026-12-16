@@ -1181,6 +1181,27 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(try SceneHost.digest(fixture), expected.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    /// A catalog's words are in the pictures, so one edited is another
+    /// revision; what Finder or an editor hides beside the sources is none.
+    func testACatalogsEditedValueIsAnotherRevisionAHiddenFileNone() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func write(_ path: String, _ text: String) throws {
+            let file = dir.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        try write("Package.swift", "")
+        try write("Sources/Localizable.xcstrings", "Bản nhạc")
+        let before = try SceneHost.digest(dir)
+        try write("Sources/Localizable.xcstrings", "Các bản nhạc")
+        let after = try SceneHost.digest(dir)
+        XCTAssertNotEqual(after, before)
+        try write("Sources/.DS_Store", "Finder's")
+        try write("Sources/.editor/Saved.swift", "let saved = 1")
+        XCTAssertEqual(try SceneHost.digest(dir), after)
+    }
+
     /// The same sources reached through a link (a mutation tool's tree,
     /// /tmp for /private/tmp) are the same revision.
     func testTheRevisionIsTheSameThroughALink() throws {

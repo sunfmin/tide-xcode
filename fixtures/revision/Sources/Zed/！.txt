@@ -1,0 +1,1 @@
+U+FF01: after the next by UTF-16
