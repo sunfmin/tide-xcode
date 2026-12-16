@@ -156,7 +156,12 @@ public struct Simulator: Equatable, Sendable {
         let changes = Simulator.unused.filter { !before.contains($0) }.map { ("disable", $0) }
             + before.subtracting(Simulator.unused).sorted().map { ("enable", $0) }
         guard !changes.isEmpty else { return }
-        for (verb, service) in changes { _ = try Command.simulate(["spawn", udid, "launchctl", verb, "system/\(service)"]) }
+        // `launchctl` takes one service a call: six calls at a time.
+        DispatchQueue.concurrentPerform(iterations: 6) { lane in
+            for at in stride(from: lane, to: changes.count, by: 6) {
+                _ = try? Command.simulate(["spawn", udid, "launchctl", changes[at].0, "system/\(changes[at].1)"])
+            }
+        }
         guard try off() != before else { return }
         _ = try Simulator.simctl(["shutdown", udid])
         try boot()
@@ -200,97 +205,214 @@ extension Simulator {
     /// The launchd services of iOS a kept simulator runs without, as no
     /// capture needs them: the home screen's widgets (`chronod`) and
     /// posters, Siri, sync, stores, health and the like. One whose clients
-    /// ask again without end stays on, as `sleepd` does, or its client is
-    /// off too; so does one iOS turns on at each boot (docs/adr/0043-trimmed-simulators.md).
+    /// ask again without end stays on, or its client is off too, and so
+    /// does one a map is drawn by: which and why, and what to check before
+    /// a label is added, docs/adr/0043-trimmed-simulators.md says.
     static let unused = """
         accessibility.axassetsd
+        AccessibilityUIServer
+        accountsd
         activityawardsd
+        activitysharingd
+        addressbooksyncd
+        akd
         amsaccountsd
         amsengagementd
+        amsondevicestoraged
+        announced
         ap.adprivacyd
         ap.promotedcontentd
+        appconduitd
+        appleaccountd
+        appleaccounttransparencyd
+        appprotectiond
+        appstorecomponentsd
         appstored
+        apsd
+        asktod
+        aslmanager
         AssetCacheLocatorService
         assetsd
+        assetsd.nebulad
         assetsubscriptiond
         assistant_cdmd
         assistant_service
+        assistantd
         AuthenticationServicesCore.AuthenticationServicesAgent
         avatarsd
+        biomed
+        bird
+        brook.brookcompaniond
+        bulletindistributord
         businessservicesd
         calaccessd
         carkitd
+        cdpd
         chronod
+        ckdiscretionaryd
         cksharingmanagementd
         ClipServices.clipserviced
+        cloudd
+        cloudphotod
         cmfsyncagent
+        communicationtrustd
+        companionappd
+        companiond
+        contacts.postersyncd
+        contactsd
+        coredevice.dtdeviceinfod
+        coreidvd
         corespeechd
+        corespotlightservice
+        countryd
+        dasd
         dataaccess.dataaccessd
+        deviceaccessd
         devicecheckd
+        DeviceConfigurationAgent
         diagnosticextensionsd
+        dmd
+        donotdisturbd
+        eligibilityd
         email.maild
+        eventkitsyncd
+        exchangesyncd
+        facetimemessagestored
         familycircled
+        FamilyControlsAgent
+        featureaccessd
+        feedbackd
         fileindexerd
         financed
         findmy.findmylocated
+        finhealthd
         fitcore
+        fitcore.session
         fitnesscoachingd
         fitnessintelligenced
+        followupd
         GameController.gamecontrollerd
         gamed
+        gamesaved
         generativeexperiencesd
         geoanalyticsd
         healthappd
+        healthcontentd
         healthd
+        healtheventsd
+        healthrecordsd
         homed
         homeeventsd
         hybridsearchd
         icloudmailagent
+        icloudsubscriptionoptimizerd
+        identityservicesd
+        ids_simd
+        imautomatichistorydeletionagent
+        ind
         intelligencecontextd
         intelligenceflowd
         intelligenceplatformd
+        intelligencetasksd
+        itunescloudd
         itunesstored
         jetpackassetd
+        knowledgeconstructiond
+        linkd
+        liveactivitiesd
+        localizationswitcherd
+        locationd
+        managedassetsd
+        managedconfiguration.passcodenagd
+        managedconfiguration.profiled
+        ManagedSettingsAgent
+        maps.destinationd
+        Maps.geocorrectiond
         Maps.mapssyncd
         mediaanalysisd
+        mediaanalysisd.service
         medialibraryd
+        mediaremoted
+        mediastream.mstreamd
+        merchantd
+        mlhostd
+        mlruntimed
+        mobileassetd
         mobiletimerd
         modelcatalogd
         modelmanagerd
+        musicd
+        nanoprefsyncd.2
+        nanoregistrylaunchd
         nanotimekitcompaniond
+        naturallanguaged
         navd
         newsd
+        NPKCompanionAgent
+        nsurlsessiond
         parsec-fbf
         parsecd
         passd
         peopled
         photoanalysisd
+        photosface
         PosterBoard
+        proactiveeventtrackerd
+        protectedcloudstorage.protectedcloudkeysyncing
+        purplebuddy.budd
+        rapportd
         remindd
+        RemoteManagementAgent
+        remotemanagementd
         replicatord
         revisiond
         routined
+        rtcreportingd
+        Safari.History
         Safari.passwordbreachd
+        Safari.SafeBrowsing.Service
         SafariBookmarksSyncAgent
+        safarifetcherd
         ScreenTimeAgent
         ScreenTimeSettingsAgent
         searchd
+        searchtoold
+        SecureBackupDaemon
+        securityuploadd
+        sharingd
         siri.context.service
         siriactionsd
         siriinferenced
         siriknowledged
         sirittsd
         sociallayerd
+        sosd
+        spotlightknowledged
         spotlightknowledged.updater
+        StatusKitAgent
+        stickersd
+        storagedatad
+        storekitd
         suggestd
+        swcd
+        syncdefaultsd
+        telephonyutilities.callservicesd
         textunderstandingd
+        tipsd
         translationd
+        triald
         tvremoted
         UsageTrackingAgent
+        usernotificationsd
+        videosubscriptionsd
         voicebankingd
+        voiced
         wcd
         weatherd
         WebBookmarks.webbookmarksd
+        webkit.adattributiond
+        webkit.webpushd
+        webprivacyd
         """.split(separator: "\n").map { "com.apple.\($0)" }
 }
 

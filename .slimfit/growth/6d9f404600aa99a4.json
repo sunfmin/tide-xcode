@@ -1,0 +1,9 @@
+{
+  "tree": "40e009c94d51b41582fe8d60fa99dbe708241d2d+d1fba762150c532c",
+  "lines": 120,
+  "serves": "tide-xcode#270",
+  "considered": "Several labels to one launchctl call (it takes the first alone), and simslim's unload by plist path (it needs the runtime's root, and some labels have no plist of their name)",
+  "reviewer": "codex:01a27f48-52dc-7f02-beb1-a805b129f213:default",
+  "author": "claude-code:923b7e9a-143b-5065-9051-439254b5616d:opus",
+  "as_is": "The supplied diff shows no reusable source for the additional service labels. The list keeps each label independently editable, and the six-worker loop wraps the existing single-service command while keeping the restart after all calls finish."
+}

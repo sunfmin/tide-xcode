@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A map picture (`MKMapSnapshotter`) is within 2.",
+  "source": "docs/adr/0043-trimmed-simulators.md:42",
+  "why": "a measurement taken once, not a behaviour the code keeps"
+}
