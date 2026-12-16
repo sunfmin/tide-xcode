@@ -1045,7 +1045,7 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
 }
 
 ///|
-test "a capture whose screen runs past it, or whose live map has no tiles, says so, the evidence names its state and variants, and the review request carries it to the reviewer" {
+test "a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer" {
   let long = (text_size : String, below : Double) => {
     guard capture("Jar", "detail", [button("save")], text_size~) is Object(o) else {
       fail("no capture")
