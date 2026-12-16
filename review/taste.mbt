@@ -42,8 +42,8 @@ let edge_least : Double = 1.0
 let edge_most : Double = 4.0
 
 ///|
-/// The most distinct size and weight pairs of text on one screen.
-let styles_most : Int32 = 4
+/// The most distinct sizes of text on one screen, whatever their weights.
+let sizes_most : Int32 = 5
 
 ///|
 /// Words and phrases nobody using an app writes, developer text wherever
@@ -700,20 +700,20 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
   }
   // Type.
-  let styles : Array[String] = []
+  let sizes : Array[String] = []
   for e in shown {
     guard e.text is Some(_) && e.points is Some(p) else { continue }
-    let style = "\{pt(p)} \{e.weight}"
-    if !styles.contains(style) {
-      styles.push(style)
+    let size = pt(p)
+    if !sizes.contains(size) {
+      sizes.push(size)
     }
   }
-  if styles.length() > styles_most {
+  if sizes.length() > sizes_most {
     add(
       TypeScale,
       screen,
-      "\{styles.length()} text styles: \{styles.join(", ")}",
-      "keep to \{styles_most} styles at most, the hierarchy in weight and spacing",
+      "\{sizes.length()} text sizes: \{sizes.join(", ")} pt",
+      "keep to \{sizes_most} text sizes at most, in any weights: the hierarchy in weight and spacing, not in more sizes",
     )
   }
   // The largest text that is no heading, among the `rows` where given.

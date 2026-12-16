@@ -513,22 +513,63 @@ test "target_size: a control in a bar is measured by the bar's height, its hit a
 }
 
 ///|
-test "type_scale: five text styles, or a heading not the largest, trips it" {
-  let styles = [
+test "type_scale: six text sizes, or a heading not the largest, trips it" {
+  let sizes = [
     line("a", "One", [16, 100, 200, 20], points=34.0, weight="bold"),
     line("b", "Two", [16, 140, 200, 20], points=22.0),
     line("c", "Three", [16, 180, 200, 20], points=17.0),
     line("d", "Four", [16, 220, 200, 20], points=15.0),
+    line("e", "Five", [16, 260, 200, 20], points=13.0),
   ]
-  assert_eq(finds("type_scale", styles), [])
-  styles.push(line("e", "Five", [16, 260, 200, 20], points=12.0))
-  assert_eq(finds("type_scale", styles), ["type_scale:S/s"])
+  assert_eq(finds("type_scale", sizes), [])
+  sizes.push(line("f", "Six", [16, 300, 200, 20], points=12.0))
+  assert_eq(finds("type_scale", sizes), ["type_scale:S/s"])
   let heading = line("title", "Items", [16, 60, 200, 20])
   heading["heading"] = true
   let big = line("hero", "Hello", [16, 100, 200, 40], points=34.0)
   assert_eq(finds("type_scale", [heading, big]), ["type_scale:S/s#title"])
   heading["points"] = 34.0
   assert_eq(finds("type_scale", [heading, big]), [])
+}
+
+///|
+test "type_scale: a size in several weights is one size, as an iPad split view draws" {
+  // An iPad's text 1032 pt wide, as the system weighs it (iOS 27.2).
+  let drawn = (
+    id : String,
+    points : Double,
+    weight : String,
+    frame : Array[Double],
+  ) => line(id, id, frame, points~, weight~)
+  let heading = (e : Map[String, Json]) => {
+    e["heading"] = true
+    e
+  }
+  let bar = el("bar", "toolbar", [0, 32, 420, 54])
+  // The opened item at accessibility3: its title, a row, a Form's section
+  // header, the sidebar's, the bar's title.
+  let detail = [
+    bar,
+    heading(el("form-header", "container", [446, 390.5, 560, 68])),
+    heading(el("list-header", "container", [16, 86, 388, 70])),
+    drawn("Harbor at Dusk", 43, "semibold", [466, 136, 520, 52]),
+    drawn("Maker", 40, "regular", [466, 218, 106, 48]),
+    heading(drawn("The Bottle", 40, "semibold", [446, 390.5, 560, 68])),
+    heading(drawn("In a Pen", 40, "medium", [16, 86, 388, 70])),
+    heading(drawn("Inks", 21, "semibold", [190, 41, 39.5, 26])),
+  ]
+  assert_eq(finds("type_scale", detail, platform="iPadOS", size="1032x1376"), [])
+  // Nothing opened, at large: ContentUnavailableView beside the sidebar.
+  let empty = [
+    bar,
+    heading(el("list-header", "container", [16, 86, 248, 44])),
+    drawn("No Ink Selected", 20, "bold", [582.5, 650.5, 147.5, 87.5]),
+    drawn("Choose one", 20, "regular", [385, 741, 542, 24]),
+    heading(drawn("On the Shelf", 17, "medium", [16, 86, 248, 44])),
+    drawn("Ink Deleted", 17, "regular", [32, 1312, 86.5, 20.5]),
+    heading(drawn("Inks", 17, "semibold", [16, 43.5, 33, 21])),
+  ]
+  assert_eq(finds("type_scale", empty, platform="iPadOS", size="1032x1376"), [])
 }
 
 ///|
