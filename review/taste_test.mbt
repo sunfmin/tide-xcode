@@ -864,6 +864,33 @@ test "target_size: a grouped Form's field is as tall as macOS draws it; one the 
 }
 
 ///|
+test "target_size: a Mac's slider is as tall as its control size; one smaller than the stock is judged, and its correction is the one that clears it" {
+  let slider = (width : Double, height : Double) => {
+    el("left", "slider", [838, 253, width, height], fields={ "label": "Left" })
+  }
+  let row = section("form-row", [600, 243, 520, 37])
+  // As macOS draws it at `.regular`, in a grouped Form's row and in none.
+  assert_eq(finds("target_size", [row, slider(220, 16)], platform="macOS"), [])
+  assert_eq(finds("target_size", [slider(220, 16)], platform="macOS"), [])
+  // `.small`, and one too narrow at the stock height.
+  let judged = ["target_size:S/s#left"]
+  let small = [row, slider(220, 14)]
+  assert_eq(finds("target_size", small, platform="macOS"), judged)
+  assert_eq(
+    finds("target_size", [row, slider(12, 16)], platform="macOS"),
+    judged,
+  )
+  let e = evidence("r1", [
+    capture("S", "s", small, platform="macOS", host="macOS"),
+  ])
+  let said = @review.run(e.captures(), e.captures().map(c => c.id()), system())
+    .filter(f => f.finding().key() == judged[0])
+    .map(f => ToJson::to_json(f.finding()).stringify())
+  assert_eq(said.length(), 1)
+  assert_true(said[0].contains(".controlSize(.regular)"))
+}
+
+///|
 test "spacing: the gap macOS draws between a grouped Form's sections is the system's; another is judged" {
   let first = section("first", [600, 72, 520, 36])
   let second = (y : Double) => section("second", [600, y, 520, 44])
