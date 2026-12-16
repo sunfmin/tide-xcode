@@ -992,6 +992,38 @@ final class HostTests: XCTestCase {
         XCTAssertNil(elements.last?.foreground, "a gauge's own drawing is told from its text by nothing")
     }
 
+    /// How far a `progress` is, is counted from its least: a view an app
+    /// describes itself gives its own bounds, where SwiftUI's and AppKit's
+    /// bars are told as 0 to 1 (macOS 27.2). A slider, whose bounds are
+    /// numbers too, is given no such value, and a Stepper, which has a value
+    /// and a role no element is read from, is no progress.
+    func testAMacProgressIsCountedFromItsLeastAndNoOtherControlIsOne() {
+        struct Bar: NSViewRepresentable {
+            func makeNSView(context: Context) -> NSView {
+                let bar = NSView()
+                bar.setAccessibilityElement(true)
+                bar.setAccessibilityRole(.progressIndicator)
+                bar.setAccessibilityMinValue(10)
+                bar.setAccessibilityMaxValue(20)
+                bar.setAccessibilityValue(15)
+                return bar
+            }
+            func updateNSView(_ bar: NSView, context: Context) {}
+        }
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 300, height: 200), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack {
+            Bar().frame(height: 20)
+            Slider(value: .constant(15), in: 10...20) { Text("Heat") }
+            Stepper("Servings", value: .constant(4), in: 1...12)
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found().filter { ["progress", "slider"].contains($0.role) }
+        XCTAssertEqual(found.map(\.role), ["progress", "slider"], "\(found)")
+        XCTAssertEqual(found.map(\.value), ["50%", nil])
+    }
+
     /// A grouped Form's stock rows are read as the Mac shows them: each row
     /// a `container` of its section's fill, the section keeping its own; a
     /// `LabeledContent`'s value once, named by its own text, though two
