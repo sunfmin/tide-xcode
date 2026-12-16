@@ -1024,6 +1024,21 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(found.map(\.value), ["50%", nil])
     }
 
+    /// A Slider is as tall as its control size, whatever its frame: the
+    /// height review leaves unjudged on a Mac (`slider_height`).
+    func testAMacSliderIsAsTallAsItsControlSizeWhateverItsFrame() {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 300, height: 200), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack {
+            Slider(value: .constant(0.5))
+            Slider(value: .constant(0.5)).frame(height: 44)
+            Slider(value: .constant(0.5)).controlSize(.small)
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        XCTAssertEqual(canvas.found().filter { $0.role == "slider" }.map(\.frame.height), [16, 16, 14])
+    }
+
     /// A grouped Form's stock rows are read as the Mac shows them: each row
     /// a `container` of its section's fill, the section keeping its own; a
     /// `LabeledContent`'s value once, named by its own text, though two
