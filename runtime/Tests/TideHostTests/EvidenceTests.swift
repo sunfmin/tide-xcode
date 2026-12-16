@@ -253,6 +253,35 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(fill(2, 8, bar: 30), "#FFFFFF", "above a bar at the foot")
     }
 
+    /// A pane's container that runs under a sidebar has the color the pane
+    /// shows beside it, though the sidebar's covers more of it; one of the
+    /// sidebar's own, past the window's foot, has the sidebar's.
+    func testAPanesContainerUnderASidebarHasTheColorShownBesideIt() throws {
+        // The sidebar's red over the left 6 of 10 points, the pane's white.
+        let png = try EvidenceTests.png(width: 10, height: 20, red: CGRect(x: 0, y: 0, width: 6, height: 20))
+        func fill(_ frame: CGRect) -> String? {
+            let found = [Found(role: "container", frame: frame), Found(role: "sidebar", frame: CGRect(x: 0, y: 0, width: 6, height: 20))]
+            return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 10, height: 20))[0].background
+        }
+        XCTAssertEqual(fill(CGRect(x: 0, y: 10, width: 10, height: 10)), "#FFFFFF", "the pane's")
+        XCTAssertEqual(fill(CGRect(x: 0, y: 10, width: 6, height: 15)), "#FF0000", "the sidebar's")
+    }
+
+    /// A container's fill is none of the pictures drawn in it, a button's
+    /// `Canvas` as an image's, however much of it they cover; one that
+    /// covers all of it is what it shows.
+    func testAContainersFillIsNoneOfThePicturesInIt() throws {
+        // A red picture over the left 6 of 10 points of a white pane.
+        let picture = CGRect(x: 0, y: 0, width: 6, height: 20)
+        let png = try EvidenceTests.png(width: 10, height: 20, red: picture)
+        func fill(_ frame: CGRect) -> String? {
+            let found = [Found(role: "container", frame: frame), Found(role: "button", label: "Block 1", frame: picture)]
+            return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 10, height: 20), pictures: [picture])[0].background
+        }
+        XCTAssertEqual(fill(CGRect(x: 0, y: 0, width: 10, height: 20)), "#FFFFFF")
+        XCTAssertEqual(fill(picture), "#FF0000", "all picture")
+    }
+
     /// A container with less than 3 points left in the open carries no fill:
     /// what is left may be all separator, drawn here in red, as under a row
     /// whose foot is 0.5 pt past the bar's at 2x. One with a row's height

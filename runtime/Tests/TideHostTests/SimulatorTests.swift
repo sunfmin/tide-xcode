@@ -1183,6 +1183,57 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A grouped Form low in an iPad's pane, under a button's white `Canvas`
+    /// on the same background, runs under the sidebar, which at
+    /// accessibility3 covers more of it than its rows leave in the pane: its
+    /// fill is the one the pane shows beside the sidebar, and where the app
+    /// gives it another, that one; the pane's is not the picture's. Opt in
+    /// as the tests above.
+    func testAFormLowInAnIPadsPaneHasTheColorShownBesideTheSidebar() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let pane = "{ sidebar } detail: { pane }\n            .navigationSplitViewStyle"
+        XCTAssertTrue(text.contains(pane))
+        try text.replacingOccurrences(of: pane, with: """
+        { sidebar } detail: {
+                    VStack(spacing: 0) {
+                        Button {} label: {
+                                    Canvas { context, size in
+                                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+                                    }
+                                }
+                                .buttonStyle(.plain).frame(width: 560, height: 600).accessibilityLabel(Text(verbatim: "Quilt"))
+                        Form { ForEach(0..<12, id: \\.self) { Text(verbatim: "Piece \\($0)") } }
+                            .scrollContentBackground(state.items.isEmpty ? .hidden : .automatic)
+                            .background(Color(red: 0.8, green: 0.2, blue: 0.4))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .background(Color(uiColor: .systemGroupedBackground))
+                }
+                    .navigationSplitViewStyle
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        for (scenario, fill) in [("list-loaded", "#F2F2F7"), ("list-empty", "#CC3366")] {
+            let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
+            let elements = try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+            let column = try XCTUnwrap(elements.first { $0.role == "sidebar" }, "\(elements)")
+            let planes = elements.filter { $0.role == "container" && $0.frame[0] == 0 && $0.frame[2] == 1032 }
+            let form = try XCTUnwrap(planes.first { $0.frame[1] > 0 }, "\(elements)")
+            XCTAssertEqual([column.frame[0], column.frame[2]], [0, 420], "over the Form's left")
+            XCTAssertEqual(form.background, fill, scenario)
+            XCTAssertEqual(planes.first { $0.frame[1] == 0 }?.background, "#F2F2F7", "the pane, \(scenario)")
+        }
+    }
+
     /// The starter's opened iPad row keeps the accent of a list with focus
     /// in a right-to-left session drawn after a left-to-right one, as in
     /// every one left to right, and in a session captured after another
