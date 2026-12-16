@@ -312,7 +312,7 @@ public struct ItemListScreen: View {
         .padding(.horizontal, DesignTokens.Spacing.m)
         .padding(sidebar ? .bottom : .vertical, DesignTokens.Spacing.s)
         // The stack's rows end above it, on the list's own ground.
-        .background { if !sidebar { DesignTokens.Colors.surfaceGrouped.ignoresSafeArea() } }
+        .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
     }
 
     /// A row's own, by the system's name: the design system of a project made
@@ -322,6 +322,15 @@ public struct ItemListScreen: View {
         Color(nsColor: .controlBackgroundColor)
         #else
         Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
+    }
+
+    /// The stack's list's own, by the system's name for the same reason.
+    private static var groundColor: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemGroupedBackground)
         #endif
     }
 
