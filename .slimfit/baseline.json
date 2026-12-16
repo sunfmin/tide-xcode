@@ -1,39 +1,39 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 20669,
-      "test_lines": 13905,
-      "tests": 444,
+      "prod_lines": 21765,
+      "test_lines": 14447,
+      "tests": 458,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5644,
+      "covered_lines": 5776,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6271,
-      "test_lines": 5039,
-      "tests": 205,
+      "prod_lines": 6495,
+      "test_lines": 5581,
+      "tests": 226,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3259,
+      "covered_lines": 3348,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3325,
-      "test_lines": 1081,
-      "tests": 83,
+      "prod_lines": 3349,
+      "test_lines": 1137,
+      "tests": 85,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1392,
+      "covered_lines": 1407,
       "uncovered_lines": 117
     },
     "tasks": {
-      "prod_lines": 488,
+      "prod_lines": 518,
       "test_lines": 83,
       "tests": 11,
       "failures": 0,
       "test_seconds": 0.427,
-      "covered_lines": 105,
+      "covered_lines": 109,
       "uncovered_lines": 122
     }
   },
@@ -100,6 +100,13 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test builds neither pick in Canvas.walk: 406:55, a text's or a field's value left unsaid, and 419:55, a progress's message marked truncated where it breaks a word. Only the opt-in SimulatorTests run that code, and they assert neither; Evidence.breaksAWord and Evidence.message, which it calls, are tested in EvidenceTests"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 1.0,
+      "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test never builds Canvas.select's ask of the list's delegate (shouldSelectItemAt); the signed IOSHostTests.testAPressSelectsTheRowOfASelectableListAndOneNothingTakesIsRefused passes unmutated and fails on the mutant (run 2026-12-17)"
     }
   ],
   "kept": [
@@ -279,14 +286,6 @@
       "reason": "tide-cli's skeleton writes this file and tests it in its own repo: the generator of a Request, which core/json.mbt's kept reason says why this manual does not use; cut or edited here, it is drift the next upgrade puts back"
     },
     {
-      "suite": "moonbit",
-      "file": "service/benchmark.mbt",
-      "start": 157,
-      "end": 344,
-      "hash": "23aeb1b42a64a3b9",
-      "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/Measure.swift",
       "start": 107,
@@ -294,24 +293,6 @@
       "function": "$s8TideHost7MeasureV3runAC6ReportVyKF",
       "hash": "1e03a8a33ebc7d78",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'measure times the budget on a fresh generated app with its samples and verdict; a deliberately slow screen is over budget': real builds, host processes and timed edits; its statistics, budget and edit plan are tested apart in HostTests"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
-      "start": 10,
-      "end": 220,
-      "function": "$s8TasksApp0A4RootV4bodyQrvg",
-      "hash": "bad431372a8bd511",
-      "reason": "the prototype's SwiftUI bodies, drawn by the real hosts, which load it as a library apart from this suite: runtime's HostTests assert what they draw (testAnArabicMacWindowItsToolbarAndItsSheetAreTheEnglishOnesMirrored, testAMacSheetIsDrawnInTheVariantsLocale)"
-    },
-    {
-      "suite": "tasks",
-      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
-      "start": 193,
-      "end": 195,
-      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
-      "hash": "b12dd45fd9990272",
-      "reason": "hands the state to the root view the real hosts draw, which load the prototype apart from this suite: runtime's HostTests assert what is drawn and sent"
     }
   ],
   "kept_levels": [
@@ -360,20 +341,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2197,
-      "test_seconds": 1165.35
+      "uncovered_lines": 2488,
+      "test_seconds": 1197.894
     },
     "runtime": {
-      "uncovered_lines": 832,
-      "test_seconds": 301.339
+      "uncovered_lines": 829,
+      "test_seconds": 270.307
     },
     "starter": {
       "uncovered_lines": 363,
-      "test_seconds": 11.808
+      "test_seconds": 15.596
     },
     "tasks": {
-      "uncovered_lines": 166,
-      "test_seconds": 0.427
+      "uncovered_lines": 186,
+      "test_seconds": 0.967
     }
   }
 }

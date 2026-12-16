@@ -1,0 +1,42 @@
+{
+  "tree": "40cd4211fc3ea689769e9a352d91a83aca331d6d+a0379d4e9db98af4",
+  "picker": "codex:01a27fe0-5563-7823-8219-df4dd98c47b6:default",
+  "author": "claude-code:b156aa20-824f-567e-add7-c177d695d8c2:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:791:51: replace && with || in Canvas.press",
+        "why": "An inert non-toolbar element with a non-static accessibility role could report a successful press, while the refusal tests use row text and a detail title.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:655:99: replace != with == in Canvas.select",
+        "why": "This reverses the delegate veto, so running it checks whether the mutation suite exercises both allowed and refused selections on iPad.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:193:39: replace < with > in Evidence.ink",
+        "why": "The new contrast fixtures give each button one text layer, leaving the choice of the faintest among several layers unchecked.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:229:34: replace && with || in Evidence.own",
+        "why": "A sliver of an adjacent drawing could be counted as part of the control, while the new fixtures place their drawings inside the buttons.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "tasks": [
+      {
+        "name": "Sources/TasksApp/Tasks.swift:149:55: replace == with != in Tasks.reduce",
+        "why": "The three-row selection fixture still opens valid IDs when the guard matches a different row, leaving singleton lists and stale IDs as the revealing cases.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 191
+}

@@ -1,0 +1,36 @@
+{
+  "tip": "40cd4211fc3ea689769e9a352d91a83aca331d6d",
+  "from": "3e9ffa2d23e354a8bfd29a63a2b352b1487e5dd7",
+  "pool": 48,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/restatement.mbt:76:21: replace == with != in Restatement::new [m-c5a2f9cc80a10e87]",
+        "outcome": "killed",
+        "at": "76:21"
+      },
+      {
+        "name": "project/evidence.mbt:26:30: replace display.platform == MacOS with false in evidence_variants [m-1df66a14c469b342]",
+        "outcome": "killed",
+        "at": "26:30"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:190:47: replace && with || in Evidence.ink",
+        "outcome": "survived",
+        "at": "190:47"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:273:148: replace + with - in Evidence.elements",
+        "outcome": "unviable",
+        "at": "273:148"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:571:52: replace && with || in Pixels.ink",
+        "outcome": "survived",
+        "at": "571:52"
+      }
+    ]
+  }
+}

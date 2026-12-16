@@ -256,6 +256,33 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(Evidence.elements([over], png: picture, scale: 1, window: CGSize(width: 5, height: 1))[0].foreground, "over a picture")
     }
 
+    /// A button's words are read where no drawing of them is told, as where
+    /// one is; ink at its top or at its bottom alone is its outline, unless
+    /// it is told to be words.
+    func testAButtonsInkAtEitherEdgeIsItsOutlineUnlessToldToBeWords() throws {
+        let words = NSAttributedString(string: "Smoked fish, cold", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.black])
+        let line = CGRect(origin: CGPoint(x: 20, y: 40), size: words.size())
+        let png = try EvidenceTests.png(drawing: words, in: line)
+        func read(_ frame: CGRect, told: Bool) -> Bool {
+            let button = Found(id: "b", role: "button", label: words.string, frame: frame)
+            return Evidence.elements([button], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: told ? [line] : []))[0].foreground != nil
+        }
+        let around = line.insetBy(dx: -8, dy: -8)
+        // Each edge through the middle of the letters.
+        let top = CGRect(x: around.minX, y: line.minY + 6, width: around.width, height: 30)
+        let bottom = CGRect(x: around.minX, y: line.minY + 9 - 30, width: around.width, height: 30)
+        XCTAssertEqual([around, top, bottom].map { read($0, told: false) }, [true, false, false])
+        XCTAssertEqual([around, top, bottom].map { read($0, told: true) }, [true, true, true])
+    }
+
+    /// A drawing is a control's own when at least half of it is in the
+    /// control: not one beside it that reaches into it.
+    func testADrawingIsAControlsOwnWhenHalfOfItIsInIt() {
+        let frame = CGRect(x: 0, y: 0, width: 100, height: 20)
+        let (half, less, beside) = (CGRect(x: 80, y: 0, width: 40, height: 20), CGRect(x: 81, y: 0, width: 40, height: 20), CGRect(x: 200, y: 0, width: 40, height: 20))
+        XCTAssertEqual(Evidence.own([half, less, beside], in: frame), [half])
+    }
+
     /// What scrolls under words that do not scroll with it is not told, as
     /// the pixels there are theirs; the words over it are, and so is a row
     /// with a button of its own on it, or one the words are beside.
