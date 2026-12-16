@@ -34,7 +34,7 @@ enum Accessibility {
     }
 
     static func children(_ element: NSObject) -> [NSObject] {
-        (attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? []
+        LiveMap.own((attribute(element, "Children") as? [Any])?.compactMap { $0 as? NSObject } ?? [], of: element)
     }
 
     /// Whether `element` is drawn as chosen: its own selection, or that of

@@ -67,7 +67,7 @@ final class LiveMapTests: XCTestCase {
     }
 
     /// With MapKit loaded, as here, a screen with no map is not waited for;
-    /// a `Map` is found, and its marker's balloon drawn with or without tiles.
+    /// a `Map` is found, a picture but for its markers, and each marker's balloon drawn with or without tiles.
     func testTheCanvasFindsTheMapsItsScreenDrawsAndDrawsTheirMarkers() throws {
         _ = NSApplication.shared
         func canvas(_ view: some View) -> TideHost.Canvas {
@@ -94,6 +94,12 @@ final class LiveMapTests: XCTestCase {
             if color.redComponent > 0.8, color.greenComponent < 0.4, color.blueComponent > 0.8 { magenta += 1 }
         } }
         XCTAssertGreaterThan(magenta, 200, "the balloon in its tint")
+        // MapKit's own places are no elements of the app, its marker is.
+        let map = try XCTUnwrap(mapped.maps.first)
+        let marker = try XCTUnwrap(TideHost.Canvas.views(in: map).first { $0 is MKAnnotationView })
+        XCTAssertEqual(LiveMap.own([marker, NSObject()], of: map), [marker])
+        XCTAssertEqual(LiveMap.own([marker, map], of: NSView()).count, 2)
+        XCTAssertTrue(mapped.drawings.pictures.contains { $0.width == 400 }, "a picture, its colors no container's")
     }
 }
 #endif

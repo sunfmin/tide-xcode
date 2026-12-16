@@ -15,6 +15,8 @@ Two faults of the hosts kept the tiles away, and are mended:
 
 A Mac's marker is drawn by the host: `cacheDisplay` leaves its balloon out.
 
+A map is read as a picture ([ADR 0053](0053-a-picture-in-a-control.md)), its annotations alone as elements. MapKit names each shop and street as one too, up to 295 on a Mac, and their contrast made 15 errors no app can correct.
+
 ## Measured
 
 macOS and iOS 27.2, a busy Mac. At the capture the map was a blank or a grid on all three. Then, from the screen's opening, a place's first time and again:

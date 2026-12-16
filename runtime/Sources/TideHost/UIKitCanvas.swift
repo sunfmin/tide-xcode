@@ -820,7 +820,7 @@ final class Canvas {
             let listed = Set(children.map(ObjectIdentifier.init))
             children += view.subviews.filter { !listed.contains(ObjectIdentifier($0)) && !$0.isHidden }
         }
-        return children
+        return LiveMap.own(children, of: element)
     }
 }
 
