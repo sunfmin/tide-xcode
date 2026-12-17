@@ -1,0 +1,10 @@
+{
+  "tree": "cc437543c77bd6293bb62379230f96d3f82bd019+f3c6081eb6bff4c1",
+  "lines": 52,
+  "serves": "tide-xcode#379",
+  "considered": "a client of its own spawned by simctl spawn from IOSHost (one more product built for the simulator, folding behind the app's back); SBFDisplayToolSwapSettingsFromArguments to fill the settings (it fills another layout); deleting nothing: Evidence.simulatorLacks keeps its Duo line for a simulator that does not unfold",
+  "reviewer": "codex:01a284fb-f009-7cf1-882f-ac3dcca24108:default",
+  "author": "claude-code:1d407512-5d5b-51d1-816f-c57ba529025e:opus",
+  "cut": "In runtime/Sources/TideHost/Hinge.swift, reuse one bounded run-loop wait for the SpringBoard reply and screen-size check, preserving a separate deadline for each, and replace Reply’s two fields and getters with one locked optional Bool for pending, success, or failure. Drop Hinge.stand’s unused return value and remove the corresponding discard in runtime/Sources/TideHost/UIKitCanvas.swift.",
+  "answer": "made all three: one wait(until:) with its own deadline per call, Reply holds one locked Bool? (nil pending, true swept, false refused), stand returns nothing and the discard in UIKitCanvas is gone; the Duo tests green again (SimulatorTests 21.96 s)"
+}

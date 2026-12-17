@@ -13,10 +13,11 @@ import UIKit
 enum Hinge {
     /// Stands the device so that `scene`'s screen is `size` points, its
     /// inner display, unfolded, or its outer one, folded, each upright or
-    /// turned as `size` stands: answers whether it is. Nothing is asked when
-    /// it is already, or no SpringBoard answers (an iPhone, a device).
-    static func stand(_ scene: UIWindowScene, at size: CGSize) -> Bool {
-        if scene.screen.bounds.size == size { return true }
+    /// turned as `size` stands. Nothing is asked when it is already, or no
+    /// SpringBoard answers (an iPhone, a device); a capture's approximations
+    /// say when it is not.
+    static func stand(_ scene: UIWindowScene, at size: CGSize) {
+        if scene.screen.bounds.size == size { return }
         // The inner display's shorter side is 669 pt, the outer's 466. Each
         // stands upright as the other lies: the inner display is 951 × 669
         // with the device upright, and 669 × 951 with it on its side.
@@ -25,10 +26,11 @@ enum Hinge {
         // A sweep to where the hinge is turns nothing: when one leaves the
         // screen as it was, the hinge is swept away and back.
         for position in [open, !open, open].map({ $0 ? 1.0 : 0.0 }) {
-            guard sweep(to: position, turned: turned) else { return false }
-            if settled(scene, at: size) { return true }
+            guard sweep(to: position, turned: turned) else { return }
+            // The scene moves to the other display as the reply comes, or a
+            // moment after.
+            if wait(until: { scene.screen.bounds.size == size }) { return }
         }
-        return false
     }
 
     /// Sweeps the hinge to `position`, 0 closed, 1 open, the device turned
@@ -46,22 +48,19 @@ enum Hinge {
         let reply = Reply()
         let call = unsafeBitCast(swap, to: (@convention(c) (NSObject, Selector, UnsafeRawPointer, @escaping @convention(block) (NSError?) -> Void) -> Void).self)
         withUnsafeBytes(of: &settings) { call(service, selector, $0.baseAddress!, { reply.finish($0) }) }
-        let deadline = Date().addingTimeInterval(Hinge.bound)
-        while !reply.done, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
-        return reply.done && reply.error == nil
+        return wait(until: { reply.swept != nil }) && reply.swept == true
     }
 
-    /// Whether `scene` is on a screen of `size` within `bound` seconds: it
-    /// moves to the other display as the sweep's reply comes, or a moment
-    /// after.
-    private static func settled(_ scene: UIWindowScene, at size: CGSize) -> Bool {
+    /// Whether `done` holds within `bound` seconds, the main run loop turning
+    /// meanwhile, where the reply and the scene's move come.
+    private static func wait(until done: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(Hinge.bound)
-        while scene.screen.bounds.size != size, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
-        return scene.screen.bounds.size == size
+        while !done(), Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
+        return done()
     }
 
-    /// The seconds a sweep's reply and the move it makes are each waited
-    /// for: a sweep took 1.3 s, its reply waiting for it (2026-12-18).
+    /// The seconds a sweep's reply, and then the move it makes, are each
+    /// waited for: a sweep took 1.3 s, its reply waiting for it (2026-12-18).
     static let bound = 5.0
 
     private static let selector = NSSelectorFromString("swapDisplayWithSettings:completionHandler:")
@@ -76,14 +75,13 @@ enum Hinge {
         return service.responds(to: selector) ? service : nil
     }()
 
-    /// The reply to a sweep, from SpringBoardServices' queue.
+    /// The reply to a sweep, from SpringBoardServices' queue: none yet,
+    /// swept, or refused.
     private final class Reply: @unchecked Sendable {
         private let lock = NSLock()
-        private var finished = false
-        private var failed: NSError?
-        func finish(_ error: NSError?) { lock.withLock { (finished, failed) = (true, error) } }
-        var done: Bool { lock.withLock { finished } }
-        var error: NSError? { lock.withLock { failed } }
+        private var answer: Bool?
+        func finish(_ error: NSError?) { lock.withLock { answer = error == nil } }
+        var swept: Bool? { lock.withLock { answer } }
     }
 }
 #endif

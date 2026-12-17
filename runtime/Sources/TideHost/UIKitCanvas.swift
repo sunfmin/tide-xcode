@@ -170,7 +170,7 @@ final class Canvas {
     /// that display, its screen `variant`'s size.
     private func stand(_ variant: Variant) {
         guard HostRuntime.simulated, variant.platform == "iPhone Duo", let scene = Canvas.scene else { return }
-        _ = Hinge.stand(scene, at: CGSize(width: variant.width, height: variant.height))
+        Hinge.stand(scene, at: CGSize(width: variant.width, height: variant.height))
     }
 
     /// Sizes the window as `variant` and sets the traits it stands for:
