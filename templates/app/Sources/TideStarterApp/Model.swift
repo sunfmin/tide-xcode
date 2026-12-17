@@ -25,9 +25,6 @@ public enum ListPhase: Codable, Equatable, Sendable {
     case loaded([Item])
     /// Why, as a key of the string catalog: the screen shows its translation.
     case failed(String)
-    /// The user refused the app access to their items, or turned it off. The
-    /// system's prompt does not come back: the way on is Settings.
-    case denied
 
     /// Whether there is a list, empty or not, to add an item to.
     var isLoaded: Bool {
@@ -40,12 +37,12 @@ public enum Route: Codable, Equatable, Hashable, Sendable {
     case detail(String)
 }
 
-/// What loading the items answers: the service's result, or the user's
-/// refusal of the system's access prompt, which the first load brings up.
+/// What loading the items answers: the service's result. The items are
+/// the app's own, which no permission guards; an app that reads what the
+/// system guards gives that screen its denied state (`tide-xcode help design`).
 public enum LoadOutcome: Codable, Equatable, Sendable {
     case items([Item])
     case failure(String)
-    case denied
 }
 
 /// An item deleted, and its place in the list, where Undo puts it back.
@@ -93,9 +90,6 @@ public enum AppAction: Codable, Equatable {
     case editTitle(text: String)
     case open(id: String)
     case back
-    /// Opens the app's page in Settings: the app's shell does (App/), so a
-    /// prototype's session opens nothing.
-    case openSettings
 }
 
 /// The app's dependencies, as fixtures: what each load answers in turn (the
@@ -121,16 +115,6 @@ public struct AppFixtures: Codable, Equatable {
 public enum TideStarter: Prototype {
     public static let name = "TideStarter"
 
-    // The denied list's words, keys of the string catalog: the system's app
-    // is System Settings on the Mac, Settings on the iPhone and the iPad.
-    #if os(macOS)
-    static let denial = "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in System Settings."
-    static let openSettings = "Open System Settings"
-    #else
-    static let denial = "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in Settings."
-    static let openSettings = "Open Settings"
-    #endif
-
     public static func screen(of state: AppState) -> String {
         switch state.path.last {
         case nil: return "list"
@@ -140,7 +124,7 @@ public enum TideStarter: Prototype {
 
     public static func reduce(_ state: inout AppState, _ action: AppAction, _ world: inout World<AppAction, AppFixtures>) {
         switch action {
-        case .delete, .undoDelete, .loaded, .openSettings: break
+        case .delete, .undoDelete, .loaded: break
         case .refresh, .add, .toggle, .editTitle, .open, .back: state.offersUndo = false
         }
         switch action {
@@ -152,8 +136,6 @@ public enum TideStarter: Prototype {
             state.list = .loaded(items)
         case .loaded(outcome: .failure(let reason)):
             state.list = .failed(reason)
-        case .loaded(outcome: .denied):
-            state.list = .denied
         case .add:
             guard state.list.isLoaded else { return }
             leave(&state)
@@ -185,8 +167,6 @@ public enum TideStarter: Prototype {
             state.path.append(.detail(id))
         case .back:
             leave(&state)
-        case .openSettings:
-            break
         }
     }
 
@@ -219,9 +199,6 @@ public enum TideStarter: Prototype {
             case .failed(let reason):
                 shown.append(SemanticItem(StarterID.failure, role: "banner", label: reason))
                 shown.append(SemanticItem(StarterID.retry, role: "button", label: "Try Again"))
-            case .denied:
-                shown.append(SemanticItem(StarterID.denied, role: "banner", label: "Access Is Off"))
-                shown.append(SemanticItem(StarterID.openSettings, role: "button", label: openSettings))
             case .loaded(let items):
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
@@ -256,8 +233,6 @@ public enum StarterID {
     public static let loading = "items.loading"
     public static let failure = "items.failure"
     public static let retry = "items.retry"
-    public static let denied = "items.denied"
-    public static let openSettings = "items.open-settings"
     public static let empty = "items.empty"
     public static let add = "items.add"
     /// An empty list's own Add Item, in its empty state.

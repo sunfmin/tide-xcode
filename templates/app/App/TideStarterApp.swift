@@ -36,17 +36,7 @@ final class Store {
     func send(_ action: AppAction) {
         catchUp()
         run.send(action)
-        if action == .openSettings { openSettings() }
         wake()
-    }
-
-    /// The app's own page in Settings; on the Mac, Privacy & Security.
-    private func openSettings() {
-        #if os(macOS)
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy")!)
-        #else
-        UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
-        #endif
     }
 
     private func catchUp() {

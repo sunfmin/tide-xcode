@@ -469,7 +469,7 @@ private func stateHeading(_ symbol: String, _ title: some View) -> some View {
     Label { title.foregroundStyle(DesignTokens.Colors.textPrimary) } icon: { Image(systemName: symbol) }
 }
 
-/// Why the list shows no items: loading, failed, denied, or none yet, each
+/// Why the list shows no items: loading, failed, or none yet, each
 /// with its one action (none yet: Add Item, beside the bar's +). Nothing
 /// while it has items.
 struct ListStatus: View {
@@ -492,13 +492,6 @@ struct ListStatus: View {
         case .failed(let reason):
             notice("exclamationmark.triangle", Text("Couldn’t Load Items", bundle: .module), Text(LocalizedStringKey(reason), bundle: .module),
                    id: StarterID.failure, button: (Text("Try Again", bundle: .module), StarterID.retry, .refresh))
-        case .denied:
-            // What is refused and what it is for: the app names its own
-            // (Reminders, Photos). The system asks once, so the button is Settings.
-            // A screen before that one prompt has one button, Continue (AD-104).
-            notice("lock", Text("Access Is Off", bundle: .module),
-                   Text(LocalizedStringKey(TideStarter.denial), bundle: .module),
-                   id: StarterID.denied, button: (Text(LocalizedStringKey(TideStarter.openSettings), bundle: .module), StarterID.openSettings, .openSettings))
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView {
                 stateHeading("checklist", Text("No Items Yet", bundle: .module).semantic(StarterID.empty))
