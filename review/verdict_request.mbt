@@ -74,11 +74,14 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
 /// `reviewer_budget` unless its one capture is past it; one part, which
 /// says nothing of parts, when the whole is within it.
 fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
-  let holding = (share : Array[Json], part : Json?) => {
+  let holding = (share : Array[Json], part : (Int32, Int32)?) => {
     let b = body.copy()
     b["scope"] = Json::array(share)
-    if part is Some(p) {
-      b["part"] = p
+    if part is Some((number, of)) {
+      b["part"] = {
+        "number": Json::number(number.to_double()),
+        "of": Json::number(of.to_double()),
+      }
     }
     Json::object(b).stringify()
   }
@@ -87,7 +90,7 @@ fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
     return [whole]
   }
   // What a part holds besides its scope, with room for its `part`.
-  let fixed = bytes(holding([], Some(part(1000, 1000))))
+  let fixed = bytes(holding([], Some((1000, 1000))))
   let shares : Array[Array[Json]] = [[]]
   let mut used = fixed
   for c in scope {
@@ -101,16 +104,7 @@ fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
       used += size
     }
   }
-  shares.mapi((k, share) => holding(share, Some(part(k + 1, shares.length()))))
-}
-
-///|
-/// The `part` of a verdict request: its number, from 1, of `of`.
-fn part(number : Int32, of : Int32) -> Json {
-  {
-    "number": Json::number(number.to_double()),
-    "of": Json::number(of.to_double()),
-  }
+  shares.mapi((k, share) => holding(share, Some((k + 1, shares.length()))))
 }
 
 ///|

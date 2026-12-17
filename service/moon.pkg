@@ -26,6 +26,7 @@ import {
   "moonbitlang/core/async/socket",
   "moonbitlang/core/async/stdio",
   "moonbitlang/core/async/websocket",
+  "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",

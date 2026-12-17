@@ -202,20 +202,23 @@ fn sampled(
         }
       }
     }
-    let mut first = true
-    while first || !unseen.is_empty() {
-      first = false
+    // At least one, though its variants have no axis: a capture picked
+    // already shows nothing unseen, so it is never picked again.
+    while true {
       let mut best = 0
       let mut most = -1
       for m, values in shows {
         let n = values.filter(v => unseen.contains(v)).length()
-        if n > most && !picked.contains(members[m]) {
+        if n > most {
           best = m
           most = n
         }
       }
       picked.push(members[best])
       unseen.retain(v => !shows[best].contains(v))
+      if unseen.is_empty() {
+        break
+      }
     }
   }
   picked.sort()

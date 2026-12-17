@@ -316,11 +316,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       })
       preferences = @async.all(
         asked.map(c => () => compare(c)),
-        max_concurrency=if parts.length() < @core.reviewer_pool {
-          @core.reviewer_pool - parts.length()
-        } else {
-          1
-        },
+        max_concurrency=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
       ).filter_map(p => p)
     })
     @review.Record::new(
