@@ -716,7 +716,7 @@ public struct ItemDetailScreen: View {
                 #else
                 // Named above its box, as the Mac names it beside: a prompt
                 // goes once a title is typed, and alone reads as one given.
-                Section { titleField(under: pane.frame(in: .global).minY) } header: { Text("Title", bundle: .module) }
+                Section { titleField(under: pane.frame(in: .global).minY) } header: { Text("Title", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary) }
                 Section { toggle }
                 #endif
             }
