@@ -161,8 +161,14 @@ final class EvidenceTests: XCTestCase {
         }
         let width = NSAttributedString(string: "Green chilli", attributes: [.font: NSFont.systemFont(ofSize: 15)]).size().width + 4
         XCTAssertFalse(Evidence.misfit(role: "button", cell("Green chilli"), prompt: false, in: CGSize(width: width, height: 90)).broken, "Green chilli / Daily")
-        XCTAssertTrue(Evidence.misfit(role: "button", cell("Green chilli"), prompt: false, in: CGSize(width: 30, height: 90)).broken, "Gre / en")
+        XCTAssertTrue(Evidence.misfit(role: "button", cell("Green chilli"), prompt: false, in: CGSize(width: 30, height: 200)).broken, "Gre / en")
         XCTAssertEqual(Evidence.pieces(of: cell("Green chilli")).map(\.string), ["Green chilli", "Daily"])
+        // An icon-only control says a label it does not draw: the starter's
+        // check and trash, a 44 pt symbol each, are whole.
+        for said in ["Mark “Book the dentist for next week” as done", "Delete Item"] {
+            let label = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 17)])
+            XCTAssertFalse(Evidence.misfit(role: "toggle", label, prompt: false, in: CGSize(width: 44, height: 44)).broken, said)
+        }
         let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
         let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
