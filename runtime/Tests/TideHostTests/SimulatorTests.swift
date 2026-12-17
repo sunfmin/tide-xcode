@@ -970,7 +970,10 @@ final class SimulatorTests: XCTestCase {
 
     /// An empty field's prompt is read with its color on iPhone and iPad,
     /// light and dark, whether its field is of one line or grows: iOS's own
-    /// is under 3:1, the starter's title's 4.5:1 and more. A field holding text has none. Opt in as the tests above.
+    /// is under 3:1, the starter's title's 4.5:1 and more. A field holding text has none.
+    /// The header naming the starter's title field reads at 4.5:1 and more
+    /// too, as iOS's own section-header grey does not in light (3.72:1 on
+    /// iPhone, 3.29:1 on iPad, iOS 27). Opt in as the tests above.
     func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -1001,14 +1004,15 @@ final class SimulatorTests: XCTestCase {
                 let variant = Variant("prompt-\(platform)-\(dark)", platform: platform, width: width, height: height, dark: dark)
                 let elements = try Captures.capture(hosts, "new-item", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path).elements
                 func field(_ id: String) throws -> Element { try XCTUnwrap(elements.first { $0.id == id }, "\(said): \(elements)") }
-                func contrast(_ id: String) throws -> Double {
-                    let element = try field(id)
+                func contrast(_ element: Element) throws -> Double {
                     func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(said): \(element)") }
                     return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
                 }
                 XCTAssertEqual(try ["detail.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["New Item", "Stock line", "Stock tall", nil], said)
-                for id in ["line", "tall"] { XCTAssertLessThan(try contrast(id), 3, "\(said), \(id)") }
-                let title = try contrast("detail.title-field")
+                for id in ["line", "tall"] { XCTAssertLessThan(try contrast(field(id)), 3, "\(said), \(id)") }
+                let header = try XCTUnwrap(elements.first { $0.role == "text" && $0.text?.lowercased() == "title" }, "\(said): \(elements)")
+                XCTAssertGreaterThanOrEqual(try contrast(header), 4.5, "\(said), the title's header")
+                let title = try contrast(field("detail.title-field"))
                 XCTAssertGreaterThanOrEqual(title, 4.5, said)
                 print("the starter's prompt, \(said): \(title)")
             }
