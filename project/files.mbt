@@ -212,7 +212,7 @@ pub(all) struct Untranslated {
   strings : Int32
   /// The sample's: a locale's falls back to the source language's words.
   samples : Int32
-  /// Each key the app's sources use, as this build writes them, that the
+  /// Each key the app's sources use, as the upgrade leaves them, that the
   /// string catalog has no entry for: drawn in the source's words in every
   /// locale.
   missing : Array[String]
@@ -221,23 +221,40 @@ pub(all) struct Untranslated {
 ///|
 /// Each of the manifest's locales, but the catalogs' source language, in
 /// which `files` (as this build writes them) leave strings of the string
-/// catalog or the sample catalog to write, or keys their app sources use
-/// that the string catalog lacks; none when every one is translated.
-pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
+/// catalog or the sample catalog to write, or keys the app's sources use
+/// that the string catalog lacks; none when every one is translated. The
+/// sources are those `steps` leave: each Swift file of `on_disk` (by path,
+/// under `strings_dir`) as it is, but where a step writes or retires it. A
+/// kept or conflicting file is the project's: a key only the template's
+/// text of it uses is lacked nowhere, as `check` finds.
+pub fn untranslated(
+  m : Manifest,
+  files : Array[File],
+  steps : Array[Step],
+  on_disk : Array[(String, String)],
+) -> Array[Untranslated] {
   let find = (path : String) => {
     files.iter().find_first(f => f.path == path).map(f => f.content)
   }
   let read = (path : String) => read_catalog(find(path))
   let (source, strings) = read(strings_path(m.name))
-  let used = Strings::new(
-    catalog=find(strings_path(m.name)),
-    sources=files
-      .filter(f => {
-        f.path.has_prefix(app_sources(m.name) + "/") &&
-        f.path.has_suffix(".swift")
-      })
-      .map(f => (f.path, f.content)),
-  ).missing(Array::from_fixed_array(m.locales))
+  let sources = Map::from_array(on_disk)
+  for s in steps {
+    if !(s.path.has_prefix(app_sources(m.name) + "/") &&
+      s.path.has_suffix(".swift")) {
+      continue
+    }
+    match (s.action, s.content) {
+      (Create | Update, Some(text)) => sources[s.path] = text
+      (Retire, _) => sources.remove(s.path)
+      _ => ()
+    }
+  }
+  let sources = sources.to_array()
+  sources.sort_by((a, b) => a.0.compare(b.0))
+  let used = Strings::new(catalog=find(strings_path(m.name)), sources~).missing(
+    Array::from_fixed_array(m.locales),
+  )
   let (samples_source, samples) = read(xcstrings_path(m.name, "Sample"))
   let left = (entries : Array[Entry], from : String, locale : String) => {
     if locale == from {
