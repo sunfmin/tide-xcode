@@ -1,27 +1,27 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 21999,
-      "test_lines": 15069,
-      "tests": 475,
+      "prod_lines": 22119,
+      "test_lines": 15282,
+      "tests": 482,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5873,
+      "covered_lines": 5909,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6717,
-      "test_lines": 6012,
-      "tests": 240,
+      "prod_lines": 6737,
+      "test_lines": 6033,
+      "tests": 242,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3508,
+      "covered_lines": 3519,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3350,
-      "test_lines": 1174,
-      "tests": 87,
+      "prod_lines": 3351,
+      "test_lines": 1184,
+      "tests": 88,
       "failures": 0,
       "test_seconds": 0.368,
       "covered_lines": 1432,
@@ -401,22 +401,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 546,
-      "end": 779,
-      "hash": "389e0a3db3e671d0",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver clicks, types and scrolls the Tasks list through its own views', '...pushes each frame to every attached client, and a reload starts a new generation' and '...reconnects a socket...' assert the inputs, frames, reloads and sockets over real HTTP"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 284,
-      "end": 454,
-      "hash": "04356d131c2950bc",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver passes the shared Moonlight conformance suite...', '...discovers, selects, resets and changes the variant...' and '...pins a frame with the state it was drawn at...' assert each command's answer over real HTTP"
-    },
-    {
-      "suite": "moonbit",
       "file": "service/live.mbt",
       "start": 34,
       "end": 261,
@@ -544,20 +528,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2497,
-      "test_seconds": 1046.184
+      "uncovered_lines": 2499,
+      "test_seconds": 1084.203
     },
     "runtime": {
       "uncovered_lines": 825,
-      "test_seconds": 221.959
+      "test_seconds": 245.813
     },
     "starter": {
       "uncovered_lines": 339,
-      "test_seconds": 8.557
+      "test_seconds": 9.708
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.499
+      "test_seconds": 0.661
     }
   }
 }

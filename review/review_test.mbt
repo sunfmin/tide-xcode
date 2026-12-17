@@ -1122,6 +1122,8 @@ test "an ID several elements of one capture share is named, with how many carry 
     // The VStack named `a` holds `b` and `c`: both came out `a`.
     capture("Shed", "list", [button("a"), button("a"), text("title")]),
     capture("Shed", "list", [button("a"), button("a"), text("a")], locale="sv"),
+    // A later capture with fewer of them leaves the most as it was.
+    capture("Shed", "list", [button("a"), button("a")], locale="de"),
     // The system's own names, a stock control's parts and the symbol an
     // image is drawn from repeat by right.
     capture("Shed", "detail", [
@@ -1141,7 +1143,9 @@ test "an ID several elements of one capture share is named, with how many carry 
       state: "list",
       id: "a",
       elements: 3,
-      variants: ["iOS,390x844,light,en,large", "iOS,390x844,light,sv,large"],
+      variants: [
+        "iOS,390x844,light,en,large", "iOS,390x844,light,sv,large", "iOS,390x844,light,de,large",
+      ],
     },
   ])
 }
