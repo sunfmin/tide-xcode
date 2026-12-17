@@ -1,4 +1,4 @@
-# 0077 · A small change costs a small review
+# 0078 · A small change costs a small review
 
 Accepted 2026-12-18, Claude for Felix, after a trial (Kistu, on tide-xcode 0.1.96) shrank a ring and reworded one line. `review request --base` put 316 of 364 captures back in scope: 632 comparisons, and a verdict request of 304 KB, past the 300 KB budget. The reviewer's account reached its weekly limit after 207 comparisons. This amends [ADR 0020](0020-pairwise-taste.md), where every changed capture was compared.
 

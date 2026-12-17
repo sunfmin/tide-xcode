@@ -1,7 +1,7 @@
 // Taste judged in pairs: changed captures, a sample of each scenario's
 // variants, each against the one last reviewed of its id, asked of the
 // reviewer in both orders. Orders that disagree are a tie, for the owner.
-// ADR 0003 records why, ADR 0077 why a sample.
+// ADR 0003 records why, ADR 0078 why a sample.
 
 ///|
 /// The kind of a comparison `review run` asks the reviewer.
