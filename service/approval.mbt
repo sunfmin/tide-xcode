@@ -47,16 +47,11 @@ async fn integration(
   let captured = captured(dir, targets, captures)
   let pictures : Array[Picture] = []
   for path in approved {
-    let bytes = @fs.read_binary(path) catch {
-      e =>
-        raise Stop(
-          @core.Answer::refuse(
-            Unreadable,
-            "cannot read `\{path}`: \{e}",
-            "write the approved version there with `moonlight image <version> --out \{path}`",
-          ),
-        )
-    }
+    let bytes = bytes(
+      path,
+      "give the approved picture's file",
+      "write the approved version there with `moonlight image <version> --out \{path}`",
+    )
     pictures.push({ sha256: @approval.sha256_hex(bytes), path, })
   }
   let compared = Map([])

@@ -176,21 +176,25 @@ async fn answer(
 }
 
 ///|
-/// The text of the file at `path`, `-` for stdin.
-async fn text(path : String) -> String {
+/// The text of the file at `path`, `-` for stdin: `what`, such as
+/// `example`, when a directory is given in its place.
+async fn text(
+  path : String,
+  what~ : String = "the file",
+  example? : String,
+) -> String {
   let bytes = if path == "-" {
     @stdio.stdin.read_all()
   } else {
-    @fs.read_binary(path) catch {
-      e =>
-        raise Stop(
-          @core.Answer::refuse(
-            Unreadable,
-            "cannot read `\{path}`: \{e}",
-            "check the path, or pass `-` to read stdin",
-          ),
-        )
+    let such = match example {
+      Some(example) => ", such as `\{example}`"
+      None => ""
     }
+    bytes(
+      path,
+      "give \{what} file\{such}",
+      "check the path, or pass `-` to read stdin",
+    )
   }
   @utf8.decode(bytes) catch {
     _ =>
@@ -205,14 +209,32 @@ async fn text(path : String) -> String {
 }
 
 ///|
+/// The bytes of the file at `path`, refused `Unreadable` with `fix` when
+/// they cannot be read: a directory said in words, `wanted` what to give in
+/// its place, not the runtime's error.
+async fn bytes(path : String, wanted : String, fix : String) -> Bytes {
+  @fs.read_binary(path) catch {
+    e => {
+      let message = if (@fs.kind(path) catch { _ => Unknown }) == Directory {
+        "`\{path}` is a directory: \{wanted}"
+      } else {
+        "cannot read `\{path}`: \{e}"
+      }
+      raise Stop(@core.Answer::refuse(Unreadable, message, fix))
+    }
+  }
+}
+
+///|
 /// The file at `path`, `what`, read as JSON by `reader`: refused as the
 /// reader refuses.
 async fn[T] read(
   path : String,
   what : String,
   reader : (Json) -> T raise @input.InputError,
+  example? : String,
 ) -> T {
-  let text = text(path)
+  let text = text(path, what~, example?)
   reader(@input.parse(text, what)) catch {
     e => raise Stop(@core.Answer::input(e))
   }
