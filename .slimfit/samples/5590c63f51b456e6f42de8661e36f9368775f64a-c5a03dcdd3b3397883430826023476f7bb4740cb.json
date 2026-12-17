@@ -1,0 +1,34 @@
+{
+  "tip": "5590c63f51b456e6f42de8661e36f9368775f64a",
+  "from": "c5a03dcdd3b3397883430826023476f7bb4740cb",
+  "pool": 8,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Hinge.swift:51:42: replace != with == in Hinge.sweep",
+        "outcome": "survived",
+        "at": "51:42"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:547:75: replace != with == in Evidence.simulatorLacks",
+        "outcome": "killed",
+        "at": "547:75"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:547:29: replace == with != in Evidence.simulatorLacks",
+        "outcome": "killed",
+        "at": "547:29"
+      },
+      {
+        "name": "Sources/TideHost/Hinge.swift:83:73: replace == with != in Hinge.Reply.finish",
+        "outcome": "survived",
+        "at": "83:73"
+      },
+      {
+        "name": "Sources/TideHost/IOSHost.swift:160:68: replace + with - in IOSHost.builders",
+        "outcome": "unviable",
+        "at": "160:68"
+      }
+    ]
+  }
+}

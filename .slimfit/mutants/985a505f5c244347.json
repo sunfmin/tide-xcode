@@ -1,0 +1,40 @@
+{
+  "tree": "5590c63f51b456e6f42de8661e36f9368775f64a+d1fba762150c532c",
+  "picker": "codex:01a28522-8373-7742-943c-d762def3f21f:default",
+  "author": "claude-code:f8b5e7cf-33da-5d9e-8d63-08c3d0a62708:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Hinge.swift:51:52: replace && with || in Hinge.sweep",
+        "why": "A completed SpringBoard refusal would count as success, and the simulator test exercises successful replies.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Hinge.swift:32:55: replace == with != in Hinge.stand",
+        "why": "The fold sequence may never need the retry that corrects orientation when the hinge is already in the requested position.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Hinge.swift:24:49: replace >= with <= in Hinge.stand",
+        "why": "A later sweep can correct the wrong first hinge position before the test checks the capture.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Hinge.swift:58:31: replace < with > in Hinge.wait",
+        "why": "The runtime suite may miss a wait that returns before the asynchronous reply because the fold test requires simulator opt-in.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:172:55: replace == with != in Canvas.stand",
+        "why": "The evidence unit tests supply screen sizes directly, so they cannot catch the canvas skipping hinge requests for the Duo.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 62
+}

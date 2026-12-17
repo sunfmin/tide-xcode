@@ -1,30 +1,30 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 22575,
-      "test_lines": 15218,
-      "tests": 481,
+      "prod_lines": 22709,
+      "test_lines": 15355,
+      "tests": 484,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 6007,
+      "covered_lines": 6046,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6848,
-      "test_lines": 6298,
-      "tests": 250,
+      "prod_lines": 6937,
+      "test_lines": 6401,
+      "tests": 256,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3605,
+      "covered_lines": 3656,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3341,
-      "test_lines": 1214,
-      "tests": 88,
+      "prod_lines": 3343,
+      "test_lines": 1251,
+      "tests": 92,
       "failures": 0,
       "test_seconds": 0.368,
-      "covered_lines": 1524,
+      "covered_lines": 1558,
       "uncovered_lines": 117
     },
     "tasks": {
@@ -100,6 +100,13 @@
       "from": 0.0,
       "to": 2.0,
       "reason": "UIKitCanvas.swift is compiled only #if os(iOS), so the suite's macOS swift test builds neither pick in Canvas.walk: 406:55, a text's or a field's value left unsaid, and 419:55, a progress's message marked truncated where it breaks a word. Only the opt-in SimulatorTests run that code, and they assert neither; Evidence.breaksAWord and Evidence.message, which it calls, are tested in EvidenceTests"
+    },
+    {
+      "suite": "runtime",
+      "metric": "survived_mutants",
+      "from": 0.0,
+      "to": 5.0,
+      "reason": "tide-xcode#382: the five picks sit in Hinge.swift and UIKitCanvas.swift's Canvas.stand, both compiled only #if os(iOS); the runtime suite runs swift test on macOS, so no test it runs builds them, and only the opt-in simulator test (testAnIPhoneDuoIsUnfoldedForItsInnerDisplayAndFoldedForItsOuter) folds an iPhone Duo through SpringBoard"
     }
   ],
   "kept": [
@@ -388,14 +395,6 @@
   ],
   "kept_spans": [
     {
-      "suite": "moonbit",
-      "file": "service/release.mbt",
-      "start": 267,
-      "end": 411,
-      "hash": "7f85f0a6c11632b2",
-      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', against real xcodebuild archives"
-    },
-    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/Signing.swift",
       "start": 47,
@@ -464,24 +463,6 @@
       "reason": "runs the benchmark: real host builds, check, evidence and the review on the frozen apps, minutes each, in a fresh copy; what it decides from their answers (Row::read, slower, regressions) is bench/'s, pure and tested there. Kept before at 157-344; two lines above moved it"
     },
     {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 253,
-      "end": 380,
-      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
-      "hash": "4a061a28ba82465a",
-      "reason": "gives commands to the running app, relaunches it and opens its sessions again: asserted by the tests that run that app, testAnEditRelaunchesTheAppKeepingEachRunThatStillReads and testASceneThatCrashesTheAppNamesTheCrashAndTheScenario among them (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 200,
-      "end": 243,
-      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
-      "hash": "9c965c548829df14",
-      "reason": "claims an identifier and launches the real app under it: asserted by testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch. Which identifier is taken is ClaimsTests', and the order of claim, launch and release is the model's, models/IOSAppLifecycle.tla"
-    },
-    {
       "suite": "tasks",
       "file": "runtime/Examples/Tasks/Sources/TasksApp/Scenarios.swift",
       "start": 116,
@@ -489,15 +470,6 @@
       "function": "$s8TasksApp0A0O7previewyQrSSFZ",
       "hash": "7e0eeb4443c02d13",
       "reason": "what Xcode's #Preview draws: only Xcode calls it, and it decides nothing but which scenario, whose states TasksTests assert"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
-      "start": 71,
-      "end": 168,
-      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
-      "hash": "630f22211279e2b0",
-      "reason": "a SwiftUI body laying out the items it is given: what it shows and what a tap sends are the flows' semantics and view, tested in each module's tests; how it looks is judged on a project's captures, and no test here asserts it"
     },
     {
       "suite": "starter",
@@ -526,45 +498,11 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/approval.mbt",
-      "start": 15,
-      "end": 230,
-      "hash": "0604984df92b00b8",
-      "reason": "run through the built program by cmd/main/approval_wbtest.mbt: 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones', 'inspect opens an iOS and Mac flow on each host's manifest...' and 'inspect keeps an approval of a capture drawn again one colour level apart...' assert each integration these lines decide from the verdicts, signatures, captures and manifests"
-    },
-    {
-      "suite": "moonbit",
       "file": "protocol/profile.generated.mbt",
       "start": 817,
       "end": 996,
       "hash": "6d1280c3148b9eb4",
       "reason": "generated by Moonlight's tools/generate.mjs from its pinned profile (do not edit); the bindings' JSON is run through the built program by cmd/main/webdriver_wbtest.mbt's 'webdriver passes the shared Moonlight conformance suite and refuses an incompatible client', and 'the vendored Moonlight binding says what the pinned profile says' holds it to the profile"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/review.mbt",
-      "start": 102,
-      "end": 309,
-      "hash": "c4944087031a1a83",
-      "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'a fresh reviewer's record lets the change pass...', 'review run --last: ...' (both), 'an unavailable reviewer is refused and the change stays blocked' assert what asking the reviewer process, twice and with its last record, decides; it starts that process, so a fast test could only run it"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 664,
-      "end": 805,
-      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
-      "hash": "46e0e621016f06d3",
-      "reason": "launches the real iOS host's app (devicectl on a device, simctl in a simulator, open on this Mac) and reads its first lines: asserted by IOSHostTests and SimulatorTests that run that app (testClosingEndsTheAppAndLeavesNothingBehind, testASceneThatCrashesTheAppNamesTheCrashAndTheScenario), which skip without the signing credentials or TIDE_SIMULATOR_TESTS; the lifecycle it steps is truefit's ios-app-lifecycle model's"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 573,
-      "end": 645,
-      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
-      "hash": "1f65d1b1f954d5d8",
-      "reason": "drives a paired iPhone or iPad through devicectl (and ssh to the Mac it is paired with): stages, copies and installs on the real device; no fast test has a device, and the command lines it would only print are devicectl's own"
     },
     {
       "suite": "runtime",
@@ -574,15 +512,6 @@
       "function": "$s7SwiftUI4ViewP9TideSceneE9focusableyQrSSF",
       "hash": "24ededdf55cb3237",
       "reason": "SwiftUI view modifiers whose focus and scroll follow the presentation only inside a drawn window: asserted where a host draws them, the Tasks prototype's draft field focused in HostTests (testTwoSessionsKeepTheirOwnNavigationFocusAndWindow) and the starter's title in ScenarioTests (testOnlyAnUntitledItemOpensWithTheCursorInItsTitle), both in other suites; no fast test of this suite draws a window"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 391,
-      "end": 414,
-      "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
-      "hash": "046450c23f404b68",
-      "reason": "assembles the iOS host's app: builds the runtime for iOS with xcodebuild and signs it with the development identity; asserted by IOSHostSetupTests and the simulator captures (testTheSimulatorsAppIsTheBundleItselfUnsigned... asserts the unsigned bundle), the signed path only with the signing credentials; a fast test has no iOS build"
     },
     {
       "suite": "tasks",
@@ -610,6 +539,59 @@
       "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
       "hash": "5e3185bb6e6ac1b8",
       "reason": "the app's menu commands (a CommandsBuilder): only an app's Scene draws them, in a menu bar no test of this package has; what each sends is the reducer's, tested in ScenarioTests, and their shortcuts and words are checked on the generated app's captures"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 261,
+      "end": 388,
+      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
+      "hash": "4a061a28ba82465a",
+      "reason": "gives commands to the running app, relaunches it and opens its sessions again: asserted by the tests that run that app, testAnEditRelaunchesTheAppKeepingEachRunThatStillReads and testASceneThatCrashesTheAppNamesTheCrashAndTheScenario among them (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 208,
+      "end": 251,
+      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
+      "hash": "9c965c548829df14",
+      "reason": "claims an identifier and launches the real app under it: asserted by testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch. Which identifier is taken is ClaimsTests', and the order of claim, launch and release is the model's, models/IOSAppLifecycle.tla"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 672,
+      "end": 813,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "launches the real iOS host's app (devicectl on a device, simctl in a simulator, open on this Mac) and reads its first lines: asserted by IOSHostTests and SimulatorTests that run that app (testClosingEndsTheAppAndLeavesNothingBehind, testASceneThatCrashesTheAppNamesTheCrashAndTheScenario), which skip without the signing credentials or TIDE_SIMULATOR_TESTS; the lifecycle it steps is truefit's ios-app-lifecycle model's"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 581,
+      "end": 653,
+      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
+      "hash": "1f65d1b1f954d5d8",
+      "reason": "drives a paired iPhone or iPad through devicectl (and ssh to the Mac it is paired with): stages, copies and installs on the real device; no fast test has a device, and the command lines it would only print are devicectl's own"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 399,
+      "end": 422,
+      "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
+      "hash": "046450c23f404b68",
+      "reason": "assembles the iOS host's app: builds the runtime for iOS with xcodebuild and signs it with the development identity; asserted by IOSHostSetupTests and the simulator captures (testTheSimulatorsAppIsTheBundleItselfUnsigned... asserts the unsigned bundle), the signed path only with the signing credentials; a fast test has no iOS build"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 103,
+      "end": 310,
+      "hash": "c4944087031a1a83",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'a fresh reviewer's record lets the change pass...', 'review run --last: ...' (both), 'an unavailable reviewer is refused and the change stays blocked' assert what asking the reviewer process, twice and with its last record, decides; it starts that process, so a fast test could only run it"
     }
   ],
   "kept_levels": [
@@ -670,20 +652,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2515,
-      "test_seconds": 1245.461
+      "uncovered_lines": 2524,
+      "test_seconds": 1086.949
     },
     "runtime": {
-      "uncovered_lines": 834,
-      "test_seconds": 348.622
+      "uncovered_lines": 817,
+      "test_seconds": 277.615
     },
     "starter": {
-      "uncovered_lines": 338,
-      "test_seconds": 12.669
+      "uncovered_lines": 296,
+      "test_seconds": 8.824
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.65
+      "test_seconds": 0.533
     }
   }
 }
