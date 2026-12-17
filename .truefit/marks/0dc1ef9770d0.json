@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A rule was tried over the 182 kept evidence files (57 apps with a finding; iOS and iPadOS): a wholly visible `text_field`, outside a bar, warns when no visible `text` is in its row or ends within 32 pt above it, overlapping it, and no `button` is in its row.",
+  "source": "docs/adr/0069-the-starter-names-its-fields.md:11"
+}
