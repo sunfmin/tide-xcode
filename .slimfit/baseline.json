@@ -544,6 +544,15 @@
       "function": "$s8TasksApp0A4RootV4bodyQrvg",
       "hash": "febe0ec00cf8eefd",
       "reason": "the reference prototype's SwiftUI body: what it shows is drawn and asserted by the runtime suite's host tests that load this prototype (HostTests, MacHostTests, the webdriver tests through the built program); its states and semantics are TasksTests', and a fast test in this suite draws no window"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
+      "start": 199,
+      "end": 201,
+      "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
+      "hash": "b12dd45fd9990272",
+      "reason": "Prototype.view, the one line that hands the host the root view: only a host calls it, drawing it in the runtime suite's HostTests and through the built program; what it shows is TasksRoot's"
     }
   ],
   "kept_levels": [
