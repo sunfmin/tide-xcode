@@ -92,8 +92,6 @@ pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sou
 
 pub let retired_hosts : Array[String]
 
-pub fn samples_catalog(Manifest) -> String
-
 pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?) -> Array[Gap]
 
 pub let screenshots_dir : String
@@ -143,6 +141,8 @@ pub fn used_categories(Array[(String, String)]) -> Array[(String, String, String
 pub fn xcodebuild(String, Manifest, Target, String, extra? : Array[String]) -> Array[String]
 
 pub fn xcodegen(String) -> Array[String]
+
+pub fn xcstrings_path(String, String) -> String
 
 // Errors
 pub(all) suberror DocumentError {

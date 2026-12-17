@@ -163,7 +163,7 @@ async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
   }
   @project.Strings::new(
     catalog=existing(at(dir, @project.strings_catalog(m))),
-    samples?=existing(at(dir, @project.samples_catalog(m))),
+    samples?=existing(at(dir, @project.xcstrings_path(m.name, "Sample"))),
     sources~,
   )
 }

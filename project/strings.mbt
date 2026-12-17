@@ -19,12 +19,6 @@ pub fn strings_catalog(m : Manifest) -> String {
 }
 
 ///|
-/// The project's sample catalog's path, for `m`.
-pub fn samples_catalog(m : Manifest) -> String {
-  samples_path(m.name)
-}
-
-///|
 /// One locale's string of a catalog entry: its state, and its words when
 /// it has a string unit.
 priv struct Localization {

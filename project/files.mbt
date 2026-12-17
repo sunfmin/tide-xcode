@@ -98,20 +98,21 @@ fn localizations(o : Map[String, Json]) -> Array[Map[String, Json]] {
 /// manifest declares into: the design system, the string catalog and the
 /// sample catalog.
 pub fn merged_paths(m : Manifest) -> Array[String] {
-  [design_system_path, strings_path(m.name), samples_path(m.name)]
+  [design_system_path, strings_path(m.name), xcstrings_path(m.name, "Sample")]
 }
 
 ///|
 /// The string catalog's path in the project named `name`.
 fn strings_path(name : String) -> String {
-  "\{app_sources(name)}/Localizable.xcstrings"
+  xcstrings_path(name, "Localizable")
 }
 
 ///|
-/// The sample catalog's path in the project named `name`: the words of the
-/// sample content `Sample.swift` writes, in each locale, a person's there.
-fn samples_path(name : String) -> String {
-  "\{app_sources(name)}/Sample.xcstrings"
+/// The path of the catalog of `table` in the project named `name`:
+/// `Localizable`, the string catalog, or `Sample`, the sample catalog, the
+/// words of the sample `Sample.swift` writes in each locale.
+pub fn xcstrings_path(name : String, table : String) -> String {
+  "\{app_sources(name)}/\{table}.xcstrings"
 }
 
 ///|
@@ -218,44 +219,29 @@ pub(all) struct Untranslated {
 /// catalog or the sample catalog to write; none when every one is
 /// translated.
 pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
-  let strings = to_write(m, files, strings_path(m.name))
-  let samples = to_write(m, files, samples_path(m.name))
+  let read = (path : String) => {
+    read_catalog(
+      files.iter().find_first(f => f.path == path).map(f => f.content),
+    )
+  }
+  let (source, strings) = read(strings_path(m.name))
+  let (samples_source, samples) = read(xcstrings_path(m.name, "Sample"))
+  let left = (entries : Array[Entry], from : String, locale : String) => {
+    if locale == from {
+      0
+    } else {
+      entries
+      .filter(e => e.translate && e.state(locale) != "translated")
+      .length()
+    }
+  }
   let found = []
   for locale in m.locales {
-    let (s, n) = (
-      strings.get_or_default(locale, 0),
-      samples.get_or_default(locale, 0),
-    )
+    let s = left(strings, source, locale)
+    let n = left(samples, samples_source, locale)
     if s > 0 || n > 0 {
       found.push({ locale, strings: s, samples: n, })
     }
-  }
-  found
-}
-
-///|
-/// How many entries of the catalog at `path` in `files` each of the
-/// manifest's locales, but its source language, has still to write; none
-/// when `files` has no such catalog.
-fn to_write(
-  m : Manifest,
-  files : Array[File],
-  path : String,
-) -> Map[String, Int32] {
-  let found = Map([])
-  guard files.iter().find_first(f => f.path == path) is Some(f) &&
-    parsed(f.content) is Some(Object(o)) else {
-    return found
-  }
-  let (source, strings) = translatable(o)
-  let entries = strings.map(s => Entry::read(s.0, s.1))
-  for locale in m.locales {
-    if locale == source {
-      continue
-    }
-    found[locale] = entries
-      .filter(e => e.state(locale) != "translated")
-      .length()
   }
   found
 }
@@ -535,7 +521,7 @@ pub fn files(
       }
       found.push({ path, content, ownership: Merged, })
     } else if path == strings_path(template_name) ||
-      path == samples_path(template_name) {
+      path == xcstrings_path(template_name, "Sample") {
       found.push({
         path: named,
         content: string_catalog(m, text, own=own.get(named)),

@@ -1,6 +1,6 @@
 # 0065 · A sample per locale
 
-Accepted 2026-12-17, Claude for Felix, under tide-xcode#348: six QA logs (0.1.76 to 0.1.86) saw a second locale's captures show the starter's English content under translated labels, a Czech sourdough diary in English, Malayalam labels round English text. Those captures tested none of the locale's real titles, wraps or scripts.
+Accepted 2026-12-17, Claude for Felix, after six QA logs (0.1.76 to 0.1.86) saw a second locale's captures show the starter's English content under translated labels, a Czech sourdough diary in English, Malayalam labels round English text. Those captures tested none of the locale's real titles, wraps or scripts.
 
 ## Decision
 
