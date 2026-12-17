@@ -1071,7 +1071,7 @@ async test "help design says which side of a wide window the content takes, with
       "The plan's line on the first screen says which, and how wide the main content is",
       "a reason that speaks only of the empty pane does not answer it", "`wide` takes the place of `split`",
       ".inspector(isPresented:", "`beside` is a parameter the list screen gains",
-      "shown `alone()`, which holds their lines to a readable length",
+      "an accent that reads 4.5:1 on white may not there", "shown `alone()`, which holds their lines to a readable length",
     ] {
     assert_true(out.contains(line), msg=line)
   }
