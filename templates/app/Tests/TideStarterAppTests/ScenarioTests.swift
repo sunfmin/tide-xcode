@@ -6,6 +6,15 @@ import XCTest
 @testable import TideStarterApp
 
 final class ScenarioTests: XCTestCase {
+    /// The sample's first three items, by whatever ids it gives them: the
+    /// tests read the sample, so an app's own, of any size, keeps them green.
+    let first = TideStarter.sample[0].id, second = TideStarter.sample[1].id, third = TideStarter.sample[2].id
+
+    /// The sample's ids, in its order, with the deleted ones gone.
+    func ids(without deleted: String...) -> [String] {
+        TideStarter.sample.map(\.id).filter { !deleted.contains($0) }
+    }
+
     func testEveryScenarioMeetsItsExpectations() {
         for scenario in TideStarter.scenarios {
             XCTAssertEqual(scenario.failures(), [], scenario.id)
@@ -86,7 +95,7 @@ final class ScenarioTests: XCTestCase {
         run.send(.back)
         XCTAssertEqual(run.state.items, TideStarter.sample)
         run.send(.add)
-        run.send(.open(id: "item-first"))
+        run.send(.open(id: first))
         XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
     }
 
@@ -99,10 +108,10 @@ final class ScenarioTests: XCTestCase {
     /// Deleting asks nothing, as Undo takes it back: an item of the list,
     /// with another opened or none, leaves what is open as it is.
     func testDeletingAnItemNotOpenedTakesItAloneFromTheList() {
-        for path in [[], [Route.detail("item-first")]] {
+        for path in [[], [Route.detail(first)]] {
             var run = Run<TideStarter>(state: AppState(path: path, list: .loaded(TideStarter.sample)), world: World(fixtures: TideStarter.loadsSample))
-            run.send(.delete(id: "item-second"))
-            XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
+            run.send(.delete(id: second))
+            XCTAssertEqual(run.state.items.map(\.id), ids(without: second))
             XCTAssertEqual(run.state.path, path)
             run.send(.delete(id: "gone"))
             XCTAssertEqual(run.state.deletions.count, 1, "an item the list does not hold is not deleted")
@@ -111,18 +120,18 @@ final class ScenarioTests: XCTestCase {
 
     func testDeletingTheOpenedItemClosesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.delete(id: "item-first"))
-        XCTAssertEqual(run.state.items.map(\.id), ["item-second", "item-third"])
+        run.send(.delete(id: first))
+        XCTAssertEqual(run.state.items.map(\.id), ids(without: first))
         XCTAssertEqual(run.state.path, [])
     }
 
     /// Each Undo puts the last one deleted back where it was, done or not.
     func testUndoPutsDeletedItemsBackOneByOneWhereTheyWere() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.delete(id: "item-second"))
-        run.send(.delete(id: "item-first"))
+        run.send(.delete(id: second))
+        run.send(.delete(id: first))
         run.send(.undoDelete)
-        XCTAssertEqual(run.state.items.map(\.id), ["item-first", "item-third"])
+        XCTAssertEqual(run.state.items.map(\.id), ids(without: second))
         run.send(.undoDelete)
         XCTAssertEqual(run.state.items, TideStarter.sample)
         run.send(.undoDelete)
@@ -135,9 +144,9 @@ final class ScenarioTests: XCTestCase {
         func offered(_ state: AppState) -> Bool { TideStarter.semantics(of: state).contains { $0.id == StarterID.undo } }
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         XCTAssertFalse(offered(run.state))
-        run.send(.delete(id: "item-second"))
+        run.send(.delete(id: second))
         XCTAssertTrue(offered(run.state))
-        run.send(.toggle(id: "item-first"))
+        run.send(.toggle(id: first))
         XCTAssertFalse(offered(run.state))
         run.send(.undoDelete)
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
@@ -162,8 +171,10 @@ final class ScenarioTests: XCTestCase {
 
     func testTickingAnItemFromTheListOpensNothing() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.toggle(id: "item-third"))
-        XCTAssertEqual(run.state.items.map(\.done), [false, true, true])
+        run.send(.toggle(id: third))
+        var done = TideStarter.sample.map(\.done)
+        done[2].toggle()
+        XCTAssertEqual(run.state.items.map(\.done), done)
         XCTAssertEqual(run.state.path, [])
     }
 
@@ -181,19 +192,19 @@ final class ScenarioTests: XCTestCase {
             TideStarter.reduce(&state, action, &world)
             undo.follow(state.deletions, manager, send: send)
         }
-        func ids() -> [String] { state.items.map(\.id) }
-        send(.delete(id: "item-second"))
-        send(.delete(id: "item-first"))
+        func shown() -> [String] { state.items.map(\.id) }
+        send(.delete(id: second))
+        send(.delete(id: first))
         XCTAssertEqual(manager.undoActionName, String(localized: "Delete Item", bundle: .module))
         manager.undo()
-        XCTAssertEqual(ids(), ["item-first", "item-third"])
+        XCTAssertEqual(shown(), ids(without: second))
         manager.redo()
-        XCTAssertEqual(ids(), ["item-third"])
+        XCTAssertEqual(shown(), ids(without: second, first))
         manager.undo()
         manager.undo()
         XCTAssertEqual(state.items, TideStarter.sample)
         XCTAssertFalse(manager.canUndo)
-        send(.delete(id: "item-third"))
+        send(.delete(id: third))
         send(.undoDelete)
         XCTAssertFalse(manager.canUndo)
     }
@@ -204,7 +215,7 @@ final class ScenarioTests: XCTestCase {
     /// focusable for it (`tide-xcode help design`).
     @MainActor
     func testTheDeleteKeyDeletesTheSelectedItemAndTheWindowUndoesIt() throws {
-        let app = Shown(AppState(path: [.detail("item-second")], list: .loaded(TideStarter.sample)))
+        let app = Shown(AppState(path: [.detail(second)], list: .loaded(TideStarter.sample)))
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 500),
             styleMask: [.titled], backing: .buffered, defer: false
@@ -235,9 +246,9 @@ final class ScenarioTests: XCTestCase {
         ))
         // Pressed until heard: the list takes the key some turns after the
         // window hands it the focus. With nothing selected it deletes nothing.
-        wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < 3 }
+        wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < TideStarter.sample.count }
         XCTAssertEqual(
-            app.run.state.items.map(\.id), ["item-first", "item-third"],
+            app.run.state.items.map(\.id), ids(without: second),
             "Delete on \(type(of: focused)) deleted nothing: give the view holding the items .focusable() and .onDeleteCommand"
         )
         wait { window.undoManager?.canUndo == true }
@@ -660,7 +671,7 @@ final class ScenarioTests: XCTestCase {
         let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
         XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
-        XCTAssertEqual(run.state.items.first?.done, false)
+        XCTAssertEqual(run.state.items.first?.done, TideStarter.sample.first?.done)
     }
 
     func testTheAppLaunchesOnTheFixtures() {
