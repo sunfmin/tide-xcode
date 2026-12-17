@@ -163,13 +163,7 @@ test "spacing: a Mac columns Form's rows are laid out by the system, the app's o
   assert_eq(spaced(_ => form, platform="macOS"), [])
   // The same controls 5 pt apart in the app's own VStack, no label beside
   // them.
-  let own = [
-    el("quantity", "text_field", [70, 400, 300, 24], fields={
-      "label": "Quantity",
-    }),
-    el("expires", "picker", [70, 429, 300, 24], fields={ "label": "Expires" }),
-    el("note", "text_field", [70, 458, 300, 24], fields={ "label": "Note" }),
-  ]
+  let own = form.filter(e => e.get("role") != Some(Json::string("text")))
   assert_eq(spaced(_ => own, platform="macOS"), [
     "spacing:S/s#expires", "spacing:S/s#note",
   ])

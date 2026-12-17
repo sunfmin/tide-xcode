@@ -29,48 +29,35 @@ let form_column_gap : Double = 8.0
 fn columns_form(c : Capture, boxes : Array[Element]) -> Array[Bool] {
   let rows = boxes.map(_ => false)
   guard c.variant.platform is MacOS else { rows }
-  let led = boxes.map(e => e.box().map(b => b.led(c.right_to_left)))
-  // A label and what starts the gap after it, level with it.
-  let beside = (t : Int32, e : Int32) => {
-    match (led[t], led[e]) {
-      (Some(tb), Some(eb)) =>
-        boxes[t].role == "text" &&
-        boxes[e].role != "text" &&
-        tb.y < eb.y + eb.h &&
+  // Each label, the trailing edge it ends at, and what starts the gap after
+  // it, level with it.
+  let pairs : Array[(Int32, Int32, Double)] = []
+  for t, text in boxes {
+    guard text.role == "text" && text.box() is Some(tb) else { continue }
+    let tb = tb.led(c.right_to_left)
+    let end = tb.x + tb.w
+    for e, other in boxes {
+      guard other.role != "text" && other.box() is Some(eb) else { continue }
+      let eb = eb.led(c.right_to_left)
+      if tb.y < eb.y + eb.h &&
         eb.y < tb.y + tb.h &&
-        (eb.x - (tb.x + tb.w) - form_column_gap).abs() <= 0.5
-      _ => false
-    }
-  }
-  let named : Array[(Int32, Int32)] = []
-  for e, control in boxes {
-    guard control.label is Some(label) && label != "" else { continue }
-    for t, text in boxes {
-      if text.text == Some(label) && beside(t, e) {
-        named.push((t, e))
+        (eb.x - end - form_column_gap).abs() <= 0.5 {
+        pairs.push((t, e, end))
       }
     }
   }
-  // The columns: a label's trailing edge shared by two named rows.
-  let ends : Array[Double] = []
-  for p in named {
-    let end = led[p.0].map_or(0.0, b => b.x + b.w)
-    let shared = named
-      .iter()
-      .filter(q => (led[q.0].map_or(0.0, b => b.x + b.w) - end).abs() <= 0.5)
-      .count()
+  // A column: the trailing edge two rows or more end at, each a control
+  // its label names.
+  let named = pairs.filter(p => {
+    boxes[p.1].label is Some(label) &&
+    label != "" &&
+    boxes[p.0].text == Some(label)
+  })
+  for p in pairs {
+    let shared = named.iter().filter(q => (q.2 - p.2).abs() <= 0.5).count()
     if shared >= 2 {
-      ends.push(end)
-    }
-  }
-  for t, _ in boxes {
-    for e, _ in boxes {
-      if beside(t, e) &&
-        led[t] is Some(tb) &&
-        ends.iter().any(end => (tb.x + tb.w - end).abs() <= 0.5) {
-        rows[t] = true
-        rows[e] = true
-      }
+      rows[p.0] = true
+      rows[p.1] = true
     }
   }
   rows
