@@ -2635,6 +2635,33 @@ test "spacing: a bar inset over a scroll view's edge that cuts nothing is measur
 }
 
 ///|
+test "spacing: the gap from content to an inspector's column is the system's, not measured; the app's own sections 19 pt apart are" {
+  // Tassa's `detail` on the iPad (tide-xcode 0.1.84, large): the inset
+  // grouped List's plot section ends 20 pt before the inspector's column.
+  let ipad = [
+    el("container", "container", [0, 0, 1032, 1376]),
+    el("container-2", "container", [0, 0, 1032, 1376]),
+    el("container-3", "container", [20, 138, 632, 542]),
+    line("text", "Body", [36, 154, 32.5, 16], points=13),
+    el("container-14", "container", [672, 0, 360, 1376]),
+    el("container-15", "container", [688, 121, 328, 55]),
+    el("detail.title-field", "text_field", [708, 136, 288, 25], fields={
+      "label": "Name",
+    }),
+  ]
+  assert_eq(finds("spacing", ipad, platform="iPadOS", size="1032x1376"), [])
+  // The app's own sections, side by side 19 pt apart, are measured.
+  let own = [
+    el("container", "container", [0, 0, 1032, 1376]),
+    el("left", "container", [20, 138, 300, 200]),
+    el("right", "container", [339, 138, 300, 200]),
+  ]
+  assert_eq(finds("spacing", own, platform="iPadOS", size="1032x1376"), [
+    "spacing:S/s#right",
+  ])
+}
+
+///|
 test "spacing: the gaps Spacer() sets across a row are the width's, not judged" {
   // Axis words under a plot at accessibility3: `Text; Spacer(); Text;
   // Spacer(); Text` across a card padded 16 pt, the gaps what the width
