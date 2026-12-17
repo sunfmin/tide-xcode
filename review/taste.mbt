@@ -718,7 +718,10 @@ fn taste(c : Capture, gather : Gather) -> Unit {
   if win is Some(wb) {
     let planes : Array[(String, Element)] = []
     for e in filled {
-      guard !c.table_fill(e) && e.box() is Some(b) && e.background is Some(bg) else {
+      guard !c.table_fill(e) &&
+        !c.list_selection(e) &&
+        e.box() is Some(b) &&
+        e.background is Some(bg) else {
         continue
       }
       if b.x <= 0.5 && b.w >= wb.w - 1.0 && !planes.iter().any(p => p.0 == bg) {

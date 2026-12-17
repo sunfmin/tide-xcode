@@ -168,7 +168,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar or inspector, nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of an iPad's sidebar or inspector, nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill; nor is a List's row that keeps the system's selection, a `container` holding a `selected` element in the grey iOS selects a row in (systemGray4), which on a regular-width iPad runs on under the inspector's glass to the window's edge. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, as does an iPhone's or iPad's bar title over its field; and a Mac `Table`'s values, which may be equal in two rows or name what a title does: what a cell (a `container` that is a `part`) holds is compared within that cell alone (AD-143, AD-144)."
     Primary =>
@@ -184,7 +184,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Card =>
       "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns, a Mac `Table`'s rows) makes no card; what the app fills in a Table's cell does (AD-170, AD-161, AD-150)."
     Backgrounds =>
-      "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars and a Mac `Table`'s rows, the system's, are not counted) (AD-162, AD-171)."
+      "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars, a Mac `Table`'s rows and a List's row in the system's selection, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
       "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row as wide as a stock section, no label or control in a row of a Mac `.formStyle(.columns)` Form (two rows or more, each a control its label names, \{form_column_gap} pt after it), none a sibling (in the same innermost container) partly covers. Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, warns when it is a constant: the same gap, within half a point, as between another pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
@@ -278,14 +278,32 @@ fn Gather::found(self : Gather) -> Array[Found] {
 ///|
 /// Whether `e` is a stock container filled with the system's own color (a
 /// List's or a Form's grouped background or section, a sidebar, a split
-/// view's column), or with a Table's rows': a fill the app did not choose.
+/// view's column), with a Table's rows' or a List's selection: a fill the
+/// app did not choose.
 fn Capture::stock(self : Capture, e : Element) -> Bool {
   self.table_fill(e) ||
+  self.list_selection(e) ||
   (
     grouping(e.role) &&
     e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
     @tokens.stock_fill(rgb, self.variant.platform, self.variant.appearance)
   )
+}
+
+///|
+/// Whether `e` is a row of a List that keeps the system's selection: a
+/// `container` holding a `selected` element, filled with the grey the
+/// platform selects a row in. On a regular-width iPad it runs on under the
+/// inspector's glass to the window's edge.
+fn Capture::list_selection(self : Capture, e : Element) -> Bool {
+  e.role == "container" &&
+  e.background.bind(@tokens.Rgb::parse) is Some(rgb) &&
+  @tokens.list_selection_fill(
+    rgb,
+    self.variant.platform,
+    self.variant.appearance,
+  ) &&
+  self.elements.iter().any(s => s.selected && !s.hidden && held(s, [e]))
 }
 
 ///|

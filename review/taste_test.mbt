@@ -1762,3 +1762,52 @@ test "starter_words: a sentence of the starter's left on a screen trips it; the 
     [],
   )
 }
+
+///|
+/// A List on an iPad whose opened row keeps the system's selection, as the
+/// iOS host reads it (iPadOS 27.2, 1032 pt wide, the trial Phsar): the
+/// row's `container` runs on under the inspector's glass to the window's
+/// edge, filled with the selection's grey.
+fn ipad_selection(
+  selection : String,
+  window~ : String = "#FFFFFF",
+) -> Array[Map[String, Json]] {
+  [
+    section("window", [0, 0, 1032, 1376], background=window),
+    section("row-1", [0, 143.5, 1032, 88.5], background=selection),
+    el("line-1.check", "toggle", [20, 166, 44, 44], fields={
+      "label": "Mark as practised",
+      "selected": true,
+    }),
+    section("row-2", [0, 232, 1032, 88.5], background=window),
+    el("line-2.check", "toggle", [20, 254.5, 44, 44], fields={
+      "label": "Mark as practised",
+    }),
+    el("navigation-bar", "toolbar", [0, 32, 1032, 111.5]),
+    el("inspector", "container", [672, 0, 360, 1376]),
+  ]
+}
+
+///|
+test "off_token, backgrounds: a List's system selection under an iPad's inspector is the system's; the same fill on a row not selected is the app's" {
+  let of = (rule : String, elements, appearance : String) => {
+    finds(rule, elements, platform="iPadOS", size="1032x1376", appearance~)
+  }
+  for seen in [("light", "#D1D1D6", "#FFFFFF"), ("dark", "#3A3A3C", "#000000")] {
+    let (appearance, grey, window) = seen
+    for rule in ["off_token", "backgrounds"] {
+      assert_eq(
+        of(rule, ipad_selection(grey, window~), appearance),
+        [],
+        msg="\{rule} \{appearance}",
+      )
+    }
+  }
+  // Nothing in the row is selected: the grey is a fill of the app's.
+  let unselected = ipad_selection("#D1D1D6").map(e => {
+    e.remove("selected")
+    e
+  })
+  assert_eq(of("off_token", unselected, "light"), ["off_token:S/s#row-1"])
+  assert_eq(of("backgrounds", unselected, "light"), ["backgrounds:S/s"])
+}
