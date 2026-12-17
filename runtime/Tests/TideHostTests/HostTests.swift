@@ -1196,8 +1196,9 @@ final class HostTests: XCTestCase {
 
     /// Only a chart's marks make one: an element the app makes one of over
     /// plain views with nothing under them, which Swift Charts orders for
-    /// VoiceOver as it does no view of its own, is none (macOS 27.2).
-    func testAMacElementOfPlainViewsIsNoChart() throws {
+    /// VoiceOver as it does no view of its own, is none; nor is a container
+    /// for a chart a group of its own holds, which is the chart (macOS 27.2).
+    func testAMacElementOfPlainViewsIsNoChartNorAContainerOfAGroupWithOne() throws {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
         defer { canvas.close() }
@@ -1205,10 +1206,23 @@ final class HostTests: XCTestCase {
             HStack { Text("12"); Text("30"); Text("7") }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Totals")
+            VStack {
+                Button("Add") {}.accessibilityIdentifier("add")
+                VStack {
+                    Text("Rise of each feed")
+                    Chart { ForEach(0..<3, id: \.self) { BarMark(x: .value("Feed", "\($0)"), y: .value("Rise", $0 * 40)) } }
+                        .frame(height: 100)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("rise")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("feeds")
         }.background(.white)))
         for _ in 0..<5 { canvas.turn() }
         let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500))
-        XCTAssertEqual(elements.filter { $0.role == "chart" }.map(\.id), [], "\(elements.map { "\($0.id ?? "-"):\($0.role)" })")
+        XCTAssertEqual(elements.filter { $0.role == "chart" }.map(\.id), ["rise"], "\(elements.map { "\($0.id ?? "-"):\($0.role)" })")
+        XCTAssertEqual(elements.filter { $0.id == "feeds" }.map(\.role), ["container"])
     }
 
     /// How far a `progress` is, is counted from its least: a view an app
