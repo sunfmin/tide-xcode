@@ -1002,9 +1002,11 @@ final class SimulatorTests: XCTestCase {
     /// a ring and a name in 100 pt, one element by `.semantic`, says its name
     /// is broken inside a word, as Kannada's "ಹಸಿ ಮೆಣಸಿನಕಾಯಿ" is there; the
     /// same cell named "Green chilli" does not, as a 2026-12-17 QA trial
-    /// saw. At large the Kannada word, 90 pt, fits. Opt in as the tests
+    /// saw. At large the Kannada word, 90 pt, fits. The starter's row check
+    /// and its trash, each a 44 pt symbol that says a label it does not
+    /// draw, are never marked, as 0.1.90 marked them. Opt in as the tests
     /// above.
-    func testACellButtonsNameBrokenInsideAWordSaysSo() throws {
+    func testACellButtonsNameBrokenInsideAWordSaysSoAndAnIconsSaidLabelDoesNot() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
@@ -1024,7 +1026,22 @@ final class SimulatorTests: XCTestCase {
 
             """
         }.joined()
-        let grid = "            LazyVGrid(columns: [GridItem(.fixed(100)), GridItem(.fixed(100))]) {\n\(cells)            }\n"
+        // As templates/app's TickableRow and detail draw them.
+        let icons = """
+                        Button {} label: {
+                            Image(systemName: "circle").imageScale(.large)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Mark “Book the dentist for next week” as done"))
+                        .accessibilityValue("Not done").accessibilityAddTraits(.isToggle).semantic("check")
+                        Button {} label: {
+                            Label { Text("Delete Item") } icon: { Image(systemName: "trash") }
+                                .labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.semantic("trash")
+
+        """
+        let grid = "            LazyVGrid(columns: [GridItem(.fixed(100)), GridItem(.fixed(100))]) {\n\(cells)\(icons)            }\n"
         try text.replacingOccurrences(of: title, with: grid).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try kept(copy, scratch)
@@ -1032,8 +1049,8 @@ final class SimulatorTests: XCTestCase {
         func broken(_ textSize: String) throws -> [String] {
             let variant = Variant("ipad-\(textSize)", platform: "iPad", width: 1032, height: 1376, textSize: textSize)
             let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
-            let cells = elements.filter { ["kn", "en"].contains($0.id) }
-            XCTAssertEqual(cells.map(\.role), ["button", "button"], "\(textSize): \(elements)")
+            let cells = elements.filter { ["kn", "en", "check", "trash"].contains($0.id) }
+            XCTAssertEqual(cells.map(\.role), ["button", "button", "toggle", "button"], "\(textSize): \(elements)")
             return cells.filter(\.truncated).map(\.id)
         }
         XCTAssertEqual(try broken("accessibility3"), ["kn"])

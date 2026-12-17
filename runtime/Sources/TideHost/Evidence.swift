@@ -387,12 +387,28 @@ enum Evidence {
     /// each drawn in the frame's width, may be broken inside a word, and a
     /// text or a prompt overflow its line. No other role's label is drawn as
     /// said, nor is overflow told of a control's, whose label may hold more
-    /// than it draws.
+    /// than it draws; nor is a control's label it does not draw (`drawn`)
+    /// broken.
     static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
         guard let words else { return (false, false) }
+        let texts = pieces(of: words)
         let broken = ["text", "progress"].contains(role) ? breaksAWord(words, in: size)
-            : brokenControls.contains(role) && pieces(of: words).contains { breaksAWord($0, in: size) }
+            : brokenControls.contains(role) && drawn(texts, in: size) && texts.contains { breaksAWord($0, in: size) }
         return (broken, (role == "text" || prompt) && overflows(words, in: size))
+    }
+
+    /// Whether a control of `size` may draw the `texts` its label joins: set
+    /// in their fonts, each wrapped in its width, they fit its height. iOS
+    /// names the font of a label a control only says (an icon-only button's
+    /// sentence, `.accessibilityLabel` or a `Label`'s `.iconOnly` title) as
+    /// it names a drawn one's (iOS 27.2); wrapped in a 44 pt symbol's width,
+    /// it takes lines the symbol's height has not.
+    static func drawn(_ texts: [NSAttributedString], in size: CGSize) -> Bool {
+        texts.reduce(0) { held, text in
+            let setter = CTFramesetterCreateWithAttributedString(text)
+            let constraints = CGSize(width: size.width, height: .greatestFiniteMagnitude)
+            return held + CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, constraints, nil).height
+        } <= size.height + 1
     }
 
     /// The controls whose label's texts are judged broken inside a word.
