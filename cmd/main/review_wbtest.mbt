@@ -732,6 +732,7 @@ async test "help design asks for the design plan before any screen is built, rev
       "review the plan against the brief and the taste entries above", "what size its window opens at",
       "what the main content does with more room", "what the first screen shows once it has content",
       "\"as the starter's\" is none", "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
+      "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -742,6 +743,20 @@ async test "help design asks for the design plan before any screen is built, rev
     out.find("## The design plan").unwrap() <
     out.find("## The design system").unwrap(),
   )
+}
+
+///|
+async test "help screens gives each kind of screen its measured numbers" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "## A log", "## A collection", "## A plan of a place", "## A reference", "## A tool of one value",
+      "## An opened item", "## A form", "ui-craft", "MIT", "1032 × 1376", "880 × 560",
+      "`## Reference`",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
 }
 
 ///|

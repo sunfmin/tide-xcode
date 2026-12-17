@@ -75,6 +75,19 @@ macos-golden-gate-design
   Taken: the window is the container; no cards in it.
 
 
+The reference of screens (`tide-xcode help screens`, cmd/main/screens.mbt)
+restates measurements from:
+
+ui-craft
+  https://github.com/Achref23illi/ui-craft (commit ecee767)
+  Licence: MIT License
+  Copyright (c) 2026 Achref Arabi
+  Taken: from SKILL.md and refs/recipes.md, the iPhone's measured
+  numbers (rows, grids, type, margins, readouts, sheets) and the names
+  of the apps they were read from, restated in the platform's text
+  styles. Not taken: its screenshots or contact sheets, its typefaces
+  and icon sets, or its rules for React Native.
+
 The list of services a kept simulator runs without
 (runtime/Sources/TideHost/Simulator.swift, Simulator.unused) draws on:
 

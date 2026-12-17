@@ -1444,3 +1444,15 @@ name = "each-locales-scenarios-keep-the-sources-ids"
 says = "The IDs, steps and expectations are the same in every locale; the typed text of `add-item` and `edit-item` is the locale's."
 source = "docs/adr/0065-a-sample-per-locale.md:9"
 check = ["test SampleLocaleTests/testAScenarioStartsAndFinishesInTheLocaleAsked"]
+
+[[promise]]
+name = "the-plan-names-the-reference-it-follows"
+says = "The plan's `## Reference` names the kind its first screen follows, the numbers it takes, and each departure with its reason."
+source = "docs/adr/0067-the-plan-follows-a-reference-of-screens.md:7"
+check = ["test help screens gives each kind of screen its measured numbers", "test help design asks for the design plan before any screen is built, reviewed against the taste entries"]
+
+[[promise]]
+name = "a-departure-from-the-reference-is-the-owners-to-weigh"
+says = "a departure the plan does not name is a Review, AD-145, as only the owner can weigh it; a plan with no Reference is one too."
+source = "docs/adr/0067-the-plan-follows-a-reference-of-screens.md:7"
+check = ["test the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names"]
