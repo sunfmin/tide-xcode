@@ -1062,6 +1062,23 @@ async test "a review request carries the design plan beside the design system, a
 }
 
 ///|
+async test "help design says a wide grid grows its cells first and its count second, with a fit to copy and what the room left holds" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "its cells first and their count second", "struct Fit", "GeometryReader { room in",
+      "GridItem(.fixed(fit.side)", "the drawing, its name and its spacing scaled with the cell",
+      "The plan says what the room left holds",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  assert_false(
+    out.contains("a grid's `GridItem(.adaptive(minimum:))` fits more to a row"),
+  )
+}
+
+///|
 async test "help design says which side of a wide window the content takes, with the inspector's layout worked from the starter" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
