@@ -774,14 +774,18 @@ fn taste(c : Capture, gather : Gather) -> Unit {
   }
   for e in shown {
     guard e.heading && !chrome(e) && e.points is Some(p) else { continue }
-    let form = c.form_headed(e, shown)
-    let rows = match form {
-      Some(_) => form
+    // A Mac's grouped Form's or List's section header, as macOS draws it.
+    let mac = match c.form_headed(e, shown) {
+      Some(form) => Some(form)
+      None => c.list_headed(e)
+    }
+    let rows = match mac {
+      Some(_) => mac
       None => c.headed_by(e).map(h => c.headed_rows(h))
     }
     guard largest(rows) is Some((l, lp)) else { continue }
-    // As macOS draws a Form's header, it heads rows of the body's size.
-    let drawn = form is Some(_) && p >= form_header && lp <= mac_body
+    // As macOS draws such a header, it heads rows of the body's size.
+    let drawn = mac is Some(_) && p >= form_header && lp <= mac_body
     if p < lp && !drawn {
       add(
         TypeScale,
