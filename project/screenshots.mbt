@@ -85,7 +85,9 @@ let required_displays : Array[Display] = [
     approved: true,
   },
   duo("outer", 466, 678),
-  duo("inner", 669, 951),
+  // Upright, as it opens: on its side, 669 × 951, a split view lays its
+  // sidebar over the pane or hides it (ADR 0072).
+  duo("inner", 951, 669),
   {
     id: "ipad-13",
     name: "iPad 13-inch display",
