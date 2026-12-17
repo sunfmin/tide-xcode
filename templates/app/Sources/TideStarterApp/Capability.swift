@@ -157,6 +157,7 @@ public struct CapabilityScreen: View {
 
     @ViewBuilder private func draft(_ item: SemanticItem) -> some View {
         if let field {
+            #if os(macOS)
             TextField(text: field.text, prompt: Text(field.prompt, bundle: .module), axis: .vertical) {
                 Text(field.prompt, bundle: .module)
             }
@@ -164,6 +165,19 @@ public struct CapabilityScreen: View {
             .accessibilityLabel(Text(field.prompt, bundle: .module))
             .lineLimit(4...)
             .semantic(item.id)
+            #else
+            // Its name over it, which stays once it is written, where a
+            // prompt goes; no prompt, which would say the name twice.
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                Text(field.prompt, bundle: .module)
+                    .font(DesignTokens.Fonts.caption)
+                    .foregroundStyle(DesignTokens.Colors.textSecondary)
+                TextField(text: field.text, axis: .vertical) { Text(field.prompt, bundle: .module) }
+                    .accessibilityLabel(Text(field.prompt, bundle: .module))
+                    .lineLimit(4...)
+                    .semantic(item.id)
+            }
+            #endif
         }
     }
 }

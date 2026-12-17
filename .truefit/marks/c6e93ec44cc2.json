@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Nine QA trials (docs/qa/v0.1.43 to v0.1.88) name one fault on iPhone and iPad: a text field shows only its prompt.",
+  "source": "docs/adr/0069-the-starter-names-its-fields.md:3"
+}
