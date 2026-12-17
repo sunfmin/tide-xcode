@@ -390,6 +390,7 @@ pub(all) enum Rule {
   Spacing
   TypeScale
   Sample
+  ManyFits
 }
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity

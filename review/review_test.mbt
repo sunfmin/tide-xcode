@@ -1835,3 +1835,61 @@ test "the reviewer is told to warn on a signature drawn in the sidebar beside an
     ),
   )
 }
+
+///|
+test "many_fits: `list-many` with nothing beyond its capture at `large` warns, per platform; one that scrolls there does not" {
+  let many = (platform, size, text_size, below : Double?) => {
+    let host = if platform == "macOS" { "macOS" } else { "iOS" }
+    guard capture(
+        "list",
+        "list-many",
+        [text("item-1")],
+        platform~,
+        host~,
+        size~,
+        text_size~,
+      )
+      is Object(o) else {
+      Json::null()
+    }
+    if below is Some(below) {
+      o["beyond"] = { "above": 0, "below": Json::number(below) }
+    }
+    Json::object(o)
+  }
+  let fits = (captures : Array[Json]) => {
+    let e = evidence("r1", captures)
+    @review.run(e.captures(), [], system())
+    .filter(f => f.finding().key().has_prefix("many_fits:"))
+    .map(f => (f.finding().key(), f.captures()))
+  }
+  // Darak's shelves: the iPad and the Mac hold all 18 books at `large`.
+  assert_eq(
+    fits([
+      many("iPadOS", "1032x1376", "large", None),
+      many("macOS", "880x560", "large", None),
+      many("iPadOS", "1032x1376", "accessibility3", Some(400)),
+    ]),
+    [
+      (
+        "many_fits:list/list-many",
+        [
+          "list/list-many@iPadOS,1032x1376,light,en,large", "list/list-many@macOS,880x560,light,en,large",
+        ],
+      ),
+    ],
+  )
+  // A list that scrolls at `large`, and one that fits only at a larger
+  // text size than `large`'s, which no capture there asks of it.
+  assert_eq(
+    fits([
+      many("iPadOS", "1032x1376", "large", Some(120)),
+      many("macOS", "880x560", "large", Some(300)),
+      many("iOS", "390x844", "accessibility1", None),
+    ]),
+    [],
+  )
+  // Another state that holds all it has is no list of many.
+  guard capture("list", "list-loaded", [text("item-1")]) is loaded
+  assert_eq(fits([loaded]), [])
+}

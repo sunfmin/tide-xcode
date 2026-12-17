@@ -42,6 +42,8 @@ pub(all) enum Rule {
   TypeScale
   /// Sample content that reads as developer text.
   Sample
+  /// A list of many items its screen holds whole.
+  ManyFits
 }
 
 ///|
@@ -68,6 +70,7 @@ pub fn Rule::all() -> Array[Rule] {
     Spacing,
     TypeScale,
     Sample,
+    ManyFits,
   ]
 }
 
@@ -104,6 +107,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Spacing => ["AD-151", "AD-183"]
     TypeScale => ["AD-151", "AD-144"]
     Sample => ["AD-188", "AD-191"]
+    ManyFits => ["AD-190"]
   }
 }
 
@@ -130,6 +134,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Spacing => "spacing"
     TypeScale => "type_scale"
     Sample => "sample_content"
+    ManyFits => "many_fits"
   }
 }
 
@@ -176,6 +181,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector: at that size or larger it is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text, judged on the words a capture shows: an element's text, or a button's label where its words are drawn (its host read their color off the capture), never a label no pixel shows, as a drawing's VoiceOver label (`Cell 1`), an interface string: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number in one such line (`Item 1`, never `Widest Row, 7 dots`), but for a `row` whose text gives its place by a second noun and number, set off by commas (`Row 3, Block 2, Churn Dash`, as a board's square or a seat is named; `Row 1`, `Row 1, Item 2` and `Cell 3, Block 2` still warn); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
+    ManyFits =>
+      "Warning, taste. A capture of the scenario `\{many_state}`, more items than the screen holds, at the `large` text size with no `beyond`: its screen shows all it holds, so no capture shows the list scroll, its second row or its content under a bar, and the wide place stands bare beside it. Each platform is judged by its own captures, an iPad's and a Mac window's among them, the largest it is drawn on; one at an accessibility size is not, as larger text fills any screen sooner. Give `\{many_state}` more items, in the one file of sample content, than its largest screen holds at `large`: the starter's Sample.swift writes them as one list, `many` (AD-190)."
   }
 }
 
@@ -840,6 +847,11 @@ pub fn unjudged(captures : Array[Capture]) -> Array[Unjudged] {
 }
 
 ///|
+/// The scenario of more items than the screen holds, as the starter names
+/// it: the state `many_fits` judges.
+let many_state : String = "list-many"
+
+///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 pub fn run(
@@ -987,6 +999,21 @@ pub fn run(
   }
   for c in captures {
     taste(c, system, gather)
+  }
+  // A list of many its screen holds whole, at the base text size.
+  for c in captures {
+    if c.state == many_state &&
+      c.variant.text_size == "large" &&
+      c.beyond is None {
+      gather.add(
+        ManyFits.finding(
+          "\{c.screen}/\{c.state}",
+          "`\{c.state}` shows all it holds at `large`: nothing of it scrolls or reaches past the screen",
+          "give it more items than its largest screen holds at `large`, in the one file of sample content",
+        ),
+        c.id(),
+      )
+    }
   }
   // Text that does not scale: the same element, the same variant but the
   // text size, the same points at `large` and an accessibility size.
