@@ -505,13 +505,15 @@ struct ListStatus: View {
     /// background the list and the opened item sit on, so the screen keeps
     /// its base from state to state, its lines a readable length in a window
     /// as wide as an iPad's (AD-169). A split view's pane shows it plain.
-    func alone() -> some View {
+    /// Content on another ground (a drawing or a grid on `surfaceBase`)
+    /// passes it as `ground`, so the states keep that one instead.
+    func alone(on ground: Color? = nil) -> some View {
         #if os(macOS)
         self
         #else
         frame(maxWidth: 560)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(ground ?? Color(uiColor: .systemGroupedBackground))
         #endif
     }
 
