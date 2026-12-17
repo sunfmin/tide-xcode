@@ -1,26 +1,26 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 22709,
-      "test_lines": 15355,
-      "tests": 484,
+      "prod_lines": 22832,
+      "test_lines": 15684,
+      "tests": 490,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 6046,
+      "covered_lines": 6133,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6937,
-      "test_lines": 6401,
-      "tests": 256,
+      "prod_lines": 6696,
+      "test_lines": 6502,
+      "tests": 262,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3656,
+      "covered_lines": 3629,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3343,
-      "test_lines": 1251,
+      "prod_lines": 3344,
+      "test_lines": 1266,
       "tests": 92,
       "failures": 0,
       "test_seconds": 0.368,
@@ -482,22 +482,6 @@
     },
     {
       "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 294,
-      "end": 471,
-      "hash": "1e4067f1c98da292",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver discovers, selects, resets and changes the variant of the Tasks views, and inspects them', 'webdriver clicks, types and scrolls the Tasks list through its own views', 'webdriver refuses a port it cannot take' and the shared Moonlight conformance suite assert the Classic commands' values and errors this serving and answering decides"
-    },
-    {
-      "suite": "moonbit",
-      "file": "service/webdriver.mbt",
-      "start": 563,
-      "end": 796,
-      "hash": "389e0a3db3e671d0",
-      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver pushes each frame to every attached client, and a reload starts a new generation', 'webdriver reloads on a saved source without a restart', 'webdriver reconnects a socket, and tears a session and then the endpoint down' and 'webdriver clicks, types and scrolls the Tasks list through its own views' assert the actions, frames, reloads and BiDi events these lines answer"
-    },
-    {
-      "suite": "moonbit",
       "file": "protocol/profile.generated.mbt",
       "start": 817,
       "end": 996,
@@ -530,60 +514,6 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "Prototype.view, the one line that hands the host the root view: only a host calls it, drawing it in the runtime suite's HostTests and through the built program; what it shows is TasksRoot's"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 220,
-      "end": 241,
-      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
-      "hash": "5e3185bb6e6ac1b8",
-      "reason": "the app's menu commands (a CommandsBuilder): only an app's Scene draws them, in a menu bar no test of this package has; what each sends is the reducer's, tested in ScenarioTests, and their shortcuts and words are checked on the generated app's captures"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 261,
-      "end": 388,
-      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
-      "hash": "4a061a28ba82465a",
-      "reason": "gives commands to the running app, relaunches it and opens its sessions again: asserted by the tests that run that app, testAnEditRelaunchesTheAppKeepingEachRunThatStillReads and testASceneThatCrashesTheAppNamesTheCrashAndTheScenario among them (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 208,
-      "end": 251,
-      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
-      "hash": "9c965c548829df14",
-      "reason": "claims an identifier and launches the real app under it: asserted by testAnIdentifierWhoseRunWasKilledIsTakenBackByTheNext (IOSHostTests), which skip without the signing credentials, so a gate does not run them; a fast test has no app to launch. Which identifier is taken is ClaimsTests', and the order of claim, launch and release is the model's, models/IOSAppLifecycle.tla"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 672,
-      "end": 813,
-      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
-      "hash": "46e0e621016f06d3",
-      "reason": "launches the real iOS host's app (devicectl on a device, simctl in a simulator, open on this Mac) and reads its first lines: asserted by IOSHostTests and SimulatorTests that run that app (testClosingEndsTheAppAndLeavesNothingBehind, testASceneThatCrashesTheAppNamesTheCrashAndTheScenario), which skip without the signing credentials or TIDE_SIMULATOR_TESTS; the lifecycle it steps is truefit's ios-app-lifecycle model's"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 581,
-      "end": 653,
-      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
-      "hash": "1f65d1b1f954d5d8",
-      "reason": "drives a paired iPhone or iPad through devicectl (and ssh to the Mac it is paired with): stages, copies and installs on the real device; no fast test has a device, and the command lines it would only print are devicectl's own"
-    },
-    {
-      "suite": "runtime",
-      "file": "runtime/Sources/TideHost/IOSHost.swift",
-      "start": 399,
-      "end": 422,
-      "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
-      "hash": "046450c23f404b68",
-      "reason": "assembles the iOS host's app: builds the runtime for iOS with xcodebuild and signs it with the development identity; asserted by IOSHostSetupTests and the simulator captures (testTheSimulatorsAppIsTheBundleItselfUnsigned... asserts the unsigned bundle), the signed path only with the signing credentials; a fast test has no iOS build"
     },
     {
       "suite": "moonbit",
@@ -652,20 +582,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2524,
-      "test_seconds": 1086.949
+      "uncovered_lines": 2497,
+      "test_seconds": 1134.198
     },
     "runtime": {
-      "uncovered_lines": 817,
-      "test_seconds": 277.615
+      "uncovered_lines": 805,
+      "test_seconds": 271.502
     },
     "starter": {
       "uncovered_lines": 296,
-      "test_seconds": 8.824
+      "test_seconds": 11.45
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.533
+      "test_seconds": 0.481
     }
   }
 }
