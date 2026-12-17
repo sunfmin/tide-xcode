@@ -21,6 +21,32 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
+    /// Each locale's scenarios are the source's but for the words a person
+    /// wrote: the same IDs, steps and expectations, each met; and a locale
+    /// the sample catalog has is drawn in its own words, one it lacks in the
+    /// source's.
+    func testEachLocalesSampleIsItsOwnAndItsScenariosTheSourcesIDs() throws {
+        let source = TideStarter.scenarios
+        func shape(_ s: [Scenario<TideStarter>]) -> [String] {
+            s.map { "\($0.id) \($0.steps.count) \($0.expect)" }
+        }
+        let locales = Bundle.module.localizations.filter { $0 != Bundle.module.developmentLocalization } + ["cs_CZ"]
+        for locale in locales {
+            let built = SampleLocale.building(in: locale) { TideStarter.scenarios }
+            XCTAssertEqual(shape(built), shape(source), locale)
+            for scenario in built {
+                XCTAssertEqual(scenario.failures(), [], "\(scenario.id) in \(locale)")
+            }
+            let own = SampleLocale.building(in: locale) { TideStarter.many + [TideStarter.longTitle] }.map(\.title)
+            let words = Bundle.module.path(forResource: Bundle.preferredLocalizations(from: Bundle.module.localizations, forPreferences: [locale]).first, ofType: "lproj")
+                .flatMap(Bundle.init(path:))
+            for (title, sourceTitle) in zip(own, (TideStarter.many + [TideStarter.longTitle]).map(\.title)) {
+                let catalog = words?.localizedString(forKey: sourceTitle, value: nil, table: "Sample") ?? sourceTitle
+                XCTAssertEqual(title, catalog, "\(locale): the catalog's words for \(sourceTitle)")
+            }
+        }
+    }
+
     /// The many items mix done and open ones past the sample's, as a long
     /// list a person keeps does, so a screenshot of it shows both.
     func testTheManyItemsMixDoneAndOpenPastTheSample() {

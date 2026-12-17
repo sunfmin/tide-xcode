@@ -32,7 +32,7 @@ let package = Package(
     ] + modules.map { .library(name: $0, type: .dynamic, targets: [$0]) },
     targets: [
         .target(name: "TideScene"),
-        .target(name: "TideStarterApp", dependencies: ["TideScene"], resources: [.process("Localizable.xcstrings")]),
+        .target(name: "TideStarterApp", dependencies: ["TideScene"], resources: [.process("Localizable.xcstrings"), .process("Sample.xcstrings")]),
         .target(name: "TideStarterScenes", dependencies: ["TideStarterApp", "TideScene"]),
         .executableTarget(name: "TideStarter", dependencies: ["TideStarterApp"], path: "App"),
         .testTarget(name: "TideStarterAppTests", dependencies: ["TideStarterApp", "TideScene"]),

@@ -625,9 +625,14 @@ pub(all) enum Answer {
     removed~ : FixedArray[String],
     kept~ : FixedArray[String],
   )
-  /// `check`'s answer: each check run, in order, all passed; and each
-  /// string the sources use that a locale lacks.
-  Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString])
+  /// `check`'s answer: each check run, in order, all passed; each string
+  /// the sources use that a locale lacks; and what each locale's sample
+  /// lacks.
+  Built(
+    steps~ : FixedArray[Ran],
+    strings~ : FixedArray[@project.MissingString],
+    samples~ : FixedArray[@project.SampleGap],
+  )
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, those whose screen runs past their captures and where, those

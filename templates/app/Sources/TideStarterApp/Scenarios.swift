@@ -3,14 +3,15 @@ import TideScene
 
 extension TideStarter {
     /// The service answers the sample.
-    static let loadsSample = AppFixtures(loads: [.items(sample)])
+    static var loadsSample: AppFixtures { AppFixtures(loads: [.items(sample)]) }
     /// The service fails once, then answers the sample.
-    static let failsOnce = AppFixtures(loads: [.failure(failure), .items(sample)])
+    static var failsOnce: AppFixtures { AppFixtures(loads: [.failure(failure), .items(sample)]) }
 
     /// The scenarios: every state a screen shows, and the flows between
     /// them. Previews, tests, the native host and store screenshots all
-    /// read these, and nothing else.
-    public static let scenarios: [Scenario<TideStarter>] = [
+    /// read these, and nothing else. Built anew each time it is read, in
+    /// the locale the host draws them in: the sample is that locale's.
+    public static var scenarios: [Scenario<TideStarter>] { [
         Scenario(
             "list-loaded", "What a person has after some months of use", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
@@ -91,7 +92,7 @@ extension TideStarter {
             fixtures: loadsSample,
             expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle), .shows(StarterID.delete)]
         ),
-    ]
+    ] }
 
     /// The view a scenario shows after its steps: what a preview draws.
     @MainActor

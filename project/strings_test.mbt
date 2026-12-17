@@ -185,3 +185,36 @@ test "evidence: a locale's string is passed over only as its source words, trans
   }
   assert_false(strings.passes_over("en", "Save"))
 }
+
+///|
+let sample_source : String =
+  #|import TideScene
+  #|
+  #|private func words(_ source: String) -> String {
+  #|    SampleLocale.words(source, bundle: .module)
+  #|}
+
+///|
+test "check's samples: each locale's sample words still to write, by key; one the sources write in one language, named" {
+  let samples = catalog([
+    ("Buy milk", "translated", "Milch kaufen"),
+    ("Call Sam", "needs_review", "Call Sam"),
+    ("H2O", "", ""),
+  ]).replace(old="\"H2O\":{}", new="\"H2O\":{\"shouldTranslate\":false}")
+  let looked_up = @project.Strings::new(catalog=None, samples~, sources=[
+    ("Sources/PantryApp/Sample.swift", sample_source),
+  ])
+  assert_eq(looked_up.samples(["en", "de"]), [
+    { locale: "de", state: "untranslated", keys: ["Call Sam"], },
+  ])
+  // An older project's Sample.swift, its words in Swift alone: every locale
+  // shows them, which each locale is told once.
+  let one = @project.Strings::new(catalog=None, samples~, sources=[
+    ("Sources/PantryApp/Sample.swift", "let sample = [\"Buy milk\"]\n"),
+  ])
+  assert_eq(one.samples(["en", "de", "ja"]), [
+    { locale: "de", state: "one_language", keys: [], },
+    { locale: "ja", state: "one_language", keys: [], },
+  ])
+  assert_eq(one.samples(["en"]), [])
+}
