@@ -1296,6 +1296,12 @@ source = "docs/adr/0046-words-that-do-not-fit.md:7"
 check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes, SimulatorTests/testAnIPhonesCutTitleAndPromptSaySoAndOnesWholeOrShrunkDoNot, SimulatorTests/testACellButtonsNameBrokenInsideAWordSaysSo"]
 
 [[promise]]
+name = "mac-list-row-cut-to-one-line-is-truncated"
+says = "On macOS, where a `List` row sets each text to one line but one given `.lineLimit(nil)` (a wear line cut in a 2026-12-17 trial, which only the reviewer saw), a text of one line is judged as on iOS; and a row's one element, its texts combined, is cut where a line it draws ends in an ellipsis its label does not hold"
+source = "docs/adr/0046-words-that-do-not-fit.md:19"
+check = ["test HostTests/testAMacSidebarRowsTextCutToOneLineIsTruncated"]
+
+[[promise]]
 name = "signature-finding-never-stands"
 says = "A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:13"
