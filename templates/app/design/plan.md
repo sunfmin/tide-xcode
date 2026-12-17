@@ -18,7 +18,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 
 ## Layout
 
-- First screen, once it has content: the list of to-dos, each row its title and its check; a to-do's subject is its words, and what is left is what a person comes for.
+- First screen, once it has content: the list of to-dos, each row its title and its check; a to-do's subject is its words, and what is left is what a person comes for. On a regular-width iPad and the Mac it is the split view's sidebar, 280 pt wide, as rows of words read in a column that narrow; a drawing, a grid or a chart would take the wide place instead, its opened item in an inspector (`tide-xcode help design`).
 - Kept: the check, as a to-do is done or not, and ticking it off is the app's one daily act.
 - Kept: the line through a done title, as a done to-do is gone from what is left to do. Where done means something else (a hive inspected, a set swum, a book read), the item is not gone: say what done means there before keeping the line.
 - Kept: the empty pane beside the list, "No Item Selected", on a regular-width iPad and the Mac, as a to-do holds nothing its row does not show, so no item is opened first.
