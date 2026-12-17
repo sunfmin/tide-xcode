@@ -624,7 +624,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
   }
   let shots = @project.read_listing(m, listing(["complete-item", "detail"])).1
   // `pro` is missing from the listing: a listing gap, no shot.
-  assert_eq(shots.length(), 1 * 2 * 3 * 2)
+  assert_eq(shots.length(), 1 * 2 * 5 * 2)
   assert_eq(
     shots[0].path,
     "store/screenshots/main/en/iphone-6.3/01-complete-item.png",
@@ -638,8 +638,16 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     )
   }
   assert_eq(@project.displays(m).map(d => d.id), [
-    "iphone-6.3", "ipad-13", "mac",
+    "iphone-6.3", "iphone-duo-outer", "iphone-duo-inner", "ipad-13", "mac",
   ])
+  // iPhone Duo folded and unfolded, at App Store Connect's sizes, drawn in
+  // the Duo's own simulator.
+  let duo = @project.displays(m).filter(d => d.device == "iPhone Duo")
+  assert_eq(duo.map(d => (d.width * d.scale, d.height * d.scale)), [
+    (1398, 2034),
+    (2007, 2853),
+  ])
+  assert_true(duo.iter().all(d => d.platform is IOS))
   assert_eq(@project.displays({ ..m, platforms: [MacOS], }).map(d => d.id), [
     "mac",
   ])
@@ -682,9 +690,11 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
     shots : Array[@project.Shot],
     drawn : Map[String, (Int32, Int32, Bool, String?)],
   ) => {
-    @project.screenshot_gaps(shots, Some(path => drawn.get(path))).map(g => {
-      (g.key, g.weight)
-    })
+    @project.screenshot_gaps(
+      shots,
+      Some(path => drawn.get(path)),
+      today="2026-12-18",
+    ).map(g => (g.key, g.weight))
   }
   let first = shots[0].path
   let second = shots[1].path
@@ -715,13 +725,50 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
       ("store.screenshots.main.en.mac.detail", Blocking),
     ],
   )
-  assert_eq(@project.screenshot_gaps(shots, None).map(g => (g.key, g.weight)), [
-    ("store.screenshots", Pending),
-  ])
+  assert_eq(
+    @project.screenshot_gaps(shots, None, today="2026-12-18").map(g => {
+      (g.key, g.weight)
+    }),
+    [("store.screenshots", Pending)],
+  )
   // An iPhone screenshot counts only drawn by the iOS host: one an AppKit
   // run left at its path, or naming no host, blocks at App Store
   // Connect's size.
-  let phone = @project.read_listing({ ..m, platforms: [IOS], }, listing).1
+  let all = @project.read_listing({ ..m, platforms: [IOS], }, listing).1
+  // iPhone Duo's displays are advised until App Store Connect requires
+  // them, and block from that day.
+  let duo = all.filter(s => s.display.device == "iPhone Duo")
+  assert_eq(duo.length(), 4)
+  let advised = @project.screenshot_gaps(
+    duo,
+    Some(_ => None),
+    today="2027-03-31",
+  )
+  assert_true(advised.iter().all(g => g.weight is Advised))
+  assert_true(
+    advised[0].message.contains("requires it from 2027-04-01"),
+    msg=advised[0].message,
+  )
+  assert_true(
+    @project.screenshot_gaps(duo, Some(_ => None), today="2027-04-01")
+    .iter()
+    .all(g => g.weight is Blocking && !g.message.contains("requires it from")),
+  )
+  assert_eq(
+    gaps(
+      duo,
+      Map::from_array(
+        duo.map(s => {
+          (
+            s.path,
+            (s.display.width * 3, s.display.height * 3, false, Some("iOS")),
+          )
+        }),
+      ),
+    ),
+    [],
+  )
+  let phone = all.filter(s => s.display.device == "iPhone")
   let size = (host : String?) => (1179, 2556, false, host)
   assert_eq(
     gaps(
@@ -739,6 +786,7 @@ test "a screenshot missing, of a size App Store Connect does not take, with alph
   let historical = @project.screenshot_gaps(
     phone,
     Some(_ => Some(size(Some("macOS")))),
+    today="2026-12-18",
   )
   assert_true(
     historical[0].message.contains(
@@ -969,8 +1017,18 @@ test "evidence: each display the platforms require, in each appearance and local
   let ids = @project.evidence_variants(manifest(), system()).map(v => v.1.id)
   // The template's system: light and dark, English and Chinese, `large`
   // and `accessibility3`.
-  assert_eq(ids.length(), 8 + 8 + 4)
+  assert_eq(ids.length(), 8 + 8 + 8 + 8 + 4)
   assert_true(ids.contains("iphone-6.3-dark-zh-Hans-accessibility3"))
+  // iPhone Duo folded and unfolded, each a variant of its own, drawn in
+  // the Duo's simulator.
+  assert_true(ids.contains("iphone-duo-outer-light-en-large"))
+  assert_true(ids.contains("iphone-duo-inner-dark-zh-Hans-accessibility3"))
+  assert_eq(
+    @project.evidence_variants(manifest(), system())
+    .filter(v => v.1.platform == "iPhone Duo")
+    .length(),
+    16,
+  )
   assert_true(ids.contains("ipad-13-light-en-large"))
   assert_true(ids.contains("mac-dark-zh-Hans-large"))
   assert_false(ids.contains("mac-light-en-accessibility3"))
@@ -984,6 +1042,8 @@ test "evidence: each display the platforms require, in each appearance and local
   let (width, height) = system().window()
   assert_true((width, height) != (1440, 900))
   assert_true(sized.contains((IOS, 393, 852)))
+  assert_true(sized.contains((IOS, 466, 678)))
+  assert_true(sized.contains((IOS, 669, 951)))
   for s in sized {
     assert_true(s.0 != MacOS || s == (MacOS, width, height))
   }

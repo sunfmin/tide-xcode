@@ -44,7 +44,17 @@ async fn integration(
     }
   }
   let targets = Array::from_fixed_array(m.platforms)
-  let captured = captured(dir, targets, captures)
+  // A display App Store Connect does not require yet (iPhone Duo's) is
+  // reviewed from the evidence, and no approval waits for it until then.
+  let today = today()
+  let variants = matrix(dir, m)
+  let later = variants.filter(v => !v.0.required(today~)).map(v => v.1.id)
+  let captured = captured(dir, targets, captures).map(hosts => {
+    hosts.map((_, c) => {
+      ..c,
+      shots: c.shots.filter(s => !later.contains(s.variant)),
+    })
+  })
   let pictures : Array[Picture] = []
   for path in approved {
     let bytes = bytes(
@@ -69,7 +79,7 @@ async fn integration(
     unpinned,
     signed,
     targets,
-    required: matrix(dir, m).map(v => v.1),
+    required: variants.filter(v => v.0.required(today~)).map(v => v.1),
     captured,
     compared,
     ledger,

@@ -51,7 +51,7 @@ async test "a platform picks its host as the host's own variants do: fixtures/pl
     }
     assert_eq(platform.name(), target)
     assert_eq(platform.host().name(), host)
-    seen.push(platform.name())
+    seen.push(device)
   }
-  assert_eq(seen, @design.Platform::all().map(p => p.name()))
+  assert_eq(seen, @design.Platform::all().map(p => p.devices()).flatten())
 }

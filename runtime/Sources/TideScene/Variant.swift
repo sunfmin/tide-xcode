@@ -18,7 +18,8 @@ public enum HostPlatform: String, Codable, Sendable {
 /// scale and locale. Its platform picks the one host that renders it.
 public struct Variant: Codable, Equatable, Hashable, Sendable {
     public var id: String
-    /// The device it is drawn for: `iPhone`, `iPad` or `Mac` (`devices`).
+    /// The device it is drawn for: `iPhone`, `iPhone Duo`, `iPad` or `Mac`
+    /// (`devices`).
     public var platform: String
     public var width: Double
     public var height: Double
@@ -59,6 +60,7 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
     /// phase or which host is at hand, moves a variant to another host.
     public static let devices: [String: (target: String, host: HostPlatform)] = [
         "iPhone": ("iOS", .iOS),
+        "iPhone Duo": ("iOS", .iOS),
         "iPad": ("iPadOS", .iOS),
         "Mac": ("macOS", .macOS),
     ]
@@ -69,6 +71,20 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
 
     /// The one host that may render this variant.
     public var host: HostPlatform? { Variant.devices[platform]?.host }
+
+    /// Whether its device is a phone, the iPhone Duo too: the idiom its
+    /// window takes.
+    public var phone: Bool { platform == "iPhone" || platform == "iPhone Duo" }
+
+    /// Whether its window is of regular width, as its split view, `wide`
+    /// and inspector take it: an iPad's and a Mac's, and the iPhone Duo's
+    /// unfolded, its inner display 669 pt wide; an iPhone's, and the Duo's
+    /// folded, 466 pt, compact.
+    public var regularWidth: Bool { !phone || (platform == "iPhone Duo" && width >= Variant.duoRegularFrom) }
+
+    /// The narrowest iPhone Duo window of regular width: between its outer
+    /// display's 466 pt and its inner display's 669.
+    static let duoRegularFrom = 600.0
 
     /// Why `host` may not draw this variant, or nil when it may: another
     /// platform's, a device no table names, or a trait the platform would

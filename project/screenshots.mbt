@@ -27,47 +27,95 @@ pub(all) struct Display {
   name : String
   /// The platform that requires it, whose own host alone draws it.
   platform : @design.Platform
+  /// The device a host's variant of it names, one of the platform's
+  /// `devices`: it picks the simulator that draws it.
+  device : String
   width : Int32
   height : Int32
   scale : Int32
   /// Every size in pixels App Store Connect takes for it.
   accepted : FixedArray[(Int32, Int32)]
+  /// The day, `YYYY-MM-DD`, from which App Store Connect requires it;
+  /// `None` when it does already. Before it, a gap of it is `advised`.
+  required_from : String?
 }
 
 ///|
 /// The displays App Store Connect requires (Apple, “Screenshot
 /// specifications”, read 2026-12-13, ADR 0010), by the platform that
 /// requires each: an iPhone with Dynamic Island, medium display, portrait;
-/// the 13-inch iPad, portrait; the Mac, 16:10.
+/// iPhone Duo folded, its outer display, and unfolded, its inner one (read
+/// 2026-12-17: "Starting in April 2027, screenshots will be required for
+/// any app using the iOS 27.1 SDK or later", ADR 0068); the 13-inch iPad,
+/// portrait; the Mac, 16:10.
 let required_displays : Array[Display] = [
   {
     id: "iphone-6.3",
     name: "iPhone 6.3-inch display",
     platform: IOS,
+    device: "iPhone",
     width: 393,
     height: 852,
     scale: 3,
     accepted: [(1179, 2556), (1206, 2622)],
+    required_from: None,
+  },
+  {
+    id: "iphone-duo-outer",
+    name: "iPhone Duo outer display",
+    platform: IOS,
+    device: "iPhone Duo",
+    width: 466,
+    height: 678,
+    scale: 3,
+    accepted: [(1398, 2034), (2034, 1398)],
+    required_from: Some("2027-04-01"),
+  },
+  {
+    id: "iphone-duo-inner",
+    name: "iPhone Duo inner display",
+    platform: IOS,
+    device: "iPhone Duo",
+    width: 669,
+    height: 951,
+    scale: 3,
+    accepted: [(2007, 2853), (2853, 2007)],
+    required_from: Some("2027-04-01"),
   },
   {
     id: "ipad-13",
     name: "iPad 13-inch display",
     platform: IPadOS,
+    device: "iPad",
     width: 1032,
     height: 1376,
     scale: 2,
     accepted: [(2064, 2752), (2048, 2732)],
+    required_from: None,
   },
   {
     id: "mac",
     name: "Mac",
     platform: MacOS,
+    device: "Mac",
     width: 1440,
     height: 900,
     scale: 2,
     accepted: [(1280, 800), (1440, 900), (2560, 1600), (2880, 1800)],
+    required_from: None,
   },
 ]
+
+///|
+/// Whether App Store Connect requires `self` on `today`, `YYYY-MM-DD`: a
+/// display it does not yet is drawn and reviewed, but its screenshot gap is
+/// `advised` and no approval waits for it, until the day it does.
+pub fn Display::required(self : Display, today~ : String) -> Bool {
+  match self.required_from {
+    Some(from) => today >= from
+    None => true
+  }
+}
 
 ///|
 /// The displays `m`'s platforms require screenshots of.
@@ -100,7 +148,7 @@ pub fn Shot::undrawable(self : Shot) -> String {
 pub fn Shot::variant(self : Shot) -> @hostwire.Variant {
   {
     id: "\{self.display.id}-\{self.locale}",
-    platform: self.display.platform.device(),
+    platform: self.display.device,
     width: self.display.width.to_double(),
     height: self.display.height.to_double(),
     dark: false,
@@ -164,18 +212,26 @@ pub fn png_size(bytes : Bytes) -> (Int32, Int32, Bool)? {
 /// host here draws blocks, whatever file is at its path, and so does one
 /// its platform's own host did not draw (ADR 0016): an older AppKit drawing
 /// of an iPhone is no screenshot of one. `None` for `drawn` when no
-/// screenshots were ever taken: one pending gap, to take them.
+/// screenshots were ever taken: one pending gap, to take them. A gap of a
+/// display App Store Connect does not require on `today`, `YYYY-MM-DD`, is
+/// `advised`, and blocks from the day it does.
 pub fn screenshot_gaps(
   shots : Array[Shot],
   drawn : ((String) -> (Int32, Int32, Bool, String?)?)?,
+  today~ : String,
 ) -> Array[Gap] {
   let undrawn = []
   let drawable = []
   let gap = (into : Array[Gap], shot : Shot, message : String, fix : String) => {
+    let (weight, until) = match shot.display.required_from {
+      Some(from) if !shot.display.required(today~) =>
+        (Advised, " (App Store Connect takes it, and requires it from \{from})")
+      _ => (Blocking, "")
+    }
     into.push({
       key: "store.screenshots.\{shot.edition}.\{shot.locale}.\{shot.display.id}.\{shot.scenario}",
-      weight: Blocking,
-      message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`\{message}",
+      weight,
+      message: "the \{shot.display.name} screenshot of `\{shot.scenario}` for `\{shot.edition}` in `\{shot.locale}`\{message}\{until}",
       fix,
     })
   }

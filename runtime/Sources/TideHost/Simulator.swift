@@ -3,7 +3,7 @@ import Foundation
 import TideScene
 
 /// An iOS simulator the iOS host's captures draw in: two per device class,
-/// `tide-xcode iPhone`, `tide-xcode iPad` and a second of each, made once on the newest iOS
+/// `tide-xcode iPhone`, `tide-xcode iPhone Duo`, `tide-xcode iPad` and a second of each, made once on the newest iOS
 /// runtime installed and kept booted between runs, so a run only installs
 /// and launches the iOS host's app in it. It runs while the Mac's session
 /// is locked, where the iOS host's app on the Mac gets no window, and its
@@ -11,7 +11,7 @@ import TideScene
 public struct Simulator: Equatable, Sendable {
     public var udid: String
     /// The device class it stands for, as `Variant.platform` names it:
-    /// `iPhone` or `iPad`.
+    /// `iPhone`, `iPhone Duo` or `iPad`.
     public var family: String
 
     public init(udid: String, family: String) {
@@ -112,7 +112,9 @@ public struct Simulator: Equatable, Sendable {
 
     /// The newest iOS runtime `simctl list -j runtimes` lists, with the
     /// first device type of `family` it supports: what a kept simulator is
-    /// made of.
+    /// made of. The iPhone Duo's product family is `iPhone` too, and it
+    /// runs on a runtime of its own or a newer one: it is the `iPhone Duo`
+    /// family's alone.
     static func newest(_ family: String, in listed: Data) throws -> (runtime: String, type: String)? {
         struct Listed: Decodable {
             struct Runtime: Decodable {
@@ -128,7 +130,11 @@ public struct Simulator: Equatable, Sendable {
             .filter { $0.platform == "iOS" }
             .sorted { $0.version.compare($1.version, options: .numeric) == .orderedDescending }
         for runtime in runtimes {
-            if let type = runtime.supportedDeviceTypes?.first(where: { $0.productFamily == family }) { return (runtime.identifier, type.identifier) }
+            let of = { (type: Listed.Runtime.DeviceType) in
+                let duo = type.identifier.hasSuffix("iPhone-Duo")
+                return family == "iPhone Duo" ? duo : type.productFamily == family && !duo
+            }
+            if let type = runtime.supportedDeviceTypes?.first(where: of) { return (runtime.identifier, type.identifier) }
         }
         return nil
     }

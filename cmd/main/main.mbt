@@ -1014,7 +1014,7 @@ fn manual() -> @help.Help[Command] {
   )
   .topic(design_topic)
   .table("action", @project.Action::all())
-  .table("weight", [@project.Weight::Blocking, Pending])
+  .table("weight", [@project.Weight::Blocking, Pending, Advised])
   .constant(
     "locales",
     @project.supported_locales().map(l => "`\{l}`").join(", "),
