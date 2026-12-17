@@ -52,13 +52,16 @@ final class SimulatorTests: XCTestCase {
             return [udid] + made.split(separator: "\n").map(String.init)
         }
         XCTAssertEqual(try kept(1), ["ONE"], "free: no second is made")
-        XCTAssertEqual(try kept(1), ["ONE"], "its own")
         XCTAssertEqual(try kept(2), ["TWO", "tide-xcode iPhone-2, iPhone-17, iOS-27-2"], "the first held: a second as it is")
-        try listed(["iOS-27-2": [("tide-xcode iPhone", "ONE", "iPhone-17"), ("tide-xcode iPhone-2", "TWO", "iPhone-17")]]).write(to: devices)
+        // Which kept simulator a run takes is the claims' alone: the two
+        // made, each asked for as `kept` asks, with no simctl.
+        let both = ["ONE", "TWO"].map { udid in { Simulator(udid: udid, family: "iPhone") } }
+        func held(_ owner: Int32) throws -> String { try Simulator.hold(both, claims: claims(owner)).udid }
+        XCTAssertEqual(try held(1), "ONE", "its own")
         let freed = expectation(description: "the second is given up")
         let second = claims(2)
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.7) { second.release("simulator.TWO"); freed.fulfill() }
-        XCTAssertEqual(try kept(3), ["TWO"], "both held: it waits for the first given up")
+        XCTAssertEqual(try held(3), "TWO", "both held: it waits for the first given up")
         wait(for: [freed], timeout: 5)
     }
 
