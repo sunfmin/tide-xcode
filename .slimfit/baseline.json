@@ -535,6 +535,15 @@
       "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
       "hash": "046450c23f404b68",
       "reason": "assembles the iOS host's app: builds the runtime for iOS with xcodebuild and signs it with the development identity; asserted by IOSHostSetupTests and the simulator captures (testTheSimulatorsAppIsTheBundleItselfUnsigned... asserts the unsigned bundle), the signed path only with the signing credentials; a fast test has no iOS build"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Screens.swift",
+      "start": 10,
+      "end": 246,
+      "function": "$s8TasksApp0A4RootV4bodyQrvg",
+      "hash": "febe0ec00cf8eefd",
+      "reason": "the reference prototype's SwiftUI body: what it shows is drawn and asserted by the runtime suite's host tests that load this prototype (HostTests, MacHostTests, the webdriver tests through the built program); its states and semantics are TasksTests', and a fast test in this suite draws no window"
     }
   ],
   "kept_levels": [
