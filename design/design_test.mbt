@@ -4,20 +4,20 @@ let line : String =
   #|{"id":"AD-900","group":"g","topic":"t","platform":"通用","sourceKind":"指南","method":"人工","guidance":"do","check":"look","url":"https://developer.apple.com/design/x","section":"X · y"}
 
 ///|
-test "the built catalog reads whole: 207 entries from 67 pages: the survey and the taste entries" {
+test "the built catalog reads whole: 219 entries from 69 pages: the survey, the taste entries and iPhone Duo" {
   // `jq -s '[length, (map(.url | split("#")[0]) | unique | length)]'
-  // design/apple.jsonl` answered [142,52] on the survey, [207,67] with taste.
+  // design/apple.jsonl` answered [142,52] on the survey, [207,67] with taste, [219,69] with iPhone Duo.
   let entries = @design.catalog()
   assert_eq(@design.problems(), [])
-  assert_eq(entries.length(), 207)
-  assert_eq(@design.pages(entries), 67)
+  assert_eq(entries.length(), 219)
+  assert_eq(@design.pages(entries), 69)
 }
 
 ///|
 test "recommendations, review requirements and technical restrictions stay apart" {
-  // jq counts by sourceKind: 指南 105, 审核 22, 技术 15, 品味 65.
+  // jq counts by sourceKind: 指南 117, 审核 22, 技术 15, 品味 65.
   let entries = @design.catalog()
-  assert_eq(@design.select(entries, kind=Recommendation).length(), 105)
+  assert_eq(@design.select(entries, kind=Recommendation).length(), 117)
   assert_eq(@design.select(entries, kind=ReviewRequirement).length(), 22)
   assert_eq(@design.select(entries, kind=TechnicalRestriction).length(), 15)
   assert_eq(@design.select(entries, kind=Taste).length(), 65)
@@ -150,12 +150,12 @@ test "a catalog line that breaks a rule is named by its line and its fault" {
 ///|
 test "select narrows by platform, kind, method, group and id" {
   let entries = @design.catalog()
-  // jq: 184 entries are 通用 or name macOS; 172 通用 or name iOS.
+  // jq: 184 entries are 通用 or name macOS; 184 通用 or name iOS.
   let mac = @design.select(entries, platform=MacOS)
   assert_eq(mac.length(), 184)
   assert_true(@design.find(mac, "AD-069") is Some(_))
   assert_true(@design.find(mac, "AD-068") is None)
-  assert_eq(@design.select(entries, platform=IOS).length(), 172)
+  assert_eq(@design.select(entries, platform=IOS).length(), 184)
   assert_eq(
     @design.select(entries, platform=MacOS, kind=ReviewRequirement).length(),
     22,
