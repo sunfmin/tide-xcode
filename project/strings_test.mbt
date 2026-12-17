@@ -218,3 +218,18 @@ test "check's samples: each locale's sample words still to write, by key; one th
   ])
   assert_eq(one.samples(["en"]), [])
 }
+
+///|
+test "the starter's sentences are its states' words, in each locale it has, and none of its labels" {
+  let said = @project.starter_sentences()
+  assert_true(
+    said.contains(
+      "The server didn’t answer. Check your connection and try again.",
+    ),
+  )
+  assert_true(said.contains("Loading your items…"))
+  assert_true(said.contains("添加你想完成的第一件事。"))
+  for label in ["Undo", "Try Again", "No Items Yet", "Items"] {
+    assert_false(said.contains(label))
+  }
+}

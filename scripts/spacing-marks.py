@@ -1,15 +1,16 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Scores a tide-xcode build's `spacing` rule against the marked test set.
+"""Scores a tide-xcode build's rule, `spacing` unless --rule names another,
+against its marked test set.
 
-usage: uv run scripts/spacing-marks.py <tide-xcode binary> [--trials DIR]
+usage: uv run scripts/spacing-marks.py <tide-xcode binary> [--rule RULE] [--trials DIR]
 
 Runs `review check` of the binary over every evidence file the QA trials
 kept (DIR/<app>/.build/**/evidence*.json, against DIR/<app>/design/
 design-system.json; DIR defaults to ~/Developments/tide-trials), and counts
-its distinct `spacing` findings (app, key, message) by their mark in
-fixtures/spacing/marks.json: `true`, `false` or `unsure`, with why. Prints one
+the rule's distinct findings (app, key, message) by their mark in
+fixtures/<rule>/marks.json: `true`, `false` or `unsure`, with why. Prints one
 JSON object: the set it ran on, the counts, the warnings an agent must explain
 (each review's, summed), the screens with a true finding, and every finding
 the marks lack. Exits 1 when one is unmarked: mark it there, by its cause, and
@@ -31,8 +32,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("binary")
     ap.add_argument("--trials", default=os.path.expanduser("~/Developments/tide-trials"))
-    ap.add_argument("--marks", default=os.path.join(HERE, "..", "fixtures", "spacing", "marks.json"))
+    ap.add_argument("--rule", default="spacing")
+    ap.add_argument("--marks")
     args = ap.parse_args()
+    args.marks = args.marks or os.path.join(HERE, "..", "fixtures", args.rule, "marks.json")
     doc = json.load(open(args.marks))
     causes = doc["causes"]
     marks = {(m[0], m[1], m[2]): causes[m[3]]["mark"] for m in doc["marks"]}
@@ -58,7 +61,7 @@ def main() -> int:
         answer = json.loads(out.stdout)
         if "warnings" not in answer:
             raise SystemExit(f"{path}: {out.stdout[:300]}")
-        return app, path, [w for w in answer["warnings"] if w["rule"] == "spacing"]
+        return app, path, [w for w in answer["warnings"] if w["rule"] == args.rule]
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         checked = list(pool.map(check, runs))

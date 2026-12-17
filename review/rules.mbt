@@ -42,6 +42,8 @@ pub(all) enum Rule {
   TypeScale
   /// Sample content that reads as developer text.
   Sample
+  /// A sentence of the starter's, about its to-do list, left in the app.
+  StarterWords
   /// A list of many items its screen holds whole.
   ManyFits
   /// A chart whose plot draws nothing but its axes and grid.
@@ -72,6 +74,7 @@ pub fn Rule::all() -> Array[Rule] {
     Spacing,
     TypeScale,
     Sample,
+    StarterWords,
     ManyFits,
     ChartEmpty,
   ]
@@ -110,6 +113,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     Spacing => ["AD-151", "AD-183"]
     TypeScale => ["AD-151", "AD-144"]
     Sample => ["AD-188", "AD-191"]
+    StarterWords => ["AD-193", "AD-194", "AD-191"]
     ManyFits => ["AD-190"]
     ChartEmpty => ["AD-148"]
   }
@@ -138,6 +142,7 @@ pub impl @help.Table for Rule with fn code(self) {
     Spacing => "spacing"
     TypeScale => "type_scale"
     Sample => "sample_content"
+    StarterWords => "starter_words"
     ManyFits => "many_fits"
     ChartEmpty => "chart_empty"
   }
@@ -186,6 +191,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in the stock cell, a `container` that is a `part`, macOS lays out for it), drawn at \{form_header} pt too and compared with its section's rows alone, not with an inspector's or an undo bar's text beside them: either at that size or larger is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text, judged on the words a capture shows: an element's text, or a button's label where its words are drawn (its host read their color off the capture), never a label no pixel shows, as a drawing's VoiceOver label (`Cell 1`), an interface string: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number in one such line (`Item 1`, never `Widest Row, 7 dots`), but for a `row` whose text gives its place by a second noun and number, set off by commas (`Row 3, Block 2, Churn Dash`, as a board's square or a seat is named; `Row 1`, `Row 1, Item 2` and `Cell 3, Block 2` still warn); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
+    StarterWords =>
+      "Warning, taste. Visible `text` that reads, whole, as a sentence of the starter's string catalog, in its source's words or a locale's it has: the words of the starter's to-do list, its failed, empty, loading and unselected states, left in an app of another subject, as a failure that blames a server the app has none of. A sentence is a string that ends in a full stop, a question or exclamation mark, or an ellipsis; the starter's labels (`Undo`, `Try Again`) are not judged. Say it of the app: where its records are, what failed and what to do, what to add first (AD-193, AD-194, AD-191)."
     ManyFits =>
       "Warning, taste. A capture of the scenario `\{many_state}`, more items than the screen holds, at the `large` text size with no `beyond`: its screen shows all it holds, so no capture shows the list scroll, its second row or its content under a bar, and the wide place stands bare beside it. Each platform is judged by its own captures, an iPad's and a Mac window's among them, the largest it is drawn on; one at an accessibility size is not, as larger text fills any screen sooner. Give `\{many_state}` more items, in the one file of sample content, than its largest screen holds at `large`: the starter's Sample.swift writes them as one list, `many` (AD-190)."
     ChartEmpty =>
@@ -807,10 +814,13 @@ let many_state : String = "list-many"
 ///|
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
+/// `starter` holds the starter's sentences (`starter_words`), its source's
+/// and each locale's.
 pub fn run(
   captures : Array[Capture],
   scoped : Array[String],
   system : @tokens.DesignSystem,
+  starter~ : Array[String] = [],
 ) -> Array[Found] {
   let gather = Gather([])
   for c in captures {
@@ -924,6 +934,18 @@ pub fn run(
             at,
             "`\{e.id}` is not drawn in `\{c.variant.locale}`'s words",
             "add its string to the `\{c.variant.locale}` table; if it is there, draw it as `Text(\"…\", bundle: .module)`, which takes the view's locale, not as a `String`, which takes the process's; or mark it verbatim if it is not to be translated",
+          ),
+          id,
+        )
+      }
+      if e.role == "text" &&
+        e.text is Some(t) &&
+        starter.contains(t.trim().to_owned()) {
+        gather.add(
+          StarterWords.finding(
+            at,
+            "`\{e.id}` says the starter's \"\{t.trim()}\", a sentence of its to-do list",
+            "write what this app's screen says: where its records are, what failed and what to do, or what to add first, in its own subject",
           ),
           id,
         )

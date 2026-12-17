@@ -77,6 +77,7 @@ async fn review_request(
       @design.catalog(),
       critiques~,
       plan?=design_plan(change.system),
+      starter=@project.starter_sentences(),
     ),
     system,
     base,

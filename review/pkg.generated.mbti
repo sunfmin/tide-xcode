@@ -47,7 +47,7 @@ pub let record_kind : String
 
 pub fn recurring(Array[Critique]) -> Array[Recurring]
 
-pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique], plan? : String) -> Request
+pub fn request(Evidence, Evidence?, @tokens.DesignSystem, Array[@design.Entry], critiques? : Array[Critique], plan? : String, starter? : Array[String]) -> Request
 
 pub let request_kind : String
 
@@ -59,7 +59,7 @@ pub let restatement_kind : String
 
 pub let reviewer_budget : Int32
 
-pub fn run(Array[Capture], Array[String], @tokens.DesignSystem) -> Array[Found]
+pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String]) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
 
@@ -397,6 +397,7 @@ pub(all) enum Rule {
   Spacing
   TypeScale
   Sample
+  StarterWords
   ManyFits
   ChartEmpty
 }

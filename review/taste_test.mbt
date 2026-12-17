@@ -1726,3 +1726,39 @@ test "mac_sizing: a plain button whose label is a drawing is as tall as it; one 
     "mac_sizing:S/s#tray.cell-1",
   ])
 }
+
+///|
+test "starter_words: a sentence of the starter's left on a screen trips it; the app's own words and the starter's labels do not" {
+  let starter = [
+    "The server didn’t answer. Check your connection and try again.", "添加你想完成的第一件事。",
+  ]
+  let said = (texts : Array[String]) => {
+    let e = evidence("r1", [
+      capture(
+        "list",
+        "list-failure",
+        texts.mapi((i, t) => {
+          line("text-\{i}", t, [16, 100.0 + 30.0 * i.to_double(), 358, 20])
+        }),
+      ),
+    ])
+    @review.run(e.captures(), [], system(), starter~)
+    .map(f => f.finding().key())
+    .filter(k => k.has_prefix("starter_words:"))
+  }
+  assert_eq(
+    said([
+      "Couldn’t Load Your Quilts", "The server didn’t answer. Check your connection and try again.",
+    ]),
+    ["starter_words:list/list-failure#text-1"],
+  )
+  assert_eq(said(["添加你想完成的第一件事。"]), [
+    "starter_words:list/list-failure#text-0",
+  ])
+  assert_eq(
+    said([
+      "iCloud Drive didn’t answer. Check your connection and try again.", "Try Again",
+    ]),
+    [],
+  )
+}
