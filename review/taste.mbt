@@ -802,29 +802,42 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   })
   // A bar the app insets over a scroll view's edge (the starter's undo bar,
   // any `safeAreaInset`) lies in that edge's half of the window and stands
-  // over what scrolls past the edge there. What lies whole between the top
-  // of what stands so and the foot (or its foot and the head) is the bar's:
+  // over what scrolls past the edge there: an element that runs past it, or
+  // one whole in a `container` that does (a list's card, whose last rows the
+  // edge cuts). What lies whole between the top of what stands so and the
+  // foot (or its foot and the head) is the bar's, its words as its button:
   // the gap from it to what scrolls is the scroll position's, not the
   // layout's, whether or not the two overlap.
   let mut bar_top : Double? = None
   let mut bar_foot : Double? = None
   if win is Some(wb) {
     let middle = wb.y + wb.h / 2.0
+    let past_foot = (bb : Box) => bb.y + bb.h > wb.y + wb.h + 0.5
+    let past_head = (bb : Box) => bb.y < wb.y - 0.5
+    let scrolls = (bb : Box, past : (Box) -> Bool) => {
+      past(bb) ||
+      placed
+      .iter()
+      .any(c => {
+        grouping(c.role) && c.box() is Some(cb) && past(cb) && bb.within(cb)
+      })
+    }
     for a in placed {
       guard a.box() is Some(ab) && ab.within(wb) else { continue }
       for b in placed {
         // What no `container` holds stands over what it lies in: a row that
         // is a button holds no other element.
-        guard b.box() is Some(bb) &&
+        guard b.id != a.id &&
+          b.box() is Some(bb) &&
           (ab.overlaps(bb) || (ab.within(bb) && !grouping(b.role))) else {
           continue
         }
-        if bb.y + bb.h > wb.y + wb.h + 0.5 &&
+        if scrolls(bb, past_foot) &&
           ab.y >= middle &&
           (bar_top is None || bar_top.unwrap() > ab.y) {
           bar_top = Some(ab.y)
         }
-        if bb.y < wb.y - 0.5 &&
+        if scrolls(bb, past_head) &&
           ab.y + ab.h <= middle &&
           (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) {
           bar_foot = Some(ab.y + ab.h)
