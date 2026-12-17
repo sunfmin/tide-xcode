@@ -6,7 +6,7 @@ Accepted 2026-12-16, Claude for Felix: Liquid Glass settles by one level of 255 
 
 Two frames of one size and format, no channel of a pixel more than one level of 255 apart, are one version of a screen; further apart, two. `same_version` in `service/frame.mbt` alone decides it, for the review's scope and for `inspect`. Equal digests are equal without it.
 
-The pixels are read as the 8-bit bitmap `/usr/bin/sips` writes. A picture counts only while its SHA-256 is the one its record names; one missing, replaced or unreadable leaves the judgement to the digests.
+The pixels are read as the 8-bit bitmap `/usr/bin/sips` writes, and only they: sips leaves the padding that ends each row unwritten, so two bitmaps of one PNG differ there (measured 2026-12-18 on a Grybai trial: one unchanged capture was in a review's scope in 10 of 14 requests, and 11 of 24 `sips` runs on one PNG wrote other padding). A picture counts only while its SHA-256 is the one its record names; one missing, replaced or unreadable leaves the judgement to the digests.
 
 `inspect` takes an approved version's picture as `--approved`, from `moonlight image`: the owner's signature covers its digest, so a picture passed in its place counts for nothing. tide-xcode still starts no Moonlight.
 

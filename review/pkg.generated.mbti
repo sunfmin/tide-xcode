@@ -37,6 +37,8 @@ pub let inspector_rule : String
 
 pub let instructions : String
 
+pub fn one_version(Bytes, Bytes) -> Bool
+
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json
 
 pub let preference_kind : String

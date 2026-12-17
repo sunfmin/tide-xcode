@@ -1,24 +1,29 @@
 ///|
-/// A picture of a window 100 points wide at 2 pixels a point, `h` pixels
-/// tall, as a bitmap of `bits` (24 or 32) a pixel written top down, as
+/// A picture of a window 100 points wide at 2 pixels a point (`w` pixels
+/// wide), `h` pixels tall, as a bitmap of `bits` (24 or 32) a pixel written top down, as
 /// `sips` writes one, or else bottom up: its background `bg`, each of
 /// `drawn` a rectangle `[x, y, width, height]` in pixels and its color. At
 /// 32 bits it is as `sips` writes a PNG with alpha: a 124-byte header, its
-/// channels named by masks (compression 3), blue, green, red, alpha.
+/// channels named by masks (compression 3), blue, green, red, alpha. Each
+/// row's padding holds `pad`, as `sips` leaves it unwritten.
 fn picture(
   bg : (Int32, Int32, Int32),
   drawn : Array[((Int32, Int32, Int32, Int32), (Int32, Int32, Int32))],
   h~ : Int32 = 160,
   bits~ : Int32 = 24,
   bottom_up~ : Bool = false,
+  w~ : Int32 = 200,
+  pad~ : Byte = b'\x00',
 ) -> Bytes {
-  let w = 200
   let depth = bits / 8
   let stride = (w * bits + 31) / 32 * 4
   let info = if bits == 32 { 124 } else { 40 }
   let header = 14 + info
   let size = header + stride * h
-  let b = FixedArray::make(size, b'\x00')
+  let b = FixedArray::make(size, pad)
+  for i in 0..<header {
+    b[i] = b'\x00'
+  }
   let put = (at : Int32, n : Int32, v : Int32) => {
     for i in 0..<n {
       b[at + i] = ((v >> (8 * i)) & 255).to_byte()

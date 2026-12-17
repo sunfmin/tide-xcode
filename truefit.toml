@@ -136,6 +136,12 @@ check = [
 ]
 
 [[promise]]
+name = "frame-read-by-its-pixels-alone"
+says = "The pixels are read as the 8-bit bitmap `/usr/bin/sips` writes, and only they: sips leaves the padding that ends each row unwritten, so two bitmaps of one PNG differ there"
+source = "docs/adr/0037-one-level-is-one-version.md:9"
+check = ["test two frames whose pixels are alike are one version, whatever their rows' padding holds or the order of their rows"]
+
+[[promise]]
 name = "frame-judged-only-as-its-record-names-it"
 says = "A picture counts only while its SHA-256 is the one its record names; one missing, replaced or unreadable leaves the judgement to the digests."
 source = "docs/adr/0037-one-level-is-one-version.md:9"
