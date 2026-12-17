@@ -12,14 +12,16 @@ On iOS and iPadOS an element whose words do not fit its width is `truncated`. On
 - a field of a vertical axis held to one line its value is wider than. iOS draws no mark there, and the words and the width are UIKit's own;
 - a bar's title, large or inline, and an empty field's one-line prompt, whose words are wider than the label UIKit draws them in, where the pixels show an ellipsis in it.
 
+A label a control says and does not draw (an icon-only button's sentence, a `Label`'s `.iconOnly` title) is never judged, as it is never drawn: iOS names its font as it names a drawn label's (iOS 27.2), so a control's texts are judged only where, each wrapped in its width, they fit its height. 0.1.90 judged them all, and marked the starter's 44 pt row check and trash 200 times in its bare evidence.
+
 Rejected for a text of one line: the width alone. It also marks a text drawn whole whose `accessibilityLabel` is longer than what it draws, or one tracked, scaled, of a narrower width, or holding a symbol. Nothing SwiftUI answers tells these from a cut. Nor for a title or a prompt, though UIKit's label says its words and width: iOS tightens a large title by up to 7 pt in 391, and shrinks the prompt of a field of one line, to about a third at `accessibility3`, before it cuts either.
 
 A field of one line is not marked: whatever its width, a value may be longer, and it scrolls as it is edited.
 
-On macOS, where a `List` row sets each text to one line but one given `.lineLimit(nil)` (a wear line cut in a 2026-12-17 trial, which only the reviewer saw), a text of one line is judged as on iOS; and a row's one element, its texts combined, is cut where a line it draws ends in an ellipsis its label does not hold: macOS names one font for such a label, so nothing is measured. On a selected row's accent smoothing joins the dots, so they are read at half their ink's contrast too, and their ink-weighted middles compared.
+On macOS, where a `List` row sets each text not given `.lineLimit(nil)` to one line, such a text is judged as on iOS, and a row's one element, its texts combined, is cut where a line ends in an ellipsis its label lacks.
 
 ## Limits
 
-Fonts are read from the accessibility label's own names: a text whose font is unnamed is not judged. Nor is any other cut (the last of several lines, a control's label cut short on one line), nor on macOS one outside a list row's own element or a text of one line. A `Stepper`'s label is not read: iOS draws its texts in no view and gives them no element, only its halves' label holds their words, so neither their font nor their width is known. A text alone in its Form row has the row's frame, so its cut is not seen.
+Fonts are read from the accessibility label's own names: a text whose font is unnamed is not judged. Nor is any other cut (the last of several lines, a control's label cut short on one line), nor any other on macOS. A `Stepper`'s label is not read: iOS draws its texts in no view and gives them no element, only its halves' label holds their words, so neither their font nor their width is known. A text alone in its Form row has the row's frame, so its cut is not seen.
 
-Measured on iOS 27.2 and macOS 27.2.
+Measured on iOS and macOS 27.2.
