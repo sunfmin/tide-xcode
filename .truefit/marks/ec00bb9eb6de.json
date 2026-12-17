@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "runtime/Sources/TideHost/AppKitCanvas.swift was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "Each fix changed what the macOS host reads from a drawn view (a list row's text cut to one line, a control's words read inside their own layers, a Stepper's arrows enabled within its range), kept by the host tests that draw the view (HostTests, MacHostTests): a reading of a picture, no order, bound or at-most-once a model or a sim could check"
+}
