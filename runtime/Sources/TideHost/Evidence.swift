@@ -71,8 +71,9 @@ public struct Element: Codable, Equatable {
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
     /// of an iPad's sidebar or inspector, or a stock Form's section on it,
-    /// with nothing of the app's drawn there, or where too little
-    /// is left of that area (`Evidence.open`). With a `foreground`,
+    /// with nothing of the app's drawn on most of it, or where too little
+    /// is left of that area (`Evidence.open`); on that glass, only what the
+    /// app draws is read, never the glass around it. With a `foreground`,
     /// what that text is drawn on.
     public var background: String?
     /// The size of its text in points and its weight (`semibold`), as its
@@ -370,8 +371,13 @@ enum Evidence {
                 let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + drawings.pictures.map { $0.intersection(scene) })
                     .filter { $0 != own && own.contains($0) }
                 let covered = inside + faded + columns.filter { !$0.contains(own) }
-                let system = columns.contains { $0.contains(own) } && onGlass?.clear(in: own, excluding: covered) == true
-                if !system, open(own, outside: covered) { background = pixels?.dominant(in: own, excluding: covered) }
+                // On a column's glass only what the app draws is read: the
+                // glass around it is the system's, however little is left.
+                let glassy = columns.contains { $0.contains(own) } ? onGlass : nil
+                let system = glassy?.clear(in: own, excluding: covered) == true
+                if !system, open(own, outside: covered) {
+                    background = pixels?.dominant(in: own, excluding: covered) { glassy?.drawn(at: $0) ?? true }
+                }
             }
             let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
@@ -624,10 +630,11 @@ struct Pixels {
 
     /// The color most of `rect` shows outside `excluding`, `#RRGGBB`; nil
     /// when none of it is left. Colors a dither apart are one: counted by
-    /// `bucket`, the winning bucket answers its commonest exact color.
-    func dominant(in rect: CGRect, excluding: [CGRect]) -> String? {
+    /// `bucket`, the winning bucket answers its commonest exact color. Only
+    /// the points `kept` are counted.
+    func dominant(in rect: CGRect, excluding: [CGRect], kept: (CGPoint) -> Bool = { _ in true }) -> String? {
         var counts: [UInt32: Int] = [:]
-        _ = sample(rect, excluding: excluding) { counts[$0 & 0xFFFFFF, default: 0] += 1 }
+        _ = sample(rect, excluding: excluding) { if kept($1) { counts[$0 & 0xFFFFFF, default: 0] += 1 } }
         var buckets: [UInt32: Int] = [:]
         for (rgb, n) in counts { buckets[Pixels.bucket(rgb), default: 0] += n }
         func most<K: Comparable>(_ tally: [K: Int]) -> K? {
@@ -647,6 +654,12 @@ struct Pixels {
         let all = CGRect(x: 0, y: 0, width: width / scale, height: height / scale)
         let total = sample(all, excluding: []) { counts[Pixels.bucket($0), default: 0] += 1 }
         return Double(counts.values.max() ?? 0) / Double(max(total, 1))
+    }
+
+    /// Whether anything is drawn at `point`, in points.
+    func drawn(at point: CGPoint) -> Bool {
+        let (px, py) = (Int(point.x * Double(scale)), Int(point.y * Double(scale)))
+        return px >= 0 && py >= 0 && px < width && py < height && bytes[(py * width + px) * 4 + 3] > 0
     }
 
     /// Whether nothing is drawn in most of `rect` outside `excluding`.
@@ -861,6 +874,11 @@ struct Pixels {
     /// `excluding`, its alpha in the top byte, and answers how many it took. A translucent pixel counts
     /// as drawn over black: the frame's opaque parts are what a reader sees.
     private func sample(_ rect: CGRect, excluding: [CGRect], _ each: (UInt32) -> Void) -> Int {
+        sample(rect, excluding: excluding) { rgba, _ in each(rgba) }
+    }
+
+    /// `sample`, telling `each` the point, in points, each color is at.
+    private func sample(_ rect: CGRect, excluding: [CGRect], _ each: (UInt32, CGPoint) -> Void) -> Int {
         let area = rect.intersection(CGRect(x: 0, y: 0, width: Double(width / scale), height: Double(height / scale)))
         guard !area.isNull else { return 0 }
         var total = 0
@@ -870,7 +888,7 @@ struct Pixels {
             while x < area.maxX {
                 let (px, py) = (Int(x * Double(scale)), Int(y * Double(scale)))
                 if px < width, py < height, !excluding.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
-                    each(UInt32(bytes[(py * width + px) * 4 + 3]) << 24 | color(px, py))
+                    each(UInt32(bytes[(py * width + px) * 4 + 3]) << 24 | color(px, py), CGPoint(x: x, y: y))
                     total += 1
                 }
                 x += 1

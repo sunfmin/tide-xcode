@@ -6,7 +6,7 @@ Accepted 2026-12-17, Claude for Felix, after a trial kept an opened item's form 
 
 An iPad's inspector is the window-high `container` on the window's trailing edge, as a Mac's is: its form is the item opened, asked for no confirmation. At compact width iPadOS presents the same content as a sheet, judged as one.
 
-UIKit draws the inspector as a split view's column, over glass. The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged. A stock section is a cell whose background has no view of the app's and is the system's section color. A row or a column the app fills keeps its color, and is judged.
+UIKit draws the inspector as a split view's column, over glass. The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged. A stock section is a cell whose background has no view of the app's and is the system's section color. A row or a column the app fills over most of itself keeps the color most of what it draws shows, the glass around it left out, and is judged: the glass is never the app's, though a bubble narrower than its row leaves more glass than fill (2026-12-18).
 
 Rejected: naming the fills by value in the rules. A dark section is drawn one level apart at two widths, and an app's own fill of that value would pass.
 
