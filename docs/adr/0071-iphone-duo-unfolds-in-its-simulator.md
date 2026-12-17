@@ -4,22 +4,22 @@ Accepted 2026-12-18, Claude for Felix. It amends [ADR 0070](0070-iphone-duo.md),
 
 ## Decision
 
-The iOS host's app unfolds its iPhone Duo simulator for an `iphone-duo-inner` variant and folds it for an `iphone-duo-outer` one, before it draws, so each is drawn on its own display: the inner one natively, its capture no longer a window on the outer display. It asks SpringBoard itself (`Hinge`): SpringBoardServices' `SBSDisplayToolService`, whose `swapDisplayWithSettings:completionHandler:` SpringBoard's `SBDisplayToolService` answers to a client holding the entitlement `com.apple.springboard.sbdisplay.service`. The simulator's app holds it in its `__TEXT,__entitlements` section, as Xcode gives a simulator's app its entitlements (`runtime/Sources/tide-ios-host/Simulator.entitlements`, linked by `IOSHost`). A capture whose simulator did not unfold, on an iOS without that service, still says it is a window on the outer display.
+The iOS host's app unfolds its iPhone Duo simulator for an `iphone-duo-inner` variant and folds it for an `iphone-duo-outer` one, before it draws, so each is drawn on its own display. A capture whose simulator did not unfold still says it is a window on the outer display.
 
-The sweep names a hinge position, so it is idempotent: open for the inner display, closed for the outer, 0.6 s each. It names the device's orientation too: the inner display, 951 × 669 points as the device stands upright, stands 669 × 951 with the device on its left side, and the outer one 466 × 678 upright.
+It asks SpringBoard itself (`Hinge`): SpringBoardServices' `SBSDisplayToolService`, whose `swapDisplayWithSettings:completionHandler:` SpringBoard answers to a client holding `com.apple.springboard.sbdisplay.service`. The app holds it in its `__TEXT,__entitlements` section, as Xcode gives a simulator's app its entitlements (`Simulator.entitlements`, linked by `IOSHost`).
+
+Each sweep names a hinge position, open or closed, so one to where the hinge is does nothing; and an orientation: the inner display is 951 × 669 points with the device upright, 669 × 951 with it on its left side; the outer one 466 × 678 upright.
 
 ## Measured
 
-2026-12-18, Xcode 27.3, iOS 27.3, a scratch iPhone Duo simulator. SpringBoard checks the entitlement named above (the string `swapDisplayWithOptions:completion:` asks `hasEntitlement:` of). A client with it in `__TEXT,__entitlements` is answered; one signed `codesign --entitlements` is not launched, `simctl spawn` refusing it ("Security policy issue"). A sweep took 1.22 to 1.29 s from the call to its reply; `simctl io screenshot --display=3` then showed the inner display, 2853 × 2007 px, the app's scene on a screen of 951 × 669, regular width; turned, 2007 × 2853 and 669 × 951. A sweep of 0 s (SpringBoard's "yoink") left the inner display black. A sweep to where the hinge is turns nothing.
+2026-12-18, Xcode 27.3, iOS 27.3. SpringBoard checks that entitlement. A client holding it in `__TEXT,__entitlements` is answered; one signed `codesign --entitlements` is not launched by `simctl spawn` ("Security policy issue"). A sweep of 0.6 s replied in 1.22 to 1.29 s; the app's scene was then on the inner display, 951 × 669, regular width, or turned, 669 × 951. A sweep of 0 s left the inner display black.
 
-The settings are `{qdqqBqdd}`: a mode left 0, the duration, the orientation (`UIDeviceOrientation`), the hinge profile (0, the selected one), whether the reply waits for the sweep, whether a position is given, the position (0 closed, 1 open), and an unused field. `SBFDisplayToolSwapSettingsFromArguments` parses SpringBoard's own arguments (`SBFDisplayToolSwapSettingsUsageDescription()` prints them) into another layout, so they are filled by hand.
+The settings are `{qdqqBqdd}`: a mode, 0; the seconds; the orientation (`UIDeviceOrientation`); the hinge profile, 0; whether the reply waits; whether a position is given; the position, 0 closed, 1 open; an unused field. `SBFDisplayToolSwapSettingsFromArguments` fills another layout, so they are filled by hand.
 
-## The starter's split view on the inner display
+## The starter's split view, unfolded
 
-Drawn natively, a `NavigationSplitView(columnVisibility: .all)` with `.balanced`, its sidebar the default width or 240 pt: on the inner display upright, 951 × 669, the sidebar stands beside the pane; turned, 669 × 951, it lies over the pane, the pane dimmed behind it, as an iPad's in portrait. The device tiles where it is unfolded and held as it was folded, and the 669 × 951 capture Apple's specifications ask for shows the overlay a device shows too.
+`NavigationSplitView(columnVisibility: .all)` with `.balanced`, drawn natively: at 951 × 669 the sidebar stands beside the pane; at 669 × 951, the size Apple's screenshots ask for, it lies over the dimmed pane, as an iPad's in portrait, with the default sidebar and with one of 240 pt.
 
 ## Rejected
 
-A client of its own, spawned in the simulator by `simctl spawn`: one more product to build and keep for the simulator, and the host would fold the device behind its app's back; the app knows its screen and the variant it draws.
-
-A sweep of 0 s: SpringBoard's instant path left the inner display black.
+A client of its own, spawned by `simctl spawn`: one more product to build for the simulator, folding the device behind the app's back, which alone knows its screen and the variant it draws.
