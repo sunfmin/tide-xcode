@@ -459,6 +459,14 @@
       "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
       "hash": "bf600081a39884fa",
       "reason": "the live push client: the system's prompt, APNs registration and Settings answer only a signed app; the fixture client stands in at the seam PushTests assert"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 294,
+      "end": 471,
+      "hash": "1e4067f1c98da292",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver discovers, selects, resets and changes the variant of the Tasks views, and inspects them', 'webdriver clicks, types and scrolls the Tasks list through its own views', 'webdriver refuses a port it cannot take' and the shared Moonlight conformance suite assert the Classic commands' values and errors this serving and answering decides"
     }
   ],
   "kept_levels": [
