@@ -1,6 +1,6 @@
 # 0064 · An explanation follows its fault onto a redrawn capture
 
-Accepted 2026-12-17, Claude for Felix, under [ADR 0051](0051-a-restated-fault-is-listed-once.md), after Kvasek's trial of 0.1.86 (tide-xcode#346): one Mac margin fault, AD-183 on `list/list-loaded`, came back under a new key in each of three reviews, named on the chart, a text, then a container, as each revision redrew the chart. Each explanation went unused in the next review, and the change stayed blocked until the third.
+Accepted 2026-12-17, Claude for Felix, under [ADR 0051](0051-a-restated-fault-is-listed-once.md), after Kvasek's trial of 0.1.86: one Mac margin fault, AD-183 on `list/list-loaded`, came back under a new key in each of three reviews, named on the chart, a text, then a container, as each revision redrew the chart. Each explanation went unused in the next review, and the change stayed blocked until the third.
 
 ## Decision
 
