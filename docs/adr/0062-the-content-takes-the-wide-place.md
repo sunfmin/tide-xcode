@@ -1,4 +1,4 @@
-# 0061 · A drawing takes the wide place, and the review holds the app to it
+# 0062 · A drawing takes the wide place, and the review holds the app to it
 
 Accepted 2026-12-17, Claude for Felix, after three QA trials (0.1.76, 0.1.78, 0.1.79) kept the starter's split view for a chart, a tray's cells and a grid of jars: drawn in the 280 pt sidebar, small, beside a pane saying nothing was selected. Each passed. [ADR 0060](0060-the-starters-habits-kept-with-a-reason.md) had the plan give a reason for the empty pane, and the reason given was about the pane, not about which side gets the room.
 
