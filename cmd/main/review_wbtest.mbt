@@ -97,11 +97,13 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 207 entries", "from 67 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 219 entries", "from 69 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
-      "It is a `review` when someone has to weigh it",
+      "It is a `review` when someone has to weigh it", "unfolded, the inner one, 669 × 951, regular width",
+      "never by the idiom (`userInterfaceIdiom == .pad`), the orientation, a screen size or `UIScreen.main`",
+      "A fold or an unfold keeps the opened item, the scroll place and what was typed (AD-209)",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -115,7 +117,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 207))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 219))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -165,7 +167,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (208, []))
+    assert_eq((entries.length(), problems), (220, []))
   })
 }
 
