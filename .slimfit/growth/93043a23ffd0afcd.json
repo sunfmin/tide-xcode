@@ -1,0 +1,10 @@
+{
+  "tree": "c384c1fb317fb932fca0bb9d59078dfef92c849d+2058b3066fb604ba",
+  "lines": 48,
+  "serves": "tide-xcode#381",
+  "considered": "Reusing the host's existing variant command (kept: it gained only a store variant) and Select's plan for Fold's lookup; a fold as a scenario Step, rejected as a scenario is drawn once at its end per variant (ADR 0072)",
+  "reviewer": "codex:01a28514-4f7a-7800-a2f9-1d796b692f14:default",
+  "author": "claude-code:e4d35054-401c-57fd-9713-0714afbae51a:opus",
+  "cut": "In webdriver/session.mbt, share the catalog lookup, offered-variant match, and missing-variant error between Select and Fold. Keep Fold’s required-variant check and display validation at the call site.",
+  "answer": "Done: Fold takes the variant Select's own plan would show (self.select(...).shown), so the lookup, the match and both refusals (no variant, target-mismatch) are Select's; Fold keeps its required-variant check and the same-device, same-locale check. A shared helper was tried first and added 10 lines over the unshared code; reusing select removed 7."
+}

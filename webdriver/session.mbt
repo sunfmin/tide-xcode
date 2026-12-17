@@ -816,15 +816,8 @@ pub fn Session::fold(
       UnsupportedFeature,
     )
   }
-  let mine = catalogs.search_by(c => c.prototype == self.prototype)
-  guard mine.map(i => catalogs[i].offered(self.target)) is Some(offered) &&
-    offered.iter().find_first(o => o.is_named(wanted)) is Some(shown) else {
-    raise fail(
-      InvalidArgument,
-      "\{self.scenario} is offered in no variant \{@json.to_json(wanted.variant).stringify()}",
-      UnsupportedFeature,
-    )
-  }
+  // The variant Select would show, refused as Select refuses it.
+  let shown = self.select(catalogs, self.scenario, Some(wanted)).shown
   let device = (o : Offered) => (o.platform, o.store.map(v => v.platform))
   let now = self.shown.variant
   guard device(shown) == device(self.shown) &&
