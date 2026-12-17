@@ -379,7 +379,7 @@ enum Evidence {
                     background = pixels?.dominant(in: own, excluding: covered) { glassy?.drawn(at: $0) ?? true }
                 }
             }
-            let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
+            let drawn = item.shown(item.frame), line = item.words ?? item.frame
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
             // A shape its label draws is no style's fill, whatever its color.
@@ -393,11 +393,20 @@ enum Evidence {
             // it: where the canvas tells where words are drawn, one that
             // draws none of its own (a colour swatch named "Amber") is whole.
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
+            // An ellipsis is read only in lines shown whole: past the edge of
+            // the window or of a scroll view, the dots over letters cut off
+            // are three alike. A row's are read in each text it draws, where
+            // the canvas tells: read across the row, an icon taller than a
+            // line joins its lines into one.
+            func whole(_ rect: CGRect) -> Bool { !rect.isEmpty && item.shown(rect).intersection(scene) == rect }
+            let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
+                || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) }
+                    && (lettering.isEmpty ? [line] : lettering).contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true })
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true) || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && pixels?.ellipsisOnALine(in: line) == true), hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }

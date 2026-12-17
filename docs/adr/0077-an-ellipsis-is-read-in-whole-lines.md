@@ -1,0 +1,17 @@
+# 0077 · An ellipsis is read in a whole line of one text
+
+Accepted 2026-12-18, Claude for Felix, after a trial (Kistu, on tide-xcode 0.1.96) had two Mac List rows marked `truncated` that were not cut. It extends [ADR 0046](0046-words-that-do-not-fit.md).
+
+## Decision
+
+A Mac List row's one element is read for an ellipsis in each text the canvas tells it draws, line by line. Read across the row, its ring, 18 pt tall beside a name and a line under it, joined the two into one line; at half the contrast of the white name, pieces of the grey line under it were three dots alike, on a selected row drawn whole. Where the canvas tells no words, the row is read whole, as before.
+
+No ellipsis is read in a text, or a row, that the edge of the window or of a scroll view cuts. What shows of it is not all of its lines: at the sidebar's foot, the dots over an Arabic name's letters showed above the edge, three alike.
+
+## Rejected
+
+Pictures and shapes left out of the row's pixels: the canvas told neither of the ring, drawn with the row's words. A taller least for a dot: a row's lines are of any size, so one joined line's height says nothing of its text's.
+
+## Limits
+
+The texts' rects of Kistu's selected row were not recorded: its fixture holds them as the canvas tells a `Label`'s, measured from its pixels. Measured on macOS 27.2.
