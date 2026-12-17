@@ -336,6 +336,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "the app template's screens, one SwiftUI view tree per screen with private builders; its churn is the template's design work, and the views are the interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/taste.mbt",
+      "prod_lines": 617,
+      "commits_90d": 49,
+      "commits_total": 49,
+      "reason": "one module behind one entry, taste(capture, gather), its many thresholds each a named constant recorded in ADR 0003: its churn is the rules being tuned on new trials' captures, each with its test in taste_test.mbt; splitting it by rule would spread one pass over the capture's elements across files and add pass-through, not depth"
     }
   ],
   "kept_spans": [
