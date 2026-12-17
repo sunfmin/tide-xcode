@@ -499,3 +499,22 @@ fn hex(c : Char) -> Int32 {
     0
   }
 }
+
+///|
+/// The sentences of the starter's string catalog, its source's words and
+/// each locale's: the words of its to-do list's states (what failed, what to
+/// add first, what to select), which an app of another subject rewrites
+/// (`starter_words`). A sentence ends in a full stop, a question or
+/// exclamation mark or an ellipsis; a label (`Undo`, `Try Again`) is none.
+pub fn starter_sentences() -> Array[String] {
+  let (_, entries) = read_catalog(Some(template(strings_path(template_name))))
+  entries
+  .filter(e => {
+    e.key
+    .rev_iter()
+    .next()
+    .map_or(false, c => "。！？.!?…".contains_char(c))
+  })
+  .map(e => [e.key, ..e.localizations.filter_map(l => l.words)])
+  .flatten()
+}

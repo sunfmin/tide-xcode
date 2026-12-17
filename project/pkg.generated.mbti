@@ -112,6 +112,8 @@ pub let skeleton : Int32
 
 pub fn starter_flows() -> FixedArray[Flow]
 
+pub fn starter_sentences() -> Array[String]
+
 pub fn store_locale(String) -> String
 
 pub fn storekit_scheme(Manifest) -> String

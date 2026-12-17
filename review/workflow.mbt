@@ -270,7 +270,8 @@ pub impl ToJson for Request with fn to_json(self) {
 /// reviewed: the captures in scope, every finding the rules make on all of
 /// `current`, the catalog entries a reviewer judges on their platforms,
 /// each changed capture's approved one, the app's design `plan`, and the
-/// owner's `critiques` recalled for the captures most like them.
+/// owner's `critiques` recalled for the captures most like them; `starter`
+/// is the starter's sentences the rules judge (`run`).
 pub fn request(
   current : Evidence,
   base : Evidence?,
@@ -278,6 +279,7 @@ pub fn request(
   catalog : Array[@design.Entry],
   critiques~ : Array[Critique] = [],
   plan? : String,
+  starter~ : Array[String] = [],
 ) -> Request {
   let scope = scope(current, base)
   let ids = scope.ids()
@@ -298,7 +300,7 @@ pub fn request(
     uncovered: current.uncovered,
     failed: current.failed,
     left_out: current.left_out,
-    findings: FixedArray::from_array(run(all, ids, system)),
+    findings: FixedArray::from_array(run(all, ids, system, starter~)),
     unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
     plan,
