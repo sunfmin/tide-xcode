@@ -913,6 +913,50 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let framing = (e : Element) => {
     placed.iter().any(s => c.form_row(e, s, placed))
   }
+  // Whether the gap `gap` after `placed[i]` on its row is one a flexible
+  // space sets (`Spacer()` between texts at a row's two ends, or spread
+  // across it): what the width leaves, no spacing the app chose. The
+  // parent's content starts where its leading-most child does, inset by no
+  // more than the scale's largest step; the row ends at the same inset from
+  // its trailing edge and starts within that step of the content's leading
+  // edge (a Label's symbol, not captured, before its words), and the gap is
+  // its widest, the spaces sharing the width to a pixel.
+  let spread = (i : Int32, gap : Double) => {
+    guard led(placed[i]) is Some(ab) else { return false }
+    let ground = match parent_of[i] {
+      Some(p) => boxes.iter().find_first(e => e.id == p).bind(led)
+      None => win.map(w => w.led(c.right_to_left))
+    }
+    guard ground is Some(pb) else { return false }
+    let kin = placed
+      .mapi((j, b) => (j, led(b)))
+      .filter(jb => {
+        let (j, bb) = jb
+        !covered[j] &&
+        barred[i] == barred[j] &&
+        parent_of[i] == parent_of[j] &&
+        bb is Some(_)
+      })
+    let row = kin
+      .filter(jb => {
+        let bb = jb.1.unwrap()
+        ab.y < bb.y + bb.h && bb.y < ab.y + ab.h
+      })
+      .map(jb => jb.1.unwrap())
+    row.sort_by((p, q) => p.x.compare(q.x))
+    let inset = kin.fold(init=pb.w, (m, jb) => @cmp.minimum(m, jb.1.unwrap().x)) -
+      pb.x
+    let end = row.fold(init=row[0].x, (m, b) => @cmp.maximum(m, b.x + b.w))
+    let mut widest = 0.0
+    for k in 1..<row.length() {
+      widest = @cmp.maximum(widest, row[k].x - (row[k - 1].x + row[k - 1].w))
+    }
+    inset >= -0.5 &&
+    inset <= biggest + 0.5 &&
+    (pb.x + pb.w - inset - end).abs() <= 0.5 &&
+    row[0].x - (pb.x + inset) <= biggest + 0.5 &&
+    gap >= widest - 1.0
+  }
   for i, a in placed {
     guard !covered[i] && !column[i] && led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
@@ -1000,12 +1044,14 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
       // arrows).
       let labelled = k == 1 &&
         ((a.part && b.role == "text") || (a.role == "text" && b.part))
+      let spaced = k == 1 && spread(i, gap)
       if !leading &&
         !stacked &&
         !sections &&
         !headed &&
         !halves &&
         !labelled &&
+        !spaced &&
         gap > 0.5 &&
         gap <= biggest + 0.5 &&
         !scale.iter().any(s => (gap - s).abs() <= 0.5) {

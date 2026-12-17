@@ -2660,3 +2660,47 @@ test "spacing: the gap from content to an inspector's column is the system's, no
     "spacing:S/s#right",
   ])
 }
+
+///|
+test "spacing: the gaps Spacer() sets across a row are the width's, not judged" {
+  // Axis words under a plot at accessibility3: `Text; Spacer(); Text;
+  // Spacer(); Text` across a card padded 16 pt, the gaps what the width
+  // leaves (19 and 18.5 pt, the spaces sharing it to a pixel).
+  let card = el("card", "container", [16, 400, 361, 120])
+  let mellow = line("mellow", "Mellow", [32, 469, 80, 15.5])
+  let acidity = line("acidity", "Acidity", [131, 469, 92, 15.5])
+  let bright = line("bright", "Bright", [241.5, 469, 119.5, 15.5])
+  assert_eq(finds("spacing", [card, mellow, acidity, bright]), [])
+  // The same three in an `HStack(spacing: 19)`, at the leading edge or
+  // centred in the card, are the app's spacing, and judged.
+  let lead = (x : Double) => {
+    [
+      card,
+      line("mellow", "Mellow", [x, 469, 80, 15.5]),
+      line("acidity", "Acidity", [x + 99, 469, 92, 15.5]),
+      line("bright", "Bright", [x + 210, 469, 80, 15.5]),
+    ]
+  }
+  assert_eq(finds("spacing", lead(32)), [
+    "spacing:S/s#acidity", "spacing:S/s#bright",
+  ])
+  assert_eq(finds("spacing", lead(51.5)), [
+    "spacing:S/s#acidity", "spacing:S/s#bright",
+  ])
+  // Tassa's header at accessibility3, a plot under it starting at the
+  // card's padding: `Label("Body", ..); Spacer(); legend`, the Label's
+  // symbol not captured. The Spacer's gap goes unjudged; the legend's own
+  // gaps are still the app's.
+  let plot = el("plot", "button", [32, 472, 44, 44], fields={ "label": "Dot" })
+  let header = (gap : Double) => {
+    [
+      card,
+      plot,
+      line("body", "Body", [48, 416, 129.5, 39.5]),
+      el("dot", "image", [189, 423, 26.5, 26.5]),
+      line("tasted", "Buy again", [215.5 + gap, 416, 145.5 - gap, 39.5]),
+    ]
+  }
+  assert_eq(finds("spacing", header(8)), [])
+  assert_eq(finds("spacing", header(6)), ["spacing:S/s#tasted"])
+}
