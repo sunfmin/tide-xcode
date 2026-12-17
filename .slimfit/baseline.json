@@ -376,6 +376,14 @@
       "commits_90d": 13,
       "commits_total": 13,
       "reason": "the kept simulators behind kept, install, launch and SimulatorHosts' Hosting: the simctl lines, claims and per-class routing stay inside; changed 13 times as the simulator captures were built, each by SimulatorTests"
+    },
+    {
+      "suite": "tasks",
+      "file": "runtime/Examples/Tasks/Sources/TasksApp/Tasks.swift",
+      "prod_lines": 180,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "the reference prototype's state, reducer, semantics and fixtures, the Prototype protocol's five members: as deep as a prototype is meant to be, and the example every app's flows copy"
     }
   ],
   "kept_spans": [
