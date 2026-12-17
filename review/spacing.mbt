@@ -1,0 +1,201 @@
+// The spacing rule: the gaps and edges the app sets between its own
+// elements, judged where a step of the design system's scale could set
+// them, as measured on the trials' evidence in ADR 0063.
+
+///|
+/// The most a gap is, in points, that joins two elements as a seam (a
+/// List's rows, a segmented control's segments, a Stepper's halves) rather
+/// than spacing them.
+let seam : Double = 1.0
+
+///|
+/// How far apart, in points, the same gap may measure in two variants of
+/// its screen and still be one constant: text sizes round a frame to half
+/// a point at each end.
+let steady_within : Double = 1.0
+
+///|
+/// The element `id` names in `c`, where exactly one visible element has it.
+fn Capture::only(self : Capture, id : String) -> Element? {
+  let found = self.elements
+    .iter()
+    .filter(e => !e.hidden && e.id == id)
+    .collect()
+  if found.length() == 1 {
+    Some(found[0])
+  } else {
+    None
+  }
+}
+
+///|
+/// The gap from `a` to `b`, `b` below `a` or, along its row, after it, as
+/// `c` reads its leading edge.
+fn gap_between(c : Capture, a : Element, b : Element, down : Bool) -> Double? {
+  guard a.box() is Some(ab) && b.box() is Some(bb) else { None }
+  let ab = ab.led(c.right_to_left)
+  let bb = bb.led(c.right_to_left)
+  Some(if down { bb.y - (ab.y + ab.h) } else { bb.x - (ab.x + ab.w) })
+}
+
+///|
+/// What the spacing rule finds in the capture `c`, against `system`;
+/// `captures` holds its other variants.
+fn spacing(
+  c : Capture,
+  captures : Array[Capture],
+  system : @tokens.DesignSystem,
+  gather : Gather,
+) -> Unit {
+  let id = c.id()
+  let led = (e : Element) => e.box().map(b => b.led(c.right_to_left))
+  let scale = system.spacing.iter().map(m => m.value).collect()
+  let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
+  let boxes = c.elements
+    .iter()
+    .filter(e => !e.hidden && e.box() is Some(_))
+    .collect()
+  // The system's bars, and what they hold, are its own.
+  let bars = boxes.filter(e => e.role == "toolbar" || e.role == "sidebar")
+  let parent_of = boxes.map(e => parent(boxes, e, window=None))
+  // The app's elements: none the system places. A `container` is a
+  // layout's (a List's or Form's section and its header, a scroll view, a
+  // column), a `part` a stock control's (a Stepper's half, a Table's cell,
+  // a scroll bar), and a row or a header a stock List lays out is as wide
+  // as its section.
+  let mine = boxes.map(e => {
+    guard e.box() is Some(eb) else { return false }
+    let row = boxes
+      .iter()
+      .any(s => {
+        s.id != e.id &&
+        grouping(s.role) &&
+        c.stock(s) &&
+        s.box() is Some(sb) &&
+        (eb.x - sb.x).abs() <= 0.5 &&
+        (eb.w - sb.w).abs() <= 0.5
+      })
+    !grouping(e.role) && !e.part && e.role != "back" && !held(e, bars) && !row
+  })
+  let sibling = (i : Int32, j : Int32) => {
+    parent_of[i].map(p => p.id) == parent_of[j].map(p => p.id)
+  }
+  // Laid out together: no sibling partly covers it.
+  let covered = boxes.mapi((i, a) => {
+    guard a.box() is Some(ab) else { return false }
+    for j, b in boxes {
+      if i != j && sibling(i, j) && b.box() is Some(bb) && ab.overlaps(bb) {
+        return true
+      }
+    }
+    false
+  })
+  let judged = (i : Int32) => mine[i] && !covered[i]
+  // Each of the app's elements and its nearest sibling below it and after
+  // it on its row: the gaps a stack's spacing sets.
+  let gaps : Array[(Int32, Int32, Double, Bool)] = []
+  for i, a in boxes {
+    guard judged(i) && led(a) is Some(ab) else { continue }
+    let mut below : (Int32, Double)? = None
+    let mut after : (Int32, Double)? = None
+    for j, b in boxes {
+      guard i != j && judged(j) && sibling(i, j) && led(b) is Some(bb) else {
+        continue
+      }
+      let across = ab.x < bb.x + bb.w && bb.x < ab.x + ab.w
+      let along = ab.y < bb.y + bb.h && bb.y < ab.y + ab.h
+      let down = bb.y - (ab.y + ab.h)
+      if across && down >= -0.5 && (below is None || below.unwrap().1 > down) {
+        below = Some((j, down))
+      }
+      let past = bb.x - (ab.x + ab.w)
+      if along && past >= -0.5 && (after is None || after.unwrap().1 > past) {
+        after = Some((j, past))
+      }
+    }
+    if below is Some((j, gap)) {
+      gaps.push((i, j, gap, true))
+    }
+    if after is Some((j, gap)) {
+      gaps.push((i, j, gap, false))
+    }
+  }
+  // The same screen and state in the platform's other variants.
+  let kin = captures.filter(o => {
+    o.screen == c.screen &&
+    o.state == c.state &&
+    o.variant.platform == c.variant.platform
+  })
+  // A stack's spacing sets the same gap in every variant; what a flexible
+  // space or the width leaves changes with the words.
+  // So does an edge it aligns: one a datum places (a plot's mark) moves.
+  let steady = (
+    a : Element,
+    b : Element,
+    measure : (Capture, Element, Element) -> Double?,
+    value : Double,
+  ) => {
+    kin
+    .iter()
+    .all(o => {
+      match (o.only(a.id), o.only(b.id)) {
+        (Some(oa), Some(ob)) =>
+          measure(o, oa, ob) is Some(v) && (v - value).abs() <= steady_within
+        _ => true
+      }
+    })
+  }
+  let offset = (o : Capture, a : Element, b : Element) => {
+    match (a.box(), b.box()) {
+      (Some(ab), Some(bb)) =>
+        Some((ab.led(o.right_to_left).x - bb.led(o.right_to_left).x).abs())
+      _ => None
+    }
+  }
+  for g in gaps {
+    let (i, j, gap, down) = g
+    let a = boxes[i]
+    let b = boxes[j]
+    // Edges: one stacked over the other, within the scale's largest step,
+    // their leading edges a point or a few apart, neither centred on the
+    // other nor sharing its trailing edge.
+    if down && gap <= biggest + 0.5 && led(a) is Some(ab) && led(b) is Some(bb) {
+      let edge = (ab.x - bb.x).abs()
+      let centred = (ab.x + ab.w / 2.0 - (bb.x + bb.w / 2.0)).abs() <= 0.5
+      let ended = (ab.x + ab.w - (bb.x + bb.w)).abs() <= 0.5
+      if edge >= edge_least &&
+        edge <= edge_most &&
+        !centred &&
+        !ended &&
+        steady(a, b, offset, edge) {
+        gather.add(
+          Spacing.finding(
+            c.at(b.id),
+            "`\{b.id}` starts \{pt(edge)} pt off `\{a.id}`'s leading edge",
+            "align the two on one leading edge",
+          ),
+          id,
+        )
+      }
+    }
+    guard !scale.is_empty() &&
+      gap > seam + 0.25 &&
+      gap <= biggest + 0.5 &&
+      !scale.iter().any(s => (gap - s).abs() <= 0.5) else {
+      continue
+    }
+    // A constant repeats: the same gap between other pairs too.
+    let same = gaps.iter().filter(h => (h.2 - gap).abs() <= 0.5).count()
+    if same >= 2 &&
+      steady(a, b, (o, oa, ob) => gap_between(o, oa, ob, down), gap) {
+      gather.add(
+        Spacing.finding(
+          c.at(b.id),
+          "`\{a.id}` to `\{b.id}` is \{pt(gap)} pt, off the spacing scale \{scale.map(pt).join(", ")}",
+          "space them by a step of the design system's `spacing`",
+        ),
+        id,
+      )
+    }
+  }
+}

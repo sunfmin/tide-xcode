@@ -649,10 +649,16 @@ source = "docs/adr/0029-add-opens-edits-apply.md:19"
 check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
 
 [[promise]]
-name = "ios-footer-gap-is-the-systems"
-says = "A footer is the cell that starts where a row as wide ends and is not filled as it is."
-source = "docs/adr/0057-an-ipads-inspector.md:13"
-check = ["test spacing: the gap iOS draws from a grouped Form's section's footer to the next section is the system's; another is judged"]
+name = "spacing-judges-a-constant"
+says = "A gap off the scale warns only as a constant does: the same between two pairs or more, and within a point in every variant of its screen."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:7"
+check = ["test spacing: a gap off the scale warns where a constant sets it, between two pairs or more and in every variant", "test spacing: a gap that changes between variants is what a Spacer() or the width leaves, not judged"]
+
+[[promise]]
+name = "spacing-edge-holds-in-every-variant"
+says = "An edge 1 to 4 pt off the one stacked above it warns where the offset holds in every variant."
+source = "docs/adr/0063-spacing-judges-what-it-can-know.md:9"
+check = ["test spacing: a leading edge a few points off the one stacked above it warns, where it holds in every variant"]
 
 [[promise]]
 name = "target-picks-host"

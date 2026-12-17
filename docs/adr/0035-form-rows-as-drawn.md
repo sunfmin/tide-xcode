@@ -16,7 +16,7 @@ Such a row is under twice the target tall, or of any height where iOS puts the p
 
 A Mac's `LabeledContent` value is one text named by itself, not by the label beside it.
 
-On iOS and iPadOS the `container` of a section's header is a `heading`, as UIKit marks its cell whatever it holds: SwiftUI marks a text in it and not a `Label`. macOS marks neither's cell, and a `Label` there starts where its symbol's width says, 5 to 14 pt in and 9.5 to 11 pt from its section (1073 of SF Symbols' 9649), where a text starts 10 pt in, 10 pt from it. So `spacing` takes a Mac Form's row that is no heading for a header or footer anywhere in that range. Rejected: a tolerance from a few symbols, which the next symbol breaks. (Amended 2026-12-16, Claude for Felix.)
+On iOS and iPadOS the `container` of a section's header is a `heading`, as UIKit marks its cell whatever it holds: SwiftUI marks a text in it and not a `Label`. macOS marks neither's cell, and a `Label` there starts where its symbol's width says, 5 to 14 pt in and 9.5 to 11 pt from its section (1073 of SF Symbols' 9649), where a text starts 10 pt in, 10 pt from it. `spacing` reads none of it ([ADR 0063](0063-spacing-judges-what-it-can-know.md)). Rejected: a tolerance from a few symbols, which the next symbol breaks. (Amended 2026-12-16, Claude for Felix.)
 
 In an inspector macOS draws a header at 11 pt, not its rows' 13, and 6 pt over its section: `spacing` takes that gap for the system's, and `type_scale` compares a Form's header with its own section, not judging one of 11 pt or more over rows of 13 or less. (Amended 2026-12-16, Claude for Felix.)
 
