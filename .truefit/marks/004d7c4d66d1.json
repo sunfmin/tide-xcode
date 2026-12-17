@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/taste_test.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "The tests of the fixes to the review rules (mac_sizing's 44 pt frame and 66 pt tiles, target_size by a slider's row height, spacing leaving the Mac's system stacks unjudged): this file is a test; what it keeps is how one rule judges a capture, no order, bound or at-most-once a model or a sim could check"
+}
