@@ -1151,6 +1151,49 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter { ["1", "2", "3", "Target 38.0"].contains($0.label ?? $0.text ?? "") }.map(\.id), [], "a chart's marks are its own")
     }
 
+    /// A chart the app makes one element of with its key, in a selectable
+    /// List's section, as the starter's screens hold one, named by its
+    /// semantic ID, is a `chart` with its label, its value and its frame,
+    /// its marks intervals, of which Swift Charts makes no chart descriptor
+    /// (a QA trial of 0.1.86 saw none on the Mac).
+    func testAMacChartInAListSectionIsAChart() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 500), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: List(selection: .constant(nil as String?)) {
+            Section {
+                VStack {
+                    Chart {
+                        ForEach(0..<3, id: \.self) {
+                            RectangleMark(
+                                xStart: .value("Feed", Double($0) + 0.7), xEnd: .value("Feed", Double($0) + 1.3),
+                                yStart: .value("Rise", 0), yEnd: .value("Rise", Double($0) * 60)
+                            )
+                        }
+                        RuleMark(y: .value("Doubled", 100))
+                    }
+                    .chartXAxis(.hidden)
+                    .chartYAxis { AxisMarks(values: [0, 100, 200]) { _ in AxisGridLine() } }
+                    .frame(height: 200)
+                    Text("Oldest feed on the left.").font(.caption)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Rise of each feed")
+                .accessibilityValue("3 feeds, 1 doubled")
+                .semantic("feeds.chart")
+            }
+            Section { Text("Rye").tag("rye") } header: { Text("Feeds") }
+        }))
+        for _ in 0..<5 { canvas.turn() }
+        let elements = Evidence.elements(canvas.found(), png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 500))
+        let charts = elements.filter { $0.role == "chart" }
+        XCTAssertEqual(charts.map(\.id), ["feeds.chart"], "\(elements)")
+        XCTAssertEqual(charts.map(\.label), ["Rise of each feed"])
+        XCTAssertEqual(charts.map(\.value), ["3 feeds, 1 doubled"])
+        XCTAssertGreaterThanOrEqual(charts.first?.frame[3] ?? 0, 200, "the chart's own frame")
+        XCTAssertEqual(elements.filter { $0.role == "progress" }.map(\.id), [], "a chart is no progress")
+    }
+
     /// How far a `progress` is, is counted from its least: a view an app
     /// describes itself gives its own bounds, where SwiftUI's and AppKit's
     /// bars are told as 0 to 1 (macOS 27.2). A slider, whose bounds are

@@ -748,6 +748,52 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// A chart the app makes one element of in a section, as the starter's
+    /// screens hold one, named by its semantic ID, is a `chart` with its
+    /// label and its value on iPhone and iPad, its marks intervals, of
+    /// which Swift Charts makes no chart descriptor, never a `progress`
+    /// (a QA trial of 0.1.86 read one as a `progress`). Opt in as the
+    /// tests above.
+    func testAChartInASectionIsAChart() throws {
+        try capture("FeedsChart()", declared: """
+
+            import Charts
+
+            struct FeedsChart: View {
+                var body: some View {
+                    Section {
+                        VStack {
+                            Chart {
+                                ForEach(0..<3, id: \\.self) {
+                                    RectangleMark(
+                                        xStart: .value("Feed", Double($0) + 0.7), xEnd: .value("Feed", Double($0) + 1.3),
+                                        yStart: .value("Rise", 0), yEnd: .value("Rise", Double($0) * 60)
+                                    )
+                                }
+                                RuleMark(y: .value("Doubled", 100))
+                            }
+                            .chartXAxis(.hidden)
+                            .frame(height: 200)
+                            Text("Oldest feed on the left.").font(.caption)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Rise of each feed")
+                        .accessibilityValue("3 feeds, 1 doubled")
+                        .semantic("feeds.chart")
+                    } header: { Text("Rise") }
+                }
+            }
+
+            """) { elements, variant, file, line in
+            let charts = elements.filter { $0.role == "chart" }
+            XCTAssertEqual(charts.map(\.id), ["feeds.chart"], "\(variant): \(elements)", file: file, line: line)
+            XCTAssertEqual(charts.map(\.label), ["Rise of each feed"], variant, file: file, line: line)
+            XCTAssertEqual(charts.map(\.value), ["3 feeds, 1 doubled"], variant, file: file, line: line)
+            XCTAssertGreaterThanOrEqual(charts.first?.frame[3] ?? 0, 200, "\(variant): its frame, at least the chart's", file: file, line: line)
+            XCTAssertEqual(elements.filter { $0.role == "progress" }.map(\.id), [], "\(variant): a chart is no progress", file: file, line: line)
+        }
+    }
+
     /// A button that is a picture, a two-color `Canvas` or an image under a
     /// label, has no text color and is not prominent, on iPhone and iPad; a
     /// caption under one is read as faint as it is, and a

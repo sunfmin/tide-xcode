@@ -419,7 +419,7 @@ final class Canvas {
             }
             // A chart is one element whatever it draws, its marks its own:
             // its label and its value the app's, as VoiceOver reads them.
-            if !within, Evidence.isChart(element), let frame = frame(of: element) {
+            if !within, Evidence.isChart(element, leaf: element.isAccessibilityElement), let frame = frame(of: element) {
                 found.append(Found(
                     id: id, role: "chart", label: element.accessibilityLabel.flatMap { $0.isEmpty ? nil : $0 },
                     value: element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 }, frame: frame, scrolls: scrolls, port: port
