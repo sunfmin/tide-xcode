@@ -744,7 +744,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
   let scale = system.spacing.iter().map(m => m.value).collect()
   let biggest = scale.iter().fold(init=0.0, (a, b) => @cmp.maximum(a, b))
   let least = scale.iter().fold(init=biggest, (a, b) => @cmp.minimum(a, b))
-  let boxes = shown.filter(e => e.box() is Some(_) && !chrome(e))
+  // A scroll bar the system draws is no sibling either: it sits on its
+  // pane's edge, wherever the app's content ends.
+  let boxes = shown.filter(e => {
+    e.box() is Some(_) && !chrome(e) && !e.scroll_bar()
+  })
   let placed = boxes.filter(e => !e.table_part())
   // What the window's edge cuts is no sibling of what it shows whole: a
   // scrolled list's gaps are not judged from it.
