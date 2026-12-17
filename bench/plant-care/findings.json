@@ -54,6 +54,126 @@
       "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
     },
     {
+      "key": "contrast:add/add-sheet#plant.note",
+      "true": true,
+      "why": "“Light, soil, anything to remember” is drawn at 1.81:1, below 4.5:1, as its capture shows (#C5C5C7 on #FFFFFF, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-sheet#text",
+      "true": true,
+      "why": "“Watering” is drawn at 3.76:1, below 4.5:1, as its capture shows (#85858B on #F2F2F7, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-sheet#text-2",
+      "true": true,
+      "why": "“Note” is drawn at 3.66:1, below 4.5:1, as its capture shows (#85858B on #F2F2F7, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#detail.water",
+      "true": true,
+      "why": "“Watered Today” is drawn at 3.57:1, below 4.5:1, as its capture shows (#FFFFFF on #3A9A40, iOS dark, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-2",
+      "true": true,
+      "why": "“Watering” is drawn at 3.71:1, below 4.5:1, as its capture shows (#85858B on #F2F2F7, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-3",
+      "true": true,
+      "why": "“Note” is drawn at 3.66:1, below 4.5:1, as its capture shows (#85858B on #F2F2F7, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-4",
+      "true": true,
+      "why": "“Needs Water” is drawn at 3.15:1, below 4.5:1, as its capture shows (#7E8088 on #E2E6F0, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-5",
+      "true": true,
+      "why": "“Coming Up” is drawn at 3.15:1, below 4.5:1, as its capture shows (#7E8088 on #E2E6F0, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-plant#text",
+      "true": true,
+      "why": "“水やりが必要” is drawn at 3.76:1, below 4.5:1, as its capture shows (#7D7D83 on #F2F2F7, iOS light, 40 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-plant#text-2",
+      "true": true,
+      "why": "“Choose a plant to see when it needs water.” is drawn at 3.61:1, below 4.5:1, as its capture shows (#8A8A8E on #FFFFFF, iPadOS light, 20 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-plant#text-3",
+      "true": true,
+      "why": "“Needs Water” is drawn at 3.18:1, below 4.5:1, as its capture shows (#808287 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-plant#text-4",
+      "true": true,
+      "why": "“Coming Up” is drawn at 3.21:1, below 4.5:1, as its capture shows (#808187 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#text",
+      "true": true,
+      "why": "“水やりが必要” is drawn at 3.76:1, below 4.5:1, as its capture shows (#7D7D83 on #F2F2F7, iOS light, 40 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#text-2",
+      "true": true,
+      "why": "“Choose a plant to see when it needs water.” is drawn at 3.61:1, below 4.5:1, as its capture shows (#8A8A8E on #FFFFFF, iPadOS light, 20 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#text-3",
+      "true": true,
+      "why": "“Needs Water” is drawn at 3.18:1, below 4.5:1, as its capture shows (#808287 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#text-4",
+      "true": true,
+      "why": "“Coming Up” is drawn at 3.21:1, below 4.5:1, as its capture shows (#808187 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#text",
+      "true": true,
+      "why": "“水やりが必要” is drawn at 3.76:1, below 4.5:1, as its capture shows (#7D7D83 on #F2F2F7, iOS light, 40 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#text-2",
+      "true": true,
+      "why": "“Choose a plant to see when it needs water.” is drawn at 3.61:1, below 4.5:1, as its capture shows (#8A8A8E on #FFFFFF, iPadOS light, 20 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#text-3",
+      "true": true,
+      "why": "“Needs Water” is drawn at 3.18:1, below 4.5:1, as its capture shows (#808287 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#text-4",
+      "true": true,
+      "why": "“Coming Up” is drawn at 3.21:1, below 4.5:1, as its capture shows (#808187 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/water-plant#text",
+      "true": true,
+      "why": "“水やりが必要” is drawn at 3.76:1, below 4.5:1, as its capture shows (#7D7D83 on #F2F2F7, iOS light, 40 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/water-plant#text-2",
+      "true": true,
+      "why": "“Choose a plant to see when it needs water.” is drawn at 3.71:1, below 4.5:1, as its capture shows (#8A8A8E on #FFFFFF, iPadOS light, 20 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/water-plant#text-3",
+      "true": true,
+      "why": "“Needs Water” is drawn at 3.18:1, below 4.5:1, as its capture shows (#808287 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/water-plant#text-4",
+      "true": true,
+      "why": "“Coming Up” is drawn at 3.18:1, below 4.5:1, as its capture shows (#808287 on #E6EAEE, iPadOS light, 17 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
       "key": "label:add/add-sheet#add.name",
       "true": true,
       "why": "the text field's label closure gives VoiceOver no name on the iOS host, as the habit-streaks trial found and corrected in its app"
