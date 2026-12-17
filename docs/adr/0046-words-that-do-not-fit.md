@@ -16,8 +16,10 @@ Rejected for a text of one line: the width alone. It also marks a text drawn who
 
 A field of one line is not marked: whatever its width, a value may be longer, and it scrolls as it is edited.
 
+On macOS, where a `List` row sets each text to one line but one given `.lineLimit(nil)` (a wear line cut in a 2026-12-17 trial, which only the reviewer saw), a text of one line is judged as on iOS; and a row's one element, its texts combined, is cut where a line it draws ends in an ellipsis its label does not hold: macOS names one font for such a label, so nothing is measured. On a selected row's accent smoothing joins the dots, so they are read at half their ink's contrast too, and their ink-weighted middles compared.
+
 ## Limits
 
-Fonts are read from the accessibility label's own names: a text whose font is unnamed is not judged. Nor is any other cut (the last of several lines, a control's label cut short on one line), nor macOS. A `Stepper`'s label is not read: iOS draws its texts in no view and gives them no element, only its halves' label holds their words, so neither their font nor their width is known. A text alone in its Form row has the row's frame, so its cut is not seen.
+Fonts are read from the accessibility label's own names: a text whose font is unnamed is not judged. Nor is any other cut (the last of several lines, a control's label cut short on one line), nor on macOS one outside a list row's own element or a text of one line. A `Stepper`'s label is not read: iOS draws its texts in no view and gives them no element, only its halves' label holds their words, so neither their font nor their width is known. A text alone in its Form row has the row's frame, so its cut is not seen.
 
-Measured on iOS 27.2.
+Measured on iOS 27.2 and macOS 27.2.

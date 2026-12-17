@@ -546,6 +546,55 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(rows.map { $0.font?.points }, [13, 13, 13, 13])
     }
 
+    /// The sidebar sets each text of a row to one line: one whose words are
+    /// wider than its frame, drawn with an ellipsis, is `truncated`, as on
+    /// iOS (a wear line cut in a QA trial of 0.1.90), on the selected row's
+    /// accent or not; and the row's button whose label combines such a
+    /// line (Eger's `item-first`). The title given `.lineLimit(nil)`, a
+    /// short line, one read by a longer name than it draws, and a row whose
+    /// own words end in an ellipsis are not.
+    func testAMacSidebarRowsTextCutToOneLineIsTruncated() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationSplitView {
+            List(selection: .constant("a")) {
+                VStack(alignment: .leading) {
+                    Text("Chain, the one on the touring bicycle").lineLimit(nil).accessibilityIdentifier("title")
+                    Text("Replace soon, 2,650 of 3,000 km, spare on hand").accessibilityIdentifier("cut")
+                }.tag("a")
+                VStack(alignment: .leading) {
+                    Text("Tyres").accessibilityIdentifier("short")
+                    Text("3/4").accessibilityLabel(Text("three of four checks are done")).accessibilityIdentifier("renamed")
+                }.tag("b")
+                VStack(alignment: .leading) {
+                    Text("Brake pads")
+                    Text("Kept: 1,200 of 4,000 km, a spare set on hand").accessibilityIdentifier("cut-unselected")
+                }.tag("c")
+                ForEach([("row-cut", "Replace soon, 2,650 of 3,000 km, spare on hand"), ("row-whole", "4,100 km"), ("row-said", "Counting…")], id: \.0) { id, line in
+                    Button {} label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Rear tyre, Schwalbe Marathon").lineLimit(nil)
+                                Capsule().fill(.orange).frame(height: 6)
+                                Text(line).font(.caption)
+                            }
+                        } icon: { Image(systemName: "circle") }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier(id)
+                    }.buttonStyle(.plain).tag(id)
+                }
+            }
+        } detail: {
+            Text("Body")
+        }.frame(width: 800, height: 600)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 800, height: 600))
+        let ids = ["title", "cut", "short", "renamed", "cut-unselected", "row-cut", "row-whole", "row-said"]
+        XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
+        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "cut-unselected", "row-cut"], "\(elements.filter { ids.contains($0.id) })")
+    }
+
     /// An empty field's placeholder is laid on once, in
     /// `placeholderTextColor`, as the window server shows it: on one line
     /// or on a vertical axis, light or dark, and while the field is edited,
