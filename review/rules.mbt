@@ -176,7 +176,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars and a Mac `Table`'s rows, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
-      "Warning, taste. Siblings (elements in the same innermost container) whose gap, up to the scale's largest step, is off the design system's `spacing`; or whose leading edges are \{edge_least} to \{edge_most} pt apart, unless the two are centred on one axis, either is in a column aligned on its trailing edge (as labels left of a figure: it ends within half a point of a sibling not on its row that starts elsewhere; right to left, its left edge), which has no leading edge to align with any sibling, either is placed after a sibling on its row (a LabeledContent's value after its label), or both are headers or footers of a macOS grouped Form's sections (macOS starts a Label where its symbol's width says, not where a text starts). Text stacked under text closer than the scale's least step is the system's leading (ContentUnavailableView's title and description, a label's secondary line), and what sits under text centred by its centre, not its edge, is a stack the system centres (ContentUnavailableView on macOS: 6 pt under its title, 18 pt to its actions): neither is judged, nor is the \{form_gap} pt macOS draws between a grouped Form's section and the section before, nor the \{form_row_gaps.0} to \{form_row_gaps.1} pt to its header or its footer, \{form_inspector_gap} to its header in an inspector (a row of text or controls, measured as one, a `heading` \{form_inset} pt in from the section's edge, any other \{label_insets.0} to \{label_insets.1}, as a Label's symbol sets it), nor the \{header_gap} pt iOS draws between a grouped List's or Form's last row of a section and the next section's header (a `container` read as a `heading`, as wide as the row and not filled as it is), or between a section's footer (a `container` as wide as the row it starts under, and not filled as it is) and the next section, nor the \{stepper_gap} pt iOS draws between a stock Stepper's halves, each its `part`, nor the gap between a stock control's `part` and a text beside it on its row (5 pt between a Mac Stepper's arrows and its label), nor any gap or edge of a Mac `Table`'s cell or header (a `container` that is a `part`), though what the app puts in one cell is spaced as anywhere. Nor is a gap a flexible space sets, the width's and not the app's (`Spacer()` between words at a row's two ends, or spread across it, as axis words under a plot): the widest gap on a row (within a point, as spaces share the width to a pixel) that runs to its container's trailing edge, inset as the container's leading-most element is, by no more than the scale's largest step, and starts within that step of that element's edge; an `HStack(spacing:)` the app sets, at the leading edge or centred, is judged. Only elements laid out together are measured: not one a sibling partly covers (a bar over rows scrolled under it), nor what scrolls against a bar the app insets over the scroll view's edge (the starter's undo bar, any `safeAreaInset`), whose gap is the scroll position's, whether or not their frames overlap: such a bar lies in that edge's half of the window, over content the edge cuts (an element running past it, or one in a `container` that does, as a list's card whose last rows scroll on) or, where it cuts nothing, set apart from all else, which lies in the window's other half more than the scale's largest step away (content that ends above the bar) or in the scroll view the bar is inset over (a `container` from beyond it to the window's other edge, as the Mac's under a bar over its top), and holds all that lies whole between it and the edge, its words as its button: only the bar's own elements are laid out together, never with the scroll view or what lies in it, nor, on iOS and iPadOS, a section's header against what lies in its section's rows, nor anything against a scroll bar the system draws (a Mac's scroller, a `part` named `scroll bar`), which sits on its pane's edge wherever the content ends, nor against a column that parts the window (an inspector's, a split view's: a `container` from the window's head to its foot, narrower than it), whose inset from the content beside it (an inset grouped List's 20 pt) the system sets (AD-151, AD-183)."
+      "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row as wide as a stock section, none a sibling (in the same innermost container) partly covers. Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, warns when it is a constant: the same gap, within half a point, as between another pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
       "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector: at that size or larger it is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
     Sample =>
@@ -304,11 +304,6 @@ let form_field_height : Double = 16.0
 let slider_height : Double = 16.0
 
 ///|
-/// The gap macOS draws between a grouped Form's section and the one before it,
-/// in points, and about which it draws its header's row and its footer's.
-let form_gap : Double = 10.0
-
-///|
 /// The least and the most macOS draws between a grouped Form's section and
 /// its header's row or its footer's, in points: a Label's tall symbol moves
 /// it (1073 of SF Symbols' 9649, every ninth, measured on macOS 27.2).
@@ -337,16 +332,6 @@ let form_header : Double = 11.0
 /// a wide one hangs out of it and a narrow one starts inside it (measured as
 /// `form_row_gaps`).
 let label_insets : (Double, Double) = (5.0, 14.0)
-
-///|
-/// The gap iOS draws between a grouped List's or Form's section and the next
-/// one's header, and between a section's footer and the next section, in
-/// points, to half a point as the rows' heights round.
-let header_gap : Double = 17.5
-
-///|
-/// The gap iOS draws between a stock Stepper's halves, in points.
-let stepper_gap : Double = 1.0
 
 ///|
 /// Whether `e` is a section of a grouped Form as macOS fills it.
@@ -423,72 +408,6 @@ fn Capture::form_headed(
   .filter_map(Element::box)
   .filter(s => s.y > b.y)
   .fold(init=None, (whole, s) => Some(whole.map_or(s, (w : Box) => w.union(s))))
-}
-
-///|
-/// Whether `header` is the header of a grouped List's or Form's section on
-/// iOS or iPadOS, under `above`, the last row of the section before or what
-/// fills it: a cell read as a heading, as wide as the row and without the
-/// row's fill, where the host could read one.
-fn Capture::section_header(
-  self : Capture,
-  above : Element,
-  header : Element,
-) -> Bool {
-  guard !(self.variant.platform is MacOS) &&
-    header.role == "container" &&
-    header.heading &&
-    above.box() is Some(a) &&
-    header.box() is Some(h) else {
-    return false
-  }
-  (a.x - h.x).abs() <= 0.5 &&
-  (a.w - h.w).abs() <= 0.5 &&
-  self.elements
-  .iter()
-  .any(row => {
-    row.role == "container" &&
-    (row.background is None || row.background != header.background) &&
-    row.box() is Some(r) &&
-    r.same(a)
-  })
-}
-
-///|
-/// Whether `footer` is the footer of a grouped List's or Form's section on
-/// iOS or iPadOS, or what fills it, as its text does, over `next`, a cell of
-/// the next section or what fills it. A footer is a cell as wide as the
-/// section's last row, starting where that row ends and without its fill,
-/// where the host could read one.
-fn Capture::section_footer(
-  self : Capture,
-  footer : Element,
-  next : Element,
-) -> Bool {
-  guard !(self.variant.platform is MacOS) &&
-    footer.box() is Some(f) &&
-    next.box() is Some(n) else {
-    return false
-  }
-  let column = (b : Box) => { ..b, y: 0.0, h: 0.0, }
-  let cells = self.elements.iter().filter(c => c.role == "container").collect()
-  let fills = (b : Box, cell : Element) => cell.box() is Some(c) && c.same(b)
-  column(f).same(column(n)) &&
-  cells.iter().any(c => fills(n, c)) &&
-  cells
-  .iter()
-  .any(cell => {
-    !cell.heading &&
-    fills(f, cell) &&
-    cells
-    .iter()
-    .any(row => {
-      (row.background is None || row.background != cell.background) &&
-      row.box() is Some(r) &&
-      column(r).same(column(f)) &&
-      (r.y + r.h - f.y).abs() <= 0.5
-    })
-  })
 }
 
 ///|
@@ -998,7 +917,9 @@ pub fn run(
     }
   }
   for c in captures {
-    taste(c, system, gather)
+    taste(c, gather)
+    // Spacing: the gaps and edges the app sets between its own elements.
+    spacing(c, captures, system, gather)
   }
   // A list of many its screen holds whole, at the base text size.
   for c in captures {

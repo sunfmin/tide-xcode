@@ -10,7 +10,7 @@ UIKit draws the inspector as a split view's column, over glass. The column and a
 
 Rejected: naming the fills by value in the rules. A dark section is drawn one level apart at two widths, and an app's own fill of that value would pass.
 
-iOS draws a section's footer 17.5 pt over the next section, on an iPhone too: `spacing` takes that gap for the system's. A footer is the cell that starts where a row as wide ends and is not filled as it is.
+iOS draws a section's footer 17.5 pt over the next section, on an iPhone too, a gap of the system's: `spacing` judges no `container` ([ADR 0063](0063-spacing-judges-what-it-can-know.md)).
 
 ## Limits
 

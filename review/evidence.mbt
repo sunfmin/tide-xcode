@@ -85,15 +85,6 @@ fn Element::table_part(self : Element) -> Bool {
 }
 
 ///|
-/// Whether `self` is a scroll bar the system draws (a Mac's `NSScroller`,
-/// which the host names by its role, `scroll bar`): on the edge of what
-/// scrolls, whatever the content's margin, and shown only when the content
-/// is longer than its pane. The app lays out no gap to it.
-fn Element::scroll_bar(self : Element) -> Bool {
-  self.part && self.role == "button" && self.label == Some("scroll bar")
-}
-
-///|
 /// The height of a screen's content its capture does not show, in points:
 /// above what it shows, and below.
 #derive(Eq, Debug, ToJson)
