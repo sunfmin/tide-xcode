@@ -1296,6 +1296,12 @@ source = "docs/adr/0046-words-that-do-not-fit.md:7"
 check = ["test EvidenceTests/testATextIsCutWhenItsWordsAreWiderThanItsLineAndItDrawsAnEllipsis, SimulatorTests/testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes, SimulatorTests/testAnIPhonesCutTitleAndPromptSaySoAndOnesWholeOrShrunkDoNot, SimulatorTests/testACellButtonsNameBrokenInsideAWordSaysSoAndAnIconsSaidLabelDoesNot"]
 
 [[promise]]
+name = "a-control-is-judged-only-by-words-it-draws"
+says = "A label a control says and does not draw (an icon-only button's sentence, a `Label`'s `.iconOnly` title) is never judged, as it is never drawn"
+source = "docs/adr/0046-words-that-do-not-fit.md:15"
+check = ["test EvidenceTests/testATextIsBrokenInsideAWordWhenItWrapsNarrowerThanItsWidestWord, SimulatorTests/testACellButtonsNameBrokenInsideAWordSaysSoAndAnIconsSaidLabelDoesNot"]
+
+[[promise]]
 name = "signature-finding-never-stands"
 says = "A finding on the app's signature never stands, and none hides it: it rests on the plan and every screen that holds the signature, so a corrected plan clears it on the same picture."
 source = "docs/adr/0049-a-fault-stands-on-its-picture.md:13"
