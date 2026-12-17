@@ -496,6 +496,69 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// The starter's flow on iPhone Duo, in one session: unfolded, an item
+    /// opened and the list scrolled to a row far down; folded, then
+    /// unfolded again, through SpringBoard. Each capture is drawn on the
+    /// display it names, shows the opened item, and where the list shows,
+    /// that row where it was. `TIDE_KEEP_FRAMES=<dir>` keeps the captures.
+    /// Opt in as the tests above.
+    func testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.appendingPathComponent("frames").path)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
+                        simulator: try Simulator.kept(device))
+        }
+        defer { hosts.close() }
+        // The inner display upright, where the split view stands its list
+        // beside the item; on its side, 669 × 951, it lays the list over
+        // the item, and opening one hides it (docs/adr/0073-a-session-folds.md).
+        let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 951, height: 669)
+        let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
+        func ok(_ command: HostCommand) throws -> HostReply {
+            let reply = hosts.handle(command)
+            if let error = reply.error { XCTFail("\(command.command): \(error)"); throw HostError.refused(error) }
+            return reply
+        }
+        func fold(to variant: Variant) throws {
+            var command = HostCommand(.variant, session: "duo")
+            command.store = variant
+            _ = try ok(command)
+        }
+        func capture(_ name: String) throws -> Capture {
+            try XCTUnwrap(try ok(HostCommand(.capture, session: "duo", path: out.appendingPathComponent("\(name).png").path)).capture)
+        }
+        var open = HostCommand(.open, session: "duo", scenario: "list-many", finished: true)
+        open.store = inner
+        _ = try ok(open)
+        defer { _ = hosts.handle(HostCommand(.close, session: "duo")) }
+        _ = try ok(HostCommand(.send, session: "duo", action: .object(["open": .object(["id": .string("item-third")])])))
+        _ = try ok(HostCommand(.scroll, session: "duo", target: "item-20"))
+        let unfolded = try capture("1-unfolded")
+        try fold(to: outer)
+        let folded = try capture("2-folded")
+        try fold(to: inner)
+        let again = try capture("3-unfolded-again")
+        let title = "Buy oat milk, eggs and coffee beans"
+        for (capture, variant) in [(unfolded, inner), (folded, outer), (again, inner)] {
+            let said = "\(capture.path): \(capture.elements.map(\.id))"
+            XCTAssertEqual([capture.width, capture.height], [Int(variant.width) * 2, Int(variant.height) * 2], said)
+            XCTAssertEqual(capture.screen, "detail", said)
+            XCTAssertEqual(capture.elements.first { $0.id == "detail.title-field" }?.text, title, said)
+            XCTAssertEqual(capture.approximations.filter { $0.contains("not unfolded") || $0.contains("the window is the variant's size") }, [], said)
+        }
+        let row = { (capture: Capture) in capture.elements.first { $0.id == "item-20" }?.frame }
+        XCTAssertNotNil(row(unfolded), "the list beside the item shows the row scrolled to")
+        XCTAssertEqual(row(again), row(unfolded), "the list's scroll place, unfolded again")
+        XCTAssertNil(unfolded.elements.first { $0.id == "item-third" }, "scrolled past the opened row")
+        print("duo flow captures: \(out.path)")
+    }
+
     /// A `Toggle` in a `Form` is one labelled `toggle`: the `UISwitch` iOS
     /// draws in its row is read as its `part`, named as it is, never a
     /// second, unnamed toggle, on iPhone and iPad. Opt in

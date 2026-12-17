@@ -447,6 +447,14 @@ async fn Provider::answer(
       self.select(scene, ask, scenario, variant)
       @json.to_json(self.state(scene))
     }
+    Fold => {
+      let (command, shown) = session.fold(self.host().catalogs, body)
+      @webdriver.answered(ask(command)) |> ignore
+      session.folded(shown)
+      look(scene, ask)
+      self.framed(scene)
+      @json.to_json(self.state(scene))
+    }
     Extension(Reload) => {
       let reply = @webdriver.answered(self.host().ask(Reload))
       guard reply.reload is Some(report) else {

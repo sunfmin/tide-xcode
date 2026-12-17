@@ -134,7 +134,9 @@ public final class SceneHost {
         case .scroll:
             session.present(Presentation(focus: session.presentation.focus, scroll: command.target))
         case .variant:
-            try session.show(try variant(command.variant, of: module))
+            // A project's own variant is given whole, as `open` takes it: an
+            // iPhone Duo's session folds to its other display so.
+            try session.show(try command.store ?? variant(command.variant, of: module))
         case .capture:
             let path = URL(fileURLWithPath: try need(command.path, "path"))
             let (capture, png) = try session.capture(as: path, revision: revision, scale: command.scale ?? 2)

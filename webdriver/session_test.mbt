@@ -1116,3 +1116,77 @@ test "a project's own variants replace its prototype's: each listed apart by its
     [None],
   )
 }
+
+///|
+/// iPhone Duo's displays as a project gives them, folded and unfolded, a
+/// dark unfolded one, and an iPhone's.
+let duo : Array[@hostwire.Variant] = [
+  ("iphone-duo-outer-light", "iPhone Duo", 466.0, 678.0, false),
+  ("iphone-duo-inner-light", "iPhone Duo", 669, 951, false),
+  ("iphone-duo-inner-dark", "iPhone Duo", 669, 951, true),
+  ("iphone-6.3-light", "iPhone", 669, 951, false),
+].map(v => {
+  id: v.0,
+  platform: v.1,
+  width: v.2,
+  height: v.3,
+  dark: v.4,
+  text_size: "large",
+  locale: "en",
+})
+
+///|
+test "a fold shows the scene on its device's other display, its run, view and handles kept, and nothing else" {
+  let host : @hostwire.Catalog = {
+    abi: 2,
+    prototype: "Habits",
+    screens: [],
+    variants: [],
+    scenarios: [
+      {
+        id: "list",
+        title: "List",
+        screen: "list",
+        ends: "list",
+        steps: [],
+        expect: [],
+        failures: [],
+        scroll: None,
+      },
+    ],
+  }
+  let catalogs = [@webdriver.Catalog::of(host, given=duo)]
+  let (session, _) = @webdriver.Session::new("s", asked(Json::null()), catalogs)
+  // Each as the scenarios list it, as a client hands it back.
+  let wire = (i : Int32) => listed(catalogs, None)[0].1[i]
+  let generation = session.generation
+  for i in [1, 0, 1] {
+    let (command, shown) = session.fold(catalogs, { "variant": wire(i) })
+    assert_eq(command, Variant(variant=None, store=Some(duo[i])))
+    session.folded(shown)
+    assert_true(
+      session.named(@json.to_json(session.state(provider="p", revision=1)))
+      is { "variant": v, .. } &&
+      v == wire(i),
+    )
+  }
+  assert_eq(session.generation, generation)
+  // Another appearance or another device is no fold, nor is a body without
+  // a variant: Select shows those.
+  let bodies : Array[Json] = [
+    { "variant": wire(2) },
+    { "variant": wire(3) },
+    {},
+  ]
+  for body in bodies {
+    assert_eq(error_of(() => ignore(session.fold(catalogs, body))), {
+      "error": "invalid argument",
+      "data": { "reason": "unsupported-feature" },
+    })
+  }
+  assert_eq(@webdriver.route("POST", "/session/s/tide-xcode/fold"), {
+    command: Fold,
+    session: Some("s"),
+    element: None,
+  })
+}

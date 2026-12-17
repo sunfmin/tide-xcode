@@ -32,6 +32,10 @@ pub(all) enum Command {
   /// answered together, so no other frame comes between them. Pinning keeps
   /// it in the answer only: it becomes durable when the client captures it.
   Pin
+  /// tide-xcode's own extension: the session's scene shown on another
+  /// display of its device, its run, view and handles kept, as a device
+  /// folded or unfolded shows the app (`Session::fold`).
+  Fold
   /// A Classic command outside the profile, by its name in the W3C text.
   Unsupported(String)
 }
@@ -174,6 +178,7 @@ let endpoints : Array[(String, String, Command)] = [
   ),
   ("POST", "/session/{sessionId}/print", Unsupported("Print Page")),
   ("GET", "/session/{sessionId}/tide-xcode/pin", Pin),
+  ("POST", "/session/{sessionId}/tide-xcode/fold", Fold),
 ]
 
 ///|

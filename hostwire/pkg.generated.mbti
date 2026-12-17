@@ -103,7 +103,7 @@ pub(all) enum Command {
   Advance(milliseconds~ : Int32)
   Focus(target~ : String?)
   Scroll(target~ : String?)
-  Variant(variant~ : String)
+  Variant(variant~ : String?, store~ : Variant?)
   Capture(path~ : String, scale~ : Int32?)
   Inspect
   Reload
