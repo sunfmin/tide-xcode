@@ -1,7 +1,12 @@
 ///|
 /// The design system at `path`.
 async fn design_system(path : String) -> @tokens.DesignSystem {
-  read(path, "the design system", @tokens.read)
+  read(
+    path,
+    "the design system",
+    @tokens.read,
+    example=@project.design_system_path,
+  )
 }
 
 ///|
