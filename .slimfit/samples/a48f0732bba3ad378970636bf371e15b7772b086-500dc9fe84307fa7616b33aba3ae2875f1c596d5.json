@@ -1,0 +1,34 @@
+{
+  "tip": "a48f0732bba3ad378970636bf371e15b7772b086",
+  "from": "500dc9fe84307fa7616b33aba3ae2875f1c596d5",
+  "pool": 52,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:861:19: replace == with != in taste [m-b02b9881b6451f61]",
+        "outcome": "killed",
+        "at": "861:19"
+      },
+      {
+        "name": "review/taste.mbt:828:23: replace <= with > in taste [m-3d577fae8a2ea84e]",
+        "outcome": "killed",
+        "at": "828:23"
+      },
+      {
+        "name": "review/taste.mbt:822:44: replace && with || in taste [m-f11006500c33784c]",
+        "outcome": "killed",
+        "at": "822:44"
+      },
+      {
+        "name": "review/taste.mbt:167:34: replace + with - in Box::overlaps [m-978f64c127224767]",
+        "outcome": "killed",
+        "at": "167:34"
+      },
+      {
+        "name": "review/taste.mbt:822:12: replace bb.y + bb.h > wb.y + wb.h + 0.5 && ab.y >= middle && (bar_top is None || bar_top.unwrap() > ab.y) with true in taste [m-04117f4f8f5ab096]",
+        "outcome": "killed",
+        "at": "822:12"
+      }
+    ]
+  }
+}
