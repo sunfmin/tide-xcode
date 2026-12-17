@@ -113,14 +113,30 @@ final class EvidenceTests: XCTestCase {
             let glass = drawn.map { Glass(columns: [CGRect(x: 0, y: 0, width: 18, height: 3)], drawn: $0) }
             return Evidence.elements(found, png: png, scale: 1, window: CGSize(width: 24, height: 3), glass: glass).map(\.background)
         }
-        // The column is clear in 3 of its 6 squares: not most of it.
-        XCTAssertEqual(backgrounds(drawn, of: found), [nil, "#CC3366", "#FFFFFF", "#E6EAEE"])
+        // The column is clear in 3 of its 6 squares: not most of it, so it
+        // is read where something is drawn on its glass, not on the glass.
+        XCTAssertEqual(backgrounds(drawn, of: found), [nil, "#CC3366", "#FFFFFF", "#CC3366"])
         XCTAssertEqual(backgrounds(nil, of: found), ["#E6EAEE", "#CC3366", "#FFFFFF", "#E6EAEE"])
         XCTAssertEqual(backgrounds(try EvidenceTests.png([nil, nil, nil, 0xCC3366, 0xCC3366, nil, nil, nil], side: 3), of: found), [nil, "#CC3366", "#FFFFFF", nil])
         // An inspector's column is a `container`.
         var inspector = found
         inspector[3] = plane("column", "container", 0, 6)
         XCTAssertEqual(backgrounds(drawn, of: inspector), [nil, "#CC3366", "#FFFFFF", nil])
+    }
+
+    /// A row on a sidebar's glass that fills most of itself, a bubble with
+    /// words in it, has its fill's color, though the glass beside the bubble
+    /// is more of it than the fill the words leave, as in a trial's chat: the
+    /// glass is the system's, never the app's.
+    func testARowHalfFilledOnASidebarsGlassHasItsFillsColor() throws {
+        let (fill, ink, glass): (UInt32, UInt32, UInt32) = (0xD8DBE0, 0x5C5C61, 0xE6EAEE)
+        let row = Found(id: "row", role: "container", frame: CGRect(x: 0, y: 0, width: 27, height: 3))
+        let column = Found(id: "column", role: "sidebar", frame: CGRect(x: 0, y: 0, width: 27, height: 3))
+        let png = try EvidenceTests.png([fill, ink, fill, fill, ink, glass, glass, glass, glass], side: 3)
+        let drawn = try EvidenceTests.png([fill, ink, fill, fill, ink, nil, nil, nil, nil], side: 3)
+        let elements = Evidence.elements([row, column], png: png, scale: 1, window: CGSize(width: 27, height: 3),
+                                         glass: Glass(columns: [column.frame], drawn: drawn))
+        XCTAssertEqual(elements.map(\.background), ["#D8DBE0", "#D8DBE0"])
     }
 
     /// A text is broken inside a word when it wraps and a word of it is wider
