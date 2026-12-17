@@ -13,6 +13,11 @@ excludes = ["**/testdata/**", "**/node_modules/**", "**/vendor/**", "**/.build/*
 # RSS of moon's descendants summed every 2 s, 2026-12-13), past the default
 # 8192, so a mutant whose tests ran past it was ended and counted survived.
 mutants_memory = 24576
+# Each command slimfit runs for this suite (the build, the tests, every
+# mutant's run) first sources scripts/moon-path, as gate.sh does: started
+# anywhere else (by hand, a promotion's mutants), it builds on the toolchain
+# the gate names, not the first moon on PATH (`tide-cli help gate`).
+setup = ". scripts/moon-path"
 
 [check]
 # The mutants of everything since the base run at promotion, picked by a

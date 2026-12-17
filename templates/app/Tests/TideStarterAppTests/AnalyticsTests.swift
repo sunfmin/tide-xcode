@@ -11,6 +11,19 @@ final class AnalyticsTests: XCTestCase {
         ])
     }
 
+    /// Each button the screen shows does what it says, and no other.
+    @MainActor
+    func testEachButtonsTapSendsItsChoice() throws {
+        for (id, action) in [
+            (AnalyticsID.flush, AnalyticsFlow.Action.flush), (AnalyticsID.privacyChoices, .openPrivacyChoices), (AnalyticsID.waiting, nil),
+        ] {
+            var sent: [AnalyticsFlow.Action] = []
+            let screen = try XCTUnwrap(AnalyticsFlow.view(AnalyticsFlow.State()) { sent.append($0) } as? CapabilityScreen)
+            screen.tap(id)
+            XCTAssertEqual(sent, action.map { [$0] } ?? [], id)
+        }
+    }
+
     func testNothingIsQueuedWithoutConsent() async throws {
         for fixture in [AnalyticsFixtures.cancellation, .denial] {
             let sink = FixtureAnalyticsSink(fixture)

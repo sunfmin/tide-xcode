@@ -11,6 +11,20 @@ final class AccountTests: XCTestCase {
         ])
     }
 
+    /// Each button the screen shows does what it says, and no other.
+    @MainActor
+    func testEachButtonsTapSendsItsChoice() throws {
+        for (id, action) in [
+            (AccountID.apple, AccountFlow.Action.signIn(.apple)), (AccountID.china, .signIn(.china)),
+            (AccountID.retry, .retry), (AccountID.signOut, .signOut), (AccountID.title, nil),
+        ] {
+            var sent: [AccountFlow.Action] = []
+            let screen = try XCTUnwrap(AccountFlow.view(AccountFlow.State()) { sent.append($0) } as? CapabilityScreen)
+            screen.tap(id)
+            XCTAssertEqual(sent, action.map { [$0] } ?? [], id)
+        }
+    }
+
     func testBothProvidersHaveDeniedAndCancelledFixtures() async {
         for provider in LoginProvider.allCases {
             let cancelled = await FixtureAccountClient(.cancellation).signIn(with: provider)

@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/rules.mbt was changed by 6 fixes in 180 days, and no registered promise's check covers it",
+  "why": "Each fix sharpened what one review rule judges on a capture (a Mac row's truncation, mac_sizing's 44 pt frame and 66 pt tiles, contrast within a control's own layers, a slider's row height, spacing leaving system stacks unjudged), each under its ADR (0046, 0003 and the rule's own) and kept by the review package's tests (review/rules_test.mbt, review/taste_test.mbt): no order, bound or at-most-once a model or a sim could check, and a test's code truefit cannot see"
+}

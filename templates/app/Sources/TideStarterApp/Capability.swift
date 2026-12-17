@@ -24,17 +24,6 @@ public protocol CapabilityFixtures {
     static var recovery: Self { get }
 }
 
-extension CapabilityFixtures {
-    public static func of(_ fixture: FixtureCase) -> Self {
-        switch fixture {
-        case .success: return success
-        case .cancellation: return cancellation
-        case .denial: return denial
-        case .recovery: return recovery
-        }
-    }
-}
-
 extension Array {
     /// A fixture's next answer: the first, taken while others follow it;
     /// the last again once the others are used; `fallback` when none.

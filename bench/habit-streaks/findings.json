@@ -69,6 +69,186 @@
       "why": "a Form's sections and rows, drawn by SwiftUI, read as nested cards"
     },
     {
+      "key": "contrast:detail/detail#detail.toggle",
+      "true": true,
+      "why": "“Done today” is drawn at 2.86:1, below 4.5:1, as its capture shows (#FEFFFE on #3DAD5C, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-2",
+      "true": true,
+      "why": "“13 days” is drawn at 3.71:1, below 4.5:1, as its capture shows (#ECC3B1 on #C2410C, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-3",
+      "true": true,
+      "why": "“8 days” is drawn at 2.46:1, below 4.5:1, as its capture shows (#A5A5A5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-4",
+      "true": true,
+      "why": "“3 días” is drawn at 2.71:1, below 4.5:1, as its capture shows (#A6A6A6 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-5",
+      "true": true,
+      "why": "“2 days” is drawn at 2.74:1, below 4.5:1, as its capture shows (#9C9C9C on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-6",
+      "true": true,
+      "why": "“1 day” is drawn at 2.61:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/detail#text-7",
+      "true": true,
+      "why": "“Goal: 6 of 7 days a week” is drawn at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text",
+      "true": true,
+      "why": "“Today” is drawn at 3.76:1, below 4.5:1, as its capture shows (#B5B5B5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-2",
+      "true": true,
+      "why": "“13 days” is drawn at 3.98:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-3",
+      "true": true,
+      "why": "“8 days” is drawn at 2.46:1, below 4.5:1, as its capture shows (#A5A5A5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-4",
+      "true": true,
+      "why": "“3 días” is drawn at 2.71:1, below 4.5:1, as its capture shows (#A6A6A6 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-5",
+      "true": true,
+      "why": "“2 days” is drawn at 2.74:1, below 4.5:1, as its capture shows (#9C9C9C on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-6",
+      "true": true,
+      "why": "“1 day” is drawn at 2.61:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-7",
+      "true": true,
+      "why": "“0 days” is drawn at 2.71:1, below 4.5:1, as its capture shows (#9D9D9D on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/add-habit#text-9",
+      "true": true,
+      "why": "“Select a habit to see its streak.” is drawn at 3.89:1, below 4.5:1, as its capture shows (#818181 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text",
+      "true": true,
+      "why": "“Today” is drawn at 3.76:1, below 4.5:1, as its capture shows (#B5B5B5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-2",
+      "true": true,
+      "why": "“13 days” is drawn at 4.04:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-3",
+      "true": true,
+      "why": "“9 days” is drawn at 2.58:1, below 4.5:1, as its capture shows (#A1A1A1 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-4",
+      "true": true,
+      "why": "“3 días” is drawn at 2.71:1, below 4.5:1, as its capture shows (#A6A6A6 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-5",
+      "true": true,
+      "why": "“2 days” is drawn at 2.74:1, below 4.5:1, as its capture shows (#9C9C9C on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-6",
+      "true": true,
+      "why": "“1 day” is drawn at 2.61:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/check-today#text-8",
+      "true": true,
+      "why": "“Select a habit to see its streak.” is drawn at 3.89:1, below 4.5:1, as its capture shows (#818181 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text",
+      "true": true,
+      "why": "“Today” is drawn at 3.76:1, below 4.5:1, as its capture shows (#B5B5B5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-2",
+      "true": true,
+      "why": "“13 days” is drawn at 4.04:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-3",
+      "true": true,
+      "why": "“8 days” is drawn at 2.46:1, below 4.5:1, as its capture shows (#A5A5A5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-4",
+      "true": true,
+      "why": "“3 días” is drawn at 2.71:1, below 4.5:1, as its capture shows (#A6A6A6 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-5",
+      "true": true,
+      "why": "“2 days” is drawn at 2.74:1, below 4.5:1, as its capture shows (#9C9C9C on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-6",
+      "true": true,
+      "why": "“1 day” is drawn at 2.61:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list#text-8",
+      "true": true,
+      "why": "“Select a habit to see its streak.” is drawn at 3.89:1, below 4.5:1, as its capture shows (#818181 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#form.cancel",
+      "true": true,
+      "why": "“Cancel” is drawn at 2.38:1, below 4.5:1, as its capture shows (#CC4109 on #3B3B3D, iOS dark, 21 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text",
+      "true": true,
+      "why": "“Today” is drawn at 3.66:1, below 4.5:1, as its capture shows (#B5B5B5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text-2",
+      "true": true,
+      "why": "“13 days” is drawn at 3.71:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text-3",
+      "true": true,
+      "why": "“8 days” is drawn at 3.66:1, below 4.5:1, as its capture shows (#A5A5A5 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text-4",
+      "true": true,
+      "why": "“3 días” is drawn at 2.71:1, below 4.5:1, as its capture shows (#A6A6A6 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text-5",
+      "true": true,
+      "why": "“2 days” is drawn at 2.74:1, below 4.5:1, as its capture shows (#9C9C9C on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:new-habit/new-habit-filled#text-6",
+      "true": true,
+      "why": "“1 day” is drawn at 2.61:1, below 4.5:1, as its capture shows (#A0A0A0 on #FFFFFF, macOS light, 11 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
       "key": "off_token:detail/detail#container",
       "true": false,
       "why": "the color is the system's grouped background of a List or Form, drawn by SwiftUI, not the app's"

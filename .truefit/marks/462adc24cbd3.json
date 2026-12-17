@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "runtime/Sources/TideHost/Evidence.swift was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "Each fix changed what the evidence says of a read element (truncated text, a control's ink within its layers, a bar's confirmationAction as the prominent action), kept by the host tests that capture those views (HostTests, IOSHostTests): a reading of a picture, no order, bound or at-most-once a model or a sim could check"
+}

@@ -159,6 +159,7 @@ pub(all) struct DrawnElement {
   part : Bool
   multiline : Bool
   truncated : Bool
+  hidden : Bool
   hit : Array[Double]?
   background : String?
   points : Double?

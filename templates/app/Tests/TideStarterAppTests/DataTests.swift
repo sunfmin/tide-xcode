@@ -28,6 +28,22 @@ final class DataTests: XCTestCase {
         }
     }
 
+    func testVersion1MigratesToEntriesCreatedAtTheEpochInTheInbox() throws {
+        let (outcome, _) = try open(DataFixtures.version1)
+        let epoch = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(outcome, .opened(StoredData(entries: [
+            .init(id: "e1", title: "Plan the first screen", done: false, created: epoch, list: "inbox"),
+            .init(id: "e2", title: "Review it", done: true, created: epoch, list: "inbox"),
+        ]), migratedFrom: 1))
+    }
+
+    func testAFirstOpenWritesAnEmptyStoreAtTheCurrentVersion() throws {
+        let (outcome, storage) = try open(nil)
+        XCTAssertEqual(outcome, .opened(StoredData(entries: []), migratedFrom: nil))
+        let (again, _) = try open(String(decoding: try XCTUnwrap(storage.files[DataStore.file]), as: UTF8.self))
+        XCTAssertEqual(again, .opened(StoredData(entries: []), migratedFrom: nil))
+    }
+
     func testAFailedMigrationLeavesTheDataAsItWas() throws {
         let failing = [Schema.Migration(from: 2) { _ in throw DataError.migrationFailed(from: 2, reason: "boom") }] + Schema.migrations
         let (outcome, storage) = try open(DataFixtures.version2, migrations: failing)

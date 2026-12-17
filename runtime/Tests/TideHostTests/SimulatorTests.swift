@@ -52,13 +52,16 @@ final class SimulatorTests: XCTestCase {
             return [udid] + made.split(separator: "\n").map(String.init)
         }
         XCTAssertEqual(try kept(1), ["ONE"], "free: no second is made")
-        XCTAssertEqual(try kept(1), ["ONE"], "its own")
         XCTAssertEqual(try kept(2), ["TWO", "tide-xcode iPhone-2, iPhone-17, iOS-27-2"], "the first held: a second as it is")
-        try listed(["iOS-27-2": [("tide-xcode iPhone", "ONE", "iPhone-17"), ("tide-xcode iPhone-2", "TWO", "iPhone-17")]]).write(to: devices)
+        // Which kept simulator a run takes is the claims' alone: the two
+        // made, each asked for as `kept` asks, with no simctl.
+        let both = ["ONE", "TWO"].map { udid in { Simulator(udid: udid, family: "iPhone") } }
+        func held(_ owner: Int32) throws -> String { try Simulator.hold(both, claims: claims(owner)).udid }
+        XCTAssertEqual(try held(1), "ONE", "its own")
         let freed = expectation(description: "the second is given up")
         let second = claims(2)
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.7) { second.release("simulator.TWO"); freed.fulfill() }
-        XCTAssertEqual(try kept(3), ["TWO"], "both held: it waits for the first given up")
+        XCTAssertEqual(try held(3), "TWO", "both held: it waits for the first given up")
         wait(for: [freed], timeout: 5)
     }
 
@@ -169,9 +172,36 @@ final class SimulatorTests: XCTestCase {
             ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
                          error: device == "iPhone" ? "the iPhone's does not build" : nil)
         }
-        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
-        func relaunched() throws -> Relaunch? { nil }
-        func close() {}
+        /// What its watcher was given, the relaunch it answers next, and
+        /// whether it was closed.
+        var watched: (@MainActor (ReloadReport) -> Void)?
+        var relaunch: Relaunch?
+        var closed = false
+        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) { watched = changed }
+        func relaunched() throws -> Relaunch? { defer { relaunch = nil }; return relaunch }
+        func close() { closed = true }
+    }
+
+    func testEachSimulatorReportsToTheWatcherAndARelaunchForgetsItsSessions() throws {
+        var started: [String: StillHost] = [:]
+        let hosts = try SimulatorHosts { device in
+            let host = StillHost(device)
+            started[device] = host
+            return host
+        }
+        var reported: [String] = []
+        hosts.watch { reported.append($0.sessions.map(\.session).joined()) }
+        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
+        for device in ["iPhone", "iPad"] { started[device]?.watched?(started[device]!.reload()) }
+        XCTAssertEqual(reported, ["iPhone", "iPad"], "the watcher reaches the simulator started before it and the one after")
+        XCTAssertNil(try hosts.relaunched())
+        started["iPad"]?.relaunch = .ended
+        XCTAssertEqual(try hosts.relaunched(), .ended)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started["iPad"]?.asked, [.open], "its sessions went with the app")
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect])
+        hosts.close()
+        XCTAssertEqual(started.values.filter(\.closed).count, 2, "each app ends")
     }
 
     func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
