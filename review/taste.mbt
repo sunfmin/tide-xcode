@@ -759,14 +759,17 @@ fn taste(c : Capture, gather : Gather) -> Unit {
       "keep to \{sizes_most} text sizes at most, in any weights: the hierarchy in weight and spacing, not in more sizes",
     )
   }
-  // The largest text that is no heading, among the `rows` where given.
+  // The largest text that is no heading, among the `rows` where given. A
+  // section's field is what its header labels: what is typed there is the
+  // person's, not the section's hierarchy.
   let largest = (rows : Box?) => {
     let mut best : (Element, Double)? = None
     for e in shown {
       guard !e.heading && e.text is Some(_) && e.points is Some(p) else {
         continue
       }
-      if rows is Some(within) && !(e.box() is Some(b) && b.within(within)) {
+      if rows is Some(within) &&
+        (e.role == "text_field" || !(e.box() is Some(b) && b.within(within))) {
         continue
       }
       if best is None || best.unwrap().1 < p {
