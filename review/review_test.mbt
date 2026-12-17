@@ -1102,6 +1102,51 @@ test "a capture whose screen runs past it says how far, the evidence names its s
 }
 
 ///|
+test "an ID several elements of one capture share is named, with how many carry it and where: a container's ID SwiftUI gave each element inside it" {
+  let image = (id : String) => {
+    let e = text(id)
+    e["role"] = "image"
+    e
+  }
+  let part = (id : String) => {
+    let e = button(id)
+    e["part"] = true
+    e
+  }
+  let bar = () => {
+    let e = button("navigation-bar")
+    e["role"] = "toolbar"
+    e
+  }
+  let read = evidence("r1", [
+    // The VStack named `a` holds `b` and `c`: both came out `a`.
+    capture("Shed", "list", [button("a"), button("a"), text("title")]),
+    capture("Shed", "list", [button("a"), button("a"), text("a")], locale="sv"),
+    // The system's own names, a stock control's parts and the symbol an
+    // image is drawn from repeat by right.
+    capture("Shed", "detail", [
+      text("navigation-title"),
+      text("navigation-title"),
+      bar(),
+      bar(),
+      button("count"),
+      part("count"),
+      part("count"),
+      image("flame.fill"),
+      image("flame.fill"),
+    ]),
+  ])
+  assert_eq(read.shared(), [
+    {
+      state: "list",
+      id: "a",
+      elements: 3,
+      variants: ["iOS,390x844,light,en,large", "iOS,390x844,light,sv,large"],
+    },
+  ])
+}
+
+///|
 test "a stock control's part, a stepper's arrow or a scroller's, is named by its control and sized by the system" {
   // A Mac stepper's arrow, 13 by 10 pt, named as its stepper is.
   let arrow : Map[String, Json] = {

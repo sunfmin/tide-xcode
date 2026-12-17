@@ -237,6 +237,7 @@ async fn draw(
     failing=FixedArray::from_array(failing),
     beyond=FixedArray::from_array(written.beyond()),
     mapless=FixedArray::from_array(written.mapless()),
+    shared=FixedArray::from_array(written.shared()),
     uncovered=FixedArray::from_array(written.uncovered()),
     failed=written.failed,
     left_out~,
