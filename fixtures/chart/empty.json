@@ -1,0 +1,21 @@
+{
+  "kind": "tide-xcode.evidence",
+  "version": 1,
+  "revision": "somn",
+  "captures": [
+    {
+      "screen": "list", "state": "list-loaded", "host": "iOS", "digest": "sha256:empty-ipad", "image": "empty-ipad.png",
+      "variant": { "platform": "iPadOS", "size": "1032x500", "appearance": "dark", "locale": "en", "text_size": "large" },
+      "elements": [
+        { "id": "nights.chart", "role": "chart", "frame": [20, 143.5, 992, 308.5], "label": "Each night’s sleep", "value": "22 nights, 9 shorter than seven hours" }
+      ]
+    },
+    {
+      "screen": "list", "state": "list-loaded", "host": "macOS", "digest": "sha256:empty-mac", "image": "empty-mac.png",
+      "variant": { "platform": "macOS", "size": "880x350", "appearance": "light", "locale": "en", "text_size": "large" },
+      "elements": [
+        { "id": "nights.chart", "role": "chart", "frame": [16, 74, 831, 258], "label": "Each night’s sleep", "value": "22 nights, 9 shorter than seven hours" }
+      ]
+    }
+  ]
+}

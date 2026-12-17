@@ -75,6 +75,10 @@ pub struct Element {
   /// axis, a `TextEditor`): as tall as its lines, not as its control;
   /// `false` in evidence written before its host said so.
   multiline : Bool
+  /// A `chart` whose plot draws nothing but its axes, grid and text: no
+  /// mark of its data, read off its capture's picture by `review`
+  /// (`Evidence::plotted`), never by its host; `false` until read.
+  blank : Bool
 }
 
 ///|
@@ -405,6 +409,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     selected: o.flag("selected", false),
     part: o.flag("part", false),
     multiline: o.flag("multiline", false),
+    blank: false,
   }
 }
 

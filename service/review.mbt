@@ -14,10 +14,12 @@ async fn design_system(path : String) -> @tokens.DesignSystem {
 /// a copy of the evidence names the images copied with it. The directory is
 /// the file's resolved one, so the same file read by another path (relative,
 /// absolute, through a link) names the same images, and a review request
-/// made of it has the same digest.
+/// made of it has the same digest. Each chart is read off its picture.
 async fn read_evidence(path : String, what : String) -> @review.Evidence {
   let file = @fs.realpath(path) catch { _ => path }
-  read(path, what, json => @review.Evidence::read(json, what, at=parent(file)))
+  plotted(
+    read(path, what, json => @review.Evidence::read(json, what, at=parent(file))),
+  )
 }
 
 ///|
