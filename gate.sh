@@ -1,5 +1,4 @@
 #!/bin/sh
-# tide-cli skeleton 35, 388c390ee1c18679: tide-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
 # The definition of "may land": the same wherever it runs
 # (`tide-cli help gate`).
 set -eu
@@ -26,7 +25,13 @@ moon prove
 scripts/scratch-left.sh sweep
 TIDE_CLI_SCRATCH=$(scripts/scratch-left.sh run)
 export TIDE_CLI_SCRATCH
-trap 'scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
+# Every process this run starts, each inheriting that directory, is ended
+# before it returns, however it ends: some leave the session factorium ends
+# with the gate, and their builds would write into the checkout after it is
+# gone (scripts/procs-left.sh, tide-xcode#393). By the trap, and by a watcher
+# of its own session where a SIGKILL runs no trap.
+scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$
+trap 'scripts/procs-left.sh end "$TIDE_CLI_SCRATCH" $$; scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
