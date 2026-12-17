@@ -104,6 +104,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
       "It is a `review` when someone has to weigh it", "unfolded, the inner one, 951 × 669 upright, as it opens",
       "never by the idiom (`userInterfaceIdiom == .pad`), the orientation, a screen size or `UIScreen.main`",
       "A fold or an unfold keeps the opened item, the scroll place and what was typed (AD-209)",
+      "it keeps their column, about 84 points at the display's right edge in either writing direction",
     ] {
     assert_true(out.contains(line), msg=line)
   }
