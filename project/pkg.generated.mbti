@@ -394,6 +394,7 @@ pub(all) struct Untranslated {
   locale : String
   strings : Int32
   samples : Int32
+  missing : Array[String]
 }
 
 #derive(Eq, @debug.Debug)
