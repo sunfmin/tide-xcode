@@ -44,15 +44,14 @@ async fn integration(
     }
   }
   let targets = Array::from_fixed_array(m.platforms)
-  // A display App Store Connect does not require yet (iPhone Duo's) is
-  // reviewed from the evidence, and no approval waits for it until then.
-  let today = today()
+  // iPhone Duo's displays are reviewed from the evidence alone: no
+  // approval waits for them (`Display::approved`).
   let variants = matrix(dir, m)
-  let later = variants.filter(v => !v.0.required(today~)).map(v => v.1.id)
+  let unapproved = variants.filter(v => !v.0.approved).map(v => v.1.id)
   let captured = captured(dir, targets, captures).map(hosts => {
     hosts.map((_, c) => {
       ..c,
-      shots: c.shots.filter(s => !later.contains(s.variant)),
+      shots: c.shots.filter(s => !unapproved.contains(s.variant)),
     })
   })
   let pictures : Array[Picture] = []
@@ -79,7 +78,7 @@ async fn integration(
     unpinned,
     signed,
     targets,
-    required: variants.filter(v => v.0.required(today~)).map(v => v.1),
+    required: variants.filter(v => v.0.approved).map(v => v.1),
     captured,
     compared,
     ledger,

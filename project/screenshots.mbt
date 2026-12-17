@@ -38,6 +38,11 @@ pub(all) struct Display {
   /// The day, `YYYY-MM-DD`, from which App Store Connect requires it;
   /// `None` when it does already. Before it, a gap of it is `advised`.
   required_from : String?
+  /// Whether a core flow's approval waits for the owner's verdict on its
+  /// captures. iPhone Duo's wait for none: no simulator unfolds, so its
+  /// inner display is drawn as no device shows it, and the review judges
+  /// both from the evidence (ADR 0070).
+  approved : Bool
 }
 
 ///|
@@ -46,7 +51,7 @@ pub(all) struct Display {
 /// requires each: an iPhone with Dynamic Island, medium display, portrait;
 /// iPhone Duo folded, its outer display, and unfolded, its inner one (read
 /// 2026-12-17: "Starting in April 2027, screenshots will be required for
-/// any app using the iOS 27.1 SDK or later", ADR 0068); the 13-inch iPad,
+/// any app using the iOS 27.1 SDK or later", ADR 0070); the 13-inch iPad,
 /// portrait; the Mac, 16:10.
 let required_displays : Array[Display] = [
   {
@@ -59,6 +64,7 @@ let required_displays : Array[Display] = [
     scale: 3,
     accepted: [(1179, 2556), (1206, 2622)],
     required_from: None,
+    approved: true,
   },
   {
     id: "iphone-duo-outer",
@@ -70,6 +76,7 @@ let required_displays : Array[Display] = [
     scale: 3,
     accepted: [(1398, 2034), (2034, 1398)],
     required_from: Some("2027-04-01"),
+    approved: false,
   },
   {
     id: "iphone-duo-inner",
@@ -81,6 +88,7 @@ let required_displays : Array[Display] = [
     scale: 3,
     accepted: [(2007, 2853), (2853, 2007)],
     required_from: Some("2027-04-01"),
+    approved: false,
   },
   {
     id: "ipad-13",
@@ -92,6 +100,7 @@ let required_displays : Array[Display] = [
     scale: 2,
     accepted: [(2064, 2752), (2048, 2732)],
     required_from: None,
+    approved: true,
   },
   {
     id: "mac",
@@ -103,13 +112,14 @@ let required_displays : Array[Display] = [
     scale: 2,
     accepted: [(1280, 800), (1440, 900), (2560, 1600), (2880, 1800)],
     required_from: None,
+    approved: true,
   },
 ]
 
 ///|
 /// Whether App Store Connect requires `self` on `today`, `YYYY-MM-DD`: a
 /// display it does not yet is drawn and reviewed, but its screenshot gap is
-/// `advised` and no approval waits for it, until the day it does.
+/// `advised` until the day it does.
 pub fn Display::required(self : Display, today~ : String) -> Bool {
   match self.required_from {
     Some(from) => today >= from

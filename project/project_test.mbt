@@ -648,6 +648,10 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
     (2007, 2853),
   ])
   assert_true(duo.iter().all(d => d.platform is IOS))
+  // No approval waits for them; every other display's does.
+  assert_eq(@project.displays(m).filter(d => !d.approved).map(d => d.id), [
+    "iphone-duo-outer", "iphone-duo-inner",
+  ])
   assert_eq(@project.displays({ ..m, platforms: [MacOS], }).map(d => d.id), [
     "mac",
   ])

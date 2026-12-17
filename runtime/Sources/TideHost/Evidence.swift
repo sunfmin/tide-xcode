@@ -510,7 +510,7 @@ enum Evidence {
 
     /// What an iOS simulator's capture of `variant` does not show as the
     /// device would, whichever Mac runs it. An iPhone Duo unfolded is drawn
-    /// folded: no command unfolds a simulator (docs/adr/0068-iphone-duo.md).
+    /// folded: no command unfolds a simulator (docs/adr/0070-iphone-duo.md).
     static func simulatorLacks(_ variant: Variant) -> [String] {
         var lacks = ["no touch, haptics or device sensors"]
         if variant.platform == "iPad" {

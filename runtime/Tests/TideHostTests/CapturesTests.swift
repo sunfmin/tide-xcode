@@ -17,6 +17,9 @@ final class CapturesTests: XCTestCase {
         let revision = "r1"
         let catalog: Catalog
         var hangs: [String: Int]
+        /// The variants whose runs the library cannot read.
+        var unreadable: Set<String> = []
+        private(set) var opened = 0
         private var hung = false
         private(set) var launches = 1
 
@@ -42,6 +45,10 @@ final class CapturesTests: XCTestCase {
             guard !hung else { return HostReply(error: "the app is hung") }
             switch command.command {
             case .open:
+                opened += 1
+                if let variant = command.variant, unreadable.contains(variant) {
+                    return HostReply(error: "error loading: \(LoadedModule.unreadable)")
+                }
                 if let session = command.session, let left = hangs[session], left > 0 {
                     hangs[session] = left - 1
                     hung = true
@@ -121,6 +128,21 @@ final class CapturesTests: XCTestCase {
             XCTAssertTrue(why.contains(part), why)
         }
         XCTAssertEqual(host.launches, 3)
+    }
+
+    /// A variant the project's library cannot read a run of, one of a
+    /// device its older `TideScene` does not know, is left out of every
+    /// scenario, with the upgrade that draws it; the rest are drawn.
+    func testAVariantTheLibraryCannotReadIsLeftOutNamingTheUpgrade() throws {
+        let host = Hanging(hangs: [:])
+        host.unreadable = ["iphone-dark"]
+        let manifest = try Captures.write(host, to: scratch(), log: { _ in })
+        XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" }, ["list-empty/iphone-light", "add-item/iphone-light"])
+        XCTAssertEqual(manifest.crashed, [:])
+        XCTAssertEqual(manifest.uncovered.map(\.variant), ["iphone-xxl", "iphone-dark"])
+        XCTAssertTrue(manifest.uncovered[1].reason.contains("tide-xcode upgrade"), manifest.uncovered[1].reason)
+        XCTAssertEqual(host.opened, 3, "asked once, then left out of the next scenario")
+        XCTAssertEqual(host.launches, 1)
     }
 
     /// A host that does not launch again keeps what it drew: the scenarios
