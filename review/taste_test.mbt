@@ -2431,3 +2431,76 @@ test "spacing: a grid tile scrolled under the undo bar, its foot hidden by the b
   let two = tile("two", [16, 286, 172.5, 100], true)
   assert_eq(finds("spacing", [one, two], size~), ["spacing:S/s#two"])
 }
+
+///|
+test "spacing: a bar inset over a scroll view's edge is found by what runs past that edge, top or foot; siblings beside each other are not covered" {
+  let size = "393x852"
+  let tile = (id : String, frame : Array[Double]) => {
+    el(id, "button", frame, fields={
+      "label": Json::string(id),
+      "background": "#FFFFFF",
+    })
+  }
+  // Side by side, 2 pt apart: neither covers the other.
+  assert_eq(
+    finds(
+      "spacing",
+      [tile("one", [16, 100, 100, 50]), tile("two", [118, 100, 100, 50])],
+      size~,
+    ),
+    ["spacing:S/s#two"],
+  )
+  // A row clipped at the foot, over nothing: no bar, so siblings either side
+  // of the window's middle are measured.
+  assert_eq(
+    finds(
+      "spacing",
+      [
+        tile("one", [16, 300, 100, 124]),
+        tile("two", [16, 426, 100, 74]),
+        tile("row", [200, 800, 177, 100]),
+      ],
+      size~,
+    ),
+    ["spacing:S/s#two"],
+  )
+  // A row ending flush with the window's foot runs past no edge: what lies
+  // in it is no bar.
+  assert_eq(
+    finds(
+      "spacing",
+      [
+        tile("one", [16, 600, 100, 182]),
+        tile("two", [16, 784, 100, 30]),
+        tile("row", [200, 700, 177, 152]),
+        tile("undo", [313, 784, 44, 44]),
+      ],
+      size~,
+    ),
+    ["spacing:S/s#two"],
+  )
+  // A bar inset over the top edge, over a row scrolled past it: what lies
+  // whole above its foot is the bar's, not measured against what scrolls.
+  assert_eq(
+    finds(
+      "spacing",
+      [
+        tile("one", [16, 30, 100, 50]),
+        tile("two", [16, 82, 100, 40]),
+        tile("row", [200, -50, 177, 120]),
+        tile("done", [313, 40, 44, 44]),
+      ],
+      size~,
+    ),
+    [],
+  )
+  // A tile clipped at the foot, under no bar, is measured as any other.
+  assert_eq(
+    finds(
+      "spacing",
+      [tile("one", [16, 700, 100, 100]), tile("two", [16, 802, 100, 100])],
+      size~,
+    ),
+    ["spacing:S/s#two"],
+  )
+}

@@ -1,0 +1,40 @@
+{
+  "tree": "a48f0732bba3ad378970636bf371e15b7772b086+d1fba762150c532c",
+  "picker": "codex:01a28144-0a17-71c2-8d11-b3a10ba7330f:default",
+  "author": "claude-code:cc061189-4c2e-5fce-aa86-3530c37319a9:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:165:63: replace - with + in Box::overlaps [m-6209f5f4c2aed1b1]",
+        "why": "This can falsely mark side-by-side siblings as overlapping, while the explicit spacing assertion uses vertically stacked siblings.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:819:46: replace && with || in taste [m-acb56a6ddf73e1bc]",
+        "why": "A clipped container could qualify as evidence of an inset bar, while the fixtures use clipped button rows and window-sized containers.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:822:38: replace + with - in taste [m-6b31677e579a1661]",
+        "why": "A row ending flush with the window could trigger the bar exemption, while the fixtures extend well past the bottom edge.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:827:12: replace bb.y < wb.y - 0.5 && ab.y + ab.h <= middle && (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) with false in taste [m-29dc4c6bc196cc1d]",
+        "why": "This disables top-edge inset detection, which neither bottom-edge Undo fixture exercises.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:837:14: replace false with true in taste [m-46c86af4899e8e5d]",
+        "why": "Clipped rows would be classified as bar contents, and the fixtures may still pass because the clipped rows overlap or enclose the bar controls.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 41
+}
