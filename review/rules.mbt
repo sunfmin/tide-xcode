@@ -178,7 +178,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Spacing =>
       "Warning, taste. The gaps and edges the app sets between its own elements, judged as a stack's spacing sets them. Its elements are those the system does not place: no `container` (a List's or Form's section or header, a scroll view, a column), no stock control's `part` (a Stepper's half, a Table's cell, a scroll bar), nothing in a bar or the sidebar, no row as wide as a stock section, none a sibling (in the same innermost container) partly covers. Each, with its nearest sibling below and its nearest after it on its row: a gap wider than a \{seam} pt seam and up to the scale's largest step, off the design system's `spacing`, warns when it is a constant: the same gap, within half a point, as between another pair in the capture, and within \{steady_within} pt in every variant of the screen that shows both, as what a `Spacer()` or a scroll position leaves is not. So does a leading edge \{edge_least} to \{edge_most} pt off the one stacked within that step above it, where neither is centred on the other nor shares its trailing edge, and the offset holds in every variant (AD-151, AD-183)."
     TypeScale =>
-      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector: at that size or larger it is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
+      "Warning, taste. More than \{sizes_most} distinct sizes among a capture's text, whatever their weights, or a `heading` smaller than other text; on iOS and iPadOS the header of a `List`'s or `Form`'s section (text in a `container` read as a `heading`) is its section's heading, not the screen's, and is compared with that section's rows alone; on macOS so is the `heading` over a grouped `Form`'s section, which macOS draws at \{form_header} pt over rows at \{mac_body} in an inspector, and a `List`'s section header (text in the stock cell, a `container` that is a `part`, macOS lays out for it), drawn at \{form_header} pt too and compared with its section's rows alone, not with an inspector's or an undo bar's text beside them: either at that size or larger is not judged against rows no larger than \{mac_body} pt (AD-151, AD-144)."
     Sample =>
       "Warning, taste. Visible text that reads as developer text, judged on the words a capture shows: an element's text, or a button's label where its words are drawn (its host read their color off the capture), never a label no pixel shows, as a drawing's VoiceOver label (`Cell 1`), an interface string: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number in one such line (`Item 1`, never `Widest Row, 7 dots`), but for a `row` whose text gives its place by a second noun and number, set off by commas (`Row 3, Block 2, Churn Dash`, as a board's square or a seat is named; `Row 1`, `Row 1, Item 2` and `Cell 3, Block 2` still warn); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
     ManyFits =>
@@ -422,6 +422,33 @@ fn Capture::headed_by(self : Capture, e : Element) -> Box? {
   .filter(c => c.role == "container" && c.heading)
   .filter_map(Element::box)
   .find_first(h => b.within(h))
+}
+
+///|
+/// The section of a Mac `List` that `e`, a heading in the cell macOS lays out
+/// for a section's header (a `container` that is a `part`), heads: the List
+/// from that cell down to the next section's header, as wide as the List.
+fn Capture::list_headed(self : Capture, e : Element) -> Box? {
+  guard self.variant.platform is MacOS &&
+    e.heading &&
+    self.around(e) is Some(cell) &&
+    cell.table_part() &&
+    cell.box() is Some(c) &&
+    self.around(cell).bind(Element::box) is Some(list) else {
+    return None
+  }
+  let foot = self.elements
+    .iter()
+    .filter(o => o.table_part() && o.id != cell.id)
+    .filter(o => {
+      self.elements
+      .iter()
+      .any(t => t.heading && self.around(t).map(a => a.id) == Some(o.id))
+    })
+    .filter_map(Element::box)
+    .filter(o => o.y > c.y && o.within(list))
+    .fold(init=list.y + list.h, (foot, o) => @cmp.minimum(foot, o.y))
+  Some({ x: list.x, y: c.y, w: list.w, h: foot - c.y, })
 }
 
 ///|

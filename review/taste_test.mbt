@@ -947,6 +947,59 @@ test "type_scale: the header macOS draws over a grouped Form's section is its se
 }
 
 ///|
+test "type_scale: a Mac List's section header is its section's heading, not the inspector's or an undo bar's" {
+  // Kvasek's feeds under their header, the opened feed's form in the
+  // inspector beside them, the undo bar over them (macOS 27.2, 880 pt wide).
+  let header = line(
+    "header",
+    "In the Order Fed",
+    [16, 390, 89, 14],
+    points=11.0,
+    weight="semibold",
+  )
+  header["heading"] = true
+  let row = line("row", "Rye 1:5:5", [18, 415, 469, 16], points=13.0)
+  let elements = [
+    el("list", "container", [0, 108, 520, 452]),
+    el("cell", "container", [16, 383, 471, 28], fields={
+      "part": Json::boolean(true),
+    }),
+    header,
+    row,
+    line("undo", "Feed Deleted", [36, 68, 81, 16], points=13.0),
+    el("inspector", "container", [520, 108, 360, 452]),
+    line("label", "Fed With", [540, 128, 55, 16], points=13.0),
+  ]
+  let scale = (elements : Array[Map[String, Json]]) => {
+    finds("type_scale", elements, platform="macOS", size="880x560")
+  }
+  assert_eq(scale(elements), [])
+  // A header the app sets smaller, or a row larger than the system's body.
+  header["points"] = 10.0
+  assert_eq(scale(elements), ["type_scale:S/s#header"])
+  header["points"] = 11.0
+  row["points"] = 15.0
+  assert_eq(scale(elements), ["type_scale:S/s#header"])
+  row["points"] = 13.0
+  // A later section's rows are its own header's, not this one's.
+  let next = line("next", "Starters", [16, 450, 60, 14], points=11.0)
+  next["heading"] = true
+  let large = line("large", "Wheat", [18, 475, 469, 20], points=15.0)
+  let two = [
+    ..elements,
+    el("cell-2", "container", [16, 443, 471, 28], fields={
+      "part": Json::boolean(true),
+    }),
+    next,
+    large,
+  ]
+  assert_eq(scale(two), ["type_scale:S/s#next"])
+  // In no cell of a List, it is the screen's heading.
+  let screen = elements.filter(e => e.get("id") != Some("cell"))
+  assert_eq(scale(screen), ["type_scale:S/s#header"])
+}
+
+///|
 test "sample_content: developer text trips it; what a person would write does not" {
   for
     said in [
