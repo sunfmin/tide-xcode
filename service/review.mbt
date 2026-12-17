@@ -198,8 +198,9 @@ async fn[T] ask_twice(
 
 ///|
 /// Starts the reviewer on the request at `path`, given nothing but its
-/// verdict request on stdin, the detail files in a directory of their own, and once more, fresh, on each comparison of a changed
-/// capture with its approved one, in each order: all of them at once, at
+/// verdict request on stdin, once a part, the detail files in a directory
+/// of their own, and once more, fresh, on each comparison the request asks
+/// (`@review.comparisons`), in each order: all of them at once, at
 /// most `@core.reviewer_pool` running, each comparison answered said on
 /// stderr with how many are left. Answers the record of its verdict and
 /// preferences: a comparison answered no preference twice is left out of it,
@@ -244,8 +245,9 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       @fs.write_text(detail.0, detail.1)
     }
     let start = @async.now()
+    let parts = verdict_request.parts
     say(
-      "review run: asking 1 verdict and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
+      "review run: asking \{parts.length()} verdict\{if parts.length() == 1 { "" } else { "s (one a part)" }} and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
     )
     say("review run: \{verdict_request.size()}")
     let mut compared = 0
@@ -263,27 +265,41 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       say(@review.progress(compared, asked.length(), @async.now() - start))
       answer
     }
+    // One part's verdict, refused unless it answers this request.
+    let judge = async fn(k : Int32, part : String) -> @review.Verdict {
+      let (out, err) = ask(
+        reviewer,
+        part,
+        input=if parts.length() == 1 {
+          "\{dir}/verdict.json"
+        } else {
+          "\{dir}/verdict-\{k + 1}.json"
+        },
+      )
+      let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
+        e =>
+          raise unavailable(
+            "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
+          )
+      }
+      if answer.request() != digest {
+        raise unavailable(
+          "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
+        )
+      }
+      answer
+    }
     let verdict : Ref[@review.Verdict?] = { val: None, }
     let mut preferences = []
     let mut restated = []
     @async.with_task_group(group => {
       group.spawn_bg(() => {
-        let (out, err) = ask(
-          reviewer,
-          verdict_request.text,
-          input="\{dir}/verdict.json",
+        let answer = @review.Verdict::joined(
+          @async.all(
+            parts.mapi((k, part) => () => judge(k, part)),
+            max_concurrency=parts.length(),
+          ),
         )
-        let answer = @review.Verdict::read(@input.parse(out, "the verdict")) catch {
-          e =>
-            raise unavailable(
-              "the reviewer `\{reviewer}` answered no verdict: \{e.message()}; \{said(out, err)}",
-            )
-        }
-        if answer.request() != digest {
-          raise unavailable(
-            "the reviewer `\{reviewer}` answered request \{answer.request()}, not \{digest}",
-          )
-        }
         verdict.val = Some(answer)
         if last is Some(last) &&
           @review.Restatement::new(answer, captures~, last~) is Some(question) {
@@ -300,7 +316,11 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       })
       preferences = @async.all(
         asked.map(c => () => compare(c)),
-        max_concurrency=@core.reviewer_pool - 1,
+        max_concurrency=if parts.length() < @core.reviewer_pool {
+          @core.reviewer_pool - parts.length()
+        } else {
+          1
+        },
       ).filter_map(p => p)
     })
     @review.Record::new(

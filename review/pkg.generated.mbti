@@ -472,12 +472,13 @@ pub struct Verdict {
   examined : FixedArray[String]
   findings : FixedArray[Judged]
 }
+pub fn Verdict::joined(Array[Self]) -> Self
 pub fn Verdict::read(@json.Json) -> Self raise @input.InputError
 pub fn Verdict::request(Self) -> String
 pub impl @json.ToJson for Verdict
 
 pub struct VerdictRequest {
-  text : String
+  parts : Array[String]
   details : Array[(String, String)]
 }
 pub fn VerdictRequest::new(@json.Json, String) -> Self

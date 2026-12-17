@@ -1505,3 +1505,20 @@ name = "the-starters-sidebar-shown-again-unfolded"
 says = "Collapsed at compact width, it leaves its columns detail-only, and unfolded, the list would stay hidden."
 source = "docs/adr/0073-a-session-folds.md:11"
 check = ["test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace"]
+
+[[promise]]
+name = "a-sample-of-variants-compared"
+says = "Every changed capture is still in the verdict's scope, and the rules still judge it, so a fault in one variant alone is still caught there."
+source = "docs/adr/0077-a-small-change-costs-a-small-review.md:7"
+check = [
+    "test a scenario changed in many variants is compared in the fewest that show each size, appearance, locale and text size of each platform once",
+]
+
+[[promise]]
+name = "a-verdict-request-split-within-the-budget"
+says = "Each part holds its share of `scope`, every other field whole, and a `part` field."
+source = "docs/adr/0077-a-small-change-costs-a-small-review.md:9"
+check = [
+    "test a verdict request too large for one reviewer is split into parts each within the budget, every capture of scope in one",
+    "test the verdicts of a split request's parts join into one, which check judges as one verdict on the whole scope",
+]
