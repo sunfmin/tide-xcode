@@ -19,11 +19,31 @@ fn plain(line : StringView) -> String {
 }
 
 ///|
-/// What a failed step answers of its log: the first diagnostic that names
-/// where it is (`<file>:<line>:<col>: error: …`), else the last line naming
-/// an error, else the last line.
+/// What a failed step answers of its log: each failing test's first failure
+/// (XCTest's `<file>:<line>: error: -[<test>] : …`), each test once, as one
+/// run fails several; else the first diagnostic that names where it is
+/// (`<file>:<line>:<col>: error: …`), else the last line naming an error,
+/// else the last line.
 fn last_error(log : String) -> String {
   let lines = log.split("\n").map(plain).filter(l => l != "").to_array()
+  let tests : Array[String] = []
+  let failures : Array[String] = []
+  for line in lines {
+    guard line.find(": error: -[") is Some(at) else { continue }
+    let named = line.clamped_view(start=at)
+    let which = named
+      .clamped_view(end=named.find("]").unwrap_or(named.length()))
+      .to_owned()
+    if !tests.contains(which) {
+      tests.push(which)
+      failures.push(line)
+    }
+  }
+  match failures.length() {
+    0 => ()
+    1 => return failures[0]
+    n => return "\{n} tests failed: \{failures.join("; ")}"
+  }
   match lines.search_by(l => l.contains(": error:")) {
     Some(i) => return lines[i]
     None => ()
