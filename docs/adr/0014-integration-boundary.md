@@ -8,11 +8,11 @@ Accepted 2026-12-13. Claude for Felix, under ADR 0005 and his brief of that day:
 
 ## Owner provenance
 
-The manifest's `owner_key` pins the public key of the owner's Moonlight passkey. tide-xcode needs the key itself to check a signature, so it pins the key, not only its fingerprint. A verdict counts when its statement chains to the one before it on its subject. Its WebAuthn ceremony must be an assertion over that statement, on `http://localhost`, with the owner present and verified. The pinned key must have signed it, checked by `/usr/bin/openssl`. An unsigned, forged, edited or replayed verdict counts for nothing, and the flow stays closed with the reason.
+The manifest's `owner_key` pins the public key of the owner's Moonlight passkey. tide-xcode needs the key itself to check a signature, so it pins the key, not only its fingerprint. A verdict counts when its statement chains to the one before it on its subject. Its WebAuthn ceremony must be an assertion over that statement, on `http://localhost`, with the owner present and verified. The pinned key must have signed it, checked by `/usr/bin/openssl`. An unsigned, forged, edited or replayed verdict counts for nothing, and the flow stays closed with the reason. ADR 0075 takes a group too.
 
 ## Scope
 
-A capture counts only when its manifest is of the project's sources as they are and its PNG has the digest it names. tide-xcode recomputes the host's source revision for this check. A test holds both sides to one value. A changed PNG reopens its variant. A changed route or state, or a changed script, reopens the flow even when every PNG is identical. A change elsewhere needs new captures. When their PNGs are the same, every decision holds.
+A capture counts only when its manifest is of the project's sources as they are and its PNG has the digest it names. tide-xcode recomputes the host's source revision for this check. A changed PNG reopens its variant. A changed route or state, or a changed script, reopens the flow even when every PNG is identical. A change elsewhere needs new captures. When their PNGs are the same, every decision holds.
 
 ## Host
 

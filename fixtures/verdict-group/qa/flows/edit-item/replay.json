@@ -1,0 +1,1 @@
+{"kind":"trot-cli.replay","version":1,"commit":"f682909","verdict":"green","findings":[],"pictures":[],"target":{"platform":"ios","deviceFamily":"iphone"},"runtime":{"platform":"ios","deviceFamily":"iphone","environment":"device","osVersion":"27.2"}}

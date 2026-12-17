@@ -68,7 +68,9 @@ fn client_data(
 }
 
 ///|
-/// Adds a verdict on `subject`; `previous` stands for the chain's own.
+/// Adds a verdict on `subject`; `previous` stands for the chain's own, and
+/// `group`, when given, is what the assertion signed in place of the
+/// statement.
 fn Store::add(
   self : Store,
   subject : Subject,
@@ -76,6 +78,7 @@ fn Store::add(
   decision~ : String = "approve",
   previous? : String,
   origin~ : String = "http://localhost:8123",
+  group~ : String = "",
 ) -> String {
   let key = subject_json(subject).stringify()
   let statement : Json = {
@@ -96,9 +99,12 @@ fn Store::add(
     "current": true,
     "evidence": {
       "statement": Json::string(text),
+      "group": Json::string(group),
       "credential": "owner",
       "authenticator": Json::string(b64(authenticator())),
-      "client": Json::string(b64(client_data(text, origin~))),
+      "client": Json::string(
+        b64(client_data(if group == "" { text } else { group }, origin~)),
+      ),
       "signature": Json::string(b64(b"\x30\x00")),
     },
   })
@@ -457,6 +463,26 @@ test "approval refuses a forged verdict: unsigned by the pinned key, a bad cerem
     reasons(decisions, "complete-item")[0],
     "screen `List` in scenario `complete-item`, variant `iPhone-light-en`: its latest verdict (#3) cannot be verified: no owner key is pinned",
   )
+}
+
+///|
+test "approval takes a statement signed in a group only when what was signed is a verdict group naming it" {
+  let statement = approved().add(Flow("edit-item"), steps(edit_flow))
+  let members : Json = [Json::string(text_sha256(statement))]
+  let signed_in = (group : Json) => {
+    let store = approved()
+    store.add(Flow("edit-item"), steps(edit_flow), group=group.stringify())
+    |> ignore
+    reasons(decide(core, facts(store)), "edit-item")
+  }
+  assert_eq(signed_in({ "moonlight": "verdict-group/1", "members": members }), [])
+  // The owner's sign-in, or any other text the passkey signed, is no group.
+  assert_eq(signed_in({ "moonlight": "sign-in/1", "nonce": "n" }), [
+    "flow `edit-item`: its latest verdict (#6) is no owner's: what was signed is no group of verdicts",
+  ])
+  assert_eq(signed_in({ "moonlight": "verdict-group/1", "members": [] }), [
+    "flow `edit-item`: its latest verdict (#6) is no owner's: its statement is not one of the group the owner signed: an edited or added member counts for nothing",
+  ])
 }
 
 ///|
