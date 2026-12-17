@@ -33,6 +33,8 @@ pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
 
 pub let explanations_kind : String
 
+pub let inspector_rule : String
+
 pub let instructions : String
 
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json

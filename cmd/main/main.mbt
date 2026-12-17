@@ -114,7 +114,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|The Mac's Close is the toolbar's Hide Inspector, as a Mac app's inspector has its button in the window's toolbar: in the window whether or not an item is open, disabled with none (the starter's test holds every scenario's window to one toolbar), sending `.back`, which closes the inspector and gives the content the window's width back; Escape presses it, in the item's title too, whose edits are already applied. The View menu says it too, in `TideStarter.commands`, beside the starter's Item menu, its word "Hide Inspector" added to the string catalog in every locale the app has:
+    #|The Mac's Close is the toolbar's Hide Inspector, as a Mac app's inspector has its button in the window's toolbar: in the window whether or not an item is open, disabled with none (the starter's test holds every scenario's window to one toolbar), as the reviewer is told: {const:inspector_rule} It sends `.back`, which closes the inspector and gives the content the window's width back; Escape presses it, in the item's title too, whose edits are already applied. The View menu says it too, in `TideStarter.commands`, beside the starter's Item menu, its word "Hide Inspector" added to the string catalog in every locale the app has:
     #|
     #|```swift
     #|CommandGroup(after: .sidebar) {
@@ -995,6 +995,7 @@ fn manual() -> @help.Help[Command] {
   .constant("reviewer_pool", @core.reviewer_pool)
   .constant("reviewer_budget", @review.reviewer_budget)
   .constant("severity_rule", @review.severity_rule)
+  .constant("inspector_rule", @review.inspector_rule)
   .constant("blocked", @core.blocked_exit().get())
 }
 
