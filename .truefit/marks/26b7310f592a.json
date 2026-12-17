@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/taste.mbt was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "Each fix narrowed what a taste rule judges on a capture (mac_sizing sized by a 44 pt frame only, a Mac picture or tile button of 66 pt left unjudged, the Mac's ContentUnavailableView and LabeledContent values unjudged by spacing), each kept by review/taste_test.mbt: how one rule reads a capture, no order, bound or at-most-once a model or a sim could check"
+}
