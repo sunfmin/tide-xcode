@@ -1,4 +1,4 @@
-# 0067 · The starter's sentences are its subject's, measured on the trials
+# 0068 · The starter's sentences are its subject's, measured on the trials
 
 Accepted 2026-12-18, Claude for Felix. The trials' logs name the tells of an AI-made app that recur ("Wrong, the app's", docs/qa/v0.1.39 to v0.1.90). A tell becomes a rule only where the kept evidence judges it with no list of exceptions and few false findings. Otherwise it is a sentence of `help design`, or a question the reviewer weighs (a taste entry's `question`).
 
