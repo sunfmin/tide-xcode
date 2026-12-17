@@ -111,6 +111,7 @@ pub(all) enum Subject {
 pub struct Verdict {
   id : Int32
   statement : String
+  group : String
   project : String
   subject : Subject?
   decision : String

@@ -1,0 +1,1 @@
+await $('~complete-item').click()

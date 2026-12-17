@@ -1,0 +1,171 @@
+{
+  "owner": {
+    "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+    "key": "b6d286d495fda61473fe11b06ca6320a08982c7c5517418e5b185e95b8484463",
+    "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUCe7z/QEaLzaeLCwIVfRuxfxDcvjgINq7UqtOkd1r8aLUN7ArozY9kF8eUszWrqwWmxOlBVcFRZhfXI+D377qw==",
+    "enrolled": "2026-12-17T18:33:08.032Z"
+  },
+  "verdicts": [
+    {
+      "id": 1,
+      "subject": {
+        "kind": "visual",
+        "project": "TodoTide",
+        "screen": "Editor",
+        "scenario": "edit-item",
+        "variant": "iPhone-light-en",
+        "target": "ios/iphone"
+      },
+      "decision": "approve",
+      "covers": {
+        "version": 1,
+        "digest": "06d5fc1f67904a836c1962f26ddf8b7112977f66f4bfa6d28fa7b5f8196a6bec",
+        "runtime": {
+          "platform": "ios",
+          "deviceFamily": "iphone",
+          "environment": "device",
+          "osVersion": "27.2"
+        }
+      },
+      "source": "HEAD",
+      "at": "2026-12-17T18:33:08.083Z",
+      "verified": true,
+      "current": true,
+      "reason": "",
+      "evidence": {
+        "statement": "{\"moonlight\":\"verdict/1\",\"decision\":\"approve\",\"subject\":{\"kind\":\"visual\",\"project\":\"TodoTide\",\"screen\":\"Editor\",\"scenario\":\"edit-item\",\"variant\":\"iPhone-light-en\",\"target\":\"ios/iphone\"},\"covers\":{\"version\":1,\"digest\":\"06d5fc1f67904a836c1962f26ddf8b7112977f66f4bfa6d28fa7b5f8196a6bec\",\"runtime\":{\"platform\":\"ios\",\"deviceFamily\":\"iphone\",\"environment\":\"device\",\"osVersion\":\"27.2\"}},\"source\":\"HEAD\",\"previous\":\"\"}",
+        "group": "{\"moonlight\":\"verdict-group/1\",\"members\":[\"5cb3a6d67dbe8168cc1e36b04366015088f3d5fca470ce97fb7abbc1914484cb\",\"6e24b15433904817e803de8c371ba8fc7bfb7ab2b318d73f7add64c32b44e1a2\",\"55544e682c07b638670270111fb7afeb2653ccf40d37bc9d203bd9430fc3e9b5\",\"1880cba44691249e23acc08bc601bd6f82cf3a972c0bbd93c1d4f7800c0761be\",\"76160c39b662430017a7cbc6286e26448f0871242685b518a2e37d31f47d4a90\"]}",
+        "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+        "authenticator": "SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAg==",
+        "client": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekRwTmVXNXdKaEtHRlBqVnMyQUFVM1hrdnBnUEYyQVBqX0NQeHVQZGxlZyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjQ5NzkiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm90aGVyX2tleXNfY2FuX2JlX2FkZGVkX2hlcmUiOiJkbyBub3QgY29tcGFyZSBjbGllbnREYXRhSlNPTiBhZ2FpbnN0IGEgdGVtcGxhdGUuIFNlZSBodHRwczovL2dvby5nbC95YWJQZXgifQ==",
+        "signature": "MEUCIDSiC/n8N4Ukby9AJvIpFBVr2IxSP8AC7BuG15hfQ613AiEA7/L6uGBIf9tztj2ULQOBtKKExXPhogcjcFoSZ77tZ9s="
+      }
+    },
+    {
+      "id": 2,
+      "subject": {
+        "kind": "visual",
+        "project": "TodoTide",
+        "screen": "Editor",
+        "scenario": "edit-item",
+        "variant": "iPhone-dark-en",
+        "target": "ios/iphone"
+      },
+      "decision": "approve",
+      "covers": {
+        "version": 2,
+        "digest": "42258b434159ca8cce3a8fe2bcc10a62e046c46ff108108efc7d67908cb31614",
+        "runtime": {
+          "platform": "ios",
+          "deviceFamily": "iphone",
+          "environment": "device",
+          "osVersion": "27.2"
+        }
+      },
+      "source": "HEAD",
+      "at": "2026-12-17T18:33:08.083Z",
+      "verified": true,
+      "current": true,
+      "reason": "",
+      "evidence": {
+        "statement": "{\"moonlight\":\"verdict/1\",\"decision\":\"approve\",\"subject\":{\"kind\":\"visual\",\"project\":\"TodoTide\",\"screen\":\"Editor\",\"scenario\":\"edit-item\",\"variant\":\"iPhone-dark-en\",\"target\":\"ios/iphone\"},\"covers\":{\"version\":2,\"digest\":\"42258b434159ca8cce3a8fe2bcc10a62e046c46ff108108efc7d67908cb31614\",\"runtime\":{\"platform\":\"ios\",\"deviceFamily\":\"iphone\",\"environment\":\"device\",\"osVersion\":\"27.2\"}},\"source\":\"HEAD\",\"previous\":\"\"}",
+        "group": "{\"moonlight\":\"verdict-group/1\",\"members\":[\"5cb3a6d67dbe8168cc1e36b04366015088f3d5fca470ce97fb7abbc1914484cb\",\"6e24b15433904817e803de8c371ba8fc7bfb7ab2b318d73f7add64c32b44e1a2\",\"55544e682c07b638670270111fb7afeb2653ccf40d37bc9d203bd9430fc3e9b5\",\"1880cba44691249e23acc08bc601bd6f82cf3a972c0bbd93c1d4f7800c0761be\",\"76160c39b662430017a7cbc6286e26448f0871242685b518a2e37d31f47d4a90\"]}",
+        "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+        "authenticator": "SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAg==",
+        "client": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekRwTmVXNXdKaEtHRlBqVnMyQUFVM1hrdnBnUEYyQVBqX0NQeHVQZGxlZyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjQ5NzkiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm90aGVyX2tleXNfY2FuX2JlX2FkZGVkX2hlcmUiOiJkbyBub3QgY29tcGFyZSBjbGllbnREYXRhSlNPTiBhZ2FpbnN0IGEgdGVtcGxhdGUuIFNlZSBodHRwczovL2dvby5nbC95YWJQZXgifQ==",
+        "signature": "MEUCIDSiC/n8N4Ukby9AJvIpFBVr2IxSP8AC7BuG15hfQ613AiEA7/L6uGBIf9tztj2ULQOBtKKExXPhogcjcFoSZ77tZ9s="
+      }
+    },
+    {
+      "id": 3,
+      "subject": {
+        "kind": "visual",
+        "project": "TodoTide",
+        "screen": "List",
+        "scenario": "complete-item",
+        "variant": "iPhone-light-en",
+        "target": "ios/iphone"
+      },
+      "decision": "approve",
+      "covers": {
+        "version": 3,
+        "digest": "523ae0196b8e2c445b9a30a7a762483bf6e92e791e8381054672c60b7985846b",
+        "runtime": {
+          "platform": "ios",
+          "deviceFamily": "iphone",
+          "environment": "device",
+          "osVersion": "27.2"
+        }
+      },
+      "source": "HEAD",
+      "at": "2026-12-17T18:33:08.083Z",
+      "verified": true,
+      "current": true,
+      "reason": "",
+      "evidence": {
+        "statement": "{\"moonlight\":\"verdict/1\",\"decision\":\"approve\",\"subject\":{\"kind\":\"visual\",\"project\":\"TodoTide\",\"screen\":\"List\",\"scenario\":\"complete-item\",\"variant\":\"iPhone-light-en\",\"target\":\"ios/iphone\"},\"covers\":{\"version\":3,\"digest\":\"523ae0196b8e2c445b9a30a7a762483bf6e92e791e8381054672c60b7985846b\",\"runtime\":{\"platform\":\"ios\",\"deviceFamily\":\"iphone\",\"environment\":\"device\",\"osVersion\":\"27.2\"}},\"source\":\"HEAD\",\"previous\":\"\"}",
+        "group": "{\"moonlight\":\"verdict-group/1\",\"members\":[\"5cb3a6d67dbe8168cc1e36b04366015088f3d5fca470ce97fb7abbc1914484cb\",\"6e24b15433904817e803de8c371ba8fc7bfb7ab2b318d73f7add64c32b44e1a2\",\"55544e682c07b638670270111fb7afeb2653ccf40d37bc9d203bd9430fc3e9b5\",\"1880cba44691249e23acc08bc601bd6f82cf3a972c0bbd93c1d4f7800c0761be\",\"76160c39b662430017a7cbc6286e26448f0871242685b518a2e37d31f47d4a90\"]}",
+        "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+        "authenticator": "SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAg==",
+        "client": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekRwTmVXNXdKaEtHRlBqVnMyQUFVM1hrdnBnUEYyQVBqX0NQeHVQZGxlZyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjQ5NzkiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm90aGVyX2tleXNfY2FuX2JlX2FkZGVkX2hlcmUiOiJkbyBub3QgY29tcGFyZSBjbGllbnREYXRhSlNPTiBhZ2FpbnN0IGEgdGVtcGxhdGUuIFNlZSBodHRwczovL2dvby5nbC95YWJQZXgifQ==",
+        "signature": "MEUCIDSiC/n8N4Ukby9AJvIpFBVr2IxSP8AC7BuG15hfQ613AiEA7/L6uGBIf9tztj2ULQOBtKKExXPhogcjcFoSZ77tZ9s="
+      }
+    },
+    {
+      "id": 4,
+      "subject": {
+        "kind": "flow",
+        "project": "TodoTide",
+        "flow": "edit-item",
+        "target": "ios/iphone"
+      },
+      "decision": "approve",
+      "covers": {
+        "steps": "32ec20ff97a6f395a14328c4c0b402188846da50744847060c4ce75a743300ed",
+        "script": "9d207859ebf1a7ebe75a77b94f3eeca09a6bb86ee5084d965168ab75ca581cdd"
+      },
+      "source": "HEAD",
+      "at": "2026-12-17T18:33:08.083Z",
+      "verified": true,
+      "current": true,
+      "reason": "",
+      "evidence": {
+        "statement": "{\"moonlight\":\"verdict/1\",\"decision\":\"approve\",\"subject\":{\"kind\":\"flow\",\"project\":\"TodoTide\",\"flow\":\"edit-item\",\"target\":\"ios/iphone\"},\"covers\":{\"steps\":\"32ec20ff97a6f395a14328c4c0b402188846da50744847060c4ce75a743300ed\",\"script\":\"9d207859ebf1a7ebe75a77b94f3eeca09a6bb86ee5084d965168ab75ca581cdd\"},\"source\":\"HEAD\",\"previous\":\"\"}",
+        "group": "{\"moonlight\":\"verdict-group/1\",\"members\":[\"5cb3a6d67dbe8168cc1e36b04366015088f3d5fca470ce97fb7abbc1914484cb\",\"6e24b15433904817e803de8c371ba8fc7bfb7ab2b318d73f7add64c32b44e1a2\",\"55544e682c07b638670270111fb7afeb2653ccf40d37bc9d203bd9430fc3e9b5\",\"1880cba44691249e23acc08bc601bd6f82cf3a972c0bbd93c1d4f7800c0761be\",\"76160c39b662430017a7cbc6286e26448f0871242685b518a2e37d31f47d4a90\"]}",
+        "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+        "authenticator": "SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAg==",
+        "client": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekRwTmVXNXdKaEtHRlBqVnMyQUFVM1hrdnBnUEYyQVBqX0NQeHVQZGxlZyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjQ5NzkiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm90aGVyX2tleXNfY2FuX2JlX2FkZGVkX2hlcmUiOiJkbyBub3QgY29tcGFyZSBjbGllbnREYXRhSlNPTiBhZ2FpbnN0IGEgdGVtcGxhdGUuIFNlZSBodHRwczovL2dvby5nbC95YWJQZXgifQ==",
+        "signature": "MEUCIDSiC/n8N4Ukby9AJvIpFBVr2IxSP8AC7BuG15hfQ613AiEA7/L6uGBIf9tztj2ULQOBtKKExXPhogcjcFoSZ77tZ9s="
+      }
+    },
+    {
+      "id": 5,
+      "subject": {
+        "kind": "flow",
+        "project": "TodoTide",
+        "flow": "complete-item",
+        "target": "ios/iphone"
+      },
+      "decision": "approve",
+      "covers": {
+        "steps": "f6130a7de7d8597c40291f164c92b7bd3bea313262d77f3c3d047639f1e43556",
+        "script": "cd818b584e9ede8ef310556a1e544eb8403e1b841b5a444d5409f29283e8f1d6"
+      },
+      "source": "HEAD",
+      "at": "2026-12-17T18:33:08.083Z",
+      "verified": true,
+      "current": true,
+      "reason": "",
+      "evidence": {
+        "statement": "{\"moonlight\":\"verdict/1\",\"decision\":\"approve\",\"subject\":{\"kind\":\"flow\",\"project\":\"TodoTide\",\"flow\":\"complete-item\",\"target\":\"ios/iphone\"},\"covers\":{\"steps\":\"f6130a7de7d8597c40291f164c92b7bd3bea313262d77f3c3d047639f1e43556\",\"script\":\"cd818b584e9ede8ef310556a1e544eb8403e1b841b5a444d5409f29283e8f1d6\"},\"source\":\"HEAD\",\"previous\":\"\"}",
+        "group": "{\"moonlight\":\"verdict-group/1\",\"members\":[\"5cb3a6d67dbe8168cc1e36b04366015088f3d5fca470ce97fb7abbc1914484cb\",\"6e24b15433904817e803de8c371ba8fc7bfb7ab2b318d73f7add64c32b44e1a2\",\"55544e682c07b638670270111fb7afeb2653ccf40d37bc9d203bd9430fc3e9b5\",\"1880cba44691249e23acc08bc601bd6f82cf3a972c0bbd93c1d4f7800c0761be\",\"76160c39b662430017a7cbc6286e26448f0871242685b518a2e37d31f47d4a90\"]}",
+        "credential": "YKUq-bIh6NJGqcVn6tnKuikXDIGw5X0GiudNmtTFcPU",
+        "authenticator": "SZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2MFAAAAAg==",
+        "client": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiekRwTmVXNXdKaEtHRlBqVnMyQUFVM1hrdnBnUEYyQVBqX0NQeHVQZGxlZyIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NjQ5NzkiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm90aGVyX2tleXNfY2FuX2JlX2FkZGVkX2hlcmUiOiJkbyBub3QgY29tcGFyZSBjbGllbnREYXRhSlNPTiBhZ2FpbnN0IGEgdGVtcGxhdGUuIFNlZSBodHRwczovL2dvby5nbC95YWJQZXgifQ==",
+        "signature": "MEUCIDSiC/n8N4Ukby9AJvIpFBVr2IxSP8AC7BuG15hfQ613AiEA7/L6uGBIf9tztj2ULQOBtKKExXPhogcjcFoSZ77tZ9s="
+      }
+    }
+  ],
+  "requests": [],
+  "pending": []
+}

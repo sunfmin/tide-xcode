@@ -1,0 +1,1 @@
+await $('~edit-item').click()

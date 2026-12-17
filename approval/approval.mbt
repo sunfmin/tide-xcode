@@ -90,13 +90,17 @@ fn Subject::names(self : Subject, now : Subject) -> Bool {
 }
 
 ///|
-/// One verdict as Moonlight keeps it: the statement the owner signed, read
-/// here from its text alone, and the WebAuthn assertion over it.
+/// One verdict as Moonlight keeps it: the statement the owner decided, read
+/// here from its text alone, and the WebAuthn assertion over it or over the
+/// group the owner signed it in with one press (`moonlight verdicts --help`).
 #derive(Debug)
 pub struct Verdict {
   id : Int32
   /// The statement's text, exactly as signed.
   statement : String
+  /// The group's text, exactly as signed, when one press signed the
+  /// statement among others; "" for a statement signed alone.
+  group : String
   /// Its project and subject, or none when the statement does not read.
   project : String
   subject : Subject?
@@ -181,6 +185,7 @@ pub fn verdicts(json : Json) -> Result[Array[Verdict], String] {
       o.get("id") is Some(Number(id, ..)) &&
       o.get("evidence") is Some(Object(e)) &&
       e.get("statement") is Some(String(statement)) &&
+      e.get("group") is (None | Some(String(_))) &&
       decode(field(e, "authenticator")) is Some(authenticator) &&
       decode(field(e, "client")) is Some(client) &&
       decode(field(e, "signature")) is Some(signature) else {
@@ -200,6 +205,7 @@ pub fn verdicts(json : Json) -> Result[Array[Verdict], String] {
     list.push({
       id: id.to_int(),
       statement,
+      group: field(e, "group"),
       project,
       subject,
       decision: field(fields, "decision"),
@@ -222,14 +228,17 @@ pub fn verdicts(json : Json) -> Result[Array[Verdict], String] {
 
 ///|
 /// Why the verdict's WebAuthn ceremony does not hold, or "" when it does:
-/// an assertion (`webauthn.get`) whose challenge is the statement's SHA-256,
-/// made on `http://localhost`, for the relying party `localhost`, the owner
-/// present and verified on their device.
+/// an assertion (`webauthn.get`) whose challenge is the SHA-256 of what was
+/// signed, made on `http://localhost`, for the relying party `localhost`, the
+/// owner present and verified on their device. What was signed is the
+/// statement, or a Moonlight group (`verdict-group/1`) naming the
+/// statement's SHA-256 among its members.
 pub fn Verdict::ceremony(self : Verdict) -> String {
   let data = Some(@json.parse(@utf8.decode(self.client))) catch { _ => None }
   guard data is Some(Object(o)) else { return "its client data is not JSON" }
+  let signed = if self.group == "" { self.statement } else { self.group }
   let challenge = @base64.encode(
-    sha256(@utf8.encode(self.statement)),
+    sha256(@utf8.encode(signed)),
     padding=false,
     url_safe=true,
   )
@@ -238,6 +247,17 @@ pub fn Verdict::ceremony(self : Verdict) -> String {
   }
   if field(o, "challenge").trim_end(chars="=").to_owned() != challenge {
     return "its signature is over another statement"
+  }
+  if self.group != "" {
+    let group = Some(@json.parse(self.group)) catch { _ => None }
+    guard group is Some(Object(g)) &&
+      g.get("moonlight") == Some(Json::string("verdict-group/1")) &&
+      g.get("members") is Some(Array(members)) else {
+      return "what was signed is no group of verdicts"
+    }
+    if !members.contains(Json::string(text_sha256(self.statement))) {
+      return "its statement is not one of the group the owner signed: an edited or added member counts for nothing"
+    }
   }
   let origin = field(o, "origin")
   guard origin.strip_prefix("http://localhost:") is Some(port) &&

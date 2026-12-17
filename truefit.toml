@@ -513,6 +513,16 @@ check = [
 ]
 
 [[promise]]
+name = "verdicts-signed-in-a-group"
+says = "A member counts only when the signed group names its statement, and when all that ADR 0014 asks holds for it alone: the chain to the statement before it on its subject, `http://localhost`, the owner present and verified, the pinned key."
+source = "docs/adr/0075-verdicts-signed-in-a-group.md:7"
+check = [
+    "test verdicts the owner signed in a group with one press each count, as Moonlight answered them",
+    "test a member of a signed group edited, added, replayed or not in it counts for nothing, and the others still count",
+    "test approval takes a statement signed in a group only when what was signed is a verdict group naming it",
+]
+
+[[promise]]
 name = "flow-and-every-capture"
 says = "A flow opens only when the owner approves its recorded trot-cli flow and every capture of its scenarios in every variant."
 source = "docs/adr/0014-integration-boundary.md:7"
