@@ -1811,3 +1811,54 @@ test "off_token, backgrounds: a List's system selection under an iPad's inspecto
   assert_eq(of("off_token", unselected, "light"), ["off_token:S/s#row-1"])
   assert_eq(of("backgrounds", unselected, "light"), ["backgrounds:S/s"])
 }
+
+///|
+/// The rooms' column of an iPhone Duo unfolded (iOS 27.2, 669 by 951 pt,
+/// the trial Kistu's `detail/detail`): the opened row keeps the system's
+/// selection, its `container` filled with the selection's grey, its check
+/// and its button `selected`, over rows filled white.
+fn duo_selection(
+  selection : String,
+  row~ : String = "#FFFFFF",
+  column~ : String = "#F2F2F7",
+) -> Array[Map[String, Json]] {
+  [
+    section("container-2", [0, 0, 270, 951], background=column),
+    section("container-3", [16, 125.5, 238, 70.5], background=selection),
+    el("item-first.check", "toggle", [36, 138.5, 44, 44.5], fields={
+      "label": "Pack a box in “Kitchen”",
+      "selected": true,
+    }),
+    el("item-first", "button", [80, 132.5, 154, 56.5], fields={
+      "label": "Kitchen, 5 of 12 packed",
+      "selected": true,
+    }),
+    section("container-4", [16, 196, 238, 70.5], background=row),
+    el("item-second.check", "toggle", [36, 209, 44, 44.5], fields={
+      "label": "Unpack a box in “Bathroom”",
+    }),
+    el("item-second", "button", [80, 203, 154, 56.5], fields={
+      "label": "Bathroom, 3 of 3 packed",
+    }),
+    el("navigation-bar", "toolbar", [0, 10, 270, 115.5]),
+    section("container-10", [270.5, 0, 398.5, 951], background=column),
+  ]
+}
+
+///|
+test "off_token: a List's system selection on an iPhone Duo unfolded is the system's, as on an iPad" {
+  let of = (elements, appearance : String) => {
+    finds("off_token", elements, size="669x951", appearance~)
+  }
+  assert_eq(of(duo_selection("#D1D1D6"), "light"), [])
+  assert_eq(
+    of(duo_selection("#3A3A3C", row="#1C1C1E", column="#000000"), "dark"),
+    [],
+  )
+  // Nothing in the row is selected: the grey is a fill of the app's.
+  let unselected = duo_selection("#D1D1D6").map(e => {
+    e.remove("selected")
+    e
+  })
+  assert_eq(of(unselected, "light"), ["off_token:S/s#container-3"])
+}

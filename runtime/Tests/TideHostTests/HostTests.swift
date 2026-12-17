@@ -552,7 +552,8 @@ final class HostTests: XCTestCase {
     /// accent or not; and the row's button whose label combines such a
     /// line (Eger's `item-first`). The title given `.lineLimit(nil)`, a
     /// short line, one read by a longer name than it draws, and a row whose
-    /// own words end in an ellipsis are not.
+    /// own words end in an ellipsis are not; read across the row or in
+    /// each text the canvas tells it draws.
     func testAMacSidebarRowsTextCutToOneLineIsTruncated() throws {
         Accessibility.enable()
         let canvas = Canvas(Variant("mac", platform: "Mac", width: 800, height: 600), whole: false)
@@ -589,10 +590,14 @@ final class HostTests: XCTestCase {
         }.frame(width: 800, height: 600)))
         for _ in 0..<5 { canvas.turn() }
         let found = canvas.found()
-        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 800, height: 600))
+        let png = try canvas.png(opaque: true).png
         let ids = ["title", "cut", "short", "renamed", "cut-unselected", "row-cut", "row-whole", "row-said"]
-        XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
-        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "cut-unselected", "row-cut"], "\(elements.filter { ids.contains($0.id) })")
+        // Read across each row, and in each text the canvas tells it draws.
+        for drawings in [Drawings(), canvas.drawings] {
+            let elements = Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 800, height: 600), drawings: drawings)
+            XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
+            XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "cut-unselected", "row-cut"], "\(drawings.words) \(elements.filter { ids.contains($0.id) })")
+        }
     }
 
     /// An empty field's placeholder is laid on once, in

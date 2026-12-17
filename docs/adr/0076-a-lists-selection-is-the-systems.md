@@ -12,4 +12,4 @@ The host marking the selected cell, as the Mac host marks a `Table`'s ([ADR 0056
 
 ## Limits
 
-Measured on the iPadOS 27.2 simulator. An app that fills its selected row with systemGray4 itself is read as keeping the system's.
+Measured on the iPadOS 27.2 simulator, and on iOS 27.2's iPhone Duo unfolded, whose rooms' column keeps the same grey (the trial Kistu, on 0.1.96). An app that fills its selected row with systemGray4 itself is read as keeping the system's.
