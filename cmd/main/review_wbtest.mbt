@@ -745,6 +745,24 @@ async test "help design asks for the design plan before any screen is built, rev
 }
 
 ///|
+async test "help screens gives each kind of screen its measured numbers, and help design has the plan name the one it follows" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "## A log", "## A collection", "## A plan of a place", "## A reference", "## A tool of one value",
+      "## An opened item", "## A form", "ui-craft", "MIT", "1032 × 1376", "880 × 560",
+      "`## Reference`",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  assert_true(out.contains("`tide-xcode help screens`"))
+  assert_true(out.contains("`## Reference`"))
+}
+
+///|
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])

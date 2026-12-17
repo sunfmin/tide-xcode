@@ -2,7 +2,7 @@
 
 The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list; its list and form are a starting point. Choose the main screen's shape from your app's content: a grid of pictures, a chart, a timeline, a calendar, one large value or a list, native components first.
 
-Then answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
+Then name, in Reference, the kind of screen it follows (`tide-xcode help screens`) and where it departs, and answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
 
 ## Brief
 
@@ -36,6 +36,13 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 - No denied state: the items are the app's own, which no permission guards, so Settings has no switch to send anyone to. A screen that reads what the system guards (photos, location, calendars) has one, naming it as Settings does.
 - Primary actions stay enabled at rest (AD-196): Add asks for nothing first. Where there is no list to add to (loading, failed) the `+` stays in its bar, disabled, so neither it nor the title moves as loading ends (AD-004).
 - A row's text starts every line at one edge, at each text size: after the check, and at the accessibility sizes under it, the check alone above the text. There the system's own row wraps a title back under the check, and a title kept beside it would lose about a quarter of the iPhone's width, where a long word can break.
+
+## Reference
+
+Follows: a collection, as rows of words (`tide-xcode help screens`, A collection), as Reminders and Notes keep theirs.
+
+- Takes: rows of body text, one line at 52 pt on the iPhone's inset grouped list at a 16 pt margin, each carrying a check and a title, nothing trailing; the Mac's at 13 pt in a 280 pt sidebar; a large title over the iPhone's list and one `+` as the first view's only other choice.
+- Departs: no picture leads a row, as a to-do's subject is its words; the opened item is a form at most 560 pt wide, as its one value is a title.
 
 ## The signature
 

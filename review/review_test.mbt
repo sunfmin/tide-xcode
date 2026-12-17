@@ -2051,3 +2051,14 @@ test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no ite
     assert_true(@review.inspector_rule.contains(line), msg=line)
   }
 }
+
+///|
+test "the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names" {
+  let told = @review.instructions
+  for
+    line in [
+      "`## Reference`", "`tide-xcode help screens`", "AD-145", "a departure the plan names with its reason is no finding",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}

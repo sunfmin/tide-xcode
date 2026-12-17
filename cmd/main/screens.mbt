@@ -1,0 +1,79 @@
+///|
+/// The help's topic of how shipped apps lay out each kind of screen, in
+/// measured numbers: the reference a design plan follows or departs from.
+let screens_topic : @help.Topic = @help.Topic::new(
+  "screens",
+  (
+    #|How good shipped apps lay out each kind of screen tide-xcode makes, in measured numbers, with a sentence each on why. Read it before the design plan (`tide-xcode help design`): the plan's `## Reference` names the kind its first screen follows, the numbers it takes, and each departure with its reason.
+    #|
+    #|## Where the numbers come from
+    #|
+    #|- The iPhone's: ui-craft by Achref Arabi (<https://github.com/Achref23illi/ui-craft>, commit ecee767, MIT; NOTICE), which measured 4,536 screens of 78 shipped iOS apps on screens 375 to 393 pt wide. Its numbers are restated here in the platform's text styles at the default size (large title 34 pt, title 28, title 2 22, title 3 20, headline and body 17, subheadline 15, footnote 13, caption 12 and 11), and each kind names the apps they were read from. No screenshot of theirs is in this repository.
+    #|- The iPad's and the Mac's: the system's own components, measured by tide-xcode's hosts in the captures of the starter and the trials on iOS and macOS 27.2 (an iPhone 6.3-inch window of 393 × 852 pt, a 13-inch iPad's of 1032 × 1376, the Mac window the starter opens at 880 × 560 with its 280 pt sidebar), and what the trials redrew, each named. ui-craft measured iPhones alone.
+    #|
+    #|## Every kind
+    #|
+    #|- The first viewport offers five choices at most, the tab bar and Back aside, and one primary action.
+    #|- A row carries three things at most: a leading picture or symbol, a title with an optional grey line under it, and one trailing value, control or chevron. Its height follows its class: 44 to 54 pt for one line, 52 to 64 with a second, 60 to 64 led by a 48 pt picture. The starter's inset grouped rows are 52 pt at body, at a 16 pt margin.
+    #|- A section's title sits 12 pt over its content (8 for a group's label), and sections 24 to 28 pt apart. One margin an app: 16 pt, or 20 as Apple's own apps (Podcasts' library).
+    #|- On a regular-width iPad and the Mac the content decides which side gets the room (`tide-xcode help design`): rows of words in a sidebar, a drawing, a grid or a chart across the window. The Mac's sidebar rows are 13 pt body on a 30 to 32 pt pitch.
+    #|
+    #|Why: what a person comes for is seen first and alone; every extra choice in the first view is one more thing to read past.
+    #|
+    #|## A log
+    #|
+    #|Entries in time, newest first: nights slept, sets swum, a diary. On the iPhone one figure leads, the latest or the period's, in title 2 to title (22 to 28 pt) bold with tabular digits; under it at most one chart, the screen's width and 150 to 250 pt tall, with no grid lines and its range as a segmented control right under it; then the entries as rows of their day and their value, trailing and tabular, on a 44 to 52 pt pitch (CARROT Weather's days on 49; Acorns, Coinbase). Colour is for meaning alone: up or down, the selected range.
+    #|
+    #|Wide: the chart takes the window's width and grows taller with it, the rows under it; the opened entry in an inspector of 320 to 480 pt (`tide-xcode help design`).
+    #|
+    #|Why: a log is read as its latest entry and its trend; the rows are there to correct one.
+    #|
+    #|## A collection
+    #|
+    #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories). A collection of words alone is rows led by a picture or symbol (Apple Music's 48 pt art on a 56 pt pitch).
+    #|
+    #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. A collection of rows of words keeps the starter's sidebar.
+    #|
+    #|Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
+    #|
+    #|## A plan of a place
+    #|
+    #|Where things stand: a terrace's pots, a garden's beds, a hall's seats, a route. The place fills the screen edge to edge; its things are marks on it labelled in footnote bold, its controls 40 to 56 pt discs at one edge, and the opened thing rises as a sheet that stops at about a third, a half and the whole (Google Maps, Uber, Flighty, komoot). A one-line key, if any, over the place, as Thota's.
+    #|
+    #|Wide: the place takes the whole window, the opened thing in an inspector of 320 to 480 pt beside it, never in a sidebar.
+    #|
+    #|Why: where a thing is, is the content; a list of the same things says less and takes the same room.
+    #|
+    #|## A reference
+    #|
+    #|Entries looked up and read: recipes, birds, a glossary, articles. On the iPhone rows of a title in subheadline to body, three lines at most, and a thumbnail always trailing at one size (84 to 109 pt wide), so the titles make one column; a byline or time in caption (Apple News, The Athletic). The opened entry is text at body, its column no wider than about 80 characters (AD-169), at a 20 pt margin, 24 to 38 for long reading (Apple Books' reader at 38, Bear).
+    #|
+    #|Wide: the entries in a sidebar of words, the opened entry in the wide pane, its text held to its readable column; the first entry opened beside the list, so the pane is never empty for a reader.
+    #|
+    #|Why: a reference is read, so the line's length decides more than the window's width.
+    #|
+    #|## A tool of one value
+    #|
+    #|A timer, a counter, a tuner, a level. One readout is the screen: 28 to 48 pt bold tabular for a time running beside other things, up to about 100 pt for a countdown read across a room (Dropset), a few things besides it: its control as a 40 to 72 pt disc, its state, the next step. The ground may carry the state, light for work and dark for rest, so it reads from a distance (Dropset, Nike Training Club).
+    #|
+    #|Wide: the readout stays centred and grows with the window's height, not spread across its width; on the Mac the window opens small, about the readout's size, as a list's may.
+    #|
+    #|Why: a value glanced at from arm's length is one number, large and alone.
+    #|
+    #|## An opened item
+    #|
+    #|One thing, opened from any kind above. Its title once, in title 3 or title 2, editable where it is the item's name; its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Its picture, where it has one, first and at its own ratio.
+    #|
+    #|Wide: beside its list in the split view's pane, or in an inspector of 320 to 480 pt beside a drawing; on the Mac a grouped form at most 560 pt wide, labels beside values in one column (AD-168, AD-170).
+    #|
+    #|Why: an item is read once and changed in place; it should say each thing once.
+    #|
+    #|## A form
+    #|
+    #|Settings, a new entry, a choice of several. Grouped rows of 44 to 54 pt at body, a value or switch trailing, group labels in grey 8 pt over their rows, the destructive row last (Gmail's settings at 44.6, Substack's at 54). A composer shows one field at a time, its input large, Cancel leading and the one primary action trailing (X), here enabled at rest where the apps measured grey it until valid (AD-196). On the Mac labels beside their values in one column, 20 pt from the window's edge and 8 between related controls (AD-183).
+    #|
+    #|Wide: a form keeps its width, at most 560 pt on the Mac, and the window or the sheet holding it opens to it.
+    #|
+    #|Why: a form is filled one value at a time, so its rows are alike and the eye goes down one column.
+  ),
+)
