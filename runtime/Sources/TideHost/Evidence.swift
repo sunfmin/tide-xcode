@@ -59,6 +59,10 @@ public struct Element: Codable, Equatable {
     /// List row's one element where a line it draws ends in one its label
     /// does not hold (`Found.rowOfLines`).
     public var truncated: Bool
+    /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
+    /// still reads it, but none of what the capture shows, so no rule judges
+    /// it. Written only when so.
+    public var hidden: Bool?
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
     /// for the button alone in it, or what UIKit gives a bar's own button.
@@ -111,6 +115,8 @@ struct Found {
     var multiline = false
     /// Cut off or broken inside a word, as `Element.truncated`.
     var truncated = false
+    /// Under a sheet, as `Element.hidden`.
+    var hidden = false
     /// One line narrower than its words or its prompt (`Evidence.overflows`):
     /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
@@ -283,6 +289,21 @@ enum Evidence {
     /// (0.30000001).
     static let semibold = 0.299
 
+    /// `found`, each a sheet drawn over half of or more, one of `sheets` in
+    /// the scene's points, `hidden`: a Mac draws the sheet on the window it
+    /// is presented over, so the capture shows none of it. A text a sheet
+    /// covers but its end is hidden; the window itself is not.
+    static func hiding(_ found: [Found], under sheets: [CGRect]) -> [Found] {
+        found.map { item in
+            var item = item
+            item.hidden = item.hidden || sheets.contains { sheet in
+                let covered = sheet.intersection(item.frame)
+                return !covered.isNull && covered.width * covered.height * 2 >= item.frame.width * item.frame.height
+            }
+            return item
+        }
+    }
+
     /// The pictures or words of `drawings` a control drawn in `frame` shows
     /// as its own: those at least half in it. One it stands on is larger.
     static func own(_ drawings: [CGRect], in frame: CGRect) -> [CGRect] {
@@ -359,12 +380,17 @@ enum Evidence {
             if !prominent, !item.selected, item.role == "button", let share = pixels?.saturatedShare(in: drawn, outside: own + bare(drawings, in: drawn) + shapes) {
                 prominent = share >= Pixels.filledShare
             }
-            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: Evidence.own(drawings.words, in: drawn))
+            let lettering = Evidence.own(drawings.words, in: drawn)
+            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: lettering)
+            // A control's label is broken inside a word only where it draws
+            // it: where the canvas tells where words are drawn, one that
+            // draws none of its own (a colour swatch named "Amber") is whole.
+            let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true) || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && pixels?.ellipsisOnALine(in: line) == true), hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true) || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && pixels?.ellipsisOnALine(in: line) == true), hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }

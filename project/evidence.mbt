@@ -151,6 +151,7 @@ pub fn evidence(
           part: e.part,
           multiline: e.multiline,
           truncated: e.truncated,
+          hidden: e.hidden.unwrap_or(false),
           hit: e.hit,
           background: e.background,
           points: e.points,

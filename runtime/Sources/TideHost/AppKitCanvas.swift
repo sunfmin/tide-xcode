@@ -726,6 +726,11 @@ final class Canvas {
             let rows = Canvas.shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
             let indicators = Canvas.shown(in: window) { $0 is NSProgressIndicator }
             for element in elements { walk(element, inScene, rows: rows, indicators: indicators) }
+            // What a sheet is drawn over is none of what the capture shows,
+            // as its words are none of `drawings`.
+            if window === self.window, let inScene = drawnWindows.first?.inScene {
+                found = Evidence.hiding(found, under: sheets.map { inScene(self.window.convertToScreen(placement(of: $0))) })
+            }
         }
         // The toolbar's text is the window's title, wherever its element hangs.
         let bars = found.filter { $0.role == "toolbar" }.map(\.frame)

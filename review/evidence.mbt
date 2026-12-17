@@ -669,6 +669,8 @@ pub(all) struct DrawnElement {
   multiline : Bool
   /// Cut off or broken inside a word, as `Element.truncated`.
   truncated : Bool
+  /// Drawn over by a Mac sheet, as `Element.hidden`.
+  hidden : Bool
   /// Where a click acts on it, as `Element.hit`, framed as `frame` is.
   hit : Array[Double]?
   background : String?
@@ -683,7 +685,7 @@ pub(all) struct DrawnElement {
 ///|
 /// The element as the evidence writes it; what the host left out is left
 /// out, `localized` but when it is `false`, and `selected`, `part`,
-/// `multiline` and `truncated` but when they are `true`.
+/// `multiline`, `truncated` and `hidden` but when they are `true`.
 fn DrawnElement::to_json(self : DrawnElement) -> Json {
   let o : Map[String, Json] = {
     "id": Json::string(self.id),
@@ -721,6 +723,9 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
   }
   if self.truncated {
     o["truncated"] = Json::boolean(true)
+  }
+  if self.hidden {
+    o["hidden"] = Json::boolean(true)
   }
   if self.points is Some(points) {
     o["points"] = Json::number(points)

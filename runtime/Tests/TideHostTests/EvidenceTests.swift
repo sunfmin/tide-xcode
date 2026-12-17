@@ -174,6 +174,42 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
     }
 
+    /// A Mac sheet hides what it is drawn over: the window's text half of
+    /// it or more under the sheet is `hidden`, kept for VoiceOver and judged
+    /// by no rule, as habit-streaks' New Habit sheet hid the detail's "No
+    /// Habit Selected", which type_scale then took for the screen's largest
+    /// text; what shows beside the sheet, or the window itself, is not.
+    func testWhatASheetIsDrawnOverIsHidden() {
+        let sheet = CGRect(x: 500, y: 52, width: 440, height: 540)
+        let found = [
+            Found(id: "window", role: "container", frame: CGRect(x: 0, y: 0, width: 1440, height: 900)),
+            Found(id: "habit-walk", role: "text", text: "Morning walk", frame: CGRect(x: 64, y: 75, width: 81, height: 16)),
+            Found(id: "empty", role: "text", text: "No Habit Selected", frame: CGRect(x: 804, y: 423, width: 132, height: 84.5)),
+            Found(id: "hint", role: "text", text: "Select a habit to see its streak.", frame: CGRect(x: 764.5, y: 513.5, width: 211, height: 19)),
+            Found(id: "edge", role: "text", text: "Mostly beside", frame: CGRect(x: 900, y: 100, width: 100, height: 16)),
+        ]
+        XCTAssertEqual(Evidence.hiding(found, under: [sheet]).filter(\.hidden).compactMap(\.id), ["empty", "hint"], "the hint shows only its end")
+        XCTAssertEqual(Evidence.hiding(found, under: []).filter(\.hidden).count, 0, "no sheet")
+        let elements = Evidence.elements(Evidence.hiding(found, under: [sheet]), png: Data(), scale: 1, window: CGSize(width: 1440, height: 900), drawings: Drawings())
+        XCTAssertEqual(elements.map(\.hidden), [nil, nil, true, true, nil], "the evidence says it, of those alone")
+    }
+
+    /// A control's label broken inside a word is one it draws: where the
+    /// canvas tells where words are drawn, a control that draws none of its
+    /// own (a colour swatch saying "Amber", wrapped "Amb / er" in its 45 pt)
+    /// is whole, as a habit-streaks capture of 0.1.92 had it truncated; one
+    /// that draws its words is still cut.
+    func testAControlThatDrawsNoWordsIsNeverBrokenInsideAWord() {
+        let swatch = CGRect(x: 82, y: 483, width: 45.5, height: 44)
+        let found = [Found(id: "form.color.amber", role: "button", label: "Amber", frame: swatch, truncated: true)]
+        func truncated(_ words: [CGRect]) -> Bool {
+            Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 402, height: 874), drawings: Drawings(words: words))[0].truncated
+        }
+        XCTAssertFalse(truncated([CGRect(x: 20, y: 440, width: 60, height: 20)]), "the section's header is drawn, the swatch's name is not")
+        XCTAssertTrue(truncated([CGRect(x: 86, y: 488, width: 38, height: 34)]), "its own words, broken")
+        XCTAssertTrue(truncated([]), "no canvas told where words are drawn: as the host found it")
+    }
+
     /// A text is cut when its words are wider than the one line it has and
     /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
     /// whole, wrapped between words, or wider only as they are said and not

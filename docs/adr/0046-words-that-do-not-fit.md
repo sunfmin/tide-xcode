@@ -12,7 +12,7 @@ On iOS and iPadOS an element whose words do not fit its width is `truncated`. On
 - a field of a vertical axis held to one line its value is wider than. iOS draws no mark there, and the words and the width are UIKit's own;
 - a bar's title, large or inline, and an empty field's one-line prompt, whose words are wider than the label UIKit draws them in, where the pixels show an ellipsis in it.
 
-A label a control says and does not draw (an icon-only button's sentence, a `Label`'s `.iconOnly` title) is never judged, as it is never drawn: iOS names its font as it names a drawn label's (iOS 27.2), so a control's texts are judged only where, each wrapped in its width, they fit its height. 0.1.90 judged them all, and marked the starter's 44 pt row check and trash 200 times in its bare evidence.
+A label a control says and does not draw (an icon-only button's sentence, a `Label`'s `.iconOnly` title) is never judged, as it is never drawn: iOS names its font as a drawn label's (iOS 27.2), so a control's texts are judged only where, each wrapped in its width, they fit its height, and where the canvas tells words are drawn, only one that draws some (not a swatch named "Amber").
 
 Rejected for a text of one line: the width alone. It also marks a text drawn whole whose `accessibilityLabel` is longer than what it draws, or one tracked, scaled, of a narrower width, or holding a symbol. Nothing SwiftUI answers tells these from a cut. Nor for a title or a prompt, though UIKit's label says its words and width: iOS tightens a large title by up to 7 pt in 391, and shrinks the prompt of a field of one line, to about a third at `accessibility3`, before it cuts either.
 
