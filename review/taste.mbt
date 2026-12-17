@@ -848,13 +848,74 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
         }
       }
     }
+    // Where the edge cuts nothing, a bar is set apart from all else: what
+    // lies whole between `edge` (the bar's top, or its foot) and the
+    // window's edge is the bar's; all else lies in the window's other half,
+    // more than the scale's largest step away, or in the scroll view it is
+    // inset over, a `container` from beyond the bar to the window's other
+    // edge (the Mac's, from under the bar's ground to the window's foot).
+    let apart = (a : Box, edge : Double, foot : Bool) => {
+      let gap = (b : Box) => if foot { edge - (b.y + b.h) } else { b.y - edge }
+      let views = placed
+        .iter()
+        .filter_map(s => {
+          guard grouping(s.role) &&
+            s.box() is Some(sb) &&
+            gap(sb) >= -0.5 &&
+            (if foot {
+              sb.y <= wb.y + 0.5
+            } else {
+              sb.y + sb.h >= wb.y + wb.h - 0.5
+            }) else {
+            return None
+          }
+          Some(sb)
+        })
+        .collect()
+      placed
+      .iter()
+      .all(e => {
+        guard e.box() is Some(eb) else { return true }
+        let ours = eb.within(wb) &&
+          (if foot { eb.y >= edge - 0.5 } else { eb.y + eb.h <= edge + 0.5 })
+        let other_half = if foot {
+          eb.y + eb.h <= middle + 0.5
+        } else {
+          eb.y >= middle - 0.5
+        }
+        ours ||
+        (grouping(e.role) && a.within(eb)) ||
+        (other_half && gap(eb) > biggest + 0.5) ||
+        views.iter().any(sb => eb.within(sb))
+      })
+    }
+    for a in placed {
+      guard a.box() is Some(ab) && ab.within(wb) else { continue }
+      if ab.y >= middle &&
+        (bar_top is None || bar_top.unwrap() > ab.y) &&
+        apart(ab, ab.y, true) {
+        bar_top = Some(ab.y)
+      }
+      if ab.y + ab.h <= middle &&
+        (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) &&
+        apart(ab, ab.y + ab.h, false) {
+        bar_foot = Some(ab.y + ab.h)
+      }
+    }
   }
+  // Which bar each lies under, the foot's (1) or the head's (2): only what
+  // lies under one bar, or none, is laid out together.
   let barred = placed.map(a => {
     guard a.box() is Some(ab) && win is Some(wb) && ab.within(wb) else {
-      return false
+      return 0
     }
-    (bar_top is Some(t) && ab.y >= t - 0.5) ||
-    (bar_foot is Some(f) && ab.y + ab.h <= f + 0.5)
+    if bar_top is Some(t) && ab.y >= t - 0.5 {
+      1
+    } else if bar_foot is Some(f) && ab.y + ab.h <= f + 0.5 {
+      2
+    } else {
+      0
+    }
   })
   // Whether `e` lies in the rows of the section whose header holds `header`,
   // on iOS or iPadOS: the List or Form lays it out there, not under it.
