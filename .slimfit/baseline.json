@@ -211,14 +211,6 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/UIKitCanvas.swift",
-      "prod_lines": 478,
-      "commits_90d": 27,
-      "commits_total": 27,
-      "reason": "the iOS half of Canvas, the same interface as AppKitCanvas.swift's; its size and churn are UIKit's behaviours learned from captures, every helper private"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Wire.swift",
       "prod_lines": 346,
       "commits_90d": 16,
@@ -360,6 +352,14 @@
       "commits_90d": 24,
       "commits_total": 24,
       "reason": "the one home of what a project's files are (Ownership, File, files, targets, project_yaml, checks): every command that writes or reads a project goes through files(); its churn is new template files and targets, each a table row; splitting the tables apart would leak the project's shape into each caller"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/UIKitCanvas.swift",
+      "prod_lines": 699,
+      "commits_90d": 60,
+      "commits_total": 60,
+      "reason": "the iOS host's one canvas: draw, png, found and readings behind Canvas, used through Session alone; its churn is what UIKit draws and how it is read (inspectors, maps, charts, truncation), each asserted by the simulator and host tests; it is the deep side of the Canvas seam AppKitCanvas mirrors"
     }
   ],
   "kept_spans": [
