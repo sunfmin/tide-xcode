@@ -29,9 +29,10 @@ export TIDE_CLI_SCRATCH
 # before it returns, however it ends: some leave the session factorium ends
 # with the gate, and their builds would write into the checkout after it is
 # gone (scripts/procs-left.sh, tide-xcode#393). By the trap, and by a watcher
-# of its own session where a SIGKILL runs no trap.
-scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$
-trap 'scripts/procs-left.sh end "$TIDE_CLI_SCRATCH" $$; scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
+# of its own session, which a gate ended by a signal leaves running 5 s: a
+# SIGKILL runs no trap, and factorium's misses compilers started meanwhile.
+watcher=$(scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$)
+trap 'ended=$?; [ "$ended" -ge 128 ] || kill "$watcher" 2>/dev/null; scripts/procs-left.sh end "$TIDE_CLI_SCRATCH" $$ "$watcher"; scripts/scratch-left.sh sweep "$TIDE_CLI_SCRATCH"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
