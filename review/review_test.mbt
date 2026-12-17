@@ -1837,6 +1837,18 @@ test "the reviewer is told to warn on a signature drawn in the sidebar beside an
 }
 
 ///|
+test "the reviewer is told to weigh a wide grid drawn at the phone's size over a window left half blank" {
+  let told = @review.instructions
+  for
+    line in [
+      "its cells no larger than the iPhone's", "more than half the window under it blank",
+      "Raise nothing about it when the plan says what the room holds",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "many_fits: `list-many` with nothing beyond its capture at `large` warns, per platform; one that scrolls there does not" {
   let many = (platform, size, text_size, below : Double?) => {
     let host = if platform == "macOS" { "macOS" } else { "iOS" }
