@@ -1075,7 +1075,9 @@ async test "help design says which side of a wide window the content takes, with
       ".onDeleteCommand { if let id = opened?.id { send(.delete(id: id)) } }", "the starter's Delete-key test presses it there",
       "`alone(on: DesignTokens.Colors.surfaceBase)`", "ItemDetailScreen(item: item, closes: true, send: send)",
       "`closes` is a parameter the detail screen gains", "ToolbarItem(placement: .cancellationAction)",
-      "Image(systemName: \"xmark\")", "the inspector's size class is compact",
+      "Image(systemName: \"xmark\")", "the inspector's size class is compact", "Image(systemName: \"sidebar.trailing\")",
+      ".keyboardShortcut(.cancelAction)", "CommandGroup(after: .sidebar)", ".keyboardShortcut(\"i\", modifiers: [.command, .option])",
+      "The Mac's Close is the toolbar's Hide Inspector",
     ] {
     assert_true(out.contains(line), msg=line)
   }
