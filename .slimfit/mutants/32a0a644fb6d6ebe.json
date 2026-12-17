@@ -1,0 +1,34 @@
+{
+  "tree": "7e2f153ca4962106d92bae3823a4a531f2538042+c421e193a19b8bb0",
+  "picker": "codex:01a2819b-0040-75b3-b7f7-9b95eadaf790:default",
+  "author": "claude-code:db4cb315-b169-5376-ad7a-c064f9c0880e:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/evidence.mbt:280:36: replace n > most with true in Evidence::shared [m-7e30c1e19650fe60]",
+        "why": "The fixture puts the largest count last, so overwriting it with each variant's count produces the expected result.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:819:61: replace + with - in taste [m-f8fe7611cb6dc091]",
+        "why": "The card and clipped row extend well past the window foot, leaving boxes at or within half a point of the edge untested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:826:26: replace && with || in taste [m-43f6560c325b3207]",
+        "why": "The undo fixture has a genuinely clipped container, while the two-sibling control has no container that could spuriously make an overlapping pair look like scrolling content.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:844:12: replace scrolls(bb, past_head) && ab.y + ab.h <= middle && (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) with false in taste [m-ca5db672a55694be]",
+        "why": "The added case exercises a bottom inset, so disabling top inset detection could leave its spacing assertions unchanged.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 58
+}
