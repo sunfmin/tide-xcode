@@ -114,33 +114,26 @@ enum Accessibility {
         }
     }
 
-    /// The font `element`'s text is drawn in: its AppKit control's, or as
-    /// the attributed text of a SwiftUI `Text`, or the attributed label of
-    /// its control, names it (macOS 27.2).
-    static func font(_ element: NSObject, text: String?) -> TextFont? {
-        if let own = ownFont(element) { return TextFont(name: own.fontName, points: own.pointSize) }
-        return TextFont.least(TextFont.fonts(of: said(element, text: text)) { attributes in fontName(attributes).map { ($0.name, Double($0.size)) } })
-    }
-
-    /// `text`, `element`'s words, set in the fonts it is drawn in, as
-    /// `font` reads them; nil where a font is not named, or is none this
-    /// process can make.
-    static func words(_ element: NSObject, text: String?) -> NSAttributedString? {
-        guard let text, !text.isEmpty else { return nil }
-        if let own = ownFont(element) { return NSAttributedString(string: text, attributes: [.font: own]) }
-        guard let said = said(element, text: text), said.length > 0 else { return nil }
-        let words = NSMutableAttributedString(string: said.string)
-        var known = true
-        said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
-            guard let (name, size) = fontName(attributes), let font = font(named: name, size: size) else { known = false; return }
-            words.addAttribute(.font, value: font, range: range)
+    /// `element`'s `text` as it is drawn: the font of its smallest run, and
+    /// its words set in their fonts, nil where a run's font is not named or
+    /// is none this process can make. Its AppKit control's font, or the
+    /// attributed text of a SwiftUI `Text`, or the attributed label of its
+    /// control, names them (macOS 27.2).
+    static func typeset(_ element: NSObject, text: String?) -> (font: TextFont?, words: NSAttributedString?) {
+        if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
+            return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }
-        return known ? words : nil
-    }
-
-    /// The font an AppKit control draws `element`'s text in, if it does.
-    private static func ownFont(_ element: NSObject) -> NSFont? {
-        (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font
+        guard let said = said(element, text: text) else { return (nil, nil) }
+        var fonts: [TextFont] = []
+        let words = NSMutableAttributedString(string: said.string)
+        var known = said.length > 0
+        said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
+            guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
+                  let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { known = false; return }
+            fonts.append(TextFont(name: name, points: size))
+            if let made = Accessibility.font(named: name, size: size) { words.addAttribute(.font, value: made, range: range) } else { known = false }
+        }
+        return (TextFont.least(fonts), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
@@ -157,13 +150,6 @@ enum Accessibility {
             said = element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AXAttributedDescription")) as? NSAttributedString
         }
         return said
-    }
-
-    /// The font a run of an attributed accessibility text names (`AXFont`).
-    private static func fontName(_ attributes: [NSAttributedString.Key: Any]) -> (name: String, size: CGFloat)? {
-        guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
-              let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { return nil }
-        return (name, size)
     }
 
     /// The font `name` names: the system's (`.SFNS-Semibold`) by its weight
@@ -705,6 +691,7 @@ final class Canvas {
                 // (macOS 27.2).
                 let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
+                let typeset = Accessibility.typeset(element, text: text)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -713,10 +700,10 @@ final class Canvas {
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     // The sidebar sets each text of a row to one line.
-                    overflows: mapped == "text" && Accessibility.words(element, text: text).map { Evidence.overflows($0, in: frame.size) } == true,
+                    overflows: mapped == "text" && typeset.words.map { Evidence.overflows($0, in: frame.size) } == true,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
-                    font: Accessibility.font(element, text: text),
+                    font: typeset.font,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
                     words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))
