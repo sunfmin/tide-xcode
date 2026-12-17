@@ -352,6 +352,14 @@
       "commits_90d": 32,
       "commits_total": 32,
       "reason": "the review workflow's one concept, request, verdict and record, and the digests that bind them, behind a small interface (request, Verdict::read, Record and their seals); its churn is the review's rules and messages changing, each tested in review_test.mbt; no shallow layer or pass-through to remove"
+    },
+    {
+      "suite": "moonbit",
+      "file": "project/files.mbt",
+      "prod_lines": 556,
+      "commits_90d": 24,
+      "commits_total": 24,
+      "reason": "the one home of what a project's files are (Ownership, File, files, targets, project_yaml, checks): every command that writes or reads a project goes through files(); its churn is new template files and targets, each a table row; splitting the tables apart would leak the project's shape into each caller"
     }
   ],
   "kept_spans": [
