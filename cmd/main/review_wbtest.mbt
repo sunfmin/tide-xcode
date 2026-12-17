@@ -1073,6 +1073,7 @@ async test "help design says which side of a wide window the content takes, with
       ".inspector(isPresented:", "`beside` is a parameter the list screen gains",
       "an accent that reads 4.5:1 on white may not there", "shown `alone()`, which holds their lines to a readable length",
       ".onDeleteCommand { if let id = opened?.id { send(.delete(id: id)) } }", "the starter's Delete-key test presses it there",
+      "`alone(on: DesignTokens.Colors.surfaceBase)`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
