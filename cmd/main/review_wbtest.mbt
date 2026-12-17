@@ -1084,3 +1084,18 @@ async test "help design says which side of a wide window the content takes, with
     assert_true(out.contains(line), msg=line)
   }
 }
+
+///|
+async test "help design says a chart and its list are not both whole, a chart is read by its labels, and a color means one thing" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "A chart and a list of the same items are not both whole on one screen", "Either the chart is the way in, a mark pressed opening its item, and the list is short or a step away",
+      "or the list is the screen and the chart a small header over it", "a label at the mark or line it explains, no caption saying how to read it",
+      "One color means one thing on a screen", "A chart over a list stays a fair answer",
+      "The check is asked again where a chart or drawing on the screen already marks the same thing",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+}
