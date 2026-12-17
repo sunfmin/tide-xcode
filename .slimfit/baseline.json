@@ -344,6 +344,14 @@
       "commits_90d": 49,
       "commits_total": 49,
       "reason": "one module behind one entry, taste(capture, gather), its many thresholds each a named constant recorded in ADR 0003: its churn is the rules being tuned on new trials' captures, each with its test in taste_test.mbt; splitting it by rule would spread one pass over the capture's elements across files and add pass-through, not depth"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/workflow.mbt",
+      "prod_lines": 904,
+      "commits_90d": 32,
+      "commits_total": 32,
+      "reason": "the review workflow's one concept, request, verdict and record, and the digests that bind them, behind a small interface (request, Verdict::read, Record and their seals); its churn is the review's rules and messages changing, each tested in review_test.mbt; no shallow layer or pass-through to remove"
     }
   ],
   "kept_spans": [
