@@ -475,6 +475,14 @@
       "end": 796,
       "hash": "389e0a3db3e671d0",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver pushes each frame to every attached client, and a reload starts a new generation', 'webdriver reloads on a saved source without a restart', 'webdriver reconnects a socket, and tears a session and then the endpoint down' and 'webdriver clicks, types and scrolls the Tasks list through its own views' assert the actions, frames, reloads and BiDi events these lines answer"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/approval.mbt",
+      "start": 15,
+      "end": 230,
+      "hash": "0604984df92b00b8",
+      "reason": "run through the built program by cmd/main/approval_wbtest.mbt: 'inspect opens a core flow only on the pinned owner's signed verdicts, and keeps it closed on forged, stale and insufficient ones', 'inspect opens an iOS and Mac flow on each host's manifest...' and 'inspect keeps an approval of a capture drawn again one colour level apart...' assert each integration these lines decide from the verdicts, signatures, captures and manifests"
     }
   ],
   "kept_levels": [
