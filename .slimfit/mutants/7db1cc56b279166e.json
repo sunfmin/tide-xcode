@@ -1,0 +1,34 @@
+{
+  "tree": "45f492dbb22a019aa4c65075f4b5da44f6741378+d1fba762150c532c",
+  "picker": "codex:01a28208-bb50-7b73-a93a-f752fb9e0287:default",
+  "author": "claude-code:1999ab8f-a5d3-5c40-be53-84637fed3395:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:930:44: replace false with true in taste [m-4946198a84360fe5]",
+        "why": "The fixtures provide a parent or window frame, so they may miss spacing warnings being suppressed when neither frame can be resolved.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:943:28: replace && with || in taste [m-0345d3a479b42b0c]",
+        "why": "The plot below the header can join the row without changing its widest gap or trailing edge, so the fixture may miss the relaxed overlap check.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:955:22: replace + with - in taste [m-03211c10627a1ded]",
+        "why": "The fixtures use a 16 pt parent inset and leave the half-point tolerance at the largest spacing step untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:957:42: replace + with - in taste [m-0294089fe8c17b1d]",
+        "why": "No fixture puts the first row element at the maximum allowed offset from the content's leading edge.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 67
+}

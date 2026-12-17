@@ -2704,3 +2704,43 @@ test "spacing: the gaps Spacer() sets across a row are the width's, not judged" 
   assert_eq(finds("spacing", header(8)), [])
   assert_eq(finds("spacing", header(6)), ["spacing:S/s#tasted"])
 }
+
+///|
+test "spacing: a Spacer()'s row may sit the scale's largest step in, and start that step past the content; one with nothing to run to is judged" {
+  // The card padded 24 pt, the scale's largest step: the row runs from
+  // its padding to its trailing padding, the gaps the width's.
+  let card = el("card", "container", [16, 400, 361, 120])
+  assert_eq(
+    finds("spacing", [
+      card,
+      line("mellow", "Mellow", [40, 469, 80, 15.5]),
+      line("acidity", "Acidity", [139, 469, 92, 15.5]),
+      line("bright", "Bright", [250, 469, 103, 15.5]),
+    ]),
+    [],
+  )
+  // Padded 16 pt, a plot at the padding, the header's row starting 24 pt
+  // past it (a Label's wider symbol): still the width's.
+  assert_eq(
+    finds("spacing", [
+      card,
+      el("plot", "button", [32, 472, 44, 44], fields={ "label": "Dot" }),
+      line("body", "Body", [56, 416, 80, 39.5]),
+      line("acidity", "Acidity", [155, 416, 92, 39.5]),
+      line("tasted", "Buy again", [266, 416, 95, 39.5]),
+    ]),
+    [],
+  )
+  // Neither a container nor a window to run to: the gap is the app's.
+  assert_eq(
+    finds(
+      "spacing",
+      [
+        line("mellow", "Mellow", [32, 469, 80, 15.5]),
+        line("acidity", "Acidity", [131, 469, 92, 15.5]),
+      ],
+      size="free",
+    ),
+    ["spacing:S/s#acidity"],
+  )
+}
