@@ -70,7 +70,8 @@ public struct Element: Codable, Equatable {
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
-    /// of an iPad's sidebar or inspector, or a stock Form's section on it,
+    /// of a regular-width sidebar or inspector (an iPad's, iPhone Duo's
+    /// unfolded), or a stock Form's section on it,
     /// with nothing of the app's drawn on most of it, or where too little
     /// is left of that area (`Evidence.open`); on that glass, only what the
     /// app draws is read, never the glass around it. With a `foreground`,

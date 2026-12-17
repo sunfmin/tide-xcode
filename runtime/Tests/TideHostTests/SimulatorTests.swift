@@ -1511,10 +1511,10 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// An iPad sidebar's glass is the system's color, so what only shows it
-    /// (the column, its list, a stock row) has no `background`; what the
-    /// app fills, a row or the whole column, has the color it fills it
-    /// with. Opt in as the tests above.
+    /// An iPad sidebar's glass is the system's color, and so is iPhone Duo's
+    /// unfolded, so what only shows it (the column, its list, a stock row)
+    /// has no `background`; what the app fills, a row or the whole column,
+    /// has the color it fills it with. Opt in as the tests above.
     func testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("leases simulators: TIDE_SIMULATOR_TESTS=1 runs it")
@@ -1545,16 +1545,18 @@ final class SimulatorTests: XCTestCase {
             }
         }
         defer { hosts.close() }
-        for dark in [false, true] {
+        // iPhone Duo unfolded is an iPad at regular width: its sidebar is
+        // the system's as well.
+        for (platform, width, height, dark) in [("iPad", 1032.0, 1376.0, false), ("iPad", 1032, 1376, true), ("iPhone Duo", 951, 669, false), ("iPhone Duo", 951, 669, true)] {
             func elements(_ scenario: String) throws -> [Element] {
-                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark)
-                return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+                let variant = Variant("v", platform: platform, width: width, height: height, dark: dark)
+                return try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario).png").path).elements
             }
             let loaded = try elements("list-loaded")
             func row(_ id: String) throws -> String? { try Self.rowFill(id, in: loaded) }
             let column = try XCTUnwrap(loaded.first { $0.role == "sidebar" })
             let list = try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame[2] == column.frame[2] })
-            let said = dark ? "dark" : "light"
+            let said = "\(platform), \(dark ? "dark" : "light")"
             XCTAssertNil(column.background, said)
             XCTAssertNil(list.background, said)
             XCTAssertNil(try row("item-first"), "a stock row, \(said)")
