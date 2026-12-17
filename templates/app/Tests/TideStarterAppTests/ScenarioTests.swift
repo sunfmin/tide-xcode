@@ -85,7 +85,8 @@ final class ScenarioTests: XCTestCase {
     func testBothWaysToAddOnAnEmptyListHaveOneLabel() {
         let run = TideStarter.scenarios.first { $0.id == "list-empty" }!.finish
         let adds = TideStarter.semantics(of: run.state).filter { [StarterID.add, StarterID.addFirst].contains($0.id) }
-        XCTAssertEqual(adds.map(\.label), ["Add Item", "Add Item"])
+        XCTAssertEqual(adds.count, 2)
+        XCTAssertEqual(adds[0].label, adds[1].label)
     }
 
     func testAddingWhileAnItemIsOpenOpensTheNewOneInItsPlace() {
@@ -203,7 +204,7 @@ final class ScenarioTests: XCTestCase {
         func shown() -> [String] { state.items.map(\.id) }
         send(.delete(id: second))
         send(.delete(id: first))
-        XCTAssertEqual(manager.undoActionName, String(localized: "Delete Item", bundle: .module))
+        XCTAssertEqual(manager.undoActionName, String(localized: StarterWord.deleteItem))
         manager.undo()
         XCTAssertEqual(shown(), ids(without: second))
         manager.redo()
@@ -283,7 +284,7 @@ final class ScenarioTests: XCTestCase {
     /// loading ends.
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
-        let newItem = String(localized: "New Item", bundle: .module)
+        let newItem = String(localized: StarterWord.newItem)
         var spaced = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
         spaced.send(.editTitle(text: "  "))
         let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) } + [("spaced", spaced.state)]
@@ -295,7 +296,7 @@ final class ScenarioTests: XCTestCase {
                 guard case .detail(let id)? = state.path.last else { return nil }
                 return state.items.first { $0.id == id }
             }()
-            let title = opened.map { $0.isBlank ? newItem : $0.title } ?? String(localized: "Items", bundle: .module)
+            let title = opened.map { $0.isBlank ? newItem : $0.title } ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false

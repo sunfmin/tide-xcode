@@ -325,10 +325,10 @@ test "a key the written sources use that the project's catalog lacks is untransl
 ///|
 test "a starter key the project's kept sources renamed is untranslated in no locale" {
   let path = "Sources/TodoApp/Localizable.xcstrings"
-  let screens = "Sources/TodoApp/Screens.swift"
+  let model = "Sources/TodoApp/Model.swift"
   let old = @project.files(manifest(), system())
   let (_, ledger) = @project.plan(old, None, Map([]))
-  // The app renamed `Add Item` in its screens and its catalog, translated.
+  // The app renamed `Add Item` in its model and its catalog, translated.
   let renamed = (text : String) => {
     text.replace_all(old="\"Add Item\"", new="\"Add Mushroom\"")
   }
@@ -338,10 +338,10 @@ test "a starter key the project's kept sources renamed is untranslated in no loc
       f.path.has_prefix("Sources/TodoApp/") && f.path.has_suffix(".swift")
     })
     .map(f => {
-      (f.path, if f.path == screens { renamed(f.content) } else { f.content })
+      (f.path, if f.path == model { renamed(f.content) } else { f.content })
     })
   let disk = written(old)
-  disk[screens] = @project.digest(renamed(content(old, screens)))
+  disk[model] = @project.digest(renamed(content(old, model)))
   disk[path] = @project.digest(own)
   let next = @project.files(
     manifest(),
@@ -349,19 +349,19 @@ test "a starter key the project's kept sources renamed is untranslated in no loc
     own=Map::from_array([(path, own)]),
   )
   let (steps, _) = @project.plan(next, Some(ledger), disk)
-  assert_eq(action(steps, screens), Some(Kept))
+  assert_eq(action(steps, model), Some(Kept))
   assert_eq(@project.untranslated(manifest(), next, steps, sources), [])
-  // A build that writes the screens otherwise offers its text beside them:
+  // A build that writes the model otherwise offers its text beside it:
   // the project's still holds no `Add Item`.
   let offered = next.map(f => {
-    if f.path == screens {
+    if f.path == model {
       @project.File::{ ..f, content: f.content + "// next build\n", }
     } else {
       f
     }
   })
   let (steps, _) = @project.plan(offered, Some(ledger), disk)
-  assert_eq(action(steps, screens), Some(Conflict))
+  assert_eq(action(steps, model), Some(Conflict))
   assert_eq(@project.untranslated(manifest(), offered, steps, sources), [])
 }
 
