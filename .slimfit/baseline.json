@@ -467,6 +467,14 @@
       "end": 471,
       "hash": "1e4067f1c98da292",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver discovers, selects, resets and changes the variant of the Tasks views, and inspects them', 'webdriver clicks, types and scrolls the Tasks list through its own views', 'webdriver refuses a port it cannot take' and the shared Moonlight conformance suite assert the Classic commands' values and errors this serving and answering decides"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 563,
+      "end": 796,
+      "hash": "389e0a3db3e671d0",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt: 'webdriver pushes each frame to every attached client, and a reload starts a new generation', 'webdriver reloads on a saved source without a restart', 'webdriver reconnects a socket, and tears a session and then the endpoint down' and 'webdriver clicks, types and scrolls the Tasks list through its own views' assert the actions, frames, reloads and BiDi events these lines answer"
     }
   ],
   "kept_levels": [
