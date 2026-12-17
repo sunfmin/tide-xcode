@@ -47,6 +47,10 @@ None, because a to-do's subject is its words: a picture or a chart beside them w
 
 `Sources/<Name>App/Sample.swift` holds every sample the previews, scenarios, captures and store screenshots show: plausible items a person would write, a long title and more items than a screen holds (AD-188, AD-189, AD-190).
 
+How much a person has after some months of use, which `list-loaded`, the first picture, and the store's screenshots show: a few open to-dos, three, one of them done, as a to-do list is worked down as it grows. A bookshelf or a garden would have dozens; three would show an app somebody has just installed.
+
+`list-many` holds more than the largest screen it is drawn on holds at the base text size, so its captures show the list scroll: thirty, past the 13-inch iPad's sidebar of about 22 rows and the Mac window's 15 (`many_fits`).
+
 ## Reviewed against the brief and the catalog
 
 What the review changed from the first draft, kept so the next review starts from it (AD-152):

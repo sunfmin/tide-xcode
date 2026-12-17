@@ -12,7 +12,7 @@ extension TideStarter {
     /// read these, and nothing else.
     public static let scenarios: [Scenario<TideStarter>] = [
         Scenario(
-            "list-loaded", "Three items", state: AppState(list: .loaded(sample)),
+            "list-loaded", "What a person has after some months of use", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
         ),
@@ -101,7 +101,7 @@ extension TideStarter {
     }
 }
 
-#Preview("Three items") { TideStarter.preview("list-loaded") }
+#Preview("Loaded") { TideStarter.preview("list-loaded") }
 #Preview("Empty") { TideStarter.preview("list-empty") }
 #Preview("Long title") { TideStarter.preview("list-long") }
 #Preview("Many items") { TideStarter.preview("list-many") }
