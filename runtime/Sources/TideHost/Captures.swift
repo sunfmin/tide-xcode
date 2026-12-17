@@ -86,7 +86,8 @@ public enum Captures {
                     } catch {
                         log("\(said): failed after \(seconds(since: start)) s: \(error)")
                         if "\(error)".contains(LoadedModule.unreadable) {
-                            unread.append(Captures.unread(variant))
+                            unread.append(Uncovered(variant: variant.id, platform: variant.platform,
+                                                  reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again"))
                             break
                         }
                         let why: Relaunch?
@@ -172,14 +173,6 @@ public enum Captures {
     static func unscaled(_ variant: Variant) -> Uncovered {
         Uncovered(variant: variant.id, platform: variant.platform,
                   reason: "variant \(variant.id) asks the text size \(variant.textSize), and this runtime draws every text size as Large (measured at launch): a capture would be no larger than the base size's. Capture it where text grows, on a device (docs/adr/0021-captures.md)")
-    }
-
-    /// Why `variant` is left out when the project's library could read no
-    /// run of it: its `TideScene` is older than this host's, which a new
-    /// device (iPhone Duo) needs.
-    static func unread(_ variant: Variant) -> Uncovered {
-        Uncovered(variant: variant.id, platform: variant.platform,
-                  reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again")
     }
 
     /// Each scenario whose expectations did not hold, with what was found,

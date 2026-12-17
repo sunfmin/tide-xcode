@@ -46,6 +46,24 @@ pub(all) struct Display {
 }
 
 ///|
+/// iPhone Duo's `side` display, `width` by `height` points at 3x, in
+/// either orientation: required from April 2027, and awaited by no approval.
+fn duo(side : String, width : Int32, height : Int32) -> Display {
+  {
+    id: "iphone-duo-\{side}",
+    name: "iPhone Duo \{side} display",
+    platform: IOS,
+    device: "iPhone Duo",
+    width,
+    height,
+    scale: 3,
+    accepted: [(width * 3, height * 3), (height * 3, width * 3)],
+    required_from: Some("2027-04-01"),
+    approved: false,
+  }
+}
+
+///|
 /// The displays App Store Connect requires (Apple, “Screenshot
 /// specifications”, read 2026-12-13, ADR 0010), by the platform that
 /// requires each: an iPhone with Dynamic Island, medium display, portrait;
@@ -66,30 +84,8 @@ let required_displays : Array[Display] = [
     required_from: None,
     approved: true,
   },
-  {
-    id: "iphone-duo-outer",
-    name: "iPhone Duo outer display",
-    platform: IOS,
-    device: "iPhone Duo",
-    width: 466,
-    height: 678,
-    scale: 3,
-    accepted: [(1398, 2034), (2034, 1398)],
-    required_from: Some("2027-04-01"),
-    approved: false,
-  },
-  {
-    id: "iphone-duo-inner",
-    name: "iPhone Duo inner display",
-    platform: IOS,
-    device: "iPhone Duo",
-    width: 669,
-    height: 951,
-    scale: 3,
-    accepted: [(2007, 2853), (2853, 2007)],
-    required_from: Some("2027-04-01"),
-    approved: false,
-  },
+  duo("outer", 466, 678),
+  duo("inner", 669, 951),
   {
     id: "ipad-13",
     name: "iPad 13-inch display",
@@ -115,17 +111,6 @@ let required_displays : Array[Display] = [
     approved: true,
   },
 ]
-
-///|
-/// Whether App Store Connect requires `self` on `today`, `YYYY-MM-DD`: a
-/// display it does not yet is drawn and reviewed, but its screenshot gap is
-/// `advised` until the day it does.
-pub fn Display::required(self : Display, today~ : String) -> Bool {
-  match self.required_from {
-    Some(from) => today >= from
-    None => true
-  }
-}
 
 ///|
 /// The displays `m`'s platforms require screenshots of.
@@ -234,7 +219,7 @@ pub fn screenshot_gaps(
   let drawable = []
   let gap = (into : Array[Gap], shot : Shot, message : String, fix : String) => {
     let (weight, until) = match shot.display.required_from {
-      Some(from) if !shot.display.required(today~) =>
+      Some(from) if today < from =>
         (Advised, " (App Store Connect takes it, and requires it from \{from})")
       _ => (Blocking, "")
     }

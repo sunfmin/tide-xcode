@@ -74,7 +74,7 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
 
     /// Whether its device is a phone, the iPhone Duo too: the idiom its
     /// window takes.
-    public var phone: Bool { platform == "iPhone" || platform == "iPhone Duo" }
+    public var phone: Bool { target == "iOS" }
 
     /// Whether its window is of regular width, as its split view, `wide`
     /// and inspector take it: an iPad's and a Mac's, and the iPhone Duo's

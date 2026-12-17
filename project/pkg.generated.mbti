@@ -193,7 +193,6 @@ pub(all) struct Display {
   required_from : String?
   approved : Bool
 }
-pub fn Display::required(Self, today~ : String) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub struct Element {
