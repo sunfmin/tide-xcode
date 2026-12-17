@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A reason that speaks only of the pane does not answer it.",
+  "source": "docs/adr/0062-the-content-takes-the-wide-place.md:11",
+  "why": "held by the review test that asserts the reviewer's words"
+}

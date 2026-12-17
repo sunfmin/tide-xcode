@@ -245,13 +245,8 @@ final class Canvas {
             return ["\(ObjectIdentifier(controller)) \(view.convert(view.bounds, to: window))"]
                 + controller.children.flatMap(shown) + (controller.presentedViewController.map(shown) ?? [])
         }
-        let deadline = Date().addingTimeInterval(1)
-        var last = shown(container)
-        var since = Date()
-        while transitioning(container) || lowering(window) || Date().timeIntervalSince(since) < Self.stillFor, Date() < deadline {
+        Still.wait(within: 1, still: Self.stillFor, busy: { transitioning(container) || lowering(window) }, shown: { shown(container) }) {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
-            let now = shown(container)
-            if now != last { (last, since) = (now, Date()) }
         }
         window.layoutIfNeeded()
         focusList()
