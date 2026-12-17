@@ -250,12 +250,24 @@ final class ScenarioTests: XCTestCase {
         window.contentView = NSHostingView(rootView: ShownApp(app: app))
         window.orderBack(nil)
         defer { window.close() }
-        // The first view to take the keys itself: the sidebar's table, or what
-        // stands in the window's key loop for a focusable view; not a text,
-        // where Delete edits the words, nor the scroll view around a list.
+        // The items' column, wherever the window has it: the first a split
+        // view arranges, the sidebar's or the content's of a wide layout
+        // (its inspector beside it), not the opened item's pane; the whole
+        // window where there is no split view.
+        func splits(_ views: [NSView]) -> NSSplitView? {
+            guard !views.isEmpty else { return nil }
+            return views.lazy.compactMap { $0 as? NSSplitView }.first ?? splits(views.flatMap(\.subviews))
+        }
+        func column() -> NSView? { splits([window.contentView].compactMap { $0 })?.arrangedSubviews.first ?? window.contentView }
+        // The first view there to take the keys itself: the sidebar's table,
+        // or what stands in the window's key loop for a focusable view; not a
+        // text, where Delete edits the words (a field, or a selectable text
+        // SwiftUI draws in an AppKitTextInteractionView, as a grouped form's
+        // LabeledContent value), nor the scroll view around a list.
         func items(_ view: NSView?) -> NSView? {
             guard let view else { return nil }
-            let passes = view is NSTextField || view is NSText || view is NSTextInputClient || view is NSScrollView || view is NSClipView
+            let text = view is NSTextField || view is NSText || view is NSTextInputClient || "\(type(of: view))".contains("Text")
+            let passes = text || view is NSScrollView || view is NSClipView
             if view.acceptsFirstResponder, !passes { return view }
             return view.subviews.lazy.compactMap(items).first
         }
@@ -263,8 +275,9 @@ final class ScenarioTests: XCTestCase {
             let end = Date().addingTimeInterval(5)
             while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         }
-        wait { items(window.contentView) != nil }
-        let focused = try XCTUnwrap(items(window.contentView), "nothing but a text takes the focus")
+        wait { items(column()) != nil }
+        let place = column() === window.contentView ? "the window" : "the window's first column, the items' beside the opened one"
+        let focused = try XCTUnwrap(items(column()), "nothing but a text takes the focus in \(place)")
         window.makeFirstResponder(focused)
         let press = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
@@ -275,7 +288,7 @@ final class ScenarioTests: XCTestCase {
         wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < TideStarter.sample.count }
         XCTAssertEqual(
             app.run.state.items.map(\.id), ids(without: second),
-            "Delete on \(type(of: focused)) deleted nothing: give the view holding the items .focusable() and .onDeleteCommand"
+            "Delete on \(type(of: focused)) in \(place) deleted nothing: give the view holding the items .onDeleteCommand, and .focusable() where it is no List"
         )
         wait { window.undoManager?.canUndo == true }
         window.undoManager?.undo()
