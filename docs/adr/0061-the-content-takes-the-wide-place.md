@@ -10,6 +10,8 @@ On a regular-width iPad and the Mac the content decides the layout. Rows of word
 
 The reviewer raises one Warning, as for a kept habit: AD-148 first, AD-164 after it, no element. It fires when the first screen with content, on a regular-width iPad or the Mac, draws the signature, a grid, a chart or a drawing in the sidebar beside an empty pane. A reason that speaks only of the pane does not answer it.
 
+The iOS host draws a capture once the controllers shown, and where each is drawn, have held still for 50 ms, within its second for a transition. SwiftUI shows an inspector or a sheet some turns after the state asks for it, before any transition: a grid app laid out this way drew no inspector in 5 to 20 of its 48 captures of an opened item, and none of 144 since, at about 10 s more for its 240 captures.
+
 ## Rejected
 
 A choice at `new`, or a module `add` brings: a second root kept in the starter, built and tested on every platform, for a change of two dozen lines an app makes once.
