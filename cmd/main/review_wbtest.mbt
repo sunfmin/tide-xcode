@@ -167,7 +167,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (208, []))
+    assert_eq((entries.length(), problems), (220, []))
   })
 }
 
