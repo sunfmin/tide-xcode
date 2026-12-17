@@ -8,6 +8,8 @@ iPhone Duo unfolded is an iPhone at regular width, and its split view's sidebar 
 
 An iPad draws that glass behind the column's own view, so drawing the view alone leaves it out. On the iPhone idiom UIKit draws it inside the view, as a visual effect's background (`_UIVisualEffectBackgroundView`) under the app's content. The host leaves that layer out of what the column draws, so the glass reads as clear in both.
 
+A List's selected row on that glass is drawn the same way, on either device, so its grey under the row's content (#CED2DC on an iPad, #EBEBEB on the Duo, in light) is no `background` either: the system's selection, as [ADR 0076](0076-a-lists-selection-is-the-systems.md) has it. A row the app fills keeps its color.
+
 ## Rejected
 
 Reading the glass's color by value: dark #383D40 and light #FFFFFF, and an app's own fill of either would pass. Keying the exemption to the iPad: the Duo's sidebar is the same.
