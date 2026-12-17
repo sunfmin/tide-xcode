@@ -631,7 +631,8 @@ pub(all) enum Answer {
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
   /// not hold, those whose screen runs past their captures and where, those
-  /// whose live map was drawn without its tiles and where, those
+  /// whose live map was drawn without its tiles and where, each ID several
+  /// elements of one capture share and where, those
   /// a host did not draw with why, the platforms whose host
   /// drew nothing with why, those partial evidence left out, and each host
   /// run.
@@ -642,6 +643,7 @@ pub(all) enum Answer {
     failing~ : FixedArray[String],
     beyond~ : FixedArray[@review.StateVariants],
     mapless~ : FixedArray[@review.StateVariants],
+    shared~ : FixedArray[@review.Shared],
     uncovered~ : FixedArray[@review.Uncovered],
     failed~ : FixedArray[@review.Failed],
     left_out~ : FixedArray[@design.Platform],

@@ -210,6 +210,7 @@ pub fn Evidence::keeping(Self, Map[String, String]) -> Self
 pub fn Evidence::mapless(Self) -> Array[StateVariants]
 pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
 pub fn Evidence::revision(Self) -> String
+pub fn Evidence::shared(Self) -> Array[Shared]
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]
 pub fn Evidence::without(Self, FixedArray[@design.Platform]) -> Self
 
@@ -401,6 +402,14 @@ pub struct Scope {
   removed : FixedArray[String]
 }
 pub fn Scope::ids(Self) -> Array[String]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Shared {
+  state : String
+  id : String
+  elements : Int32
+  variants : FixedArray[String]
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Side {

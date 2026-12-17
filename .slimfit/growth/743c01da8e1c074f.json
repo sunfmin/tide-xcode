@@ -1,0 +1,10 @@
+{
+  "tree": "76e516e2c713f04cad95bb1ce7c4c3afdd49babf+440c94c20cfdca0c",
+  "lines": 42,
+  "serves": "tide-xcode#326",
+  "considered": "Reusing Evidence::states_where (it groups by state alone; shared needs state and id, and a count); a host-side check in runtime TideHost Evidence.swift (it cannot tell an app's identifier from AppKit's symbol name); changing .semantic to apply .accessibilityElement(children: .contain) (it would turn every named Button or Toggle into a container)",
+  "reviewer": "codex:01a2818a-58b8-7220-a270-3feadaf3ee59:default",
+  "author": "claude-code:4269c0d5-0e02-5842-8e74-c0a926db5651:opus",
+  "cut": "review/evidence.mbt: match the two reserved navigation IDs in the counting filter and delete the separate system_ids array; cmd/main/main.mbt: keep the shared field in the evidence output schema and point to the design topic for its meaning and remedies, which are already documented there.",
+  "answer": "Both made: system_ids is gone, the filter matches the two IDs by pattern; the evidence topic's shared sentence now only points to help design's Evidence section."
+}

@@ -131,6 +131,8 @@ async test "evidence keeps the Mac's captures when the iOS host captures nothing
     assert_true(past.has_prefix("macOS,"), msg=past)
     // As is its live map, which got no tiles.
     assert_eq(a.get("mapless"), a.get("beyond"))
+    // No two of its elements share an ID.
+    assert_eq(a.get("shared"), Some([]))
     // The evidence written names it too, beside the Mac's capture.
     let written = @review.Evidence::read(
       @json.parse(@fs.read_text(path)),

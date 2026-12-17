@@ -244,6 +244,55 @@ pub fn Evidence::mapless(self : Evidence) -> Array[StateVariants] {
 }
 
 ///|
+/// An ID several elements of one capture carry, in a state: the ID, the
+/// most elements of one capture that carry it, and the variants it is
+/// shared in. SwiftUI gives a container's identifier to each element inside
+/// it, over their own, so a finding about one of them names it no better
+/// than the rest.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Shared {
+  state : String
+  id : String
+  elements : Int32
+  variants : FixedArray[String]
+}
+
+///|
+/// Each ID several elements of one capture share, by state, in the
+/// captures' order. A stock control's parts are named as their control,
+/// an image by the symbol it draws, and each column's navigation bar and
+/// its title by the system: those are not counted.
+pub fn Evidence::shared(self : Evidence) -> Array[Shared] {
+  let found : Map[(String, String), (Int32, Array[String])] = Map([])
+  for c in self.captures {
+    let counts : Map[String, Int32] = Map([])
+    for e in c.elements {
+      if !e.part &&
+        e.role != "image" &&
+        !(e.id is ("navigation-title" | "navigation-bar")) {
+        counts[e.id] = counts.get(e.id).unwrap_or(0) + 1
+      }
+    }
+    for id, n in counts {
+      if n > 1 {
+        let (most, variants) = found.get_or_init((c.state, id), () => (0, []))
+        variants.push(c.variant.label())
+        found[(c.state, id)] = (if n > most { n } else { most }, variants)
+      }
+    }
+  }
+  found
+  .iter()
+  .map(f => {
+    state: f.0.0,
+    id: f.0.1,
+    elements: f.1.0,
+    variants: FixedArray::from_array(f.1.1),
+  })
+  .collect()
+}
+
+///|
 fn Evidence::states_where(
   self : Evidence,
   holds : (Capture) -> Bool,
