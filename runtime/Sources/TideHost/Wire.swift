@@ -131,10 +131,11 @@ public struct Mark: Codable, Equatable {
     public enum Phase: String, Codable {
         /// `swift build` of the product `of`.
         case build
-        /// The kept simulator `of` booting.
-        case boot
-        /// What the run needs, `of`, held by other runs: a kept simulator
-        /// and its twin, or the build of the iOS host's app.
+        /// A simulator of the device class `of` leased from simhangar,
+        /// its wait for the pool among it.
+        case lease
+        /// What the run needs, `of`, held by other runs: the build of the
+        /// iOS host's app.
         case wait
         /// The app launched, and its captures drawn.
         case draw

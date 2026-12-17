@@ -748,5 +748,9 @@ pub fn xcodebuild(
 ///|
 /// Whether `argv` would boot, lease or drive a simulator: a run refuses it.
 pub fn simulated(argv : Array[String]) -> Bool {
-  argv.iter().any(a => a.to_lower().contains("simulator") || a == "simctl")
+  argv
+  .iter()
+  .any(a => {
+    a.to_lower().contains("simulator") || a == "simctl" || a == "simhangar"
+  })
 }

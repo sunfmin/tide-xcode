@@ -428,6 +428,7 @@ test "no check names a simulator, on any platform" {
     @project.simulated(["xcodebuild", "-destination", "platform=iOS Simulator"]),
   )
   assert_true(@project.simulated(["xcrun", "simctl", "boot"]))
+  assert_true(@project.simulated(["simhangar", "lease"]))
 }
 
 ///|
@@ -1676,12 +1677,12 @@ test "a run's phases add up to its seconds, each from its mark to the next" {
     m
   }
   let run = [
-    mark(Boot, 0.1),
+    mark(Lease, 0.1),
     mark(Build, 17.1),
     mark(Build, 40.0),
     mark(Draw, 60.2),
     mark(Draw, 63.0),
-    mark(Boot, 63.1),
+    mark(Lease, 63.1),
     mark(Wait, 70.1),
     mark(Build, 90.1),
     mark(Draw, 91.1),
@@ -1689,14 +1690,14 @@ test "a run's phases add up to its seconds, each from its mark to the next" {
   ]
   assert_eq(@project.Phases::of(run, 104.5), {
     build: 44.1,
-    boot: 24.1,
+    lease: 24.1,
     wait: 20.0,
     draw: 16.3,
   })
   // One that ended before it marked anything never got past its build.
   assert_eq(@project.Phases::of([], 3.2), {
     build: 3.2,
-    boot: 0.0,
+    lease: 0.0,
     wait: 0.0,
     draw: 0.0,
   })

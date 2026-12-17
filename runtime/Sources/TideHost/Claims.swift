@@ -19,8 +19,8 @@ public enum Pool: String, CaseIterable, Sendable {
 
     /// The app's bundle identifiers: a Mac runs one instance of an iOS app,
     /// so each host running at once takes one no other app of them holds.
-    /// The first of `host` has no number: the kept simulators hold their
-    /// app under it.
+    /// The first of `host` has no number: a leased simulator holds its app
+    /// under it, kept installed from one lease to the next.
     public var bundleIDs: [String] {
         (1...Pool.most).map { self == .host && $0 == 1 ? "dev.tidexcode.host" : "dev.tidexcode.\(rawValue).\($0)" }
     }

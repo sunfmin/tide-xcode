@@ -255,7 +255,7 @@ pub(all) struct Outcome {
 #derive(Eq, Hash, @debug.Debug)
 pub(all) enum Phase {
   Build
-  Boot
+  Lease
   Wait
   Draw
 }

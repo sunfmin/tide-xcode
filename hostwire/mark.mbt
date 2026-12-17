@@ -4,10 +4,10 @@
 pub(all) enum Phase {
   /// `swift build` of a product.
   Build
-  /// A kept simulator booting.
-  Boot
-  /// What the run needs held by other runs: a kept simulator and its twin,
-  /// or the build of the iOS host's app.
+  /// A simulator of a device class leased from simhangar, its wait for the
+  /// pool among it.
+  Lease
+  /// What the run needs held by other runs: the build of the iOS host's app.
   Wait
   /// The app launched, and its captures drawn.
   Draw
@@ -17,7 +17,7 @@ pub(all) enum Phase {
 pub impl ToJson for Phase with fn to_json(self) {
   match self {
     Build => "build"
-    Boot => "boot"
+    Lease => "lease"
     Wait => "wait"
     Draw => "draw"
   }
@@ -27,10 +27,10 @@ pub impl ToJson for Phase with fn to_json(self) {
 pub impl @json.FromJson for Phase with fn from_json(json, path) {
   match json {
     String("build") => Build
-    String("boot") => Boot
+    String("lease") => Lease
     String("wait") => Wait
     String("draw") => Draw
-    _ => raise path.error("a phase is build, boot, wait or draw")
+    _ => raise path.error("a phase is build, lease, wait or draw")
   }
 }
 
@@ -93,7 +93,7 @@ pub fn Telling::hear(self : Telling, mark : Mark) -> Array[String] {
       "\{self.name}: " +
       (match mark.phase {
         Build => "building \{of}"
-        Boot => "booting the simulator \{of}"
+        Lease => "leasing an \{of} simulator"
         Wait => "waiting for \{of}, which other runs hold"
         Draw => "drawing"
       }),
@@ -134,7 +134,7 @@ fn Telling::ended(self : Telling, at : Double) -> Array[String] {
     "\{self.name}: " +
     (match mark.phase {
       Build => "built \{of} in \{took}"
-      Boot => "booted the simulator \{of} in \{took}"
+      Lease => "leased an \{of} simulator in \{took}"
       Wait => "waited \{took} for \{of}"
       Draw => "drew for \{took}\{self.drawn}"
     }),

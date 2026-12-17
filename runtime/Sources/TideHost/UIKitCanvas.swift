@@ -319,7 +319,7 @@ final class Canvas {
     /// What is presented that `png` does not draw: none is named, as UIKit
     /// presents a sheet, a popover and an alert in the session's own
     /// window, which `png` draws whole: a sheet is drawn and read on the
-    /// iOS host (`IOSHostTests`) and in the kept simulator
+    /// iOS host (`IOSHostTests`) and in a leased simulator
     /// (`SimulatorTests`); a popover and an alert are not yet measured.
     var undrawn: [String] { [] }
 

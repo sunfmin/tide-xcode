@@ -72,7 +72,7 @@ async test "the host's reply, catalog and files read back as the host wrote them
     None,
   )
   let mark : @hostwire.Mark = round_trip("mark.json")
-  assert_eq(mark.of, Some("tide-xcode iPhone"))
+  assert_eq(mark.of, Some("iPhone"))
   assert_eq(@hostwire.module_fault("error: x\n{\"error\":\"y\"}"), None)
 }
 

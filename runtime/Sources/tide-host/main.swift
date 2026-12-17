@@ -69,13 +69,12 @@ let usage = """
 
     --runtime picks where the iOS host's app runs: `mac`, as an iOS app
     on this Mac, signed, in this user's session on the console, locked
-    or not; `simulator`, in the kept iOS simulators, `tide-xcode iPhone`
-    and `tide-xcode iPad`, made on the newest iOS runtime installed and
-    booted once, never shut down, or their twins, `tide-xcode iPhone-2`
-    and `tide-xcode iPad-2`, while another run draws there: unsigned,
-    needing no signing credentials and no session on the console, its
-    text growing with the text size. Each iPhone variant draws in the
-    iPhone's, each iPad variant in the iPad's. Left out, `captures` runs
+    or not; `simulator`, in iOS simulators leased from simhangar's pool
+    (`simhangar --help`), of the newest iOS runtime installed, one at a
+    time: unsigned, needing no signing credentials and no session on the
+    console, its text growing with the text size. Each iPhone variant
+    draws in an iPhone, each iPad variant in an iPad, one device class
+    after another. Left out, `captures` runs
     in the simulators, and `serve`, `screenshots`, `replay` and
     `measure` on this Mac. Each capture records its runtime, `simulator`
     true in a simulator.
@@ -215,8 +214,10 @@ func main() {
             if options.device == nil, IOSHost.inSimulator(options.command, asked: options.runtime) {
                 let scratch = scratch.appendingPathComponent("ios")
                 let hosts = try SimulatorHosts(targets: options.targets) { device in
-                    try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
-                                scratch: scratch.appendingPathComponent(device), simulator: try Simulator.kept(device))
+                    try Simulator.leased(device) { simulator in
+                        try IOSHost(package: options.package, product: options.product, arguments: options.arguments,
+                                    scratch: scratch.appendingPathComponent(device), simulator: simulator)
+                    }
                 }
                 ended = { hosts.close() }
                 return hosts
