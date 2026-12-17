@@ -14,6 +14,7 @@ fn spaced(
       text_size=if big { "accessibility3" } else { "large" },
       digest=if big { "d2" } else { "d1" },
       platform~,
+      host=if platform == "macOS" { "macOS" } else { "iOS" },
       size="393x852",
       right_to_left~,
     )
@@ -142,4 +143,33 @@ test "spacing: right to left, the leading edge is the right one" {
   ]
   assert_eq(spaced(_ => pair, right_to_left=true), ["spacing:S/s#b"])
   assert_eq(spaced(_ => pair), [])
+}
+
+///|
+test "spacing: a Mac columns Form's rows are laid out by the system, the app's own stack of the same controls is judged" {
+  // pantry's add screen: each row's label text ends 8 pt before its
+  // control, named by it; the rows 5 pt apart, as macOS sets them.
+  let row = (id : String, said : String, role : String, y : Double) => {
+    [
+      line("\{id}-label", said, [16, y + 4, 46, 16], points=13),
+      el(id, role, [70, y, 300, 24], fields={ "label": Json::string(said) }),
+    ]
+  }
+  let form = [
+    ..row("quantity", "Quantity", "text_field", 400),
+    ..row("expires", "Expires", "picker", 429),
+    ..row("note", "Note", "text_field", 458),
+  ]
+  assert_eq(spaced(_ => form, platform="macOS"), [])
+  // The same controls 5 pt apart in the app's own VStack, no label beside
+  // them.
+  let own = form.filter(e => e.get("role") != Some(Json::string("text")))
+  assert_eq(spaced(_ => own, platform="macOS"), [
+    "spacing:S/s#expires", "spacing:S/s#note",
+  ])
+  // A stack the app sets above the Form is still judged.
+  let stacked = [..form, ..stack(["a", "b", "c"], 13, x=70, wide=100)]
+  assert_eq(spaced(_ => stacked, platform="macOS"), [
+    "spacing:S/s#b", "spacing:S/s#c",
+  ])
 }

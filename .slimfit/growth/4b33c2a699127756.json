@@ -1,0 +1,10 @@
+{
+  "tree": "d7ec83b9e5ce043c5ecd168e8133bdce84c11386+d1fba762150c532c",
+  "lines": 35,
+  "serves": "tide-xcode#378",
+  "considered": "the host's _FocusRingView row marking of a grouped Form (AppKitCanvas.rows(of:)), which a columns Form cannot reuse: a probe found no AppKit view or accessibility group per row; and spacing's existing exclusions in its mine list, which this one joins",
+  "reviewer": "codex:01a284c9-cef4-7fb3-82dd-0e2cfcfff35f:default",
+  "author": "claude-code:4249cf96-ed7d-5e03-9adf-4c0ca823d6bd:opus",
+  "cut": "In review/spacing.mbt, collect adjacent label–control pairs and their trailing edges once, then reuse those pairs to find shared columns and mark their rows, preserving the half-point tolerance and unnamed pairs on confirmed columns. In review/spacing_test.mbt, derive `own` by filtering the label text out of `form` and delete the three duplicate control fixtures.",
+  "answer": "made both cuts: columns_form collects each label-control pair with its trailing edge once and reuses it for the named columns and the rows; the test's own is form without its label texts"
+}

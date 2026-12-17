@@ -15,6 +15,55 @@ let seam : Double = 1.0
 let steady_within : Double = 1.0
 
 ///|
+/// How far, in points, macOS sets a `.formStyle(.columns)` Form's control
+/// after its label (macOS 27.2).
+let form_column_gap : Double = 8.0
+
+///|
+/// Which of `boxes` a Mac `.formStyle(.columns)` Form lays out in its rows:
+/// each row's label text, its trailing edge in the Form's label column, and
+/// what is level with it from the next. The Form adds no view or element of
+/// its own (macOS 27.2): its column is known where two rows or more each
+/// have a control that its label names and that starts
+/// `form_column_gap` after it.
+fn columns_form(c : Capture, boxes : Array[Element]) -> Array[Bool] {
+  let rows = boxes.map(_ => false)
+  guard c.variant.platform is MacOS else { rows }
+  // Each label, the trailing edge it ends at, and what starts the gap after
+  // it, level with it.
+  let pairs : Array[(Int32, Int32, Double)] = []
+  for t, text in boxes {
+    guard text.role == "text" && text.box() is Some(tb) else { continue }
+    let tb = tb.led(c.right_to_left)
+    let end = tb.x + tb.w
+    for e, other in boxes {
+      guard other.role != "text" && other.box() is Some(eb) else { continue }
+      let eb = eb.led(c.right_to_left)
+      if tb.y < eb.y + eb.h &&
+        eb.y < tb.y + tb.h &&
+        (eb.x - end - form_column_gap).abs() <= 0.5 {
+        pairs.push((t, e, end))
+      }
+    }
+  }
+  // A column: the trailing edge two rows or more end at, each a control
+  // its label names.
+  let named = pairs.filter(p => {
+    boxes[p.1].label is Some(label) &&
+    label != "" &&
+    boxes[p.0].text == Some(label)
+  })
+  for p in pairs {
+    let shared = named.iter().filter(q => (q.2 - p.2).abs() <= 0.5).count()
+    if shared >= 2 {
+      rows[p.0] = true
+      rows[p.1] = true
+    }
+  }
+  rows
+}
+
+///|
 /// The element `id` names in `c`, where exactly one visible element has it.
 fn Capture::only(self : Capture, id : String) -> Element? {
   let found = self.elements
@@ -61,9 +110,11 @@ fn spacing(
   // The app's elements: none the system places. A `container` is a
   // layout's (a List's or Form's section and its header, a scroll view, a
   // column), a `part` a stock control's (a Stepper's half, a Table's cell,
-  // a scroll bar), and a row or a header a stock List lays out is as wide
-  // as its section.
-  let mine = boxes.map(e => {
+  // a scroll bar), a row or a header a stock List lays out is as wide as
+  // its section, and a Mac columns Form sets its rows' labels and controls.
+  let form = columns_form(c, boxes)
+  let mine = boxes.mapi((i, e) => {
+    guard !form[i] else { return false }
     guard e.box() is Some(eb) else { return false }
     let row = boxes
       .iter()
