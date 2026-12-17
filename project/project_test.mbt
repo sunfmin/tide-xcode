@@ -286,7 +286,7 @@ test "a new project starts with the starter's design plan, the project's to rewr
   for
     line in [
       "- First screen, once it has content:", "- Kept: the check,", "- Kept: the line through a done title,",
-      "- Kept: the empty pane beside the list,",
+      "- Kept: the empty pane beside the list,", "it is the split view's sidebar, 280 pt wide, as rows of words",
     ] {
     assert_true(plan[0].content.contains(line), msg=line)
   }

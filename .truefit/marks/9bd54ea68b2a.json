@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The iOS host draws a capture once the controllers shown, and where each is drawn, have held still for 50 ms, within its second for a transition.",
+  "source": "docs/adr/0062-the-content-takes-the-wide-place.md:13",
+  "why": "held by StillTests, red without the stillness"
+}

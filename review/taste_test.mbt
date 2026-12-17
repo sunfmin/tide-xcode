@@ -2547,3 +2547,45 @@ test "spacing: a list's row scrolled under the undo bar is measured against neit
   let two = el("two", "button", [16, 298, 172.5, 100], fields={ "label": "two" })
   assert_eq(finds("spacing", [one, two], size~), ["spacing:S/s#two"])
 }
+
+///|
+test "spacing: a Mac's scroll bar is the system's, drawn on the pane's edge, and no gap is measured to it; two of the app's buttons 23 pt apart are judged" {
+  // Vedbod's pane on an 880x560 Mac window: a stack's button 20 pt in from
+  // the pane's edge, the overlay scroller the system draws on that edge.
+  let chart = el("shed.chart", "button", [300, 116, 543, 34], fields={
+    "label": "Juniper sticks",
+  })
+  let bar = el("button-2", "button", [866, 286, 11, 263], fields={
+    "label": "scroll bar",
+    "part": true,
+  })
+  let sidebar_bar = el("button", "button", [266, 496, 11, 61], fields={
+    "label": "scroll bar",
+    "part": true,
+  })
+  assert_eq(
+    finds(
+      "spacing",
+      [chart, bar, sidebar_bar],
+      platform="macOS",
+      size="880x560",
+    ),
+    [],
+  )
+  // A scroller whose bar ends 30 pt or 20 pt off the content, either side.
+  for x in [873.0, 863.0] {
+    let near = el("button-2", "button", [x, 116, 11, 263], fields={
+      "label": "scroll bar",
+      "part": true,
+    })
+    assert_eq(
+      finds("spacing", [chart, near], platform="macOS", size="880x560"),
+      [],
+    )
+  }
+  // The app's own button where the bar was is laid out by the app.
+  let own = el("more", "button", [866, 116, 11, 34], fields={ "label": "More" })
+  assert_eq(finds("spacing", [chart, own], platform="macOS", size="880x560"), [
+    "spacing:S/s#more",
+  ])
+}

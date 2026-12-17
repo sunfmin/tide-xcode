@@ -212,11 +212,17 @@ final class Canvas {
         settle()
     }
 
+    /// How long the controllers shown hold still before a frame is drawn:
+    /// three of the display's frames, as four turns of the run loop can
+    /// pass in one.
+    static let stillFor: TimeInterval = 0.05
+
     /// Turns the run loop while a view controller transition, such as a
     /// navigation push, is under way, or a bar whose title is inline still
     /// has its large title's height, for at most a second: a frame is of
     /// the state reached, never of the way to it. A scroll indicator's fade
-    /// is no transition.
+    /// is no transition. Nor is a frame drawn until the controllers shown
+    /// have held still for `stillFor`.
     private func settle() {
         func transitioning(_ controller: UIViewController) -> Bool {
             controller.transitionCoordinator != nil || controller.children.contains(where: transitioning)
@@ -228,8 +234,18 @@ final class Canvas {
             guard let bar = view as? UINavigationBar else { return view.subviews.contains(where: lowering) }
             return bar.topItem?.largeTitleDisplayMode == .never && bar.bounds.height > bar.sizeThatFits(bar.bounds.size).height + 0.5
         }
-        let deadline = Date().addingTimeInterval(1)
-        while transitioning(container) || lowering(window), Date() < deadline {
+        // The controllers drawn in the window, presented ones among them,
+        // each where it is drawn. SwiftUI shows an inspector or a sheet the
+        // state asks for some turns after the state, before any transition
+        // begins, and slides an inspector's column in with no transition: 5
+        // to 20 of 48 captures of an opened item drew none, and 1 of 96 when
+        // they held still for four turns (iOS 27.2).
+        func shown(_ controller: UIViewController) -> [String] {
+            guard controller.isViewLoaded, let view = controller.view, view.window === window, !view.isHidden else { return [] }
+            return ["\(ObjectIdentifier(controller)) \(view.convert(view.bounds, to: window))"]
+                + controller.children.flatMap(shown) + (controller.presentedViewController.map(shown) ?? [])
+        }
+        Still.wait(within: 1, still: Self.stillFor, busy: { transitioning(container) || lowering(window) }, shown: { shown(container) }) {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
         }
         window.layoutIfNeeded()

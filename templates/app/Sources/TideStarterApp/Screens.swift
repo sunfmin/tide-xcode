@@ -503,12 +503,14 @@ struct ListStatus: View {
 
     /// Shown alone in the stack, in place of the list: centred on the grouped
     /// background the list and the opened item sit on, so the screen keeps
-    /// its base from state to state. A split view's pane shows it plain.
+    /// its base from state to state, its lines a readable length in a window
+    /// as wide as an iPad's (AD-169). A split view's pane shows it plain.
     func alone() -> some View {
         #if os(macOS)
         self
         #else
-        frame(maxWidth: .infinity, maxHeight: .infinity)
+        frame(maxWidth: 560)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
         #endif
     }
