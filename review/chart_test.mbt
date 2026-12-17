@@ -1,15 +1,23 @@
 ///|
-/// A picture of a window 100 by 80 points at 2 pixels a point, as an
-/// uncompressed 24-bit bitmap written top down, as `sips` writes one: its
-/// background `bg`, each of `drawn` a rectangle `[x, y, width, height]` in
-/// pixels and its color.
+/// A picture of a window 100 points wide at 2 pixels a point, `h` pixels
+/// tall, as a bitmap of `bits` (24 or 32) a pixel written top down, as
+/// `sips` writes one, or else bottom up: its background `bg`, each of
+/// `drawn` a rectangle `[x, y, width, height]` in pixels and its color. At
+/// 32 bits it is as `sips` writes a PNG with alpha: a 124-byte header, its
+/// channels named by masks (compression 3), blue, green, red, alpha.
 fn picture(
   bg : (Int32, Int32, Int32),
   drawn : Array[((Int32, Int32, Int32, Int32), (Int32, Int32, Int32))],
+  h~ : Int32 = 160,
+  bits~ : Int32 = 24,
+  bottom_up~ : Bool = false,
 ) -> Bytes {
-  let (w, h) = (200, 160)
-  let header = 54
-  let size = header + w * h * 3
+  let w = 200
+  let depth = bits / 8
+  let stride = (w * bits + 31) / 32 * 4
+  let info = if bits == 32 { 124 } else { 40 }
+  let header = 14 + info
+  let size = header + stride * h
   let b = FixedArray::make(size, b'\x00')
   let put = (at : Int32, n : Int32, v : Int32) => {
     for i in 0..<n {
@@ -20,13 +28,21 @@ fn picture(
   b[1] = b'M'
   put(2, 4, size)
   put(10, 4, header)
-  put(14, 4, 40)
+  put(14, 4, info)
   put(18, 4, w)
-  put(22, 4, -h)
+  put(22, 4, if bottom_up { h } else { -h })
   put(26, 2, 1)
-  put(28, 2, 24)
+  put(28, 2, bits)
+  if bits == 32 {
+    put(30, 4, 3)
+    put(54, 4, 0x00ff0000)
+    put(58, 4, 0x0000ff00)
+    put(62, 4, 0x000000ff)
+    put(66, 4, 0xff000000)
+  }
   let paint = (x : Int32, y : Int32, rgb : (Int32, Int32, Int32)) => {
-    let at = header + (y * w + x) * 3
+    let row = if bottom_up { h - 1 - y } else { y }
+    let at = header + row * stride + x * depth
     b[at] = rgb.2.to_byte()
     b[at + 1] = rgb.1.to_byte()
     b[at + 2] = rgb.0.to_byte()
@@ -154,6 +170,10 @@ test "chart_empty: a chart that draws its marks, colored or grey, or a few point
     grey.push(((40, 24 + i * 24, 120, 12), (168, 168, 168)))
   }
   assert_eq(empty(picture(white, grey)), [])
+  // One bar alone, in the frame's left fifth.
+  let left = axes()
+  left.push(((24, 30, 32, 80), (67, 56, 202)))
+  assert_eq(empty(picture(white, left)), [])
   // A line in the accent color, one pixel wide, and a few points of it.
   let line = axes()
   for x in 20..<180 {
@@ -174,4 +194,43 @@ test "chart_empty: a chart with no picture read, or none that is a bitmap, is no
     unread.iter().any(f => f.finding().key().has_prefix("chart_empty:")),
   )
   assert_eq(empty(b"\x89PNG not a bitmap"), [])
+}
+
+///|
+test "chart_empty: a bitmap of 32 bits a pixel, or written bottom up, is read as one" {
+  let white = (255, 255, 255)
+  assert_eq(empty(picture(white, axes(), bits=32)).length(), 1)
+  // Bars in the frame's top rows (24 to 56), on a picture 200 pixels tall
+  // written bottom up: read from its last row, the frame shows them.
+  let bars = axes()
+  for i in 0..<3 {
+    bars.push(((40, 24 + i * 12, 120, 8), (67, 56, 202)))
+  }
+  assert_eq(empty(picture(white, bars, h=200, bottom_up=true)), [])
+  assert_eq(empty(picture(white, bars, h=200, bits=32, bottom_up=true)), [])
+}
+
+///|
+test "chart_empty: a few points of ink, colored or solid, still draw no mark" {
+  let white = (255, 255, 255)
+  // A colored dot of 25 pixels, 6 square points: fewer than 16.
+  let dot = axes()
+  dot.push(((100, 60, 5, 5), (0, 122, 255)))
+  assert_eq(empty(picture(white, dot)).length(), 1)
+  // A grey period 5 points square: 9 solid squares of 4 points, far under
+  // 1% of the frame.
+  let period = axes()
+  period.push(((100, 60, 10, 10), (60, 60, 67)))
+  assert_eq(empty(picture(white, period)).length(), 1)
+}
+
+///|
+test "chart_empty: two colors each filling half the frame take the lower as the background" {
+  // Greys 30 apart, neither ink on the other; a mark 60 from the darker
+  // and 30 from the lighter is colored ink on the darker only.
+  let dark = (100, 100, 100)
+  let light = (130, 130, 130)
+  let mark = (160, 100, 160)
+  let halves = [((100, 0, 100, 160), light), ((95, 50, 10, 10), mark)]
+  assert_eq(empty(picture(dark, halves)), [])
 }
