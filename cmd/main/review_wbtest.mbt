@@ -1084,3 +1084,37 @@ async test "help design says which side of a wide window the content takes, with
     assert_true(out.contains(line), msg=line)
   }
 }
+
+///|
+async test "chart_empty: Somn's v1 chart, its grid and rule alone, warns on the iPad's host and the Mac's; v2's bars do not" {
+  let exe = binary()
+  let found = async fn(evidence : String) -> Array[(String, Json)] {
+    let (code, json) = tide(exe, [
+      "review",
+      "request",
+      "--evidence",
+      "fixtures/chart/\{evidence}.json",
+      "--system",
+      "\{fixtures}/design-system.json",
+      "--revision",
+      "somn",
+    ])
+    assert_eq(code, 0)
+    guard field(json, "findings") is Array(findings) else { return [] }
+    findings
+    .filter(f => field(f, "rule") is String("chart_empty"))
+    .map(f => {
+      guard field(f, "key") is String(k) else { ("", Json::null()) }
+      (k, field(f, "captures"))
+    })
+  }
+  assert_eq(found("empty"), [
+    (
+      "chart_empty:list/list-loaded#nights.chart",
+      [
+        "list/list-loaded@iPadOS,1032x500,dark,en,large", "list/list-loaded@macOS,880x350,light,en,large",
+      ],
+    ),
+  ])
+  assert_eq(found("drawn"), [])
+}

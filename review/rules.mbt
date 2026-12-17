@@ -44,6 +44,8 @@ pub(all) enum Rule {
   Sample
   /// A list of many items its screen holds whole.
   ManyFits
+  /// A chart whose plot draws nothing but its axes and grid.
+  ChartEmpty
 }
 
 ///|
@@ -71,6 +73,7 @@ pub fn Rule::all() -> Array[Rule] {
     TypeScale,
     Sample,
     ManyFits,
+    ChartEmpty,
   ]
 }
 
@@ -108,6 +111,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     TypeScale => ["AD-151", "AD-144"]
     Sample => ["AD-188", "AD-191"]
     ManyFits => ["AD-190"]
+    ChartEmpty => ["AD-148"]
   }
 }
 
@@ -135,6 +139,7 @@ pub impl @help.Table for Rule with fn code(self) {
     TypeScale => "type_scale"
     Sample => "sample_content"
     ManyFits => "many_fits"
+    ChartEmpty => "chart_empty"
   }
 }
 
@@ -183,6 +188,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. Visible text that reads as developer text, judged on the words a capture shows: an element's text, or a button's label where its words are drawn (its host read their color off the capture), never a label no pixel shows, as a drawing's VoiceOver label (`Cell 1`), an interface string: words nobody writes in an app, anywhere (\{developer_phrases.join(", ")}); a word of the tool's or a test's vocabulary that people write too (\{developer_words.join(", ")}), only where the text, or one line of a row read as one element (`Test item, Due today`), holds nothing but such words, generic nouns (\{generic_nouns.join(", ")}) and numbers: `Test`, `Test item`, `test 1`, never `Test the smoke alarms`; a generic noun and a number in one such line (`Item 1`, never `Widest Row, 7 dots`), but for a `row` whose text gives its place by a second noun and number, set off by commas (`Row 3, Block 2, Churn Dash`, as a board's square or a seat is named; `Row 1`, `Row 1, Item 2` and `Cell 3, Block 2` still warn); or an identifier (`items.add`, `itemFirst`) (AD-188, AD-191)."
     ManyFits =>
       "Warning, taste. A capture of the scenario `\{many_state}`, more items than the screen holds, at the `large` text size with no `beyond`: its screen shows all it holds, so no capture shows the list scroll, its second row or its content under a bar, and the wide place stands bare beside it. Each platform is judged by its own captures, an iPad's and a Mac window's among them, the largest it is drawn on; one at an accessibility size is not, as larger text fills any screen sooner. Give `\{many_state}` more items, in the one file of sample content, than its largest screen holds at `large`: the starter's Sample.swift writes them as one list, `many` (AD-190)."
+    ChartEmpty =>
+      "Warning. A visible `chart` whose plot draws nothing but its axes, its grid and text, read off its frame in the capture's picture: no ink with more color than its background (more chroma by \{colored} of 255), and no more than \{solid_most * 100.0}% of the frame in squares \{solid_side} pt wide of solid ink, as a grid line, a dashed `RuleMark` and an axis's labels are thin and a bar, an area or a point is not. A chart that draws only thin grey or black lines (a grey `LineMark`) reads as empty too. Swift Charts draws no mark it cannot place on its scales, and says nothing: a `BarMark` given `height:` on a numeric `y` (`y: .value(\"Night\", index)`, `index` an `Int`) draws no bar. Check the marks' scale types (make that `y` categorical, `.value(\"Night\", String(index))`), then capture again. A state with nothing to chart shows its empty state in the chart's place, not a bare grid (AD-148)."
   }
 }
 
@@ -895,6 +902,17 @@ pub fn run(
             at,
             "the image `\{e.id}` is neither hidden from VoiceOver nor described",
             "describe what it conveys, or hide it from VoiceOver if it is decorative",
+          ),
+          id,
+        )
+      }
+      // A chart that draws no mark.
+      if e.role == "chart" && e.blank {
+        gather.add(
+          ChartEmpty.finding(
+            at,
+            "`\{e.id}` draws nothing but its axes and grid: no mark of its data shows",
+            "check the marks' scale types (a `BarMark` given `height:` draws nothing on a numeric `y`: make it categorical, `.value(\"…\", String(index))`), then capture again",
           ),
           id,
         )

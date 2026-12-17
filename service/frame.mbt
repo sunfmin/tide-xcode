@@ -22,19 +22,10 @@ async fn same_version(a : Picture, b : Picture) -> Bool {
     }
   }
   @scratch.with_dir("frames-", async fn(dir) {
-    let bitmap = (picture : Picture, name : String) => {
-      let path = "\{dir}/\{name}.bmp"
-      @process.run(
-        "/usr/bin/sips",
-        ["-s", "format", "bmp", picture.path, "--out", path],
-        stdin=Empty,
-        stdout=Discard,
-        stderr=Discard,
-      )
-      |> ignore
-      @fs.read_binary(path)
-    }
-    one_version(bitmap(a, "a"), bitmap(b, "b"))
+    one_version(
+      bitmap_of(a.path, "\{dir}/a.bmp"),
+      bitmap_of(b.path, "\{dir}/b.bmp"),
+    )
   }) catch {
     _ => false
   }
@@ -118,4 +109,48 @@ async fn unchanged(
     max_concurrency=comparing,
   )
   evidence.keeping(Map::from_iter(kept.iter().filter_map(k => k)))
+}
+
+///|
+/// The PNG at `png` as an uncompressed 8-bit bitmap (BMP), which
+/// `/usr/bin/sips` writes at `out`: the one way a picture's pixels are read.
+async fn bitmap_of(png : String, out : String) -> Bytes {
+  @process.run(
+    "/usr/bin/sips",
+    ["-s", "format", "bmp", png, "--out", out],
+    stdin=Empty,
+    stdout=Discard,
+    stderr=Discard,
+  )
+  |> ignore
+  let bytes = @fs.read_binary(out)
+  @fs.remove(out, allow_missing=true)
+  bytes
+}
+
+///|
+/// `evidence` with each chart read off its capture's picture, for
+/// `chart_empty`. A picture `sips` does not read leaves its charts unread.
+async fn plotted(evidence : @review.Evidence) -> @review.Evidence {
+  let charted = evidence.charted()
+  if charted.is_empty() {
+    return evidence
+  }
+  @scratch.with_dir("charts-", async fn(dir) {
+    let read = @async.all(
+      charted.mapi((i, c) => {
+        async fn() {
+          guard c.image is Some(png) else { None }
+          let bytes = bitmap_of(png, "\{dir}/\{i}.bmp") catch {
+            _ => return None
+          }
+          Some(c.plotted(bytes))
+        }
+      }),
+      max_concurrency=comparing,
+    )
+    evidence.plotted(read.iter().filter_map(c => c).collect())
+  }) catch {
+    _ => evidence
+  }
 }
