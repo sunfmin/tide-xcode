@@ -1944,17 +1944,21 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
   assert_eq(judged_warnings(o), [(first, "explained")])
   assert_eq(o.get("unused_explanations"), Some([]))
   // And on to the next revision, its record the last.
-  let v4 = request("d3")
-  let (_, again) = restating(v4, [margin(v4, "container-4")], record, [(0, 0)])
-  assert_eq(again.findings.map(f => f.key()), [first])
-  assert_eq(judged_warnings(outcome(v4, Some(again), explanations=explained)), [
-    (first, "explained"),
-  ])
   // Unanswered, the redrawn picture's warning is its own, and open.
-  let (_, apart) = restating(v4, [margin(v4, "container-4")], record, [])
-  assert_eq(judged_warnings(outcome(v4, Some(apart), explanations=explained)), [
-    ("reviewer:AD-183:list/list-loaded#container-4", "open"),
-  ])
+  let v4 = request("d3")
+  let found = [margin(v4, "container-4")]
+  for
+    c in [
+      ([(0, 0)], first, "explained"),
+      ([], "reviewer:AD-183:list/list-loaded#container-4", "open"),
+    ] {
+    let (_, again) = restating(v4, found, record, c.0)
+    assert_eq(again.findings.map(f => f.key()), [c.1])
+    assert_eq(
+      judged_warnings(outcome(v4, Some(again), explanations=explained)),
+      [(c.1, Json::string(c.2))],
+    )
+  }
   // The same entry on another state is no candidate: a new warning.
   let empty = on(
     v3b,

@@ -582,29 +582,20 @@ pub fn Record::intact(self : Record) -> Bool {
 
 ///|
 /// Whether the record judged the picture `finding` is on, the same among
-/// `captures`, and the finding may stand on it: one on the app's signature
-/// never does.
+/// `captures` (or, `redrawn`, drawn anew there), and the finding may stand
+/// on it: one on the app's signature never does.
 fn Record::holds(
   self : Record,
   finding : Judged,
   captures : Array[(String, String)],
+  redrawn~ : Bool = false,
 ) -> Bool {
   !finding.on_signature() &&
-  self.captures.iter().any(c => c.0 == finding.capture && captures.contains(c))
-}
-
-///|
-/// Whether the record judged the capture `finding` is on, and `captures`
-/// hold it drawn anew.
-fn Record::redrawn(
-  self : Record,
-  finding : Judged,
-  captures : Array[(String, String)],
-) -> Bool {
   self.captures
   .iter()
   .any(c => {
-    c.0 == finding.capture && captures.iter().any(n => n.0 == c.0 && n.1 != c.1)
+    c.0 == finding.capture &&
+    captures.iter().any(n => n.0 == c.0 && (n.1 != c.1) == redrawn)
   })
 }
 
@@ -630,19 +621,16 @@ fn Carried::new(
   last : Record?,
 ) -> Carried {
   let stands = (j : Judged) => last is Some(last) && last.holds(j, captures)
-  let standing = match last {
-    Some(last) => last.findings.iter().filter(stands).collect()
-    None => []
-  }
-  let past = match last {
-    Some(last) =>
-      last.findings
-      .iter()
-      .filter(j => {
-        j.severity == Warning && !j.on_signature() && last.redrawn(j, captures)
-      })
-      .collect()
-    None => []
+  let standing = []
+  let past = []
+  if last is Some(last) {
+    for j in last.findings {
+      if stands(j) {
+        standing.push(j)
+      } else if j.severity == Warning && last.holds(j, captures, redrawn=true) {
+        past.push(j)
+      }
+    }
   }
   let others = []
   for n, j in verdict.findings {
