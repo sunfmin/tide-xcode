@@ -396,19 +396,27 @@ final class ScenarioTests: XCTestCase {
 
     /// "New Item" is quiet in the list, and reads as a title does on the
     /// selected row: with the cursor in the field, the Mac fills that row
-    /// with a grey no quiet text reads on. Only the row's check and the
-    /// title's first letters count, not what an app adds after or under them.
+    /// with a grey no quiet text reads on. The title is found by its text,
+    /// where "New Item" draws what another title does not, so wherever the
+    /// row puts it (after its check, inset in a bubble) only its letters
+    /// count, not the check nor what an app adds after or under them.
     @MainActor
     func testNewItemIsQuietOnlyOnARowNotSelected() throws {
         func darkest(selected: Bool) throws -> CGFloat {
-            let start = ItemRow(item: Item("item-1", ""), selected: selected)
-                .fixedSize().frame(width: 40, alignment: .leading).clipped()
-            let line = try XCTUnwrap(Self.lines(start, width: 40, height: 100).first)
-            let rows = try Self.brightness(start, width: 40, height: 100)[Int(line.minY)..<Int(line.maxY)]
-            return rows.joined().min() ?? 1
+            func drawn(_ title: String) throws -> [[CGFloat]] {
+                let row = ItemRow(item: Item("item-1", title), selected: selected).fixedSize()
+                return try Self.brightness(row.frame(maxWidth: .infinity, alignment: .leading), width: 400, height: 100)
+            }
+            let letters = zip(try drawn(""), try drawn(".")).map { rows in
+                zip(rows.0, rows.1).compactMap { abs($0 - $1) > 0.1 ? $0 : nil }
+            }
+            let title = letters.drop { $0.isEmpty }.prefix { !$0.isEmpty }
+            XCTAssertFalse(title.isEmpty, "ItemRow draws an untitled item as it does one titled \".\": it shows no \"New Item\" (design/plan.md, Layout, Adding and editing)")
+            return title.joined().min() ?? 1
         }
-        XCTAssertLessThan(try darkest(selected: true), 0.25)
-        XCTAssertGreaterThan(try darkest(selected: false), 0.33)
+        let quiet = "Its row reads \"New Item\" until the title is typed, quiet unless selected (design/plan.md, Layout, Adding and editing)"
+        XCTAssertLessThan(try darkest(selected: true), 0.25, "the selected row's \"New Item\" is quiet, which its fill hides. \(quiet)")
+        XCTAssertGreaterThan(try darkest(selected: false), 0.33, "a row's \"New Item\" reads as a title, not quiet. \(quiet)")
     }
 
     /// The darkest pixel `view` draws in a 400-point pane: 1.0 when it
@@ -572,10 +580,12 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// At an accessibility size a row's title, and the opened item's action,
-    /// start every line at one edge, the symbol's, with the symbol alone
-    /// above them; below those the words sit beside it, and no line of them
-    /// starts under it. How wide the words are is not held: what an app adds
-    /// after them leaves them less room.
+    /// start every line of their words at one edge, with the symbol alone
+    /// above them, not after that edge; below those the words sit beside it,
+    /// and no line of them starts under it. The edge is the row's own, not
+    /// x 0: an app that draws its words inset (a bubble) keeps it there. How
+    /// wide the words are is not held: what an app adds after them leaves
+    /// them less room.
     @MainActor
     func testARowsWordsStartEveryLineAtOneEdge() throws {
         let words = "Height Height Height Height"
@@ -590,11 +600,22 @@ final class ScenarioTests: XCTestCase {
             }
             let stacked = try lines(.accessibility1)
             XCTAssertGreaterThan(stacked.count, 2, "\(name): the symbol, then words that wrap")
-            XCTAssertLessThan(try XCTUnwrap(stacked.first).width, 20, "\(name): the symbol is alone on its line")
-            for line in stacked { XCTAssertEqual(line.minX, 0, accuracy: 2, name) }
-            XCTAssertEqual(try lines(.xxxLarge).filter { $0.minX < 20 }.count, 1, "\(name): the words are beside the symbol")
+            let symbol = try XCTUnwrap(stacked.first)
+            XCTAssertLessThan(symbol.width, 20, "\(name): the symbol is alone on its line")
+            let words = stacked.dropFirst()
+            let edge = try XCTUnwrap(words.map(\.minX).min())
+            for line in words where line.minX > edge + 2 {
+                XCTFail("\(name): a line of the words starts at x \(Int(line.minX)), another at \(Int(edge)). \(Self.oneEdge)")
+            }
+            XCTAssertLessThanOrEqual(symbol.minX, edge + 2, "\(name): the symbol starts at x \(Int(symbol.minX)), after the words' edge at \(Int(edge)), not above them. \(Self.oneEdge)")
+            let beside = try lines(.xxxLarge)
+            let start = try XCTUnwrap(beside.map(\.minX).min())
+            XCTAssertEqual(beside.filter { $0.minX < start + 20 }.count, 1, "\(name): a line of the words starts under the symbol, not beside it. \(Self.oneEdge)")
         }
     }
+
+    /// The habit a row's lines keep, as the plan states it.
+    private static let oneEdge = "Every line of a row's words starts at one edge, at each text size, the symbol alone above them at the accessibility sizes (design/plan.md, Layout). An app that draws its words inset, as in a bubble, holds them to its own edge, not to x 0."
 
     /// Where `view` draws anything in a frame of that size, from its top
     /// left; nil where it draws nothing.
