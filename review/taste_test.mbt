@@ -2506,6 +2506,49 @@ test "spacing: a bar inset over a scroll view's edge is found by what runs past 
 }
 
 ///|
+test "spacing: a list's row scrolled under the undo bar is measured against neither the bar's words nor its Undo, the words in the row the bar covers; siblings 14 pt apart are" {
+  let size = "393x852"
+  for up in [0.0, 5.0, 9.0] {
+    let row = (id : String, y : Double) => {
+      el("progress-\{id}", "progress", [36, y - up, 321, 37], fields={
+        "label": Json::string(id),
+      })
+    }
+    // Vedbod's shed in `delete-item` (tide-xcode 0.1.81, iPhone, large): the
+    // list's card runs past the window's foot, its last whole row under the
+    // bar's words; the row above ends 14 to 23 pt over them, scrolled `up`.
+    let screen = [
+      el("container", "container", [0, 0, 393, 852], fields={
+        "background": "#F2F2F7",
+      }),
+      el("container-3", "container", [16, 168, 361, 986], fields={
+        "background": "#FFFFFF",
+      }),
+      row("9", 644),
+      row("10", 694.5),
+      row("11", 745),
+      row("12", 795),
+      el("progress-13", "progress", [36, 845.5 - up, 321, 37.5], fields={
+        "label": "13",
+      }),
+      line("items.deleted", "Stack Deleted", [36, 796, 106.5, 20.5]),
+      el("items.undo", "button", [313, 784, 44, 44], fields={
+        "label": "Undo",
+        "background": "#FFFFFF",
+      }),
+    ]
+    assert_eq(
+      finds("spacing", screen, size~).filter(f => f.contains("items.")),
+      [],
+    )
+  }
+  // Two siblings laid out 14 pt apart, under no bar.
+  let one = el("one", "button", [16, 184, 172.5, 100], fields={ "label": "one" })
+  let two = el("two", "button", [16, 298, 172.5, 100], fields={ "label": "two" })
+  assert_eq(finds("spacing", [one, two], size~), ["spacing:S/s#two"])
+}
+
+///|
 test "spacing: a Mac's scroll bar is the system's, drawn on the pane's edge, and no gap is measured to it; two of the app's buttons 23 pt apart are judged" {
   // Vedbod's pane on an 880x560 Mac window: a stack's button 20 pt in from
   // the pane's edge, the overlay scroller the system draws on that edge.
