@@ -1,6 +1,6 @@
 # 0043 · Kept simulators run trimmed, two of each device class
 
-Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws pictures, as runs waited up to 2250 s for the one pair; Claude chose how. It amends [ADR 0025](0025-simulator-captures.md).
+Accepted 2026-12-16. Felix asked for a cheaper simulator that only draws pictures, as runs waited up to 2250 s for the one pair; Claude chose how. It amends [ADR 0025](0025-simulator-captures.md). Superseded 2026-12-18 by [ADR 0074](0074-simulators-from-simhangar.md): simhangar keeps and trims the simulators now, of the same 204 services, and tide-xcode none.
 
 ## Decision
 

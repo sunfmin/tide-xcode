@@ -4,65 +4,38 @@ import XCTest
 
 @testable import TideHost
 
-/// The kept simulators the iOS host's captures draw in (ADR 0017): found by
-/// name, made of the newest iOS runtime, the app bundled for them unsigned,
-/// and each command routed to its device class's.
+/// The simulators the iOS host's captures draw in (ADR 0017): leased from
+/// simhangar, of the newest iOS runtime, the app bundled for them unsigned,
+/// and each command routed to its device class's, one at a time (ADR 0074).
 @MainActor
 final class SimulatorTests: XCTestCase {
-    /// What `simctl list -j devices` says of `devices`, each its name, udid
-    /// and device type, by runtime.
-    private func listed(_ devices: [String: [(String, String, String)]]) throws -> Data {
-        let all = devices.mapValues { $0.map { ["name": $0.0, "udid": $0.1, "deviceTypeIdentifier": $0.2] } }
-        return try JSONSerialization.data(withJSONObject: ["devices": all], options: .withoutEscapingSlashes)
+    func testASimulatorIsLeasedFromSimhangarOfTheNewestRuntimesDeviceForThisProcessAndReleasedKeepingTheApp() throws {
+        let runtimes = #"{"runtimes": [{"identifier": "iOS-27-2", "version": "27.2", "platform": "iOS", "supportedDeviceTypes": [{"identifier": "iPhone-17", "productFamily": "iPhone"}]}]}"#
+        var leased: Simulator?
+        var asked = ""
+        _ = try withStandIn("xcrun", "echo '\(runtimes)'") {
+            asked = try withStandIn("simhangar", #"echo "$*" >> "$LOG"; [ "$1" = lease ] && echo '{"udid": "U1", "from": "idle"}'; exit 0"#) {
+                leased = try Simulator.leased("iPhone")
+                XCTAssertThrowsError(try Simulator.leased("iPhone") { _ -> Int in throw HostError.refused("no build") }) { error in
+                    XCTAssertEqual("\(error)", "\(HostError.refused("no build"))")
+                }
+            }
+        }
+        XCTAssertEqual(leased, Simulator(udid: "U1", family: "iPhone"))
+        let lease = "lease --device iPhone-17 --runtime iOS-27-2 --holder \(getpid())"
+        XCTAssertEqual(asked.split(separator: "\n").map(String.init), [lease, lease, "release U1 --keep-app dev.tidexcode.host"],
+                       "a host that does not start gives its simulator back, the iOS host's app kept for the next lease")
     }
 
-    func testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne() throws {
-        let devices = try listed([
-            "iOS-26-0": [("tide-xcode iPhone", "OLD", "iPhone-16"), ("tide-xcode iPhone-2", "OLD2", "iPhone-16")],
-            "iOS-27-2": [("iPhone 17", "OTHER", "iPhone-17"), ("tide-xcode iPhone-2", "UNLIKE", "iPhone-Duo"), ("tide-xcode iPhone", "NEW", "iPhone-17")],
-            "watchOS-12-0": [],
-        ])
-        XCTAssertEqual(try Simulator.find("iPhone", 0, in: devices).0, Simulator(udid: "NEW", family: "iPhone"))
-        let second = try Simulator.find("iPhone", 1, in: devices)
-        XCTAssertNil(second.0, "a second of another model or runtime would draw otherwise")
-        XCTAssertEqual([second.model?.runtime, second.model?.type], ["iOS-27-2", "iPhone-17"])
-        XCTAssertNil(try Simulator.find("iPad", 0, in: devices).0, "none made yet: `kept` makes it")
-        XCTAssertEqual(Simulator.names("iPad"), ["tide-xcode iPad", "tide-xcode iPad-2"])
-    }
-
-    func testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-claims-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let devices = directory.appendingPathComponent("devices.json")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try listed(["iOS-27-2": [("tide-xcode iPhone", "ONE", "iPhone-17")]]).write(to: devices)
-        func claims(_ owner: Int32) -> Claims {
-            Claims(directory: directory.appendingPathComponent("owners"), me: owner, alive: { _ in true }, app: { _ in nil })
+    func testALeaseSimhangarRefusesSaysWhyAndHowToFixIt() {
+        func refusal(_ status: Int32, _ output: String, errors: String = "") -> String {
+            do { return "leased " + (try Simulator.leasedUDID(Command.Result(status: status, output: output, seconds: 0, errors: errors), family: "iPad")) } catch { return "\(error)" }
         }
-        /// The udid run `owner` is given, and the simulators made for it.
-        func kept(_ owner: Int32) throws -> [String] {
-            var udid = ""
-            let made = try withXcrun("""
-                case "$2 $5" in
-                  list*) cat '\(devices.path)';;
-                  create*) echo "$3, $4, $5" >> "$LOG"; echo TWO;;
-                  "spawn print-disabled") printf '"com.apple.%s" => disabled\\n' \(Simulator.unused.map { String($0.dropFirst("com.apple.".count)) }.joined(separator: " "));;
-                esac
-                """) { udid = try Simulator.kept("iPhone", claims: claims(owner)).udid }
-            return [udid] + made.split(separator: "\n").map(String.init)
-        }
-        XCTAssertEqual(try kept(1), ["ONE"], "free: no second is made")
-        XCTAssertEqual(try kept(2), ["TWO", "tide-xcode iPhone-2, iPhone-17, iOS-27-2"], "the first held: a second as it is")
-        // Which kept simulator a run takes is the claims' alone: the two
-        // made, each asked for as `kept` asks, with no simctl.
-        let both = ["ONE", "TWO"].map { udid in { Simulator(udid: udid, family: "iPhone") } }
-        func held(_ owner: Int32) throws -> String { try Simulator.hold(both, claims: claims(owner)).udid }
-        XCTAssertEqual(try held(1), "ONE", "its own")
-        let freed = expectation(description: "the second is given up")
-        let second = claims(2)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.7) { second.release("simulator.TWO"); freed.fulfill() }
-        XCTAssertEqual(try held(3), "TWO", "both held: it waits for the first given up")
-        wait(for: [freed], timeout: 5)
+        XCTAssertEqual(refusal(0, #"{"udid": "U2", "from": "new"}"#), "leased U2")
+        let said = refusal(4, #"{"error": "no simulator", "faults": [{"code": "no_simulator", "message": "no iOS runtime 26.0", "fix": "xcodebuild -downloadPlatform iOS"}]}"#)
+        XCTAssertTrue(said.contains("simhangar leased no iPad simulator: no iOS runtime 26.0: xcodebuild -downloadPlatform iOS"), said)
+        XCTAssertTrue(refusal(127, "", errors: "env: simhangar: No such file or directory").contains("brew install sunfmin/tap/simhangar"))
+        XCTAssertTrue(refusal(1, "", errors: "killed").contains("simhangar leased no iPad simulator: killed"))
     }
 
     func testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily() throws {
@@ -128,22 +101,22 @@ final class SimulatorTests: XCTestCase {
         XCTAssertNotEqual(name(), name(at: "/q/app"), "another place: its path dependencies are others")
     }
 
-    func testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened() {
+    func testAnIPadVariantDrawsInAnIPadAndASessionStaysWhereItOpened() {
         let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
                         Variant("ipad-dark", platform: "iPad", width: 820, height: 1180, dark: true)]
-        func device(_ command: HostCommand, opened: [String: String] = [:], first: String = "iPhone") -> String {
-            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants, first: first)
+        func device(_ command: HostCommand, opened: Set<String> = [], current: String = "iPhone") -> String {
+            SimulatorHosts.deviceClass(of: command, opened: opened, variants: variants, current: current)
         }
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "ipad-dark")), "iPad")
         XCTAssertEqual(device(HostCommand(.open, session: "a", scenario: "s", variant: "iphone-light")), "iPhone")
         var store = HostCommand(.open, session: "b", scenario: "s")
         store.store = Variant("ipad-13", platform: "iPad", width: 1032, height: 1376)
         XCTAssertEqual(device(store), "iPad", "a store screenshot's display")
-        XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a": "iPad"]), "iPad")
-        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the first's")
-        XCTAssertEqual(device(HostCommand(.catalog), first: "iPad"), "iPad")
+        XCTAssertEqual(device(HostCommand(.capture, session: "a", path: "/x.png"), opened: ["a"], current: "iPad"), "iPad")
+        XCTAssertEqual(device(HostCommand(.catalog)), "iPhone", "what names no variant asks the one running")
+        XCTAssertEqual(device(HostCommand(.catalog), current: "iPad"), "iPad")
         store.store = Variant("mac", platform: "Mac", width: 900, height: 600)
-        XCTAssertEqual(device(store), "iPhone", "no simulator is a Mac's: the first refuses it")
+        XCTAssertEqual(device(store), "iPhone", "no simulator is a Mac's: the one running refuses it")
     }
 
     /// A host of one simulator that draws nothing: what each was asked, and
@@ -182,35 +155,49 @@ final class SimulatorTests: XCTestCase {
         func close() { closed = true }
     }
 
-    func testEachSimulatorReportsToTheWatcherAndARelaunchForgetsItsSessions() throws {
-        var started: [String: StillHost] = [:]
+    /// One simulator's host runs at a time, as a run holds one lease at a
+    /// time (docs/adr/0074-simulators-from-simhangar.md): another class's
+    /// command ends it, its sessions with it.
+    func testOneSimulatorRunsAtATimeAndAnotherClassEndsTheOneRunning() throws {
+        var started: [StillHost] = []
         let hosts = try SimulatorHosts { device in
             let host = StillHost(device)
-            started[device] = host
+            started.append(host)
             return host
         }
         var reported: [String] = []
         hosts.watch { reported.append($0.sessions.map(\.session).joined()) }
         _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
-        for device in ["iPhone", "iPad"] { started[device]?.watched?(started[device]!.reload()) }
-        XCTAssertEqual(reported, ["iPhone", "iPad"], "the watcher reaches the simulator started before it and the one after")
-        XCTAssertNil(try hosts.relaunched())
-        started["iPad"]?.relaunch = .ended
-        XCTAssertEqual(try hosts.relaunched(), .ended)
+        XCTAssertEqual(started.map(\.device), ["iPhone", "iPad"])
+        XCTAssertTrue(started[0].closed, "the iPhone's ended before the iPad's started")
+        XCTAssertFalse(started[1].closed)
+        started[1].watched?(started[1].reload())
+        XCTAssertEqual(reported, ["iPad"], "the watcher reaches the one started after it")
         _ = hosts.handle(HostCommand(.inspect, session: "a"))
-        XCTAssertEqual(started["iPad"]?.asked, [.open], "its sessions went with the app")
-        XCTAssertEqual(started["iPhone"]?.asked, [.inspect])
+        XCTAssertEqual(started[1].asked, [.open, .inspect], "a session stays where it opened")
+        _ = hosts.handle(HostCommand(.open, session: "b", scenario: "s", variant: "iphone"))
+        XCTAssertEqual(started.map(\.device), ["iPhone", "iPad", "iPhone"])
+        XCTAssertTrue(started[1].closed)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started[2].asked, [.open, .inspect], "a's went with the iPad's: the one running refuses it")
+        XCTAssertNil(try hosts.relaunched())
+        started[2].relaunch = .ended
+        XCTAssertEqual(try hosts.relaunched(), .ended)
+        _ = hosts.handle(HostCommand(.inspect, session: "b"))
+        XCTAssertEqual(started.count, 3, "a session gone with the app names no class")
+        let reload = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
+        XCTAssertEqual(reload.sessions.map(\.session), ["iPhone"], "the one running reloads")
         hosts.close()
-        XCTAssertEqual(started.values.filter(\.closed).count, 2, "each app ends")
+        XCTAssertTrue(started.allSatisfy(\.closed), "each app ends")
     }
 
-    func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
-        var started: [String: StillHost] = [:]
+    func testAClassThatDoesNotStartAnswersItsCommandAndTheNextStartsIt() throws {
+        var started: [StillHost] = []
         var refused = true
         let hosts = try SimulatorHosts { device in
             if device == "iPad", refused { throw HostError.refused("no iPad") }
             let host = StillHost(device)
-            started[device] = host
+            started.append(host)
             return host
         }
         var open = HostCommand(.open, session: "a", scenario: "s", variant: "ipad")
@@ -218,15 +205,13 @@ final class SimulatorTests: XCTestCase {
         let failed = hosts.handle(open)
         XCTAssertEqual(failed.id, 7, "the refusal answers its command")
         XCTAssertTrue(failed.error?.contains("no iPad") == true, "\(failed)")
+        XCTAssertTrue(started[0].closed, "no lease is held while another waits")
+        XCTAssertNotNil(hosts.handle(HostCommand(.reload)).reload?.error, "none runs to reload")
         refused = false
         XCTAssertNotNil(hosts.handle(HostCommand(.open, session: "a", scenario: "broken", variant: "ipad")).error)
         _ = hosts.handle(HostCommand(.inspect, session: "a"))
-        XCTAssertEqual(started["iPhone"]?.asked, [.inspect], "an open refused keeps no session")
-        for command in [open, HostCommand(.inspect, session: "a"), HostCommand(.close, session: "a"), HostCommand(.inspect, session: "a")] {
-            _ = hosts.handle(command)
-        }
-        XCTAssertEqual(started["iPad"]?.asked, [.open, .open, .inspect, .close])
-        XCTAssertEqual(started["iPhone"]?.asked, [.inspect, .inspect], "closed, its identifier is no simulator's")
+        XCTAssertEqual(started.map(\.device), ["iPhone", "iPad"])
+        XCTAssertEqual(started[1].asked, [.open, .inspect], "an open refused keeps no session")
     }
 
     func testOnlyTheSimulatorsOfTheTargetsStart() throws {
@@ -244,15 +229,6 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try started(["iPadOS", "macOS"], ["ipad"]), ["iPad"])
         XCTAssertEqual(try started(["iOS", "iPadOS"], ["iphone", "ipad"]), ["iPhone", "iPad"])
         XCTAssertEqual(try started(["iOS", "macOS"], ["iphone"]), ["iPhone"])
-    }
-
-    func testAReloadIsEverySimulatorsWithTheFirstError() throws {
-        let hosts = try SimulatorHosts { StillHost($0) }
-        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
-        let report = try XCTUnwrap(hosts.handle(HostCommand(.reload)).reload)
-        XCTAssertEqual(report.sessions.map(\.session).sorted(), ["iPad", "iPhone"])
-        XCTAssertEqual(report.buildSeconds, 4, "each simulator's build")
-        XCTAssertEqual(report.error, "the iPhone's does not build")
     }
 
     func testOnlyCapturesDrawInTheSimulatorUnlessAsked() {
@@ -273,12 +249,16 @@ final class SimulatorTests: XCTestCase {
 
     /// Runs `body` with `xcrun` on PATH the shell script `script` (which
     /// may append to `$LOG`), and answers what it logged; PATH is restored.
-    func withXcrun(_ script: String, _ body: () throws -> Void) throws -> String {
+    func withXcrun(_ script: String, _ body: () throws -> Void) throws -> String { try withStandIn("xcrun", script, body) }
+
+    /// `body` run with `program` on PATH the shell `script`, `$LOG` a file
+    /// it may write; answers what it wrote there.
+    func withStandIn(_ program: String, _ script: String, _ body: () throws -> Void) throws -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-xcrun-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let log = directory.appendingPathComponent("log")
-        let xcrun = directory.appendingPathComponent("xcrun")
+        let xcrun = directory.appendingPathComponent(program)
         try "#!/bin/sh\nLOG='\(log.path)'\n\(script)\n".write(to: xcrun, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: xcrun.path)
         let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
@@ -309,48 +289,6 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try withXcrun(script) { try simulator.install(new, bundleID: "dev.tidexcode.host") }, "", "built as it was: kept")
         _ = try app("installed.app", build: "r1 d1")
         XCTAssertEqual(try withXcrun(script) { try simulator.install(new, bundleID: "dev.tidexcode.host") }, "install U \(new.path)\n")
-    }
-
-    func testASimulatorBootsWhenSimctlSaysSoOrThatItRunsAlready() throws {
-        let simulator = Simulator(udid: "U", family: "iPhone")
-        let booted = try withXcrun("echo \"$2 $3\" >> \"$LOG\"") { try simulator.boot() }
-        XCTAssertEqual(booted, "boot U\nbootstatus U\n")
-        _ = try withXcrun("[ \"$2\" = boot ] && { echo 'Unable to boot device in current state: Booted'; exit 149; }; exit 0") { try simulator.boot() }
-        XCTAssertThrowsError(try withXcrun("[ \"$2\" = boot ] && { echo 'Invalid device: U'; exit 148; }; exit 0") { try simulator.boot() }) { error in
-            XCTAssertTrue("\(error)".contains("did not boot: Invalid device: U"), "\(error)")
-        }
-    }
-
-    /// `simctl` of a simulator that keeps what `launchctl disable` turned
-    /// off in it, `off` at first, and logs what changes it.
-    private func trimmed(_ off: [String], keeps: Bool = true) throws -> [String] {
-        let state = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-off-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: state) }
-        try off.map { "\t\t\"\($0)\" => disabled\n" }.joined().write(to: state, atomically: true, encoding: .utf8)
-        return try withXcrun("""
-            case "$2 $5" in
-              "spawn print-disabled") printf '\\t\\t"com.apple.SpringBoard" => enabled\\n'; cat '\(state.path)';;
-              "spawn disable") echo "disable $6" >> "$LOG"; \(keeps ? "printf '\\t\\t\"%s\" => disabled\\n' \"${6#system/}\" >> '\(state.path)'" : ":");;
-              "spawn enable") echo "enable $6" >> "$LOG"; sed -i '' "/\"${6#system/}\"/d" '\(state.path)';;
-              *) echo "$2 $3" >> "$LOG";;
-            esac
-            """) { try Simulator(udid: "U", family: "iPhone").trim() }.split(separator: "\n").map(String.init)
-    }
-
-    func testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn() throws {
-        let services = Simulator.unused
-        XCTAssertEqual(Set(services).count, services.count)
-        let restart = ["shutdown U", "boot U", "bootstatus U"]
-        let all = try trimmed([])
-        XCTAssertEqual(all.dropLast(restart.count).sorted(), services.map { "disable system/\($0)" }.sorted(), "each once, several at a time")
-        XCTAssertEqual(Array(all.suffix(restart.count)), restart, "once all are off")
-        for kept in ["nanoregistryd", "InputUI", "diagnosticd", "sleepd", "MapKit.SnapshotService", "geod"] {
-            XCTAssertFalse(services.contains("com.apple.\(kept)"), "\(kept) stays on (docs/adr/0043-trimmed-simulators.md)")
-        }
-        XCTAssertEqual(try trimmed(Array(services.dropLast())), ["disable system/\(services.last!)"] + restart, "a service added to the list")
-        XCTAssertEqual(try trimmed(services), [], "trimmed before: left as it runs")
-        XCTAssertEqual(try trimmed(services + ["com.apple.back"]), ["enable system/com.apple.back"] + restart, "a service taken off the list")
-        XCTAssertEqual(try trimmed(Array(services.dropLast()), keeps: false), ["disable system/\(services.last!)"], "a service that stays on restarts nothing: the captures are drawn")
     }
 
     func testInASimulatorTheIOSHostNeedsNoSessionOnTheConsoleAndAsksXcrunForTheSimulatorsSDK() throws {
@@ -406,11 +344,11 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// Skips a test that drives the kept simulators unless it is opted in to
+    /// Skips a test that leases simulators unless it is opted in to
     /// and `xcrun` is the system's.
     private func optIn() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+            throw XCTSkip("leases simulators: TIDE_SIMULATOR_TESTS=1 runs it")
         }
         guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
             throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
@@ -427,31 +365,29 @@ final class SimulatorTests: XCTestCase {
         }.min { $0.frame[2] * $0.frame[3] < $1.frame[2] * $1.frame[3] }, "\(elements)").background
     }
 
-    /// The iOS host of `package`'s Tasks in the kept simulators, built under
+    /// The iOS host of `package`'s Tasks in leased simulators, built under
     /// `scratch`.
-    private func kept(_ package: URL, _ scratch: URL) throws -> SimulatorHosts {
+    private func leased(_ package: URL, _ scratch: URL) throws -> SimulatorHosts {
         try SimulatorHosts { device in
-            try IOSHost(package: package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: package, product: "TasksScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
     }
 
-    /// The whole path, in the kept simulators: opt in with
+    /// The whole path, in leased simulators: opt in with
     /// `TIDE_SIMULATOR_TESTS=1`, as it boots them on a Mac with an iOS
     /// simulator runtime installed (the gate's tests drive none, ADR 0002),
     /// alone: after `HostTests` the process's `xcrun` refuses simulators.
-    /// On a shared host run it as `scripts/on-simulator.sh` says.
-    func testCapturesInTheKeptSimulatorsGrowTheTextAndNameTheirRuntime() throws {
+    /// On a factorium host, hold the resource `simhangar` while it runs.
+    func testCapturesInLeasedSimulatorsGrowTheTextAndNameTheirRuntime() throws {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try kept(HostTests.package, scratch)
+        let hosts = try leased(HostTests.package, scratch)
         defer { hosts.close() }
         let manifest = try Captures.write(hosts, to: scratch.appendingPathComponent("out"), targets: ["iOS", "iPadOS"])
         XCTAssertEqual(manifest.uncovered, [], "text grows in a simulator: iphone-xxl is drawn")
-        let ran = Command.ran.count
-        for device in ["iPhone", "iPad"] { _ = try Simulator.kept(device) }
-        XCTAssertFalse(Command.ran.dropFirst(ran).contains { $0.contains("shutdown") }, "a service the simulator turns back on itself would restart it at every run")
         let drawn = Dictionary(manifest.captures.map { ($0.scenario + "/" + $0.variant, $0) }) { a, _ in a }
         let base = try XCTUnwrap(drawn["list-loaded/iphone-light"]), large = try XCTUnwrap(drawn["list-loaded/iphone-xxl"])
         XCTAssertNotEqual(base.sha256, large.sha256)
@@ -485,7 +421,7 @@ final class SimulatorTests: XCTestCase {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try kept(HostTests.package, scratch)
+        let hosts = try leased(HostTests.package, scratch)
         defer { hosts.close() }
         let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 669, height: 951)
         let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
@@ -511,7 +447,7 @@ final class SimulatorTests: XCTestCase {
         try text.replacingOccurrences(of: title, with: "            Toggle(\"Sara\", isOn: .constant(true)).accessibilityIdentifier(\"share-sara\")\n")
             .write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -548,7 +484,7 @@ final class SimulatorTests: XCTestCase {
 
             """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for (scenario, variant) in [("list-loaded", "iphone-light"), ("list-sidebar", "ipad-light")] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -618,7 +554,7 @@ final class SimulatorTests: XCTestCase {
         }
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         func elements(_ scenario: String, _ variant: String = "ipad-light") throws -> [Element] {
             let path = scratch.appendingPathComponent("\(scenario).png").path
@@ -670,7 +606,7 @@ final class SimulatorTests: XCTestCase {
         }
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for (platform, width, height) in [("iPhone", 393, 852), ("iPad", 1032, 1376)] as [(String, Double, Double)] {
             let areas = try [false, true].map { dark in
@@ -709,7 +645,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         XCTAssertNil(hosts.handle(HostCommand(.open, session: "a", scenario: "detail", finished: true, variant: "ipad-light")).error)
         let path = scratch.appendingPathComponent("detail.png").path
@@ -746,7 +682,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -888,7 +824,7 @@ final class SimulatorTests: XCTestCase {
         try (text.replacingOccurrences(of: title, with: "            \(view)\n") + declared)
             .write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -916,7 +852,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -948,7 +884,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         for variant in ["iphone-light", "ipad-light"] {
             let path = scratch.appendingPathComponent("\(variant).png").path
@@ -990,8 +926,9 @@ final class SimulatorTests: XCTestCase {
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
@@ -1045,7 +982,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         func cut(_ textSize: String) throws -> [String] {
             let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
@@ -1102,7 +1039,7 @@ final class SimulatorTests: XCTestCase {
         let grid = "            LazyVGrid(columns: [GridItem(.fixed(100)), GridItem(.fixed(100))]) {\n\(cells)\(icons)            }\n"
         try text.replacingOccurrences(of: title, with: grid).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         func broken(_ textSize: String) throws -> [String] {
             let variant = Variant("ipad-\(textSize)", platform: "iPad", width: 1032, height: 1376, textSize: textSize)
@@ -1141,7 +1078,7 @@ final class SimulatorTests: XCTestCase {
         }
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         func cut(_ scenario: String, _ textSize: String, _ width: Double) throws -> Set<String> {
             let variant = Variant("\(scenario)-\(textSize)-\(Int(width))", platform: "iPhone", width: width, height: 874, textSize: textSize)
@@ -1197,7 +1134,7 @@ final class SimulatorTests: XCTestCase {
 
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("cut.png").path).elements
@@ -1256,7 +1193,7 @@ final class SimulatorTests: XCTestCase {
                         "complete-task",
             """)])
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         func drawn(_ scenario: String, _ textSize: String) throws -> Capture {
             let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
@@ -1331,7 +1268,7 @@ final class SimulatorTests: XCTestCase {
                     "complete-task",
         """)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
-        let hosts = try kept(copy, scratch)
+        let hosts = try leased(copy, scratch)
         defer { hosts.close() }
         let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
         let drawn = try Captures.capture(hosts, "detail-end", store: variant, to: scratch.appendingPathComponent("end.png").path)
@@ -1368,8 +1305,9 @@ final class SimulatorTests: XCTestCase {
         try text.write(to: sample, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         func elements(_ scenario: String, dark: Bool = false, textSize: String = "large") throws -> [Element] {
@@ -1453,8 +1391,9 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (locale, dark) in [("en", false), ("en", true), ("fa", false), ("fa", true)] {
@@ -1479,7 +1418,7 @@ final class SimulatorTests: XCTestCase {
     /// with. Opt in as the tests above.
     func testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
-            throw XCTSkip("drives the kept simulators: TIDE_SIMULATOR_TESTS=1 runs it")
+            throw XCTSkip("leases simulators: TIDE_SIMULATOR_TESTS=1 runs it")
         }
         guard !(ProcessInfo.processInfo.environment["PATH"] ?? "").contains("tide-host-standins") else {
             throw XCTSkip("HostTests stood in for xcrun: run it alone, TIDE_SIMULATOR_TESTS=1 swift test --filter SimulatorTests")
@@ -1502,8 +1441,9 @@ final class SimulatorTests: XCTestCase {
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for dark in [false, true] {
@@ -1562,8 +1502,9 @@ final class SimulatorTests: XCTestCase {
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (dark, locale) in [(false, "en"), (true, "en"), (false, "fa")] {
@@ -1619,8 +1560,9 @@ final class SimulatorTests: XCTestCase {
         """).write(to: screens, atomically: true, encoding: .utf8)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (scenario, fill) in [("list-loaded", "#F2F2F7"), ("list-empty", "#CC3366")] {
@@ -1646,8 +1588,9 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         func fill(_ elements: [Element]) throws -> String? { try Self.rowFill("item-first", in: elements) }
@@ -1682,7 +1625,7 @@ final class SimulatorTests: XCTestCase {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try kept(HostTests.package, scratch)
+        let hosts = try leased(HostTests.package, scratch)
         defer { hosts.close() }
         func run(_ command: HostCommand) throws -> HostReply {
             let reply = hosts.handle(command)
@@ -1747,7 +1690,7 @@ final class SimulatorTests: XCTestCase {
         try optIn()
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let hosts = try kept(HostTests.package, scratch)
+        let hosts = try leased(HostTests.package, scratch)
         defer { hosts.close() }
         try IOSHostSetupTests.assertRecordsItsSDK(IOSHost.builders(HostTests.package, "TasksScenes", [], forSimulator: true).1.executable().0, "iphonesimulator")
         for textSize in ["large", "accessibility3"] {
@@ -1795,8 +1738,9 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (platform, width, height, safe) in [("iPhone", 393.0, 852.0, 840.0), ("iPad", 1032, 1376, 1356)] {
@@ -1852,8 +1796,9 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         for (platform, width, height) in [("iPhone", 402.0, 874.0), ("iPad", 1032, 1376)] {
@@ -1911,8 +1856,9 @@ final class SimulatorTests: XCTestCase {
         }
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         let title = "Book the dentist for next week"
@@ -1966,7 +1912,7 @@ final class SimulatorTests: XCTestCase {
         }
         try text.replacingOccurrences(of: title, with: dates("variant") + "            Group {\n" + dates("own") + "            }.environment(\\.calendar, Calendar(identifier: .hebrew))\n")
             .write(to: screens, atomically: true, encoding: .utf8)
-        let hosts = try kept(copy, IOSHostTests.scratch)
+        let hosts = try leased(copy, IOSHostTests.scratch)
         defer { hosts.close() }
         for (locale, year, hebrew) in [("en", "2026", "5787"), ("th", "2569", "5787"), ("fa", "۱۴۰۵", "۵۷۸۷"), ("en", "2026", "5787")] {
             let path = IOSHostTests.scratch.appendingPathComponent("\(locale).png").path
@@ -2002,7 +1948,7 @@ final class SimulatorTests: XCTestCase {
         try text.write(to: screens, atomically: true, encoding: .utf8)
         let out = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TIDE_KEEP_FRAMES"] ?? IOSHostTests.scratch.appendingPathComponent("frames").path)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        let hosts = try kept(copy, IOSHostTests.scratch)
+        let hosts = try leased(copy, IOSHostTests.scratch)
         defer { hosts.close() }
         /// The frame's digest, the back button's name and the date picker's,
         /// and the width of the title's ink in points.

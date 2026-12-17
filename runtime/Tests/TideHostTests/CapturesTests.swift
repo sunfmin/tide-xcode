@@ -24,9 +24,12 @@ final class CapturesTests: XCTestCase {
         private(set) var launches = 1
 
         private let relaunches: Bool
+        /// Whether its app ended, rather than hung, when it did not answer.
+        private let ends: Bool
 
-        init(hangs: [String: Int], relaunches: Bool = true) {
+        init(hangs: [String: Int], relaunches: Bool = true, ends: Bool = false, more: [Variant] = []) {
             self.relaunches = relaunches
+            self.ends = ends
             self.hangs = hangs
             let entry = { (id: String) -> JSONValue in
                 .object(["id": .string(id), "title": .string(id), "screen": .string("list"), "ends": .string("list"),
@@ -34,7 +37,7 @@ final class CapturesTests: XCTestCase {
             }
             let variants = [Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
                             Variant("iphone-dark", platform: "iPhone", width: 393, height: 852, dark: true),
-                            Variant("iphone-xxl", platform: "iPhone", width: 393, height: 852, textSize: "xxxLarge")]
+                            Variant("iphone-xxl", platform: "iPhone", width: 393, height: 852, textSize: "xxxLarge")] + more
             catalog = try! JSONValue.object([
                 "abi": .number(Double(Catalog.abi)), "prototype": .string("Tasks"), "screens": .array([.string("list")]),
                 "variants": try! JSONValue(encoding: variants), "scenarios": .array([entry("list-empty"), entry("add-item")]),
@@ -81,7 +84,7 @@ final class CapturesTests: XCTestCase {
             guard relaunches else { throw HostError.load("no launch") }
             hung = false
             launches += 1
-            return .hung
+            return ends ? .ended : .hung
         }
     }
 
@@ -112,6 +115,24 @@ final class CapturesTests: XCTestCase {
         XCTAssertTrue(log.contains { $0.contains("capture-add-item-iphone-light") && $0.contains("retrying it once") }, said)
         XCTAssertTrue(log.contains { $0.hasPrefix("tide-host: session capture-list-empty-iphone-light: scenario list-empty, variant iphone-light, device iPhone: opening") }, said)
         XCTAssertTrue(log.contains { $0.hasPrefix("tide-host: session capture-list-empty-iphone-light: scenario list-empty, variant iphone-light, device iPhone: captured in ") }, said)
+    }
+
+    /// One device class after another, every scenario in each: the iOS host
+    /// leases one simulator at a time (docs/adr/0074-simulators-from-simhangar.md).
+    /// A scenario whose drawing ended the app is drawn in no class after.
+    func testEachDeviceClassIsDrawnWholeBeforeTheNext() throws {
+        let iPad = Variant("ipad-light", platform: "iPad", width: 820, height: 1180)
+        let manifest = try Captures.write(Hanging(hangs: [:], more: [iPad]), to: scratch(), log: { _ in })
+        XCTAssertEqual(manifest.captures.map { "\($0.scenario)/\($0.variant)" },
+                       ["list-empty/iphone-light", "list-empty/iphone-dark", "add-item/iphone-light", "add-item/iphone-dark",
+                        "list-empty/ipad-light", "add-item/ipad-light"])
+        let ended = try Captures.write(Hanging(hangs: ["capture-list-empty-iphone-dark": 1], ends: true, more: [iPad]), to: scratch(), log: { _ in })
+        XCTAssertEqual(ended.captures.map { "\($0.scenario)/\($0.variant)" },
+                       ["list-empty/iphone-light", "add-item/iphone-light", "add-item/iphone-dark", "add-item/ipad-light"])
+        XCTAssertEqual(Array(ended.crashed.keys), ["list-empty"])
+        let unlaunched = try Captures.write(Hanging(hangs: ["capture-add-item-iphone-light": 1], relaunches: false, more: [iPad]), to: scratch(), log: { _ in })
+        XCTAssertEqual(unlaunched.captures.map(\.variant), ["iphone-light", "iphone-dark"])
+        XCTAssertEqual(unlaunched.crashed.keys.sorted(), ["add-item", "list-empty"], "list-empty lacks its iPad capture")
     }
 
     /// A session that hangs again after its retry costs itself alone: its

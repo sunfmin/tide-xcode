@@ -943,28 +943,28 @@ app = "r.state.app"
 claim = "r.state.claim"
 
 [[promise]]
-name = "captures-in-kept-simulators"
-says = "`captures`, which `evidence` runs, draws iPhone and iPad variants in the kept simulators, `tide-xcode iPhone` and `tide-xcode iPad`: made once on the newest iOS runtime installed, booted on first use, never shut down."
-source = "docs/adr/0025-simulator-captures.md:7"
-check = ["test SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testAnIPadVariantDrawsInTheIPadsSimulatorAndASessionStaysWhereItOpened"]
+name = "leased-simulators-alike"
+says = "A lease names the device type and runtime `Simulator.newest` picks, the newest iOS runtime's first device type of the class, so every lease of a class draws the same."
+source = "docs/adr/0074-simulators-from-simhangar.md:7"
+check = ["test SimulatorTests/testASimulatorIsLeasedFromSimhangarOfTheNewestRuntimesDeviceForThisProcessAndReleasedKeepingTheApp, SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SimulatorTests/testOnlyCapturesDrawInTheSimulatorUnlessAsked, SimulatorTests/testAnIPadVariantDrawsInAnIPadAndASessionStaysWhereItOpened"]
+why = "Which device type and runtime a lease names is a function of `simctl list runtimes` alone, read once a lease: no order of events changes the answer to the same list."
+why_forever = true
 
 [[promise]]
-name = "kept-simulators-trimmed"
-says = "The run that holds one turns off those still on, with `launchctl disable`, and restarts it"
-source = "docs/adr/0043-trimmed-simulators.md:7"
-check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn"]
+name = "leased-simulator-released"
+says = "The host releases its simulator as it closes, with `--keep-app dev.tidexcode.host`, so the next lease finds the iOS host's app installed; a host that does not start releases it at once."
+source = "docs/adr/0074-simulators-from-simhangar.md:9"
+check = ["test SimulatorTests/testASimulatorIsLeasedFromSimhangarOfTheNewestRuntimesDeviceForThisProcessAndReleasedKeepingTheApp, SimulatorTests/testAClassThatDoesNotStartAnswersItsCommandAndTheNextStartsIt"]
+why = "The release is one process's step after its own host closes, or after its start failed, on the main actor: no order of its steps skips it; a process that ends first is simhangar's to free, which simhangar keeps."
+why_forever = true
 
 [[promise]]
-name = "trimmed-list-reaches-each-simulator"
-says = "So the list reaches each simulator at its next run and never under another run."
-source = "docs/adr/0043-trimmed-simulators.md:7"
-check = ["test SimulatorTests/testASimulatorIsRestartedWithTheServicesNoCaptureNeedsOffAndOnlyWhenOneIsOn, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
-
-[[promise]]
-name = "two-kept-simulators-alike"
-says = "There are two of each class, `tide-xcode iPhone-2` the second, of the first's device type and runtime, so a capture is the same drawn in either. A run takes the first no other holds."
-source = "docs/adr/0043-trimmed-simulators.md:9"
-check = ["test SimulatorTests/testTheKeptSimulatorIsFoundByNameOnTheNewestRuntimeThatHoldsOne, SimulatorTests/testARunTakesTheFirstKeptSimulatorNoOtherHoldsAndWaitsWhenEachIsHeld"]
+name = "one-lease-a-run"
+says = "A run holds one lease at a time."
+source = "docs/adr/0074-simulators-from-simhangar.md:11"
+check = ["test SimulatorTests/testOneSimulatorRunsAtATimeAndAnotherClassEndsTheOneRunning, SimulatorTests/testAClassThatDoesNotStartAnswersItsCommandAndTheNextStartsIt, CapturesTests/testEachDeviceClassIsDrawnWholeBeforeTheNext"]
+why = "A run's leases are taken and given back by `SimulatorHosts` alone, on the main actor, one command at a time: it releases the one it holds before it asks for the next, so no order of its own steps holds two; the order between runs is simhangar's queue's."
+why_forever = true
 
 [[promise]]
 name = "simulator-app-unsigned"

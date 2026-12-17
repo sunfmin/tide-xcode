@@ -35,11 +35,18 @@ public enum Command {
     }
 
     /// Runs `xcrun simctl <arguments>` as `run` runs a command: the one
-    /// way the host drives a simulator, the kept one its captures draw in
+    /// way the host drives a simulator, the leased one its captures draw in
     /// (`Simulator`, docs/adr/0017-ios-host.md).
     @discardableResult
     public static func simulate(_ arguments: [String], environment: [String: String]? = nil, apart: Bool = false) throws -> Result {
         try start(["xcrun", "simctl"] + arguments, in: nil, environment: environment, apart: apart)
+    }
+
+    /// Runs `simhangar <arguments>`, its stdout apart: the pool the
+    /// simulators are leased from, which alone creates, boots, trims and
+    /// shuts them down (`Simulator`, docs/adr/0074-simulators-from-simhangar.md).
+    public static func hangar(_ arguments: [String]) throws -> Result {
+        try start(["simhangar"] + arguments, in: nil, environment: nil, apart: true)
     }
 
     private static func start(_ arguments: [String], in directory: URL?, environment: [String: String]?, apart: Bool) throws -> Result {

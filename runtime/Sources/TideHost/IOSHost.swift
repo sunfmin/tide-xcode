@@ -78,7 +78,8 @@ public final class IOSHost: Hosting {
     private let scratch: URL
     /// The iPhone or iPad the app runs on; nil on this Mac.
     public let device: Device?
-    /// The kept simulator the app runs in instead of this Mac.
+    /// The leased simulator the app runs in instead of this Mac, released
+    /// as the host closes.
     public let simulator: Simulator?
     /// The key of the app's Info.plist naming what it was built from
     /// (`buildName`): a simulator installs it again only when it changed.
@@ -107,7 +108,7 @@ public final class IOSHost: Hosting {
     /// credentials, no profile for this Mac, no build.
     /// With `device`, the app runs on that iPhone or iPad instead of this
     /// Mac: signed for it, installed and launched there by `devicectl`.
-    /// With `simulator`, the app runs in that kept simulator: built for
+    /// With `simulator`, the app runs in that leased simulator: built for
     /// the simulator, unsigned, installed and launched by `simctl`; it
     /// needs no signing credentials and no session on the console.
     public init(package: URL, product: String, arguments: [String] = [], scratch: URL, device: Device? = nil, simulator: Simulator? = nil, pool: Pool = .host,
@@ -202,8 +203,7 @@ public final class IOSHost: Hosting {
     /// it (`Console`). A device runs the first alone, ending what ran under
     /// it: it is one host's at a time.
     /// A simulator runs one app of the iOS host at a time, the first, as
-    /// its window is the one it shows: a run that finds it held waits for
-    /// it, saying so.
+    /// its window is the one it shows: its lease makes it this run's alone.
     static func launch(_ candidates: [String], of pool: Pool = .host, first: (app: URL, seconds: Double)? = nil, on device: Device?, simulator: Simulator? = nil, in directory: URL,
                        claims: Claims = .shared, assemble: (String) throws -> (app: URL, seconds: Double)) throws -> (Launched, String, Double) {
         if let device {
@@ -211,17 +211,9 @@ public final class IOSHost: Hosting {
             return (try Launched.start(bundle.app, bundleID: candidates[0], on: device, in: directory), candidates[0], bundle.seconds)
         }
         if let simulator {
-            let key = try Simulator.hold([{ simulator }], claims: claims).claim
-            do {
-                let bundle = try first ?? assemble(candidates[0])
-                Mark(.draw).say()
-                let launched = try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory)
-                claims.launched(key, app: launched.runtime.pid)
-                return (launched, candidates[0], bundle.seconds)
-            } catch {
-                claims.release(key)
-                throw error
-            }
+            let bundle = try first ?? assemble(candidates[0])
+            Mark(.draw).say()
+            return (try Launched.start(bundle.app, bundleID: candidates[0], simulator: simulator, in: directory), candidates[0], bundle.seconds)
         }
         if let refusal = Console.refusal() { throw HostError.refused(refusal) }
         _ = Claims.endOnExit
@@ -382,12 +374,12 @@ public final class IOSHost: Hosting {
         watcher = nil
         running?.end()
         running = nil
-        if let simulator { Claims.shared.release(simulator.claim) } else if device == nil { Claims.shared.release(bundleID) }
+        if let simulator { simulator.release() } else if device == nil { Claims.shared.release(bundleID) }
         sessions = [:]
         try? FileManager.default.removeItem(at: scratch)
     }
 
-    /// Whether `verb` of `tide-host` runs the iOS host's app in the kept
+    /// Whether `verb` of `tide-host` runs the iOS host's app in leased
     /// simulators, `asked` (`--runtime`) when given: `captures`, which only
     /// runs and captures, does; the others run it on this Mac
     /// (docs/adr/0017-ios-host.md).
@@ -517,7 +509,7 @@ final class AppBuild {
 
     /// `body` run holding `<scratch>.lock`: one process builds in `scratch`
     /// at a time. A run that finds the lock held waits for it, saying so,
-    /// as it waits for a kept simulator, and its wait is `wait`, not
+    /// and its wait is `wait`, not
     /// `build`. SwiftPM's own lock in `scratch` makes a second `swift build`
     /// wait too, but says so only in the build's output; and a run once
     /// found the app's build database locked there, its cause not found.

@@ -2,12 +2,13 @@
 import Foundation
 import TideScene
 
-/// An iOS simulator the iOS host's captures draw in: two per device class,
-/// `tide-xcode iPhone`, `tide-xcode iPhone Duo`, `tide-xcode iPad` and a second of each, made once on the newest iOS
-/// runtime installed and kept booted between runs, so a run only installs
-/// and launches the iOS host's app in it. It runs while the Mac's session
-/// is locked, where the iOS host's app on the Mac gets no window, and its
-/// text grows with the text size (docs/adr/0017-ios-host.md).
+/// An iOS simulator the iOS host's captures draw in, leased from
+/// simhangar's pool (`simhangar --help`): booted, trimmed of the services
+/// no capture needs, and this process's alone until it is released, so a
+/// run only installs and launches the iOS host's app in it. It runs while
+/// the Mac's session is locked, where the iOS host's app on the Mac gets no
+/// window, and its text grows with the text size (docs/adr/0017-ios-host.md,
+/// docs/adr/0074-simulators-from-simhangar.md).
 public struct Simulator: Equatable, Sendable {
     public var udid: String
     /// The device class it stands for, as `Variant.platform` names it:
@@ -19,102 +20,61 @@ public struct Simulator: Equatable, Sendable {
         self.family = family
     }
 
-    /// What a run claims of it while it draws there (`Claims`).
-    var claim: String { "simulator.\(udid)" }
-
-    /// The name of the first kept simulator of `family`.
-    public static func name(_ family: String) -> String { "tide-xcode \(family)" }
-
-    /// The names of the kept simulators of `family`, in the order a run
-    /// takes them: two draw at once in half the time of one after the
-    /// other (docs/adr/0043-trimmed-simulators.md).
-    static func names(_ family: String) -> [String] { [name(family), name(family) + "-2"] }
-
-    /// The first kept simulator of `family` no other run holds, claimed for
-    /// this process, made when there is none, booted when it is not, and
-    /// trimmed. When others hold them all it waits, saying so. Never shut
-    /// down.
-    public static func kept(_ family: String) throws -> Simulator { try kept(family, claims: .shared) }
-
-    static func kept(_ family: String, claims: Claims) throws -> Simulator {
-        var known: [Simulator] = []
-        let simulator = try hold(names(family).indices.map { number in
-            {
-                if number == known.count { known.append(try made(family, number)) }
-                return known[number]
-            }
-        }, claims: claims)
-        Mark(.boot, of: known.firstIndex(of: simulator).map { names(family)[$0] }).say()
-        do {
-            try simulator.boot()
-            try simulator.trim()
-        } catch {
-            claims.release(simulator.claim)
-            throw error
-        }
-        return simulator
-    }
-
-    /// The first of `candidates` no other process holds, claimed; each is
-    /// asked for only when those before it are held. Waits for one when all
-    /// are, saying so.
-    static func hold(_ candidates: [() throws -> Simulator], claims: Claims) throws -> Simulator {
-        _ = Claims.endOnExit
-        var told = false
-        while true {
-            var owners: [String: Int32] = [:]
-            var wanted = ""
-            for candidate in candidates {
-                let simulator = try candidate()
-                wanted = name(simulator.family)
-                guard case .held(let by) = claims.take([simulator.claim]) else { return simulator }
-                owners.merge(by) { $1 }
-            }
-            if !told {
-                FileHandle.standardError.write(Data("tide-host: every simulator this run draws in is held (\(claims.owners(owners))): waiting for one\n".utf8))
-                Mark(.wait, of: "the simulator \(wanted) or its twin").say()
-            }
-            told = true
-            usleep(500_000)
-        }
-    }
-
-    /// The kept simulator of `family` at `number` of its `names`, made when
-    /// there is none: the first of the newest runtime, the others as the
-    /// first is, so a capture is the same drawn in any.
-    private static func made(_ family: String, _ number: Int) throws -> Simulator {
-        let (found, model) = try find(family, number, in: Data(try simctl(["list", "-j", "devices", "available"]).utf8))
-        if let found { return found }
-        guard let (runtime, type) = try model ?? newest(family, in: Data(try simctl(["list", "-j", "runtimes", "available"]).utf8)) else {
+    /// A simulator of `family` leased from simhangar to this process: of
+    /// the newest iOS runtime's first device type of the family, so every
+    /// lease of it draws the same. simhangar makes, boots and trims it, and
+    /// waits while its pool holds as many leases as its limit; a lease
+    /// this process does not release is freed when it ends.
+    public static func leased(_ family: String) throws -> Simulator {
+        guard let (runtime, type) = try newest(family, in: Data(try simctl(["list", "-j", "runtimes", "available"]).utf8)) else {
             throw HostError.refused("no iOS simulator runtime with an \(family) is installed: install one in Xcode › Settings › Components, or capture on the iOS host's app on the Mac (`--runtime mac`)")
         }
-        let udid = try simctl(["create", names(family)[number], type, runtime]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return Simulator(udid: udid, family: family)
+        Mark(.lease, of: family).say()
+        let said = try Command.hangar(["lease", "--device", type, "--runtime", runtime, "--holder", "\(getpid())"])
+        return Simulator(udid: try leasedUDID(said, family: family), family: family)
     }
 
-    /// The kept simulator of `family` at `number` of its `names` that
-    /// `simctl list -j devices` lists, and the model, runtime and device
-    /// type, each is of: that of the first on the newest runtime that holds
-    /// one. No model when there is no first.
-    static func find(_ family: String, _ number: Int, in listed: Data) throws -> (Simulator?, model: (runtime: String, type: String)?) {
-        struct Listed: Decodable {
-            struct Device: Decodable { var name: String; var udid: String; var deviceTypeIdentifier: String }
-            var devices: [String: [Device]]
+    /// `make`'s host in a simulator of `family` leased for it: the host
+    /// releases it as it closes, and this when `make` throws, so a run never
+    /// holds a lease no host draws in.
+    public static func leased<Host>(_ family: String, _ make: (Simulator) throws -> Host) throws -> Host {
+        let simulator = try leased(family)
+        do { return try make(simulator) } catch {
+            simulator.release()
+            throw error
         }
-        let devices = try JSONDecoder().decode(Listed.self, from: listed).devices
-        for runtime in devices.keys.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) {
-            guard let there = devices[runtime], let first = there.first(where: { $0.name == name(family) }) else { continue }
-            let found = there.first { $0.name == names(family)[number] && $0.deviceTypeIdentifier == first.deviceTypeIdentifier }
-            return (found.map { Simulator(udid: $0.udid, family: family) }, (runtime, first.deviceTypeIdentifier))
+    }
+
+    /// The udid `simhangar lease` answered in `said`; thrown with what it
+    /// said when it refused or did not run.
+    static func leasedUDID(_ said: Command.Result, family: String) throws -> String {
+        struct Answer: Decodable {
+            struct Fault: Decodable { var message: String; var fix: String? }
+            var udid: String?
+            var faults: [Fault]?
         }
-        return (nil, nil)
+        let answer = try? JSONDecoder().decode(Answer.self, from: Data(said.output.utf8))
+        if said.status == 0, let udid = answer?.udid { return udid }
+        if said.status == 127, answer == nil {
+            throw HostError.refused("simhangar, which leases the simulators captures draw in, is not on PATH: brew install sunfmin/tap/simhangar")
+        }
+        let why = answer?.faults?.map { [$0.message, $0.fix].compactMap { $0 }.joined(separator: ": ") }.joined(separator: "; ")
+        throw HostError.load("simhangar leased no \(family) simulator: \(why ?? (said.errors + said.output).trimmingCharacters(in: .whitespacesAndNewlines))")
+    }
+
+    /// Gives it back to simhangar's pool, which resets it, keeping the iOS
+    /// host's app installed for the next lease. One release a lease: a
+    /// release that fails leaves it to the pool, which frees it when this
+    /// process ends.
+    func release() {
+        _ = try? Command.hangar(["release", udid, "--keep-app", Pool.host.bundleIDs[0]])
     }
 
     /// The newest iOS runtime `simctl list -j runtimes` lists, with the
-    /// first device type of `family` it supports: what a kept simulator is
-    /// made of. The iPhone Duo's product family is `iPhone` too, and it
-    /// runs on a runtime of its own or a newer one: it is the `iPhone Duo`
-    /// family's alone.
+    /// first device type of `family` it supports: what a lease asks for.
+    /// The iPhone Duo's product family is `iPhone` too, and it runs on a
+    /// runtime of its own or a newer one: it is the `iPhone Duo` family's
+    /// alone.
     static func newest(_ family: String, in listed: Data) throws -> (runtime: String, type: String)? {
         struct Listed: Decodable {
             struct Runtime: Decodable {
@@ -139,40 +99,6 @@ public struct Simulator: Equatable, Sendable {
         return nil
     }
 
-    /// Boots it unless it runs, and waits until it has booted.
-    func boot() throws {
-        let booted = try Command.simulate(["boot", udid])
-        // "Unable to boot device in current state: Booted".
-        guard booted.status == 0 || booted.output.contains("current state: Booted") else {
-            throw HostError.load("the simulator \(Simulator.name(family)) (\(udid)) did not boot: \(booted.output.trimmingCharacters(in: .whitespacesAndNewlines))")
-        }
-        _ = try Simulator.simctl(["bootstatus", udid, "-b"])
-    }
-
-    /// Turns the `unused` services off, and any other back on, and restarts
-    /// it, when one is not so: the simulator keeps them so from then on. The run that calls
-    /// it holds the simulator, so no other draws there. A service
-    /// that will not go off costs memory alone, and the captures are drawn.
-    func trim() throws {
-        let off = { () throws -> Set<String> in
-            let said = try Simulator.simctl(["spawn", udid, "launchctl", "print-disabled", "system"])
-            return Set(said.split(separator: "\n").filter { $0.hasSuffix("=> disabled") }.compactMap { $0.split(separator: "\"").dropFirst().first.map(String.init) })
-        }
-        let before = try off()
-        let changes = Simulator.unused.filter { !before.contains($0) }.map { ("disable", $0) }
-            + before.subtracting(Simulator.unused).sorted().map { ("enable", $0) }
-        guard !changes.isEmpty else { return }
-        // `launchctl` takes one service a call: six calls at a time.
-        DispatchQueue.concurrentPerform(iterations: 6) { lane in
-            for at in stride(from: lane, to: changes.count, by: 6) {
-                _ = try? Command.simulate(["spawn", udid, "launchctl", changes[at].0, "system/\(changes[at].1)"])
-            }
-        }
-        guard try off() != before else { return }
-        _ = try Simulator.simctl(["shutdown", udid])
-        try boot()
-    }
-
     /// Installs `app`, unless the one installed under `bundleID` was built
     /// as it was: same `IOSHost.buildKey` in its Info.plist.
     func install(_ app: URL, bundleID: String) throws {
@@ -192,7 +118,7 @@ public struct Simulator: Equatable, Sendable {
         let said = try Command.simulate(["launch", "--terminate-running-process", "--stderr=\(errors.path)", udid, bundleID], environment: environment)
         // "dev.tidexcode.host: 92204".
         guard said.status == 0, let pid = said.output.split(separator: ":").last.flatMap({ Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) else {
-            throw HostError.load("the iOS host's app did not launch in the simulator \(Simulator.name(family)) (\(udid)): \(said.output.trimmingCharacters(in: .whitespacesAndNewlines))")
+            throw HostError.load("the iOS host's app did not launch in the \(family) simulator \(udid): \(said.output.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         return pid
     }
@@ -205,221 +131,6 @@ public struct Simulator: Equatable, Sendable {
         }
         return ran.output
     }
-}
-
-extension Simulator {
-    /// The launchd services of iOS a kept simulator runs without, as no
-    /// capture needs them: the home screen's widgets (`chronod`) and
-    /// posters, Siri, sync, stores, health and the like. One whose clients
-    /// ask again without end stays on, or its client is off too, and so
-    /// does one a map is drawn by: which and why, and what to check before
-    /// a label is added, docs/adr/0043-trimmed-simulators.md says.
-    static let unused = """
-        accessibility.axassetsd
-        AccessibilityUIServer
-        accountsd
-        activityawardsd
-        activitysharingd
-        addressbooksyncd
-        akd
-        amsaccountsd
-        amsengagementd
-        amsondevicestoraged
-        announced
-        ap.adprivacyd
-        ap.promotedcontentd
-        appconduitd
-        appleaccountd
-        appleaccounttransparencyd
-        appprotectiond
-        appstorecomponentsd
-        appstored
-        apsd
-        asktod
-        aslmanager
-        AssetCacheLocatorService
-        assetsd
-        assetsd.nebulad
-        assetsubscriptiond
-        assistant_cdmd
-        assistant_service
-        assistantd
-        AuthenticationServicesCore.AuthenticationServicesAgent
-        avatarsd
-        biomed
-        bird
-        brook.brookcompaniond
-        bulletindistributord
-        businessservicesd
-        calaccessd
-        carkitd
-        cdpd
-        chronod
-        ckdiscretionaryd
-        cksharingmanagementd
-        ClipServices.clipserviced
-        cloudd
-        cloudphotod
-        cmfsyncagent
-        communicationtrustd
-        companionappd
-        companiond
-        contacts.postersyncd
-        contactsd
-        coredevice.dtdeviceinfod
-        coreidvd
-        corespeechd
-        corespotlightservice
-        countryd
-        dasd
-        dataaccess.dataaccessd
-        deviceaccessd
-        devicecheckd
-        DeviceConfigurationAgent
-        diagnosticextensionsd
-        dmd
-        donotdisturbd
-        eligibilityd
-        email.maild
-        eventkitsyncd
-        exchangesyncd
-        facetimemessagestored
-        familycircled
-        FamilyControlsAgent
-        featureaccessd
-        feedbackd
-        fileindexerd
-        financed
-        findmy.findmylocated
-        finhealthd
-        fitcore
-        fitcore.session
-        fitnesscoachingd
-        fitnessintelligenced
-        followupd
-        GameController.gamecontrollerd
-        gamed
-        gamesaved
-        generativeexperiencesd
-        geoanalyticsd
-        healthappd
-        healthcontentd
-        healthd
-        healtheventsd
-        healthrecordsd
-        homed
-        homeeventsd
-        hybridsearchd
-        icloudmailagent
-        icloudsubscriptionoptimizerd
-        identityservicesd
-        ids_simd
-        imautomatichistorydeletionagent
-        ind
-        intelligencecontextd
-        intelligenceflowd
-        intelligenceplatformd
-        intelligencetasksd
-        itunescloudd
-        itunesstored
-        jetpackassetd
-        knowledgeconstructiond
-        linkd
-        liveactivitiesd
-        localizationswitcherd
-        locationd
-        managedassetsd
-        managedconfiguration.passcodenagd
-        managedconfiguration.profiled
-        ManagedSettingsAgent
-        maps.destinationd
-        Maps.geocorrectiond
-        Maps.mapssyncd
-        mediaanalysisd
-        mediaanalysisd.service
-        medialibraryd
-        mediaremoted
-        mediastream.mstreamd
-        merchantd
-        mlhostd
-        mlruntimed
-        mobileassetd
-        mobiletimerd
-        modelcatalogd
-        modelmanagerd
-        musicd
-        nanoprefsyncd.2
-        nanoregistrylaunchd
-        nanotimekitcompaniond
-        naturallanguaged
-        navd
-        newsd
-        NPKCompanionAgent
-        nsurlsessiond
-        parsec-fbf
-        parsecd
-        passd
-        peopled
-        photoanalysisd
-        photosface
-        PosterBoard
-        proactiveeventtrackerd
-        protectedcloudstorage.protectedcloudkeysyncing
-        purplebuddy.budd
-        rapportd
-        remindd
-        RemoteManagementAgent
-        remotemanagementd
-        replicatord
-        revisiond
-        routined
-        rtcreportingd
-        Safari.History
-        Safari.passwordbreachd
-        Safari.SafeBrowsing.Service
-        SafariBookmarksSyncAgent
-        safarifetcherd
-        ScreenTimeAgent
-        ScreenTimeSettingsAgent
-        searchd
-        searchtoold
-        SecureBackupDaemon
-        securityuploadd
-        sharingd
-        siri.context.service
-        siriactionsd
-        siriinferenced
-        siriknowledged
-        sirittsd
-        sociallayerd
-        sosd
-        spotlightknowledged
-        spotlightknowledged.updater
-        StatusKitAgent
-        stickersd
-        storagedatad
-        storekitd
-        suggestd
-        swcd
-        syncdefaultsd
-        telephonyutilities.callservicesd
-        textunderstandingd
-        tipsd
-        translationd
-        triald
-        tvremoted
-        UsageTrackingAgent
-        usernotificationsd
-        videosubscriptionsd
-        voicebankingd
-        voiced
-        wcd
-        weatherd
-        WebBookmarks.webbookmarksd
-        webkit.adattributiond
-        webkit.webpushd
-        webprivacyd
-        """.split(separator: "\n").map { "com.apple.\($0)" }
 }
 
 /// What `SimulatorHosts` asks of the host it starts in each simulator
@@ -436,61 +147,63 @@ public protocol SimulatorHosting: Hosting {
 
 extension IOSHost: SimulatorHosting {}
 
-/// The iOS host in the kept simulators: an `IOSHost` for each device class
-/// a command asks, in that class's simulator, started when first asked, so
-/// an iPhone variant draws on an iPhone's screen and an iPad variant on an
-/// iPad's. A session stays in the simulator it was opened in. It answers
-/// the commands the iOS host answers (docs/adr/0017-ios-host.md).
+/// The iOS host in a leased simulator: an `IOSHost` in a simulator of the
+/// device class a command asks, so an iPhone variant draws on an iPhone's
+/// screen and an iPad variant on an iPad's. It runs one at a time, as a
+/// run holds one lease at a time: one that waited for a second while
+/// holding the first could wait for another run doing the same
+/// (docs/adr/0074-simulators-from-simhangar.md). A command of another
+/// class ends the one running, its sessions with it, and starts that
+/// class's. It answers the commands the iOS host answers
+/// (docs/adr/0017-ios-host.md).
 @MainActor
 public final class SimulatorHosts: Hosting {
     public let platform = HostPlatform.iOS
-    /// Starts the iOS host in the kept simulator of a device class.
+    /// Starts the iOS host in a simulator of a device class.
     private let start: (String) throws -> any SimulatorHosting
-    private var hosts: [String: any SimulatorHosting] = [:]
-    /// The device class each open session was opened in.
-    private var classes: [String: String] = [:]
+    /// The one running, and its device class: nil when the last start
+    /// failed.
+    private var host: (any SimulatorHosting)?
+    private var device: String
+    /// The sessions open in it.
+    private var sessions: Set<String> = []
     private var changed: (@MainActor (ReloadReport) -> Void)?
 
-    /// The device class started at once, its catalog the prototype's: every
-    /// command that names no session or variant goes to it.
-    private let firstClass: String
+    public private(set) var catalog: Catalog
+    public private(set) var revision: String
+    /// The runtime the first simulator reported at its launch.
+    public let runtime: HostRuntime
 
     /// Starts the iPad's at once where `targets`, the target platforms the
     /// project declares, name iPadOS and not iOS, else the iPhone's.
     public init(targets: Set<String>? = nil, _ start: @escaping (String) throws -> any SimulatorHosting) throws {
         self.start = start
-        firstClass = targets.map { $0.contains("iPadOS") && !$0.contains("iOS") } == true ? "iPad" : "iPhone"
-        hosts[firstClass] = try start(firstClass)
+        device = targets.map { $0.contains("iPadOS") && !$0.contains("iOS") } == true ? "iPad" : "iPhone"
+        let first = try start(device)
+        host = first
+        (catalog, revision, runtime) = (first.catalog, first.revision, first.runtime)
     }
 
-    private var first: any SimulatorHosting { hosts[firstClass]! }
-    public var catalog: Catalog { first.catalog }
-    public var revision: String { first.revision }
-    /// The runtime the first simulator reported at its launch.
-    public var runtime: HostRuntime { first.runtime }
-
     /// The device class `command` draws in: its session's, `opened` the
-    /// class of each open session, else its variant's, `first` when it
-    /// names none or one no simulator draws, which that host refuses.
-    static func deviceClass(of command: HostCommand, opened: [String: String], variants: [Variant], first: String) -> String {
-        if let session = command.session, let known = opened[session] { return known }
+    /// sessions open in the class `current`, else its variant's, `current`
+    /// when it names none or one no simulator draws, which that host refuses.
+    static func deviceClass(of command: HostCommand, opened: Set<String>, variants: [Variant], current: String) -> String {
+        if let session = command.session, opened.contains(session) { return current }
         let platform = command.store?.platform ?? command.variant.flatMap { id in variants.first { $0.id == id }?.platform }
-        return platform.flatMap { Variant.devices[$0]?.host == .iOS ? $0 : nil } ?? first
+        return platform.flatMap { Variant.devices[$0]?.host == .iOS ? $0 : nil } ?? current
     }
 
     public func handle(_ command: HostCommand) -> HostReply {
         if command.command == .reload {
-            let reports = hosts.keys.sorted().compactMap { hosts[$0]?.reload() }
-            var merged = reports[0]
-            merged.sessions = reports.flatMap(\.sessions)
-            merged.error = reports.compactMap(\.error).first
-            merged.buildSeconds = reports.map(\.buildSeconds).reduce(0, +)
-            return HostReply(reload: merged)
+            guard let host else { return HostReply(reload: ReloadReport(revision: revision, buildSeconds: 0, loadMs: 0, sessions: [], error: "no simulator runs the iOS host")) }
+            let report = host.reload()
+            revision = host.revision
+            return HostReply(reload: report)
         }
-        let device = SimulatorHosts.deviceClass(of: command, opened: classes, variants: catalog.variants, first: firstClass)
+        let wanted = SimulatorHosts.deviceClass(of: command, opened: sessions, variants: catalog.variants, current: device)
         let host: any SimulatorHosting
         do {
-            host = try hosts[device] ?? started(device)
+            host = try running(wanted)
         } catch {
             var reply = HostReply(error: "\(error)")
             reply.id = command.id
@@ -498,39 +211,45 @@ public final class SimulatorHosts: Hosting {
         }
         let reply = host.handle(command)
         if let session = command.session {
-            if command.command == .close { classes[session] = nil } else if reply.error == nil { classes[session] = device }
+            if command.command == .close { sessions.remove(session) } else if reply.error == nil { sessions.insert(session) }
         }
         return reply
     }
 
-    private func started(_ device: String) throws -> any SimulatorHosting {
-        let host = try start(device)
-        hosts[device] = host
-        if let changed { host.watch(changed) }
-        return host
+    /// The host of `wanted`, started in place of the one running when that
+    /// is of another class.
+    private func running(_ wanted: String) throws -> any SimulatorHosting {
+        if let host, wanted == device { return host }
+        host?.close()
+        host = nil
+        sessions = []
+        device = wanted
+        let started = try start(wanted)
+        host = started
+        catalog = started.catalog
+        revision = started.revision
+        if let changed { started.watch(changed) }
+        return started
     }
 
     public func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {
         self.changed = changed
-        for host in hosts.values { host.watch(changed) }
+        host?.watch(changed)
     }
 
     /// Whether the last command's simulator app ended or hung and was
     /// launched again, and which: its sessions are gone with it.
     public func relaunched() throws -> Relaunch? {
-        for (device, host) in hosts {
-            guard let why = try host.relaunched() else { continue }
-            classes = classes.filter { $0.value != device }
-            return why
-        }
-        return nil
+        guard let why = try host?.relaunched() else { return nil }
+        sessions = []
+        return why
     }
 
-    /// Ends each app; the simulators stay booted.
+    /// Ends the app and gives its simulator back.
     public func close() {
-        for host in hosts.values { host.close() }
-        hosts = [:]
-        classes = [:]
+        host?.close()
+        host = nil
+        sessions = []
     }
 }
 #endif

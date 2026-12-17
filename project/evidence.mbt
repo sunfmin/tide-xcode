@@ -170,7 +170,7 @@ pub fn evidence(
 #derive(Eq, Debug, ToJson)
 pub(all) struct Phases {
   build : Double
-  boot : Double
+  lease : Double
   wait : Double
   draw : Double
 }
@@ -205,7 +205,7 @@ pub fn Phases::of(marks : Array[@hostwire.Mark], seconds : Double) -> Phases {
   }
   {
     build: seconds(Build),
-    boot: seconds(Boot),
+    lease: seconds(Lease),
     wait: seconds(Wait),
     draw: seconds(Draw),
   }

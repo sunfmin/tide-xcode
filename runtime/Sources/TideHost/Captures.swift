@@ -67,52 +67,64 @@ public enum Captures {
         var unread: [Uncovered] = []
         let total = catalog.scenarios.count * (drawable.count - unscaled.count)
         log(Mark(.draw, drawn: 0, total: total).line)
-        scenarios: for scenario in catalog.scenarios {
-            for variant in drawable where !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
-                let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
-                let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
-                let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
-                // A scenario already named is owed whatever comes of it.
-                var retried = crashed[scenario.id] != nil
-                while true {
-                    log("\(said): opening")
-                    let start = Monotonic.now()
-                    do {
-                        let taken = try capture(host, scenario.id, variant: named, store: store, to: path)
-                        captures.append(taken)
-                        log("\(said): captured in \(seconds(since: start)) s\(taken.runtime.map { " on \($0.model)\($0.simulator == true ? " (simulator)" : "")" } ?? "")")
-                        log(Mark(.draw, drawn: captures.count, total: total).line)
-                        break
-                    } catch {
-                        log("\(said): failed after \(seconds(since: start)) s: \(error)")
-                        if "\(error)".contains(LoadedModule.unreadable) {
-                            unread.append(Uncovered(variant: variant.id, platform: variant.platform,
-                                                  reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again"))
+        // One device class after another, each scenario in it: the iOS
+        // host leases one simulator at a time, of the class it draws
+        // (docs/adr/0074-simulators-from-simhangar.md). A Mac's are one.
+        var classes: [String] = []
+        for variant in drawable where !classes.contains(variant.platform) { classes.append(variant.platform) }
+        // The scenarios whose drawing ended the app: none of them is drawn again.
+        var ended: Set<String> = []
+        devices: for (at, device) in classes.enumerated() {
+            scenarios: for scenario in catalog.scenarios where !ended.contains(scenario.id) {
+                for variant in drawable where variant.platform == device && !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
+                    let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
+                    let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
+                    let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
+                    // A scenario already named is owed whatever comes of it.
+                    var retried = crashed[scenario.id] != nil
+                    while true {
+                        log("\(said): opening")
+                        let start = Monotonic.now()
+                        do {
+                            let taken = try capture(host, scenario.id, variant: named, store: store, to: path)
+                            captures.append(taken)
+                            log("\(said): captured in \(seconds(since: start)) s\(taken.runtime.map { " on \($0.model)\($0.simulator == true ? " (simulator)" : "")" } ?? "")")
+                            log(Mark(.draw, drawn: captures.count, total: total).line)
+                            break
+                        } catch {
+                            log("\(said): failed after \(seconds(since: start)) s: \(error)")
+                            if "\(error)".contains(LoadedModule.unreadable) {
+                                unread.append(Uncovered(variant: variant.id, platform: variant.platform,
+                                                      reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again"))
+                                break
+                            }
+                            let why: Relaunch?
+                            do { why = try host.relaunched() } catch let launch {
+                                guard !captures.isEmpty else { throw launch }
+                                // Those before it lack the classes after this one.
+                                let left = at + 1 < classes.count ? catalog.scenarios[...] : catalog.scenarios.drop(while: { $0.id != scenario.id })
+                                for left in left where crashed[left.id] == nil {
+                                    crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(error); " : "")not drawn: \(launch)"
+                                }
+                                break devices
+                            }
+                            switch why {
+                            case .hung?, .killed?:
+                                if !retried {
+                                    retried = true
+                                    log("\(said): launched the host again, retrying it once")
+                                    continue
+                                }
+                                if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
+                            case .ended?:
+                                crashed[scenario.id] = "\(error)"
+                                ended.insert(scenario.id)
+                                continue scenarios
+                            case nil:
+                                throw HostError.refused("\(error). \(finished(captures))")
+                            }
                             break
                         }
-                        let why: Relaunch?
-                        do { why = try host.relaunched() } catch let launch {
-                            guard !captures.isEmpty else { throw launch }
-                            for left in catalog.scenarios.drop(while: { $0.id != scenario.id }) where crashed[left.id] == nil {
-                                crashed[left.id] = "\(left.id == scenario.id ? "\(said): \(error); " : "")not drawn: \(launch)"
-                            }
-                            break scenarios
-                        }
-                        switch why {
-                        case .hung?, .killed?:
-                            if !retried {
-                                retried = true
-                                log("\(said): launched the host again, retrying it once")
-                                continue
-                            }
-                            if crashed[scenario.id] == nil { crashed[scenario.id] = "\(said): \(error), after retrying it once" }
-                        case .ended?:
-                            crashed[scenario.id] = "\(error)"
-                            continue scenarios
-                        case nil:
-                            throw HostError.refused("\(error). \(finished(captures))")
-                        }
-                        break
                     }
                 }
             }

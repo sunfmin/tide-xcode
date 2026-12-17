@@ -341,7 +341,7 @@ async test "a host's phases are told while it runs, and its seconds are theirs" 
     let script = "echo '{\"phase\":\"build\",\"of\":\"TodoScenes\",\"at\":0}'\nfor _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -f '\{root}/told' ] && break; sleep 0.5; done\n[ -f '\{root}/told' ] || exit 1\necho '{\"phase\":\"draw\",\"at\":0.1,\"drawn\":2,\"total\":2}'\n"
     let log = "\{root}/host.log"
     // An earlier run's log says nothing of this one.
-    @fs.write_text(log, "{\"phase\":\"boot\",\"of\":\"old\",\"at\":0}\n")
+    @fs.write_text(log, "{\"phase\":\"lease\",\"of\":\"old\",\"at\":0}\n")
     let said = []
     let (seconds, code, phases) = told(
       ["/bin/sh", "-c", script],
@@ -363,7 +363,7 @@ async test "a host's phases are told while it runs, and its seconds are theirs" 
     )
     assert_eq(phases, {
       build: 0.1,
-      boot: 0.0,
+      lease: 0.0,
       wait: 0.0,
       draw: ((seconds - 0.1) * 10.0).round() / 10.0,
     })

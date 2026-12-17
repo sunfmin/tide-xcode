@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "So the list reaches each simulator at its next run and never under another run.",
+  "source": "docs/adr/0043-trimmed-simulators.md:7",
+  "why": "ADR 0043 is superseded by ADR 0074: simhangar keeps and trims the simulators now"
+}

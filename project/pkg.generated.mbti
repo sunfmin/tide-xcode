@@ -302,7 +302,7 @@ pub(all) enum Ownership {
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Phases {
   build : Double
-  boot : Double
+  lease : Double
   wait : Double
   draw : Double
 }
