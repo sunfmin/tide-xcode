@@ -1,6 +1,6 @@
 # 0076 · A List's selection is the system's
 
-Accepted 2026-12-18, Claude for Felix, after a trial (Phsar, tide-xcode#387) kept an iPad List's system selection beside an opened line in an `.inspector`: the selected row's grey ran on under the inspector's glass to the window's edge, and `off_token` and `backgrounds` read it as an app container's fill, four warnings no token could fix. It extends [ADR 0057](0057-an-ipads-inspector.md).
+Accepted 2026-12-18, Claude for Felix, after a trial (Phsar, on tide-xcode 0.1.96) kept an iPad List's system selection beside an opened line in an `.inspector`: the selected row's grey ran on under the inspector's glass to the window's edge, and `off_token` and `backgrounds` read it as an app container's fill, four warnings no token could fix. It extends [ADR 0057](0057-an-ipads-inspector.md).
 
 ## Decision
 
