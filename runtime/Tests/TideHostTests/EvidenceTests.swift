@@ -602,6 +602,14 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(pixels.dominant(in: CGRect(x: 0, y: 0, width: 4, height: 3), excluding: []), "#FFFFFF")
     }
 
+    /// At 2x a point is read at twice its place in pixels: the last of four
+    /// pixels, drawn alone, is drawn at 1.5 pt and nowhere left of 0.5 pt.
+    func testAPointIsReadAtItsPlaceInPixelsOfTheScale() throws {
+        let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png([nil, nil, nil, 0xFF0000]), scale: 2))
+        XCTAssertTrue(pixels.drawn(at: CGPoint(x: 1.5, y: 0.25)))
+        XCTAssertFalse(pixels.drawn(at: CGPoint(x: 0.25, y: 0.25)))
+    }
+
     func testATextFieldCarriesItsInputsTextAndATextItsLabel() {
         XCTAssertEqual(Evidence.text(role: "text_field", input: "typed", label: "Name"), "typed")
         XCTAssertNil(Evidence.text(role: "text_field", input: nil, label: "Name"))
@@ -693,6 +701,14 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(Evidence.isBack("chevron.backward", bar: false, button: false), "the chevron's picture in it")
         XCTAssertFalse(Evidence.isBack("detail.delete", bar: false, button: true))
         XCTAssertFalse(Evidence.isBack(nil, bar: true, button: true))
+    }
+
+    /// A bar's controls and the back button, in a bar or on the side bar,
+    /// have their touch area measured; a control elsewhere has not.
+    func testTheTouchAreaIsMeasuredInABarAndOfTheBackButton() {
+        XCTAssertTrue(Evidence.measuresHit(bar: true, role: "button"))
+        XCTAssertTrue(Evidence.measuresHit(bar: false, role: "back"), "on a folded iPhone Duo's side bar")
+        XCTAssertFalse(Evidence.measuresHit(bar: false, role: "button"))
     }
 
     func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {
