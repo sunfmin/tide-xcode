@@ -553,6 +553,15 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "Prototype.view, the one line that hands the host the root view: only a host calls it, drawing it in the runtime suite's HostTests and through the built program; what it shows is TasksRoot's"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "start": 220,
+      "end": 241,
+      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
+      "hash": "5e3185bb6e6ac1b8",
+      "reason": "the app's menu commands (a CommandsBuilder): only an app's Scene draws them, in a menu bar no test of this package has; what each sends is the reducer's, tested in ScenarioTests, and their shortcuts and words are checked on the generated app's captures"
     }
   ],
   "kept_levels": [
