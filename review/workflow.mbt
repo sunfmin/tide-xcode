@@ -321,12 +321,19 @@ pub struct Judged {
   finding : String
   fix : String
   evidence : String
+  /// The key of the fault this one restates on an earlier picture of its
+  /// capture, when it is not its own: what the fault was first called.
+  named : String?
 }
 
 ///|
 /// The finding's key: `reviewer:<first guidance id>:<screen>/<state>#<element>`,
-/// the same in every variant.
+/// the same in every variant; or, on a redrawn capture, the key of the fault
+/// it restates, so that its explanation still clears it.
 pub fn Judged::key(self : Judged) -> String {
+  if self.named is Some(key) {
+    return key
+  }
   let first = if self.guidance.length() > 0 { self.guidance[0] } else { "" }
   "reviewer:\{first}:\{self.state()}#\{self.element.unwrap_or("")}"
 }
@@ -335,6 +342,15 @@ pub fn Judged::key(self : Judged) -> String {
 /// The finding's `<screen>/<state>`, on whichever platform and variant.
 fn Judged::state(self : Judged) -> String {
   match self.capture.find("@") {
+    Some(i) => self.capture[:i].to_owned()
+    None => self.capture
+  }
+}
+
+///|
+/// The finding's `<screen>/<state>@<platform>`, in whichever variant.
+fn Judged::place(self : Judged) -> String {
+  match self.capture.find(",") {
     Some(i) => self.capture[:i].to_owned()
     None => self.capture
   }
@@ -365,14 +381,7 @@ fn Judged::on_signature(self : Judged) -> Bool {
 /// a guidance id in common. Reviewers word a fault, and order its entries,
 /// each in their own way.
 fn Judged::same(self : Judged, other : Judged) -> Bool {
-  // A capture's id up to its platform: `<screen>/<state>@<platform>`.
-  let place = (id : String) => {
-    match id.find(",") {
-      Some(i) => id[:i].to_owned()
-      None => id
-    }
-  }
-  place(self.capture) == place(other.capture) &&
+  self.place() == other.place() &&
   self.element == other.element &&
   self.guidance.iter().any(g => other.guidance.contains(g))
 }
@@ -416,8 +425,13 @@ pub impl ToJson for Verdict with fn to_json(self) {
 }
 
 ///|
-/// The finding `f`, at `path` of what holds it.
-fn judged(f : Json, path : String) -> Judged raise @input.InputError {
+/// The finding `f`, at `path` of what holds it: of a record's, `keyed`,
+/// the `key` it was named when it is not its own.
+fn judged(
+  f : Json,
+  path : String,
+  keyed~ : Bool = false,
+) -> Judged raise @input.InputError {
   let f = @input.Obj::new(f, path, [
     "severity", "guidance", "capture", "element", "finding", "fix", "evidence", "key",
     "judged_by",
@@ -430,7 +444,7 @@ fn judged(f : Json, path : String) -> Judged raise @input.InputError {
         "\{path}.severity is `\{s}`: a reviewer raises `warning` or `review`, never an error, which only the tool's rules decide",
       )
   }
-  {
+  let j = {
     severity,
     guidance: FixedArray::from_array(f.strings("guidance")),
     capture: f.string("capture"),
@@ -438,6 +452,14 @@ fn judged(f : Json, path : String) -> Judged raise @input.InputError {
     finding: f.string("finding"),
     fix: f.string("fix"),
     evidence: f.string("evidence"),
+    named: None,
+  }
+  guard keyed && f.get("key") is Some(_) else { return j }
+  let key = f.string("key")
+  if key == j.key() {
+    j
+  } else {
+    { ..j, named: Some(key), }
   }
 }
 
@@ -474,8 +496,9 @@ pub struct Record {
   /// What the review finds: the last record's findings on captures
   /// unchanged since, as first judged, then the verdict's of other faults.
   findings : FixedArray[Judged]
-  /// The verdict's findings left out of `findings`, as the reviewer, asked,
-  /// said each states a standing one again.
+  /// The verdict's findings the reviewer, asked, said state a standing one
+  /// again, left out of `findings`; or a warning on a redrawn capture,
+  /// listed under its key.
   restated : FixedArray[Restated]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
@@ -559,15 +582,21 @@ pub fn Record::intact(self : Record) -> Bool {
 
 ///|
 /// Whether the record judged the picture `finding` is on, the same among
-/// `captures`, and the finding may stand on it: one on the app's signature
-/// never does.
+/// `captures` (or, `redrawn`, drawn anew there), and the finding may stand
+/// on it: one on the app's signature never does.
 fn Record::holds(
   self : Record,
   finding : Judged,
   captures : Array[(String, String)],
+  redrawn~ : Bool = false,
 ) -> Bool {
   !finding.on_signature() &&
-  self.captures.iter().any(c => c.0 == finding.capture && captures.contains(c))
+  self.captures
+  .iter()
+  .any(c => {
+    c.0 == finding.capture &&
+    captures.iter().any(n => n.0 == c.0 && (n.1 != c.1) == redrawn)
+  })
 }
 
 ///|
@@ -575,6 +604,11 @@ fn Record::holds(
 priv struct Carried {
   /// The last record's findings that stand, in its order.
   standing : Array[Judged]
+  /// The last record's warnings on captures drawn anew since, in its
+  /// order, none on the app's signature: what a warning of the verdict on
+  /// a redrawn picture may restate, and so keep the key its explanation
+  /// names.
+  past : Array[Judged]
   /// The verdict's that name none of them by their parts, each with its
   /// place in the verdict.
   others : Array[(Int32, Judged)]
@@ -587,9 +621,16 @@ fn Carried::new(
   last : Record?,
 ) -> Carried {
   let stands = (j : Judged) => last is Some(last) && last.holds(j, captures)
-  let standing = match last {
-    Some(last) => last.findings.iter().filter(stands).collect()
-    None => []
+  let standing = []
+  let past = []
+  if last is Some(last) {
+    for j in last.findings {
+      if stands(j) {
+        standing.push(j)
+      } else if j.severity == Warning && last.holds(j, captures, redrawn=true) {
+        past.push(j)
+      }
+    }
   }
   let others = []
   for n, j in verdict.findings {
@@ -597,7 +638,7 @@ fn Carried::new(
       others.push((n, j))
     }
   }
-  { standing, others, }
+  { standing, past, others, }
 }
 
 ///|
@@ -609,7 +650,9 @@ fn Carried::new(
 /// was first given, whatever this reviewer calls it, or leaves unsaid. One
 /// on the app's signature never stands. A finding `restated` names, the
 /// answer to the verdict's `Restatement`, is listed as the standing one
-/// alone.
+/// alone; one that restates a warning of `last` on a picture drawn anew since
+/// is listed with that warning's key, so that its explanation still clears
+/// it.
 pub fn Record::new(
   request : String,
   revision : String,
@@ -621,11 +664,19 @@ pub fn Record::new(
   restated~ : Array[Restated] = [],
 ) -> Record {
   let carried = Carried::new(verdict, captures, last)
+  let s = carried.standing.length()
   let findings = [
     ..carried.standing,
     ..carried.others.filter_map(o => {
-      guard !restated.iter().any(r => r.finding == o.0) else { None }
-      Some(o.1)
+      match restated.iter().find_first(r => r.finding == o.0) {
+        None => Some(o.1)
+        Some(r) =>
+          if r.standing < s {
+            None
+          } else {
+            Some({ ..o.1, named: Some(carried.past[r.standing - s].key()), })
+          }
+      }
     }),
   ]
   let r = {
@@ -673,7 +724,9 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     findings: FixedArray::from_array(
       o
       .items("findings")
-      .mapi((i, f) => judged(f, "the review record's findings[\{i}]")),
+      .mapi((i, f) => {
+        judged(f, "the review record's findings[\{i}]", keyed=true)
+      }),
     ),
     restated: FixedArray::from_array(
       o

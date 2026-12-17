@@ -247,6 +247,7 @@ pub struct Judged {
   finding : String
   fix : String
   evidence : String
+  named : String?
 }
 pub fn Judged::key(Self) -> String
 pub impl @json.ToJson for Judged

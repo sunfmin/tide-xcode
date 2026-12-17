@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The join is a model's judgment, as ADR 0051's is: a wrong one lets an explanation clear a new fault, and only `restated` shows it.",
+  "source": "docs/adr/0064-an-explanation-follows-its-fault.md:16"
+}

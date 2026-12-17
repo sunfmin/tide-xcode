@@ -1,0 +1,10 @@
+{
+  "tree": "698dfd179deac415f42402f8e4690eadf2a53fbf+7656baf4568e2900",
+  "lines": 55,
+  "serves": "tide-xcode#346",
+  "considered": "Restatement::new and Record::new extended in place (no new question or kind); Judged::same's place closure lifted to Judged::place and reused; a key without the element (ADR 0064, rejected: it joins two faults of one entry on one screen)",
+  "reviewer": "codex:01a28272-44c5-7082-b54d-a2acb145af13:default",
+  "author": "claude-code:843878fd-8aed-5476-8aac-a9e5879acd32:opus",
+  "cut": "In review/workflow.mbt, reuse Record::holds for redrawn captures by parameterizing whether the digests must match, collect standing findings and past warnings in one pass with independent predicates, and return the parsed finding early when its stored key equals its computed key. In review/review_test.mbt, reuse the final revision’s verdict and table-drive the accepted and unanswered restatements, keeping both key and resolution assertions.",
+  "answer": "Done: Record::redrawn folded into Record::holds(redrawn~), standing and past collected in one pass, the v4 answered/unanswered cases table-driven over one verdict. judged() already returns the parsed finding unchanged when its stored key equals the computed one (`if key == j.key() { j }`); left as is."
+}
