@@ -1,0 +1,10 @@
+{
+  "tree": "a79d757d3844bcd8e13ba029dd5fbbbe5fe3ad38+d1fba762150c532c",
+  "lines": 45,
+  "serves": "tide-xcode#362",
+  "considered": "Leaving the Mac out and documenting the sidebar's one-line rule instead (the issue's second option); reusing UIKitCanvas's font-by-name mapping (UIFont vs NSFont, no shared type); measuring a combined row's pieces as iOS does (macOS names one font for the whole label, so it cannot be measured)",
+  "reviewer": "codex:01a28360-073e-7022-a2cf-69ad898db2c8:default",
+  "author": "claude-code:83e4111a-087e-5dad-968d-d88ede1fb0a4:opus",
+  "cut": "In runtime/Sources/TideHost/AppKitCanvas.swift, read the AX attributed runs once per element and reuse them for both font reporting and width measurement. In runtime/Sources/TideHost/Evidence.swift, have both ellipsis checks call the same detector on the sampled contrast grid, passing the full row range for single text or an ink band for a List row. This removes the pixel-to-point rectangle reconstruction and second contrast scan for each band. Fold the authored-ellipsis check into the List-row predicate and delete the single-use helper.",
+  "answer": "Did all three: Accessibility.typeset reads the AX runs once for font and words; Pixels.ellipsis(_:rows:) is the one detector on one contrast grid, called with all rows or each ink band; the own-ellipsis check is inlined in the predicate and the helper deleted. Net growth went from about 95 to about 59 lines."
+}

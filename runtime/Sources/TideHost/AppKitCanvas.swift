@@ -46,6 +46,9 @@ enum Accessibility {
         return cell(filledBy: element).map { flag($0, "Selected") == true } ?? false
     }
 
+    /// Whether `element` alone fills a list cell, a row of a `List`.
+    static func fillsARow(_ element: NSObject) -> Bool { cell(filledBy: element) != nil }
+
     /// The list cell `element` alone fills, if it does.
     private static func cell(filledBy element: NSObject) -> NSObject? {
         guard let cell = attribute(element, "Parent") as? NSObject, string(cell, "Role") == "AXCell",
@@ -111,12 +114,31 @@ enum Accessibility {
         }
     }
 
-    /// The font `element`'s text is drawn in: its AppKit control's, or as
-    /// the attributed text of a SwiftUI `Text`, or the attributed label of
-    /// its control, names it (macOS 27.2).
-    static func font(_ element: NSObject, text: String?) -> TextFont? {
-        let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font
-        if let own { return TextFont(name: own.fontName, points: own.pointSize) }
+    /// `element`'s `text` as it is drawn: the font of its smallest run, and
+    /// its words set in their fonts, nil where a run's font is not named or
+    /// is none this process can make. Its AppKit control's font, or the
+    /// attributed text of a SwiftUI `Text`, or the attributed label of its
+    /// control, names them (macOS 27.2).
+    static func typeset(_ element: NSObject, text: String?) -> (font: TextFont?, words: NSAttributedString?) {
+        if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
+            return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
+        }
+        guard let said = said(element, text: text) else { return (nil, nil) }
+        var fonts: [TextFont] = []
+        let words = NSMutableAttributedString(string: said.string)
+        var known = said.length > 0
+        said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
+            guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
+                  let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { known = false; return }
+            fonts.append(TextFont(name: name, points: size))
+            if let made = Accessibility.font(named: name, size: size) { words.addAttribute(.font, value: made, range: range) } else { known = false }
+        }
+        return (TextFont.least(fonts), known ? words : nil)
+    }
+
+    /// `element`'s `text` as accessibility gives it attributed: the value's
+    /// range of a SwiftUI `Text`, or a control's attributed label.
+    private static func said(_ element: NSObject, text: String?) -> NSAttributedString? {
         let ranged = NSSelectorFromString("accessibilityAttributedStringForRange:")
         var said: NSAttributedString?
         // The ranges are the value's, and one past its end raises.
@@ -127,11 +149,21 @@ enum Accessibility {
         if said?.length ?? 0 == 0, !(element is NSView) {
             said = element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AXAttributedDescription")) as? NSAttributedString
         }
-        return TextFont.least(TextFont.fonts(of: said) { attributes in
-            guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
-                  let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { return nil }
-            return (name, size)
-        })
+        return said
+    }
+
+    /// The font `name` names: the system's (`.SFNS-Semibold`) by its weight
+    /// and design, as AppKit makes none by such a name.
+    private static func font(named name: String, size: CGFloat) -> NSFont? {
+        guard name.hasPrefix(".") else { return NSFont(name: name, size: size) }
+        let weights: [(String, NSFont.Weight)] = [
+            ("Ultralight", .ultraLight), ("Thin", .thin), ("Light", .light), ("Medium", .medium),
+            ("Semibold", .semibold), ("Bold", .bold), ("Heavy", .heavy), ("Black", .black),
+        ]
+        let designs: [(String, NSFontDescriptor.SystemDesign)] = [("Rounded", .rounded), ("Mono", .monospaced), ("NewYork", .serif), ("Serif", .serif)]
+        let font = NSFont.systemFont(ofSize: size, weight: weights.first { name.contains($0.0) }?.1 ?? .regular)
+        let design = designs.first { name.contains($0.0) }?.1
+        return design.flatMap(font.fontDescriptor.withDesign).flatMap { NSFont(descriptor: $0, size: size) } ?? font
     }
 
     static func frame(_ element: NSObject) -> NSRect? {
@@ -659,6 +691,7 @@ final class Canvas {
                 // (macOS 27.2).
                 let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
+                let typeset = Accessibility.typeset(element, text: text)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -666,8 +699,11 @@ final class Canvas {
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
+                    // The sidebar sets each text of a row to one line.
+                    overflows: mapped == "text" && typeset.words.map { Evidence.overflows($0, in: frame.size) } == true,
+                    rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
-                    font: Accessibility.font(element, text: text),
+                    font: typeset.font,
                     indicator: mapped == "progress" ? indicators.map(inScene).first { Evidence.holds(frame, $0) } : nil,
                     words: Canvas.words(of: element, in: frame), scrolls: scrolls, port: port
                 ))

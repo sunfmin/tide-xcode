@@ -55,7 +55,9 @@ public struct Element: Codable, Equatable {
     /// Its words do not fit its width: a menu `Picker`'s value, a one-line
     /// text, a bar's title or an empty field's prompt cut with an ellipsis, a
     /// field of a vertical axis held to one line too narrow, or a text broken
-    /// inside a word. Read on iOS alone.
+    /// inside a word. On macOS a one-line text cut with an ellipsis, and a
+    /// List row's one element where a line it draws ends in one its label
+    /// does not hold (`Found.rowOfLines`).
     public var truncated: Bool
     /// `[x, y, width, height]` where a click or touch acts on it, when that
     /// is more than its frame: the row of a Mac's List that a click selects,
@@ -112,6 +114,10 @@ struct Found {
     /// One line narrower than its words or its prompt (`Evidence.overflows`):
     /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
+    /// A Mac List row's one element, whose texts the row sets each to one
+    /// line: cut, if a line it draws ends in an ellipsis its `label` does
+    /// not hold (`Pixels.ellipsisOnALine`).
+    var rowOfLines = false
     /// A container that is a row of the section holding it, whose fill it
     /// shows.
     var row = false
@@ -358,7 +364,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true), hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: item.truncated || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true) || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && pixels?.ellipsisOnALine(in: line) == true), hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -708,28 +714,63 @@ struct Pixels {
 
     /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,
     /// on one level, evenly apart and nothing over or under them, as iOS
-    /// draws where it cuts a text's end or its middle.
+    /// and macOS draw where they cut a text's end or its middle.
     func ellipsis(in rect: CGRect) -> Bool {
         guard let drawn = contrasts(in: rect, excluding: []) else { return false }
-        func inked(_ x: Int, _ y: Int) -> Bool { drawn.contrast[y * drawn.columns + x] > Pixels.inked }
-        // Smoothing moves an edge by a pixel.
-        func alike(_ a: Int, _ b: Int) -> Bool { abs(a - b) <= 1 }
-        let glyphs = Pixels.spans(0..<drawn.columns, gap: 0) { x in (0..<drawn.rows).contains { inked(x, $0) } }.map { xs in
-            (xs: xs, ys: Pixels.spans(0..<drawn.rows, gap: 0) { y in xs.contains { inked($0, y) } })
-        }
-        return glyphs.indices.dropLast(2).contains { i in
-            guard let dot = glyphs[i].ys.first, dot.count * 4 <= drawn.rows else { return false }
-            return glyphs[i...i + 2].allSatisfy {
-                $0.ys.count == 1 && alike($0.ys[0].lowerBound, dot.lowerBound) && alike($0.ys[0].upperBound, dot.upperBound)
-                    && abs($0.xs.count - dot.count) <= 2
-            } && alike(glyphs[i + 1].xs.lowerBound - glyphs[i].xs.lowerBound, glyphs[i + 2].xs.lowerBound - glyphs[i + 1].xs.lowerBound)
+        return Pixels.ellipsis(drawn, rows: 0..<drawn.rows)
+    }
+
+    /// Whether a line drawn in `rect`, each a run of rows that hold ink,
+    /// holds an ellipsis: the lines of several texts, or of a text and what
+    /// is drawn beside it, one under another.
+    func ellipsisOnALine(in rect: CGRect) -> Bool {
+        guard let drawn = contrasts(in: rect, excluding: []) else { return false }
+        let lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { drawn.contrast[y * drawn.columns + $0] > Pixels.inked } }
+        return lines.contains { Pixels.ellipsis(drawn, rows: $0) }
+    }
+
+    /// Whether `rows` of `drawn` hold an ellipsis. The dots are read at
+    /// `inked`, and at half the contrast of the rows' ink: on a saturated
+    /// ground (a Mac's selected row) the smoothing between two dots passes
+    /// `inked` and joins them. How far apart they are is read from their
+    /// middles, each weighted by its ink up to halfway to the next glyph: a
+    /// small text's dots are smoothed unevenly, their darkest columns 4 and
+    /// 6 pixels apart where their middles are within one (macOS 27.2, a
+    /// caption at 2x).
+    private static func ellipsis(_ drawn: Contrasts, rows: Range<Int>) -> Bool {
+        func contrast(_ x: Int, _ y: Int) -> Double { drawn.contrast[y * drawn.columns + x] }
+        let half = (rows.flatMap { y in (0..<drawn.columns).map { contrast($0, y) } }.max() ?? 1).squareRoot()
+        return Set([Pixels.inked, max(Pixels.inked, half)]).contains { least in
+            // Smoothing moves an edge by a pixel.
+            func alike(_ a: Int, _ b: Int) -> Bool { abs(a - b) <= 1 }
+            let glyphs = Pixels.spans(0..<drawn.columns, gap: 0) { x in rows.contains { contrast(x, $0) > least } }.map { xs in
+                (xs: xs, ys: Pixels.spans(rows, gap: 0) { y in xs.contains { contrast($0, y) > least } })
+            }
+            func middle(_ i: Int) -> Double {
+                let from = i == 0 ? 0 : (glyphs[i - 1].xs.upperBound + glyphs[i].xs.lowerBound) / 2
+                let to = i == glyphs.count - 1 ? drawn.columns : (glyphs[i].xs.upperBound + glyphs[i + 1].xs.lowerBound + 1) / 2
+                let weights = (from..<to).map { x in (x, rows.reduce(0) { $0 + contrast(x, $1) - 1 }) }
+                let ink = weights.reduce(0) { $0 + $1.1 }
+                return ink > 0 ? weights.reduce(0) { $0 + Double($1.0) * $1.1 } / ink : Double(glyphs[i].xs.lowerBound)
+            }
+            return glyphs.indices.dropLast(2).contains { i in
+                guard let dot = glyphs[i].ys.first, dot.count * 4 <= rows.count else { return false }
+                return glyphs[i...i + 2].allSatisfy {
+                    $0.ys.count == 1 && alike($0.ys[0].lowerBound, dot.lowerBound) && alike($0.ys[0].upperBound, dot.upperBound)
+                        && abs($0.xs.count - dot.count) <= 2
+                } && abs(middle(i + 2) - 2 * middle(i + 1) + middle(i)) <= 1
+            }
         }
     }
+
+    /// Each pixel of a rect by its contrast with `ground`, row by row from
+    /// the pixel `x`, `y`.
+    private typealias Contrasts = (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], ground: UInt32)
 
     /// Each pixel of `rect` by its contrast with `ground`, the color most of
     /// the rect shows, row by row from the pixel `x`, `y`; 1 in `excluding`.
     /// Nil when none of the rect is in the frame.
-    private func contrasts(in rect: CGRect, excluding: [CGRect]) -> (x: Int, y: Int, columns: Int, rows: Int, contrast: [Double], ground: UInt32)? {
+    private func contrasts(in rect: CGRect, excluding: [CGRect]) -> Contrasts? {
         let s = Double(scale)
         let (x0, x1) = (max(0, Int(rect.minX * s)), min(width, Int((rect.maxX * s).rounded(.up))))
         let (y0, y1) = (max(0, Int(rect.minY * s)), min(height, Int((rect.maxY * s).rounded(.up))))
