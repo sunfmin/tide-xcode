@@ -141,18 +141,28 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(broken("每三个月更换一次", 45, 8), "a line may break between any two")
         XCTAssertTrue(broken("Last done", 100, 4, large: "done"))
         // A text's words and a progress's message are drawn as they are
-        // said, and a field's prompt on one line; another role's label may
-        // not be.
+        // said, and a field's prompt on one line; a control's label's
+        // texts are drawn in its width, though it may hold more than it
+        // draws on one line; a tab's or a picker's are not drawn as said.
         let words = NSAttributedString(string: "Last done", attributes: [.font: NSFont.systemFont(ofSize: 40)])
         func misfits(lines: CGFloat) -> [String] {
-            ["text", "progress", "button", "text_field", "prompt"].flatMap { role in
+            ["text", "progress", "button", "link", "toggle", "tab", "picker", "text_field", "prompt"].flatMap { role in
                 let prompt = role == "prompt"
                 let misfit = Evidence.misfit(role: prompt ? "text_field" : role, words, prompt: prompt, in: CGSize(width: 44.5, height: lines * 48))
                 return (misfit.broken ? ["\(role) broken"] : []) + (misfit.overflows ? ["\(role) overflows"] : [])
             }
         }
-        XCTAssertEqual(misfits(lines: 4), ["text broken", "progress broken"])
+        XCTAssertEqual(misfits(lines: 4), ["text broken", "progress broken", "button broken", "link broken", "toggle broken"])
         XCTAssertEqual(misfits(lines: 1), ["text overflows", "prompt overflows"])
+        // A cell's label joins its name and its cadence: each is judged in
+        // the width, never the joined line.
+        func cell(_ name: String) -> NSAttributedString {
+            Evidence.joined([name, "Daily"].map { NSAttributedString(string: $0, attributes: [.font: NSFont.systemFont(ofSize: 15)]) })
+        }
+        let width = NSAttributedString(string: "Green chilli", attributes: [.font: NSFont.systemFont(ofSize: 15)]).size().width + 4
+        XCTAssertFalse(Evidence.misfit(role: "button", cell("Green chilli"), prompt: false, in: CGSize(width: width, height: 90)).broken, "Green chilli / Daily")
+        XCTAssertTrue(Evidence.misfit(role: "button", cell("Green chilli"), prompt: false, in: CGSize(width: 30, height: 90)).broken, "Gre / en")
+        XCTAssertEqual(Evidence.pieces(of: cell("Green chilli")).map(\.string), ["Green chilli", "Daily"])
         let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
         let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")

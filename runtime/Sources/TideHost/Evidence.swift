@@ -382,13 +382,21 @@ enum Evidence {
     }
 
     /// How `words`, those said for an element of `role` or an empty field's
-    /// `prompt`, do not fit `size`: a text's or a progress's message may be
-    /// broken inside a word, and a text or a prompt overflow its line. No
-    /// other role's label is drawn as said.
+    /// `prompt`, do not fit `size`: a text's or a progress's message, or any
+    /// of the texts a button's, a link's or a toggle's label joins (`pieces`),
+    /// each drawn in the frame's width, may be broken inside a word, and a
+    /// text or a prompt overflow its line. No other role's label is drawn as
+    /// said, nor is overflow told of a control's, whose label may hold more
+    /// than it draws.
     static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
         guard let words else { return (false, false) }
-        return (["text", "progress"].contains(role) && breaksAWord(words, in: size), (role == "text" || prompt) && overflows(words, in: size))
+        let broken = ["text", "progress"].contains(role) ? breaksAWord(words, in: size)
+            : brokenControls.contains(role) && pieces(of: words).contains { breaksAWord($0, in: size) }
+        return (broken, (role == "text" || prompt) && overflows(words, in: size))
     }
+
+    /// The controls whose label's texts are judged broken inside a word.
+    static let brokenControls: Set<String> = ["button", "link", "toggle"]
 
     /// Whether `text`, set in its `.font`s and wrapped in `size`, is broken
     /// inside a word ("La/st/do/ne"): it takes more than a line, and a piece
@@ -432,10 +440,11 @@ enum Evidence {
     /// are laid out apart, a fraction of a point off at some text sizes.
     static func holds(_ frame: CGRect, _ indicator: CGRect) -> Bool { frame.insetBy(dx: -1, dy: -1).contains(indicator) }
 
-    /// What a `progress`'s `label` says but its `indicator`'s own words: iOS
-    /// reads a spinner's "In progress" and its message as one label, each
-    /// piece parted from the next by a run of no attributes (iOS 27.2).
-    static func message(_ label: NSAttributedString, indicator: String?) -> NSAttributedString {
+    /// The texts an accessibility `label` joins: iOS reads the texts of one
+    /// element (a spinner's "In progress" and its message, a cell's name and
+    /// its cadence) as one label, each piece parted from the next by a run
+    /// of no attributes (iOS 27.2). A label of no such run is one piece.
+    static func pieces(of label: NSAttributedString) -> [NSAttributedString] {
         var pieces: [NSMutableAttributedString] = []
         var parted = true
         label.enumerateAttributes(in: NSRange(location: 0, length: label.length)) { attributes, range, _ in
@@ -444,14 +453,24 @@ enum Evidence {
             parted = false
             pieces[pieces.count - 1].append(label.attributedSubstring(from: range))
         }
-        if pieces.isEmpty { pieces = [NSMutableAttributedString(attributedString: label)] }
+        return pieces.isEmpty ? [label] : pieces
+    }
+
+    /// What a `progress`'s `label` says but its `indicator`'s own words.
+    static func message(_ label: NSAttributedString, indicator: String?) -> NSAttributedString {
+        var pieces = pieces(of: label)
         if let own = pieces.firstIndex(where: { $0.string == indicator }) { pieces.remove(at: own) }
-        let message = NSMutableAttributedString()
+        return joined(pieces)
+    }
+
+    /// `pieces` as one label, parted as iOS parts them (`pieces(of:)`).
+    static func joined(_ pieces: [NSAttributedString]) -> NSAttributedString {
+        let label = NSMutableAttributedString()
         for piece in pieces {
-            if message.length > 0 { message.append(NSAttributedString(string: ", ")) }
-            message.append(piece)
+            if label.length > 0 { label.append(NSAttributedString(string: ", ")) }
+            label.append(piece)
         }
-        return message
+        return label
     }
 
     /// The id a found element carries: its identifier, or
