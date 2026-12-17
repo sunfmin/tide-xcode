@@ -145,19 +145,19 @@
     },
     {
       "suite": "starter",
-      "test": "TideStarterAppTests.ScenarioTests::testOnlyAnUntitledItemOpensWithTheCursorInItsTitle",
-      "kind": "slow-test",
-      "seconds": 0.6621067126296827,
-      "suite_seconds": 13.62,
-      "reason": "0.5 s of it is the wait that shows a titled item takes no focus, and the rest real windows that refuse the focus twice before they give it: a shorter wait would miss a late focus"
-    },
-    {
-      "suite": "starter",
       "test": "TideStarterAppTests.ScenarioTests::testTheMacsUndoBarStandsOverTheSidebarsListNotAtItsFoot",
       "kind": "slow-test",
       "seconds": 0.9126095558972204,
       "suite_seconds": 13.62,
       "reason": "its time is two real windows, with the bar and without, laid out by AppKit, whose list frames it compares: 0.2 s on a quiet host"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.ScenarioTests::testOnlyAnUntitledItemOpensWithTheCursorInItsTitle",
+      "kind": "slow-test",
+      "seconds": 0.7414367449046807,
+      "suite_seconds": 8.637,
+      "reason": "its time is a real AppKit window's focus: an untitled item's title takes the cursor only after SwiftUI makes its request again past the window's refusals, and a titled item's case waits its 0.5 s for a focus that must not come; a shorter wait would assert less"
     }
   ],
   "kept_files": [
