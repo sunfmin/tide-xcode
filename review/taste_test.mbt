@@ -2589,3 +2589,47 @@ test "spacing: a Mac's scroll bar is the system's, drawn on the pane's edge, and
     "spacing:S/s#more",
   ])
 }
+
+///|
+test "spacing: a bar inset over a scroll view's edge that cuts nothing is measured against neither the scroll view nor its content; siblings across the middle 16 pt apart are" {
+  let spine = (id : String, frame : Array[Double]) => {
+    el(id, "button", frame, fields={ "label": Json::string(id) })
+  }
+  let bar = (deleted : Array[Double], undo : Array[Double]) => {
+    [
+      line("items.deleted", "Book Deleted", deleted),
+      el("items.undo", "button", undo, fields={ "label": "Undo" }),
+    ]
+  }
+  // Darak's shelves in `delete-item` (tide-xcode 0.1.82, iPad, large): the
+  // spines end some 880 pt above the bar inset over the scroll view's foot.
+  let ipad = [
+    el("container", "container", [0, 0, 1032, 1376]),
+    line("text", "5 of 17 books read", [24, 167.5, 140, 20.5]),
+    spine("item-first", [32, 248, 29.5, 180]),
+    spine("item-third", [69.5, 266, 22, 162]),
+    ..bar([36, 1312, 102.5, 20.5], [952, 1300, 44, 44]),
+  ]
+  assert_eq(finds("spacing", ipad, size="1032x1376"), [])
+  // The Mac's: the bar inset over the top of the scroll view, a `container`
+  // running from under its ground to the window's foot, 20 pt under Undo.
+  let mac = [
+    el("container", "container", [0, 0, 880, 560]),
+    ..bar([40, 68, 82, 16], [807, 64, 33, 24]),
+    el("container-3", "container", [0, 108, 880, 452]),
+    line("text", "5 of 17 books read", [20, 128, 112, 16], points=13),
+    spine("item-first", [28, 204, 29, 180]),
+    spine("item-third", [65, 222, 22, 162]),
+  ]
+  assert_eq(finds("spacing", mac, platform="macOS", size="880x560"), [])
+  // Laid out together across the middle, 4 pt off one edge and 20 pt apart:
+  // what crosses the middle sets nothing apart.
+  let together = [
+    line("one", "One", [36, 400, 100, 20.5]),
+    line("two", "Two", [32, 440.5, 100, 20.5]),
+    spine("three", [32, 481, 100, 44]),
+  ]
+  assert_eq(finds("spacing", together, size="1032x1376"), [
+    "spacing:S/s#two", "spacing:S/s#three",
+  ])
+}
