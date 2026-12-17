@@ -1390,3 +1390,15 @@ name = "a-tables-rows-are-unjudged-what-they-hold-is-not"
 says = "What the app draws in a cell is judged as anywhere"
 source = "docs/adr/0056-a-tables-cells-are-the-systems.md:7"
 check = ["test a Mac Table's rows trip no rule, alternating or selected, its cells' values equal", "test a card the app draws beside a Mac Table, and what it draws in a cell, are still judged"]
+
+[[promise]]
+name = "an-endpoint-serves-its-projects-platforms-alone"
+says = "an iPad and Mac project's iOS endpoint serves `ipados` alone, an iPhone and Mac one's `ios` alone, one with all three both."
+source = "docs/adr/0061-declared-platforms-alone.md:7"
+check = ["test the iOS host's app on a Mac serves only the platforms its project declares", "test a project's endpoint registers the runtimes of the platforms it declares alone"]
+
+[[promise]]
+name = "a-package-that-is-no-project-is-served-on-every-runtime"
+says = "A package that is no project declares none and is served on every runtime ADR 0018 names."
+source = "docs/adr/0061-declared-platforms-alone.md:7"
+check = ["test the iOS host's app on a Mac serves only the platforms its project declares"]

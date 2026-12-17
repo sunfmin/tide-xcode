@@ -1,6 +1,6 @@
 # 0018 · The endpoint binds each session to a target and a runtime
 
-Accepted 2026-12-13, so that Moonlight ([ADR 0007](https://github.com/sunfmin/moonlight/blob/master/docs/adr/0007-platform-provenance.md)) and trot-cli ([ADR 0012](https://github.com/sunfmin/trot-cli/blob/main/docs/adr/0012-scene-flows-bound-to-their-target.md)) can open sessions on tide-xcode's hosts. It amends [ADR 0011](0011-webdriver-endpoint.md).
+Accepted 2026-12-13, so that Moonlight ([ADR 0007](https://github.com/sunfmin/moonlight/blob/master/docs/adr/0007-platform-provenance.md)) and trot-cli ([ADR 0012](https://github.com/sunfmin/trot-cli/blob/main/docs/adr/0012-scene-flows-bound-to-their-target.md)) can open sessions on tide-xcode's hosts. It amends [ADR 0011](0011-webdriver-endpoint.md). [ADR 0061](0061-declared-platforms-alone.md) amends it: a project is served on its own platforms alone.
 
 ## Decision
 

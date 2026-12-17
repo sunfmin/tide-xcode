@@ -17,7 +17,7 @@ pub fn answered(Result[@hostwire.Reply, @hostwire.HostFault]) -> @hostwire.Reply
 
 pub fn app(named~ : String?, prototype~ : String, dir~ : String?, root~ : String, remote~ : String) -> @protocol.App
 
-pub fn bind(@protocol.Runtime, @protocol.Target?) -> @protocol.Runtime raise WireError
+pub fn bind(@protocol.Runtime, @protocol.Target?, declared? : Array[@design.Platform]) -> @protocol.Runtime raise WireError
 
 pub fn body(String) -> @json.Json raise WireError
 
@@ -61,11 +61,11 @@ pub fn refused(@hostwire.HostFault) -> WireError
 
 pub fn registered(String) -> Announced?
 
-pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, app~ : @protocol.App?, package_dir~ : String?, started~ : String) -> @protocol.Registration
+pub fn registration(String, pid~ : Int32, provider~ : String, measured~ : @protocol.Runtime, declared? : Array[@design.Platform], app~ : @protocol.App?, package_dir~ : String?, started~ : String) -> @protocol.Registration
 
 pub fn registry(Map[String, String]) -> String?
 
-pub fn requested(@json.Json, @protocol.Runtime) -> Requested raise WireError
+pub fn requested(@json.Json, @protocol.Runtime, declared? : Array[@design.Platform]) -> Requested raise WireError
 
 pub fn resolve(String, session~ : String, generation~ : Int32) -> Handle raise WireError
 
@@ -73,7 +73,7 @@ pub fn response(Result[@json.Json, Error]) -> (Int32, String)
 
 pub fn route(String, String) -> Routed raise WireError
 
-pub fn runtimes(@protocol.Runtime) -> Array[@protocol.Runtime]
+pub fn runtimes(@protocol.Runtime, declared? : Array[@design.Platform]) -> Array[@protocol.Runtime]
 
 pub fn scenarios(Array[Catalog], target~ : @protocol.Target?) -> @json.Json
 
@@ -87,7 +87,7 @@ pub fn shot(Result[@hostwire.Reply, @hostwire.HostFault]) -> String raise WireEr
 
 pub fn state_home(Map[String, String]) -> String?
 
-pub fn status(String, @protocol.Runtime) -> @json.Json
+pub fn status(String, @protocol.Runtime, declared? : Array[@design.Platform]) -> @json.Json
 
 pub fn steps(@json.Json) -> Array[Step] raise WireError
 

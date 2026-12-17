@@ -377,3 +377,48 @@ test "a wheel's deltas are whole points, and its container is the smallest scrol
     redacted: false,
   })
 }
+
+///|
+test "the iOS host's app on a Mac serves only the platforms its project declares" {
+  let on_mac = @design.runtime(
+    IOS,
+    system="iPadOS 27.2",
+    idiom="pad",
+    on_mac=true,
+  )
+  let as_ios = { ..on_mac, platform: "ios", }
+  let runtimes = (declared : Array[@design.Platform]) => {
+    @webdriver.runtimes(on_mac, declared~)
+  }
+  assert_eq(runtimes([IPadOS, MacOS]), [on_mac])
+  assert_eq(runtimes([IOS, MacOS]), [as_ios])
+  assert_eq(runtimes([IOS, IPadOS, MacOS]), [on_mac, as_ios])
+  // A package that is no project declares nothing, and is served as it was.
+  assert_eq(@webdriver.runtimes(on_mac), [on_mac, as_ios])
+  let iphone : @protocol.Target = {
+    platform: "ios",
+    device_family: "iphone",
+    accept: Some([Device, Compatibility]),
+  }
+  assert_eq(
+    @webdriver.bind(on_mac, Some(iphone), declared=[IOS, MacOS]),
+    as_ios,
+  )
+  let (code, message, data) = try {
+    @webdriver.bind(on_mac, Some(iphone), declared=[IPadOS, MacOS]) |> ignore
+    abort("an iPhone target was served by an iPad and Mac project")
+  } catch {
+    @webdriver.WireError(code, message, data) => (code, message, data)
+  }
+  assert_eq(code, SessionNotCreated)
+  assert_eq(
+    data.map(d => (d.reason, d.runtimes)),
+    Some((TargetUnavailable, Some([on_mac]))),
+  )
+  assert_true(message.contains("declares iPadOS and macOS"))
+  guard @webdriver.status("tide-xcode/2", on_mac, declared=[IPadOS, MacOS])
+    is Object(status) else {
+    abort("Status is no object")
+  }
+  assert_eq(status.get("moonlight:runtimes"), Some(@json.to_json([on_mac])))
+}

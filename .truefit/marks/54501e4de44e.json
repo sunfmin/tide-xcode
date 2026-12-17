@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A package that is no project declares none and is served on every runtime ADR 0018 names.",
+  "source": "docs/adr/0061-declared-platforms-alone.md:7",
+  "why": "a rejected option, no promise"
+}
