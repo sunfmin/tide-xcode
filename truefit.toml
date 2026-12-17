@@ -1420,3 +1420,15 @@ name = "ios-capture-waits-for-what-is-shown"
 says = "The iOS host draws a capture once the controllers shown, and where each is drawn, have held still for 50 ms, within its second for a transition."
 source = "docs/adr/0062-the-content-takes-the-wide-place.md:13"
 check = ["test StillTests/testAFrameWaitsUntilWhatIsShownHoldsStillAndNotForATransitionAlone, StillTests/testATransitionIsWaitedOutAndWhatNeverHoldsStillEndsAtTheBound"]
+
+[[promise]]
+name = "a-locale-added-gets-the-sample-in-source-words"
+says = "It is merged as the string catalog is: a locale the manifest adds gets each text in its source words, `needs_review`, and `untranslated` counts them as `samples`."
+source = "docs/adr/0065-a-sample-per-locale.md:7"
+check = ["test a locale the template has no words for is written in English, to translate"]
+
+[[promise]]
+name = "each-locales-scenarios-keep-the-sources-ids"
+says = "The IDs, steps and expectations are the same in every locale; the typed text of `add-item` and `edit-item` is the locale's."
+source = "docs/adr/0065-a-sample-per-locale.md:9"
+check = ["test SampleLocaleTests/testAScenarioStartsAndFinishesInTheLocaleAsked"]

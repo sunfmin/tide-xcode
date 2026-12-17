@@ -53,13 +53,20 @@ public struct ModuleRequest: Codable, Equatable {
     public var run: JSONValue?
     public var action: JSONValue?
     public var milliseconds: Int?
+    /// The locale `start` and `finish` build the scenario in: the variant's
+    /// it is drawn in (`SampleLocale`). None: the source language's.
+    public var locale: String?
 
-    public init(_ op: Op, scenario: String? = nil, run: JSONValue? = nil, action: JSONValue? = nil, milliseconds: Int? = nil) {
+    public init(
+        _ op: Op, scenario: String? = nil, run: JSONValue? = nil, action: JSONValue? = nil, milliseconds: Int? = nil,
+        locale: String? = nil
+    ) {
         self.op = op
         self.scenario = scenario
         self.run = run
         self.action = action
         self.milliseconds = milliseconds
+        self.locale = locale
     }
 }
 
@@ -126,8 +133,9 @@ public enum Module<P: Prototype> {
             defer { sentActions.removeAll() }
             return ModuleReply(actions: sentActions)
         case .start, .finish:
-            guard let scenario = P.scenarios.first(where: { $0.id == request.scenario }) else {
-                let known = P.scenarios.map(\.id).joined(separator: ", ")
+            let scenarios = SampleLocale.building(in: request.locale) { P.scenarios }
+            guard let scenario = scenarios.first(where: { $0.id == request.scenario }) else {
+                let known = scenarios.map(\.id).joined(separator: ", ")
                 return ModuleReply(error: "no scenario \(request.scenario ?? "(none)") in \(P.name); scenarios are \(known)")
             }
             run = request.op == .start ? scenario.start : scenario.finish

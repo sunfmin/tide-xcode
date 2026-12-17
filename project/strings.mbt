@@ -122,6 +122,23 @@ pub struct Strings {
   priv source : String
   priv entries : Array[Entry]
   priv uses : Array[Use]
+  /// The sample catalog's entries.
+  priv samples : Array[Entry]
+  /// Whether a source looks its sample's words up in the locale its
+  /// scenarios are built in (`SampleLocale.words`).
+  priv looked_up : Bool
+}
+
+///|
+/// What one locale's sample content lacks: `untranslated`, the sample
+/// catalog's `keys` still to write there, which show the source language's
+/// words; or `one_language`, the sources look no sample up by locale, so
+/// every locale shows the source's.
+#derive(Eq, Debug, ToJson)
+pub(all) struct SampleGap {
+  locale : String
+  state : String
+  keys : Array[String]
 }
 
 ///|
@@ -132,35 +149,70 @@ pub struct Strings {
 /// never `Text(verbatim:)`), `String(localized:)`, `LocalizedStringKey(…)`
 /// or `LocalizedStringResource(…)`, as one literal; an interpolation
 /// stands for the format specifier the catalog writes for it.
+///
+/// `samples` is the sample catalog's text, none when the project has none.
 pub fn Strings::new(
   catalog~ : String?,
+  samples? : String,
   sources~ : Array[(String, String)],
 ) -> Strings {
-  let (source, entries) = match catalog.bind(parsed) {
-    Some(Object(o)) => {
-      let source = match o.get("sourceLanguage") {
-        Some(String(l)) => l
-        _ => "en"
-      }
-      let entries = match o.get("strings") {
-        Some(Object(strings)) =>
-          strings
-          .to_array()
-          .filter_map(kv => {
-            guard kv.1 is Object(e) else { None }
-            Some(Entry::read(kv.0, e))
-          })
-        _ => []
-      }
-      (source, entries)
-    }
-    _ => ("en", [])
-  }
+  let (source, entries) = read_catalog(catalog)
   let uses = []
   for s in sources {
     uses.append(used(s.0, s.1))
   }
-  { source, entries, uses, }
+  let looked_up = sources.iter().any(s => s.1.contains("SampleLocale.words("))
+  { source, entries, uses, samples: read_catalog(samples).1, looked_up, }
+}
+
+///|
+/// The source language of the catalog `text` and its entries; English and
+/// none when there is none or it does not read.
+fn read_catalog(text : String?) -> (String, Array[Entry]) {
+  guard text.bind(parsed) is Some(Object(o)) else { return ("en", []) }
+  let source = match o.get("sourceLanguage") {
+    Some(String(l)) => l
+    _ => "en"
+  }
+  let entries = match o.get("strings") {
+    Some(Object(strings)) =>
+      strings
+      .to_array()
+      .filter_map(kv => {
+        guard kv.1 is Object(e) else { None }
+        Some(Entry::read(kv.0, e))
+      })
+    _ => []
+  }
+  (source, entries)
+}
+
+///|
+/// What each of `locales`, but the source language, lacks of the sample
+/// content: the sample catalog's keys it has still to write, or that the
+/// sources look no sample up by locale. An entry not to translate is
+/// lacked nowhere: its words are the same everywhere.
+pub fn Strings::samples(
+  self : Strings,
+  locales : Array[String],
+) -> Array[SampleGap] {
+  let found = []
+  for locale in locales {
+    if locale == self.source {
+      continue
+    }
+    if !self.looked_up {
+      found.push({ locale, state: "one_language", keys: [], })
+      continue
+    }
+    let keys = self.samples
+      .filter(e => e.translate && e.state(locale) != "translated")
+      .map(e => e.key)
+    if !keys.is_empty() {
+      found.push({ locale, state: "untranslated", keys, })
+    }
+  }
+  found
 }
 
 ///|

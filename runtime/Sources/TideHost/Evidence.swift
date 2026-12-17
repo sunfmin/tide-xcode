@@ -189,7 +189,8 @@ enum Evidence {
     /// What is drawn in `parts`, a control's own parts and pictures, is none
     /// of its words. Where the canvas tells its `lettering`, a control's is
     /// read there alone, on what is drawn around it there, the faintest
-    /// answered: a shape beside it is none of either.
+    /// answered, one that shows no ink at the contrast it does show
+    /// (`Pixels.faint`): a shape beside it is none of either.
     private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(item.frame),
@@ -201,7 +202,9 @@ enum Evidence {
         }) else { return nil }
         let label = labelled.contains(item.role), others = parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }
         let inks = label && item.words == nil && !lettering.isEmpty
-            ? lettering.compactMap { pixels.ink(in: $0.intersection(drawn), excluding: others, label: true, outlined: false) }
+            ? lettering.map { $0.intersection(drawn) }.compactMap {
+                pixels.ink(in: $0, excluding: others, label: true, outlined: false) ?? pixels.faint(in: $0, excluding: others)
+            }
             : [pixels.ink(in: drawn, excluding: others, label: label)].compactMap { $0 }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
     }
@@ -651,6 +654,21 @@ struct Pixels {
             found = strongest(0..<columns, 0..<rows)
         }
         return found.map { (String(format: "#%06X", $0.color), on, $0.contrast) }
+    }
+
+    /// Of `rect`, where a text is told drawn, outside `excluding`: when no
+    /// pixel of it is ink, the one of most contrast to the ground, the
+    /// ground, and that contrast, as text drawn too faint to see (a grey
+    /// of 1.02:1 on a selected row's fill) is read at what it shows and not
+    /// as its ground, where the row was passed on its white words (a QA
+    /// trial of 0.1.87, an iPad List). Nil where any pixel is ink, or none
+    /// differs from the ground: nothing of the text shows.
+    func faint(in rect: CGRect, excluding: [CGRect]) -> (text: String, on: String, contrast: Double)? {
+        guard let drawn = contrasts(in: rect, excluding: excluding),
+              let most = drawn.contrast.indices.max(by: { drawn.contrast[$0] < drawn.contrast[$1] }),
+              drawn.contrast[most] > 1, drawn.contrast[most] <= Pixels.inked else { return nil }
+        let rgb = color(drawn.x + most % drawn.columns, drawn.y + most / drawn.columns)
+        return (String(format: "#%06X", rgb), String(format: "#%06X", drawn.ground), drawn.contrast[most])
     }
 
     /// Whether the line drawn in `rect` holds an ellipsis: three dots alike,

@@ -2027,3 +2027,15 @@ test "a redrawn capture's warning is numbered after the standing ones and marked
     "reviewer:AD-183:list/list-empty#text", "reviewer:AD-183:list/list-loaded#feeds.chart",
   ])
 }
+
+///|
+test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no item open, is by design, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.inspector_rule))
+  for
+    line in [
+      "disabled while no item is open", "Raise nothing about its name or its disabled state",
+    ] {
+    assert_true(@review.inspector_rule.contains(line), msg=line)
+  }
+}

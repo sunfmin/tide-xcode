@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The sample's words live in a second string catalog, `Sample.xcstrings`, keyed by their source words, which `Sample.swift` looks up by `SampleLocale.words`. It is merged as the string catalog is: a locale the manifest adds gets each text in its source words, `needs_review`, and `untranslated` counts them as `samples`. Each is to be written as a person of that locale writes it, never translated word for word.",
+  "source": "docs/adr/0065-a-sample-per-locale.md:7"
+}

@@ -1,0 +1,369 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Ask Sam for the spare keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找小王拿备用钥匙"
+          }
+        }
+      }
+    },
+    "Back up the laptop": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份笔记本里的照片"
+          }
+        }
+      }
+    },
+    "Book a table for Saturday": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订周六晚上的火锅"
+          }
+        }
+      }
+    },
+    "Book the car's service": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预约汽车保养"
+          }
+        }
+      }
+    },
+    "Book the dentist for Tuesday morning": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约周二上午去看牙"
+          }
+        }
+      }
+    },
+    "Book the dentist for next week": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约下周去看牙"
+          }
+        }
+      }
+    },
+    "Buy a present for Lena's wedding": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备丽丽婚礼的红包"
+          }
+        }
+      }
+    },
+    "Buy oat milk, eggs and coffee beans": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盒马买牛奶、鸡蛋和挂面"
+          }
+        }
+      }
+    },
+    "Call Mum on Sunday": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周日给妈妈打视频"
+          }
+        }
+      }
+    },
+    "Call the landlord about the dripping kitchen tap and ask whether the plumber can come before Friday afternoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给房东打电话说厨房水龙头一直滴水，问问维修师傅能不能周五下午之前上门，顺便把这个月的物业费发票要来"
+          }
+        }
+      }
+    },
+    "Cancel the unused gym membership": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退掉不去的健身卡"
+          }
+        }
+      }
+    },
+    "Change the air filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换空气净化器滤芯"
+          }
+        }
+      }
+    },
+    "Clean out the fridge": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理冰箱里的剩菜"
+          }
+        }
+      }
+    },
+    "Defrost the freezer": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冰箱冷冻室除霜"
+          }
+        }
+      }
+    },
+    "Descale the kettle": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给电水壶除水垢"
+          }
+        }
+      }
+    },
+    "Fix the squeaky bedroom door": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修卧室门的合页"
+          }
+        }
+      }
+    },
+    "Get the bike tyres pumped": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给电动车充电"
+          }
+        }
+      }
+    },
+    "Hang the hallway mirror": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "挂好玄关的镜子"
+          }
+        }
+      }
+    },
+    "Order new contact lenses": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配一副新眼镜"
+          }
+        }
+      }
+    },
+    "Pay the electricity bill": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付宝交电费"
+          }
+        }
+      }
+    },
+    "Pick up the birthday cake": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去取生日蛋糕"
+          }
+        }
+      }
+    },
+    "Pick up the dry cleaning": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去干洗店取大衣"
+          }
+        }
+      }
+    },
+    "Plan the weekend bike ride": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周末去奥森骑车"
+          }
+        }
+      }
+    },
+    "Print the boarding passes": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印报销用的行程单"
+          }
+        }
+      }
+    },
+    "Renew the car insurance": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "续交车险"
+          }
+        }
+      }
+    },
+    "Renew the passport": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "续签护照"
+          }
+        }
+      }
+    },
+    "Reply to the school about the trip": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复班主任春游的事"
+          }
+        }
+      }
+    },
+    "Return the hiking boots": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在淘宝退掉那双登山鞋"
+          }
+        }
+      }
+    },
+    "Return the library books": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去图书馆还书"
+          }
+        }
+      }
+    },
+    "Send Grandma a birthday card": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给姥姥寄生日礼物"
+          }
+        }
+      }
+    },
+    "Sort the recycling": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把快递纸箱拿去回收"
+          }
+        }
+      }
+    },
+    "Take the old jackets to charity": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把旧衣服投进小区捐衣箱"
+          }
+        }
+      }
+    },
+    "Water the balcony plants": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给阳台的绿萝浇水"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

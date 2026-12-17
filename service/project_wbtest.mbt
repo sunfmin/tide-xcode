@@ -71,6 +71,21 @@ async test "check's strings: a key the sources use that German lacks, named wher
         at: ["Sources/PantryApp/Add/AddView.swift:5"],
       },
     ])
+    // The starter looks its sample up by locale: German has every text of
+    // the sample catalog still to write.
+    guard strings(project, m).samples(locales) is [gap] else {
+      fail("German's sample gap is not one")
+    }
+    assert_eq((gap.locale, gap.state), ("de", "untranslated"))
+    assert_true(gap.keys.contains("Book the dentist for next week"))
+    // An older Sample.swift, its words in Swift alone, is told so.
+    put(
+      "\{project}/Sources/PantryApp/Sample.swift",
+      "extension Pantry {\n    static let sample = [Item(\"jar-1\", \"Honey\")]\n}\n",
+    )
+    assert_eq(strings(project, m).samples(locales), [
+      { locale: "de", state: "one_language", keys: [], },
+    ])
     // Without the app's sources, no source uses a string.
     @fs.remove("\{project}/\{@project.strings_dir(m)}", recursive=true)
     assert_eq(strings(project, m).missing(locales), [])
