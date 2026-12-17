@@ -447,8 +447,9 @@ final class SimulatorTests: XCTestCase {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
         let hosts = try SimulatorHosts { device in
-            try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device),
-                        simulator: try Simulator.kept(device))
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
         }
         defer { hosts.close() }
         // The inner display upright, where the split view stands its list
