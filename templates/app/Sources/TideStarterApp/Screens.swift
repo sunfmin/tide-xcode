@@ -74,6 +74,10 @@ struct AppRoot: View {
         #else
         NavigationSplitView(columnVisibility: $columns) { sidebar } detail: { pane }
             .navigationSplitViewStyle(.balanced)
+            // Collapsed at compact width (an iPhone Duo folded), the split
+            // view leaves its columns detail-only: shown again, unfolded,
+            // the list stands beside the item as before, its place kept.
+            .onAppear { columns = .all }
         #endif
     }
 

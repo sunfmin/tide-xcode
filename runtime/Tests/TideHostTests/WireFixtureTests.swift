@@ -100,7 +100,7 @@ enum Samples {
         case .send: c.action = .object(["add": .object(["title": .string("Buy milk")])])
         case .advance: c.milliseconds = 250
         case .focus, .scroll: c.target = "task-1"
-        case .variant: c.variant = "mac-dark"
+        case .variant: c.store = variant
         case .capture:
             c.path = "/tmp/frame.png"
             c.scale = 3

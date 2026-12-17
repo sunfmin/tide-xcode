@@ -23,8 +23,10 @@ pub(all) enum Command {
   Focus(target~ : String?)
   /// Scrolls to the item `target` (none: the top).
   Scroll(target~ : String?)
-  /// Shows the session in `variant`.
-  Variant(variant~ : String)
+  /// Shows the session in `variant`, or in the project's own variant
+  /// `store`, given whole: its run, presentation and view kept, as a device
+  /// folded or unfolded shows them on its other display.
+  Variant(variant~ : String?, store~ : Variant?)
   /// Writes the session's frame to `path` as a PNG, at `scale`.
   Capture(path~ : String, scale~ : Int32?)
   /// Answers the session as it is.
@@ -118,7 +120,10 @@ pub impl ToJson for Asked with fn to_json(self) {
     Advance(milliseconds~) =>
       o["milliseconds"] = Json::number(milliseconds.to_double())
     Focus(target~) | Scroll(target~) => put("target", string(target))
-    Variant(variant~) => o["variant"] = Json::string(variant)
+    Variant(variant~, store~) => {
+      put("variant", string(variant))
+      put("store", store.map(ToJson::to_json))
+    }
     Capture(path~, scale~) => {
       o["path"] = Json::string(path)
       put("scale", int(scale))
@@ -171,7 +176,8 @@ pub impl @json.FromJson for Asked with fn from_json(json, path) {
     "advance" => Advance(milliseconds=needed(o, path, name, "milliseconds"))
     "focus" => Focus(target=field(o, path, "target"))
     "scroll" => Scroll(target=field(o, path, "target"))
-    "variant" => Variant(variant=needed(o, path, name, "variant"))
+    "variant" =>
+      Variant(variant=field(o, path, "variant"), store=field(o, path, "store"))
     "capture" =>
       Capture(path=needed(o, path, name, "path"), scale=field(o, path, "scale"))
     "inspect" => Inspect

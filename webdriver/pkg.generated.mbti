@@ -152,6 +152,7 @@ pub(all) enum Command {
   TakeElementScreenshot
   Extension(@protocol.Extension)
   Pin
+  Fold
   Unsupported(String)
 }
 
@@ -227,6 +228,8 @@ pub fn Session::created(Self, Requested, provider~ : String, app~ : @protocol.Ap
 pub fn Session::element(Self, String) -> Int32 raise WireError
 pub fn Session::event(Self, String, @json.Json) -> String?
 pub fn Session::focused(Self) -> Int32?
+pub fn Session::fold(Self, Array[Catalog], @json.Json) -> (@hostwire.Command, Offered) raise WireError
+pub fn Session::folded(Self, Offered) -> Unit
 pub fn Session::framed(Self) -> Unit
 pub fn Session::handle(Self, Int32) -> String
 pub fn Session::input(Self, @protocol.ActionKind, Int32, String?) -> @hostwire.Command raise WireError

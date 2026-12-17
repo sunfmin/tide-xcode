@@ -2,5 +2,13 @@
   "command" : "variant",
   "id" : 7,
   "session" : "a",
-  "variant" : "mac-dark"
+  "store" : {
+    "dark" : true,
+    "height" : 852,
+    "id" : "iphone-dark-xxl",
+    "locale" : "ja_JP",
+    "platform" : "iPhone",
+    "textSize" : "xxxLarge",
+    "width" : 393
+  }
 }

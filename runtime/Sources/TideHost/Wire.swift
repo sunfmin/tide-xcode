@@ -22,7 +22,8 @@ public struct HostCommand: Codable, Equatable {
         case focus
         /// Scrolls to the item `target` (none: the top).
         case scroll
-        /// Shows `session` in `variant`.
+        /// Shows `session` in `variant`, or in `store`, its run,
+        /// presentation and view kept: a fold.
         case variant
         /// Writes `session`'s frame to `path` as a PNG.
         case capture
@@ -73,9 +74,10 @@ public struct HostCommand: Codable, Equatable {
     /// With `open`, from the iOS host to its app only: the run a previous
     /// build left, to carry over (`SceneHost.restore`).
     public var restore: JSONValue?
-    /// With `open`, in place of `variant`: a store screenshot's variant,
-    /// which the catalog need not declare. The whole window is its size,
-    /// as a device's screen holds its bars, and its captures are opaque.
+    /// With `open` and `variant`, in place of `variant`: a store
+    /// screenshot's variant, which the catalog need not declare. The whole
+    /// window is its size, as a device's screen holds its bars, and its
+    /// captures are opaque.
     public var store: Variant?
     /// With `capture` and `shot`: pixels a point; 2 when not given.
     public var scale: Int?
