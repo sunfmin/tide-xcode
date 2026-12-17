@@ -496,6 +496,37 @@ final class SimulatorTests: XCTestCase {
         print("duo flow captures: \(out.path)")
     }
 
+    /// Folded, iPhone Duo's outer display stands the opened item's Back on
+    /// a bar down its side, not in the navigation bar at its top: the
+    /// starter's opened item there has one `back`, as on an iPhone, so no
+    /// rule takes it for a form the user must confirm. Opt
+    /// in as the tests above.
+    func testTheStartersOpenedItemFoldedOnAnIPhoneDuoHasItsSideBarsBack() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
+        let iPhone = Variant("iphone-light", platform: "iPhone", width: 393, height: 852)
+        for variant in [outer, iPhone] {
+            let capture = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path)
+            let said = "\(variant.id): \(capture.elements.map { "\($0.role) \($0.id) \($0.label ?? "") \($0.frame) \($0.hit ?? [])" })"
+            let backs = capture.elements.filter { $0.role == "back" }
+            XCTAssertEqual(backs.count, 1, said)
+            // Touched in no less than the target, as `target_size` measures it.
+            let touched = try XCTUnwrap(backs.first.map { $0.hit ?? $0.frame }, said)
+            XCTAssertGreaterThanOrEqual(min(touched[2], touched[3]), 44, said)
+            if variant == outer { XCTAssertGreaterThan(touched[0], 380, "on the side bar, not the top's leading edge: \(said)") }
+        }
+    }
+
     /// A `Toggle` in a `Form` is one labelled `toggle`: the `UISwitch` iOS
     /// draws in its row is read as its `part`, named as it is, never a
     /// second, unnamed toggle, on iPhone and iPad. Opt in
