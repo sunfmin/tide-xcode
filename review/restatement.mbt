@@ -14,14 +14,15 @@ pub let restated_kind : String = "tide-xcode.restated"
 ///|
 /// What the reviewer is told of a restatement, before its data.
 pub let restatement_instructions : String =
-  #|Two reviewers, one after the other, judged the same unchanged captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
+  #|Two reviewers, one after the other, judged the same captures of an app, neither knowing of the other. `standing` holds the first one's findings, `findings` the second one's, each with the `candidates` of `standing`, by number, on the same screen, in any of its states. A candidate marked `redrawn` was found on an earlier picture of a capture the app has drawn anew since, of the same state and platform as the finding: the finding restates it when it complains of the same fault, still there in the new picture, whatever element it points at. For each of `findings`, say which one candidate it states again, if any. It does when both complain of one thing, so that one correction settles both, though their words, the element they point at, the guidance they cite, or the state or platform they saw it on differ: a fault of a screen shows in most of its states, and each reviewer cites one. Two faults on one capture or one element are not one for that: a label VoiceOver reads badly and a box that looks empty are two. Nor are two faults one that each lie in what only their own state shows, such as an empty list's message and a full list's row. A finding that states a candidate's fault and another one beside it, or that you are in doubt of, restates none: leave it out.
   #|
   #|Judge by the words given here; no image is needed. Answer one JSON object and nothing else: {"kind": "tide-xcode.restated", "version": 1, "restated": [{"finding": <its number in `findings`>, "standing": <the candidate's number>}]}, `restated` empty when none does.
 
 ///|
 /// A finding of the verdict that states a standing one again: its place in
 /// the verdict's findings, and the standing one's in the record's, both
-/// from 0.
+/// from 0; past the standing ones, the place of the last record's warning
+/// on a redrawn capture among those, in its order.
 #derive(Eq, Debug, ToJson)
 pub struct Restated {
   finding : Int32
@@ -59,7 +60,10 @@ fn numbered(name : String, n : Int32, finding : Judged) -> Map[String, Json] {
 /// The question to ask of `verdict`, given on `captures`, when `last` is the
 /// record before it: each of its findings on an unchanged capture that names
 /// no standing fault by its parts, with the standing ones of its screen, in
-/// any state. None when no finding has such a candidate.
+/// any state; and each of its warnings, with the last record's warnings of
+/// the same screen, state and platform, on a capture drawn anew since, that
+/// share a guidance id and are keyed otherwise, numbered after the standing
+/// ones. None when no finding has such a candidate.
 pub fn Restatement::new(
   verdict : Verdict,
   captures~ : Array[(String, String)],
@@ -68,13 +72,24 @@ pub fn Restatement::new(
   let carried = Carried::new(verdict, captures, Some(last))
   let asked = []
   let findings = []
+  let s = carried.standing.length()
   for other in carried.others {
     let (n, finding) = other
-    guard last.holds(finding, captures) else { continue }
     let candidates = []
-    for i, s in carried.standing {
-      if s.screen() == finding.screen() {
-        candidates.push(i)
+    if last.holds(finding, captures) {
+      for i, standing in carried.standing {
+        if standing.screen() == finding.screen() {
+          candidates.push(i)
+        }
+      }
+    }
+    if finding.severity == Warning {
+      for i, p in carried.past {
+        if p.place() == finding.place() &&
+          p.key() != finding.key() &&
+          p.guidance.iter().any(g => finding.guidance.contains(g)) {
+          candidates.push(s + i)
+        }
       }
     }
     if !candidates.is_empty() {
@@ -86,9 +101,13 @@ pub fn Restatement::new(
   }
   guard !asked.is_empty() else { return None }
   let standing = []
-  for i, s in carried.standing {
+  for i, j in [..carried.standing, ..carried.past] {
     if asked.iter().any(a => a.1.contains(i)) {
-      standing.push(Json::object(numbered("standing", i, s)))
+      let json = numbered("standing", i, j)
+      if i >= s {
+        json["redrawn"] = Json::boolean(true)
+      }
+      standing.push(Json::object(json))
     }
   }
   let question : Json = {

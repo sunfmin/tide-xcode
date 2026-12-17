@@ -1893,3 +1893,78 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
   guard capture("list", "list-loaded", [text("item-1")]) is loaded
   assert_eq(fits([loaded]), [])
 }
+
+///|
+test "an explained warning follows its fault onto a redrawn capture, named on another element; a new fault of the entry on another state stays new" {
+  // Kvasek's three reviews in the trial of 0.1.86: the Mac window's 16 pt margin,
+  // AD-183, named on the chart, then on a text, then on a container, each
+  // time on a capture the revision redrew.
+  let request = (digest : String) => {
+    let mac = (state : String, d : String) => {
+      capture(
+        "list",
+        state,
+        [text("text"), button("feeds.chart")],
+        platform="macOS",
+        host="macOS",
+        size="880x560",
+        digest=d,
+      )
+    }
+    @review.request(
+      evidence("r", [mac("list-loaded", digest), mac("list-empty", "d1")]),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let margin = (r : @review.Request, element : String) => {
+    on(r, r.scope().ids()[0], Some(element), "AD-183", severity="warning")
+  }
+  let first = "reviewer:AD-183:list/list-loaded#feeds.chart"
+  // The reviewer's warnings of an outcome, each its key and resolution.
+  let judged_warnings = (o : Map[String, Json]) => {
+    guard o.get("warnings") is Some(Array(warnings)) else { [] }
+    warnings.filter_map(w => {
+      guard w is Object({ "key": String(key), "resolution": r, .. }) &&
+        key.has_prefix("reviewer:") else {
+        None
+      }
+      Some((key, r))
+    })
+  }
+  let v2 = request("d1")
+  let last = reviewed(v2, [margin(v2, "feeds.chart")])
+  let explained = [explanation(first)]
+  let v3b = request("d2")
+  let (question, record) = restating(v3b, [margin(v3b, "text")], last, [(0, 0)])
+  assert_eq(candidates(question), [Some([0])])
+  assert_eq(record.findings.map(f => f.key()), [first])
+  let o = outcome(v3b, Some(record), explanations=explained)
+  assert_eq(judged_warnings(o), [(first, "explained")])
+  assert_eq(o.get("unused_explanations"), Some([]))
+  // And on to the next revision, its record the last.
+  let v4 = request("d3")
+  let (_, again) = restating(v4, [margin(v4, "container-4")], record, [(0, 0)])
+  assert_eq(again.findings.map(f => f.key()), [first])
+  assert_eq(judged_warnings(outcome(v4, Some(again), explanations=explained)), [
+    (first, "explained"),
+  ])
+  // Unanswered, the redrawn picture's warning is its own, and open.
+  let (_, apart) = restating(v4, [margin(v4, "container-4")], record, [])
+  assert_eq(judged_warnings(outcome(v4, Some(apart), explanations=explained)), [
+    ("reviewer:AD-183:list/list-loaded#container-4", "open"),
+  ])
+  // The same entry on another state is no candidate: a new warning.
+  let empty = on(
+    v3b,
+    v3b.scope().ids()[1],
+    Some("text"),
+    "AD-183",
+    severity="warning",
+  )
+  let (_, _, captures) = @review.Request::read(ToJson::to_json(v3b))
+  assert_true(
+    @review.Restatement::new(verdict(v3b, [empty]), captures~, last~) is None,
+  )
+}
