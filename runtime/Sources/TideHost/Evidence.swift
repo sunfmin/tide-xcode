@@ -209,14 +209,41 @@ enum Evidence {
     /// Whether `element` is a Swift Charts `Chart`: it carries the chart
     /// descriptor Swift Charts gives VoiceOver (`AXChartDescriptor`),
     /// itself or, where the app makes it one element over its marks
-    /// (`.accessibilityElement(children: .ignore)`), on the node of SwiftUI's
+    /// (`.accessibilityElement(children: .ignore)`), on a node of SwiftUI's
     /// it hides, which no accessibility child reaches (macOS 27.2).
-    static func isChart(_ element: NSObject) -> Bool {
+    /// Of an element that is one (`leaf`: no element of its own under it)
+    /// the chart may lie deeper, under a stack holding it and its key, and
+    /// carry no descriptor, which Swift Charts gives no chart of
+    /// `RectangleMark(xStart:xEnd:yStart:yEnd:)`s: there it is told by its
+    /// marks, nodes with nothing under them each of which Swift Charts
+    /// orders for VoiceOver (a sort priority), as no other view's are
+    /// (macOS and iOS 27.2). A container is no chart for one it holds further
+    /// down.
+    static func isChart(_ element: NSObject, leaf: Bool) -> Bool {
         func describes(_ node: NSObject) -> Bool {
             node.responds(to: NSSelectorFromString("accessibilityChartDescriptor")) && node.value(forKey: "accessibilityChartDescriptor") != nil
         }
-        let hidden = Mirror(reflecting: element).children.first { $0.label == "children" }?.value as? [NSObject] ?? []
-        return describes(element) || hidden.contains(where: describes)
+        func marks(_ node: NSObject) -> Bool {
+            let marks = hiddenChildren(node)
+            return marks.count > 1 && marks.allSatisfy { hiddenChildren($0).isEmpty && ordered($0) }
+        }
+        func holds(_ node: NSObject, depth: Int) -> Bool {
+            describes(node) || leaf && marks(node) || depth > 0 && hiddenChildren(node).contains { holds($0, depth: depth - 1) }
+        }
+        return holds(element, depth: leaf ? 8 : 1)
+    }
+
+    /// The nodes of SwiftUI's under `node` that no accessibility child
+    /// reaches: those an element the app makes one hides.
+    private static func hiddenChildren(_ node: NSObject) -> [NSObject] {
+        Mirror(reflecting: node).children.first { $0.label == "children" }?.value as? [NSObject] ?? []
+    }
+
+    /// Whether SwiftUI's `node` is given a sort priority for VoiceOver,
+    /// as each of a chart's marks is (macOS and iOS 27.2).
+    private static func ordered(_ node: NSObject) -> Bool {
+        Mirror(reflecting: node).children.first { $0.label == "attachmentsStorage" }
+            .map { String(describing: $0.value).contains("SortPriorityKey") } ?? false
     }
 
     /// Reads each unnamed stock control of `found` at the indexes `stock`

@@ -635,7 +635,7 @@ final class Canvas {
             }
             // A chart is one element whatever it draws, its marks its own:
             // its label and its value the app's, as VoiceOver reads them.
-            if role == "AXUnknown" || role == "AXGroup", Evidence.isChart(element), let frame = Canvas.drawnFrame(element).map(inScene) {
+            if role == "AXUnknown" || role == "AXGroup", Evidence.isChart(element, leaf: children.isEmpty), let frame = Canvas.drawnFrame(element).map(inScene) {
                 found.append(Found(
                     id: Accessibility.string(element, "Identifier"), role: "chart", label: Accessibility.label(element),
                     value: Accessibility.string(element, "ValueDescription"), frame: frame, scrolls: scrolls, port: port
