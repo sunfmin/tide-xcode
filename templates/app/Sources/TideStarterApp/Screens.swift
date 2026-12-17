@@ -103,6 +103,12 @@ struct AppRoot: View {
     /// The least size the Mac's pane is made: its form's title and buttons whole.
     static let paneLeast = CGSize(width: 360, height: 320)
 
+    /// The Mac window's least size, below which what the root shows is cut:
+    /// the sidebar's least beside the pane's. A root of another shape (`help
+    /// design`'s `wide`) sets it to its own content's and keeps the window
+    /// to it, as the starter's test holds it.
+    static let least = CGSize(width: sidebarWidth(.large).min + paneLeast.width, height: paneLeast.height)
+
     var pane: some View {
         Group {
             if let item = opened {
@@ -288,7 +294,8 @@ public struct ItemListScreen: View {
     /// The list and, from a deletion to the next thing done, its undo bar. A
     /// sidebar has no ground of its own to hide a row behind the bar, so the
     /// bar stands beside the list there: under it on the iPad, over its first
-    /// row on the Mac, whose window's foot holds no control (AD-019).
+    /// row on the Mac. On the Mac it is at the top whatever the list is, as
+    /// the window's foot holds no control (AD-019).
     @ViewBuilder private var placed: some View {
         if sidebar {
             VStack(spacing: 0) {
@@ -302,7 +309,11 @@ public struct ItemListScreen: View {
                 #endif
             }
         } else {
+            #if os(macOS)
+            content.safeAreaInset(edge: .top) { if undoable { undoBar } }
+            #else
             content.safeAreaInset(edge: .bottom) { if undoable { undoBar } }
+            #endif
         }
     }
 

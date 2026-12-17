@@ -108,6 +108,8 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|            .disabled(opened == nil)
     #|        }
     #|    }
+    #|    // The window's least size: on the stack, or in the inspector, the window takes none.
+    #|    .frame(minWidth: Self.least.width, minHeight: Self.least.height)
     #|    #endif
     #|}
     #|```
@@ -122,7 +124,19 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). `alone()` sets them on the grouped grey the starter's list sits on; content on another ground, as a drawing or a grid on `surface.base`, gives them its own, `alone(on: DesignTokens.Colors.surfaceBase)`, or the window turns from one to the other as loading ends. The content then grows with the window: a grid's `GridItem(.adaptive(minimum:))` fits more to a row, a chart widens. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. On the Mac no list's table takes the keys: the content is made `.focusable()` for Delete, and the starter's Delete-key test presses it there, the first view outside a text that takes the focus, as it presses the sidebar's table in `split`. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
+    #|`AppRoot.least`, the starter's sidebar beside its pane, becomes the least the content needs whole beside no inspector (a grid's fewest columns, a chart's least width), and the starter's least-size test holds the window to it. The list screen's title is the Mac window's: under `wide` it is the one set inside the stack, so with `beside` the list screen takes the opened item's, as the split view's pane does, `.navigationTitle(title)` in place of its `Text("Items")`, and the starter's title test holds it to that:
+    #|
+    #|```swift
+    #|// The bar's title; on the Mac the window's: under `wide`, the opened item's.
+    #|private var title: Text {
+    #|    #if os(macOS)
+    #|    if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }
+    #|    #endif
+    #|    return Text("Items", bundle: .module)
+    #|}
+    #|```
+    #|
+    #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). `alone()` sets them on the grouped grey the starter's list sits on; content on another ground, as a drawing or a grid on `surface.base`, gives them its own, `alone(on: DesignTokens.Colors.surfaceBase)`, or the window turns from one to the other as loading ends. The content then grows with the window: a grid's `GridItem(.adaptive(minimum:))` fits more to a row, a chart widens. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. On the Mac no list's table takes the keys: the content is made `.focusable()` for Delete, and the starter's Delete-key test presses it there, the first view outside a text that takes the focus, as it presses the sidebar's table in `split`. The undo bar, `beside` or not, stands at the top on the Mac, its foot holding no control (AD-019), and the starter's test of its edge finds it there, from wherever the content's margin starts it. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
     #|
     #|`closes` is a parameter the detail screen gains, `false` unless `wide` sets it: the inspector has no Back, and without a Close its bar's only button is the trash, which a person wanting the full width back may press looking for the way out. With it, the iPhone's and iPad's bar draws a Close at the bar's cancellation side (the Mac's is the toolbar's Hide Inspector, above), sending `.back`, a 44 pt target in the label's color as the trash is, its word "Close" added to the string catalog in every locale the app has:
     #|

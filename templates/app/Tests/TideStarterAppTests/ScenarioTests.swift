@@ -294,10 +294,11 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(Set(toolbars.values).count, 1, "\(toolbars)")
     }
 
-    /// The window cannot be made so small that a column is cut, and opens no
-    /// smaller than that.
+    /// The window cannot be made smaller than the root's least size, below
+    /// which what it shows is cut (both columns of the split view, the
+    /// content of a wide one), and opens no smaller than that.
     @MainActor
-    func testTheWindowsLeastSizeKeepsBothColumnsWhole() {
+    func testTheWindowsLeastSizeKeepsTheRootWhole() {
         let window = NSWindow(
             contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: DesignTokens.Window.size),
             styleMask: [.titled], backing: .buffered, defer: false
@@ -305,13 +306,14 @@ final class ScenarioTests: XCTestCase {
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.contentView = NSHostingView(rootView: AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in })
-        let columns = AppRoot.sidebarWidth(.large).min + AppRoot.paneLeast.width
+        let least = AppRoot.least
         let end = Date().addingTimeInterval(5)
-        while Date() < end, window.contentMinSize.width < columns {
+        while Date() < end, window.contentMinSize.width < least.width || window.contentMinSize.height < least.height {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
             window.layoutIfNeeded()
         }
-        XCTAssertGreaterThanOrEqual(window.contentMinSize.width, columns)
+        XCTAssertGreaterThanOrEqual(window.contentMinSize.width, least.width, "a .frame(minWidth:) inside a column or an inspector gives the window none: put it on the root")
+        XCTAssertGreaterThanOrEqual(window.contentMinSize.height, least.height)
         XCTAssertLessThanOrEqual(window.contentMinSize.width, DesignTokens.Window.size.width)
         XCTAssertLessThanOrEqual(window.contentMinSize.height, DesignTokens.Window.size.height)
     }
@@ -504,7 +506,8 @@ final class ScenarioTests: XCTestCase {
 
     /// The sidebar, and a row of the stack, is the bar's own color, or
     /// nearly: an edge all round it shows the undo bar as one, in both
-    /// appearances.
+    /// appearances. Read at the top, where the Mac puts the bar (AD-019),
+    /// from its leading edge, wherever the app's margin sets it.
     @MainActor
     func testTheUndoBarHasAnEdgeOfAnotherColor() throws {
         for (name, sidebar) in [(NSAppearance.Name.aqua, true), (.darkAqua, true), (.aqua, false), (.darkAqua, false)] {
@@ -519,19 +522,24 @@ final class ScenarioTests: XCTestCase {
             defer { window.close() }
             let view = try XCTUnwrap(window.contentView)
             // What is beside the bar, the bar's edge, and the bar inside
-            // it, along a line through the bar, at the Mac's sidebar's top and
-            // the stack's foot.
+            // it, along a line through the bar near the window's top: the
+            // edge is the first pixel in from the window's side that differs
+            // from the side's, and its most different within a point.
             func brightness() throws -> (beside: CGFloat, edge: CGFloat, bar: CGFloat) {
                 let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: image)
                 let scale = CGFloat(image.pixelsWide) / view.bounds.width
-                let inset = Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
-                let y = sidebar ? inset : image.pixelsHigh - inset
-                func at(_ x: CGFloat) throws -> CGFloat {
-                    try XCTUnwrap(image.colorAt(x: Int(x * scale), y: y)?.usingColorSpace(.sRGB)).brightnessComponent
+                let y = Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
+                func at(_ x: Int) throws -> CGFloat {
+                    try XCTUnwrap(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)).brightnessComponent
                 }
-                let start = DesignTokens.Spacing.m
-                return (try at(start - 4), try at(start + 0.25), try at(start + 4))
+                let beside = try at(Int(scale))
+                let within = Int(view.bounds.width / 3 * scale)
+                guard let start = try (Int(scale)..<within).first(where: { abs(try at($0) - beside) >= 0.04 }) else {
+                    return (beside, beside, beside)
+                }
+                let edge = try (start..<start + Int(scale)).map(at).max { abs($0 - beside) < abs($1 - beside) }!
+                return (beside, edge, try at(start + Int(4 * scale)))
             }
             var drawn = try brightness()
             let end = Date().addingTimeInterval(5)

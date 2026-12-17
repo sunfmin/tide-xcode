@@ -1077,7 +1077,9 @@ async test "help design says which side of a wide window the content takes, with
       "`closes` is a parameter the detail screen gains", "ToolbarItem(placement: .cancellationAction)",
       "Image(systemName: \"xmark\")", "the inspector's size class is compact", "Image(systemName: \"sidebar.trailing\")",
       ".keyboardShortcut(.cancelAction)", "CommandGroup(after: .sidebar)", ".keyboardShortcut(\"i\", modifiers: [.command, .option])",
-      "The Mac's Close is the toolbar's Hide Inspector",
+      "The Mac's Close is the toolbar's Hide Inspector", ".frame(minWidth: Self.least.width, minHeight: Self.least.height)",
+      "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }",
+      "The undo bar, `beside` or not, stands at the top on the Mac",
     ] {
     assert_true(out.contains(line), msg=line)
   }
