@@ -25,3 +25,7 @@ Looked for 35 minutes, on Xcode 27.3 and iOS 27.3. The inner display stays black
 Waiting for a fold: the outer display draws natively, and the inner one's size class and room are what the review needs.
 
 Requiring the Duo's approval: an owner's review in progress would reopen for the Duo's variants, one of them a picture no device shows.
+
+## Amended
+
+[ADR 0071](0071-iphone-duo-unfolds-in-its-simulator.md), the same day, answers "No fold found": the iOS host's app unfolds its simulator through SpringBoard, and the inner display is drawn on itself, no longer a window on the outer one.

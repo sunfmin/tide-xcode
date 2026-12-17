@@ -157,9 +157,17 @@ public final class IOSHost: Hosting {
         return (Builder(package: package, product: product, arguments: iOSScratch(arguments, package, kind: kind) + ios, forSimulator: forSimulator),
                 AppBuild(Builder(package: runtimePackage, product: "tide-ios-host",
                                  arguments: ["--scratch-path", runtimePackage.appendingPathComponent(".build/\(kind)").path] + ios
-                                     + linked(kind, with: version),
+                                     + linked(kind, with: version) + (forSimulator ? entitled : []),
                                  forSimulator: forSimulator), sdk: version))
     }
+
+    /// The `swift build` arguments that give the simulator's app its
+    /// entitlements as Xcode gives a simulator's app its own, in its
+    /// `__TEXT,__entitlements` section: the simulator reads them there, and
+    /// refuses to launch one signed with them. SpringBoard folds an iPhone
+    /// Duo for an app that holds them (`Hinge`).
+    private static let entitled = ["-sectcreate", "__TEXT", "__entitlements",
+                                   runtimePackage.appendingPathComponent("Sources/tide-ios-host/Simulator.entitlements").path].flatMap { ["-Xlinker", $0] }
 
     /// The oldest iOS the iOS host's app runs on.
     private static let minimumOS = "17.0"
