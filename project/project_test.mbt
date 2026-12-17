@@ -195,7 +195,12 @@ test "a locale the template has no words for is written in English, to translate
     )
   }
   assert_eq(@project.untranslated(m, files), [
-    { locale: "ja", strings: strings.length(), samples: samples.length(), },
+    {
+      locale: "ja",
+      strings: strings.length(),
+      samples: samples.length(),
+      missing: [],
+    },
   ])
   assert_eq(
     @project.untranslated(manifest(), @project.files(manifest(), system())),
@@ -268,6 +273,7 @@ test "a locale added to the manifest is added to the catalog and design system, 
         content(next, "Sources/TodoApp/Sample.xcstrings"),
         "fr",
       ).length(),
+      missing: [],
     },
   ])
   let ds = content(next, @project.design_system_path)
@@ -281,6 +287,25 @@ test "a locale added to the manifest is added to the catalog and design system, 
   )
   assert_eq(content(again, path), merged)
   assert_eq(content(again, @project.design_system_path), ds)
+}
+
+///|
+test "a key the written sources use that the project's catalog lacks is untranslated in each other locale, named" {
+  let path = "Sources/TodoApp/Localizable.xcstrings"
+  // The project's catalog, from a build before the sources used `Add Item`.
+  let own = content(@project.files(manifest(), system()), path).replace(
+    old="\"Add Item\"",
+    new="\"Add Item (old)\"",
+  )
+  let next = @project.files(
+    manifest(),
+    system(),
+    own=Map::from_array([(path, own)]),
+  )
+  assert_false(content(next, path).contains("\"Add Item\""))
+  assert_eq(@project.untranslated(manifest(), next), [
+    { locale: "zh-Hans", strings: 1, samples: 0, missing: ["Add Item"], },
+  ])
 }
 
 ///|

@@ -208,23 +208,36 @@ fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
 #derive(Eq, Debug, ToJson)
 pub(all) struct Untranslated {
   locale : String
+  /// The string catalog's, with each of `missing`.
   strings : Int32
   /// The sample's: a locale's falls back to the source language's words.
   samples : Int32
+  /// Each key the app's sources use, as this build writes them, that the
+  /// string catalog has no entry for: drawn in the source's words in every
+  /// locale.
+  missing : Array[String]
 }
 
 ///|
 /// Each of the manifest's locales, but the catalogs' source language, in
 /// which `files` (as this build writes them) leave strings of the string
-/// catalog or the sample catalog to write; none when every one is
-/// translated.
+/// catalog or the sample catalog to write, or keys their app sources use
+/// that the string catalog lacks; none when every one is translated.
 pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
-  let read = (path : String) => {
-    read_catalog(
-      files.iter().find_first(f => f.path == path).map(f => f.content),
-    )
+  let find = (path : String) => {
+    files.iter().find_first(f => f.path == path).map(f => f.content)
   }
+  let read = (path : String) => read_catalog(find(path))
   let (source, strings) = read(strings_path(m.name))
+  let used = Strings::new(
+    catalog=find(strings_path(m.name)),
+    sources=files
+      .filter(f => {
+        f.path.has_prefix(app_sources(m.name) + "/") &&
+        f.path.has_suffix(".swift")
+      })
+      .map(f => (f.path, f.content)),
+  ).missing(Array::from_fixed_array(m.locales))
   let (samples_source, samples) = read(xcstrings_path(m.name, "Sample"))
   let left = (entries : Array[Entry], from : String, locale : String) => {
     if locale == from {
@@ -237,10 +250,13 @@ pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
   }
   let found = []
   for locale in m.locales {
-    let s = left(strings, source, locale)
+    let missing = used
+      .filter(u => u.locale == locale && u.state == "missing")
+      .map(u => u.key)
+    let s = left(strings, source, locale) + missing.length()
     let n = left(samples, samples_source, locale)
     if s > 0 || n > 0 {
-      found.push({ locale, strings: s, samples: n, })
+      found.push({ locale, strings: s, samples: n, missing, })
     }
   }
   found
