@@ -961,6 +961,8 @@ fn manual() -> @help.Help[Command] {
       #|A check that finds its change blocked (`tokens check`, `review check`) answers as usual and exits {const:blocked}.
       #|
       #|Run `tide-xcode doctor` first on a new host, and `tide-xcode <command> --help` before a command's first run.
+      #|
+      #|Outside a project's directory it keeps only these: the hosts it builds, in `~/Library/Caches/tide-xcode/runtime/` (`tide-xcode host --help` says which it removes), with their claims on the iOS host's app in `ios-host-owners/` beside it; `measure`'s copies of projects, in `~/Library/Caches/tide-xcode/measure/`; the projects `live` keeps and their launchd agent (`tide-xcode live --help`); and the kept simulators `tide-xcode iPhone` and `tide-xcode iPad`, with their twins (`tide-xcode evidence --help`). A command's scratch directories, as `review`'s, are `${XDG_CACHE_HOME:-~/.cache}/tide-xcode-scratch/tide-xcode-<name>.<pid>.<random>`, where this repository's tests make theirs too; a running host's is `$TMPDIR/tide-hosts-<uid>/<pid>`, and `measure`'s frames are `tide-measure-<uuid>` in the host's temporary directory. Each is removed as its maker ends, and one a killed run left, its `<pid>` running nothing, may be removed by hand; the next host removes the hosts' own. It makes nothing in `/tmp`: a `tide-xcode-<name>.…` there, as `tide-xcode-project.…` or `tide-xcode-hostbuild.…`, is what the tests of a tide-xcode before 0.1.60 left, and nothing reads it.
     ),
     commands=[
       Doctor,
