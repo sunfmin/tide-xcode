@@ -640,6 +640,20 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
     }
 
+    /// The back button in a navigation bar is the bar's own element, a
+    /// button; on a folded iPhone Duo's side bar, outside any navigation
+    /// bar, the view UIKit draws it as, which has no button trait
+    /// (iOS 27.2). That view in a navigation bar is not read twice.
+    func testTheBackButtonIsReadInTheNavigationBarAndOnTheSideBar() {
+        XCTAssertTrue(Evidence.isBack("BackButton", bar: true, button: true))
+        XCTAssertTrue(Evidence.isBack("chevron.backward", bar: true, button: true))
+        XCTAssertFalse(Evidence.isBack("BackButton", bar: true, button: false), "the view under the bar's own element")
+        XCTAssertTrue(Evidence.isBack("BackButton", bar: false, button: false), "on the side bar")
+        XCTAssertFalse(Evidence.isBack("chevron.backward", bar: false, button: false), "the chevron's picture in it")
+        XCTAssertFalse(Evidence.isBack("detail.delete", bar: false, button: true))
+        XCTAssertFalse(Evidence.isBack(nil, bar: true, button: true))
+    }
+
     func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {
         func glass(_ platform: String) -> [Bool] {
             Evidence.simulatorLacks(Variant("v", platform: platform, width: 393, height: 852), screen: CGSize(width: 393, height: 852)).map { $0.contains("Liquid Glass") }

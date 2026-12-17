@@ -528,6 +528,16 @@ enum Evidence {
         return label
     }
 
+    /// Whether an element of `id` is the navigation's back button: in a
+    /// navigation bar, its own element, a button; outside one, the view
+    /// UIKit draws it as, which carries no button trait. Folded, an iPhone
+    /// Duo stands it on the bar down its side, no navigation bar: a
+    /// `_UIButtonBarButton` in a `_UIFloatingBarContainerView`, measured on
+    /// the starter's opened item (iOS 27.2).
+    static func isBack(_ id: String?, bar: Bool, button: Bool) -> Bool {
+        bar ? button && (id == "BackButton" || id == "chevron.backward") : id == "BackButton"
+    }
+
     /// The id a found element carries: its identifier, or
     /// `navigation-title` for a heading's text a navigation bar draws
     /// without one: in the `bar`, or as its large title, whose label's

@@ -662,7 +662,7 @@ check = ["test webdriver adds with the app template's +, which opens the new ite
 name = "review-asks-only-modal-forms"
 says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac or an iPad a field outside the window's inspector, its window-high trailing column."
 source = "docs/adr/0029-add-opens-edits-apply.md:19"
-check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test SimulatorTests/testTheStartersOpenedItemFoldedOnAnIPhoneDuoHasItsSideBarsBack", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
 
 [[promise]]
 name = "spacing-judges-a-constant"

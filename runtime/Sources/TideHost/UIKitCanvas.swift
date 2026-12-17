@@ -444,7 +444,7 @@ final class Canvas {
                 let prompt = input.flatMap(Canvas.prompt)
                 var role: String?
                 if input != nil { role = "text_field" }
-                else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
+                else if Evidence.isBack(id, bar: bar, button: traits.contains(.button)) { role = "back" }
                 // A menu `Picker`'s button, never a `Menu`'s.
                 else if (element as? UIButton)?.changesSelectionAsPrimaryAction == true { role = "picker" }
                 else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
@@ -488,7 +488,7 @@ final class Canvas {
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : (input as? UITextView).map(Canvas.heldToALine) ?? misfit.broken,
                         overflows: misfit.overflows,
-                        hit: bar ? touched(element, drawn: frame) : nil,
+                        hit: bar || role == "back" ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
