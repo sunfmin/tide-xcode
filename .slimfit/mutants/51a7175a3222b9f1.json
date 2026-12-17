@@ -1,0 +1,40 @@
+{
+  "tree": "ce12e11800ca1d310b5d0a76ea8a84887d19c270+fedb2ef7cfeb5dc5",
+  "picker": "grok:01a2832a-9fc2-7352-9c79-a703eb9278a6:grok-4.7-build",
+  "author": "claude-code:9b6f8549-7139-57b3-92d9-9d3bd2cc18cc:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/chart.mbt:119:38: replace < with > in Bitmap::blank [m-8d56f33cb51756ff]",
+        "why": "Every fixture background is a strict majority, so the equal-count key order never selects a different color.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/chart.mbt:148:49: replace * with / in Bitmap::blank [m-6b2a39db781c20b7]",
+        "why": "Cancelling one scale factor drops the colored-ink cap from 16·scale² pixels to 16, and the tests only separate 0 tinted pixels from 160 or more.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/chart.mbt:164:34: replace * with / in Bitmap::blank [m-2d0035b8aab4984d]",
+        "why": "Dividing by the frame area shrinks the 1% solid-square slack to nearly nothing, but empty charts have zero such squares and the bars have thousands.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/chart.mbt:53:16: replace self.top_down with true in Bitmap::rgb [m-2d90f843e78dc338]",
+        "why": "The synthetic bitmaps and the sips pictures are top-down, so the bottom-up row formula is never read.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/chart.mbt:38:28: replace == with != in Bitmap::read [m-9e49f22c438c5070]",
+        "why": "Every bitmap under test is 24-bit, so flipping only the 32-bit acceptance still parses every fixture.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 213
+}

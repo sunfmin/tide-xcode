@@ -1,8 +1,10 @@
 ///|
 /// A picture of a window 100 points wide at 2 pixels a point, `h` pixels
-/// tall, as an uncompressed bitmap of `bits` (24 or 32) a pixel written top
-/// down, as `sips` writes one, or else bottom up: its background `bg`, each
-/// of `drawn` a rectangle `[x, y, width, height]` in pixels and its color.
+/// tall, as a bitmap of `bits` (24 or 32) a pixel written top down, as
+/// `sips` writes one, or else bottom up: its background `bg`, each of
+/// `drawn` a rectangle `[x, y, width, height]` in pixels and its color. At
+/// 32 bits it is as `sips` writes a PNG with alpha: a 124-byte header, its
+/// channels named by masks (compression 3), blue, green, red, alpha.
 fn picture(
   bg : (Int32, Int32, Int32),
   drawn : Array[((Int32, Int32, Int32, Int32), (Int32, Int32, Int32))],
@@ -13,7 +15,8 @@ fn picture(
   let w = 200
   let depth = bits / 8
   let stride = (w * bits + 31) / 32 * 4
-  let header = 54
+  let info = if bits == 32 { 124 } else { 40 }
+  let header = 14 + info
   let size = header + stride * h
   let b = FixedArray::make(size, b'\x00')
   let put = (at : Int32, n : Int32, v : Int32) => {
@@ -25,11 +28,18 @@ fn picture(
   b[1] = b'M'
   put(2, 4, size)
   put(10, 4, header)
-  put(14, 4, 40)
+  put(14, 4, info)
   put(18, 4, w)
   put(22, 4, if bottom_up { h } else { -h })
   put(26, 2, 1)
   put(28, 2, bits)
+  if bits == 32 {
+    put(30, 4, 3)
+    put(54, 4, 0x00ff0000)
+    put(58, 4, 0x0000ff00)
+    put(62, 4, 0x000000ff)
+    put(66, 4, 0xff000000)
+  }
   let paint = (x : Int32, y : Int32, rgb : (Int32, Int32, Int32)) => {
     let row = if bottom_up { h - 1 - y } else { y }
     let at = header + row * stride + x * depth
@@ -160,6 +170,10 @@ test "chart_empty: a chart that draws its marks, colored or grey, or a few point
     grey.push(((40, 24 + i * 24, 120, 12), (168, 168, 168)))
   }
   assert_eq(empty(picture(white, grey)), [])
+  // One bar alone, in the frame's left fifth.
+  let left = axes()
+  left.push(((24, 30, 32, 80), (67, 56, 202)))
+  assert_eq(empty(picture(white, left)), [])
   // A line in the accent color, one pixel wide, and a few points of it.
   let line = axes()
   for x in 20..<180 {

@@ -1,0 +1,34 @@
+{
+  "tip": "ce12e11800ca1d310b5d0a76ea8a84887d19c270",
+  "from": "ef63776a7c4160767151eac1813434e4c7fbe6e5",
+  "pool": 133,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/chart.mbt:18:39: replace - with + in little [m-f78ac3c6fa157e3a]",
+        "outcome": "survived",
+        "at": "18:39"
+      },
+      {
+        "name": "review/chart.mbt:106:11: replace >= with < in Bitmap::blank [m-d20755f75c0127c1]",
+        "outcome": "killed",
+        "at": "106:11"
+      },
+      {
+        "name": "review/chart.mbt:135:35: replace + with - in Bitmap::blank [m-8124526c4e829a1a]",
+        "outcome": "survived",
+        "at": "135:35"
+      },
+      {
+        "name": "review/chart.mbt:200:31: replace && with || in Capture::plotted [m-518e018f92cefe81]",
+        "outcome": "unviable",
+        "at": "200:31"
+      },
+      {
+        "name": "review/chart.mbt:19:23: replace * with / in little [m-1238fe2af844b56c]",
+        "outcome": "killed",
+        "at": "19:23"
+      }
+    ]
+  }
+}
