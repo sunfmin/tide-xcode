@@ -1461,7 +1461,7 @@ check = ["test the reviewer weighs the first screen against the numbers the plan
 name = "iphone-duo-displays"
 says = "Every iOS app's evidence and store screenshots hold two more displays: `iphone-duo-outer`, 466 × 678 points, compact width, and `iphone-duo-inner`, 669 × 951, regular width, as a regular-width iPad's."
 source = "docs/adr/0070-iphone-duo.md:7"
-check = ["test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them", "test evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales", "test EvidenceTests/testAnIPhoneDuoUnfoldedSaysItWasNotUnfolded"]
+check = ["test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them", "test evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales", "test EvidenceTests/testAnIPhoneDuoSaysItWasNotUnfoldedOnlyOnAScreenNotItsOwn"]
 
 [[promise]]
 name = "iphone-duo-kept-simulators"

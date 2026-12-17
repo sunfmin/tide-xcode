@@ -137,7 +137,7 @@ final class Canvas {
             ]
             if HostRuntime.simulated {
                 found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
-                found += Evidence.simulatorLacks(variant)
+                found += Evidence.simulatorLacks(variant, screen: screen)
             }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
@@ -165,12 +165,21 @@ final class Canvas {
         return body(.extraExtraExtraLarge) > body(.large)
     }()
 
+    /// Unfolds an iPhone Duo's simulator for its inner display and folds it
+    /// for its outer one, turned as `variant` stands: its scene then shows on
+    /// that display, its screen `variant`'s size.
+    private func stand(_ variant: Variant) {
+        guard HostRuntime.simulated, variant.platform == "iPhone Duo", let scene = Canvas.scene else { return }
+        Hinge.stand(scene, at: CGSize(width: variant.width, height: variant.height))
+    }
+
     /// Sizes the window as `variant` and sets the traits it stands for:
     /// size classes, idiom, appearance, text size and layout direction,
     /// which its navigation and split view bars take. On the window, not
     /// the container: a controller UIKit presents, a `.sheet`'s, inherits
     /// the window's traits and not the presenter's (`SimulatorTests`).
     func show(_ variant: Variant) {
+        stand(variant)
         direction = variant.layoutDirection
         locale = Locale(identifier: variant.locale)
         beApp()
@@ -188,6 +197,8 @@ final class Canvas {
     /// Draws `request` until the frame is laid out.
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
         beApp()
+        // Another session's variant may have folded it since.
+        stand(request.variant)
         if window.frame.size != CGSize(width: request.variant.width, height: request.variant.height) { show(request.variant) }
         if request.presentation.focus == nil { Canvas.unfocused.add(window) } else { Canvas.unfocused.remove(window) }
         let drawn = try module.render(request, into: fresh ? nil : controller)

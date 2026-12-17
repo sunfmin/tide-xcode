@@ -626,21 +626,24 @@ final class EvidenceTests: XCTestCase {
 
     func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {
         func glass(_ platform: String) -> [Bool] {
-            Evidence.simulatorLacks(Variant("v", platform: platform, width: 393, height: 852)).map { $0.contains("Liquid Glass") }
+            Evidence.simulatorLacks(Variant("v", platform: platform, width: 393, height: 852), screen: CGSize(width: 393, height: 852)).map { $0.contains("Liquid Glass") }
         }
         XCTAssertEqual(glass("iPad"), [false, true])
         XCTAssertEqual(glass("iPhone"), [false])
     }
 
-    /// iPhone Duo's inner display is drawn as a window on its outer one,
-    /// and says so; folded, it is the outer display itself.
-    func testAnIPhoneDuoUnfoldedSaysItWasNotUnfolded() {
-        func unfolded(_ width: Double, _ height: Double) -> [String] {
-            Evidence.simulatorLacks(Variant("v", platform: "iPhone Duo", width: width, height: height)).filter { $0.contains("not unfolded") }
+    /// iPhone Duo's inner display is drawn on the inner display, unfolded,
+    /// and says nothing of it; only when its simulator could not unfold, on
+    /// a screen not its own, does it say it is a window on the outer one.
+    func testAnIPhoneDuoSaysItWasNotUnfoldedOnlyOnAScreenNotItsOwn() {
+        func unfolded(_ width: Double, _ height: Double, on screen: CGSize) -> [String] {
+            Evidence.simulatorLacks(Variant("v", platform: "iPhone Duo", width: width, height: height), screen: screen).filter { $0.contains("not unfolded") }
         }
-        XCTAssertEqual(unfolded(466, 678), [], "the outer display draws folded as the device does")
-        XCTAssertEqual(unfolded(669, 951).count, 1)
-        XCTAssertTrue(unfolded(669, 951)[0].contains("669×951 window at regular width"), unfolded(669, 951)[0])
+        XCTAssertEqual(unfolded(466, 678, on: CGSize(width: 466, height: 678)), [], "the outer display draws folded as the device does")
+        XCTAssertEqual(unfolded(669, 951, on: CGSize(width: 669, height: 951)), [], "unfolded, the inner display is its own")
+        let window = unfolded(669, 951, on: CGSize(width: 466, height: 678))
+        XCTAssertEqual(window.count, 1)
+        XCTAssertTrue(window[0].contains("669×951 window at regular width"), window[0])
         XCTAssertTrue(Variant("v", platform: "iPhone Duo", width: 669, height: 951).regularWidth)
         XCTAssertFalse(Variant("v", platform: "iPhone Duo", width: 466, height: 678).regularWidth)
         XCTAssertFalse(Variant("v", platform: "iPhone", width: 669, height: 951).regularWidth, "an iPhone is compact at any size")

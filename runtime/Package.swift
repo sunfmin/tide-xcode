@@ -46,7 +46,8 @@ let package = Package(
         .target(name: "TideHost", dependencies: ["TideScene", "TideConformance"], swiftSettings: [.unsafeFlags(["-O"])]),
         .executableTarget(name: "tide-host", dependencies: ["TideHost"], linkerSettings: builtWith),
         // The iOS host's app: built for iOS by `IOSHost`, never run on macOS.
-        .executableTarget(name: "tide-ios-host", dependencies: ["TideHost"]),
+        // Its entitlements, for the simulator's app: `IOSHost.entitled`.
+        .executableTarget(name: "tide-ios-host", dependencies: ["TideHost"], exclude: ["Simulator.entitlements"]),
     ] + tests,
     swiftLanguageModes: [.v5]
 )

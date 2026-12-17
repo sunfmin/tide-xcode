@@ -39,9 +39,9 @@ pub(all) struct Display {
   /// `None` when it does already. Before it, a gap of it is `advised`.
   required_from : String?
   /// Whether a core flow's approval waits for the owner's verdict on its
-  /// captures. iPhone Duo's wait for none: no simulator unfolds, so its
-  /// inner display is drawn as no device shows it, and the review judges
-  /// both from the evidence (ADR 0070).
+  /// captures. iPhone Duo's wait for none: an owner's review in progress
+  /// would reopen for them, and the review judges both from the evidence
+  /// (ADR 0070).
   approved : Bool
 }
 

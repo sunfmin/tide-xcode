@@ -535,15 +535,17 @@ enum Evidence {
     }
 
     /// What an iOS simulator's capture of `variant` does not show as the
-    /// device would, whichever Mac runs it. An iPhone Duo unfolded is drawn
-    /// folded: no command unfolds a simulator (docs/adr/0070-iphone-duo.md).
-    static func simulatorLacks(_ variant: Variant) -> [String] {
+    /// device would, whichever Mac runs it, its scene on `screen`. An iPhone
+    /// Duo's inner display is drawn unfolded, on its own screen
+    /// (docs/adr/0071-iphone-duo-unfolds-in-its-simulator.md); on another,
+    /// its simulator did not unfold and the capture says so.
+    static func simulatorLacks(_ variant: Variant, screen: CGSize) -> [String] {
         var lacks = ["no touch, haptics or device sensors"]
         if variant.platform == "iPad" {
             lacks.append("the Liquid Glass of a split view's sidebar is drawn without the faint, blurred color the content beside it lends it on the screen")
         }
-        if variant.platform == "iPhone Duo", variant.regularWidth {
-            lacks.append("the iPhone Duo was not unfolded, as no simctl, Simulator or DeviceHub command unfolds a simulator: its inner display is this \(Int(variant.width))×\(Int(variant.height)) window at regular width on the outer display: its bars stand across, as the inner display's in portrait do, and its split view chooses its columns for a window wider than its screen, which may lay the sidebar over the pane where the device would set it beside")
+        if variant.platform == "iPhone Duo", variant.regularWidth, screen != CGSize(width: variant.width, height: variant.height) {
+            lacks.append("the iPhone Duo was not unfolded, as SpringBoard did not unfold its simulator: its inner display is this \(Int(variant.width))×\(Int(variant.height)) window at regular width on the outer display: its bars stand across, as the inner display's in portrait do, and its split view chooses its columns for a window wider than its screen, which may lay the sidebar over the pane where the device would set it beside")
         }
         return lacks
     }

@@ -475,6 +475,27 @@ final class SimulatorTests: XCTestCase {
         XCTAssertGreaterThan(dueES.frame[3], due.frame[3] * 1.5, "the sheet's due month at accessibility3: \(dueES.frame) against \(due.frame)")
     }
 
+    /// iPhone Duo's inner display is drawn unfolded, on the inner display
+    /// itself, and its outer one folded: the app's simulator is unfolded and
+    /// folded through SpringBoard as each asks, in either order, and neither
+    /// capture says it is a window on a screen not its own
+    /// (docs/adr/0071-iphone-duo-unfolds-in-its-simulator.md). Opt in as the
+    /// tests above.
+    func testAnIPhoneDuoIsUnfoldedForItsInnerDisplayAndFoldedForItsOuter() throws {
+        try optIn()
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("tide-sim-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let hosts = try kept(HostTests.package, scratch)
+        defer { hosts.close() }
+        let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 669, height: 951)
+        let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
+        for (n, variant) in [inner, outer, inner].enumerated() {
+            let capture = try Captures.capture(hosts, "list-loaded", store: variant, to: scratch.appendingPathComponent("\(n).png").path)
+            let elsewhere = capture.approximations.filter { $0.contains("not unfolded") || $0.contains("the window is the variant's size") }
+            XCTAssertEqual(elsewhere, [], "\(n) \(variant.id)")
+        }
+    }
+
     /// A `Toggle` in a `Form` is one labelled `toggle`: the `UISwitch` iOS
     /// draws in its row is read as its `part`, named as it is, never a
     /// second, unnamed toggle, on iPhone and iPad. Opt in
