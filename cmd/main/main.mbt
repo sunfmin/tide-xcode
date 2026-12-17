@@ -177,7 +177,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|.frame(maxWidth: .infinity) // centred once the cells reach `most`
     #|```
     #|
-    #|`tall` is a cell's height over its width as drawn (a square gauge's 1, a ring over two lines of name about 1.35), and `most` the largest the drawing is still itself at, two to three times the phone's: set from the pictures, as the pictures then show. Thota's eighteen pots so go five to a row of 190 pt on the 13-inch iPad, their names whole, and Mazha's thirty days six to a row; the iPhone's pictures do not change, as the stack keeps its grid. At an accessibility size the least is that size's, and the grid scrolls sooner.
+    #|`tall` is a cell's height over its width as drawn (a square gauge's 1, a ring over two lines of name about 1.35), and `most` the largest the drawing is still itself at, two to three times the phone's: set from the pictures, as the pictures then show. Thota's eighteen pots so go five to a row of 190 pt on the 13-inch iPad, their names whole, and Mazha's thirty days six to a row there and eight in the Mac's window; the iPhone's pictures do not change, as the stack keeps its grid. At an accessibility size the least is that size's, and the grid scrolls sooner.
     #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|
