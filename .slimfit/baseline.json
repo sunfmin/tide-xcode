@@ -360,6 +360,14 @@
       "commits_90d": 60,
       "commits_total": 60,
       "reason": "the iOS host's one canvas: draw, png, found and readings behind Canvas, used through Session alone; its churn is what UIKit draws and how it is read (inspectors, maps, charts, truncation), each asserted by the simulator and host tests; it is the deep side of the Canvas seam AppKitCanvas mirrors"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Session.swift",
+      "prod_lines": 251,
+      "commits_90d": 28,
+      "commits_total": 28,
+      "reason": "one client's view of the prototype behind a small interface (take, show, draw, capture, press, type, controls): deep already; its churn follows the commands the hosts gained, each tested in HostTests"
     }
   ],
   "kept_spans": [
