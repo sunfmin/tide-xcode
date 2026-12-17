@@ -1972,3 +1972,15 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
     @review.Restatement::new(verdict(v3b, [empty]), captures~, last~) is None,
   )
 }
+
+///|
+test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no item open, is by design, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.inspector_rule))
+  for
+    line in [
+      "disabled while no item is open", "Raise nothing about its name or its disabled state",
+    ] {
+    assert_true(@review.inspector_rule.contains(line), msg=line)
+  }
+}
