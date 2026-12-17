@@ -1,0 +1,10 @@
+{
+  "tree": "ebc5b76325795ca1a191d3fb241acf25a8ffe705+d1fba762150c532c",
+  "lines": 67,
+  "serves": "tide-xcode#371",
+  "considered": "putting the reference in help design itself or as catalog entries in design/apple.jsonl: help design is past any paragraph budget to grow and an entry is one rule of one source, while a kind of screen is many numbers that hold together, so it is a topic of its own with one pointer paragraph in help design",
+  "reviewer": "codex:01a2847c-a1e9-7d40-ac95-a1aa986cab4e:default",
+  "author": "claude-code:39548408-41a3-58b6-a21a-3ef6b48572b4:opus",
+  "cut": "In cmd/main/screens.mbt, keep each heading, measurement, example, and rationale, but fold the Wide and Why text into each kind’s paragraph and state the shared 320–480 pt inspector range once under Every kind. In cmd/main/review_wbtest.mbt, move the design cross-link assertions into the existing help-design plan test and have the new test run only help screens.",
+  "answer": "Did both: each kind's Wide and Why are one paragraph (Wide kept apart from the iPhone paragraph, as folding it there passes docfit's 600-char paragraph budget), the inspector's 320–480 pt said once under Every kind, and the help-design assertions moved into its existing plan test; screens.mbt went from 79 to 65 lines."
+}
