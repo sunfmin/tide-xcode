@@ -4,6 +4,261 @@
   "judged_at": "0.1.0+438.gfba9fc1",
   "findings": [
     {
+      "key": "contrast:add/add-blank#item-bread",
+      "true": true,
+      "why": "the sidebar row “Sourdough loaf, Expires tomorrow, Half a loaf” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-cheddar",
+      "true": true,
+      "why": "the sidebar row “Mature cheddar, Expires in 18 days, 200 g” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-milk",
+      "true": true,
+      "why": "the sidebar row “Oat milk, Expires in 2 days, 1 carton” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-pasta",
+      "true": true,
+      "why": "the sidebar row “Penne, Expires in 300 days, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-peas",
+      "true": true,
+      "why": "the sidebar row “Garden peas, Expires in 120 days, 750 g” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-salmon",
+      "true": true,
+      "why": "the sidebar row “Salmon fillets, Expires in 45 days, 2 fillets” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-spinach",
+      "true": true,
+      "why": "the sidebar row “Baby spinach, Expires today, 1 bag” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-tomatoes",
+      "true": true,
+      "why": "the sidebar row “Chopped tomatoes, Expires in 410 days, 3 tins” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:add/add-blank#item-yogurt",
+      "true": true,
+      "why": "the sidebar row “Greek yogurt, Expired, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-1",
+      "true": true,
+      "why": "the selected sidebar row “Strawberries, Expires in 3 days, 400 g” draws its quantity in dark green on the selection's green at 2.05:1, below 4.5:1, as its capture shows (#103A1D on #1E6F38, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-bread",
+      "true": true,
+      "why": "the sidebar row “Sourdough loaf, Expires tomorrow, Half a loaf” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-cheddar",
+      "true": true,
+      "why": "the sidebar row “Mature cheddar, Expires in 18 days, 200 g” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-milk",
+      "true": true,
+      "why": "the sidebar row “Oat milk, Expires in 2 days, 1 carton” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-pasta",
+      "true": true,
+      "why": "the sidebar row “Penne, Expires in 300 days, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-peas",
+      "true": true,
+      "why": "the sidebar row “Garden peas, Expires in 120 days, 750 g” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-salmon",
+      "true": true,
+      "why": "the sidebar row “Salmon fillets, Expires in 45 days, 2 fillets” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-spinach",
+      "true": true,
+      "why": "the sidebar row “Baby spinach, Expires today, 1 bag” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-tomatoes",
+      "true": true,
+      "why": "the sidebar row “Chopped tomatoes, Expires in 410 days, 3 tins” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#item-yogurt",
+      "true": true,
+      "why": "the sidebar row “Greek yogurt, Expired, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:detail/add-item#text-12",
+      "true": true,
+      "why": "“No note” is drawn at 3.84:1, below 4.5:1, as its capture shows (#828282 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-denied#pantry.denied",
+      "true": true,
+      "why": "“Pantry needs access to your saved items to show them.” is drawn at 3.89:1, below 4.5:1, as its capture shows (#818181 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-bread",
+      "true": true,
+      "why": "the sidebar row “Sourdough loaf, Expires tomorrow, Half a loaf” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-cheddar",
+      "true": true,
+      "why": "the sidebar row “Mature cheddar, Expires in 18 days, 200 g” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-milk",
+      "true": true,
+      "why": "the sidebar row “Oat milk, Expires in 2 days, 1 carton” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-pasta",
+      "true": true,
+      "why": "the sidebar row “Penne, Expires in 300 days, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-peas",
+      "true": true,
+      "why": "the sidebar row “Garden peas, Expires in 120 days, 750 g” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-salmon",
+      "true": true,
+      "why": "the sidebar row “Salmon fillets, Expires in 45 days, 2 fillets” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-spinach",
+      "true": true,
+      "why": "the sidebar row “Baby spinach, Expires today, 1 bag” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-tomatoes",
+      "true": true,
+      "why": "the sidebar row “Chopped tomatoes, Expires in 410 days, 3 tins” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#item-yogurt",
+      "true": true,
+      "why": "the sidebar row “Greek yogurt, Expired, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/list-loaded#text-5",
+      "true": true,
+      "why": "“Select an item to see when it expires.” is drawn at 3.94:1, below 4.5:1, as its capture shows (#808080 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-bread",
+      "true": true,
+      "why": "the sidebar row “Sourdough loaf, Expires tomorrow, Half a loaf” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-cheddar",
+      "true": true,
+      "why": "the sidebar row “Mature cheddar, Expires in 18 days, 200 g” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-milk",
+      "true": true,
+      "why": "the sidebar row “Oat milk, Expires in 2 days, 1 carton” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-pasta",
+      "true": true,
+      "why": "the sidebar row “Penne, Expires in 300 days, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-peas",
+      "true": true,
+      "why": "the sidebar row “Garden peas, Expires in 120 days, 750 g” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-salmon",
+      "true": true,
+      "why": "the sidebar row “Salmon fillets, Expires in 45 days, 2 fillets” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-spinach",
+      "true": true,
+      "why": "the sidebar row “Baby spinach, Expires today, 1 bag” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-tomatoes",
+      "true": true,
+      "why": "the sidebar row “Chopped tomatoes, Expires in 410 days, 3 tins” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#item-yogurt",
+      "true": true,
+      "why": "the sidebar row “Greek yogurt, Expired, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/recovered#text-5",
+      "true": true,
+      "why": "“Select an item to see when it expires.” is drawn at 3.94:1, below 4.5:1, as its capture shows (#808080 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-bread",
+      "true": true,
+      "why": "the sidebar row “Sourdough loaf, Expires tomorrow, Half a loaf” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-cheddar",
+      "true": true,
+      "why": "the sidebar row “Mature cheddar, Expires in 18 days, 200 g” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-milk",
+      "true": true,
+      "why": "the sidebar row “Oat milk, Expires in 2 days, 1 carton” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-pasta",
+      "true": true,
+      "why": "the sidebar row “Penne, Expires in 300 days, 500 g” draws its grey words, its quantity among them, at 3.59:1, below 4.5:1, as its capture shows (#878787 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-peas",
+      "true": true,
+      "why": "the sidebar row “Garden peas, Expires in 120 days, 750 g” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-salmon",
+      "true": true,
+      "why": "the sidebar row “Salmon fillets, Expires in 45 days, 2 fillets” draws its grey words, its quantity among them, at 3.79:1, below 4.5:1, as its capture shows (#838383 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-spinach",
+      "true": true,
+      "why": "the sidebar row “Baby spinach, Expires today, 1 bag” draws its grey words, its quantity among them, at 3.64:1, below 4.5:1, as its capture shows (#868686 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#item-tomatoes",
+      "true": true,
+      "why": "the sidebar row “Chopped tomatoes, Expires in 410 days, 3 tins” draws its grey words, its quantity among them, at 3.69:1, below 4.5:1, as its capture shows (#858585 on #FFFFFF, macOS light, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#pantry.undo",
+      "true": true,
+      "why": "“Put It Back” is drawn at 2.96:1, below 4.5:1, as its capture shows (#22793D on #1E221F, macOS dark, 13 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
+      "key": "contrast:list/used-up#text-5",
+      "true": true,
+      "why": "“It’s off your list. Changed your mind?” is drawn at 3.89:1, below 4.5:1, as its capture shows (#818181 on #FFFFFF, macOS light, 15 pt): a true error since contrast judges a captured text's measured colors (tide-xcode#197)"
+    },
+    {
       "key": "mac_sizing:add/add-blank#text_field-2",
       "true": true,
       "why": "the app sized a Mac control to iOS's 44 pt, as the habit-streaks trial judged its own"
@@ -30,18 +285,18 @@
     },
     {
       "key": "spacing:add/add-blank#text-7",
-      "true": true,
-      "why": "a gap the app's own stack sets off the scale"
+      "true": false,
+      "why": "a label of the add screen's `.formStyle(.columns)` Form: macOS lays out its rows and their labels, the app sets no gap there (Screens.swift), so spacing leaves it out (tide-xcode#378)"
     },
     {
       "key": "spacing:add/add-blank#text-8",
-      "true": true,
-      "why": "a gap the app's own stack sets off the scale"
+      "true": false,
+      "why": "a label of the add screen's `.formStyle(.columns)` Form: macOS lays out its rows and their labels, the app sets no gap there (Screens.swift), so spacing leaves it out (tide-xcode#378)"
     },
     {
       "key": "spacing:add/add-blank#text-9",
-      "true": true,
-      "why": "a gap the app's own stack sets off the scale"
+      "true": false,
+      "why": "a label of the add screen's `.formStyle(.columns)` Form: macOS lays out its rows and their labels, the app sets no gap there (Screens.swift), so spacing leaves it out (tide-xcode#378)"
     },
     {
       "key": "spacing:list/list-denied#pantry.denied",
