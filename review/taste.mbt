@@ -896,6 +896,11 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     }
     0
   })
+  // A column that parts the window (an inspector, a split view's) is placed
+  // by the system, and so is the inset its content keeps from it: it is no
+  // neighbour the app spaces against.
+  let columns = c.columns()
+  let column = placed.map(e => columns.iter().any(k => k.id == e.id))
   // Whether `e` lies in the rows of the section whose header holds `header`,
   // on iOS or iPadOS: the List or Form lays it out there, not under it.
   let in_section = (header : Element, e : Element) => {
@@ -909,12 +914,13 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     placed.iter().any(s => c.form_row(e, s, placed))
   }
   for i, a in placed {
-    guard !covered[i] && led(a) is Some(ab) else { continue }
+    guard !covered[i] && !column[i] && led(a) is Some(ab) else { continue }
     let mut below : (Element, Double)? = None
     let mut after : (Element, Double)? = None
     for j, b in placed {
       guard i != j &&
         !covered[j] &&
+        !column[j] &&
         barred[i] == barred[j] &&
         parent_of[i] == parent_of[j] &&
         !in_section(a, b) &&
