@@ -141,9 +141,12 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
 }
 
 ///|
-/// The project's localizable strings: its string catalog, and every Swift
-/// file under the app's own sources, each by its path in the project.
-async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
+/// Every Swift file under the app's own sources, each by its path in the
+/// project, in order of path.
+async fn app_swift(
+  dir : String,
+  m : @project.Manifest,
+) -> Array[(String, String)] {
   let sources = []
   async fn walk(path : String) -> Unit {
     let names = @fs.readdir(at(dir, path))
@@ -161,10 +164,17 @@ async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
   if @fs.exists(at(dir, @project.strings_dir(m))) {
     walk(@project.strings_dir(m))
   }
+  sources
+}
+
+///|
+/// The project's localizable strings: its string catalog, and every Swift
+/// file under the app's own sources.
+async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
   @project.Strings::new(
     catalog=existing(at(dir, @project.strings_catalog(m))),
     samples?=existing(at(dir, @project.xcstrings_path(m.name, "Sample"))),
-    sources~,
+    sources=app_swift(dir, m),
   )
 }
 
@@ -185,7 +195,12 @@ async fn inspect(
     steps=FixedArray::from_array(steps),
     checks=FixedArray::from_array(checks(dir, seen.manifest)),
     untranslated=FixedArray::from_array(
-      @project.untranslated(seen.manifest, seen.files),
+      @project.untranslated(
+        seen.manifest,
+        seen.files,
+        steps,
+        app_swift(dir, seen.manifest),
+      ),
     ),
     integration=FixedArray::from_array(
       integration(dir, seen.manifest, verdicts~, captures~, approved~).map(
@@ -302,13 +317,19 @@ async fn apply(
   }
   let (steps, next) = @project.plan(seen.files, ledger, seen.disk)
   let checks = checks(dir, seen.manifest)
+  let untranslated = @project.untranslated(
+    seen.manifest,
+    seen.files,
+    steps,
+    app_swift(dir, seen.manifest),
+  )
   let answer = (dry_run, replayed : @core.Replay?) => {
     @core.Answer::upgraded(
       steps,
       dry_run~,
       checks~,
       manifest=seen.manifest,
-      untranslated=@project.untranslated(seen.manifest, seen.files),
+      untranslated~,
       replay?=replayed,
     )
   }
