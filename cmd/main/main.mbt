@@ -76,6 +76,25 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|The plan's Layout says, in a line, what the first screen shows once it has content, and in a line each, which of the starter's habits the app keeps, with its reason in the app's own words: the check on every row, the line through a done item's name, and in a split view the empty pane beside the list. "Kept: a set is swum or not" is a reason; "as the starter's" is none, and so is a to-do's reason left in the plan of an app of another subject. The line through a name is a to-do's, where done means gone from what is left: an app that renames done (inspected, swum, read) says what its done means before it keeps the line. The reviewer reads the plan: a first screen that is the starter's list, with no reason given for keeping it, is a `warning`, as a missing signature is.
     #|
+    #|On a regular-width iPad and the Mac the content decides which side of the window gets the room. Rows of words, as a to-do's, go in a split view's sidebar, the opened item in the pane beside it: the starter's layout. A drawing, a grid or a chart takes the wide place, the window's width, and the item it opens goes in an `.inspector` beside it (a sheet at compact width), a sheet, or a push; kept in a 280 pt sidebar it is drawn small beside an empty pane. The plan's line on the first screen says which, and how wide the main content is. The reviewer reads it: a first screen whose signature, grid, chart or drawing is in the sidebar beside an empty pane is a `warning`, as a kept habit is, and a reason that speaks only of the empty pane does not answer it. From the starter, in `AppRoot`, `wide` takes the place of `split` on a regular-width iPad (and on the Mac):
+    #|
+    #|```swift
+    #|private var wide: some View {
+    #|    NavigationStack {
+    #|        ItemListScreen(list: state.list, beside: true, selected: opened?.id, undoable: state.undoable != nil, send: send)
+    #|    }
+    #|    .inspector(isPresented: Binding(get: { opened != nil }, set: { if !$0, opened != nil { send(.back) } })) {
+    #|        Group {
+    #|            // A bar of its own for the item's trash; the Mac's inspector needs none.
+    #|            if let item = opened { NavigationStack { ItemDetailScreen(item: item, send: send) } }
+    #|        }
+    #|        .inspectorColumnWidth(min: 320, ideal: typeSize.isAccessibilitySize ? 440 : 360, max: 480)
+    #|    }
+    #|}
+    #|```
+    #|
+    #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). The content then grows with the window: a grid's `GridItem(.adaptive(minimum:))` fits more to a row, a chart widens. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
+    #|
     #|## The design system
     #|
     #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `tokens swift` writes the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:

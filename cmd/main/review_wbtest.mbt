@@ -1060,3 +1060,19 @@ async test "a review request carries the design plan beside the design system, a
     assert_eq(code, 0)
   })
 }
+
+///|
+async test "help design says which side of a wide window the content takes, with the inspector's layout worked from the starter" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "Rows of words, as a to-do's, go in a split view's sidebar", "A drawing, a grid or a chart takes the wide place",
+      "The plan's line on the first screen says which, and how wide the main content is",
+      "a reason that speaks only of the empty pane does not answer it", "`wide` takes the place of `split`",
+      ".inspector(isPresented:", "`beside` is a parameter the list screen gains",
+      "an accent that reads 4.5:1 on white may not there", "shown `alone()`, which holds their lines to a readable length",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+}

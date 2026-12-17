@@ -1767,3 +1767,22 @@ test "the reviewer is told to warn on the starter's list kept with no reason, as
     told[at:].contains("AD-148 first in its `guidance` and its `element` null"),
   )
 }
+
+///|
+test "the reviewer is told to warn on a signature drawn in the sidebar beside an empty pane, as on a kept habit" {
+  let told = @review.instructions
+  for
+    line in [
+      "draws the plan's signature, or a grid, a chart or a drawing, in the split view's sidebar beside a pane that shows nothing opened",
+      "a reason that speaks only of the empty pane does not answer it", "Raise nothing about it when the sidebar holds rows of words with at most a symbol each",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  // Raised as a kept habit's is: it never stands and none hides it.
+  let at = told.find("in the split view's sidebar beside a pane").unwrap()
+  assert_true(
+    told[at:].contains(
+      "AD-148 first in its `guidance`, AD-164 after it, and its `element` null",
+    ),
+  )
+}

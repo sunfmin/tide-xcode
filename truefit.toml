@@ -1402,3 +1402,15 @@ name = "a-package-that-is-no-project-is-served-on-every-runtime"
 says = "A package that is no project declares none and is served on every runtime ADR 0018 names."
 source = "docs/adr/0061-declared-platforms-alone.md:7"
 check = ["test the iOS host's app on a Mac serves only the platforms its project declares"]
+
+[[promise]]
+name = "review-wide-place-not-answered-by-the-pane"
+says = "A reason that speaks only of the pane does not answer it."
+source = "docs/adr/0062-the-content-takes-the-wide-place.md:11"
+check = ["test the reviewer is told to warn on a signature drawn in the sidebar beside an empty pane, as on a kept habit"]
+
+[[promise]]
+name = "ios-capture-waits-for-what-is-shown"
+says = "The iOS host draws a capture once the controllers shown, and where each is drawn, have held still for 50 ms, within its second for a transition."
+source = "docs/adr/0062-the-content-takes-the-wide-place.md:13"
+check = ["test StillTests/testAFrameWaitsUntilWhatIsShownHoldsStillAndNotForATransitionAlone, StillTests/testATransitionIsWaitedOutAndWhatNeverHoldsStillEndsAtTheBound"]
