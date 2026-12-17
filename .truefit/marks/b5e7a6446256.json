@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "iOS 27.3's SpringBoard does: `com.apple.springboard.sbdisplay.service` answers `swapDisplayWithOptions:completion:` and `replayHingeSamplesWithOptions:path:completion:`, to an entitled client only, and the runtime ships no client of it.",
+  "source": "docs/adr/0070-iphone-duo.md:17"
+}

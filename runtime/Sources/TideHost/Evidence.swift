@@ -517,7 +517,7 @@ enum Evidence {
             lacks.append("the Liquid Glass of a split view's sidebar is drawn without the faint, blurred color the content beside it lends it on the screen")
         }
         if variant.platform == "iPhone Duo", variant.regularWidth {
-            lacks.append("the iPhone Duo was not unfolded, as no simctl, Simulator or DeviceHub command unfolds a simulator: its inner display is this \(Int(variant.width))×\(Int(variant.height)) window at regular width on the outer display, so the system lays its bars out as on the outer one")
+            lacks.append("the iPhone Duo was not unfolded, as no simctl, Simulator or DeviceHub command unfolds a simulator: its inner display is this \(Int(variant.width))×\(Int(variant.height)) window at regular width on the outer display: its bars stand across, as the inner display's in portrait do, and its split view chooses its columns for a window wider than its screen, which may lay the sidebar over the pane where the device would set it beside")
         }
         return lacks
     }

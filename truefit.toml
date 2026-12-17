@@ -1456,3 +1456,21 @@ name = "a-departure-from-the-reference-is-the-owners-to-weigh"
 says = "a departure the plan does not name is a Review, AD-145, as only the owner can weigh it; a plan with no Reference is one too."
 source = "docs/adr/0067-the-plan-follows-a-reference-of-screens.md:7"
 check = ["test the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names"]
+
+[[promise]]
+name = "iphone-duo-displays"
+says = "Every iOS app's evidence and store screenshots hold two more displays: `iphone-duo-outer`, 466 × 678 points, compact width, and `iphone-duo-inner`, 669 × 951, regular width, as a regular-width iPad's."
+source = "docs/adr/0070-iphone-duo.md:7"
+check = ["test screenshots: each scenario the listing names, in each edition and locale, on each display the platforms require, 1 to 10 of them", "test evidence: each display the platforms require, in each appearance and locale, the text sizes only where text scales", "test EvidenceTests/testAnIPhoneDuoUnfoldedSaysItWasNotUnfolded"]
+
+[[promise]]
+name = "iphone-duo-kept-simulators"
+says = "Their variants name the device `iPhone Duo`, which runs iOS and draws on the iOS host (fixtures/platforms.json), in kept simulators of its own, `tide-xcode iPhone Duo` and its twin: the Duo's device type runs only on runtimes that list it, so they are made on the newest of those."
+source = "docs/adr/0070-iphone-duo.md:7"
+check = ["test a platform picks its host as the host's own variants do: fixtures/platforms.json", "test SimulatorTests/testANewSimulatorIsMadeOfTheNewestIOSRuntimeAndItsFirstDeviceOfTheFamily, SceneTests/testAVariantsPlatformAlonePicksItsTargetAndHost"]
+
+[[promise]]
+name = "iphone-duo-older-project-uncovered"
+says = "Those variants are left `uncovered`, naming `upgrade`, and every other is drawn."
+source = "docs/adr/0070-iphone-duo.md:13"
+check = ["test CapturesTests/testAVariantTheLibraryCannotReadIsLeftOutNamingTheUpgrade"]

@@ -5,7 +5,8 @@ You work the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files fo
 ## Before you start
 
 - `tide-xcode --version` must print the issue's version. A newer one: trial it, and name both in the log. An older one: its cut has not installed its formula yet; `factorium worker exclusive -- brew upgrade sunfmin/tap/tide-xcode`.
-- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject of another kind than the last three rows' (not a diary of one number again: a reference, a place's plan, a thing of parts, a conversation, a tool of one value). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
+- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject of another kind than the last three rows' (a reference, a place's plan, a thing of parts, a conversation, a tool of one value). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
+- iPhone brings iPhone Duo, at the cost ADR 0070 measures: judge both its displays.
 - The first screen is the one the subject asks for (`help design`, "The design plan"), its whole unlike the last three rows' `shape`s: another kind of chart over the same rows is the same shape.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see, to verify each.
 - Start the clock: `date +%s` is the log's start epoch.
@@ -19,10 +20,10 @@ The host's queue is not its work: `scripts/qa-clock.sh <your issue's number> <st
 3. Before each heavy run, outside the queue, `<this repo>/scripts/qa-preflight.sh <app>` finds compile errors in seconds. Queue only what passes. A compile error it missed is the script's fault: file it.
 4. Every heavy command (anything that builds) runs in a script through `factorium worker exclusive -- <script>`; the script times each step with `date +%s`. A run's queue wait is its wall time less the answer's `took_ms`. Evidence for iPhone or iPad takes a `tide-simulator` slot, its script alone: `factorium worker exclusive --resource host --resource tide-simulator -- <this repo>/scripts/on-simulator.sh <script>`.
 5. The reviewer is `scripts/qa-reviewer.sh` of this repo: export `TIDE_XCODE_REVIEWER` as its absolute path and `QA_REVIEWER_LOG` as a directory of your own.
-6. After each evidence run, Read your PNG captures and judge them before the reviewer does.
+6. After each evidence run, Read and judge your PNG captures before the reviewer does.
 7. Past the budget, start no new revision, but finish the last one, however long it queues, never withdrawing its run: evidence, `review run`, `review check`. Only then write the log.
 
-Never touch a simulator, a process or a project you did not start. Never edit the tool's code: what it gets wrong is filed. An iOS host failure: record the exact error and its log path, check once whether the other platform's captures were kept, and try at most twice.
+Touch no simulator, process or project you did not start. Never edit the tool's code: what it gets wrong is filed. An iOS host failure: record the exact error and its log path, check once whether the other platform's captures were kept, and try at most twice.
 
 ## Taste
 
@@ -46,10 +47,10 @@ Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `start
 
 ## The captures, Moonlight
 
-Add the final captures to Moonlight, one project per platform, named `QA-<version>-<App>-<platform>`. Before its first ingest run `moonlight unbind <project>`: a trial app is never a factorium checkout. Then, one call per variant, `moonlight ingest <project> --variant <variant> --shot <scenario>=<png> …` over `.build/tide/evidence/<platform>/`, whose files are `<scenario>/<variant>.png`.
+Add the final captures to Moonlight, one project per platform, named `QA-<version>-<App>-<platform>`. First run `moonlight unbind <project>`: a trial app is no factorium checkout. Then, one call per variant, `moonlight ingest <project> --variant <variant> --shot <scenario>=<png> …` over `.build/tide/evidence/<platform>/`, whose files are `<scenario>/<variant>.png`.
 
 ## What you file
 
 Each problem of the tool's the trial shows, ranked by cost, is an issue of `tide-xcode`: `factorium worker file tide-xcode "<title>" --body-file <f> --independent`, after reading `factorium issue add --help`. Its body holds the evidence: paths, numbers, the capture, the command and its output, the version. A fix collected above that does not hold is filed as a new issue naming what still fails.
 
-Then comment on your issue (`factorium worker comment`): the issues filed and those it was the same as, each fix verified or not, the Moonlight projects, and the log's path.
+Then comment on your issue (`factorium worker comment`): the issues filed or matched, each fix verified or not, the Moonlight projects, and the log's path.
