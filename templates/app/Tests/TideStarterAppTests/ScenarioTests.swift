@@ -70,24 +70,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
-    /// The system shows its prompt once, so a refused list offers Settings,
-    /// by the name the platform's app has, and nothing asks again.
-    func testARefusedListOffersSettingsAndAsksNoMore() {
-        let run = TideStarter.scenarios.first { $0.id == "list-denied" }!.finish
-        XCTAssertEqual(run.state.list, .denied)
-        XCTAssertEqual(run.world.pending, [])
-        let buttons = TideStarter.semantics(of: run.state).filter { $0.role == "button" }
-        #if os(macOS)
-        let settings = "System Settings"
-        #else
-        let settings = "Settings"
-        #endif
-        XCTAssertEqual(buttons.map(\.label), ["Add Item", "Open \(settings)"])
-        // The sentence is the app's to write: only the name in it is held.
-        XCTAssertTrue(TideStarter.denial.contains(settings), TideStarter.denial)
-        XCTAssertEqual(TideStarter.denial.contains("System Settings"), settings == "System Settings", TideStarter.denial)
-    }
-
     /// Add asks for nothing first: it adds an untitled item and opens it,
     /// and what is typed is its title at once, with no Save.
     func testAddingOpensAnUntitledItemWhoseTitleAppliesAsTyped() {
@@ -442,13 +424,13 @@ final class ScenarioTests: XCTestCase {
         try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
     }
 
-    /// Each full-pane state's heading (an empty list's, a failure's, a
-    /// denial's) is in the primary text color, darker than the sentence
+    /// Each full-pane state's heading (an empty list's, a failure's) is in
+    /// the primary text color, darker than the sentence
     /// under it: the Mac's own for it is a paler grey.
     @MainActor
     func testEachStatesHeadingIsDarkerThanItsSentence() throws {
         let sentence = try Self.sentence()
-        for list in [ListPhase.loaded([]), .failed(TideStarter.failure), .denied] {
+        for list in [ListPhase.loaded([]), .failed(TideStarter.failure)] {
             let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
             XCTAssertLessThan(try Self.darkest(pane), sentence - 0.1, "\(list)")
         }
@@ -464,21 +446,19 @@ final class ScenarioTests: XCTestCase {
         XCTAssertLessThan(try Self.darkest(pane), try Self.sentence() - 0.1, "the \"No Item Selected\" pane draws no heading darker than its sentence")
     }
 
-    /// The stack shows its empty list as it shows a failure and a denial:
-    /// alone, in the middle of the screen, never a row under the title.
+    /// The stack shows its empty list as it shows a failure: alone, in the
+    /// middle of the screen, never a row under the title.
     @MainActor
     func testTheStackCentresEachStateWithNoItems() throws {
         func ink(_ list: ListPhase) throws -> CGRect {
             try XCTUnwrap(Self.ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
         }
-        let denied = try ink(.denied)
+        let failed = try ink(.failed(TideStarter.failure))
         // The renderer leaves out the button at its foot, so it sits high.
-        XCTAssertEqual(denied.midY, 200, accuracy: 30)
-        for list in [ListPhase.loaded([]), .failed(TideStarter.failure)] {
-            let shown = try ink(list)
-            XCTAssertEqual(shown.midX, denied.midX, accuracy: 4, "\(list)")
-            XCTAssertEqual(shown.midY, denied.midY, accuracy: 4, "\(list)")
-        }
+        XCTAssertEqual(failed.midY, 200, accuracy: 30)
+        let empty = try ink(.loaded([]))
+        XCTAssertEqual(empty.midX, failed.midX, accuracy: 4)
+        XCTAssertEqual(empty.midY, failed.midY, accuracy: 4)
     }
 
     /// A loading message too long for one line, as a translation is, keeps
@@ -773,7 +753,7 @@ final class ScenarioTests: XCTestCase {
     /// translated too.
     func testTheWordsOfTheStatesAreStringsOfTheCatalog() throws {
         let strings = try Self.catalog()["strings"] as! [String: Any]
-        for words in [TideStarter.failure, TideStarter.denial, TideStarter.openSettings] {
+        for words in [TideStarter.failure] {
             XCTAssertNotNil(strings[words], words)
         }
     }

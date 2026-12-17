@@ -1,16 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Access Is Off": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "访问权限已关闭"
-          }
-        }
-      }
-    },
     "Add Item": {
       "localizations": {
         "zh-Hans": {
@@ -191,52 +181,12 @@
         }
       }
     },
-    "Open Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开设置"
-          }
-        }
-      }
-    },
-    "Open System Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开系统设置"
-          }
-        }
-      }
-    },
     "Select an item to rename it or mark it done.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "选择一个项目来重命名或标记为完成。"
-          }
-        }
-      }
-    },
-    "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有项目的访问权限，此应用无法显示你的待办事项，也无法保存你新增的事项。请在“设置”中开启。"
-          }
-        }
-      }
-    },
-    "The app can’t show your to-dos or save the ones you add without access to your items. Turn it on in System Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有项目的访问权限，此应用无法显示你的待办事项，也无法保存你新增的事项。请在“系统设置”中开启。"
           }
         }
       }

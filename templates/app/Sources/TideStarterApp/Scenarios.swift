@@ -43,12 +43,6 @@ extension TideStarter {
             expect: [.shows(StarterID.failure), .shows(StarterID.retry), .shows(StarterID.add)]
         ),
         Scenario(
-            "list-denied", "The user refused access", state: AppState(list: .denied),
-            fixtures: AppFixtures(loads: [.denied]),
-            steps: [.send(.openSettings)],
-            expect: [.shows(StarterID.denied), .shows(StarterID.openSettings), .shows(StarterID.add)]
-        ),
-        Scenario(
             "recovered", "Fails, then recovers on retry", state: AppState(list: .loading),
             fixtures: failsOnce,
             steps: [.send(.refresh), .advance(300), .send(.refresh), .advance(300)],
@@ -107,7 +101,6 @@ extension TideStarter {
 #Preview("Long title") { TideStarter.preview("list-long") }
 #Preview("Many items") { TideStarter.preview("list-many") }
 #Preview("Failure") { TideStarter.preview("list-failure") }
-#Preview("Denied") { TideStarter.preview("list-denied") }
 #Preview("Item deleted") { TideStarter.preview("delete-item") }
 #Preview("Detail") { TideStarter.preview("detail") }
 #Preview("New item") { TideStarter.preview("new-item") }
