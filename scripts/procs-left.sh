@@ -13,7 +13,7 @@
 #   procs-left.sh watch <run> <gate>  starts, in a session of its own, the
 #                                     watcher, and prints its pid: once the
 #                                     process <gate> has ended, it runs `end
-#                                     <run>` every 0.25 s for 5 s, then
+#                                     <run>` again and again for 5 s, then
 #                                     ends. A gate that returns ends it (its
 #                                     EXIT trap, by that pid); one ended by a
 #                                     signal leaves it to run, as a gate
@@ -112,8 +112,8 @@ watch)
     # factorium ends with the gate.
     perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or exit 1' \
         sh -c 'while kill -0 "$1" 2>/dev/null; do sleep 0.25; done
-            i=0
-            while [ "$i" -lt 20 ]; do "$0" end "$2"; sleep 0.25; i=$((i + 1)); done' \
+            until=$(($(date +%s) + 5))
+            while [ "$(date +%s)" -lt "$until" ]; do "$0" end "$2"; sleep 0.25; done' \
         "$root/scripts/procs-left.sh" "$gate" "$run" </dev/null >/dev/null 2>&1 &
     echo $!
     ;;
