@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "`uv run scripts/spacing-marks.py <binary>` runs `review check` over every evidence file the trials kept (152, 71 app directories, iOS, iPadOS and macOS) and scores its distinct findings by their marks in `fixtures/spacing/marks.json`, each true, false or unsure with its cause.",
+  "source": "docs/adr/0063-spacing-judges-what-it-can-know.md:13",
+  "why": "a measurement of the trials' evidence and a rejected option, no promise of the system's"
+}
