@@ -1075,7 +1075,9 @@ async test "help design says which side of a wide window the content takes, with
       ".onDeleteCommand { if let id = opened?.id { send(.delete(id: id)) } }", "the starter's Delete-key test presses it there",
       "`alone(on: DesignTokens.Colors.surfaceBase)`", "ItemDetailScreen(item: item, closes: true, send: send)",
       "`closes` is a parameter the detail screen gains", "ToolbarItem(placement: .cancellationAction)",
-      "Image(systemName: \"xmark\")", "the inspector's size class is compact",
+      "Image(systemName: \"xmark\")", "the inspector's size class is compact", ".frame(minWidth: Self.least.width, minHeight: Self.least.height)",
+      "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }",
+      "The undo bar, `beside` or not, stands at the top on the Mac",
     ] {
     assert_true(out.contains(line), msg=line)
   }
