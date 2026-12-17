@@ -805,101 +805,81 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     false
   })
   // A bar the app insets over a scroll view's edge (the starter's undo bar,
-  // any `safeAreaInset`) lies in that edge's half of the window and stands
-  // over what scrolls past the edge there: an element that runs past it, or
-  // one whole in a `container` that does (a list's card, whose last rows the
-  // edge cuts). What lies whole between the top of what stands so and the
-  // foot (or its foot and the head) is the bar's, its words as its button:
-  // the gap from it to what scrolls is the scroll position's, not the
-  // layout's, whether or not the two overlap.
-  let mut bar_top : Double? = None
-  let mut bar_foot : Double? = None
-  if win is Some(wb) {
-    let middle = wb.y + wb.h / 2.0
-    let past_foot = (bb : Box) => bb.y + bb.h > wb.y + wb.h + 0.5
-    let past_head = (bb : Box) => bb.y < wb.y - 0.5
-    let scrolls = (bb : Box, past : (Box) -> Bool) => {
-      past(bb) ||
-      placed
-      .iter()
-      .any(c => {
-        grouping(c.role) && c.box() is Some(cb) && past(cb) && bb.within(cb)
-      })
+  // any `safeAreaInset`) lies in that edge's half of the window. Measured
+  // inward from that edge, a box spans `near` to `far`; the bar reaches as
+  // far as the farthest of what stands so. It stands over what scrolls past
+  // the edge there: an element that runs past it, or one whole in a
+  // `container` that does (a list's card, whose last rows the edge cuts).
+  // Where the edge cuts nothing, it is set apart from all else: that lies in
+  // the window's other half, more than the scale's largest step away, or in
+  // the scroll view the bar is inset over, a `container` from beyond it to
+  // the window's other edge (the Mac's, from under the bar's ground to the
+  // window's foot). What lies whole between where the bar reaches and the
+  // edge is the bar's, its words as its button: the gap from it to the rest
+  // is the scroll position's, not the layout's, whether or not they overlap.
+  // Each edge, the foot's then the head's, and how far in its bar reaches.
+  let reach : Array[Double?] = [None, None]
+  let span = (b : Box, side : Int32) => {
+    guard win is Some(wb) else { (0.0, 0.0) }
+    if side == 0 {
+      (wb.y + wb.h - (b.y + b.h), wb.y + wb.h - b.y)
+    } else {
+      (b.y - wb.y, b.y + b.h - wb.y)
     }
-    for a in placed {
-      guard a.box() is Some(ab) && ab.within(wb) else { continue }
-      for b in placed {
-        // What no `container` holds stands over what it lies in: a row that
-        // is a button holds no other element.
-        guard b.id != a.id &&
-          b.box() is Some(bb) &&
-          (ab.overlaps(bb) || (ab.within(bb) && !grouping(b.role))) else {
+  }
+  if win is Some(wb) {
+    let half = wb.h / 2.0
+    for side in 0..<2 {
+      let near = (b : Box) => span(b, side).0
+      let far = (b : Box) => span(b, side).1
+      let scrolls = (bb : Box) => {
+        near(bb) < -0.5 ||
+        placed
+        .iter()
+        .any(c => {
+          grouping(c.role) &&
+          c.box() is Some(cb) &&
+          near(cb) < -0.5 &&
+          bb.within(cb)
+        })
+      }
+      let apart = (a : Box) => {
+        let views = placed.filter(s => {
+          grouping(s.role) &&
+          s.box() is Some(sb) &&
+          near(sb) >= far(a) - 0.5 &&
+          far(sb) >= wb.h - 0.5
+        })
+        placed
+        .iter()
+        .all(e => {
+          guard e.box() is Some(eb) else { return true }
+          (eb.within(wb) && far(eb) <= far(a) + 0.5) ||
+          (grouping(e.role) && a.within(eb)) ||
+          (near(eb) >= half - 0.5 && near(eb) - far(a) > biggest + 0.5) ||
+          views.iter().any(s => s.box() is Some(sb) && eb.within(sb))
+        })
+      }
+      for a in placed {
+        guard a.box() is Some(ab) &&
+          ab.within(wb) &&
+          far(ab) <= half &&
+          !(reach[side] is Some(r) && r >= far(ab)) else {
           continue
         }
-        if scrolls(bb, past_foot) &&
-          ab.y >= middle &&
-          (bar_top is None || bar_top.unwrap() > ab.y) {
-          bar_top = Some(ab.y)
+        // What no `container` holds stands over what it lies in: a row that
+        // is a button holds no other element.
+        let over = placed
+          .iter()
+          .any(b => {
+            b.id != a.id &&
+            b.box() is Some(bb) &&
+            (ab.overlaps(bb) || (ab.within(bb) && !grouping(b.role))) &&
+            scrolls(bb)
+          })
+        if over || apart(ab) {
+          reach[side] = Some(far(ab))
         }
-        if scrolls(bb, past_head) &&
-          ab.y + ab.h <= middle &&
-          (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) {
-          bar_foot = Some(ab.y + ab.h)
-        }
-      }
-    }
-    // Where the edge cuts nothing, a bar is set apart from all else: what
-    // lies whole between `edge` (the bar's top, or its foot) and the
-    // window's edge is the bar's; all else lies in the window's other half,
-    // more than the scale's largest step away, or in the scroll view it is
-    // inset over, a `container` from beyond the bar to the window's other
-    // edge (the Mac's, from under the bar's ground to the window's foot).
-    let apart = (a : Box, edge : Double, foot : Bool) => {
-      let gap = (b : Box) => if foot { edge - (b.y + b.h) } else { b.y - edge }
-      let views = placed
-        .iter()
-        .filter_map(s => {
-          guard grouping(s.role) &&
-            s.box() is Some(sb) &&
-            gap(sb) >= -0.5 &&
-            (if foot {
-              sb.y <= wb.y + 0.5
-            } else {
-              sb.y + sb.h >= wb.y + wb.h - 0.5
-            }) else {
-            return None
-          }
-          Some(sb)
-        })
-        .collect()
-      placed
-      .iter()
-      .all(e => {
-        guard e.box() is Some(eb) else { return true }
-        let ours = eb.within(wb) &&
-          (if foot { eb.y >= edge - 0.5 } else { eb.y + eb.h <= edge + 0.5 })
-        let other_half = if foot {
-          eb.y + eb.h <= middle + 0.5
-        } else {
-          eb.y >= middle - 0.5
-        }
-        ours ||
-        (grouping(e.role) && a.within(eb)) ||
-        (other_half && gap(eb) > biggest + 0.5) ||
-        views.iter().any(sb => eb.within(sb))
-      })
-    }
-    for a in placed {
-      guard a.box() is Some(ab) && ab.within(wb) else { continue }
-      if ab.y >= middle &&
-        (bar_top is None || bar_top.unwrap() > ab.y) &&
-        apart(ab, ab.y, true) {
-        bar_top = Some(ab.y)
-      }
-      if ab.y + ab.h <= middle &&
-        (bar_foot is None || bar_foot.unwrap() < ab.y + ab.h) &&
-        apart(ab, ab.y + ab.h, false) {
-        bar_foot = Some(ab.y + ab.h)
       }
     }
   }
@@ -909,13 +889,12 @@ fn taste(c : Capture, system : @tokens.DesignSystem, gather : Gather) -> Unit {
     guard a.box() is Some(ab) && win is Some(wb) && ab.within(wb) else {
       return 0
     }
-    if bar_top is Some(t) && ab.y >= t - 0.5 {
-      1
-    } else if bar_foot is Some(f) && ab.y + ab.h <= f + 0.5 {
-      2
-    } else {
-      0
+    for side in 0..<2 {
+      if reach[side] is Some(r) && span(ab, side).1 <= r + 0.5 {
+        return side + 1
+      }
     }
+    0
   })
   // Whether `e` lies in the rows of the section whose header holds `header`,
   // on iOS or iPadOS: the List or Form lays it out there, not under it.
