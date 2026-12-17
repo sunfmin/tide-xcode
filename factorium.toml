@@ -50,16 +50,20 @@ tasks = "trap 'scripts/scratch-left.sh sweep' EXIT; trap 'exit 143' TERM; . scri
 every = 14400
 limit = 1800
 
-# A release: packaging/release.sh builds tide-xcode for macOS arm64 and runs the
-# tap's release workflow, which signs, notarizes and publishes the formula
-# (`tide-cli help gate`). factorium cuts one when the checkout is idle.
-# scripts/qa-trial-next.sh, last, files "QA trial of v<X>" as an issue of
-# its own, ready at once, for the version just published, unless a trial is
-# open: on the cut, not on the [idle] poll, which on a busy host waits up to
-# every + tasks_bound (~28 h). It names the version, as factorium installs
-# the formula only after the steps; a tracker that refuses does not turn the
-# cut red. Its worker follows docs/qa/trial.md.
+# A release: packaging/release.sh builds tide-xcode for macOS arm64 in the
+# step (`prepare`, the host's part), then, as `wait`, outside the heavy
+# queue, runs the tap's release workflow, which signs, notarizes and
+# publishes the formula, and waits for it (`tide-cli help release`).
+# factorium cuts one when the checkout is idle.
+# scripts/qa-trial-next.sh, last in `wait`, after the release, files "QA
+# trial of v<X>" as an issue of its own, ready at once, for the version just
+# published, unless a trial is open: on the cut, not on the [idle] poll,
+# which on a busy host waits up to every + tasks_bound (~28 h). It names the
+# version, as factorium installs the formula only after the cut; a tracker
+# that refuses does not turn the cut red. It builds nothing. Its worker
+# follows docs/qa/trial.md.
 [cut]
-steps = ["packaging/release.sh cut $FACTORIUM_VERSION", "scripts/qa-trial-next.sh --cut $FACTORIUM_VERSION"]
+steps = ["packaging/release.sh prepare $FACTORIUM_VERSION"]
+wait = "packaging/release.sh wait $FACTORIUM_VERSION && scripts/qa-trial-next.sh --cut $FACTORIUM_VERSION"
 formula = "sunfmin/tap/tide-xcode"
 limit = 2700
