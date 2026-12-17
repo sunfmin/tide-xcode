@@ -1,0 +1,42 @@
+{
+  "tree": "73884b8f530f81e883022c497918174450264ca3+7703f3e35816496a",
+  "picker": "codex:01a28285-35c0-7310-8410-1c1e398024a0:default",
+  "author": "claude-code:5d3f54eb-948b-5345-80fe-eeb91f738645:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/rules.mbt:442:33: replace && with || in Capture::list_headed [m-953536f2bb187078]",
+        "why": "Both section headings in the fixture sit in stock cells, so it may miss an ordinary container with a heading cutting the List section short.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:630:39: replace && with || in Carried::new [m-148eb8c3841bd3de]",
+        "why": "The redraw test uses a prior warning on a capture still in scope, so it may miss a prior Review item or a warning whose capture disappeared becoming eligible.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/workflow.mbt:677:63: replace - with + in Record::new [m-857f6f83d8d1b628]",
+        "why": "The accepted redraws have zero standing findings, so adding the standing count gives the same result until both kinds of candidates coexist.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/restatement.mbt:107:10: replace i >= s with false in Restatement::new [m-645cc2d7d5004898]",
+        "why": "The new test checks candidate numbers and explanation carryover, which can both pass while the reviewer prompt omits the redrawn marker.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:228:85: replace && with || in Evidence.marks",
+        "why": "The chart fixtures may still pass if ordinary unordered leaf nodes also count as marks, since they do not deliberately exercise that near match.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 130
+}

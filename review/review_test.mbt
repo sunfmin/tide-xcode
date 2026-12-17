@@ -1974,6 +1974,61 @@ test "an explained warning follows its fault onto a redrawn capture, named on an
 }
 
 ///|
+test "a redrawn capture's warning is numbered after the standing ones and marked redrawn; a review finding there is no candidate" {
+  let request = (digest : String) => {
+    let mac = (state : String, d : String) => {
+      capture(
+        "list",
+        state,
+        [text("text"), button("feeds.chart")],
+        platform="macOS",
+        host="macOS",
+        size="880x560",
+        digest=d,
+      )
+    }
+    @review.request(
+      evidence("r", [mac("list-loaded", digest), mac("list-empty", "d1")]),
+      None,
+      system(),
+      @design.catalog(),
+    )
+  }
+  let at = (r : @review.Request, n : Int32, element : String, severity : String) => {
+    on(r, r.scope().ids()[n], Some(element), "AD-183", severity~)
+  }
+  // One warning on the unchanged empty state stands; on the loaded state,
+  // drawn anew next, a review finding and a warning, the warning alone past.
+  let v2 = request("d1")
+  let last = reviewed(v2, [
+    at(v2, 1, "text", "warning"),
+    at(v2, 0, "text", "review"),
+    at(v2, 0, "feeds.chart", "warning"),
+  ])
+  let v3 = request("d2")
+  let (question, record) = restating(
+    v3,
+    [at(v3, 0, "container-4", "warning")],
+    last,
+    [(0, 1)],
+  )
+  assert_eq(candidates(question), [Some([1])])
+  guard question is Object({ "standing": Array(standing), .. }) else {
+    fail("no standing")
+  }
+  assert_eq(
+    standing.map(s => {
+      guard s is Object(s) else { None }
+      s.get("redrawn")
+    }),
+    [Some(Json::boolean(true))],
+  )
+  assert_eq(record.findings.map(f => f.key()), [
+    "reviewer:AD-183:list/list-empty#text", "reviewer:AD-183:list/list-loaded#feeds.chart",
+  ])
+}
+
+///|
 test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no item open, is by design, as help design gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.inspector_rule))

@@ -994,6 +994,25 @@ test "type_scale: a Mac List's section header is its section's heading, not the 
     large,
   ]
   assert_eq(scale(two), ["type_scale:S/s#next"])
+  // A heading in an ordinary container, no section's cell, ends no section:
+  // the larger row under it is still the first header's, and it the
+  // screen's heading.
+  let plain = [
+    ..elements,
+    el("group", "container", [16, 443, 471, 28]),
+    next,
+    large,
+  ]
+  assert_eq(scale(plain), ["type_scale:S/s#header", "type_scale:S/s#next"])
+  // A row's own cell, with no heading in it, ends no section either.
+  let rows = [
+    ..elements,
+    el("row-2", "container", [16, 470, 471, 28], fields={
+      "part": Json::boolean(true),
+    }),
+    large,
+  ]
+  assert_eq(scale(rows), ["type_scale:S/s#header"])
   // In no cell of a List, it is the screen's heading.
   let screen = elements.filter(e => e.get("id") != Some("cell"))
   assert_eq(scale(screen), ["type_scale:S/s#header"])

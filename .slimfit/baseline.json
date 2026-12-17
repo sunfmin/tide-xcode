@@ -1,26 +1,26 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 22241,
-      "test_lines": 15462,
-      "tests": 487,
+      "prod_lines": 22194,
+      "test_lines": 14858,
+      "tests": 466,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 5961,
+      "covered_lines": 5905,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6737,
-      "test_lines": 6033,
-      "tests": 242,
+      "prod_lines": 6750,
+      "test_lines": 6132,
+      "tests": 245,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3519,
+      "covered_lines": 3532,
       "uncovered_lines": 265
     },
     "starter": {
-      "prod_lines": 3355,
-      "test_lines": 1197,
+      "prod_lines": 3360,
+      "test_lines": 1202,
       "tests": 88,
       "failures": 0,
       "test_seconds": 0.368,
@@ -459,15 +459,6 @@
       "function": "$s14TideStarterApp14LivePushClientC20requestAuthorizationSbyYaF",
       "hash": "bf600081a39884fa",
       "reason": "the live push client: the system's prompt, APNs registration and Settings answer only a signed app; the fixture client stands in at the seam PushTests assert"
-    },
-    {
-      "suite": "starter",
-      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
-      "start": 214,
-      "end": 235,
-      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
-      "hash": "5e3185bb6e6ac1b8",
-      "reason": "the Mac's menu commands: SwiftUI builds Commands only into a running App's menu bar, which no test has; the actions they send are asserted on the reducer in ScenarioTests"
     }
   ],
   "kept_levels": [
@@ -528,20 +519,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2499,
-      "test_seconds": 1034.625
+      "uncovered_lines": 2504,
+      "test_seconds": 1071.744
     },
     "runtime": {
       "uncovered_lines": 825,
-      "test_seconds": 227.266
+      "test_seconds": 263.962
     },
     "starter": {
       "uncovered_lines": 339,
-      "test_seconds": 8.433
+      "test_seconds": 12.528
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.746
+      "test_seconds": 0.722
     }
   }
 }
