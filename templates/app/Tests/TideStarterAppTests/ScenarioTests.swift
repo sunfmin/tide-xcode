@@ -365,18 +365,39 @@ final class ScenarioTests: XCTestCase {
         XCTAssertGreaterThan(try darkest(selected: false), 0.33)
     }
 
-    /// Each full-pane state's heading is in the primary text color, darker
-    /// than the sentence under it: the Mac's own for it is a paler grey.
+    /// The darkest pixel `view` draws in a 400-point pane: 1.0 when it
+    /// draws nothing, as `ImageRenderer` draws no `ScrollView`'s content.
+    @MainActor
+    private static func darkest(_ view: some View) throws -> CGFloat {
+        try brightness(view, width: 400, height: 400).joined().min() ?? 1
+    }
+
+    /// The darkest pixel of a secondary sentence, which a heading is darker than.
+    @MainActor
+    private static func sentence() throws -> CGFloat {
+        try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
+    }
+
+    /// Each full-pane state's heading (an empty list's, a failure's, a
+    /// denial's) is in the primary text color, darker than the sentence
+    /// under it: the Mac's own for it is a paler grey.
     @MainActor
     func testEachStatesHeadingIsDarkerThanItsSentence() throws {
-        func darkest(_ view: some View) throws -> CGFloat {
-            try Self.brightness(view, width: 400, height: 400).joined().min() ?? 1
-        }
-        let sentence = try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
-        for list in [ListPhase.loaded(TideStarter.sample), .loaded([]), .failed(TideStarter.failure), .denied] {
+        let sentence = try Self.sentence()
+        for list in [ListPhase.loaded([]), .failed(TideStarter.failure), .denied] {
             let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
-            XCTAssertLessThan(try darkest(pane), sentence - 0.1, "\(list)")
+            XCTAssertLessThan(try Self.darkest(pane), sentence - 0.1, "\(list)")
         }
+    }
+
+    /// The starter's habit, not a state: beside a loaded list with no item
+    /// open, the pane says "No Item Selected" under a heading darker than its
+    /// sentence. An app whose pane shows content of its own there has
+    /// dropped the habit, and deletes this test.
+    @MainActor
+    func testTheEmptyPaneBesideTheListSaysNoItemSelected() throws {
+        let pane = AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in }.pane
+        XCTAssertLessThan(try Self.darkest(pane), try Self.sentence() - 0.1, "the \"No Item Selected\" pane draws no heading darker than its sentence")
     }
 
     /// The stack shows its empty list as it shows a failure and a denial:
