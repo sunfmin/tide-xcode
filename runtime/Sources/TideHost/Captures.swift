@@ -62,10 +62,13 @@ public enum Captures {
         let unscaled = drawable.filter { $0.dynamicTypeSize != .large && !textScales }
         var captures: [Capture] = []
         var crashed: [String: String] = [:]
+        // Each variant the library could not read a run of, left out of
+        // every scenario from then on.
+        var unread: [Uncovered] = []
         let total = catalog.scenarios.count * (drawable.count - unscaled.count)
         log(Mark(.draw, drawn: 0, total: total).line)
         scenarios: for scenario in catalog.scenarios {
-            for variant in drawable where !unscaled.contains(variant) {
+            for variant in drawable where !unscaled.contains(variant) && !unread.contains(where: { $0.variant == variant.id }) {
                 let path = out.appendingPathComponent("\(scenario.id)/\(variant.id).png").path
                 let (named, store): (String?, Variant?) = given == nil ? (variant.id, nil) : (nil, variant)
                 let said = "tide-host: session \(session(scenario.id, named, store)): scenario \(scenario.id), variant \(variant.id), device \(variant.platform)"
@@ -82,6 +85,11 @@ public enum Captures {
                         break
                     } catch {
                         log("\(said): failed after \(seconds(since: start)) s: \(error)")
+                        if "\(error)".contains(LoadedModule.unreadable) {
+                            unread.append(Uncovered(variant: variant.id, platform: variant.platform,
+                                                  reason: "variant \(variant.id) is drawn on \(variant.platform), which the project's library could not read a run of: its TideScene predates this host's. Run `tide-xcode upgrade <dir>`, then capture again"))
+                            break
+                        }
                         let why: Relaunch?
                         do { why = try host.relaunched() } catch let launch {
                             guard !captures.isEmpty else { throw launch }
@@ -110,7 +118,7 @@ public enum Captures {
             }
         }
         let manifest = Manifest(prototype: catalog.prototype, revision: host.revision, host: host.platform.rawValue, captures: captures,
-                                uncovered: refused + unscaled.map(Captures.unscaled), failing: failing(catalog, captures), crashed: crashed)
+                                uncovered: refused + unscaled.map(Captures.unscaled) + unread, failing: failing(catalog, captures), crashed: crashed)
         try encoder.encode(Stamped(manifest, by: hostBuild)).write(to: out.appendingPathComponent("manifest.json"))
         return manifest
     }

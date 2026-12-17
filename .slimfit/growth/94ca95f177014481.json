@@ -1,0 +1,10 @@
+{
+  "tree": "5b1e6db598d9bda068f360ebf72203670ef657a4+d1fba762150c532c",
+  "lines": 80,
+  "serves": "tide-xcode#373",
+  "considered": "reusing Platform::device() for the Duo instead of a Display.device field (one device per platform cannot name a second simulator); deriving the Duo's required date and approval from its device name instead of fields (a name-keyed side rule); the Duo's approximation folded into the existing iPad line of simulatorLacks",
+  "reviewer": "codex:01a284d1-38ff-7c33-a0fc-6a1202ad2a61:default",
+  "author": "claude-code:da221d1d-c926-5359-abc5-6da144147a96:opus",
+  "cut": "In project/screenshots.mbt, define the two Duo rows through one constructor that shares the device, scale, deadline and approval policy and derives both accepted orientations from the point dimensions. Compare today with the bound deadline directly in screenshot_gaps and drop Display::required and its declaration in project/pkg.generated.mbti. In runtime/Sources/TideScene/Variant.swift, derive phone from the existing iOS target lookup. In runtime/Sources/TideHost/Captures.swift, construct the Uncovered entry at the sole call site and delete the unread helper.",
+  "answer": "made all four: duo(side,width,height) builds both rows, both orientations derived; screenshot_gaps compares today < from and Display::required is gone; Variant.phone is target == \"iOS\"; Captures builds the Uncovered at its call site, unread() deleted. 23 lines cut; the rest is the Duo's displays, its kept simulators, the advised weight and the older-library fallback, each tested"
+}

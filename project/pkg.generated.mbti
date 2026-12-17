@@ -92,7 +92,7 @@ pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sou
 
 pub let retired_hosts : Array[String]
 
-pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?) -> Array[Gap]
+pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?, today~ : String) -> Array[Gap]
 
 pub let screenshots_dir : String
 
@@ -187,10 +187,13 @@ pub(all) struct Display {
   id : String
   name : String
   platform : @design.Platform
+  device : String
   width : Int32
   height : Int32
   scale : Int32
   accepted : FixedArray[(Int32, Int32)]
+  required_from : String?
+  approved : Bool
 }
 
 #derive(Eq, @debug.Debug)
@@ -397,6 +400,7 @@ pub(all) struct Untranslated {
 pub(all) enum Weight {
   Blocking
   Pending
+  Advised
 }
 pub impl @json.ToJson for Weight
 pub impl @help.Table for Weight

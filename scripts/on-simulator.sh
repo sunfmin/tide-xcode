@@ -29,7 +29,7 @@ name=$(sed -n 's/.*func name(_ family: String) -> String { "\(.*\)\\(family)" }.
 }
 # The udid of each kept simulator booted now.
 booted() {
-    "$xcrun" simctl list devices | sed -n "s/^ *$name[^ ]* (\([0-9A-F-]*\)) (Booted).*/\1/p"
+    "$xcrun" simctl list devices | sed -n "s/^ *$name[^(]* (\([0-9A-F-]*\)) (Booted).*/\1/p"
 }
 claims=$HOME/$(sed -n 's/.*appendingPathComponent("\(Library[^"]*\)").*/\1/p' "$(dirname "$source")/Claims.swift")
 # Claims the simulator $1 for this script, as tide-host claims the one it

@@ -44,7 +44,16 @@ async fn integration(
     }
   }
   let targets = Array::from_fixed_array(m.platforms)
-  let captured = captured(dir, targets, captures)
+  // iPhone Duo's displays are reviewed from the evidence alone: no
+  // approval waits for them (`Display::approved`).
+  let variants = matrix(dir, m)
+  let unapproved = variants.filter(v => !v.0.approved).map(v => v.1.id)
+  let captured = captured(dir, targets, captures).map(hosts => {
+    hosts.map((_, c) => {
+      ..c,
+      shots: c.shots.filter(s => !unapproved.contains(s.variant)),
+    })
+  })
   let pictures : Array[Picture] = []
   for path in approved {
     let bytes = bytes(
@@ -69,7 +78,7 @@ async fn integration(
     unpinned,
     signed,
     targets,
-    required: matrix(dir, m).map(v => v.1),
+    required: variants.filter(v => v.0.approved).map(v => v.1),
     captured,
     compared,
     ledger,

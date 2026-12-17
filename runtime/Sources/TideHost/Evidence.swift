@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import ImageIO
+import TideScene
 
 /// One element of a capture, as `tide-xcode help design` names the
 /// evidence's: read from the session's window, its accessibility elements
@@ -507,12 +508,18 @@ enum Evidence {
         return given ?? (title && heading && role == "text" ? "navigation-title" : nil)
     }
 
-    /// What an iOS simulator's capture of a `platform` variant does not show
-    /// as the device would, whichever Mac runs it.
-    static func simulatorLacks(_ platform: String) -> [String] {
-        ["no touch, haptics or device sensors"] + (platform == "iPad" ? [
-            "the Liquid Glass of a split view's sidebar is drawn without the faint, blurred color the content beside it lends it on the screen"
-        ] : [])
+    /// What an iOS simulator's capture of `variant` does not show as the
+    /// device would, whichever Mac runs it. An iPhone Duo unfolded is drawn
+    /// folded: no command unfolds a simulator (docs/adr/0070-iphone-duo.md).
+    static func simulatorLacks(_ variant: Variant) -> [String] {
+        var lacks = ["no touch, haptics or device sensors"]
+        if variant.platform == "iPad" {
+            lacks.append("the Liquid Glass of a split view's sidebar is drawn without the faint, blurred color the content beside it lends it on the screen")
+        }
+        if variant.platform == "iPhone Duo", variant.regularWidth {
+            lacks.append("the iPhone Duo was not unfolded, as no simctl, Simulator or DeviceHub command unfolds a simulator: its inner display is this \(Int(variant.width))×\(Int(variant.height)) window at regular width on the outer display: its bars stand across, as the inner display's in portrait do, and its split view chooses its columns for a window wider than its screen, which may lay the sidebar over the pane where the device would set it beside")
+        }
+        return lacks
     }
 
     /// A split view's column beside its others (the `sidebar`, an

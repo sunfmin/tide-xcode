@@ -69,12 +69,19 @@ final class SimulatorTests: XCTestCase {
               {"identifier": "iOS-27-2", "version": "27.2", "platform": "iOS", "supportedDeviceTypes": [
                 {"identifier": "iPhone-18-Pro", "productFamily": "iPhone"}, {"identifier": "iPad-Air", "productFamily": "iPad"}]},
               {"identifier": "watchOS-12-0", "version": "12.0", "platform": "watchOS", "supportedDeviceTypes": [{"identifier": "Watch", "productFamily": "Apple Watch"}]},
-              {"identifier": "iOS-27-10", "version": "27.10", "platform": "iOS", "supportedDeviceTypes": [{"identifier": "iPhone-Duo", "productFamily": "iPhone"}]}
+              {"identifier": "iOS-27-10", "version": "27.10", "platform": "iOS", "supportedDeviceTypes": [
+                {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo", "productFamily": "iPhone"}, {"identifier": "iPhone-19", "productFamily": "iPhone"}]},
+              {"identifier": "iOS-27-2-iPhone19-4", "version": "27.2", "platform": "iOS", "supportedDeviceTypes": [
+                {"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo", "productFamily": "iPhone"}]}
             ]}
             """.utf8)
         let iPhone = try XCTUnwrap(Simulator.newest("iPhone", in: listed))
         XCTAssertEqual(iPhone.runtime, "iOS-27-10", "27.10 is newer than 27.2")
-        XCTAssertEqual(iPhone.type, "iPhone-Duo")
+        XCTAssertEqual(iPhone.type, "iPhone-19", "an iPhone is never the Duo, whose product family is iPhone too")
+        let duo = try XCTUnwrap(Simulator.newest("iPhone Duo", in: listed))
+        XCTAssertEqual([duo.runtime, duo.type], ["iOS-27-10", "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"], "the Duo's own type, on the newest runtime that has it")
+        XCTAssertEqual(try Simulator.newest("iPhone Duo", in: Data(#"{"runtimes": [{"identifier": "iOS-27-2", "version": "27.2", "platform": "iOS", "supportedDeviceTypes": [{"identifier": "iPhone-18-Pro", "productFamily": "iPhone"}]}]}"#.utf8))?.type, nil,
+                       "a runtime with no Duo makes none")
         let iPad = try XCTUnwrap(Simulator.newest("iPad", in: listed))
         XCTAssertEqual([iPad.runtime, iPad.type], ["iOS-27-2", "iPad-Air"], "the newest runtime that has an iPad")
         XCTAssertNil(try Simulator.newest("Apple TV", in: listed))

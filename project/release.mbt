@@ -19,6 +19,9 @@ pub(all) enum Weight {
   Blocking
   /// Only the owner, their account or a physical device can settle it.
   Pending
+  /// App Store Connect takes it and will require it from a day the gap
+  /// names: blocking from then.
+  Advised
 }
 
 ///|
@@ -26,6 +29,7 @@ pub impl @help.Table for Weight with fn code(self) {
   match self {
     Blocking => "blocking"
     Pending => "pending"
+    Advised => "advised"
   }
 }
 
@@ -36,6 +40,8 @@ pub impl @help.Table for Weight with fn help(self) {
       "App Store Connect would refuse the upload or the submission as the project stands: correct it as `fix` says."
     Pending =>
       "Nothing here can settle it: the owner's account, the owner's own declaration, or a physical device. It stays listed until it is."
+    Advised =>
+      "App Store Connect takes it and does not require it yet: the gap names the day it does, from which it is `blocking`. Correct it as `fix` says before then."
   }
 }
 

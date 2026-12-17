@@ -38,7 +38,7 @@ pub fn evidence_variants(
         for text_size in sizes {
           let v : @hostwire.Variant = {
             id: "\{display.id}-\{appearance}-\{locale}-\{text_size}",
-            platform: display.platform.device(),
+            platform: display.device,
             width: width.to_double(),
             height: height.to_double(),
             dark: appearance == "dark",

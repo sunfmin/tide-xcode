@@ -95,13 +95,18 @@ public final class LoadedModule {
         return try JSONDecoder().decode(ModuleReply.self, from: Data(String(cString: answer).utf8))
     }
 
+    /// Why `render` drew nothing: the library's own `TideScene` read no run
+    /// of the request, as one older than the host's refuses a device it
+    /// does not know (`Captures.write` leaves such a variant out).
+    static let unreadable = "the library could not read the run it was asked to draw"
+
     /// `request` drawn into `view` when it is one this library made, else
     /// into a new view.
     public func render(_ request: RenderRequest, into view: SceneView?) throws -> SceneView {
         let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
         let given = view.map { Unmanaged.passUnretained($0).toOpaque() }
         guard let drawn = json.withCString({ draw(given, $0) }) else {
-            throw HostError.load("the library could not read the run it was asked to draw")
+            throw HostError.load(LoadedModule.unreadable)
         }
         return Unmanaged<SceneView>.fromOpaque(drawn).takeRetainedValue()
     }

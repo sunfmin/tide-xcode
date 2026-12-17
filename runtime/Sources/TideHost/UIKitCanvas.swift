@@ -137,7 +137,7 @@ final class Canvas {
             ]
             if HostRuntime.simulated {
                 found.insert("iOS's UIKit and SwiftUI in an iOS simulator of \(HostRuntime.model) on a Mac, not on \(variant.platform) hardware: no status bar, home indicator or Dynamic Island drawn, the GPU the Mac's", at: 0)
-                found += Evidence.simulatorLacks(variant.platform)
+                found += Evidence.simulatorLacks(variant)
             }
             found.append("controls are pressed and typed into through accessibility and UIKit's text input, not by touch")
         }
@@ -145,8 +145,8 @@ final class Canvas {
         if variant.dynamicTypeSize != .large, !Canvas.textScales {
             found.append("text size \(variant.textSize) asked, but this runtime draws every text size as Large (measured at launch): text growth and wrapping at \(variant.textSize) stay pending on a device")
         }
-        if variant.platform != "Mac", variant.platform != device {
-            let width = variant.platform == "iPhone" ? "compact" : "regular"
+        if variant.platform != "Mac", variant.phone != (idiom == .phone) {
+            let width = variant.regularWidth ? "regular" : "compact"
             found.append("the \(variant.platform) idiom and \(width) width are trait overrides on the session's window; the process's device idiom is \(device)")
         }
         if variant.layoutDirection == .rightToLeft, !AppDirection.available {
@@ -175,10 +175,9 @@ final class Canvas {
         locale = Locale(identifier: variant.locale)
         beApp()
         window.frame = CGRect(x: 0, y: 0, width: variant.width, height: variant.height)
-        let phone = variant.platform == "iPhone"
-        window.traitOverrides.horizontalSizeClass = phone ? .compact : .regular
+        window.traitOverrides.horizontalSizeClass = variant.regularWidth ? .regular : .compact
         window.traitOverrides.verticalSizeClass = .regular
-        window.traitOverrides.userInterfaceIdiom = phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
+        window.traitOverrides.userInterfaceIdiom = variant.phone ? .phone : (variant.platform == "Mac" ? .mac : .pad)
         window.traitOverrides.userInterfaceStyle = variant.dark ? .dark : .light
         window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(variant.dynamicTypeSize)
         window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirection(variant.layoutDirection)

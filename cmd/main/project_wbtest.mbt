@@ -859,8 +859,13 @@ async test "release screenshots draws each display on its own platform's host, t
       gaps_of(out, "store.screenshots").filter(g => g.0.contains(".mac.")),
       [],
     )
-    assert_true(undrawn(out).all(g => g.1 == "blocking"))
-    assert_eq(undrawn(out).length(), 2 * 2 * 2)
+    // iPhone Duo's are advised until App Store Connect requires them.
+    assert_true(
+      undrawn(out).all(g => {
+        g.1 == "blocking" || (g.0.contains(".iphone-duo-") && g.1 == "advised")
+      }),
+    )
+    assert_eq(undrawn(out).length(), 2 * 2 * 4)
     // An AppKit image of App Store Connect's iPhone size at an iPhone path,
     // which the record names no host of, fills nothing: the gap stays.
     @fs.mkdir(

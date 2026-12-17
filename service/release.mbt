@@ -52,7 +52,11 @@ async fn ready(
       @fs.exists(at(dir, "App/Assets.xcassets/AppIcon.appiconset")),
     sources=swift_sources(dir),
     listing~,
-    screenshots=@project.screenshot_gaps(shots, drawn(dir, shots)),
+    screenshots=@project.screenshot_gaps(
+      shots,
+      drawn(dir, shots),
+      today=today(),
+    ),
   )
   (seen, signing, gaps)
 }
@@ -225,7 +229,7 @@ async fn screenshots(dir : String, tool~ : String) -> @core.Answer {
     record,
     taken,
     failing~,
-    gaps=@project.screenshot_gaps(shots, drawn(dir, shots)),
+    gaps=@project.screenshot_gaps(shots, drawn(dir, shots), today=today()),
     steps=ran,
   )
 }
@@ -409,4 +413,13 @@ fn owner_only(verb : String) -> @core.Answer {
     "the owner releases the approved version in App Store Connect, signed in to their own account"
   }
   @core.Answer::refuse(OwnerOnly, why, fix)
+}
+
+///|
+/// Today in UTC, `YYYY-MM-DD`: what decides whether App Store Connect
+/// requires a display yet.
+fn today() -> String {
+  @core.rfc3339(@env.now().reinterpret_as_int64() / 1000L)
+  .clamped_view(end=10)
+  .to_owned()
 }

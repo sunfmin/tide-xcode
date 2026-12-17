@@ -2,6 +2,7 @@
   "why": "ADR 0002: a variant's platform alone names its target and the one host that may render it. Both sides read this file in a test: runtime/Tests/TideSceneTests/SceneTests.swift and design/design_test.mbt.",
   "devices": [
     {"device": "iPhone", "target": "iOS", "host": "iOS"},
+    {"device": "iPhone Duo", "target": "iOS", "host": "iOS"},
     {"device": "iPad", "target": "iPadOS", "host": "iOS"},
     {"device": "Mac", "target": "macOS", "host": "macOS"}
   ]

@@ -112,10 +112,21 @@ pub fn Platform::device(self : Platform) -> String {
 }
 
 ///|
+/// Every device a host's variant names for `self`, `device` first: iOS
+/// runs on the iPhone and on iPhone Duo, which draws in a simulator of its
+/// own (fixtures/platforms.json).
+pub fn Platform::devices(self : Platform) -> Array[String] {
+  match self {
+    IOS => [self.device(), "iPhone Duo"]
+    IPadOS | MacOS => [self.device()]
+  }
+}
+
+///|
 /// The platform of the device `name` a host's variant names, if any.
 pub fn Platform::of_device(name : String) -> Platform? {
   for platform in Platform::all() {
-    if platform.device() == name {
+    if platform.devices().contains(name) {
       return Some(platform)
     }
   }

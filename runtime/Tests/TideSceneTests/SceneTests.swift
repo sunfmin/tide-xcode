@@ -178,7 +178,7 @@ final class SceneTests: XCTestCase {
                        "variant mac-light is an iPhone screen, and only an iOS host renders iOS: the macOS host renders macOS alone. Select a Mac variant here, or run this one on the iOS host (`tide-host serve --platform iOS`)")
         XCTAssertNil(phoneAtMacSize.refusal(on: .iOS))
         XCTAssertEqual(Variant("w", platform: "watch", width: 1, height: 1).refusal(on: .macOS),
-                       "variant w names the platform `watch`, none of Mac, iPad, iPhone: its platform alone picks the host that renders it")
+                       "variant w names the platform `watch`, none of Mac, iPad, iPhone, iPhone Duo: its platform alone picks the host that renders it")
         XCTAssertEqual(Variant("m", platform: "Mac", width: 1, height: 1, textSize: "xxxLarge").refusal(on: .macOS),
                        "variant m asks macOS for the text size xxxLarge, which it would not take: macOS has no Dynamic Type, so a Mac variant keeps `large`")
         XCTAssertNil(Variant.standard.first { $0.platform == "Mac" }!.refusal(on: .macOS))
