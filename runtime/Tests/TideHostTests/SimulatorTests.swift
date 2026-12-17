@@ -162,9 +162,36 @@ final class SimulatorTests: XCTestCase {
             ReloadReport(revision: "r2", buildSeconds: 2, loadMs: 1, sessions: [.init(session: device, kept: true)],
                          error: device == "iPhone" ? "the iPhone's does not build" : nil)
         }
-        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) {}
-        func relaunched() throws -> Relaunch? { nil }
-        func close() {}
+        /// What its watcher was given, the relaunch it answers next, and
+        /// whether it was closed.
+        var watched: (@MainActor (ReloadReport) -> Void)?
+        var relaunch: Relaunch?
+        var closed = false
+        func watch(_ changed: @escaping @MainActor (ReloadReport) -> Void) { watched = changed }
+        func relaunched() throws -> Relaunch? { defer { relaunch = nil }; return relaunch }
+        func close() { closed = true }
+    }
+
+    func testEachSimulatorReportsToTheWatcherAndARelaunchForgetsItsSessions() throws {
+        var started: [String: StillHost] = [:]
+        let hosts = try SimulatorHosts { device in
+            let host = StillHost(device)
+            started[device] = host
+            return host
+        }
+        var reported: [String] = []
+        hosts.watch { reported.append($0.sessions.map(\.session).joined()) }
+        _ = hosts.handle(HostCommand(.open, session: "a", scenario: "s", variant: "ipad"))
+        for device in ["iPhone", "iPad"] { started[device]?.watched?(started[device]!.reload()) }
+        XCTAssertEqual(reported, ["iPhone", "iPad"], "the watcher reaches the simulator started before it and the one after")
+        XCTAssertNil(try hosts.relaunched())
+        started["iPad"]?.relaunch = .ended
+        XCTAssertEqual(try hosts.relaunched(), .ended)
+        _ = hosts.handle(HostCommand(.inspect, session: "a"))
+        XCTAssertEqual(started["iPad"]?.asked, [.open], "its sessions went with the app")
+        XCTAssertEqual(started["iPhone"]?.asked, [.inspect])
+        hosts.close()
+        XCTAssertEqual(started.values.filter(\.closed).count, 2, "each app ends")
     }
 
     func testEachSimulatorStartsWhenFirstAskedAndKeepsItsSessionsUntilTheyClose() throws {
