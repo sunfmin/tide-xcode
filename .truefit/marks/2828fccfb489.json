@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It builds on [ADR 0071](0071-iphone-duo-unfolds-in-its-simulator.md), which folds the Duo only between sessions.",
+  "source": "docs/adr/0073-a-session-folds.md:3"
+}

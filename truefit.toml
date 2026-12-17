@@ -1474,3 +1474,18 @@ name = "iphone-duo-older-project-uncovered"
 says = "Those variants are left `uncovered`, naming `upgrade`, and every other is drawn."
 source = "docs/adr/0070-iphone-duo.md:13"
 check = ["test CapturesTests/testAVariantTheLibraryCannotReadIsLeftOutNamingTheUpgrade"]
+
+[[promise]]
+name = "a-session-folds"
+says = "A flow folds or unfolds an iPhone Duo within one session."
+source = "docs/adr/0073-a-session-folds.md:7"
+check = [
+    "test a fold shows the scene on its device's other display, its run, view and handles kept, and nothing else",
+    "test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace",
+]
+
+[[promise]]
+name = "the-starters-sidebar-shown-again-unfolded"
+says = "Collapsed at compact width, it leaves its columns detail-only, and unfolded, the list would stay hidden."
+source = "docs/adr/0073-a-session-folds.md:11"
+check = ["test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace"]

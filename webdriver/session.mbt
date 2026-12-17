@@ -773,25 +773,76 @@ pub fn Session::selection(
         raise target_switch(self.target)
       }
   }
-  let variant = match o.get("variant") {
-    Some(Null) | None => None
-    Some(v) => {
-      let variant : @protocol.Variant = @json.from_json(v) catch {
-        _ =>
-          raise fail(
-            InvalidArgument,
-            "not a variant: \{v.stringify()}",
-            UnsupportedFeature,
-          )
-      }
-      let id = match v {
-        { "id": String(id), .. } => Some(id)
-        _ => None
-      }
-      Some({ id, variant, })
-    }
+  (scenario, wanted(o.get("variant")))
+}
+
+///|
+/// The variant a body's `variant` names, by its `id` too when the client
+/// hands back what the endpoint listed; none when it names none.
+fn wanted(given : Json?) -> Wanted? raise WireError {
+  guard given is Some(v) && !(v is Null) else { return None }
+  let variant : @protocol.Variant = @json.from_json(v) catch {
+    _ =>
+      raise fail(
+        InvalidArgument,
+        "not a variant: \{v.stringify()}",
+        UnsupportedFeature,
+      )
   }
-  (scenario, variant)
+  let id = match v {
+    { "id": String(id), .. } => Some(id)
+    _ => None
+  }
+  Some({ id, variant, })
+}
+
+///|
+/// A Fold planned (tide-xcode's own extension): the host command that shows
+/// the session's scene in the variant its body names, another display of
+/// the session's device, and the variant it is then shown in. Its run,
+/// presentation and view are kept, and its generation with them, as a
+/// device folded or unfolded keeps the app's: an iPhone Duo's inner display
+/// and its outer one. A variant of another device, locale, appearance or
+/// text size is `invalid argument` (`unsupported-feature`): Select shows it.
+pub fn Session::fold(
+  self : Session,
+  catalogs : Array[Catalog],
+  body : Json,
+) -> (@hostwire.Command, Offered) raise WireError {
+  guard body is Object(o) && wanted(o.get("variant")) is Some(wanted) else {
+    raise fail(
+      InvalidArgument,
+      "fold takes the variant to show, as the scenarios list it",
+      UnsupportedFeature,
+    )
+  }
+  // The variant Select would show, refused as Select refuses it.
+  let shown = self.select(catalogs, self.scenario, Some(wanted)).shown
+  let device = (o : Offered) => (o.platform, o.store.map(v => v.platform))
+  let now = self.shown.variant
+  guard device(shown) == device(self.shown) &&
+    shown.variant ==
+    { ..now, width: shown.variant.width, height: shown.variant.height, } else {
+    raise fail(
+      InvalidArgument,
+      "a fold shows the scene on another display of its device, in its locale, appearance and text size: \{shown.wire().stringify()} is not one of \{self.shown.wire().stringify()}'s. Select it instead",
+      UnsupportedFeature,
+    )
+  }
+  (
+    Variant(
+      variant=if shown.store is None { Some(shown.id) } else { None },
+      store=shown.store,
+    ),
+    shown,
+  )
+}
+
+///|
+/// The session once the host has folded it to `shown`: the same
+/// generation, its handles holding where their controls are still shown.
+pub fn Session::folded(self : Session, shown : Offered) -> Unit {
+  self.shown = shown
 }
 
 ///|

@@ -78,12 +78,12 @@ public struct Variant: Codable, Equatable, Hashable, Sendable {
 
     /// Whether its window is of regular width, as its split view, `wide`
     /// and inspector take it: an iPad's and a Mac's, and the iPhone Duo's
-    /// unfolded, its inner display 669 pt wide; an iPhone's, and the Duo's
-    /// folded, 466 pt, compact.
+    /// unfolded, its inner display 951 pt wide upright and 669 on its side;
+    /// an iPhone's, and the Duo's folded, 466 pt, compact.
     public var regularWidth: Bool { !phone || (platform == "iPhone Duo" && width >= Variant.duoRegularFrom) }
 
     /// The narrowest iPhone Duo window of regular width: between its outer
-    /// display's 466 pt and its inner display's 669.
+    /// display's 466 pt and its inner display's 669, on its side.
     static let duoRegularFrom = 600.0
 
     /// Why `host` may not draw this variant, or nil when it may: another

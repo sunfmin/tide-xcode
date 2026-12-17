@@ -646,7 +646,7 @@ test "screenshots: each scenario the listing names, in each edition and locale, 
   let duo = @project.displays(m).filter(d => d.device == "iPhone Duo")
   assert_eq(duo.map(d => (d.width * d.scale, d.height * d.scale)), [
     (1398, 2034),
-    (2007, 2853),
+    (2853, 2007),
   ])
   assert_true(duo.iter().all(d => d.platform is IOS))
   // No approval waits for them; every other display's does.
@@ -1048,7 +1048,7 @@ test "evidence: each display the platforms require, in each appearance and local
   assert_true((width, height) != (1440, 900))
   assert_true(sized.contains((IOS, 393, 852)))
   assert_true(sized.contains((IOS, 466, 678)))
-  assert_true(sized.contains((IOS, 669, 951)))
+  assert_true(sized.contains((IOS, 951, 669)))
   for s in sized {
     assert_true(s.0 != MacOS || s == (MacOS, width, height))
   }
