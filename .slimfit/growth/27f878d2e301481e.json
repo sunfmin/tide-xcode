@@ -1,0 +1,9 @@
+{
+  "tree": "0c5288d813184849c515bfb868b9aed625dd1c7b+d1fba762150c532c",
+  "lines": 196,
+  "serves": "tide-xcode#353",
+  "considered": "service/frame.mbt's sips-to-BMP conversion, reused as bitmap_of for both its frame comparison and the chart scan; its pixels_start, too narrow (no width, height, depth or row order) to read a frame region; the host's own pixel reading in runtime/Sources (Swift), which would need both hosts rebuilt and every project captured again to judge existing evidence",
+  "reviewer": "grok:01a2830b-db60-7870-8dda-a1bc331f78d5:grok-4.7-build",
+  "author": "claude-code:0ca3fd31-40b8-5c9c-b3ac-15d2833ab0c3:opus",
+  "as_is": "The added lines are the chart_empty scan itself: a BMP reader, the frame's majority color as background, a higher-chroma ink count, and a solid-square integral image, wired as one ChartEmpty arm and through the shared sips conversion bitmap_of, which is what separates a bare grid, rule and labels from a bar or a colored line."
+}
