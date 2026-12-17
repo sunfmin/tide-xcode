@@ -280,6 +280,42 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual([around, top, bottom].map { read($0, told: true) }, [true, true, true])
     }
 
+    /// A selected List row, filled with the accent, holds white words and
+    /// its pace: a pace drawn in a grey of 1.02:1 to the fill shows no ink,
+    /// and the row is read at the contrast its pixels show there, not passed
+    /// on its words; one in white is read white, as a QA trial of 0.1.87
+    /// saw an iPad List passed in light and failed only in dark.
+    func testATextToldInARowThatShowsNoInkIsReadAtWhatItsPixelsShow() throws {
+        let fill = NSColor(srgbRed: 0x1E / 255.0, green: 0x6B / 255.0, blue: 0x3C / 255.0, alpha: 1)
+        func grey(_ rgb: Int) -> NSColor {
+            NSColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        }
+        let row = CGRect(x: 20, y: 40, width: 400, height: 44)
+        func read(pace: NSColor) throws -> Element {
+            let font = NSFont.systemFont(ofSize: 17)
+            let words = NSAttributedString(string: "Easy run round Meskel Square", attributes: [.font: font, .foregroundColor: NSColor.white])
+            let said = NSAttributedString(string: "5:40 /km", attributes: [.font: font, .foregroundColor: pace])
+            let lines = [CGRect(origin: CGPoint(x: row.minX + 16, y: row.minY + 11), size: words.size()),
+                         CGRect(origin: CGPoint(x: row.maxX - 16 - said.size().width, y: row.minY + 11), size: said.size())]
+            let png = try EvidenceTests.png(drawing: [(words, lines[0]), (said, lines[1])], on: (fill, row))
+            let button = Found(id: "item-first", role: "button", label: "Easy run round Meskel Square, 5:40 /km", frame: row, selected: true)
+            return Evidence.elements([button], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: lines))[0]
+        }
+        func contrast(_ element: Element) throws -> Double {
+            let (text, on) = (try XCTUnwrap(element.foreground), try XCTUnwrap(element.background))
+            return TideHost.Pixels.contrast(try XCTUnwrap(UInt32(text.dropFirst(), radix: 16)), try XCTUnwrap(UInt32(on.dropFirst(), radix: 16)))
+        }
+        // Light's text.secondary, then dark's.
+        for pace in [0x5C5C61, 0xAEAEB2] {
+            let element = try read(pace: grey(pace))
+            XCTAssertEqual(element.background, "#1E6B3C")
+            XCTAssertLessThan(try contrast(element), 4.5, String(format: "#%06X: %@", pace, String(describing: element)))
+        }
+        let white = try read(pace: .white)
+        XCTAssertEqual(white.foreground, "#FFFFFF")
+        XCTAssertGreaterThanOrEqual(try contrast(white), 4.5)
+    }
+
     /// A drawing is a control's own when at least half of it is in the
     /// control: not one beside it that reaches into it.
     func testADrawingIsAControlsOwnWhenHalfOfItIsInIt() {
@@ -423,6 +459,12 @@ final class EvidenceTests: XCTestCase {
     /// `text` drawn at `frame`'s top left on white, a 500 by 200 pt window
     /// at 2x.
     static func png(drawing text: NSAttributedString, in frame: CGRect) throws -> Data {
+        try png(drawing: [(text, frame)], on: nil)
+    }
+
+    /// Each text drawn at its frame's top left on white, over `fill`'s
+    /// color in its rect, a 500 by 200 pt window at 2x.
+    static func png(drawing texts: [(NSAttributedString, CGRect)], on fill: (NSColor, CGRect)?) throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 1000, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -433,7 +475,11 @@ final class EvidenceTests: XCTestCase {
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSColor.white.setFill()
         NSRect(x: 0, y: 0, width: 500, height: 200).fill()
-        text.draw(at: NSPoint(x: frame.minX, y: 200 - frame.minY - text.size().height))
+        if let (color, rect) = fill {
+            color.setFill()
+            NSRect(x: rect.minX, y: 200 - rect.maxY, width: rect.width, height: rect.height).fill()
+        }
+        for (text, frame) in texts { text.draw(at: NSPoint(x: frame.minX, y: 200 - frame.minY - text.size().height)) }
         return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
     }
 
