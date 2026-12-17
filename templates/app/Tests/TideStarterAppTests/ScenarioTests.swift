@@ -198,10 +198,12 @@ final class ScenarioTests: XCTestCase {
         XCTAssertFalse(manager.canUndo)
     }
 
-    /// Delete, in the sidebar, deletes the selected item, and the window's
-    /// own Undo takes it back.
+    /// Delete, where the window holds the items, deletes the opened one, and
+    /// the window's own Undo takes it back: the sidebar's list in the split
+    /// view, or the content a wide layout lays across the window, made
+    /// focusable for it (`tide-xcode help design`).
     @MainActor
-    func testTheDeleteKeyDeletesTheSelectedRowAndTheWindowUndoesIt() throws {
+    func testTheDeleteKeyDeletesTheSelectedItemAndTheWindowUndoesIt() throws {
         let app = Shown(AppState(path: [.detail("item-second")], list: .loaded(TideStarter.sample)))
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 500),
@@ -211,15 +213,22 @@ final class ScenarioTests: XCTestCase {
         window.contentView = NSHostingView(rootView: ShownApp(app: app))
         window.orderBack(nil)
         defer { window.close() }
-        func table(_ view: NSView?) -> NSTableView? {
-            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        // The first view to take the keys itself: the sidebar's table, or what
+        // stands in the window's key loop for a focusable view; not a text,
+        // where Delete edits the words, nor the scroll view around a list.
+        func items(_ view: NSView?) -> NSView? {
+            guard let view else { return nil }
+            let passes = view is NSTextField || view is NSText || view is NSTextInputClient || view is NSScrollView || view is NSClipView
+            if view.acceptsFirstResponder, !passes { return view }
+            return view.subviews.lazy.compactMap(items).first
         }
         func wait(_ done: () -> Bool) {
             let end = Date().addingTimeInterval(5)
             while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         }
-        wait { table(window.contentView)?.selectedRow ?? -1 >= 0 }
-        window.makeFirstResponder(try XCTUnwrap(table(window.contentView)))
+        wait { items(window.contentView) != nil }
+        let focused = try XCTUnwrap(items(window.contentView), "nothing but a text takes the focus")
+        window.makeFirstResponder(focused)
         let press = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: "\u{7f}", charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: 51
@@ -227,7 +236,10 @@ final class ScenarioTests: XCTestCase {
         // Pressed until heard: the list takes the key some turns after the
         // window hands it the focus. With nothing selected it deletes nothing.
         wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < 3 }
-        XCTAssertEqual(app.run.state.items.map(\.id), ["item-first", "item-third"])
+        XCTAssertEqual(
+            app.run.state.items.map(\.id), ["item-first", "item-third"],
+            "Delete on \(type(of: focused)) deleted nothing: give the view holding the items .focusable() and .onDeleteCommand"
+        )
         wait { window.undoManager?.canUndo == true }
         window.undoManager?.undo()
         XCTAssertEqual(app.run.state.items, TideStarter.sample)

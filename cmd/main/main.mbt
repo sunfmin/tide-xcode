@@ -83,6 +83,12 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|    NavigationStack {
     #|        ItemListScreen(list: state.list, beside: true, selected: opened?.id, undoable: state.undoable != nil, send: send)
     #|    }
+    #|    #if os(macOS)
+    #|    // Delete deletes the opened item, as in the sidebar's list.
+    #|    .focusable()
+    #|    .focusEffectDisabled()
+    #|    .onDeleteCommand { if let id = opened?.id { send(.delete(id: id)) } }
+    #|    #endif
     #|    .inspector(isPresented: Binding(get: { opened != nil }, set: { if !$0, opened != nil { send(.back) } })) {
     #|        Group {
     #|            // A bar of its own for the item's trash; the Mac's inspector needs none.
@@ -93,7 +99,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). `alone()` sets them on the grouped grey the starter's list sits on; content on another ground, as a drawing or a grid on `surface.base`, gives them its own, `alone(on: DesignTokens.Colors.surfaceBase)`, or the window turns from one to the other as loading ends. The content then grows with the window: a grid's `GridItem(.adaptive(minimum:))` fits more to a row, a chart widens. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
+    #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). `alone()` sets them on the grouped grey the starter's list sits on; content on another ground, as a drawing or a grid on `surface.base`, gives them its own, `alone(on: DesignTokens.Colors.surfaceBase)`, or the window turns from one to the other as loading ends. The content then grows with the window: a grid's `GridItem(.adaptive(minimum:))` fits more to a row, a chart widens. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. On the Mac no list's table takes the keys: the content is made `.focusable()` for Delete, and the starter's Delete-key test presses it there, the first view outside a text that takes the focus, as it presses the sidebar's table in `split`. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
     #|
     #|## The design system
     #|
