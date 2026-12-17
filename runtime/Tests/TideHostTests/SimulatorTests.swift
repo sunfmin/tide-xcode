@@ -998,6 +998,48 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try cut("large"), [])
     }
 
+    /// On an iPad at accessibility3 a grid's cell, a `Button` whose label is
+    /// a ring and a name in 100 pt, one element by `.semantic`, says its name
+    /// is broken inside a word, as Kannada's "ಹಸಿ ಮೆಣಸಿನಕಾಯಿ" is there; the
+    /// same cell named "Green chilli" does not, as a 2026-12-17 QA trial
+    /// saw. At large the Kannada word, 90 pt, fits. Opt in as the tests
+    /// above.
+    func testACellButtonsNameBrokenInsideAWordSaysSo() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        let cells = [("kn", "ಹಸಿ ಮೆಣಸಿನಕಾಯಿ"), ("en", "Green chilli")].map { id, name in
+            """
+                            Button {} label: {
+                                VStack {
+                                    Circle().stroke(lineWidth: 4).frame(width: 44, height: 44)
+                                    Text("\(name)").font(.subheadline)
+                                    Text("Daily").font(.caption)
+                                }.frame(width: 100)
+                            }.buttonStyle(.plain).semantic("\(id)")
+
+            """
+        }.joined()
+        let grid = "            LazyVGrid(columns: [GridItem(.fixed(100)), GridItem(.fixed(100))]) {\n\(cells)            }\n"
+        try text.replacingOccurrences(of: title, with: grid).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try kept(copy, scratch)
+        defer { hosts.close() }
+        func broken(_ textSize: String) throws -> [String] {
+            let variant = Variant("ipad-\(textSize)", platform: "iPad", width: 1032, height: 1376, textSize: textSize)
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
+            let cells = elements.filter { ["kn", "en"].contains($0.id) }
+            XCTAssertEqual(cells.map(\.role), ["button", "button"], "\(textSize): \(elements)")
+            return cells.filter(\.truncated).map(\.id)
+        }
+        XCTAssertEqual(try broken("accessibility3"), ["kn"])
+        XCTAssertEqual(try broken("large"), [])
+    }
+
     /// On an iPhone a bar's title and an empty field's prompt cut with an
     /// ellipsis say so, large or inline, of a field of one line or of a
     /// vertical axis; the same whole do not, nor a title iOS shrinks to fit.

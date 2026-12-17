@@ -456,10 +456,12 @@ final class Canvas {
                     )
                     // A spinner's value, "1", says only that it turns.
                     let unsaid = role == "text_field" || role == "text" || indicator?.view is UIActivityIndicatorView
-                    if Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) }) { stock.append(found.count) }
+                    let isStock = Canvas.stockControls.contains(where: { type(of: element).isSubclass(of: $0) })
+                    if isStock { stock.append(found.count) }
                     // UIKit's own label, a bar's title or a prompt, holds what
-                    // it draws.
-                    let words = (prompt ?? element as? UILabel)?.attributedText ?? Canvas.drawn(said)
+                    // it draws; a stock control's, or its part's, none it draws.
+                    let words = (prompt ?? element as? UILabel)?.attributedText
+                        ?? (!Evidence.brokenControls.contains(role) ? Canvas.drawn(said) : isStock || stepper ? nil : Canvas.drawnPieces(said))
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
                     let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
                     found.append(Found(
@@ -536,6 +538,13 @@ final class Canvas {
             text.addAttribute(.font, value: font, range: range)
         }
         return known ? text : nil
+    }
+
+    /// The texts a control's `label` joins (`Evidence.pieces`), each as
+    /// `drawn`, parted as there: one whose font is not named is left out.
+    private static func drawnPieces(_ label: NSAttributedString?) -> NSAttributedString? {
+        let pieces = label.map(Evidence.pieces)?.compactMap(drawn) ?? []
+        return pieces.isEmpty ? nil : Evidence.joined(pieces)
     }
 
     /// The font `element`'s text is drawn in: its `input`'s, a field or the
