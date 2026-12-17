@@ -499,6 +499,15 @@
       "end": 309,
       "hash": "c4944087031a1a83",
       "reason": "run through the built program by cmd/main/review_wbtest.mbt: 'a fresh reviewer's record lets the change pass...', 'review run --last: ...' (both), 'an unavailable reviewer is refused and the change stays blocked' assert what asking the reviewer process, twice and with its last record, decides; it starts that process, so a fast test could only run it"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 664,
+      "end": 805,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "launches the real iOS host's app (devicectl on a device, simctl in a simulator, open on this Mac) and reads its first lines: asserted by IOSHostTests and SimulatorTests that run that app (testClosingEndsTheAppAndLeavesNothingBehind, testASceneThatCrashesTheAppNamesTheCrashAndTheScenario), which skip without the signing credentials or TIDE_SIMULATOR_TESTS; the lifecycle it steps is truefit's ios-app-lifecycle model's"
     }
   ],
   "kept_levels": [
