@@ -249,20 +249,18 @@ pub(all) struct Shared {
 }
 
 ///|
-/// The IDs the system gives by right to several elements of one capture:
-/// the title of each column's navigation bar, and the bars.
-let system_ids : FixedArray[String] = ["navigation-title", "navigation-bar"]
-
-///|
 /// Each ID several elements of one capture share, by state, in the
 /// captures' order. A stock control's parts are named as their control,
-/// and an image by the symbol it draws: those are not counted.
+/// an image by the symbol it draws, and each column's navigation bar and
+/// its title by the system: those are not counted.
 pub fn Evidence::shared(self : Evidence) -> Array[Shared] {
   let found : Map[(String, String), (Int32, Array[String])] = Map([])
   for c in self.captures {
     let counts : Map[String, Int32] = Map([])
     for e in c.elements {
-      if !e.part && e.role != "image" && !system_ids.contains(e.id) {
+      if !e.part &&
+        e.role != "image" &&
+        !(e.id is ("navigation-title" | "navigation-bar")) {
         counts[e.id] = counts.get(e.id).unwrap_or(0) + 1
       }
     }
