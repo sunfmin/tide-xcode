@@ -1073,7 +1073,9 @@ async test "help design says which side of a wide window the content takes, with
       ".inspector(isPresented:", "`beside` is a parameter the list screen gains",
       "an accent that reads 4.5:1 on white may not there", "shown `alone()`, which holds their lines to a readable length",
       ".onDeleteCommand { if let id = opened?.id { send(.delete(id: id)) } }", "the starter's Delete-key test presses it there",
-      "`alone(on: DesignTokens.Colors.surfaceBase)`",
+      "`alone(on: DesignTokens.Colors.surfaceBase)`", "ItemDetailScreen(item: item, closes: true, send: send)",
+      "`closes` is a parameter the detail screen gains", "ToolbarItem(placement: .cancellationAction)",
+      "Image(systemName: \"xmark\")", "the inspector's size class is compact",
     ] {
     assert_true(out.contains(line), msg=line)
   }
