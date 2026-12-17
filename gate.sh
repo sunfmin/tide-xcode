@@ -28,7 +28,7 @@ export TIDE_CLI_SCRATCH
 # Every process this run starts, each inheriting that directory, is ended
 # before it returns, however it ends: some leave the session factorium ends
 # with the gate, and their builds would write into the checkout after it is
-# gone (scripts/procs-left.sh, tide-xcode#393). By the trap, and by a watcher
+# gone (scripts/procs-left.sh). By the trap, and by a watcher
 # of its own session, which a gate ended by a signal leaves running 5 s: a
 # SIGKILL runs no trap, and factorium's misses compilers started meanwhile.
 watcher=$(scripts/procs-left.sh watch "$TIDE_CLI_SCRATCH" $$)

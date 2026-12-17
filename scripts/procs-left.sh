@@ -1,8 +1,9 @@
 #!/bin/sh
-# The processes a gate run started that outlive it (tide-xcode#393): gate.sh
-# ends them all before it returns, green, red or ended by a signal, so none
-# writes into its checkout after, a landing's worktree factorium removes as
-# the gate ends among them.
+# The processes a gate run started that outlive it: gate.sh ends them all
+# before it returns, green, red or ended by a signal, so none writes into its
+# checkout after, a landing's worktree factorium removes as the gate ends
+# among them (on 2026-12-18 a landing's gate factorium ended left builds
+# that wrote 2006 files into its removed worktree 19 s later).
 #
 #   procs-left.sh end <run> [<gate> [<spare>]]
 #                                     ends, at once, every process run <run>
