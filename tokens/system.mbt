@@ -285,6 +285,29 @@ let stock_drawn : FixedArray[(@design.Platform, String, Rgb)] = [
 ]
 
 ///|
+/// What iOS fills a List's selected row with, where the app keeps the
+/// system's selection (systemGray4), read from the iPadOS 27.2 simulator's
+/// captures of the trial Phsar, 2026-12: on a regular-width iPad the row runs
+/// on under an inspector's glass to the window's edge.
+let list_selection : FixedArray[(@design.Platform, String, Rgb)] = [
+  (IOS, "light", { r: 209, g: 209, b: 214, }),
+  (IOS, "dark", { r: 58, g: 58, b: 60, }),
+]
+
+///|
+/// Whether `rgb` is the fill `platform` gives a List's selected row in
+/// `appearance`: the system's selection, a fill the app did not choose.
+pub fn list_selection_fill(
+  rgb : Rgb,
+  platform : @design.Platform,
+  appearance : String,
+) -> Bool {
+  list_selection
+  .iter()
+  .any(s => s.0 == platform.host() && s.1 == appearance && s.2 == rgb)
+}
+
+///|
 /// What macOS fills a grouped Form's section with, in each appearance: no
 /// AppKit color names it. In light, a pane's and a sheet's, then an
 /// inspector's, over its glass; in dark the three are one. The Mac host's

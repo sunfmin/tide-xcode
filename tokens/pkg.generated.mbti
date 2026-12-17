@@ -26,6 +26,8 @@ pub let kind : String
 
 pub fn large_text(Double, Bool) -> Bool
 
+pub fn list_selection_fill(Rgb, @design.Platform, String) -> Bool
+
 pub fn mac_form_section_fill(Rgb, String) -> Bool
 
 pub fn minimum_contrast(Bool) -> Double
