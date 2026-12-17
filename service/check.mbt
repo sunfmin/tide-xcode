@@ -89,7 +89,7 @@ async fn step(
 ///|
 /// `check`: runs each of the project's checks in order, timing each, and
 /// stops at the first that fails; answers with each string the sources use
-/// that a locale of the manifest lacks.
+/// that a locale of the manifest lacks, and what its sample lacks there.
 async fn check(dir : String) -> @core.Answer {
   let seen = see(dir)
   let logs = at(dir, "\{@project.check_dir}/logs")
@@ -103,9 +103,11 @@ async fn check(dir : String) -> @core.Answer {
     ran.push({ command: argv.join(" "), seconds, log, phases: None, })
   }
   let locales = Array::from_fixed_array(seen.manifest.locales)
+  let strings = strings(dir, seen.manifest)
   Built(
     steps=FixedArray::from_array(ran),
-    strings=FixedArray::from_array(strings(dir, seen.manifest).missing(locales)),
+    strings=FixedArray::from_array(strings.missing(locales)),
+    samples=FixedArray::from_array(strings.samples(locales)),
   )
 }
 

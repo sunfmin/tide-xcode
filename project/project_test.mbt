@@ -178,8 +178,24 @@ test "a locale the template has no words for is written in English, to translate
     )
   }
   assert_false(catalog.contains("zh-Hans"))
+  // The sample too: its source words, to be written as a person in Japan
+  // writes them.
+  let samples = localized(
+    content(files, "Sources/TodoApp/Sample.xcstrings"),
+    "ja",
+  )
+  assert_true(samples.length() > 0)
+  for s in samples {
+    let (key, ja) = s
+    assert_eq(
+      ja,
+      Some({
+        "stringUnit": { "state": "needs_review", "value": Json::string(key) },
+      }),
+    )
+  }
   assert_eq(@project.untranslated(m, files), [
-    { locale: "ja", strings: strings.length(), },
+    { locale: "ja", strings: strings.length(), samples: samples.length(), },
   ])
   assert_eq(
     @project.untranslated(manifest(), @project.files(manifest(), system())),
@@ -245,7 +261,14 @@ test "a locale added to the manifest is added to the catalog and design system, 
     Some({ "stringUnit": { "state": "translated", "value": "Gießen" } }),
   )
   assert_eq(@project.untranslated(m, next), [
-    { locale: "fr", strings: fr.length() - 1, },
+    {
+      locale: "fr",
+      strings: fr.length() - 1,
+      samples: localized(
+        content(next, "Sources/TodoApp/Sample.xcstrings"),
+        "fr",
+      ).length(),
+    },
   ])
   let ds = content(next, @project.design_system_path)
   assert_true(ds.contains("#0A4FCC") && !ds.contains("#0A5FCC"))

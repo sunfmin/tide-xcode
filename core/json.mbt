@@ -651,11 +651,12 @@ pub impl ToJson for Answer with fn to_json(self) {
         "removed": ToJson::to_json(removed),
         "kept": ToJson::to_json(kept),
       }
-    Built(steps~, strings~) =>
+    Built(steps~, strings~, samples~) =>
       {
         "status": "pass",
         "steps": ToJson::to_json(steps),
         "strings": ToJson::to_json(strings),
+        "samples": ToJson::to_json(samples),
       }
     Captured(
       evidence~,

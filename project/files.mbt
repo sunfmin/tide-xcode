@@ -95,15 +95,24 @@ fn localizations(o : Map[String, Json]) -> Array[Map[String, Json]] {
 
 ///|
 /// The paths of the project's own files this build merges what the
-/// manifest declares into: the design system and the string catalog.
+/// manifest declares into: the design system, the string catalog and the
+/// sample catalog.
 pub fn merged_paths(m : Manifest) -> Array[String] {
-  [design_system_path, strings_path(m.name)]
+  [design_system_path, strings_path(m.name), xcstrings_path(m.name, "Sample")]
 }
 
 ///|
 /// The string catalog's path in the project named `name`.
 fn strings_path(name : String) -> String {
-  "\{app_sources(name)}/Localizable.xcstrings"
+  xcstrings_path(name, "Localizable")
+}
+
+///|
+/// The path of the catalog of `table` in the project named `name`:
+/// `Localizable`, the string catalog, or `Sample`, the sample catalog, the
+/// words of the sample `Sample.swift` writes in each locale.
+pub fn xcstrings_path(name : String, table : String) -> String {
+  "\{app_sources(name)}/\{table}.xcstrings"
 }
 
 ///|
@@ -193,38 +202,45 @@ fn string_catalog(m : Manifest, text : String, own~ : String?) -> String {
 }
 
 ///|
-/// How many strings of a project's string catalog are still to be
-/// translated in one locale: missing there, or not `translated`.
+/// How many strings of a project's string catalog, and of its sample
+/// catalog, are still to be written in one locale: missing there, or not
+/// `translated`.
 #derive(Eq, Debug, ToJson)
 pub(all) struct Untranslated {
   locale : String
   strings : Int32
+  /// The sample's: a locale's falls back to the source language's words.
+  samples : Int32
 }
 
 ///|
-/// Each of the manifest's locales, but the catalog's source language, in
+/// Each of the manifest's locales, but the catalogs' source language, in
 /// which `files` (as this build writes them) leave strings of the string
-/// catalog to translate; none when every string is translated.
+/// catalog or the sample catalog to write; none when every one is
+/// translated.
 pub fn untranslated(m : Manifest, files : Array[File]) -> Array[Untranslated] {
-  guard files.iter().find_first(f => f.path == strings_path(m.name)) is Some(f) &&
-    parsed(f.content) is Some(Object(o)) else {
-    return []
+  let read = (path : String) => {
+    read_catalog(
+      files.iter().find_first(f => f.path == path).map(f => f.content),
+    )
   }
-  let (source, strings) = translatable(o)
-  let entries = strings.map(s => Entry::read(s.0, s.1))
+  let (source, strings) = read(strings_path(m.name))
+  let (samples_source, samples) = read(xcstrings_path(m.name, "Sample"))
+  let left = (entries : Array[Entry], from : String, locale : String) => {
+    if locale == from {
+      0
+    } else {
+      entries
+      .filter(e => e.translate && e.state(locale) != "translated")
+      .length()
+    }
+  }
   let found = []
   for locale in m.locales {
-    if locale == source {
-      continue
-    }
-    let mut n = 0
-    for e in entries {
-      if e.state(locale) != "translated" {
-        n += 1
-      }
-    }
-    if n > 0 {
-      found.push({ locale, strings: n, })
+    let s = left(strings, source, locale)
+    let n = left(samples, samples_source, locale)
+    if s > 0 || n > 0 {
+      found.push({ locale, strings: s, samples: n, })
     }
   }
   found
@@ -504,7 +520,8 @@ pub fn files(
         None => seed_design_system(m)
       }
       found.push({ path, content, ownership: Merged, })
-    } else if path == strings_path(template_name) {
+    } else if path == strings_path(template_name) ||
+      path == xcstrings_path(template_name, "Sample") {
       found.push({
         path: named,
         content: string_catalog(m, text, own=own.get(named)),

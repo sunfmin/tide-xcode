@@ -102,10 +102,10 @@ public final class SceneHost {
             guard sessions[id] == nil else { throw HostError.refused("session \(id) is open; close it first or pick another name") }
             let scenario = try need(command.scenario, "scenario")
             let module = self.module(showing: scenario)
-            let reply = try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario))
+            let shown = try command.store ?? variant(command.variant, of: module)
+            let reply = try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario, locale: shown.locale))
             let session = try Session(id: id, prototype: module.catalog.prototype, scenario: scenario,
-                                      variant: try command.store ?? variant(command.variant, of: module), reply: reply,
-                                      whole: command.store != nil)
+                                      variant: shown, reply: reply, whole: command.store != nil)
             if command.finished == true { session.present(Presentation(scroll: module.scroll(of: scenario))) }
             try session.draw(module)
             sessions[id] = session
@@ -121,7 +121,7 @@ public final class SceneHost {
             guard self.module(showing: scenario) === module else {
                 throw HostError.refused("\(scenario) is not a scenario of \(session.prototype): open a session on it")
             }
-            try session.take(try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario)), scenario: scenario)
+            try session.take(try module.ask(ModuleRequest(command.finished == true ? .finish : .start, scenario: scenario, locale: session.variant.locale)), scenario: scenario)
             if command.finished == true {
                 session.present(Presentation(focus: session.presentation.focus, scroll: module.scroll(of: scenario)))
             }
@@ -267,7 +267,7 @@ public final class SceneHost {
         }
         let why = adopted.error ?? "unreadable"
         let scenario = module.catalog.scenarios.contains { $0.id == session.scenario } ? session.scenario : module.catalog.scenarios.first?.id ?? ""
-        let restarted = (try? module.ask(ModuleRequest(.start, scenario: scenario))) ?? ModuleReply(error: "no scenario")
+        let restarted = (try? module.ask(ModuleRequest(.start, scenario: scenario, locale: session.variant.locale))) ?? ModuleReply(error: "no scenario")
         try? session.take(restarted, scenario: scenario)
         return .init(session: session.id, kept: false, reset: "\(why); reset to the start of \(scenario)")
     }

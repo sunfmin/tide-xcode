@@ -142,6 +142,8 @@ pub fn xcodebuild(String, Manifest, Target, String, extra? : Array[String]) -> A
 
 pub fn xcodegen(String) -> Array[String]
 
+pub fn xcstrings_path(String, String) -> String
+
 // Errors
 pub(all) suberror DocumentError {
   DocumentError(Array[String])
@@ -314,6 +316,13 @@ pub struct Replayed {
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SampleGap {
+  locale : String
+  state : String
+  keys : Array[String]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Screenshot {
   edition : String
   locale : String
@@ -363,8 +372,9 @@ pub struct Strings {
 }
 pub fn Strings::lacks(Self, String, String) -> Bool
 pub fn Strings::missing(Self, Array[String]) -> Array[MissingString]
-pub fn Strings::new(catalog~ : String?, sources~ : Array[(String, String)]) -> Self
+pub fn Strings::new(catalog~ : String?, samples? : String, sources~ : Array[(String, String)]) -> Self
 pub fn Strings::passes_over(Self, String, String) -> Bool
+pub fn Strings::samples(Self, Array[String]) -> Array[SampleGap]
 
 pub(all) struct Target {
   name : String
@@ -378,6 +388,7 @@ pub(all) struct Target {
 pub(all) struct Untranslated {
   locale : String
   strings : Int32
+  samples : Int32
 }
 
 #derive(Eq, @debug.Debug)

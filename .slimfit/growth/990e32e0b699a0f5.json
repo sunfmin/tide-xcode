@@ -1,0 +1,10 @@
+{
+  "tree": "e8d0c8ee9a9d66e58604d462d8c8f4ae6ee94a9b+d1fba762150c532c",
+  "lines": 80,
+  "serves": "tide-xcode#348",
+  "considered": "Reused the string catalog's merge (string_catalog), its Entry reading and translatable state for the sample catalog rather than a second mechanism; weighed a Prototype requirement scenarios(in:) (rejected: an upgrade beside a kept Sample.swift would not compile) and a file per locale (no tool could count what each lacks).",
+  "reviewer": "codex:01a28295-b2cb-7283-ac7a-b8d012771211:default",
+  "author": "claude-code:c807c60b-0768-5329-ad17-3998d9d26d2f:opus",
+  "cut": "In project/files.mbt, drop the two per-catalog count maps and their second pass over the locales. Reuse project/strings.mbt’s read_catalog to read each catalog once and count both in the existing locale loop, honoring each catalog’s source language and shouldTranslate flags. In project/files.mbt, project/strings.mbt, and service/project.mbt, replace samples_path and its forwarding samples_catalog wrapper with one path helper that takes the app name.",
+  "answer": "Did both: untranslated reads each catalog once by read_catalog and counts both in one locale loop (to_write is gone); samples_path and samples_catalog are replaced by one xcstrings_path(name, table), which strings_path uses too (catalog_path was taken by the asset catalog)."
+}
