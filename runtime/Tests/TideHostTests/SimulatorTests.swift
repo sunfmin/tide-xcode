@@ -517,7 +517,7 @@ final class SimulatorTests: XCTestCase {
         defer { hosts.close() }
         // The inner display upright, where the split view stands its list
         // beside the item; on its side, 669 × 951, it lays the list over
-        // the item, and opening one hides it (docs/adr/0072-a-session-folds.md).
+        // the item, and opening one hides it (docs/adr/0073-a-session-folds.md).
         let inner = Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 951, height: 669)
         let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
         func ok(_ command: HostCommand) throws -> HostReply {

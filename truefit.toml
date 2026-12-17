@@ -1478,7 +1478,7 @@ check = ["test CapturesTests/testAVariantTheLibraryCannotReadIsLeftOutNamingTheU
 [[promise]]
 name = "a-session-folds"
 says = "A flow folds or unfolds an iPhone Duo within one session."
-source = "docs/adr/0072-a-session-folds.md:7"
+source = "docs/adr/0073-a-session-folds.md:7"
 check = [
     "test a fold shows the scene on its device's other display, its run, view and handles kept, and nothing else",
     "test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace",
@@ -1487,5 +1487,5 @@ check = [
 [[promise]]
 name = "the-starters-sidebar-shown-again-unfolded"
 says = "Collapsed at compact width, it leaves its columns detail-only, and unfolded, the list would stay hidden."
-source = "docs/adr/0072-a-session-folds.md:11"
+source = "docs/adr/0073-a-session-folds.md:11"
 check = ["test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace"]

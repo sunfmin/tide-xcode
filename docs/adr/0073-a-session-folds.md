@@ -1,4 +1,4 @@
-# 0072 · A session folds, its run and view kept
+# 0073 · A session folds, its run and view kept
 
 Accepted 2026-12-18, Claude for Felix. It builds on [ADR 0071](0071-iphone-duo-unfolds-in-its-simulator.md), which folds the Duo only between sessions.
 
