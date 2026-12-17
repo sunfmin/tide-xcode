@@ -909,6 +909,29 @@ test "type_scale: an iOS section's header is the heading of its own rows, not of
 }
 
 ///|
+test "type_scale: an iOS section's header over a field is its label, not judged against what is typed" {
+  // The starter's detail as Grybai drew it (iOS 27.2, 393 pt wide): its
+  // header over the title field's section, the field 20 pt, the header 17.
+  let header = el("container-6", "container", [16, 310.5, 361, 40.5], fields={
+    "heading": true,
+  })
+  let name = line("text-2", "Name", [16, 310.5, 361, 40.5], weight="semibold")
+  name["heading"] = true
+  let row = el("container-4", "container", [16, 351, 361, 55])
+  let field = el("detail.title-field", "text_field", [36, 366, 321, 25], fields={
+    "label": "Name",
+    "text": "",
+    "points": 20,
+    "weight": "semibold",
+  })
+  let detail = [header, name, row, field]
+  assert_eq(finds("type_scale", detail), [])
+  // A text in the field's row is still its section's, and judged.
+  let note = line("note", "Found in May", [36, 366, 321, 25], points=20.0)
+  assert_eq(finds("type_scale", detail + [note]), ["type_scale:S/s#text-2"])
+}
+
+///|
 test "type_scale: the header macOS draws over a grouped Form's section is its section's heading; a page's is the screen's" {
   // An inspector beside a board (macOS 27.2, 1440 pt wide).
   let header = line(
