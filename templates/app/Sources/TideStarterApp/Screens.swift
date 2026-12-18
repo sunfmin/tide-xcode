@@ -865,7 +865,8 @@ public struct ItemEditorScreen: View {
 
     /// A field named `key`, its prompt the same words: in the quiet grey on
     /// iOS, whose own is too faint to read. The Mac's reads, and a prompt
-    /// given a color there leaves the caret's side.
+    /// given a color there leaves the caret's side. Its name is its label on
+    /// both: iOS gives a vertical field's none to VoiceOver (iOS 27.2).
     private func field(_ key: LocalizedStringKey, _ text: String, _ edit: @escaping (String) -> AppAction) -> some View {
         let name = Text(key, bundle: .module)
         #if os(macOS)
@@ -874,6 +875,7 @@ public struct ItemEditorScreen: View {
         let prompt = name.foregroundStyle(DesignTokens.Colors.textSecondary)
         #endif
         return TextField(text: Binding(get: { text }, set: { send(edit($0)) }), prompt: prompt, axis: .vertical) { name }
+            .accessibilityLabel(name)
     }
 
     /// Puts the cursor in the title, asking again until the field has it, for
