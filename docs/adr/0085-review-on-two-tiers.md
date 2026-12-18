@@ -24,6 +24,8 @@ What designers split on is neither tier: density, light or dark, decorative or u
 | states by colour alone | 3 | 0 | 3 | AD-223 |
 | iPad the iPhone stretched | 8 | 0 | 8 | AD-164 |
 
+`form_detail` again, 2026-12-19, 202 files, 91 apps: 58 found, 54 true, 3 false, 1 unsure. A Mac's editor sheet over the window beside its sidebar, over what it hid (`hidden`), is a modal form and no opened item, as `primary_action` reads one (Skyjabok's new item); habit-streaks' sheet stays false, kept by a host older than `hidden`.
+
 Most tinted controls are the system's tint on a picker, a switch or Undo; equal tiles (AD-225) are mostly quilts and calendars. An empty state's symbol and a number's digits are in no evidence (AD-194, AD-226).
 
 ## Rejected

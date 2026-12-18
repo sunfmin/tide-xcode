@@ -147,12 +147,16 @@ fn bar(
     }
     // An opened item, at the base text size: more of it fields and controls
     // than what it shows to read.
+    // A form in a sheet is none, though a Mac draws it over the window
+    // beside its sidebar: it is the editing the fix asks for.
+    let fields = content.filter(e => e.role == "text_field")
     let opened = !sidebars.is_empty() || shown.any(e => e.role == "back")
     if c.screen != first.screen &&
       c.variant.text_size == "large" &&
       !scrolled &&
       opened &&
-      content.any(e => e.role == "text_field") {
+      !fields.is_empty() &&
+      !c.modal(fields) {
       let read = content.filter(e => {
         (e.role == "text" && !e.heading) ||
         ["image", "chart", "progress"].contains(e.role) ||

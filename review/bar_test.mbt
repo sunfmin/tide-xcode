@@ -196,3 +196,66 @@ test "record_list: a plan whose Reference follows a kind help screens opens on r
   assert_eq(followed("a log"), ["record_list:list"])
   assert_eq(followed("a collection"), ["record_list:list"])
 }
+
+///|
+/// The starter's new item on a Mac, as Skyjabok's QA trial of 0.1.116 kept
+/// it (`new-item`, 880x560): its editor sheet over the window, beside the
+/// sidebar, over the detail it hid; `sheet=false`, the same fields opened in
+/// the detail, nothing hidden.
+fn mac_editor(sheet~ : Bool = true) -> Json {
+  let detail = [
+    line("text", "Height", [310, 72, 43, 16]),
+    el("text-2", "text", [310, 108, 139, 96], fields={
+      "text": "5–13 km, above the ground, Seen",
+      "hidden": Json::boolean(sheet),
+    }),
+    el("text-4", "text", [310, 280, 540, 32], fields={
+      "text": "Fine white threads or hooked strands, high and thin.",
+      "hidden": Json::boolean(sheet),
+    }),
+    el("detail.delete", "button", [310, 424, 103, 24], fields={
+      "label": "Delete Cloud",
+    }),
+    el("detail.edit", "button", [639, 424, 48, 24], fields={ "label": "Edit" }),
+    el("detail.toggle", "button", [695, 424, 155, 24], fields={
+      "label": "Mark as Not Seen",
+    }),
+  ]
+  let form = [
+    el("editor.title-field", "text_field", [270, 130, 375, 16], fields={
+      "label": "Title",
+    }),
+    el("editor.note-field", "text_field", [273, 176, 372, 64], fields={
+      "label": "Note",
+    }),
+    el("editor.cancel", "button", [515, 353, 66, 24], fields={
+      "label": "Cancel",
+    }),
+    el("editor.save", "button", [589, 353, 66, 24], fields={
+      "label": "Add",
+      "prominent": true,
+    }),
+  ]
+  capture(
+    "editor",
+    "editor",
+    [
+      el("sidebar", "sidebar", [0, 0, 280, 560]),
+      el("toolbar", "toolbar", [0, 0, 880, 52]),
+      ..detail,
+      ..form,
+    ],
+    platform="macOS",
+    host="macOS",
+    size="880x560",
+  )
+}
+
+///|
+test "form_detail: a Mac's editor sheet over the window is no opened item; the same fields opened beside the sidebar are" {
+  let list = capture("list", "list", [line("t", "Clouds", [16, 120, 90, 40])])
+  assert_eq(barred([list, mac_editor()]), [])
+  assert_eq(barred([list, mac_editor(sheet=false)]), [
+    ("form_detail:editor", "review"),
+  ])
+}
