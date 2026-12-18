@@ -844,17 +844,29 @@ pub(all) enum Given {
 }
 
 ///|
-/// A record's JSON read, refused when its shape is wrong.
+/// A record's JSON read, refused when its shape is wrong. Whether it is as
+/// `review run` wrote it is judged on that JSON, not on what is read of it,
+/// so a field read in by default (a preference's margin, in a record from
+/// before margins) does not alter it: one that matches its digest is sealed
+/// again as read; another keeps the digest it claims, which it then does
+/// not match (`intact`).
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
     "preferences", "notes", "uncompared", "digest",
   ])
+  let claimed = o.string("digest")
+  let written = json is Object(fields) &&
+    ({
+      let body = fields.copy()
+      body.remove("digest")
+      digest(Json::object(body).stringify()) == claimed
+    })
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
     None => raise @input.BadInput("the review record lacks `verdict`")
   }
-  {
+  let r = {
     request: o.string("request"),
     revision: o.string("revision"),
     reviewer: o.string("reviewer"),
@@ -898,7 +910,12 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       .items("uncompared")
       .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
     ),
-    digest: o.string("digest"),
+    digest: claimed,
+  }
+  if written {
+    { ..r, digest: r.seal(), }
+  } else {
+    r
   }
 }
 
