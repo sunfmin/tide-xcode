@@ -195,7 +195,7 @@ pub impl @help.Table for Rule with fn help(self) {
     ImageLabel =>
       "Warning. An `image` neither `hidden` from VoiceOver, as a decorative one is, nor given a `label` (AD-083, AD-084)."
     Token =>
-      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of a sidebar or an inspector at regular width (an iPad's, iPhone Duo's unfolded), nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill; nor is a List's row that keeps the system's selection, a `container` holding a `selected` element in the grey iOS selects a row in (systemGray4), which on a regular-width iPad runs on under the inspector's glass to the window's edge. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
+      "Warning. A `foreground` or `background` that is no color token of the design system as the capture's platform draws it in that appearance: a system color at its value there, a translucent one over the element's `background`, a background over the window. No text a host captured is judged, as its colors are `measured`, near its token's and not exact (counted under `unjudged`): draw every text in a token of `DesignTokens.Colors`. The background of a Mac sheet is the system's. Its contents are judged. A `container`, `sidebar` or `toolbar` filled with a system background a stock container draws (a grouped List's or Form's background and sections, elevated in a sheet or a split view's column) is the system's, not judged; nor is a `container` under a bar or between it and the window's edge, where iOS fades what scrolls there, all of it or all but a strip under 3 points thick, which may be only a separator: the host reads no `background` of it (counted under `unjudged`): `scroll:` the scenario to show it in the open; nor is what only shows the Liquid Glass of a sidebar or an inspector at regular width (an iPad's, iPhone Duo's unfolded), nor a stock grouped Form's sections on that glass, of which the host reads no `background`, where a row or a column the app fills is; nor is a Mac `Table`'s row, alternating or selected, its cells `container`s that are a `part`, nor the Table around them where it shows a row's fill; nor is a List's row that keeps the system's selection, a `container` holding a `selected` element in the grey iOS selects a row in (systemGray4), which on a regular-width iPad runs on under the inspector's glass to the window's edge. The fix names the system color it is, if any (AD-021, AD-022, AD-159, AD-182)."
     Repeated =>
       "Warning, taste. The same visible `text` on two or more `text` or `text_field` elements of one capture: a navigation title, a heading and a field saying one thing. A Mac sheet and its presenting window are judged separately. Left out: a macOS window's title (`navigation-title`) beside the `text_field` that reads the same, as the window is named by the item opened, whose name that field edits, and beside the one row of its `sidebar` that reads the same, whose selection names the window (AD-177); any other `text` reading the same as the title still counts, the heading of an item read in the window's pane or inspector among them, as the window's title is that item's one title on the Mac (ADR 0090), as does an iPhone's or iPad's bar title over its field; and a Mac `Table`'s values, which may be equal in two rows or name what a title does: what a cell (a `container` that is a `part`) holds is compared within that cell alone (AD-143, AD-144)."
     Primary =>
@@ -209,7 +209,7 @@ pub impl @help.Table for Rule with fn help(self) {
     Readable =>
       "Warning, taste. In a wide window (macOS, or iPadOS at least \{regular_least} pt wide, an iPad at regular width): a `text_field` wider than \{field_most} pt or \{field_share * 100.0}% of the window, or a control row whose stock `part` (an iOS Toggle's switch) sits further than that from the row's leading edge, its label; on any platform, text long enough to fill a line holding more than \{line_most} characters, counted as its width over half its points (AD-168, AD-169)."
     Card =>
-      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns, a Mac `Table`'s rows) makes no card; what the app fills in a Table's cell does (AD-170, AD-161, AD-150)."
+      "Warning, taste. A `container` with its own `background`, inset from the window's sides, inside another such card; on macOS any such card, a shell the window does not need. A fill a stock container draws (a grouped List's or Form's sections, a split view's columns, a Mac sheet, a Mac `Table`'s rows) makes no card. An inset card the app draws in a sheet or a Table's cell still counts (AD-170, AD-161, AD-150)."
     Backgrounds =>
       "Warning, taste. Full-width `container`s of one capture with more than one `background`, a band of one fill over another (toolbars, sidebars, a Mac `Table`'s rows and a List's row in the system's selection, the system's, are not counted) (AD-162, AD-171)."
     Spacing =>
@@ -316,8 +316,14 @@ fn Gather::found(self : Gather) -> Array[Found] {
 /// Whether `e` is a stock container filled with the system's own color (a
 /// List's or a Form's grouped background or section, a sidebar, a split
 /// view's column), with a Table's rows' or a List's selection: a fill the
-/// app did not choose.
-fn Capture::stock(self : Capture, e : Element) -> Bool {
+/// app did not choose. For fills and cards the Mac sheet itself counts
+/// too. It sets no row spacing for the controls inside it.
+fn Capture::stock(
+  self : Capture,
+  e : Element,
+  sheet~ : Element? = None,
+) -> Bool {
+  (sheet is Some(s) && s == e) ||
   self.table_fill(e) ||
   self.list_selection(e) ||
   (
@@ -886,6 +892,7 @@ pub fn run(
   for c in captures {
     let id = c.id()
     let appearance = c.variant.appearance
+    let sheet = c.sheet()
     for e in c.elements {
       if e.hidden {
         continue
@@ -922,7 +929,7 @@ pub fn run(
       let bg = exact(e.background)
       // A foreground is drawn over its background; a background over the
       // window, unless a stock container draws it.
-      let fill = if c.stock(e) { None } else { bg }
+      let fill = if c.stock(e, sheet~) { None } else { bg }
       for drawn in [(fg, bg), (fill, None)] {
         if drawn.0 is Some(rgb) &&
           system.token_of(

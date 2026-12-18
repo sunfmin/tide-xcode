@@ -561,7 +561,8 @@ fn taste(c : Capture, gather : Gather) -> Unit {
   // Compare a Table's values within each cell, then the remaining text
   // within the sheet or the window that shows it.
   let groups = shown.filter(Element::table_part)
-  if c.sheet() is Some(sheet) {
+  let sheet = c.sheet()
+  if sheet is Some(sheet) {
     groups.push(sheet)
   }
   let said : Array[(String, String?, Array[Element])] = []
@@ -807,7 +808,7 @@ fn taste(c : Capture, gather : Gather) -> Unit {
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
     let around = parent(filled, e, window=win)
     inset &&
-    !c.stock(e) &&
+    !c.stock(e, sheet~) &&
     (match around {
       Some(a) => a.background != e.background
       None => true
