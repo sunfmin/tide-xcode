@@ -1,0 +1,10 @@
+{
+  "tree": "e65dfceeee0256c17f995f282c1f702a7124c171+d1fba762150c532c",
+  "lines": 481,
+  "serves": "tide-xcode#421",
+  "considered": "review/chart.mbt's picture reading (Bitmap::blank, plotted), reused and generalised to read_off; project/tasks.mbt's plan section reader, not reusable as project imports review; the reviewer's prose instruction, kept for what is not measured",
+  "reviewer": "codex:01a28841-ab60-7120-90f6-70a301d5d663:default",
+  "author": "claude-code:6ab6687c-92a8-55f2-89e9-f34fcd51acaa:opus",
+  "cut": "In review/bitmap.mbt, review/chart.mbt and review/ink.mbt, share one helper for pixel scale and clipped frame bounds, and reuse runs with a one-pixel gap to find contiguous separator rows instead of scanning them with a second pair of loops. In review/reference.mbt, reuse Capture::measured to select captures and emit both compact readout warnings through one gather.add call, preserving their wording and range-first precedence.",
+  "answer": "Did each: Bitmap::clip shared by blank and ink, separators found by runs(wide, 1.0), followed selects by Capture::measured, the compact readout's range and plan warnings go through one gather.add; findings on the trials unchanged, review tests 156 of 156"
+}

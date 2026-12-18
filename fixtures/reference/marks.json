@@ -1,0 +1,17 @@
+{
+"kind": "tide-xcode.reference-marks",
+"version": 1,
+"causes": [
+{"mark": "true", "why": "grybai's iPhone row: a check, its words, a 64 pt drawing and a chevron, four things where a reference's row carries three; the plan departs from the drawing's width alone (tide-xcode#421)"},
+{"mark": "true", "why": "grybai's iPad sidebar of 280 pt: a name and its Latin name wrap, `Orange birch bolete / Leccinum versipelle / Edible` 2 + 2 + 1 lines, where a reference's row holds three (tide-xcode#421)"},
+{"mark": "true", "why": "kiselo's Mac readout, 62 pt figures as on the iPhone, in the starter's 880 x 560 window; the plan's `keeps its size` names no departure (tide-xcode#421)"},
+{"mark": "true", "why": "shamba's iPad: three plots of 300 pt fill y 154 to 845, the 531 pt under them bare, where a plan of a place takes the window; the plan departs from the plots' positions alone (tide-xcode#421)"}
+],
+"marks": [
+["grybai", "reference:list/list-loaded#row-things", "a row carries 4 things (`container-3`), where a row of a reference carries 3 at most (`tide-xcode help screens`, a reference)", 0],
+["grybai", "reference:list/list-loaded#row-lines", "a row holds 5 lines of text (`container-7`), where a row of a reference holds 3 at most (`tide-xcode help screens`, a reference)", 1],
+["grybai", "reference:list/list-loaded#row-lines", "a row holds 5 lines of text (`container-8`), where a row of a reference holds 3 at most (`tide-xcode help screens`, a reference)", 1],
+["kiselo", "reference:list/list-loaded#readout-wide", "the readout `batch.readout` keeps the iPhone's size in the 880x560 window of macOS: its figures 63.5 pt tall, the iPhone's 62.5, where a tool of one value's readout grows with the window's height and the Mac's window opens about its size (`tide-xcode help screens`, a tool of one value)", 2],
+["shamba", "reference:list/list-loaded#bare", "the content leaves 39% of the 1032x1376 window of iPadOS bare below or beside it, where a plan of a place takes the whole window (`tide-xcode help screens`, a plan of a place)", 3]
+]
+}

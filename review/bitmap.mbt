@@ -100,3 +100,55 @@ pub fn one_version(a : Bytes, b : Bytes) -> Bool {
   }
   true
 }
+
+///|
+/// The color most of the box from `(x0, y0)` to `(x1, y1)`, in pixels,
+/// shows: its background, as red, green and blue.
+fn Bitmap::background(
+  self : Bitmap,
+  x0 : Int32,
+  y0 : Int32,
+  x1 : Int32,
+  y1 : Int32,
+) -> (Int32, Int32, Int32) {
+  let counts : Map[Int32, Int32] = Map([])
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      let (r, g, b) = self.rgb(x, y)
+      let key = (r << 16) | (g << 8) | b
+      counts[key] = counts.get(key).unwrap_or(0) + 1
+    }
+  }
+  let mut bg = 0
+  let mut most = -1
+  for key, n in counts {
+    if n > most || (n == most && key < bg) {
+      bg = key
+      most = n
+    }
+  }
+  ((bg >> 16) & 255, (bg >> 8) & 255, bg & 255)
+}
+
+///|
+/// The pixels of `frame`, in points, of a picture whose window is `window`
+/// points wide: its pixels a point, and the box it covers in the picture,
+/// `(x0, y0, x1, y1)`, clipped to it. None where the window is unknown.
+fn Bitmap::clip(
+  self : Bitmap,
+  frame : Box,
+  window : Double,
+) -> (Double, Int32, Int32, Int32, Int32)? {
+  guard window > 0.0 else { return None }
+  let scale = self.width.to_double() / window
+  let px = (v : Double) => (v * scale).round().to_int()
+  Some(
+    (
+      scale,
+      @cmp.maximum(px(frame.x), 0),
+      @cmp.maximum(px(frame.y), 0),
+      @cmp.minimum(px(frame.x + frame.w), self.width),
+      @cmp.minimum(px(frame.y + frame.h), self.height),
+    ),
+  )
+}

@@ -1645,3 +1645,21 @@ name = "the-starters-plan-names-its-tasks"
 says = "The starter's plan names its own three, whose scenarios are its core flows, and says they are to delete, not to keep."
 source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
 check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest"]
+
+[[promise]]
+name = "the-references-numbers-are-measured"
+says = "`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names."
+source = "docs/adr/0086-the-references-numbers-are-measured.md:7"
+check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a plan of a place leaving a wide window bare under its marks warns", "test reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns", "test Reference::read: the kind named first, the departures, the readout's size"]
+
+[[promise]]
+name = "a-named-departure-is-no-reference-finding"
+says = "A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number"
+source = "docs/adr/0086-the-references-numbers-are-measured.md:13"
+check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns"]
+
+[[promise]]
+name = "a-rows-things-and-lines-are-read-off-the-picture"
+says = "On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture."
+source = "docs/adr/0086-the-references-numbers-are-measured.md:9"
+check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a row alone, or a container not stacked on another, is no row"]

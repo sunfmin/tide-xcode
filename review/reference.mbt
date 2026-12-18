@@ -1,0 +1,449 @@
+///|
+/// The kinds of screen `tide-xcode help screens` measures, one of which the
+/// design plan's `## Reference` says its first screen follows.
+#derive(Eq, Debug)
+pub(all) enum Kind {
+  Log
+  Collection
+  Place
+  Lookup
+  Tool
+  Conversation
+  Opened
+  Form
+}
+
+///|
+/// Every kind, as `help screens` lists them.
+let kinds : Array[Kind] = [
+  Log,
+  Collection,
+  Place,
+  Lookup,
+  Tool,
+  Conversation,
+  Opened,
+  Form,
+]
+
+///|
+/// The words a plan names the kind by, as `help screens` heads it.
+pub fn Kind::phrase(self : Kind) -> String {
+  match self {
+    Log => "a log"
+    Collection => "a collection"
+    Place => "a plan of a place"
+    Lookup => "a reference"
+    Tool => "a tool of one value"
+    Conversation => "a conversation"
+    Opened => "an opened item"
+    Form => "a form"
+  }
+}
+
+///|
+/// Whether the kind's Wide says its content takes the window: a drawing, a
+/// grid or a chart across it.
+fn Kind::takes_window(self : Kind) -> Bool {
+  self is (Log | Collection | Place)
+}
+
+///|
+/// What a design plan's `## Reference` gives `check`: the kind it follows,
+/// each departure it names, lowercased, and the readout's size in points
+/// it takes, if it says one.
+#derive(Eq, Debug)
+pub struct Reference {
+  kind : Kind
+  departures : Array[String]
+  readout : Double?
+}
+
+///|
+/// The plan's `## Reference` read: none when it has none, or names none of
+/// the kinds. Its kind is the one named first; a departure is a line's text
+/// from its word `depart` (`Departs:`, `Departure:`) on; the readout's
+/// size is the first `<n> pt` after the word `readout`, outside them.
+pub fn Reference::read(plan : String) -> Reference? {
+  let lines = plan.split("\n").map(l => l.to_owned().to_lower()).collect()
+  guard lines.search("## reference") is Some(start) else { return None }
+  let section = lines[start + 1:]
+    .iter()
+    .take_while(l => !l.has_prefix("## "))
+    .collect()
+  let departs = []
+  let taken = StringBuilder()
+  for line in section {
+    match line.find("depart") {
+      Some(at) => {
+        departs.push(line[at:].to_owned())
+        taken.write_string(line[:at].to_owned())
+      }
+      None => taken.write_string(line)
+    }
+    taken.write_char('\n')
+  }
+  let taken = taken.to_string()
+  let mut first : (Int32, Kind)? = None
+  for kind in kinds {
+    if named_at(taken, kind.phrase()) is Some(at) &&
+      !(first is Some((before, _)) && before <= at) {
+      first = Some((at, kind))
+    }
+  }
+  guard first is Some((_, kind)) else { return None }
+  let readout = match taken.find("readout") {
+    Some(at) => points_in(taken[at:].to_owned())
+    None => None
+  }
+  Some({ kind, departures: departs, readout, })
+}
+
+///|
+/// Where `phrase` first stands in `text` as words of its own: no letter
+/// right before or after it (`a log`, never `a logo`).
+fn named_at(text : String, phrase : String) -> Int32? {
+  let letter = (c : Char) => c.is_ascii_alphabetic()
+  let mut from = 0
+  while text[from:].find(phrase) is Some(at) {
+    let at = from + at
+    let end = at + phrase.length()
+    let before = at == 0 || !letter(text[at - 1:at].iter().head().unwrap())
+    let after = end >= text.length() ||
+      !letter(text[end:end + 1].iter().head().unwrap())
+    if before && after {
+      return Some(at)
+    }
+    from = at + 1
+  }
+  None
+}
+
+///|
+/// The first number `text` writes before ` pt`.
+fn points_in(text : String) -> Double? {
+  let mut from = 0
+  while text[from:].find(" pt") is Some(at) {
+    let end = from + at
+    let mut start = end
+    while start > 0 &&
+          text[start - 1:start].iter().head().unwrap().is_ascii_digit() {
+      start -= 1
+    }
+    if start < end {
+      return Some(@string.parse_double(text[start:end].to_owned())) catch {
+        _ => None
+      }
+    }
+    from = end + 1
+  }
+  None
+}
+
+///|
+/// Whether a departure the plan names speaks of one of `words`, each a word
+/// of its own, and, `also` given, of one of those too.
+fn Reference::departs(
+  self : Reference,
+  words : Array[String],
+  also~ : Array[String] = [],
+) -> Bool {
+  let speaks = (d : String, of : Array[String]) => {
+    of.iter().any(w => named_at(d, w) is Some(_))
+  }
+  self.departures
+  .iter()
+  .any(d => speaks(d, words) && (also.is_empty() || speaks(d, also)))
+}
+
+///|
+/// The scenario of the main screen holding its content, as the starter
+/// names it: the first screen the Reference's numbers are measured on.
+let loaded_state : String = "list-loaded"
+
+///|
+/// The most things a row carries, and the most lines of text it holds:
+/// `help screens`, every kind's row and a reference's.
+let row_carries_most : Int32 = 3
+
+///|
+/// The share of a wide window the content may leave bare below or beside
+/// it, where its kind's content takes the window.
+let bare_most : Double = 0.25
+
+///|
+/// The type sizes of a tool of one value's readout on the iPhone, in
+/// points: `help screens`.
+let readout_range : (Double, Double) = (28.0, 100.0)
+
+///|
+/// How far, as a share, a readout's size may stand from a number it is held
+/// to, as its figures are read off the picture.
+let readout_within : Double = 0.1
+
+///|
+/// The height of SF's figures, of their type size: a readout's points are
+/// its figures' height over it.
+let figures_em : Double = 0.705
+
+///|
+/// The tallest row a list's row is, in points: a container taller is a
+/// group of them, a card or a pane.
+let row_tallest : Double = 200.0
+
+///|
+/// The rows of a list in `c`: `container`s, none a section's header, whose
+/// boxes stack on one another's with the same leading edge and width, each
+/// holding something.
+fn Capture::rows(self : Capture) -> Array[Element] {
+  let boxes = self.elements
+    .iter()
+    .filter(e => {
+      e.role == "container" &&
+      !e.hidden &&
+      !e.heading &&
+      !e.part &&
+      e.box() is Some(b) &&
+      b.h <= row_tallest
+    })
+    .collect()
+  boxes.filter(e => {
+    guard e.box() is Some(b) else { false }
+    let stacked = boxes
+      .iter()
+      .any(o => {
+        o.id != e.id &&
+        o.box() is Some(ob) &&
+        (ob.x - b.x).abs() < 0.5 &&
+        (ob.w - b.w).abs() < 0.5 &&
+        ((ob.y + ob.h - b.y).abs() <= 1.0 || (b.y + b.h - ob.y).abs() <= 1.0)
+      })
+    stacked &&
+    self.elements
+    .iter()
+    .any(t => {
+      t.role != "container" && !t.hidden && t.box() is Some(tb) && tb.within(b)
+    })
+  })
+}
+
+///|
+/// The readout of `c`: of its texts outside a bar, none a heading, the one
+/// whose tallest line of ink is tallest, read off the picture; and that
+/// line's height in points.
+fn Capture::readout(self : Capture) -> (Element, Double)? {
+  let bars = self.elements.iter().filter(e => e.role == "toolbar").collect()
+  let mut best : (Element, Double)? = None
+  for e in self.elements {
+    guard e.role == "text" &&
+      !e.hidden &&
+      !e.heading &&
+      e.ink is Some(ink) &&
+      !held(e, bars) else {
+      continue
+    }
+    if !(best is Some((_, tallest)) && tallest >= ink.tallest) {
+      best = Some((e, ink.tallest))
+    }
+  }
+  best
+}
+
+///|
+/// Whether `c` is drawn at compact width on an iPhone.
+fn Capture::compact(self : Capture) -> Bool {
+  self.variant.platform is IOS &&
+  window(self.variant) is Some(w) &&
+  w.w < regular_least
+}
+
+///|
+/// Whether `c` is a wide window: the Mac's, or a regular-width iPad's.
+fn Capture::wide(self : Capture) -> Bool {
+  match self.variant.platform {
+    MacOS => true
+    IPadOS => window(self.variant) is Some(w) && w.w >= regular_least
+    IOS => false
+  }
+}
+
+///|
+/// The words a departure names a wide window of `c` by.
+fn Capture::wide_words(self : Capture) -> Array[String] {
+  let named = if self.variant.platform is MacOS { "mac" } else { "ipad" }
+  [named, "wide", "window"]
+}
+
+///|
+/// The share of the wide window of `c` that its content leaves bare, below
+/// it or beside it, in the pane beside its sidebar; none where its content
+/// goes on past the capture, or it holds none.
+fn Capture::bare(self : Capture) -> Double? {
+  guard self.beyond is None && window(self.variant) is Some(w) else {
+    return None
+  }
+  let rtl = self.right_to_left
+  let led = w.led(rtl)
+  let mut lead = led.x
+  for e in self.elements {
+    guard e.box() is Some(b) && !e.hidden else { continue }
+    let side = e.role == "sidebar" ||
+      (
+        e.role == "container" &&
+        b.h >= w.h - 0.5 &&
+        b.w <= w.w * 0.4 &&
+        (b.led(rtl).x - led.x).abs() < 0.5
+      )
+    if side {
+      lead = @cmp.maximum(lead, b.led(rtl).x + b.w)
+    }
+  }
+  let bars = self.elements.iter().filter(e => e.role == "toolbar").collect()
+  let mut foot : Double? = None
+  let mut trail = lead
+  for e in self.elements {
+    guard !grouping(e.role) &&
+      !e.hidden &&
+      e.id != "navigation-title" &&
+      e.box() is Some(b) &&
+      b.led(rtl).x >= lead - 0.5 &&
+      !held(e, bars) else {
+      continue
+    }
+    foot = Some(@cmp.maximum(foot.unwrap_or(0.0), b.y + b.h))
+    trail = @cmp.maximum(trail, b.led(rtl).x + b.w)
+  }
+  guard foot is Some(foot) && led.x + w.w > lead else { return None }
+  let below = (w.h - foot) / w.h
+  let beside = (led.x + w.w - trail) / (led.x + w.w - lead)
+  Some(@cmp.maximum(below, beside))
+}
+
+///|
+/// A percentage as the messages write it.
+fn percent(share : Double) -> String {
+  "\{(share * 100.0).round().to_int()}%"
+}
+
+///|
+/// What `reference` finds in `captures` against the plan's `## Reference`,
+/// `followed`: on the first screen holding content (`loaded_state`), at the
+/// base text size, each number of its kind the element tree and the picture
+/// give, unless a departure the plan names speaks of it.
+fn followed(
+  captures : Array[Capture],
+  followed : Reference,
+  gather : Gather,
+) -> Unit {
+  let kind = followed.kind
+  let screens = "`tide-xcode help screens`, \{kind.phrase()}"
+  let loaded = captures.filter(c => c.measured())
+  for c in loaded {
+    let place = "\{c.screen}/\{c.state}"
+    // Rows: three things at most, and three lines of text.
+    let rows = c.rows()
+    let most = (measure : (Ink) -> Int32) => {
+      let mut found : (Element, Int32)? = None
+      for r in rows {
+        guard r.ink is Some(ink) else { continue }
+        if measure(ink) > row_carries_most &&
+          !(found is Some((_, n)) && n >= measure(ink)) {
+          found = Some((r, measure(ink)))
+        }
+      }
+      found
+    }
+    if !followed.departs(["things"]) && most(i => i.things) is Some((r, n)) {
+      gather.add(
+        Referenced.finding(
+          "\{place}#row-things",
+          "a row carries \{n} things (`\{r.id}`), where a row of \{kind.phrase()} carries \{row_carries_most} at most (\{screens})",
+          "drop what the row need not carry (a chevron, a second picture), or name the departure in the plan's `## Reference`: a `Departs:` line saying how many things its row carries and why",
+        ),
+        c.id(),
+      )
+    }
+    if !followed.departs(["lines"]) && most(i => i.lines) is Some((r, n)) {
+      gather.add(
+        Referenced.finding(
+          "\{place}#row-lines",
+          "a row holds \{n} lines of text (`\{r.id}`), where a row of \{kind.phrase()} holds \{row_carries_most} at most (\{screens})",
+          "give the row's column the width its words need, or say less in it, or name the departure in the plan's `## Reference`: a `Departs:` line saying how many lines its row holds and why",
+        ),
+        c.id(),
+      )
+    }
+    // A wide window the content takes whole.
+    if kind.takes_window() &&
+      c.wide() &&
+      !followed.departs(c.wide_words()) &&
+      c.bare() is Some(share) &&
+      share > bare_most {
+      gather.add(
+        Referenced.finding(
+          "\{place}#bare",
+          "the content leaves \{percent(share)} of the \{c.variant.size} window of \{c.variant.platform.name()} bare below or beside it, where \{kind.phrase()} takes the whole window (\{screens})",
+          "let the content grow with the window (`tide-xcode help design`, Fit), or name the departure in the plan's `## Reference`: a `Departs:` line saying what the window of \{c.variant.platform.name()} holds and why",
+        ),
+        c.id(),
+      )
+    }
+  }
+  guard kind is Tool &&
+    !followed.departs(["readout"], also=["pt", "size", "sized"]) else {
+    return
+  }
+  // A tool of one value's readout, its points read off its figures.
+  let (least, most) = readout_range
+  for c in loaded {
+    guard c.readout() is Some((e, tall)) else { continue }
+    let size = tall / figures_em
+    let place = "\{c.screen}/\{c.state}"
+    if c.compact() {
+      let drawn = "the readout `\{e.id}` is drawn at about \{pt(size)} pt (its figures \{pt(tall)} pt tall)"
+      let off = if size < least * (1.0 - readout_within) ||
+        size > most * (1.0 + readout_within) {
+        Some(
+          (
+            "\{drawn}, outside \{kind.phrase()}'s \{pt(least)} to \{pt(most)} pt (\{screens})",
+            "draw the readout in the kind's range, or name the departure in the plan's `## Reference`: a `Departs:` line saying the readout's size and why",
+          ),
+        )
+      } else if followed.readout is Some(taken) &&
+        (size - taken).abs() > taken * readout_within {
+        Some(
+          (
+            "\{drawn}, where the plan's Reference takes \{pt(taken)} pt",
+            "draw the readout at the size the plan takes, or correct the plan's number",
+          ),
+        )
+      } else {
+        None
+      }
+      if off is Some((message, fix)) {
+        gather.add(Referenced.finding("\{place}#readout", message, fix), c.id())
+      }
+    } else if c.wide() && !followed.departs(c.wide_words()) {
+      let phone = loaded
+        .iter()
+        .find_first(p => {
+          p.compact() &&
+          p.screen == c.screen &&
+          p.variant.appearance == c.variant.appearance &&
+          p.variant.locale == c.variant.locale
+        })
+        .bind(p => p.readout())
+      guard phone is Some((_, phone)) else { continue }
+      if tall <= phone * (1.0 + readout_within) {
+        gather.add(
+          Referenced.finding(
+            "\{place}#readout-wide",
+            "the readout `\{e.id}` keeps the iPhone's size in the \{c.variant.size} window of \{c.variant.platform.name()}: its figures \{pt(tall)} pt tall, the iPhone's \{pt(phone)}, where \{kind.phrase()}'s readout grows with the window's height and the Mac's window opens about its size (\{screens})",
+            "grow the readout with the window's height, or open the window about the readout's size (`window` in the design system), or name the departure in the plan's `## Reference`: a `Departs:` line saying what the wide window does with the readout and why",
+          ),
+          c.id(),
+        )
+      }
+    }
+  }
+}
