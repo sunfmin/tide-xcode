@@ -1561,6 +1561,12 @@ source = "docs/adr/0083-concepts-that-differ-in-kind-come-first.md:11"
 check = ["test the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn"]
 
 [[promise]]
+name = "base-last-names-the-last-reviewed-evidence"
+says = "`review request` and `review check` take `--base last`: beside `--evidence`, the whole evidence when it is marked and is not `--evidence` itself, as for partial evidence; else `.build/tide/evidence.reviewed/`; else no base, every capture in scope, as on a first review."
+source = "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:9"
+check = ["test the evidence a review check passed on is kept when evidence runs again, and --base last names it: only what changed since is in scope"]
+
+[[promise]]
 name = "check-refuses-a-plan-without-its-core-tasks"
 says = "`tide-xcode check` refuses with `bad_project` before it builds anything when the plan names no core tasks, or fewer than three or more than five."
 source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:11"

@@ -98,6 +98,10 @@ pub fn readiness(Manifest, yaml~ : String, privacy~ : String?, icon~ : Bool, sou
 
 pub let retired_hosts : Array[String]
 
+pub let reviewed_evidence_dir : String
+
+pub let reviewed_mark : String
+
 pub fn screenshot_gaps(Array[Shot], ((String) -> (Int32, Int32, Bool, String?)?)?, today~ : String) -> Array[Gap]
 
 pub let screenshots_dir : String
