@@ -1479,6 +1479,39 @@ test "a Form's stock rows, as each host reads them, trip no size, spacing or rep
 }
 
 ///|
+test "spacing: a grouped Form's section gaps in an inspector's glass are the system's; the same gaps the app sets outside one are judged" {
+  // Parikrama's detail in `wide`'s inspector on the 13-inch iPad, as the
+  // host reads it in the QA trial of 0.1.117: each section and each section's header
+  // a `container` around its one element, on glass, with no `background`,
+  // 17.5 pt from a section's foot to the next header.
+  let glass = (id, frame) => el(id, "container", frame)
+  let form = [
+    glass("container-6", [688, 86, 328, 54.5]),
+    line("detail.title", "Main Gate", [688, 86, 328, 54.5]),
+    glass("container-3", [688, 140.5, 328, 52]),
+    el("detail.toggle", "button", [688, 140.5, 328, 52], fields={
+      "label": "Mark as Not Passed",
+    }),
+    glass("container-7", [688, 210, 328, 40.5]),
+    line("text-3", "On the Ring", [688, 210, 328, 40.5]),
+    glass("container-4", [688, 250.5, 328, 74]),
+    line("text-2", "South side, by the main gate", [688, 250.5, 328, 74]),
+    glass("container-8", [688, 342, 328, 40.5]),
+    line("text-4", "Note", [688, 342, 328, 40.5]),
+    glass("container-5", [688, 382.5, 328, 94.5]),
+    line("detail.note", "Where the walk starts.", [688, 382.5, 328, 94.5]),
+  ]
+  let inspector = glass("container-2", [672, 0, 360, 1376])
+  let found = elements => {
+    finds("spacing", elements, platform="iPadOS", size="1032x1376")
+  }
+  assert_eq(found([inspector, ..form]), [])
+  // Outside an inspector the host reads a stock section's fill: one it
+  // reads none of is the app's, and its gaps are judged.
+  assert_eq(found(form), ["spacing:S/s#text-3", "spacing:S/s#text-4"])
+}
+
+///|
 test "a Form row's own button and repeated text are judged" {
   let button = (frame : Array[Double]) => {
     el("go", "button", frame, fields={ "label": "Go" })

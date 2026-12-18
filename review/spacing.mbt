@@ -113,9 +113,16 @@ fn spacing(
   // a scroll bar), a row or a header a stock List lays out is as wide as
   // its section, and a Mac columns Form sets its rows' labels and controls.
   // A drawing's marks are spaced by what they measure (a plan's paths at
-  // its scale), not by a stack's spacing.
+  // its scale), not by a stack's spacing. In an inspector at regular width
+  // a grouped Form's sections and headers are on its glass, and the host
+  // reads no fill of them: a `container` there with no `background` is one.
   let form = columns_form(c, boxes)
   let drawing = c.drawing()
+  let inspectors = c.inspectors()
+  let section = (s : Element) => {
+    grouping(s.role) &&
+    (c.stock(s) || (s.background is None && held(s, inspectors)))
+  }
   let mine = boxes.mapi((i, e) => {
     guard !form[i] && !drawing.contains(e.id) else { return false }
     guard e.box() is Some(eb) else { return false }
@@ -123,8 +130,7 @@ fn spacing(
       .iter()
       .any(s => {
         s.id != e.id &&
-        grouping(s.role) &&
-        c.stock(s) &&
+        section(s) &&
         s.box() is Some(sb) &&
         (eb.x - sb.x).abs() <= 0.5 &&
         (eb.w - sb.w).abs() <= 0.5
