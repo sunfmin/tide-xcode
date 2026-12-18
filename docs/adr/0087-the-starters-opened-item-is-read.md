@@ -1,4 +1,4 @@
-# 0085 · The starter's opened item is read, its editor a sheet
+# 0087 · The starter's opened item is read, its editor a sheet
 
 Accepted 2026-12-18, Claude for Felix, once [ADR 0082](0082-the-subjects-own-tasks-are-its-scenarios.md) had kept the starter's to-do screens.
 

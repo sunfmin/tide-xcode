@@ -4,7 +4,7 @@ Accepted 2026-12-13. Decided by the implementing agent for Felix, under ADR 0006
 
 ## Core flows
 
-A new project declares three core flows: `create-item` (the scenario `add-item`), `edit-item` (`edit-item`) and `complete-item` (`complete-item`). Each stays closed until the owner approves it (ADR 0014). Editing runs through the opened item's Edit, which opens the editor's sheet, as adding does through `+` ([ADR 0085](0085-the-starters-opened-item-is-read.md)). Recovery from a failed load stays a scenario, `recovered`, and is not a core flow.
+A new project declares three core flows: `create-item` (the scenario `add-item`), `edit-item` (`edit-item`) and `complete-item` (`complete-item`). Each stays closed until the owner approves it (ADR 0014). Editing runs through the opened item's Edit, which opens the editor's sheet, as adding does through `+` ([ADR 0087](0087-the-starters-opened-item-is-read.md)). Recovery from a failed load stays a scenario, `recovered`, and is not a core flow.
 
 ## Controls
 
