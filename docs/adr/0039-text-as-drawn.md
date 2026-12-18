@@ -4,11 +4,11 @@ Accepted and amended 2026-12-16, Claude for Felix, after a trial whose 0 errors 
 
 ## Decision
 
-A text's size and weight are read from its view; its color, and what it is drawn on, from the frame's pixels. Accessibility names a color too, but macOS answers the label color for a row drawn in grey, and no view knows what vibrancy and glass make of one. The color is the pixel furthest in contrast from the ground, as a glyph's edges are smoothed toward it.
+A text's size and weight are read from its view; its color, and what it is drawn on, from the frame's pixels. Accessibility names a color too, but macOS answers the label color for a grey row, and no view knows what vibrancy and glass make of one. The color is the pixel furthest in contrast from the ground, as glyph edges are smoothed toward it.
 
-A control's label is judged as a text is: a List row is a button. Its frame also holds an icon and lines of several colors, so it is cut into runs of ink, those twice as wide as tall are words, and the faintest is the one answered, with the smallest of its fonts.
+A control's label is judged as a text is: a List row is a button. Its frame also holds an icon and lines of several colors, so it is cut into runs of ink, those twice as wide as tall are words, and the faintest is the one answered, with its smallest font; on macOS, most words', unless a smaller asks more.
 
-Where the pixels do not tell, the fields are left out. `review request` and `review check` count under `unjudged` what each rule lacked, by reason.
+Where pixels do not tell, the fields are left out. `review request` and `review check` count under `unjudged` what each rule lacked, by reason.
 
 A measured color is near its token's, not equal to it, so `off_token` judges no text of a capture.
 
@@ -22,10 +22,10 @@ An iPhone's or iPad's stock section header, 3.6 to 3.9:1 in light, is one such d
 
 A Mac's switch draws no words, and a graphical `DatePicker` none the app sets: neither has a text color. A `DatePicker`'s field is read between the round ends of its border, which passed for words fainter than its digits.
 
-So the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass, in place of the system color it took on 2026-12-14. Rejected: the label color for all of it, which tells a done item from an open one by its check and strike alone.
+So the starter's quiet text is a grey of its own, `text.secondary`, over 4.5:1 on every surface and on the sidebar's glass, in place of the system color it took on 2026-12-14. Rejected: the label color for all of it, which tells done from open by check and strike alone.
 
 ## Limits
 
 Smoothing has small text on the Mac measured fainter than its color: 2.85:1 at 10 pt as 2.65:1. As no explanation clears an error, small text up to a tenth under its need is unjudged, not faint; large text is drawn whole and has no such margin.
 
-Text 18 pt and above is asked 3:1, so a quiet row passes at the accessibility sizes and fails at the default.
+Text 18 pt and above is asked 3:1, so a quiet row passes at accessibility sizes and fails at the default.
