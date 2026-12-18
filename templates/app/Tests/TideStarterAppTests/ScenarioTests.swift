@@ -337,21 +337,19 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(app.run.state.items, TideStarter.sample)
     }
 
-    /// The Mac window is titled by the opened item, and by the list with
-    /// none open; its toolbar holds the same items in every scenario, the +
+    /// The Mac window is titled by the item beside the list
+    /// (`AppRoot.opened(in:)`), and by the list with none; its toolbar holds the same items in every scenario, the +
     /// among them: none comes or goes as loading ends.
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
         let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) }
         var toolbars: [String: Int] = [:]
         for (id, state) in shown {
-            // Derived from what the scenario ends on, not from its id: one
-            // an app adds that ends on an opened item is held to its title.
-            let opened: Item? = {
-                guard case .detail(let id)? = state.path.last else { return nil }
-                return state.items.first { $0.id == id }
-            }()
-            let title = opened?.title ?? String(localized: StarterWord.items)
+            // Derived from what the scenario ends on, not from its id, by the
+            // root's own notion of the item beside the list: one an app adds
+            // that ends on an opened item, or an app that opens its first
+            // item first, is held to that item's title.
+            let title = AppRoot.opened(in: state)?.title ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false

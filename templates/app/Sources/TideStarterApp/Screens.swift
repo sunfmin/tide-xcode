@@ -42,8 +42,15 @@ struct AppRoot: View {
             }
     }
 
-    private var opened: Item? {
-        guard case .detail(let id)? = state.path.last else { return nil }
+    private var opened: Item? { Self.opened(in: state) }
+
+    /// The item beside the list in `state`, which the pane shows, the
+    /// sidebar selects and the Mac's window is titled by: the one the user
+    /// opened, none with none. An app that opens its first item first (`help
+    /// design`, the pane) ends the return with `?? state.items.first`, and
+    /// the starter's tests follow it.
+    static func opened(in state: AppState) -> Item? {
+        let id: String? = if case .detail(let id)? = state.path.last { id } else { nil }
         return state.items.first { $0.id == id }
     }
 

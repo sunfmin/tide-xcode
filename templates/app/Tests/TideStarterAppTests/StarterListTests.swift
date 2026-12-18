@@ -96,8 +96,9 @@ final class StarterListTests: XCTestCase {
 
     /// The starter's habit, not a state: beside a loaded list with no item
     /// open, the pane says "No Item Selected" under a heading darker than its
-    /// sentence. An app whose pane shows content of its own there has
-    /// dropped the habit, and deletes this test.
+    /// sentence. An app whose pane shows content of its own there, or that
+    /// opens its first item (`AppRoot.opened(in:)`), has dropped the habit,
+    /// and deletes this test.
     @MainActor
     func testTheEmptyPaneBesideTheListSaysNoItemSelected() throws {
         let pane = AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in }.pane

@@ -42,7 +42,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Entries looked up and read: recipes, birds, a glossary, articles. On the iPhone rows of a title in subheadline to body, three lines at most, and a thumbnail always trailing at one size (84 to 109 pt wide), so the titles make one column; a byline or time in caption (Apple News, The Athletic). The opened entry is text at body, its column no wider than about 80 characters (AD-169), at a 20 pt margin, 24 to 38 for long reading (Apple Books' reader at 38, Bear).
     #|
-    #|Wide: the entries in a sidebar of words, the opened entry in the wide pane, its text held to its readable column; the first entry opened beside the list, so the pane is never empty for a reader. Why: a reference is read, so the line's length decides more than the window's width.
+    #|Wide: the entries in a sidebar of words, the opened entry in the wide pane, its text held to its readable column; the first entry opened beside the list, so the pane is never empty for a reader: `AppRoot.opened(in:)`'s return ends with `?? state.items.first`, and the starter's `testTheEmptyPaneBesideTheListSaysNoItemSelected` is deleted (`tide-xcode help design`, the pane). Why: a reference is read, so the line's length decides more than the window's width.
     #|
     #|## A tool of one value
     #|
