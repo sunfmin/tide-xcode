@@ -65,13 +65,9 @@ fn runs(marks : Array[Bool], gap : Double) -> Array[(Int32, Int32)] {
 /// What `frame`, in points, of a capture whose window is `window` points
 /// wide draws, read off its picture `self`; none where it lies outside it.
 fn Bitmap::ink(self : Bitmap, frame : Box, window : Double) -> Ink? {
-  guard window > 0.0 else { return None }
-  let scale = self.width.to_double() / window
-  let px = (v : Double) => (v * scale).round().to_int()
-  let x0 = @cmp.maximum(px(frame.x), 0)
-  let y0 = @cmp.maximum(px(frame.y), 0)
-  let x1 = @cmp.minimum(px(frame.x + frame.w), self.width)
-  let y1 = @cmp.minimum(px(frame.y + frame.h), self.height)
+  guard self.clip(frame, window) is Some((scale, x0, y0, x1, y1)) else {
+    return None
+  }
   let w = x1 - x0
   let h = y1 - y0
   guard w >= 2 && h >= 2 else { return None }
@@ -90,25 +86,17 @@ fn Bitmap::ink(self : Bitmap, frame : Box, window : Double) -> Ink? {
     }
   }
   // A separator: rows of ink across the frame, no thicker than a rule.
-  let mut y = 0
-  while y < h {
-    let wide = (y : Int32) => across[y].to_double() > rule_share * w.to_double()
-    if !wide(y) {
-      y += 1
-      continue
-    }
-    let mut end = y
-    while end < h && wide(end) {
-      end += 1
-    }
-    if (end - y).to_double() <= rule_thickest * scale {
-      for yy in y..<end {
+  let wide = Array::makei(h, y => {
+    across[y].to_double() > rule_share * w.to_double()
+  })
+  for rule in runs(wide, 1.0) {
+    if (rule.1 - rule.0 + 1).to_double() <= rule_thickest * scale {
+      for y in rule.0..<=rule.1 {
         for x in 0..<w {
-          ink[yy * w + x] = false
+          ink[y * w + x] = false
         }
       }
     }
-    y = end
   }
   let bands = (from : Int32, to : Int32) => {
     let marked = Array::makei(h, y => {

@@ -326,9 +326,7 @@ fn followed(
 ) -> Unit {
   let kind = followed.kind
   let screens = "`tide-xcode help screens`, \{kind.phrase()}"
-  let loaded = captures.filter(c => {
-    c.state == loaded_state && c.variant.text_size == "large"
-  })
+  let loaded = captures.filter(c => c.measured())
   for c in loaded {
     let place = "\{c.screen}/\{c.state}"
     // Rows: three things at most, and three lines of text.
@@ -391,27 +389,28 @@ fn followed(
     let size = tall / figures_em
     let place = "\{c.screen}/\{c.state}"
     if c.compact() {
-      let off = size < least * (1.0 - readout_within) ||
-        size > most * (1.0 + readout_within)
-      if off {
-        gather.add(
-          Referenced.finding(
-            "\{place}#readout",
-            "the readout `\{e.id}` is drawn at about \{pt(size)} pt (its figures \{pt(tall)} pt tall), outside \{kind.phrase()}'s \{pt(least)} to \{pt(most)} pt (\{screens})",
+      let drawn = "the readout `\{e.id}` is drawn at about \{pt(size)} pt (its figures \{pt(tall)} pt tall)"
+      let off = if size < least * (1.0 - readout_within) ||
+        size > most * (1.0 + readout_within) {
+        Some(
+          (
+            "\{drawn}, outside \{kind.phrase()}'s \{pt(least)} to \{pt(most)} pt (\{screens})",
             "draw the readout in the kind's range, or name the departure in the plan's `## Reference`: a `Departs:` line saying the readout's size and why",
           ),
-          c.id(),
         )
       } else if followed.readout is Some(taken) &&
         (size - taken).abs() > taken * readout_within {
-        gather.add(
-          Referenced.finding(
-            "\{place}#readout",
-            "the readout `\{e.id}` is drawn at about \{pt(size)} pt (its figures \{pt(tall)} pt tall), where the plan's Reference takes \{pt(taken)} pt",
+        Some(
+          (
+            "\{drawn}, where the plan's Reference takes \{pt(taken)} pt",
             "draw the readout at the size the plan takes, or correct the plan's number",
           ),
-          c.id(),
         )
+      } else {
+        None
+      }
+      if off is Some((message, fix)) {
+        gather.add(Referenced.finding("\{place}#readout", message, fix), c.id())
       }
     } else if c.wide() && !followed.departs(c.wide_words()) {
       let phone = loaded

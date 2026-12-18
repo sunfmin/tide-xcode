@@ -129,3 +129,26 @@ fn Bitmap::background(
   }
   ((bg >> 16) & 255, (bg >> 8) & 255, bg & 255)
 }
+
+///|
+/// The pixels of `frame`, in points, of a picture whose window is `window`
+/// points wide: its pixels a point, and the box it covers in the picture,
+/// `(x0, y0, x1, y1)`, clipped to it. None where the window is unknown.
+fn Bitmap::clip(
+  self : Bitmap,
+  frame : Box,
+  window : Double,
+) -> (Double, Int32, Int32, Int32, Int32)? {
+  guard window > 0.0 else { return None }
+  let scale = self.width.to_double() / window
+  let px = (v : Double) => (v * scale).round().to_int()
+  Some(
+    (
+      scale,
+      @cmp.maximum(px(frame.x), 0),
+      @cmp.maximum(px(frame.y), 0),
+      @cmp.minimum(px(frame.x + frame.w), self.width),
+      @cmp.minimum(px(frame.y + frame.h), self.height),
+    ),
+  )
+}

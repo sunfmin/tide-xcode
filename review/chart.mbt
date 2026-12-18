@@ -32,16 +32,12 @@ let colored_most : Double = 16.0
 /// `solid_side` points but a few. Where the frame lies outside the
 /// picture, none is judged.
 fn Bitmap::blank(self : Bitmap, frame : Box, window : Double) -> Bool {
-  guard window > 0.0 else { return false }
-  let scale = self.width.to_double() / window
-  let px = (v : Double) => (v * scale).round().to_int()
-  let x0 = @cmp.maximum(px(frame.x), 0)
-  let y0 = @cmp.maximum(px(frame.y), 0)
-  let x1 = @cmp.minimum(px(frame.x + frame.w), self.width)
-  let y1 = @cmp.minimum(px(frame.y + frame.h), self.height)
+  guard self.clip(frame, window) is Some((scale, x0, y0, x1, y1)) else {
+    return false
+  }
   let w = x1 - x0
   let h = y1 - y0
-  let side = px(solid_side)
+  let side = (solid_side * scale).round().to_int()
   guard w >= side && h >= side && side > 0 else { return false }
   // The background: the color most of the frame shows.
   let (br, bgg, bb) = self.background(x0, y0, x1, y1)
