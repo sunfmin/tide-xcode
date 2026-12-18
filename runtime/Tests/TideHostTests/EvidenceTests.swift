@@ -226,6 +226,26 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(truncated([]), "no canvas told where words are drawn: as the host found it")
     }
 
+    /// A button's label broken inside a word is one it draws: a seat that
+    /// draws two initials and says "C8, Цэрэнгийн Мөнхжаргал" (Suudal, a
+    /// 2026-12-19 QA trial, 156 warnings, every one `mn`) draws one line of
+    /// words, which no word broken takes, and is whole. One that draws
+    /// "Цэрэнгийн" in 60 pt, wrapped in lines, is still broken.
+    func testAButtonDrawingOtherWordsThanItSaysIsNotBrokenInsideAWord() {
+        func truncated(said: String, points: Double, in frame: CGRect, drawing drawn: String, drawnPoints: Double) -> Bool {
+            let font = NSFont.systemFont(ofSize: points)
+            let misfit = Evidence.misfit(role: "button", NSAttributedString(string: said, attributes: [.font: font]), prompt: false, in: frame.size)
+            let text = NSAttributedString(string: drawn, attributes: [.font: NSFont.boldSystemFont(ofSize: drawnPoints)])
+            let size = text.boundingRect(with: CGSize(width: frame.width, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).size
+            let at = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+            let found = [Found(id: "many-5", role: "button", label: said, frame: frame, truncated: misfit.broken, font: TextFont(name: ".SFUI-Regular", points: points))]
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].truncated
+        }
+        let seat = CGRect(x: 822, y: 404, width: 88, height: 88)
+        XCTAssertFalse(truncated(said: "C8, Цэрэнгийн Мөнхжаргал", points: 17, in: seat, drawing: "ЦМ", drawnPoints: 13))
+        XCTAssertTrue(truncated(said: "Цэрэнгийн", points: 60, in: CGRect(x: 100, y: 100, width: 120, height: 300), drawing: "Цэрэнгийн", drawnPoints: 60))
+    }
+
     /// A text is cut when its words are wider than the one line it has and
     /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
     /// whole, wrapped between words, or wider only as they are said and not
