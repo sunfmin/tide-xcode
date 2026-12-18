@@ -233,3 +233,61 @@ test "the starter's sentences are its states' words, in each locale it has, and 
     assert_false(said.contains(label))
   }
 }
+
+///|
+test "check: a missing interpolation is named by its catalog key, each specifier its value's type" {
+  let source =
+    #|struct Plan: View {
+    #|    let days: Int
+    #|    var weight: Double
+    #|    var name: String?
+    #|    var body: some View {
+    #|        Text("\(days) days to harvest", bundle: .module)
+    #|        Text("\(name ?? "") weighs \(weight, specifier: "%.1f") kg")
+    #|        Text("\(items.count) left, \(weight)", bundle: .module)
+    #|        Text("Picked \(Date.now, format: .dateTime)")
+    #|        Text("\(1) more")
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Plan.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => (m.key, m.state, m.at)), [
+    ("%lld days to harvest", "missing", ["Sources/AApp/Plan.swift:6"]),
+    ("%@ weighs %.1f kg", "missing", ["Sources/AApp/Plan.swift:7"]),
+    ("%lld left, %lf", "missing", ["Sources/AApp/Plan.swift:8"]),
+    ("Picked %@", "missing", ["Sources/AApp/Plan.swift:9"]),
+    ("%lld more", "missing", ["Sources/AApp/Plan.swift:10"]),
+  ])
+}
+
+///|
+test "check: both literals of a conditional are keys, in Text, Label, Button and String(localized:)" {
+  let source =
+    #|Text(item.done ? "Mark as Not Harvested" : "Mark as Harvested", bundle: .module)
+    #|Label(open(of: item) ? "Close" : "Open", systemImage: "door")
+    #|Button(isOn
+    #|    ? "Stop"
+    #|    : "Start") {}
+    #|let s = String(localized: a == b ? "Same" : "Different")
+    #|let t = name ?? "Untitled"
+    #|let u = flag ? "Not" : "Keys"
+    #|Text(verbatim: flag ? "Ada" : "Lovelace")
+    #|Text(Label("Inner", systemImage: "x") == y ? "Yes" : "No")
+  let strings = @project.Strings::new(
+    catalog=Some(catalog([("Close", "translated", "Schließen")])),
+    sources=[("Sources/AApp/A.swift", source)],
+  )
+  assert_eq(strings.missing(["de"]).map(m => (m.key, m.at)), [
+    ("Mark as Not Harvested", ["Sources/AApp/A.swift:1"]),
+    ("Mark as Harvested", ["Sources/AApp/A.swift:1"]),
+    ("Open", ["Sources/AApp/A.swift:2"]),
+    ("Stop", ["Sources/AApp/A.swift:4"]),
+    ("Start", ["Sources/AApp/A.swift:5"]),
+    ("Same", ["Sources/AApp/A.swift:6"]),
+    ("Different", ["Sources/AApp/A.swift:6"]),
+    ("Inner", ["Sources/AApp/A.swift:10"]),
+    ("Yes", ["Sources/AApp/A.swift:10"]),
+    ("No", ["Sources/AApp/A.swift:10"]),
+  ])
+}
