@@ -143,9 +143,17 @@ fn evidence(
 ///|
 /// The keys of what the rules find in `captures`, all in scope, each with
 /// its severity.
-fn found(captures : Array[Json]) -> Array[(String, String)] raise {
+fn found(
+  captures : Array[Json],
+  plan? : String,
+) -> Array[(String, String)] raise {
   let e = evidence("r1", captures)
-  @review.run(e.captures(), e.captures().map(c => c.id()), system()).map(f => {
+  @review.run(
+    e.captures(),
+    e.captures().map(c => c.id()),
+    system(),
+    reference?=plan.bind(@review.Reference::read),
+  ).map(f => {
     let finding = f.finding()
     guard ToJson::to_json(finding.severity()) is String(s) else { ("", "") }
     (finding.key(), s)

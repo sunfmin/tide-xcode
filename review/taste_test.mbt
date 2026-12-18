@@ -43,20 +43,24 @@ fn finds(
   appearance~ : String = "light",
   size~ : String = "390x844",
   right_to_left~ : Bool = false,
+  plan? : String,
 ) -> Array[String] raise {
   let host = if platform == "macOS" { "macOS" } else { "iOS" }
-  found([
-    capture(
-      "S",
-      "s",
-      elements,
-      platform~,
-      host~,
-      appearance~,
-      size~,
-      right_to_left~,
-    ),
-  ])
+  found(
+    [
+      capture(
+        "S",
+        "s",
+        elements,
+        platform~,
+        host~,
+        appearance~,
+        size~,
+        right_to_left~,
+      ),
+    ],
+    plan?,
+  )
   .filter(f => f.0.has_prefix("\{rule}:"))
   .map(f => f.0)
 }
@@ -831,6 +835,48 @@ test "type_scale: six text sizes, or a heading not the largest, trips it" {
   assert_eq(finds("type_scale", [heading, big]), ["type_scale:S/s#title"])
   heading["points"] = 34.0
   assert_eq(finds("type_scale", [heading, big]), [])
+}
+
+///|
+test "type_scale: a tool of one value's readout is its hero, not text its heading must top" {
+  let tool = "# Plan\n\n## Reference\n\nFollows: a tool of one value (`tide-xcode help screens`), one readout.\n"
+  // Takaran's opened rice: a 22 pt title2 over the water to pour, 72 pt
+  // bold, 128 pt in the iPad's pane.
+  let heading = line("detail.title", "Jasmine", [16, 100, 300, 28], points=22.0)
+  heading["heading"] = true
+  let cups = line(
+    "detail.cups",
+    "2 cups of rice",
+    [16, 300, 300, 22],
+    points=17.0,
+  )
+  let water = (points : Double) => {
+    line(
+      "detail.readout",
+      "540 ml",
+      [16, 140, 300, 150],
+      points~,
+      weight="bold",
+    )
+  }
+  assert_eq(finds("type_scale", [heading, water(72.0), cups], plan=tool), [])
+  assert_eq(finds("type_scale", [heading, water(128.0), cups], plan=tool), [])
+  // A plan of another kind, or none: the readout tops the heading.
+  assert_eq(finds("type_scale", [heading, water(72.0), cups]), [
+    "type_scale:S/s#detail.title",
+  ])
+  // Text beside the readout larger than the heading still warns.
+  let note = line("detail.note", "Rinse twice", [16, 330, 300, 30], points=28.0)
+  assert_eq(finds("type_scale", [heading, water(72.0), note], plan=tool), [
+    "type_scale:S/s#detail.title",
+  ])
+  // A heading smaller than ordinary text: a 13 pt heading over 17 pt rows.
+  let small = line("rows.title", "Rice", [16, 60, 200, 16], points=13.0)
+  small["heading"] = true
+  let row = line("rows.first", "Jasmine", [16, 90, 200, 22], points=17.0)
+  assert_eq(finds("type_scale", [small, row], plan=tool), [
+    "type_scale:S/s#rows.title",
+  ])
 }
 
 ///|
