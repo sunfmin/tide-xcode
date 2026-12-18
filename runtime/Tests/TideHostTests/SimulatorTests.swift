@@ -486,7 +486,7 @@ final class SimulatorTests: XCTestCase {
             let said = "\(capture.path): \(capture.elements.map(\.id))"
             XCTAssertEqual([capture.width, capture.height], [Int(variant.width) * 2, Int(variant.height) * 2], said)
             XCTAssertEqual(capture.screen, "detail", said)
-            XCTAssertEqual(capture.elements.first { $0.id == "detail.title-field" }?.text, title, said)
+            XCTAssertEqual(capture.elements.first { $0.id == "detail.title" }?.text, title, said)
             XCTAssertEqual(capture.approximations.filter { $0.contains("not unfolded") || $0.contains("the window is the variant's size") }, [], said)
         }
         let row = { (capture: Capture) in capture.elements.first { $0.id == "item-20" }?.frame }
@@ -1001,10 +1001,8 @@ final class SimulatorTests: XCTestCase {
 
     /// An empty field's prompt is read with its color on iPhone and iPad,
     /// light and dark, whether its field is of one line or grows: iOS's own
-    /// is under 3:1, the starter's title's 4.5:1 and more. A field holding text has none.
-    /// The header naming the starter's title field reads at 4.5:1 and more
-    /// too, as iOS's own section-header grey does not in light (3.72:1 on
-    /// iPhone, 3.29:1 on iPad, iOS 27). Opt in as the tests above.
+    /// is under 3:1, the starter's editor's title's 4.5:1 and more. A field
+    /// holding text has none. Opt in as the tests above.
     func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -1012,9 +1010,9 @@ final class SimulatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
         let text = try String(contentsOf: screens, encoding: .utf8)
-        let toggle = "                Section { toggle }\n"
-        XCTAssertTrue(text.contains(toggle))
-        try text.replacingOccurrences(of: toggle, with: toggle + """
+        let note = "                    .focusable(StarterID.noteField)\n                }\n"
+        XCTAssertTrue(text.contains(note))
+        try text.replacingOccurrences(of: note, with: note + """
                         Section {
                             TextField("Line", text: .constant(""), prompt: Text("Stock line")).accessibilityIdentifier("line")
                             TextField("Tall", text: .constant(""), prompt: Text("Stock tall"), axis: .vertical).accessibilityIdentifier("tall")
@@ -1039,11 +1037,9 @@ final class SimulatorTests: XCTestCase {
                     func rgb(_ hex: String?) throws -> UInt32 { try XCTUnwrap(hex.flatMap { UInt32($0.dropFirst(), radix: 16) }, "\(said): \(element)") }
                     return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
                 }
-                XCTAssertEqual(try ["detail.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["New Item", "Stock line", "Stock tall", nil], said)
+                XCTAssertEqual(try ["editor.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["Title", "Stock line", "Stock tall", nil], said)
                 for id in ["line", "tall"] { XCTAssertLessThan(try contrast(field(id)), 3, "\(said), \(id)") }
-                let header = try XCTUnwrap(elements.first { $0.role == "text" && $0.text?.lowercased() == "title" }, "\(said): \(elements)")
-                XCTAssertGreaterThanOrEqual(try contrast(header), 4.5, "\(said), the title's header")
-                let title = try contrast(field("detail.title-field"))
+                let title = try contrast(field("editor.title-field"))
                 XCTAssertGreaterThanOrEqual(title, 4.5, said)
                 print("the starter's prompt, \(said): \(title)")
             }
@@ -1430,8 +1426,8 @@ final class SimulatorTests: XCTestCase {
                 let said = "\(scenario) \(locale) \(textSize)"
                 XCTAssertEqual(read[2], width, "read: \(said)")
                 XCTAssertEqual(Double(drawn) / 2, read[2], accuracy: 1, "drawn: \(said)")
-                guard let field = shown.first(where: { $0.id == "detail.title-field" })?.frame else { continue }
-                // The opened item's row, the narrowest box around its field:
+                guard scenario == "detail", let field = shown.first(where: { $0.id == "detail.note" })?.frame else { continue }
+                // The opened item's note's row, the narrowest box around it:
                 // 560 pt wide, centred in what the sidebar leaves.
                 let row = try XCTUnwrap(shown.filter { box in
                     box.role == "container" && box.frame[0] <= field[0] && box.frame[0] + box.frame[2] >= field[0] + field[2]
@@ -1453,13 +1449,12 @@ final class SimulatorTests: XCTestCase {
             XCTAssertEqual(try glass("list-empty"), try glass("list-loaded"), dark ? "dark" : "light")
             XCTAssertEqual([loaded.frame[2], empty.frame[2]], [280, 280])
         }
-        // The title of an item just added takes focus as its view appears:
-        // captured without it, the field stays in view over its prompt and
-        // the row keeps the accent of a list with focus, every time.
+        // The editor's sheet is drawn over the split view every time, its
+        // title's field in it, nothing added to the list before its Add.
         for _ in 0..<5 {
-            let added = try elements("new-item")
-            XCTAssertEqual(try Self.rowFill("item-1", in: added), "#0A5FCC")
-            XCTAssertNotNil(added.first { $0.id == "detail.title-field" })
+            let editing = try elements("new-item")
+            XCTAssertNotNil(editing.first { $0.id == "editor.title-field" }, "\(editing)")
+            XCTAssertNil(editing.first { $0.id == "item-1" })
         }
         // A check says done or not done whatever row is open, and is a mark,
         // no action, however many are filled.
@@ -1917,34 +1912,35 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// The starter's opened item, its form longer than an iPhone's screen:
-    /// the bar says its title once the field has scrolled away, not before,
-    /// and no row is drawn in the bar. Opt in as the tests above.
-    func testTheStartersBarNamesTheItemOnlyOnceItsFieldHasScrolledAway() throws {
+    /// The starter's opened item, its page longer than an iPhone's screen:
+    /// the bar says its title once the heading has scrolled away, not
+    /// before, and no row is drawn in the bar. Opt in as the tests above.
+    func testTheStartersBarNamesTheItemOnlyOnceItsHeadingHasScrolledAway() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         let copy = try IOSHostTests.copy(of: starter)
         defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
         for (file, old, new) in [
-            ("Screens.swift", "                Section { toggle }\n                #endif\n            }\n", """
+            ("Screens.swift", "                Section { note } header: { noteHeader }\n                #endif\n            }\n", """
+                            Section { note } header: { noteHeader }
                             Section { ForEach(0..<30) { Text(verbatim: "Filter \\($0)") } }
-                            Section { toggle }
+                            Section { Text(verbatim: "End").semantic("end") }
                             #endif
                         }
                         .modifier(Following())
 
             """),
-            ("Screens.swift", "/// One item, opened:", """
+            ("Screens.swift", "/// One item, opened, to be read:", """
             struct Following: ViewModifier {
                 func body(content: Content) -> some View { ScrollViewReader { content.scrolls($0) } }
             }
 
-            /// One item, opened:
+            /// One item, opened, to be read:
             """),
             ("Scenarios.swift", "        Scenario(\n            \"detail\", ", """
                     Scenario(
                         "detail-end", "An item opened, its end", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
-                        fixtures: loadsSample, scroll: StarterID.toggle
+                        fixtures: loadsSample, scroll: "end"
                     ),
                     Scenario(
                         "detail",\u{20}
@@ -1970,12 +1966,12 @@ final class SimulatorTests: XCTestCase {
             }
             func said(_ elements: [Element]) -> [Element] { elements.filter { ($0.text ?? $0.value ?? "").contains(title) } }
             let top = try said(drawn("detail")), end = try drawn("detail-end")
-            XCTAssertEqual(top.map(\.id), ["detail.title-field"], textSize)
+            XCTAssertEqual(top.map(\.id), ["detail.title"], textSize)
             let bar = try XCTUnwrap(said(end).first, "\(textSize): \(end)")
             XCTAssertEqual(said(end).count, 1, textSize)
             XCTAssertLessThan(bar.frame[1] + bar.frame[3], 120, "\(textSize): in the bar")
-            // Scrolled by hand, down and back: the field's own row is still
-            // there, under the bar.
+            // Scrolled by hand, down and back: the heading is still there,
+            // under the bar.
             var open = HostCommand(.open, session: "hand", scenario: "detail", finished: true)
             open.store = phone
             XCTAssertNil(hosts.handle(open).error)
@@ -1984,7 +1980,7 @@ final class SimulatorTests: XCTestCase {
                 (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
                 XCTAssertNil(hosts.handle(wheel).error)
                 let shown = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "hand", path: scratch.appendingPathComponent("hand.png").path)).capture).elements
-                let titles = said(shown).filter { $0.id != "detail.title-field" && $0.frame[1] + $0.frame[3] < 120 }
+                let titles = said(shown).filter { $0.id != "detail.title" && $0.frame[1] + $0.frame[3] < 120 }
                 XCTAssertEqual(!titles.isEmpty, named, "\(textSize), wheeled \(dy): \(said(shown))")
             }
             _ = hosts.handle(HostCommand(.close, session: "hand"))

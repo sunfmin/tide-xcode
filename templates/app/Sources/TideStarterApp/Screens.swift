@@ -5,10 +5,11 @@ import TideScene
 // iPhone, and an iPad's compact width, one navigation stack over one grouped
 // background, a large title on the list alone; on the Mac and an iPad's
 // regular width a split view, the items in the sidebar and the opened one
-// beside them. A plain + in the list's bar (the Mac's toolbar) adds an
-// item, opens it and puts the cursor in its title; an edit applies as it is
-// typed, with no Save, as Notes and Reminders keep theirs. Deleting asks
-// nothing first: the list offers Undo, and so does the system's own.
+// beside them. The opened item is read, its title, its state and its note;
+// its editing waits behind Edit, in a sheet, as Contacts and Reminders'
+// details keep theirs. A plain + in the list's bar (the Mac's toolbar) opens
+// that sheet on a new item, the cursor in its title. Deleting asks nothing
+// first: the list offers Undo, and so does the system's own.
 
 /// The app's root: the list, with what the user opened beside it on the
 /// Mac and a regular-width iPad, and pushed on top of it on the iPhone.
@@ -30,6 +31,15 @@ struct AppRoot: View {
             .tint(DesignTokens.Colors.accent)
             .controlSize(DesignTokens.Controls.size)
             .onChange(of: state.deletions) { _, deletions in deletionUndo.follow(deletions, undoManager, send: send) }
+            // The editor: closed by its Cancel or by Add or Save, not swiped
+            // away, which would drop what was typed unasked.
+            .sheet(isPresented: Binding(get: { state.editor != nil }, set: { if !$0, state.editor != nil { send(.cancel) } })) {
+                if let draft = state.editor {
+                    ItemEditorScreen(draft: draft, send: send)
+                        .interactiveDismissDisabled()
+                        .tint(DesignTokens.Colors.accent)
+                }
+            }
     }
 
     private var opened: Item? {
@@ -125,7 +135,7 @@ struct AppRoot: View {
                 ContentUnavailableView {
                     stateHeading("checklist", Text("No Item Selected", bundle: .module))
                 } description: {
-                    Text("Select an item to rename it or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+                    Text("Select an item to read its note or mark it done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
                 }
             } else {
                 // On the pane's own plain background, as "No Item Selected"
@@ -220,21 +230,24 @@ private struct SidebarMaximum: UIViewControllerRepresentable {
 #if os(macOS)
 extension TideStarter {
     /// The menu bar: what the toolbar and the item offer, with their
-    /// shortcuts, disabled where they do not apply rather than hidden; no
-    /// Save, as an edit applies as it is typed. Its words are the package's
+    /// shortcuts, disabled where they do not apply rather than hidden, and
+    /// while the editor's sheet is open. Its words are the package's
     /// catalog's, as the window's are: the app target's bundle has none, so
     /// words written there stay English.
     @MainActor @CommandsBuilder
     public static func commands(_ state: AppState, send: @escaping (AppAction) -> Void) -> some Commands {
-        let opened = state.path.last.map { route in
+        let opened = state.editor != nil ? nil : state.path.last.map { route in
             switch route { case .detail(let id): id }
         }
         CommandGroup(replacing: .newItem) {
             Button { send(.add) } label: { Text(StarterWord.addItem) }
                 .keyboardShortcut("n")
-                .disabled(!state.list.isLoaded)
+                .disabled(!state.list.isLoaded || state.editor != nil)
         }
         CommandMenu(Text("Item", bundle: .module)) {
+            Button { send(.edit) } label: { Text(StarterWord.editItem) }
+                .keyboardShortcut("e")
+                .disabled(opened == nil)
             Button { if let id = opened { send(.toggle(id: id)) } } label: {
                 Text("Mark as Done or Not Done", bundle: .module)
             }
@@ -572,10 +585,8 @@ struct ItemRow: View {
 }
 #endif
 
-/// An item's title in its row, wrapped; "New Item" while it is still to be
-/// typed. That and a done item's title are quiet, but not on the selected
-/// row: the Mac fills it with a grey, the cursor in the item's field, on
-/// which quiet text does not read.
+/// An item's title in its row, wrapped. A done item's is quiet, but not on
+/// the selected row, whose fill no quiet text reads on.
 struct ItemTitle: View {
     let item: Item
     var selected = false
@@ -591,7 +602,7 @@ struct ItemTitle: View {
             // done means something else keeps it only for the reason its
             // plan gives (design/plan.md, Layout, "Kept:").
             .strikethrough(item.done)
-            .foregroundStyle(prominence.style(!selected && (item.done || item.isBlank) ? DesignTokens.Colors.textSecondary : Color.primary))
+            .foregroundStyle(prominence.style(!selected && item.done ? DesignTokens.Colors.textSecondary : Color.primary))
     }
 }
 
@@ -678,18 +689,17 @@ struct TickableRow: View {
     }
 }
 
-/// One item, opened: its typed input is the item. Its title is said once,
-/// in its own field, beside the Mac window's title, and applies as it is
-/// typed: a selected item is no modal, so there is no Save. On the iPhone
-/// and iPad the bar says it in the field's place, once that has scrolled
-/// away. An untitled one, just added, opens with the cursor in its title.
+/// One item, opened, to be read: its typed input is the item. It shows its
+/// title once, whether it is done, and its note, which its row does not; its
+/// editing waits behind Edit, in the editor's sheet. On the iPhone and iPad
+/// the title heads the page, and the bar says it once that has scrolled
+/// away; on the Mac the window's title, over the pane, says it.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
-    @FocusState private var naming: Bool
     #if !os(macOS)
-    /// Where the title's field is by the bar: gone until it appears, as it
-    /// does not in a form opened scrolled past it.
+    /// Where the title is by the bar: gone until it appears, as it does not
+    /// in a page opened scrolled past it.
     @State private var titlePlace = TitlePlace.gone
 
     private enum TitlePlace { case below, reached, gone }
@@ -700,28 +710,30 @@ public struct ItemDetailScreen: View {
         self.send = send
     }
 
-    /// A grouped form, on the Mac as on an iPad: a row's label sits by its
-    /// value, the values in one column. In a pane wider than the readable
-    /// width its sections are a centred column of that width, the pane's
-    /// background around them, so a field is no pane-wide bar.
+    /// A grouped form of text, on the Mac as on an iPad: nothing in it is a
+    /// field. In a pane wider than the readable width its sections are a
+    /// centred column of that width, the pane's background around them, as
+    /// a reading pane keeps its lines a readable length.
     public var body: some View {
         GeometryReader { pane in
             Form {
                 #if os(macOS)
-                // The action under the title's box, as System Settings has
-                // its own: a button alone in a box is a bar of nothing.
-                Section { titleField } footer: {
+                // Its commands under the last box, at its two ends, as System
+                // Settings has its own: a button alone in a box is a bar of
+                // nothing.
+                Section { doneness(item).frame(maxWidth: .infinity, alignment: .leading) } header: { Text("Status", bundle: .module) }
+                Section { note } header: { noteHeader } footer: {
                     HStack {
                         delete
                         Spacer()
+                        edit
                         toggle
                     }
                 }
                 #else
-                // Named above its box, as the Mac names it beside: a prompt
-                // goes once a title is typed, and alone reads as one given.
-                Section { titleField(under: pane.frame(in: .global).minY) } header: { Text("Title", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary) }
+                Section { heading(under: pane.frame(in: .global).minY) }
                 Section { toggle }
+                Section { note } header: { noteHeader }
                 #endif
             }
             .formStyle(.grouped)
@@ -738,8 +750,60 @@ public struct ItemDetailScreen: View {
         #if !os(macOS)
         .navigationTitle(titlePlace == .gone ? name(item) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .primaryAction) { delete } }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { edit }
+            ToolbarItem(placement: .primaryAction) { delete }
+        }
         #endif
+    }
+
+    #if !os(macOS)
+    /// The title, on the page's ground above the boxes, as Contacts heads a
+    /// card: it says where it is by the bar, whose lower edge is at `bar`. A
+    /// List drops a row scrolled far off, which then reports no place, only
+    /// that it disappeared.
+    private func heading(under bar: CGFloat) -> some View {
+        Text(verbatim: item.title)
+            .font(.title2.weight(.bold))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .semantic(StarterID.detailTitle)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: DesignTokens.Spacing.xs, bottom: 0, trailing: DesignTokens.Spacing.xs))
+            .onGeometryChange(for: TitlePlace.self) {
+                let title = $0.frame(in: .global)
+                return title.maxY <= bar ? .gone : title.minY <= bar ? .reached : .below
+            } action: { titlePlace = $0 }
+            .onAppear { titlePlace = .below }
+            .onDisappear { titlePlace = .gone }
+    }
+    #endif
+
+    private var noteHeader: some View {
+        Text("Note", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+    }
+
+    /// The note as written, its lines kept; one with none says so, quietly.
+    @ViewBuilder private var note: some View {
+        Group {
+            if item.note.isEmpty {
+                Text("No Notes", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+            } else {
+                Text(verbatim: item.note)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
+        .semantic(StarterID.note)
+    }
+
+    /// Opens the editor's sheet on the item: in the bar on the iPhone and
+    /// iPad, under the box on the Mac.
+    private var edit: some View {
+        Button { send(.edit) } label: { Text("Edit", bundle: .module) }
+            .semantic(StarterID.edit)
     }
 
     /// The Mac's beside its toggle, under the box; the iPhone's and iPad's a
@@ -765,57 +829,6 @@ public struct ItemDetailScreen: View {
         .semantic(StarterID.delete)
     }
 
-    #if !os(macOS)
-    /// The title's field, which says where it is by the bar, whose lower edge
-    /// is at `bar`. A List drops a row scrolled far off, which then reports
-    /// no place, only that it disappeared.
-    private func titleField(under bar: CGFloat) -> some View {
-        titleField
-            .onGeometryChange(for: TitlePlace.self) {
-                let field = $0.frame(in: .global)
-                return field.maxY <= bar ? .gone : field.minY <= bar ? .reached : .below
-            } action: { titlePlace = $0 }
-            .onAppear { titlePlace = .below }
-            .onDisappear { titlePlace = .gone }
-    }
-    #endif
-
-    /// The Mac's field, empty, has no edge to show where to type; iOS shows
-    /// no other name of it. iOS's own grey is too faint to read. The Mac's
-    /// reads, and a prompt given a color there leaves the caret's side.
-    private var prompt: Text {
-        let prompt = Text(StarterWord.newItem)
-        #if os(macOS)
-        return prompt
-        #else
-        return prompt.foregroundStyle(DesignTokens.Colors.textSecondary)
-        #endif
-    }
-
-    private var titleField: some View {
-        TextField(text: Binding(get: { item.title }, set: { send(.editTitle(text: $0)) }), prompt: prompt, axis: .vertical) {
-            Text("Title", bundle: .module)
-        }
-        #if !os(macOS)
-        .font(.title3.weight(.semibold))
-        #endif
-        .accessibilityLabel(Text("Title", bundle: .module))
-        .focusable(StarterID.titleField)
-        .focused($naming)
-        .task(id: item.id) { if item.title.isEmpty { await askForTheCursor() } }
-        .onSubmit { naming = false }
-    }
-
-    /// Puts the cursor in the title, asking again until the field has it, for
-    /// a second at most: SwiftUI asks the window once for each request, and
-    /// drops it, `naming` still false, when the window refuses.
-    private func askForTheCursor() async {
-        for _ in 0..<20 where !naming && !Task.isCancelled {
-            naming = true
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-    }
-
     private var toggle: some View {
         Button { send(.toggle(id: item.id)) } label: {
             Label {
@@ -838,6 +851,89 @@ public struct ItemDetailScreen: View {
     static func margin(_ width: CGFloat) -> CGFloat? {
         let margin = (width - readable) / 2
         return margin > 20 ? margin : nil
+    }
+}
+
+/// The editor, a sheet over what is shown: an item's title and note, as
+/// typed, applied by Add (a new item) or Save (the opened one) and dropped
+/// by Cancel. Add and Save are enabled at rest: pressed with no title, the
+/// sheet stays and says what it lacks. A new item's opens with the cursor in
+/// its title.
+public struct ItemEditorScreen: View {
+    let draft: Draft
+    let send: (AppAction) -> Void
+    @FocusState private var naming: Bool
+
+    public init(draft: Draft, send: @escaping (AppAction) -> Void) {
+        self.draft = draft
+        self.send = send
+    }
+
+    public var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(text: Binding(get: { draft.title }, set: { send(.editTitle(text: $0)) }), prompt: prompt("Title"), axis: .vertical) {
+                        Text("Title", bundle: .module)
+                    }
+                    .focusable(StarterID.titleField)
+                    .focused($naming)
+                    .task { if draft.title.isEmpty { await askForTheCursor() } }
+                } footer: {
+                    if draft.untitled {
+                        Text("Give the item a title.", bundle: .module)
+                            .foregroundStyle(DesignTokens.Colors.textPrimary)
+                            .semantic(StarterID.untitled)
+                    }
+                }
+                Section {
+                    TextField(text: Binding(get: { draft.note }, set: { send(.editNote(text: $0)) }), prompt: prompt("Note"), axis: .vertical) {
+                        Text("Note", bundle: .module)
+                    }
+                    .lineLimit(4...)
+                    .focusable(StarterID.noteField)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(Text(draft.id == nil ? StarterWord.newItem : StarterWord.editItem))
+            #if !os(macOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { send(.cancel) } label: { Text("Cancel", bundle: .module) }
+                        .semantic(StarterID.cancel)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { send(.save) } label: { draft.id == nil ? Text(StarterWord.add) : Text("Save", bundle: .module) }
+                        .semantic(StarterID.save)
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: ItemDetailScreen.readable * 0.75, minHeight: 280)
+        #endif
+    }
+
+    /// A field's prompt, its name: iOS's own grey is too faint to read. The
+    /// Mac's reads, and a prompt given a color there leaves the caret's side.
+    private func prompt(_ key: LocalizedStringKey) -> Text {
+        let prompt = Text(key, bundle: .module)
+        #if os(macOS)
+        return prompt
+        #else
+        return prompt.foregroundStyle(DesignTokens.Colors.textSecondary)
+        #endif
+    }
+
+    /// Puts the cursor in the title, asking again until the field has it, for
+    /// a second at most: SwiftUI asks the window once for each request, and
+    /// drops it, `naming` still false, when the window refuses.
+    private func askForTheCursor() async {
+        for _ in 0..<20 where !naming && !Task.isCancelled {
+            naming = true
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 }
 
@@ -871,9 +967,9 @@ extension View {
 #endif
 
 /// What `item` is called, on its row, as the Mac window's title and in the
-/// iPhone's bar: its title, or "New Item" while that is blank.
+/// iPhone's bar: its title.
 func name(_ item: Item) -> Text {
-    item.isBlank ? Text(StarterWord.newItem) : Text(verbatim: item.title)
+    Text(verbatim: item.title)
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

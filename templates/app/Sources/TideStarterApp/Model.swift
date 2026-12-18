@@ -2,17 +2,37 @@ import Foundation
 import SwiftUI
 import TideScene
 
-/// One item of the list.
+/// One item of the list: its title, what its row shows, and its note, what
+/// only the opened item shows.
 public struct Item: Codable, Equatable, Identifiable, Sendable {
     /// Stable: the semantic ID of its row.
     public var id: String
     public var title: String
+    public var note: String
     public var done: Bool
 
-    public init(_ id: String, _ title: String, done: Bool = false) {
+    public init(_ id: String, _ title: String, note: String = "", done: Bool = false) {
         self.id = id
         self.title = title
+        self.note = note
         self.done = done
+    }
+}
+
+/// What the editor holds, as typed: an item's title and note before Add or
+/// Save applies them, and Cancel drops them.
+public struct Draft: Codable, Equatable, Sendable {
+    /// The item it edits; nil for one still to be added.
+    public var id: String?
+    public var title: String
+    public var note: String
+    /// Whether Add or Save was pressed with no title: the editor says so.
+    public var untitled = false
+
+    public init(id: String? = nil, title: String = "", note: String = "") {
+        self.id = id
+        self.title = title
+        self.note = note
     }
 
     /// Its title is still to be typed, or was cleared.
@@ -60,10 +80,14 @@ public struct AppState: Codable, Equatable {
     /// Whether the list itself offers that Undo: from a deletion to the next
     /// thing done.
     public var offersUndo = false
+    /// The editor, a sheet over what is shown: an item to add, or the opened
+    /// one's title and note.
+    public var editor: Draft?
 
-    public init(path: [Route] = [], list: ListPhase) {
+    public init(path: [Route] = [], list: ListPhase, editor: Draft? = nil) {
         self.path = path
         self.list = list
+        self.editor = editor
     }
 
     /// The deletion the list offers to take back.
@@ -79,15 +103,23 @@ public struct AppState: Codable, Equatable {
 public enum AppAction: Codable, Equatable {
     case refresh
     case loaded(outcome: LoadOutcome)
-    /// Adds an untitled item and opens it, its title to be typed.
+    /// Opens the editor on an item still to be added, its title to be typed.
     case add
+    /// Opens the editor on the opened item.
+    case edit
     case toggle(id: String)
     /// Takes the item from the list at once, opened or not: `undoDelete` puts
     /// the last one deleted back.
     case delete(id: String)
     case undoDelete
-    /// The opened item's title, as typed: applied at once, with no Save.
+    /// The editor's title and note, as typed: applied by `save`.
     case editTitle(text: String)
+    case editNote(text: String)
+    /// Applies the editor's draft and closes it: adds the item, or changes
+    /// the opened one. A draft with no title stays open, saying so.
+    case save
+    /// Closes the editor, its draft dropped.
+    case cancel
     case open(id: String)
     case back
 }
@@ -116,6 +148,7 @@ public enum TideStarter: Prototype {
     public static let name = "TideStarter"
 
     public static func screen(of state: AppState) -> String {
+        if state.editor != nil { return "editor" }
         switch state.path.last {
         case nil: return "list"
         case .detail?: return "detail"
@@ -125,7 +158,7 @@ public enum TideStarter: Prototype {
     public static func reduce(_ state: inout AppState, _ action: AppAction, _ world: inout World<AppAction, AppFixtures>) {
         switch action {
         case .delete, .undoDelete, .loaded: break
-        case .refresh, .add, .toggle, .editTitle, .open, .back: state.offersUndo = false
+        case .refresh, .add, .edit, .toggle, .editTitle, .editNote, .save, .cancel, .open, .back: state.offersUndo = false
         }
         switch action {
         case .refresh:
@@ -138,10 +171,10 @@ public enum TideStarter: Prototype {
             state.list = .failed(reason)
         case .add:
             guard state.list.isLoaded else { return }
-            leave(&state)
-            let id = world.makeID("item")
-            state.list = .loaded(state.items + [Item(id, "")])
-            state.path.append(.detail(id))
+            state.editor = Draft()
+        case .edit:
+            guard case .detail(let id)? = state.path.last, let item = state.items.first(where: { $0.id == id }) else { return }
+            state.editor = Draft(id: id, title: item.title, note: item.note)
         case .toggle(id: let id):
             state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
         case .delete(id: let id):
@@ -150,7 +183,6 @@ public enum TideStarter: Prototype {
             var items = state.items
             let item = items.remove(at: index)
             state.list = .loaded(items)
-            guard !item.isBlank else { return }
             state.deletions.append(Deletion(item: item, index: index))
             state.offersUndo = true
         case .undoDelete:
@@ -159,34 +191,53 @@ public enum TideStarter: Prototype {
             items.insert(last.item, at: min(last.index, items.count))
             state.list = .loaded(items)
         case .editTitle(text: let text):
-            guard case .detail(let id)? = state.path.last else { return }
-            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, text, done: $0.done) : $0 })
+            state.editor?.title = text
+        case .editNote(text: let text):
+            state.editor?.note = text
+        case .save:
+            guard var draft = state.editor else { return }
+            guard !draft.isBlank else {
+                draft.untitled = true
+                state.editor = draft
+                return
+            }
+            state.editor = nil
+            if let id = draft.id {
+                state.list = .loaded(state.items.map { $0.id == id ? Item(id, draft.title, note: draft.note, done: $0.done) : $0 })
+            } else {
+                state.list = .loaded(state.items + [Item(world.makeID("item"), draft.title, note: draft.note)])
+            }
+        case .cancel:
+            state.editor = nil
         case .open(id: let id):
             guard state.items.contains(where: { $0.id == id }) else { return }
-            leave(&state)
-            state.path.append(.detail(id))
+            state.path = [.detail(id)]
         case .back:
-            leave(&state)
+            _ = state.path.popLast()
         }
     }
 
-    /// Closes the opened item. One left with a blank title is no item: it
-    /// goes, as a list app drops a new row left empty.
-    static func leave(_ state: inout AppState) {
-        guard case .detail(let id)? = state.path.popLast() else { return }
-        let blank = state.items.contains { $0.id == id && $0.isBlank }
-        if blank { state.list = .loaded(state.items.filter { $0.id != id }) }
-    }
-
     public static func semantics(of state: AppState) -> [SemanticItem] {
+        if let draft = state.editor {
+            var shown = [
+                SemanticItem(StarterID.editorTitle, role: "title", label: String(localized: draft.id == nil ? StarterWord.newItem : StarterWord.editItem)),
+                SemanticItem(StarterID.cancel, role: "button", label: "Cancel"),
+                SemanticItem(StarterID.save, role: "button", label: draft.id == nil ? String(localized: StarterWord.add) : "Save"),
+                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
+                SemanticItem(StarterID.noteField, role: "field", label: "Note"),
+            ]
+            if draft.untitled { shown.append(SemanticItem(StarterID.untitled, role: "banner", label: "Give the item a title.")) }
+            return shown
+        }
         switch state.path.last {
         case .detail(let id)?:
             guard let item = state.items.first(where: { $0.id == id }) else { return [] }
             return [
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
-                SemanticItem(StarterID.titleField, role: "field", label: "Title"),
-                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as Not Done" : "Mark as Done"),
+                SemanticItem(StarterID.edit, role: "button", label: "Edit"),
                 SemanticItem(StarterID.delete, role: "button", label: String(localized: StarterWord.deleteItem)),
+                SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as Not Done" : "Mark as Done"),
+                SemanticItem(StarterID.note, role: "text", label: item.note.isEmpty ? "No Notes" : item.note),
             ]
         case nil:
             var shown = [
@@ -243,10 +294,20 @@ public enum StarterID {
     /// The check in item `id`'s row, where it is a control of its own: on
     /// the iPhone and iPad.
     public static func check(_ id: String) -> String { "\(id).check" }
+    /// The opened item, read: its title, its note, and what it offers.
     public static let detailTitle = "detail.title"
-    public static let titleField = "detail.title-field"
+    public static let note = "detail.note"
+    public static let edit = "detail.edit"
     public static let toggle = "detail.toggle"
     public static let delete = "detail.delete"
+    /// The editor, a sheet: its title, its fields, Cancel and Add or Save,
+    /// and what it says of a draft saved with no title.
+    public static let editorTitle = "editor.title"
+    public static let titleField = "editor.title-field"
+    public static let noteField = "editor.note-field"
+    public static let cancel = "editor.cancel"
+    public static let save = "editor.save"
+    public static let untitled = "editor.untitled"
 }
 
 /// The app's words that several places say: the views, `semantics`, the
@@ -259,8 +320,11 @@ public enum StarterWord {
     public static let items = LocalizedStringResource("Items", bundle: here)
     public static let addItem = LocalizedStringResource("Add Item", bundle: here)
     public static let deleteItem = LocalizedStringResource("Delete Item", bundle: here)
-    /// An item's name while its title is blank.
+    /// The editor's title, adding an item or changing the opened one, and
+    /// its confirmation as it adds.
     public static let newItem = LocalizedStringResource("New Item", bundle: here)
+    public static let editItem = LocalizedStringResource("Edit Item", bundle: here)
+    public static let add = LocalizedStringResource("Add", bundle: here)
 
     private static let here = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
 }
