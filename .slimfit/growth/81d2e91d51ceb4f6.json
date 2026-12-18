@@ -1,0 +1,10 @@
+{
+  "tree": "a1a0ee637fc5218d2895f835dd106591d5487ca2+d1fba762150c532c",
+  "lines": 59,
+  "serves": "tide-xcode#460",
+  "considered": "Reusing fillGlass's per-view cacheDisplay pass and Vibrancy's layer painting for the pocket; neither blurs, so the pocket's blur and ground replay are new. Dropped the macOS 26 availability branch (the pockets are found by class name).",
+  "reviewer": "codex:01a289d8-440e-7302-a36e-bc2c23498ccb:default",
+  "author": "claude-code:4380b5ac-7e18-5ccb-b24a-edc3e7b68a4c:opus",
+  "cut": "In runtime/Sources/TideHost/ScrollPocket.swift, replace the two hand-written rectangle conversions in blur with one CGAffineTransform and its inverse, keeping the intersection in frame points and rounding outward in bitmap pixels.",
+  "answer": "Done: toPixels and its inverse; the capture tests and the iOS build test pass (15/15)."
+}
