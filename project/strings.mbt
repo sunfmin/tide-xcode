@@ -510,6 +510,15 @@ fn used(
       // Where the interpolation being read starts, its value's expression.
       let mut value = i
       let mut depth = 0
+      // A character of the literal: the key's, and the form's outside an
+      // interpolation.
+      let write = (ch : Char) => {
+        key.write_char(ch)
+        if depth == 0 {
+          form.write_char(ch)
+          shaped.write_char(ch)
+        }
+      }
       i += 1
       while i < n && cs[i] != '\n' && (depth > 0 || cs[i] != '"') {
         if cs[i] == '\\' && i + 1 < n {
@@ -529,36 +538,21 @@ fn used(
                 v = v * 16 + hex(cs[j])
                 j += 1
               }
-              key.write_char(Int32::unsafe_to_char(v))
-              if depth == 0 {
-                form.write_char(Int32::unsafe_to_char(v))
-                shaped.write_char(Int32::unsafe_to_char(v))
-              }
+              write(Int32::unsafe_to_char(v))
               i = j - 1
             }
-            e => {
-              let read = match e {
-                'n' => '\n'
-                't' => '\t'
-                '0' => '\u{0}'
-                other => other
-              }
-              key.write_char(read)
-              if depth == 0 {
-                form.write_char(read)
-                shaped.write_char(read)
-              }
-            }
+            'n' => write('\n')
+            't' => write('\t')
+            '0' => write('\u{0}')
+            other => write(other)
           }
           i += 2
           continue
         }
-        if depth == 0 {
-          form.write_char(cs[i])
-          shaped.write_char(cs[i])
-        } else if cs[i] == '(' {
+        write(cs[i])
+        if depth > 0 && cs[i] == '(' {
           depth += 1
-        } else if cs[i] == ')' {
+        } else if depth > 0 && cs[i] == ')' {
           depth -= 1
         }
         if depth == 0 && cs[i] == ')' {
@@ -574,7 +568,6 @@ fn used(
             }
           }
         }
-        key.write_char(cs[i])
         i += 1
       }
       let closed = i < n && cs[i] == '"'
@@ -671,18 +664,15 @@ fn word(c : Char) -> Bool {
 /// name, as written (`Int?`, `[Double]`); none where they write none.
 fn declared(name : String, sources : Array[(String, String)]) -> String? {
   for s in sources {
-    let parts = s.1.split("\{name}: ").collect()
-    for k in 1..<parts.length() {
-      if !parts[k - 1].rev_iter().take(1).any(c => word(c) || c == '.') {
-        let t = parts[k]
-          .iter()
-          .take_while(c => !"=,){;\n".contains_char(c))
-          .collect()
-        let t = String::from_array(t).trim().to_owned()
-        if t != "" {
-          return Some(t)
-        }
+    let mut before = ""
+    for part in s.1.split("\{name}: ") {
+      let whole = !before.rev_iter().take(1).any(c => word(c) || c == '.')
+      let t = part.iter().take_while(c => !"=,){;\n".contains_char(c))
+      let t = String::from_iter(t).trim().to_owned()
+      if before != "" && whole && t != "" {
+        return Some(t)
       }
+      before = part.to_owned()
     }
   }
   None
@@ -728,23 +718,14 @@ fn closure_of(cs : Array[Char], at : Int32) -> (String, String)? {
   }
   guard k >= 0 else { return None }
   // The name it binds.
-  let mut j = k + 1
-  while j < cs.length() && (cs[j] == ' ' || cs[j] == '\t') {
-    j += 1
-  }
-  let from = j
-  while j < cs.length() && word(cs[j]) {
-    j += 1
-  }
-  let name = String::from_array(cs[from:j])
-  while j < cs.length() && cs[j] == ' ' {
-    j += 1
-  }
-  let binds = j + 2 <= cs.length() &&
-    cs[j] == 'i' &&
-    cs[j + 1] == 'n' &&
-    (j + 2 == cs.length() || !word(cs[j + 2]))
-  let name = if binds && name != "" { name } else { "" }
+  let after = String::from_array(
+    cs[k + 1:if k + 64 < cs.length() { k + 64 } else { cs.length() }],
+  )
+  let after = after.trim_start(chars=" \t")
+  let name = String::from_iter(after.iter().take_while(word))
+  let rest = after[name.length():].trim_start(chars=" ")
+  let binds = rest.has_prefix("in") && !rest.iter().drop(2).take(1).any(word)
+  let name = if binds { name } else { "" }
   // What it maps over.
   let end = code_end(cs, k)
   let chain = (e : Int32) => {
