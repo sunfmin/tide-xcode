@@ -546,7 +546,7 @@ fn Capture::sheet(self : Capture) -> Element? {
 ///|
 /// What the taste rules find in the capture `c`; `tool` where the design
 /// plan's `## Reference` follows a tool of one value.
-fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
+fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
   let id = c.id()
   let screen = "\{c.screen}/\{c.state}"
   let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
