@@ -309,6 +309,24 @@ fn Capture::inspectors(self : Capture) -> Array[Element] {
 }
 
 ///|
+/// Whether the form of `fields` (its `text_field`s outside the bars) is
+/// modal, a sheet or an editor that can be cancelled: a field outside the
+/// window's inspector, and the capture either the form alone (no `sidebar`
+/// and no `back` shown) or a Mac's sheet drawn over the window, beside its
+/// sidebar, over what it hid (`hidden`), which only a sheet hides. Its
+/// edits wait for its confirmation; an item opened beside a sidebar, under
+/// a back button or in an inspector applies them as they are made.
+fn Capture::modal(self : Capture, fields : Array[Element]) -> Bool {
+  let shown = self.elements.iter().filter(e => !e.hidden)
+  let inspectors = self.inspectors()
+  !fields.iter().all(f => held(f, inspectors)) &&
+  (
+    !shown.any(e => e.role == "sidebar" || e.role == "back") ||
+    self.elements.iter().any(e => e.hidden)
+  )
+}
+
+///|
 /// Whether `role` groups others: the containers, the toolbar and sidebar.
 fn grouping(role : String) -> Bool {
   role == "container" || role == "toolbar" || role == "sidebar"
@@ -577,10 +595,7 @@ fn taste(c : Capture, gather : Gather) -> Unit {
   })
   let form = !fields.is_empty()
   let columns = c.columns()
-  let inspectors = c.inspectors()
-  let modal = sidebars.is_empty() &&
-    !shown.any(e => e.role == "back") &&
-    !fields.iter().all(f => held(f, inspectors))
+  let modal = c.modal(fields)
   if form && modal && !buttons.is_empty() && prominent.is_empty() {
     add(
       Primary,

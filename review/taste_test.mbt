@@ -187,6 +187,16 @@ test "primary_action: the item opened beside a sidebar or under a back button as
   // The same form with neither, a sheet's, still asks for its confirmation.
   assert_eq(finds("primary_action", [bar, name, toggle]), ["primary_action:S/s"])
   assert_eq(finds("primary_action", [bar, name, toggle, save]), [])
+  // A Mac's sheet drawn over the window beside its sidebar, over the text
+  // it hid, is a sheet's form too (tide-xcode#465).
+  let under = el("under", "text", [320, 400, 300, 20], fields={
+    "text": "Hidden under the sheet",
+    "hidden": true,
+  })
+  assert_eq(
+    finds("primary_action", [sidebar, under, name, toggle], platform="macOS"),
+    ["primary_action:S/s"],
+  )
 }
 
 ///|
