@@ -546,7 +546,7 @@ fn taste(c : Capture, gather : Gather) -> Unit {
         c.at(repeats[0].id),
         "\{names(repeats)} all read \"\{s.0}\"",
         // An item read says its title once: on the Mac that is the
-        // window's, over its pane or inspector (ADR 0089).
+        // window's, over its pane or inspector (ADR 0090).
         if mac && repeats.iter().any(titled) {
           "say it once: the Mac window's title is the item's one title, so the pane or inspector reading it carries none of its own; cut or reword the rest"
         } else {

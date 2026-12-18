@@ -140,7 +140,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|}
     #|```
     #|
-    #|`AppRoot.least`, the starter's sidebar beside its pane, becomes the least the content needs whole beside no inspector (a grid's fewest columns, a chart's least width), and the starter's least-size test holds the window to it. The list screen's title is the Mac window's: under `wide` it is the one set inside the stack, so with `beside` the list screen takes the opened item's, as the split view's pane does, `.navigationTitle(title)` in place of its `Text("Items")`, and the starter's title test holds it to that. That title is the opened item's one title on the Mac: the inspector reading it heads it with none of its own, as the starter's detail does, and `repeated_text` warns on one that says it again (ADR 0089):
+    #|`AppRoot.least`, the starter's sidebar beside its pane, becomes the least the content needs whole beside no inspector (a grid's fewest columns, a chart's least width), and the starter's least-size test holds the window to it. The list screen's title is the Mac window's: under `wide` it is the one set inside the stack, so with `beside` the list screen takes the opened item's, as the split view's pane does, `.navigationTitle(title)` in place of its `Text("Items")`, and the starter's title test holds it to that. That title is the opened item's one title on the Mac: the inspector reading it heads it with none of its own, as the starter's detail does, and `repeated_text` warns on one that says it again (ADR 0090):
     #|
     #|```swift
     #|// The bar's title; on the Mac the window's: under `wide`, the opened item's.

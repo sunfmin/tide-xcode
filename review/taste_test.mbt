@@ -1940,7 +1940,7 @@ test "mac_sizing: a plain button outside a List stacking two lines of text is as
 ///|
 test "repeated_text: a Mac window titled by the item read in its inspector, its heading saying it again, is told the window's title is that item's one title" {
   // Peenar, QA of 0.1.108: under `wide` the window takes the opened bed's
-  // name, and the inspector headed it too (ADR 0089).
+  // name, and the inspector headed it too (ADR 0090).
   let title = line("navigation-title", "Carrots ‘Nantes’", [
     300, 16, 120, 16,
   ])

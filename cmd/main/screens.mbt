@@ -60,7 +60,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## An opened item
     #|
-    #|One thing, opened from any kind above, to be read. Its title once, in title 3 or title 2, as text, on the Mac the window's: the window is titled by it, so the pane or inspector reading it carries no title of its own (ADR 0089); its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value: its facts, its state, its history, more than its row shows; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Editing waits behind Edit in the bar or in a sheet, which holds the fields (Contacts, Reminders' details, Notes). Its picture, where it has one, first and at its own ratio.
+    #|One thing, opened from any kind above, to be read. Its title once, in title 3 or title 2, as text, on the Mac the window's: the window is titled by it, so the pane or inspector reading it carries no title of its own (ADR 0090); its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value: its facts, its state, its history, more than its row shows; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Editing waits behind Edit in the bar or in a sheet, which holds the fields (Contacts, Reminders' details, Notes). Its picture, where it has one, first and at its own ratio.
     #|
     #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 560 pt wide, labels beside values in one column (AD-168, AD-170). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|

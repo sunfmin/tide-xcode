@@ -1,4 +1,4 @@
-# 0089 · The Mac window's title is the read item's one title
+# 0090 · The Mac window's title is the read item's one title
 
 Accepted 2026-12-18, Claude for Felix, from the QA trial of 0.1.108 (app Peenar, iPad and Mac): under `wide` the Mac window took the opened bed's name, as `help design` asks, and the inspector headed the bed with it too, as `help screens` asked of an opened item ("its title once, in title 3 or title 2, as text"). Every Mac capture of an opened bed warned `repeated_text`, and two pages of help asked for the two.
 
