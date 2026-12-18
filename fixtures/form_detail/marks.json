@@ -3,12 +3,13 @@
 "version": 1,
 "causes": [
 {"mark": "true", "why": "the opened item is the starter's form: its name in a field, a mark button or a toggle, rows of settings, little or nothing to read (contact sheets of each app's detail, iPhone, iPad and Mac; 2026-12-18); Grybai's is the owner's own case, its name in an edit field under the guide's text"},
-{"mark": "false", "why": "a sheet that creates a habit, over the window's sidebar: a modal form, whose fields are its point, not an opened item"},
+{"mark": "false", "why": "a sheet that creates a habit, over the window's sidebar: a modal form, whose fields are its point, not an opened item; kept by a Mac host older than `hidden`, which marks nothing under the sheet, where a current host's capture is left out as Skyjabok's new item is"},
 {"mark": "false", "why": "a laps chart leads the opened set (Splits), drawn where the host reads it as no element, so its area is not counted as read"},
 {"mark": "false", "why": "the hive's frames are drawn as buttons too short to count as tiles (Vulyk), so the drawing is counted as controls"},
 {"mark": "unsure", "why": "the app's own opened item leads with a large drawing, but its kept starter evidence holds the starter's form under the same key"}
 ],
 "marks": [
+["baka", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["bean-log", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["birding", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["birding-mac", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
@@ -63,6 +64,7 @@
 ["upkeep-ur-probe", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["vasal-starter", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["vedbod", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
+["vedi", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0],
 ["vulyk", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 3],
 ["vulyk-starter", "form_detail:detail", "the opened item is a form: its fields and controls take more of it than what it shows to read", 0]
 ]

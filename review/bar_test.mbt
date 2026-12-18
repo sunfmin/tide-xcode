@@ -178,9 +178,10 @@ test "the reviewer is told the two tiers, not to raise a rule's bar finding agai
 }
 
 ///|
-/// The starter's new item on a Mac (tide-xcode#465): its editor sheet over
-/// the window, beside the sidebar, over the detail it hid; `sheet=false`,
-/// the same fields opened in the detail, nothing hidden.
+/// The starter's new item on a Mac, as Skyjabok's QA trial of 0.1.116 kept
+/// it (`new-item`, 880x560): its editor sheet over the window, beside the
+/// sidebar, over the detail it hid; `sheet=false`, the same fields opened in
+/// the detail, nothing hidden.
 fn mac_editor(sheet~ : Bool = true) -> Json {
   let detail = [
     line("text", "Height", [310, 72, 43, 16]),
