@@ -600,6 +600,76 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A text wrapped in a frame narrower than one of its words is broken
+    /// inside it ("kilekasvuhoon/es"), on the Mac as on iOS: a `Text` held
+    /// to three lines, and the button a bed of Peenar's plan draws it in
+    /// (`item-11` of a QA trial of 0.1.108), its name said as its own, and
+    /// one whose label joins its texts. One wrapped between its words, and a
+    /// button whose long name it draws none of, are not. The Mac says a
+    /// label set by `.accessibilityLabel` in its system font, whatever the
+    /// button draws: the bed draws it so.
+    func testAMacTextBrokenInsideAWordIsTruncated() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading, spacing: 12) {
+            Text("Tomatid kilekasvuhoones").lineLimit(3).frame(width: 87, alignment: .leading).accessibilityIdentifier("name")
+            Button {} label: {
+                Text("Tomatid kilekasvuhoones").lineLimit(3)
+                    .padding(6).frame(width: 87, height: 59, alignment: .topLeading)
+                    .background(Color.orange.opacity(0.3), in: RoundedRectangle(cornerRadius: 4)).contentShape(RoundedRectangle(cornerRadius: 4))
+            }.buttonStyle(.plain).accessibilityLabel("Tomatid kilekasvuhoones, Viljad").accessibilityValue("Kasvab").accessibilityIdentifier("bed")
+            Button {} label: {
+                VStack(alignment: .leading, spacing: 0) { Text("Tomatid kilekasvuhoones").lineLimit(3); Text("Kasvab") }
+                    .frame(width: 87, height: 70, alignment: .topLeading).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("joined")
+            Text("Tomatid kilekasvuhoones").frame(width: 200, alignment: .leading).accessibilityIdentifier("whole")
+            Button {} label: { Image(systemName: "trash") }
+                .accessibilityLabel("Remove every bed of the plan").accessibilityIdentifier("icon")
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let ids = ["name", "bed", "joined", "whole", "icon"]
+        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
+        XCTAssertEqual(elements.filter { ids.contains($0.id) }.map(\.id), ids, "\(found)")
+        XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["name", "bed", "joined"], "\(elements.filter { ids.contains($0.id) })")
+    }
+
+    /// A button labelled by `.accessibilityLabel` is judged in the font it
+    /// draws, which the Mac does not say: it says such a label in its
+    /// system's 13 pt regular, as Peenar's bed `item-11` of a QA trial of
+    /// 0.1.108 drawn in footnote semibold was. One drawing "Tomatid
+    /// kilekasvuhoones" whole on two lines in footnote semibold, 87 × 59,
+    /// is not truncated, and its font is footnote's 10 pt semibold; one
+    /// drawing its words in the 13 pt regular it says keeps that.
+    func testAMacButtonLabelledByAccessibilityIsJudgedInTheFontItDraws() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading, spacing: 12) {
+            Button {} label: {
+                Text("Tomatid kilekasvuhoones").font(.footnote.weight(.semibold)).lineLimit(3)
+                    .frame(width: 87, height: 59, alignment: .topLeading)
+                    .background(Color.orange.opacity(0.3), in: RoundedRectangle(cornerRadius: 4)).contentShape(RoundedRectangle(cornerRadius: 4))
+            }.buttonStyle(.plain).accessibilityLabel("Tomatid kilekasvuhoones, Viljad").accessibilityValue("Kasvab").accessibilityIdentifier("bed")
+            Button {} label: { Text("Drawn body") }.buttonStyle(.plain).accessibilityLabel("Said body").accessibilityIdentifier("body")
+        }.frame(width: 600, height: 400)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        XCTAssertEqual(found.filter { ["bed", "body"].contains($0.id) }.map(\.font),
+                       [TextFont(name: ".SFNS-Semibold", points: 10), TextFont(name: ".SFNS-Regular", points: 13)], "\(found)")
+        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
+        XCTAssertEqual(elements.filter { $0.id == "bed" }.map(\.truncated), [false], "\(elements)")
+    }
+
+    /// A font a PDF names is named as accessibility names it: its subset
+    /// tag dropped, its weight axis read as the nearest weight.
+    func testADrawnFontIsNamedAsAccessibilityNamesIt() {
+        XCTAssertEqual(DrawnFonts.name("AAAAAB+.SFNS-Regular_wdth_opsz110000_GRAD_wght24E0000"), ".SFNS-Semibold")
+        XCTAssertEqual(DrawnFonts.name("AAAAAB+.SFNS-Regular_wdth_opsz110000_GRAD_wght"), ".SFNS-Regular")
+        XCTAssertEqual(DrawnFonts.name("AAAAAC+Georgia-Bold"), "Georgia-Bold")
+    }
+
     /// An empty field's placeholder is laid on once, in
     /// `placeholderTextColor`, as the window server shows it: on one line
     /// or on a vertical axis, light or dark, and while the field is edited,

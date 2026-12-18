@@ -391,7 +391,8 @@ test "a new project starts with the starter's design plan, the project's to rewr
   for
     line in [
       "## Concepts", "A. A paper list on the fridge.", "B. ", "C. ", "- Follows: Reminders,",
-      "A is the starter, built.", "- B lost:", "- C lost:",
+      "A wins both its pairs, the starter, built.", "Judged by: a fresh model call",
+      "- B lost:", "- C lost:",
     ] {
     assert_true(plan[0].content.contains(line), msg=line)
   }
@@ -1802,4 +1803,28 @@ test "a run's phases add up to its seconds, each from its mark to the next" {
     @project.Phases::of([mark(Build, 0.0), mark(Draw, 5.1)], 5.0).draw,
     0.0,
   )
+}
+
+///|
+test "the starter's tests of the list's own layout are in StarterListTests.swift alone, so an app under wide deletes it and keeps the rest unedited" {
+  let scenario = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  let list = @project.template_text(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  // The views and sizes `help design`'s `wide` takes away with the list.
+  for
+    name in [
+      "sidebar: true", ".pane", "TickableRow(", "sidebarWidth", "ItemDetailScreen.margin",
+      "UndoBar(sidebar",
+    ] {
+    assert_false(scenario.contains(name), msg="ScenarioTests: \{name}")
+    assert_true(list.contains(name), msg="StarterListTests: \{name}")
+  }
+  assert_false(scenario.contains("ItemRow("), msg="ScenarioTests: ItemRow(")
+  // An added item is compared by its fields, so an app's Item may gain some.
+  assert_false(scenario.contains("Item(\""), msg="ScenarioTests builds an Item")
+  // ScenarioTests reads nothing of the file deleted with the list.
+  assert_false(scenario.contains("StarterListTests."))
 }

@@ -260,7 +260,7 @@ pub(all) enum Request {
   New(dir~ : String, options~ : NewOptions)
   Inspect(dir~ : String, verdicts~ : String?, captures~ : Array[String], approved~ : Array[String])
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
-  Check(dir~ : String)
+  Check(dir~ : String, no_build~ : Bool)
   Evidence(dir~ : String, platforms~ : FixedArray[@design.Platform])
   Measure(dir~ : String, samples~ : Int32)
   Host(dir~ : String, verb~ : String, args~ : FixedArray[String])

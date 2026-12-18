@@ -48,8 +48,9 @@ pub(all) enum Request {
   )
   /// `tide-xcode upgrade <dir>`.
   Upgrade(dir~ : String, verb~ : UpgradeVerb)
-  /// `tide-xcode check <dir>`: runs the project's checks.
-  Check(dir~ : String)
+  /// `tide-xcode check <dir> [--no-build]`: runs the project's checks; with
+  /// `no_build`, only its refusals that read the sources, before any build.
+  Check(dir~ : String, no_build~ : Bool)
   /// `tide-xcode evidence <dir> [--platform <platform>]…`: captures the
   /// project's screens in every variant its design system requires, on each
   /// host its platforms need, and writes the evidence `review request` reads;

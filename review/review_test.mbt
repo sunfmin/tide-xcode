@@ -1921,6 +1921,21 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
   // Another state that holds all it has is no list of many.
   guard capture("list", "list-loaded", [text("item-1")]) is loaded
   assert_eq(fits([loaded]), [])
+  // Peenar's plan of a place shows the whole place by design
+  // ("The place fills the screen edge to edge"); a collection's grid is
+  // still judged.
+  let followed = (kind : String, captures : Array[Json]) => {
+    let reference = @review.Reference::read(
+      "## Reference\n\nFollows: \{kind} (`tide-xcode help screens`).",
+    )
+    let e = evidence("r1", captures)
+    @review.run(e.captures(), [], system(), reference?)
+    .filter(f => f.finding().key().has_prefix("many_fits:"))
+    .map(f => f.finding().key())
+  }
+  let whole = [many("macOS", "880x560", "large", None)]
+  assert_eq(followed("a plan of a place", whole), [])
+  assert_eq(followed("a collection", whole), ["many_fits:list/list-many"])
 }
 
 ///|
@@ -2117,6 +2132,7 @@ test "the reviewer weighs the plan's concepts: three that differ in kind, each l
       "The plan's `## Concepts` holds 3 to 5 concepts of the app, which differ in kind",
       "holds fewer than three, holds concepts that share one first screen", "does not say why each concept but the winner lost",
       "is not the one the winner says it is built around", "which concept won is the plan's to argue, not yours",
+      "the record of a judge that wrote none of them, each pair in both orders",
     ] {
     assert_true(told.contains(line), msg=line)
   }

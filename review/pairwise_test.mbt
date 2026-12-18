@@ -620,6 +620,23 @@ test "a comparison is told what the change was asked: the contrast it corrected 
   let read = @review.Record::read(ToJson::to_json(record))
   assert_true(read.intact())
   assert_eq(outcome(r2, Some(read)).get("status"), Some("pass"))
+  // The same record as a `review run` from before margins wrote it, sealed
+  // over what it wrote: a `check` that reads its preferences as slight
+  // still finds it as written: 0.1.110, installed while 0.1.109's run
+  // went on, read one so and blocked it as altered.
+  guard ToJson::to_json(record) is Object(json) &&
+    json.get("preferences") is Some(Array(preferences)) else {
+    fail("no preferences")
+  }
+  for p in preferences {
+    guard p is Object(p) else { fail("not an object") }
+    p.remove("margin")
+  }
+  json.remove("digest")
+  json["digest"] = Json::string(@review.digest(Json::object(json).stringify()))
+  let earlier = @review.Record::read(Json::object(json))
+  assert_true(earlier.intact())
+  assert_eq(outcome(r2, Some(earlier)).get("reviewer"), Some("done"))
 }
 
 ///|

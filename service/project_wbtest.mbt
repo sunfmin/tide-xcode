@@ -115,7 +115,7 @@ async test "check is red on each key the sources use that the catalog has no ent
       "\{project}/Sources/PantryApp/Plan.swift",
       "import SwiftUI\n\nstruct Plan: View {\n    let n: Int\n    let b: Bool\n    var body: some View {\n        Text(\"\\(n) days\", bundle: .module)\n        Text(b ? \"A\" : \"B\", bundle: .module)\n    }\n}\n",
     )
-    guard handle(Check(dir=project)) is Refused(faults~, error~) else {
+    guard handle(Check(dir=project, no_build=false)) is Refused(faults~, error~) else {
       fail("check passed a catalog without the keys its sources use")
     }
     assert_true(error.contains("%lld days"), msg=error)

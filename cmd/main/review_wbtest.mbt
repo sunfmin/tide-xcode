@@ -776,8 +776,9 @@ async test "help design asks for the design plan before any screen is built, rev
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
       "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
-      "why every other lost", "is a `review`, AD-152", "The plan names, under `## Core tasks` and before any screen",
-      "the manifest's `core_flows`: these scenarios and no others",
+      "why every other lost", "is a `review`, AD-152", "A field missing or under five words is a sketch, written to lose: `check` refuses it",
+      "never by the agent that wrote them", "under letters shuffled anew", "a line `Judged by: <the call>`",
+      "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -846,6 +847,25 @@ async test "help design and help screens say an opened item is read, more than i
     out[at:].contains("Editing waits behind Edit in the bar or in a sheet"),
   )
   assert_true(!out.contains("editable where it is the item's name"))
+}
+
+///|
+async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("`beside` is a parameter the list screen gains").unwrap()
+  let said = out[at:]
+  assert_true(
+    said.contains("`Tests/<Name>AppTests/StarterListTests.swift`"),
+    msg="names the file",
+  )
+  assert_true(said.contains("delete it with the list"))
+  assert_true(said.contains("compiles and passes under `wide` with no edit"))
+  // The file it names is one the template writes.
+  assert_true(
+    @project.template_text("Tests/TideStarterAppTests/StarterListTests.swift") !=
+    "",
+  )
 }
 
 ///|
