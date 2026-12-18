@@ -1,6 +1,6 @@
 # 0085 · The Reference's numbers are measured on the first screen
 
-Accepted 2026-12-18, Claude for Felix (tide-xcode#421). The plan's `## Reference` names the kind of screen its first screen follows (ADR 0083's plans, `help screens`), and the reviewer was asked to weigh the capture against its numbers. In the three trials after it (grybai, kiselo, shamba) each first screen departed from a number of its kind with no departure named, and no reviewer raised one: two reviews ended without a verdict, the third passed.
+Accepted 2026-12-18, Claude for Felix. The plan's `## Reference` names the kind of screen its first screen follows (ADR 0083's plans, `help screens`), and the reviewer was asked to weigh the capture against its numbers. In the three trials after it (grybai, kiselo, shamba) each first screen departed from a number of its kind with no departure named, and no reviewer raised one: two reviews ended without a verdict, the third passed.
 
 ## Decision
 
@@ -20,15 +20,15 @@ On the 195 evidence files of 86 apps it raises 5 distinct findings, in the three
 
 | measure | grybai | kiselo | shamba | somn, thota, eger (no Reference) |
 |---|---|---|---|---|
-| a row's things | 1 true, iPhone: check, words, drawing, chevron | none | none | none |
-| a row's lines | 2 true, iPad sidebar: 5 lines | none | none | none |
+| a row's things | 1 true, iPhone: 4 | none | none | none |
+| a row's lines | 2 true, iPad: 5 | none | none | none |
 | the wide window bare | not its kind | not its kind | 1 true, iPad: 39% | none |
 | the readout | not its kind | 1 true, Mac: 62.5 pt figures as the iPhone's | not its kind | none |
 
-The departures the plans name raise nothing: grybai's 64 pt drawing, kiselo's batches under the readout, shamba's grid, baka's rows of four lines. kiselo's iPhone readout, 89 pt by its figures, is within a tenth of the plan's 84.
+The departures the plans name raise nothing: grybai's 64 pt drawing, kiselo's batches under the readout, shamba's grid, baka's rows of four lines.
 
 ## Rejected
 
-A mark's label size on a plan of a place (shamba's iPhone labels, bold at about 15 to 17 pt where the kind gives footnote bold): the picture gives a line's height from its tallest letter to its lowest, which a descender moves by a quarter, so 13 and 17 pt overlap. The reviewer weighs it.
+A mark's label size on a plan of a place (shamba's iPhone labels, bold at about 15 to 17 pt where the kind gives footnote bold): the picture gives a line's height from its tallest letter to its lowest, which a descender moves by a quarter, so 13 and 17 pt overlap: the reviewer weighs it.
 
 A row's things and lines from the element tree: a List row joins its texts into one button, and its picture and chevron are in no element.
