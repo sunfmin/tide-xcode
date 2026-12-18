@@ -492,7 +492,11 @@ fn outcome(
   explanations~ : Array[@review.Explanation] = [],
   base~ : Array[@design.Finding] = [],
 ) -> Map[String, Json] {
-  let o = @review.check(request, record, explanations, base, @design.catalog())
+  let given : @review.Given = match record {
+    Some(r) => Recorded(r)
+    None => NoRecord
+  }
+  let o = @review.check(request, given, explanations, base, @design.catalog())
   guard ToJson::to_json(o) is Object(json) else { {} }
   json
 }
