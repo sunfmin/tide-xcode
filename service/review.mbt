@@ -121,7 +121,6 @@ async fn mark_reviewed(evidence : String, request : @review.Request) -> Unit {
   let mark : Json = {
     "kind": "tide-xcode.reviewed",
     "revision": request.revision,
-    "request": request.digest(),
   }
   @fs.write_text(
     "\{parent(file)}/\{@project.reviewed_mark}",
