@@ -1135,6 +1135,25 @@ async test "help design says a wide grid grows its cells first and its count sec
 }
 
 ///|
+async test "help design says, by `Fit`, how many items `list-many` holds so a Fit grid still scrolls on the 13-inch iPad" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  // tide-xcode#413: a `Fit` grows its cells until every item fits, so a
+  // `list-many` it can fit shows whole and `many_fits` warns.
+  guard out.find("struct Fit") is Some(fit) else { fail("no Fit") }
+  guard out.find(
+      "`list-many` holds more items than the 13-inch iPad's room fits at `least`",
+    )
+    is Some(many) else {
+    fail("no sentence on list-many by Fit")
+  }
+  assert_true(many > fit && many - fit < 4000)
+  assert_true(
+    out.contains("nine columns of 104 pt by eight rows, 72: 81 or more"),
+  )
+}
+
+///|
 async test "help design says which side of a wide window the content takes, with the inspector's layout worked from the starter" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
