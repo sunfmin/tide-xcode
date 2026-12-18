@@ -1243,8 +1243,9 @@ final class SimulatorTests: XCTestCase {
     /// vertical axis held to one line its words do not fit; the same label
     /// whole or wrapped does not, nor does a text drawn whole though its
     /// label's words in its font are wider than it: one read by another
-    /// name, tracked, narrower, scaled, or holding a symbol. Opt in as the
-    /// tests above.
+    /// name, tracked, narrower, scaled, or holding a symbol, nor a numeral
+    /// drawing "0" in 160 pt and saying "0 lengths" (Krog, a 2026-12-19 QA
+    /// trial). Opt in as the tests above.
     func testAnIPadFormsCutLabelSaysSoAndNoTextDrawnWholeDoes() throws {
         try optIn()
         let copy = try IOSHostTests.copyOfTasks()
@@ -1273,6 +1274,12 @@ final class SimulatorTests: XCTestCase {
                         HStack { TextField("Pen", text: .constant("Black piston filler"), axis: .vertical).lineLimit(1).accessibilityIdentifier("line").frame(width: 200); Spacer() }
                         HStack { TextField("Pen", text: .constant("Black piston"), axis: .vertical).accessibilityIdentifier("lines").frame(width: 200); Spacer() }
                         HStack { TextField("Pen", text: .constant("Black piston filler")).accessibilityIdentifier("scrolls").frame(width: 200); Spacer() }
+                        HStack {
+                            Text(verbatim: "0").font(.system(size: 160, weight: .bold, design: .rounded)).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                                .contentTransition(.numericText(value: 0)).accessibilityLabel(Text("0 lengths")).accessibilityIdentifier("numeral")
+                            Spacer()
+                            Text("z")
+                        }
                     }
 
         """).write(to: screens, atomically: true, encoding: .utf8)
@@ -1281,7 +1288,7 @@ final class SimulatorTests: XCTestCase {
         defer { hosts.close() }
         let variant = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: "accessibility3")
         let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("cut.png").path).elements
-        XCTAssertTrue(elements.contains { $0.id == "scrolls" }, "the last of them is captured: \(elements)")
+        XCTAssertTrue(elements.contains { $0.id == "numeral" }, "the last of them is captured: \(elements)")
         XCTAssertEqual(elements.filter(\.truncated).map(\.id), ["cut", "middle", "line"], "\(elements)")
     }
 

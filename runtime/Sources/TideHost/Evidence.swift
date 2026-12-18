@@ -130,6 +130,10 @@ struct Found {
     /// narrower and ends in an ellipsis its label does not hold, as "Take
     /// Off the S…" is.
     var needs: CGFloat?
+    /// The height a text's or a progress's words broken inside a word
+    /// (`truncated`) take, wrapped in its width (`Evidence.misfit`): drawn
+    /// taller, it draws other words than it says.
+    var wraps: CGFloat?
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
     /// not hold (`Pixels.ellipsisOnALine`).
@@ -443,6 +447,15 @@ enum Evidence {
             // it says (a seat drawing "ЦМ" and saying "C8, Цэрэнгийн
             // Мөнхжаргал", a 2026-12-19 QA trial, iPad at large, mn).
             let oneLined = Evidence.brokenControls.contains(item.role) && !lettering.isEmpty && item.font.map { font in lettering.allSatisfy { $0.height < 1.5 * Evidence.lineHeight(font.points) } } == true
+            // Nor is a text whose words are drawn half a line of its font or
+            // more taller than its label takes wrapped in its width: it
+            // draws other words than it says (a numeral drawing "0" in
+            // 160 pt and saying "0 lengths", `.accessibilityLabel`, a
+            // 2026-12-19 QA trial, iPad at accessibility3). Drawn shorter,
+            // its words may be cut by a line limit, and still are.
+            let renamed = !lettering.isEmpty && item.wraps.map { said in
+                item.font.map { lettering.reduce(CGRect.null) { $0.union($1) }.height >= said + Evidence.lineHeight($0.points) / 2 } == true
+            } == true
             let ink = unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
@@ -485,7 +498,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined && !renamed) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -517,13 +530,15 @@ enum Evidence {
     /// ending in an ellipsis is cut of ("Take Off the S…"; `Found.needs`). No
     /// other role's label is drawn as said, nor is overflow told of a
     /// control's, whose label may hold more than it draws; nor is a
-    /// control's label it does not draw (`drawn`) broken.
-    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?) {
-        guard let words else { return (false, false, nil) }
-        let texts = pieces(of: words)
-        let broken = ["text", "progress"].contains(role) ? breaksAWord(words, in: size)
+    /// control's label it does not draw (`drawn`) broken. Of a text or a
+    /// progress broken, the height its words take wrapped (`Found.wraps`).
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?) {
+        guard let words else { return (false, false, nil, nil) }
+        let texts = pieces(of: words), said = ["text", "progress"].contains(role)
+        let broken = said ? breaksAWord(words, in: size)
             : brokenControls.contains(role) && drawn(texts, in: size) && texts.contains { breaksAWord($0, in: size) }
-        return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil)
+        return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
+                said && broken ? wrapped(words, in: size.width) : nil)
     }
 
     /// Whether a control of `size` may draw the `texts` its label joins: set
@@ -533,11 +548,13 @@ enum Evidence {
     /// it names a drawn one's (iOS 27.2); wrapped in a 44 pt symbol's width,
     /// it takes lines the symbol's height has not.
     static func drawn(_ texts: [NSAttributedString], in size: CGSize) -> Bool {
-        texts.reduce(0) { held, text in
-            let setter = CTFramesetterCreateWithAttributedString(text)
-            let constraints = CGSize(width: size.width, height: .greatestFiniteMagnitude)
-            return held + CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, constraints, nil).height
-        } <= size.height + 1
+        texts.reduce(0) { $0 + wrapped($1, in: size.width) } <= size.height + 1
+    }
+
+    /// The height `text`, set in its `.font`s, takes wrapped in `width`.
+    static func wrapped(_ text: NSAttributedString, in width: CGFloat) -> CGFloat {
+        let setter = CTFramesetterCreateWithAttributedString(text)
+        return CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, CGSize(width: width, height: .greatestFiniteMagnitude), nil).height
     }
 
     /// The controls whose label's texts are judged broken inside a word.
