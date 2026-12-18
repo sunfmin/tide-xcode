@@ -6,15 +6,21 @@
 # code is read too. It generates no code, links nothing and runs one
 # compiler at a time: light enough to run outside the queue, and it needs no
 # build before it. `tide-xcode check` is still what builds and tests.
+# First it asks `tide-xcode check --no-build` (TIDE_XCODE, default the one
+# on PATH) for what `check` refuses before any build, a key the sources use
+# that the string catalog has no entry for among it, in check's own words.
 #
-# It prints the compiler's errors and one line per platform, `preflight:
-# <iOS|macOS> <pass|fail> in <n>s`, and exits 1 when one failed.
+# It prints those refusals and the compiler's errors, one line for the
+# sources' and one per platform, `preflight: <sources|iOS|macOS> <pass|fail>
+# in <n>s`, and exits 1 when one failed.
 set -eu
 [ $# -eq 1 ] && [ -f "$1/tide-xcode.json" ] || {
     echo "usage: qa-preflight.sh <project dir, holding tide-xcode.json>" >&2
     exit 2
 }
 cd "$1"
+mkdir -p .build/tide/preflight
+out_check=$PWD/.build/tide/preflight/check.json
 name=$(jq -r .name tide-xcode.json)
 platforms=$(jq -r '.platforms | map(if . == "macOS" then . else "iOS" end) | unique[]' tide-xcode.json)
 language=$(sed -n 's/.*swiftLanguageModes: \[\.v\([0-9]*\)\].*/\1/p' Package.swift)
@@ -49,6 +55,12 @@ targets() {
 }
 
 code=0
+start=$(date +%s) result=pass
+"${TIDE_XCODE:-tide-xcode}" check . --no-build >"$out_check" || {
+    result=fail code=1
+    jq -r '.error, (.faults[]? | "  \(.message)")' "$out_check"
+}
+echo "preflight: sources $result in $(($(date +%s) - start))s"
 for platform in $platforms; do
     case $platform in
     iOS) sdk=iphoneos target=arm64-apple-ios$(minimum iOS) ;;

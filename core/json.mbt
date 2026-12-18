@@ -69,7 +69,12 @@ pub impl ToJson for Request with fn to_json(self) {
       }
     Upgrade(dir~, verb=Rollback) =>
       { "command": "upgrade", "verb": "rollback", "dir": Json::string(dir) }
-    Check(dir~) => { "command": "check", "dir": Json::string(dir) }
+    Check(dir~, no_build~) =>
+      {
+        "command": "check",
+        "dir": Json::string(dir),
+        "no_build": Json::boolean(no_build),
+      }
     Evidence(dir~, platforms~) =>
       {
         "command": "evidence",
@@ -295,7 +300,11 @@ pub impl @json.FromJson for Request with fn from_json(json, path) {
       )
     ("upgrade", "rollback") =>
       Upgrade(dir=field(object, "dir", path), verb=Rollback)
-    ("check", _) => Check(dir=field(object, "dir", path))
+    ("check", _) =>
+      Check(
+        dir=field(object, "dir", path),
+        no_build=object.get("no_build") is Some(True),
+      )
     ("evidence", _) => {
       let codes : Array[Json] = @json.from_json(
         object.get("platforms").unwrap_or(Json::array([])),
