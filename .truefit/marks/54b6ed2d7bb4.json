@@ -1,5 +1,5 @@
 {
   "mark": "not",
   "sentence": "A rule of the bar ships only once its findings over the trials' kept evidence are marked in `fixtures/<rule>/marks.json` (`scripts/spacing-marks.py --rule`).",
-  "source": "docs/adr/0084-review-on-two-tiers.md:9"
+  "source": "docs/adr/0085-review-on-two-tiers.md:9"
 }

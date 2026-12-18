@@ -1,5 +1,5 @@
 // The bar: what the industry's top apps do that generic ones do not, where
-// a capture's elements measure it (ADR 0084). Its findings are `Review`
+// a capture's elements measure it (ADR 0085). Its findings are `Review`
 // items for the owner: they block nothing, as the gate is craft.
 
 ///|

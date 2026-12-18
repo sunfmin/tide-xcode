@@ -1,4 +1,4 @@
-# 0084 · Craft is the review's gate; the industry's top bar is measured or asked
+# 0085 · Craft is the review's gate; the industry's top bar is measured or asked
 
 Accepted 2026-12-18, Claude for Felix, after the owner set the taste bar at the industry's top (Apple Design Award winners and the apps their designers praise), not his own picks. Designers agree with each other about 62% of the time (DesignPref, α = 0.25); model judges are reliable only on large gaps.
 
