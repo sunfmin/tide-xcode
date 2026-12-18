@@ -124,6 +124,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(backgrounds(drawn, of: inspector), [nil, "#CC3366", "#FFFFFF", nil])
     }
 
+    /// A shape drawn clear of both a container's sides, as an undo bar's box
+    /// on a list's grey ground, is on its ground, none of it, however much
+    /// of what the container shows it fills; one that reaches a side may be
+    /// its ground.
+    func testAShapeInsetInAContainerIsNoneOfItsGround() throws {
+        let (ground, box): (UInt32, UInt32) = (0xF2F2F7, 0xFFFFFF)
+        let png = try EvidenceTests.png([ground, box, box, box, box, box, box, box, box, ground], side: 3)
+        let screen = Found(id: "screen", role: "container", frame: CGRect(x: 0, y: 0, width: 30, height: 3))
+        func background(_ shapes: [CGRect]) -> String? {
+            Evidence.elements([screen], png: png, scale: 1, window: CGSize(width: 30, height: 3), drawings: Drawings(shapes: shapes))[0].background
+        }
+        XCTAssertEqual(background([]), "#FFFFFF")
+        XCTAssertEqual(background([CGRect(x: 3, y: 0, width: 24, height: 3)]), "#F2F2F7")
+        XCTAssertEqual(background([CGRect(x: 0, y: 0, width: 27, height: 3)]), "#FFFFFF", "it reaches the leading side")
+    }
+
     /// A row on a sidebar's glass that fills most of itself, a bubble with
     /// words in it, has its fill's color, though the glass beside the bubble
     /// is more of it than the fill the words leave, as in a trial's chat: the
