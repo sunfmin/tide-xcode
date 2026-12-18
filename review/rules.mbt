@@ -48,6 +48,14 @@ pub(all) enum Rule {
   ManyFits
   /// A chart whose plot draws nothing but its axes and grid.
   ChartEmpty
+  /// The bar: the first thing under the first screen's bar a plain list.
+  RecordList
+  /// The bar: an opened item more fields and controls than what it shows.
+  FormDetail
+  /// The bar: three or more rows led by the same mark.
+  LeadingMarks
+  /// The bar: more text styles on a screen than a hierarchy needs.
+  TypeStyles
 }
 
 ///|
@@ -77,6 +85,10 @@ pub fn Rule::all() -> Array[Rule] {
     StarterWords,
     ManyFits,
     ChartEmpty,
+    RecordList,
+    FormDetail,
+    LeadingMarks,
+    TypeStyles,
   ]
 }
 
@@ -85,6 +97,7 @@ pub fn Rule::all() -> Array[Rule] {
 pub fn Rule::severity(self : Rule) -> @design.Severity {
   match self {
     Contrast | Label | Localized | Coverage => Error
+    RecordList | FormDetail | LeadingMarks | TypeStyles => Review
     _ => Warning
   }
 }
@@ -116,6 +129,10 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     StarterWords => ["AD-193", "AD-194", "AD-191"]
     ManyFits => ["AD-190"]
     ChartEmpty => ["AD-148"]
+    RecordList => ["AD-220"]
+    FormDetail => ["AD-227", "AD-147"]
+    LeadingMarks => ["AD-222", "AD-150"]
+    TypeStyles => ["AD-151", "AD-144"]
   }
 }
 
@@ -145,6 +162,10 @@ pub impl @help.Table for Rule with fn code(self) {
     StarterWords => "starter_words"
     ManyFits => "many_fits"
     ChartEmpty => "chart_empty"
+    RecordList => "record_list"
+    FormDetail => "form_detail"
+    LeadingMarks => "leading_marks"
+    TypeStyles => "type_styles"
   }
 }
 
@@ -197,6 +218,14 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. A capture of the scenario `\{many_state}`, more items than the screen holds, at the `large` text size with no `beyond`: its screen shows all it holds, so no capture shows the list scroll, its second row or its content under a bar, and the wide place stands bare beside it. Each platform is judged by its own captures, an iPad's and a Mac window's among them, the largest it is drawn on; one at an accessibility size is not, as larger text fills any screen sooner. Give `\{many_state}` more items, in the one file of sample content, than its largest screen holds at `large`: the starter's Sample.swift writes them as one list, `many`; a wide grid that grows its cells to show every item, as help design's `Fit` does, holds more than it fits at its least cell, as that help says (AD-190)."
     ChartEmpty =>
       "Warning. A visible `chart` whose plot draws nothing but its axes, its grid and text, read off its frame in the capture's picture: no ink with more color than its background (more chroma by \{colored} of 255), and no more than \{solid_most * 100.0}% of the frame in squares \{solid_side} pt wide of solid ink, as a grid line, a dashed `RuleMark` and an axis's labels are thin and a bar, an area or a point is not. A chart that draws only thin grey or black lines (a grey `LineMark`) reads as empty too. Swift Charts draws no mark it cannot place on its scales, and says nothing: a `BarMark` given `height:` on a numeric `y` (`y: .value(\"Night\", index)`, `index` an `Int`) draws no bar. Check the marks' scale types (make that `y` categorical, `.value(\"Night\", String(index))`), then capture again. A state with nothing to chart shows its empty state in the chart's place, not a bare grid (AD-148)."
+    RecordList =>
+      "Review, the bar. The first capture of the evidence, its first screen in its first scenario, at compact width (no `sidebar`) and not scrolled (`beyond.above` 0), whose first content under the bar is a plain list of records: three or more `button` or `text` rows of one leading edge and width, at least half the window wide and at most \{row_most} pt tall each, the topmost of them the first element that is no heading, within \{open_most} pt of the bar's foot. A figure, a chart, a drawing or a grid above the rows (in an element or not: a gap past \{open_most} pt is read as a drawing) is no plain list (AD-220)."
+    FormDetail =>
+      "Review, the bar. An opened item (a capture of a screen other than the first, with a `back` or a `sidebar`, at the `large` text size, not scrolled) holding a `text_field` outside the bars, whose fields and controls (`text_field`, `toggle`, `picker`, `slider`, a `button` that is no tile) cover as much of it as what it shows to read (`text` that is no heading, `image`, `chart`, `progress`, a tile), unless a drawing stands first: an `image` or a `chart`, or more than \{drawn_least} pt under the bar before its first element (AD-227, AD-147)."
+    LeadingMarks =>
+      "Review, the bar. Three or more `toggle`s or `image`s of one height, leading edge and width, stacked as rows, each with nothing before it on its row: every row led by the same mark, a check circle or an icon in a circle, whatever the subject (AD-222, AD-150)."
+    TypeStyles =>
+      "Review, the bar. More than \{styles_most} text styles, a size and a weight each, among the text outside a capture's bars at the `large` text size. `type_scale` holds sizes to \{sizes_most} as craft; this holds the hierarchy to a hero, the body, a secondary line and a label (AD-151, AD-144)."
   }
 }
 
@@ -1006,6 +1035,8 @@ pub fn run(
     // Spacing: the gaps and edges the app sets between its own elements.
     spacing(c, captures, system, gather)
   }
+  // The bar: what top apps do and generic ones do not, where measured.
+  bar(captures, gather)
   // A list of many its screen holds whole, at the base text size.
   for c in captures {
     if c.state == many_state &&

@@ -11,8 +11,8 @@ kept (DIR/<app>/.build/**/evidence*.json, against DIR/<app>/design/
 design-system.json; DIR defaults to ~/Developments/tide-trials), and counts
 the rule's distinct findings (app, key, message) by their mark in
 fixtures/<rule>/marks.json: `true`, `false` or `unsure`, with why. Prints one
-JSON object: the set it ran on, the counts, the warnings an agent must explain
-(each review's, summed), the screens with a true finding, and every finding
+JSON object: the set it ran on, the counts, the findings (each review's, summed: warnings
+an agent must explain, or the bar's, which the owner weighs), the screens with a true finding, and every finding
 the marks lack. Exits 1 when one is unmarked: mark it there, by its cause, and
 answer a false one in the rule (ADR 0003).
 """
@@ -61,7 +61,10 @@ def main() -> int:
         answer = json.loads(out.stdout)
         if "warnings" not in answer:
             raise SystemExit(f"{path}: {out.stdout[:300]}")
-        return app, path, [w for w in answer["warnings"] if w["rule"] == args.rule]
+        # A warning, or a finding on the bar, which `review check` answers
+        # apart as it blocks nothing.
+        found = answer["warnings"] + answer.get("bar", [])
+        return app, path, [w for w in found if w["rule"] == args.rule]
 
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         checked = list(pool.map(check, runs))
