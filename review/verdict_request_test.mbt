@@ -27,6 +27,8 @@ test "the verdict request moves each capture's elements and findings into a deta
   assert_eq(get(view, "digest"), get(request, "digest"))
   assert_eq(get(view, "instructions"), get(request, "instructions"))
   assert_eq(get(view, "approved"), Json::null())
+  assert_true(get(request, "corrected") is Array(_))
+  assert_eq(get(view, "corrected"), Json::null())
   guard get(request, "scope") is Array(full) &&
     get(view, "scope") is Array(brief) &&
     get(request, "findings") is Array(findings) &&

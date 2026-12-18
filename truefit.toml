@@ -1561,6 +1561,12 @@ source = "docs/adr/0083-concepts-that-differ-in-kind-come-first.md:11"
 check = ["test the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn"]
 
 [[promise]]
+name = "comparison-told-what-was-asked"
+says = "So each comparison holds `asked`: the base's errors and warnings the change no longer shows (the request's `corrected`), and the last review's findings on captures drawn anew since (the record's `notes`)."
+source = "docs/adr/0020-pairwise-taste.md:21"
+check = ["test a comparison is told what the change was asked: the contrast it corrected and the last review's notes, and `review check` weighs that"]
+
+[[promise]]
 name = "base-last-names-the-last-reviewed-evidence"
 says = "`review request` and `review check` take `--base last`: beside `--evidence`, the whole evidence when it is marked and is not `--evidence` itself, as for partial evidence; else `.build/tide/evidence.reviewed/`; else no base, every capture in scope, as on a first review."
 source = "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:9"
