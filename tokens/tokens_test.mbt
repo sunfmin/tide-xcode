@@ -207,6 +207,17 @@ test "the system as SwiftUI: adaptive colors, Dynamic Type fonts, spacing, motio
 }
 
 ///|
+test "the SwiftUI says to run `upgrade` when the system changes, as its test does" {
+  let swift = @tokens.read(Json::object(system())).swift()
+  assert_true(
+    swift.has_prefix(
+      "// Written by tide-xcode from the design system: change that file and run `upgrade`.\n",
+    ),
+    msg=swift,
+  )
+}
+
+///|
 test "contrast: a macOS system judges a style at its macOS size, smaller than iOS's" {
   // title2 is 22 pt on iOS, large text needing 3:1; on macOS it is 17 pt,
   // body text needing 4.5:1, which #777777 on white (4.48:1) misses.

@@ -221,7 +221,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|## The design system
     #|
-    #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `tokens swift` writes the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:
+    #|Before any screen is built, the project declares its design system in one JSON file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, and `tokens check` holds it to the rules below; `upgrade` writes from it the SwiftUI the views read every color, font, spacing, control size and animation from. `review` refuses to judge screens on a design system with an error. Its fields:
     #|
     #|- `platforms`: those it is built for, of `iOS`, `iPadOS`, `macOS`.
     #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`; on iOS and iPadOS alone, as macOS has no Dynamic Type and a Mac screen keeps `large`).
@@ -511,7 +511,7 @@ impl @help.Command for Command with fn help(self) {
         "upgrade",
         group=by_the_agent,
         text=(
-          #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it after editing the manifest or the design system, and after updating tide-xcode. Read the topic [project](help:project) first.
+          #|Brings a project to this build's files, keeping every file edited since tide-xcode wrote it; or undoes the last upgrade. Run it whenever the manifest or the design system changes, and after updating tide-xcode. Read the topic [project](help:project) first.
           #|
           #|It answers `{"status": "current" | "conflict", "dry_run", "skeleton", "files": [{"path", "action"}], "conflicts": ["<path>"], "no_longer_run": ["<path>"], "checks": ["<command>"]}` and exits {const:blocked} when a file is in conflict: the file is left as it is and this build's text written beside it, `<path>.tide-new`. Merge it, delete it, and run `upgrade --resolved <path>`. `no_longer_run` names each file of a host an older tide-xcode wrote into the project that was edited since, so kept and forgotten: tide-xcode's own host runs in its place (ADR 0019); the unedited ones are retired. A rerun with nothing to do writes nothing.
           #|
@@ -703,9 +703,9 @@ impl @help.Command for Command with fn help(self) {
         "tokens",
         group=by_the_agent,
         text=(
-          #|Checks a project's design system, or writes it as SwiftUI: run `check` before any screen is built, and `swift` whenever the file changes.
+          #|Checks a project's design system, or prints it as SwiftUI: run `check` before any screen is built, and whenever the design system changes, run `upgrade`, which writes `DesignTokens.swift`, its test `DesignTokensTests.swift` and the accent's asset from it and records them in the ledger, so the next `upgrade` finds nothing in conflict.
           #|
-          #|It reads the design system file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, whose fields the topic [design](help:design) gives; it writes nothing. `check` answers `{"design_system": "pass", "findings": [{"key": "token_contrast:contrast.text.primary/surface.base@dark", "rule": "token_contrast", "severity": "error", "at": "…", "message": "…", "fix": "…", "guidance": ["AD-075"]}]}` and exits {const:blocked}, `"design_system": "blocked"`, when a finding is an error. `swift` answers `{"swift": "<source>"}`, one `DesignTokens` namespace to save as a `.swift` file in the app (`jq -r .swift`), and refuses with `design_system` while an error stands. A warning does not block here: `review check` carries it until it is corrected or explained.
+          #|It reads the design system file, `{"kind": "tide-xcode.design-system", "version": 1, …}`, whose fields the topic [design](help:design) gives; it writes nothing. `check` answers `{"design_system": "pass", "findings": [{"key": "token_contrast:contrast.text.primary/surface.base@dark", "rule": "token_contrast", "severity": "error", "at": "…", "message": "…", "fix": "…", "guidance": ["AD-075"]}]}` and exits {const:blocked}, `"design_system": "blocked"`, when a finding is an error. `swift` answers `{"swift": "<source>"}`, the `DesignTokens` namespace `upgrade` writes, to read; saved in the project by hand it leaves the test and the asset behind and `upgrade` in conflict. It refuses with `design_system` while an error stands. A warning does not block here: `review check` carries it until it is corrected or explained.
         ),
         args=[
           @help.Arg::positional("verb", help="What to do.", values=[
