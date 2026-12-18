@@ -433,6 +433,11 @@ enum Evidence {
             // frame it would be two colors of its ground, a path on white in
             // a 2026-12-19 QA trial, 1.33:1.
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
+            // Nor is one whose words are each a line of its font: a label
+            // broken inside a word takes two, so what it draws is not what
+            // it says (a seat drawing "ЦМ" and saying "C8, Цэрэнгийн
+            // Мөнхжаргал", a 2026-12-19 QA trial, iPad at large, mn).
+            let oneLined = Evidence.brokenControls.contains(item.role) && !lettering.isEmpty && item.font.map { font in lettering.allSatisfy { $0.height < 1.5 * Evidence.lineHeight(font.points) } } == true
             let ink = unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
@@ -475,7 +480,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -563,6 +568,12 @@ enum Evidence {
         let line = CTLineCreateWithAttributedString(text)
         let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil) - CTLineGetTrailingWhitespaceWidth(line)
         return CGSize(width: width, height: ascent + descent)
+    }
+
+    /// The height of a line of the system font at `points`, as `line` sets it.
+    static func lineHeight(_ points: Double) -> CGFloat {
+        let font = CTFontCreateUIFontForLanguage(.system, points, nil) ?? CTFontCreateWithName("Helvetica" as CFString, points, nil)
+        return CTFontGetAscent(font) + CTFontGetDescent(font)
     }
 
     /// The text a found element carries: a text field's is its input's, a
