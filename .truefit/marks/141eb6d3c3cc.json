@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Refusing in place of the record: the answers given would be lost, and a rerun could not ask only what is missing.",
+  "source": "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:15",
+  "why": "an option the decision rejected: no promise of the tool"
+}

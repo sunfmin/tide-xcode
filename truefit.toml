@@ -1663,3 +1663,15 @@ name = "a-rows-things-and-lines-are-read-off-the-picture"
 says = "On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture."
 source = "docs/adr/0086-the-references-numbers-are-measured.md:9"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a row alone, or a container not stacked on another, is no row"]
+
+[[promise]]
+name = "a-comparison-left-unanswered-is-named-and-exits-20"
+says = "One still unanswered is left out of the record and named in its `uncompared`"
+source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:7"
+check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]
+
+[[promise]]
+name = "last-on-the-same-request-asks-only-what-it-lacks"
+says = "`review run --last <record>` on the request that record answers, its verdict examined every capture of scope and it lacks comparisons, asks only those"
+source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:9"
+check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]

@@ -155,6 +155,49 @@ pub fn Comparison::text(self : Comparison) -> String {
 }
 
 ///|
+/// The comparison as a record names it left unanswered.
+pub fn Comparison::uncompared(self : Comparison) -> Uncompared {
+  { comparison: self.digest, capture: self.capture, order: self.order, }
+}
+
+///|
+/// A comparison `review run` asked and the reviewer left unanswered, as
+/// its record keeps it: a rerun with `--last` on the same request asks it
+/// again, alone.
+#derive(Eq, Debug)
+pub struct Uncompared {
+  comparison : String
+  capture : String
+  order : Order
+}
+
+///|
+/// The comparison in words: its capture and its order.
+pub fn Uncompared::name(self : Uncompared) -> String {
+  "`\{self.capture}` (\{self.order.code()})"
+}
+
+///|
+pub impl ToJson for Uncompared with fn to_json(self) {
+  {
+    "comparison": Json::string(self.comparison),
+    "capture": Json::string(self.capture),
+    "order": Json::string(self.order.code()),
+  }
+}
+
+///|
+/// An unanswered comparison as a record holds it.
+fn uncompared(json : Json, path : String) -> Uncompared raise @input.InputError {
+  let o = @input.Obj::new(json, path, ["comparison", "capture", "order"])
+  {
+    comparison: o.string("comparison"),
+    capture: o.string("capture"),
+    order: order(o),
+  }
+}
+
+///|
 /// The comparisons of a review request's JSON: each changed capture of the
 /// sample (`sampled`) against its approved one, in both orders, with the
 /// critiques recalled for it and, as `asked`, what the change was asked to
@@ -409,17 +452,23 @@ fn margin(o : @input.Obj, missing~ : Margin?) -> Margin raise @input.InputError 
 }
 
 ///|
+/// The order `o` names, refused unless one of the two.
+fn order(o : @input.Obj) -> Order raise @input.InputError {
+  match o.string("order") {
+    "new_first" => NewFirst
+    "approved_first" => ApprovedFirst
+    s => raise @input.BadInput("\{o.at("order")} `\{s}` is no order")
+  }
+}
+
+///|
 /// A preference as a record holds it; one a record from before margins
 /// holds is slight, as it claimed no large gap.
 fn preference(json : Json, path : String) -> Preference raise @input.InputError {
   let o = @input.Obj::new(json, path, [
     "comparison", "capture", "order", "preferred", "margin", "reason",
   ])
-  let order = match o.string("order") {
-    "new_first" => NewFirst
-    "approved_first" => ApprovedFirst
-    s => raise @input.BadInput("\{o.at("order")} `\{s}` is no order")
-  }
+  let order = order(o)
   let preferred = side(o)
   let margin = margin(o, missing=Some(Slight))
   {

@@ -973,7 +973,7 @@ async test "review run asks the reviewer its verdict and comparisons at once, in
 }
 
 ///|
-async test "one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again, garbage twice is left for check to name" {
+async test "one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone" {
   let exe = binary()
   @scratch.with_dir("slip", async fn(dir) {
     let (_, request) = tide(
@@ -1006,6 +1006,21 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     env["REVIEWER_ECHO"] = request_digest
     let (code, record, err) = run(env)
     assert_eq((code, count(record)), (0, 8), msg=err)
+    let check = async fn(record : Json) -> (Int32, Json) {
+      tide(
+        exe,
+        [
+          "review",
+          "check",
+          ..change("r2", "r2", base="r1"),
+          "--record",
+          save(dir, "review.json", record),
+          "--explanations",
+          "\{fixtures}/explanations.json",
+        ],
+      )
+    }
+    let name = "`SignIn/empty@iOS,390x844,light,en,large` (new_first)"
     // One comparison answered with no JSON the first time is asked again.
     let bad = "\"capture\":\"SignIn/empty@iOS,390x844,light,en,large\",\"order\":\"new_first\""
     let env = reviewer("review")
@@ -1014,31 +1029,66 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     let (code, record, err) = run(env)
     assert_eq((code, count(record)), (0, 8), msg=err)
     assert_true(err.contains("asking once more"), msg=err)
-    // Answered with no JSON twice: the verdict and the other seven stay, and
-    // check names the one left out.
+    // Unanswered both times it is first asked: asked again after the rest,
+    // and the record is whole, which check does not name.
     let env = reviewer("review")
     env["REVIEWER_BAD"] = bad
+    env["REVIEWER_ONCE"] = "\{dir}/twice"
+    env["REVIEWER_TIMES"] = "2"
+    @fs.mkdir("\{dir}/twice")
     let (code, record, err) = run(env)
-    assert_eq((code, count(record)), (0, 7), msg=err)
-    assert_true(field(record, "verdict") is Object(_))
-    assert_true(err.contains("unanswered"), msg=err)
-    let (code, json) = tide(
-      exe,
-      [
-        "review",
-        "check",
-        ..change("r2", "r2", base="r1"),
-        "--record",
-        save(dir, "review.json", record),
-        "--explanations",
-        "\{fixtures}/explanations.json",
-      ],
-    )
-    assert_eq((code, field(json, "reviewer")), (20, "incomplete"))
+    assert_eq((code, count(record)), (0, 8), msg=err)
     assert_true(
-      json
-      .stringify()
-      .contains("`SignIn/empty@iOS,390x844,light,en,large` (new_first)"),
+      err.contains("1 comparison unanswered, asking each once more"),
+      msg=err,
+    )
+    assert_eq(field(record, "uncompared"), Json::null())
+    let (code, json) = check(record)
+    assert_eq(
+      (code, field(json, "reviewer")),
+      (0, "done"),
+      msg=json.stringify(),
+    )
+    assert_true(!json.stringify().contains(name), msg=json.stringify())
+    // Never answered: the verdict and the other seven stay, the run names
+    // the one left out and exits 20, and so does check.
+    let env = reviewer("review")
+    env["REVIEWER_BAD"] = bad
+    let (code, partial, err) = run(env)
+    assert_eq((code, count(partial)), (20, 7), msg=err)
+    assert_true(field(partial, "verdict") is Object(_))
+    assert_true(err.contains("left \{name} uncompared"), msg=err)
+    guard field(partial, "uncompared") is Array([left]) else {
+      fail("uncompared: \{partial.stringify()}")
+    }
+    assert_eq(field(left, "capture"), "SignIn/empty@iOS,390x844,light,en,large")
+    assert_eq(field(left, "order"), "new_first")
+    let (code, json) = check(partial)
+    assert_eq((code, field(json, "reviewer")), (20, "incomplete"))
+    assert_true(json.stringify().contains(name), msg=json.stringify())
+    // Run again with that record as `--last` on the same request: only the
+    // one comparison is asked, not the verdict (a reviewer that fails every
+    // verdict answers it), and the record is whole, its verdict kept.
+    let last = save(dir, "partial.json", partial)
+    let ran = @process.run(
+      exe,
+      ["review", "run", "--request", request_path, "--last", last],
+      extra_env=reviewer("fail"),
+      stdin=Empty,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=_ => true,
+    )
+    let err = ran.stderr_text()
+    let whole = @json.parse(ran.stdout_text())
+    assert_eq((ran.exit_code, count(whole)), (0, 8), msg=err)
+    assert_true(err.contains("asking only the 1 comparisons it lacks"), msg=err)
+    assert_eq(field(whole, "verdict"), field(partial, "verdict"))
+    assert_eq(field(whole, "uncompared"), Json::null())
+    let (code, json) = check(whole)
+    assert_eq(
+      (code, field(json, "reviewer")),
+      (0, "done"),
       msg=json.stringify(),
     )
   })

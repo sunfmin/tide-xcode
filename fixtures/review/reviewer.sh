@@ -11,7 +11,8 @@
 # a tie, as a judge led by position makes, echoing REVIEWER_ECHO as its
 # `comparison` when set (a slip of the reviewer's: an id it saw first). A
 # comparison whose text holds REVIEWER_BAD it answers with no JSON: every
-# time, or when REVIEWER_ONCE names a directory, the first time alone.
+# time, or when REVIEWER_ONCE names a directory, the first REVIEWER_TIMES
+# times alone (1 when unset).
 # A restatement it answers that its first finding restates its first standing
 # one; REVIEWER_BAD holds for it as for a comparison.
 # REVIEWER_DELAY, when set, is the seconds it takes over each answer, as a
@@ -26,7 +27,13 @@ case $request in
             ?*) case $request in
                 *"$REVIEWER_BAD"*)
                     marker=${REVIEWER_ONCE:-}/$(printf '%s' "$digest" | tr -d :)
-                    if [ -z "${REVIEWER_ONCE:-}" ] || mkdir "$marker" 2>/dev/null; then
+                    bad=$([ -z "${REVIEWER_ONCE:-}" ] && echo yes || :)
+                    k=1
+                    while [ -z "$bad" ] && [ "$k" -le "${REVIEWER_TIMES:-1}" ]; do
+                        mkdir "$marker-$k" 2>/dev/null && bad=yes
+                        k=$((k + 1))
+                    done
+                    if [ -n "$bad" ]; then
                         echo "First, I think. The ring reads better."
                         exit 0
                     fi ;;
