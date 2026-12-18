@@ -8,7 +8,9 @@ Pairwise beats single scores by 8–11 points (arXiv 2510.18560, 2510.08783). Ju
 
 ## Method
 
-`review run` asks a fresh reviewer to compare each changed capture of the sample with the base's, in both orders, saying a margin, `clear` or `slight`. Preferred in both orders by a clear margin is better; the base so preferred is a Warning. A disagreement or a slight margin is a tie, for the owner, and never blocks. `review check` answers the run's order agreement. A yes/no rubric comes from the catalog's `question`s; a no is a Review item.
+Taste is never scored alone. `review run` asks a fresh reviewer to compare each changed capture of the sample with the base's, in both orders, saying a margin, `clear` or `slight`. Preferred in both orders by a clear margin is better; the base so preferred is a Warning. A disagreement or a slight margin is a tie, for the owner, and never blocks. `review check` answers the run's order agreement.
+
+A yes/no rubric comes from the catalog's `question`s, asked only of taste entries a reviewer judges: native app or ported website (AD-165), and on the Mac a stretched iOS layout (AD-166). A no is a Review item.
 
 ## The owner's critiques
 
@@ -16,7 +18,7 @@ A critiques file keeps what the owner rejected, commented on or revised, each wi
 
 ## Calibration
 
-`bench calibrate` (bench/README.md) measures the judge on 42 known pairs, before and after a change: 20 trial revisions (a fault found, then corrected), 6 starter lists against distinctive apps, 16 WiserUI-Bench web A/B winners (CC BY-NC-SA 4.0, kept in a cache, never committed). Its mobile pairs are one picture of both; UICrit needs RICO's screenshots and DesignPref was not fetched.
+Any change to the judge is measured with `bench calibrate` (bench/README.md) before and after, on 42 known pairs: 20 trial revisions (a fault found, then corrected), 6 starter lists against distinctive apps, 16 WiserUI-Bench web A/B winners (CC BY-NC-SA 4.0, kept in a cache, never committed). Its mobile pairs are one picture of both; UICrit needs RICO's screenshots and DesignPref was not fetched.
 
 On 2026-12-18, two runs each, Opus asked as `scripts/qa-reviewer.sh` asks:
 

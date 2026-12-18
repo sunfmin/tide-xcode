@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A disagreement or a slight margin is a tie, for the owner, and never blocks.",
+  "source": "docs/adr/0020-pairwise-taste.md:11",
+  "why": "behaviour of review run and the critiques file, kept by review/pairwise_test.mbt"
+}

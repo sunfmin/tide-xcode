@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Any change to the judge is measured with `bench calibrate` (bench/README.md) before and after, on 42 known pairs: 20 trial revisions (a fault found, then corrected), 6 starter lists against distinctive apps, 16 WiserUI-Bench web A/B winners (CC BY-NC-SA 4.0, kept in a cache, never committed). Its mobile pairs are one picture of both; UICrit needs RICO's screenshots and DesignPref was not fetched.",
+  "source": "docs/adr/0020-pairwise-taste.md:21",
+  "why": "an obligation on whoever changes the judge, done by hand with bench calibrate and recorded in the ADR's table; no test of the system breaks when it is skipped"
+}
