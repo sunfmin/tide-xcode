@@ -1,0 +1,10 @@
+{
+  "tree": "bd40dbc60c612d284b5a2cbdafbdc8d6b660bd22+d1fba762150c532c",
+  "lines": 108,
+  "serves": "tide-xcode#414",
+  "considered": "reusing catalog_shape to derive the key's shape from its catalog form (done: the shape builder and field deleted); reusing keyed() for the conditional's call (done); a type checker for interpolations (not reused: none in the repo, the declared-type lookup is the least that names %lld for an Int)",
+  "reviewer": "codex:01a2875d-89f3-74d2-932c-b8e7ea0394eb:default",
+  "author": "claude-code:aebbd05e-8e6c-5643-9a88-276dc586ec26:opus",
+  "cut": "In project/strings.mbt, save the outer interpolation’s start offset and slice the existing character array at its matching close, deleting the value builder and its parallel escape handling while retaining catalog specifier inference. Check for a closing quote once before classifying the literal and updating conditional state. In service/check.mbt, build preflight faults from the missing rows for the first reported locale, since absent catalog entries repeat across locales, and delete the duplicate-message scan.",
+  "answer": "made all three: the value builder is gone (the expression is sliced from the source at the interpolation's close), the closing quote is checked once (closed), and check's faults are the first locale's missing rows, the duplicate scan deleted; the rest is the conditional scan, the specifier inference and the tests the acceptance asks for"
+}

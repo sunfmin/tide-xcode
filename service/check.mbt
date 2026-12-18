@@ -112,6 +112,12 @@ async fn step(
 /// that a locale of the manifest lacks, and what its sample lacks there.
 async fn check(dir : String) -> @core.Answer {
   let seen = see(dir)
+  let locales = Array::from_fixed_array(seen.manifest.locales)
+  let strings = strings(dir, seen.manifest)
+  let found = strings.missing(locales)
+  if lacking(found, @project.strings_catalog(seen.manifest)) is Some(refused) {
+    return refused
+  }
   let logs = at(dir, "\{@project.check_dir}/logs")
   let ran : Array[@core.Ran] = []
   for i, argv in @project.checks(dir, seen.manifest) {
@@ -122,12 +128,37 @@ async fn check(dir : String) -> @core.Answer {
     }
     ran.push({ command: argv.join(" "), seconds, log, phases: None, })
   }
-  let locales = Array::from_fixed_array(seen.manifest.locales)
-  let strings = strings(dir, seen.manifest)
   Built(
     steps=FixedArray::from_array(ran),
-    strings=FixedArray::from_array(strings.missing(locales)),
+    strings=FixedArray::from_array(found),
     samples=FixedArray::from_array(strings.samples(locales)),
+  )
+}
+
+///|
+/// The refusal of the keys of `found` the catalog at `catalog` has no
+/// entry for, each named once with every place the sources use it: such a
+/// string is drawn in the source's words in every locale, and no test of
+/// the catalog reads it. None when the catalog has every key.
+fn lacking(
+  found : Array[@project.MissingString],
+  catalog : String,
+) -> @core.Answer? {
+  // A key with no entry is missing alike in every locale: named once.
+  guard found is [{ locale, .. }, ..] else { None }
+  let faults : Array[@core.Fault] = found
+    .filter(s => s.state == "missing" && s.locale == locale)
+    .map(s => {
+      code: BuildFailed,
+      message: "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}",
+      fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
+    })
+  guard faults is [first, ..] else { None }
+  Some(
+    Refused(
+      error="the string catalog has no entry for \{faults.length()} key(s) the app's sources use: \{first.message}",
+      faults=FixedArray::from_array(faults),
+    ),
   )
 }
 
