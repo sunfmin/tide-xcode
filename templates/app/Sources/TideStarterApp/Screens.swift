@@ -673,7 +673,11 @@ public struct ItemDetailScreen: View {
                 // Its commands under the last box, at its two ends, as System
                 // Settings has its own: a button alone in a box is a bar of
                 // nothing.
-                Section { doneness(item).frame(maxWidth: .infinity, alignment: .leading) } header: { Text("Status", bundle: .module) }
+                Section {
+                    doneness(item).frame(maxWidth: .infinity, alignment: .leading)
+                } header: {
+                    Text("Status", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+                }
                 Section { note } header: { noteHeader } footer: {
                     HStack {
                         delete

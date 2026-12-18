@@ -8,6 +8,29 @@ import XCTest
 /// `tide-host draw` on the reference prototype, stopped or ended mid-run.
 @MainActor
 final class MacHostTests: XCTestCase {
+    /// In an inspector the system draws a grouped Form's Status header
+    /// small and faint. Read its ink on the inspector's own background.
+    func testTheStartersStatusReadsInAMacInspector() throws {
+        let out = IOSHostTests.scratch
+        defer { try? FileManager.default.removeItem(at: out) }
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+                               scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        for dark in [false, true] {
+            let mac = Variant("mac", platform: "Mac", width: 880, height: 560, dark: dark)
+            let shown = try Captures.capture(host, "detail", store: mac, to: out.appendingPathComponent("detail.png").path).elements
+            let status = try XCTUnwrap(shown.first { $0.text == "Status" })
+            func rgb(_ color: String?) throws -> UInt32 { try XCTUnwrap(color.flatMap { UInt32($0.dropFirst(), radix: 16) }) }
+            let contrast = try TideHost.Pixels.contrast(rgb(status.foreground), rgb(status.background))
+            XCTAssertGreaterThanOrEqual(contrast, 4.5, "\(status)")
+            let edit = try XCTUnwrap(shown.first { $0.id == "detail.edit" })
+            let delete = try XCTUnwrap(shown.first { $0.id == "detail.delete" })
+            XCTAssertEqual(edit.frame[3], delete.frame[3], "the same native height as Delete")
+        }
+    }
+
     /// `host` on its first three scenarios, with `before` told of each
     /// command just before it is given. A launch has its whole patience back,
     /// whatever `before` left of it.
