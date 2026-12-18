@@ -107,11 +107,27 @@ async fn step(
 }
 
 ///|
-/// `check`: runs each of the project's checks in order, timing each, and
-/// stops at the first that fails; answers with each string the sources use
+/// `check`: refuses a design plan whose core tasks are not the app's own,
+/// then runs each of the project's checks in order, timing each, and stops
+/// at the first that fails; answers with each string the sources use
 /// that a locale of the manifest lacks, and what its sample lacks there.
 async fn check(dir : String) -> @core.Answer {
   let seen = see(dir)
+  // The subject's own tasks, before any build: nothing built stands in for
+  // them (ADR 0082).
+  let tasks = @project.task_problems(
+    seen.manifest,
+    existing(at(dir, @project.plan_path)),
+    app_swift(dir, seen.manifest),
+  )
+  if !tasks.is_empty() {
+    raise Stop(
+      @core.Answer::bad_project(
+        tasks,
+        fix="correct the design plan's core tasks, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
+      ),
+    )
+  }
   let logs = at(dir, "\{@project.check_dir}/logs")
   let ran : Array[@core.Ran] = []
   for i, argv in @project.checks(dir, seen.manifest) {

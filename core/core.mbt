@@ -484,7 +484,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     ReviewerUnavailable =>
       "No independent review could be had: the reviewer program is not set, does not start, fails, runs past its limit, or answers no verdict on this request. The change stays blocked; nothing stands in for the review."
     BadProject =>
-      "The manifest, or `new`'s options, declare what a project cannot have: each fault names one thing and what it may be."
+      "The manifest, or `new`'s options, declare what a project cannot have, or (`check`) the design plan's core tasks are not the app's own: each fault names one thing and what it may be."
     NotEmpty =>
       "`new`'s directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything. Run `upgrade` on a project `new` made."
     NotAProject =>
@@ -960,16 +960,16 @@ pub fn Answer::module_document(faults : Array[String]) -> Answer {
 }
 
 ///|
-/// The refusal of a manifest with problems: one fault for each.
-pub fn Answer::bad_project(problems : Array[String]) -> Answer {
+/// The refusal of a manifest with problems: one fault for each, each with
+/// `fix`.
+pub fn Answer::bad_project(
+  problems : Array[String],
+  fix~ : String = "correct it in tide-xcode.json (or `new`'s options) as the message says",
+) -> Answer {
   Refused(
     error="the project declares \{problems.length()} thing(s) it cannot have",
     faults=FixedArray::from_array(
-      problems.map(p => {
-        code: BadProject,
-        message: p,
-        fix: "correct it in tide-xcode.json (or `new`'s options) as the message says",
-      }),
+      problems.map(p => { code: BadProject, message: p, fix, }),
     ),
   )
 }

@@ -8,6 +8,14 @@ Then name, in Reference, the kind of screen it follows (`tide-xcode help screens
 
 A personal to-do list: see what is left, add a thing in a few keystrokes, rename it, tick it off, delete it. One feeling: calm. Nothing on screen competes with the list.
 
+## Core tasks
+
+What a person comes to the app to do, three to five, in their words, each ending in the scenario that shows it. Name your subject's before any screen is built: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. Each is a scenario, and the manifest's core flows are these scenarios and no others. The starter's flows below are a to-do's, to delete, not to keep: `tide-xcode check` refuses a plan of another subject whose tasks are still these, or whose app's scenarios are still exactly the starter's.
+
+- Add a thing in a few keystrokes: `add-item`
+- Rename it: `edit-item`
+- Tick it off: `complete-item`
+
 ## Tokens
 
 - Tint: the design system's `accent`, on every interactive element but a delete, and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white, on a prominent button, a selected row and a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`, whose knob is white), as no one dark-mode value does both (AD-075). All other colors but the quiet text's are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).

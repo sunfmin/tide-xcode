@@ -774,6 +774,7 @@ async test "help design asks for the design plan before any screen is built, rev
       "what the main content does with more room", "what the first screen shows once it has content",
       "\"as the starter's\" is none", "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
+      "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
     ] {
     assert_true(out.contains(line), msg=line)
   }
