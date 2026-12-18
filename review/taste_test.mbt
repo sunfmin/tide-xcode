@@ -74,6 +74,40 @@ test "repeated_text: a title and a field saying one thing trip it; different tex
 }
 
 ///|
+test "repeated_text: a Mac sheet and its window each say Note once" {
+  let repeats = elements => {
+    finds("repeated_text", elements, platform="macOS", size="760x560")
+  }
+  // The sheet covers only the first three points of the window's heading.
+  let heading = line("text-5", "Note", [310, 394, 31, 16])
+  let label = line("text-8", "Note", [175, 176, 30, 64])
+  // A centred pane can start just below the bar too. The host reads it
+  // with the window, before the toolbar, and the sheet after both.
+  let pane = el("pane", "container", [100, 52, 560, 508])
+  let bar = el("bar", "toolbar", [0, 0, 760, 52])
+  let under = el("under", "text", [310, 338, 30, 16], fields={
+    "text": "Soak",
+    "hidden": true,
+  })
+  let window = [pane, under, heading, bar]
+  let sheet = [
+    el("sheet", "container", [145, 52, 470, 345]),
+    label,
+    el("field", "text_field", [213, 176, 372, 64]),
+  ]
+  assert_eq(repeats([..window, ..sheet]), [])
+  assert_eq(repeats([heading, bar, ..sheet]), [])
+  assert_eq(repeats([under, heading, ..sheet]), [])
+  let again = line("again", "Note", [310, 430, 31, 16])
+  let warning = ["repeated_text:S/s#text-5"]
+  assert_eq(repeats([heading, again]), warning)
+  assert_eq(repeats([heading, ..sheet, bar]), warning)
+  assert_eq(repeats([..window, again, ..sheet]), warning)
+  let second = line("second", "Note", [175, 260, 30, 16])
+  assert_eq(repeats([..window, ..sheet, second]), ["repeated_text:S/s#text-8"])
+}
+
+///|
 test "repeated_text: a Mac window's title may name what its field edits; an iPad's bar title, a text or a second field may not" {
   let title = line("navigation-title", "Clair de lune", [300, 16, 90, 16])
   let field = (id, y) => {
