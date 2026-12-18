@@ -1,6 +1,7 @@
 import AppKit
 import Charts
 import Foundation
+import CoreImage
 import ImageIO
 import SwiftUI
 import TideScene
@@ -438,6 +439,54 @@ final class HostTests: XCTestCase {
             XCTAssertLessThan(spread(from: 40), 0.06, "inspector \(inspector): lines under the toolbar are drawn sharp")
             XCTAssertGreaterThan(spread(from: 400), 0.8, "inspector \(inspector): lines below the toolbar are not drawn")
         }
+    }
+
+    /// A scroll pocket blurs by its backdrops' widest radius alone: a layer
+    /// of another kind beside them in its effect, its own blur filter
+    /// however wide, adds nothing to it.
+    func testAScrollPocketBlursByItsBackdropsAlone() throws {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 880, height: 560), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationStack {
+            ScrollView { Color.red.frame(height: 2000) }
+                .defaultScrollAnchor(.bottom)
+                .navigationTitle("Thread")
+                .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+        }))
+        canvas.turn()
+        let content = try XCTUnwrap(canvas.window.contentView)
+        let frame = content.superview ?? content
+        let radius = try XCTUnwrap(ScrollPocket.found(in: frame).first).radius
+        let pocket = try XCTUnwrap(Canvas.views(in: frame).first { String(describing: type(of: $0)) == "NSScrollPocket" && !$0.isHiddenOrHasHiddenAncestor })
+        let effect = try XCTUnwrap(pocket.layer?.sublayers?.first { $0.name == "v8" })
+        let other = CALayer()
+        other.filters = [try XCTUnwrap(CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: radius + 50]))]
+        effect.addSublayer(other)
+        defer { other.removeFromSuperlayer() }
+        XCTAssertEqual(try XCTUnwrap(ScrollPocket.found(in: frame).first).radius, radius)
+    }
+
+    /// A scroll pocket's radius is in points: at 2x it blurs twice as many
+    /// pixels. A black and white edge, blurred by 4 points, reads grey a
+    /// radius from it (a Gaussian of sigma 8 pixels, 8 pixels out: 0.84).
+    func testAScrollPocketBlursByItsRadiusInPointsAtTheBitmapsScale() throws {
+        let bounds = NSRect(x: 0, y: 0, width: 40, height: 20)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 80, pixelsHigh: 40, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        bitmap.size = bounds.size
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSColor.white.setFill()
+        bounds.fill()
+        NSColor.black.setFill()
+        NSRect(x: 0, y: 0, width: 20, height: 20).fill()
+        ScrollPocket(shape: bounds, radius: 4, ground: 0, appearance: try XCTUnwrap(NSAppearance(named: .aqua))).blur(bitmap, covering: bounds)
+        NSGraphicsContext.current?.flushGraphics()
+        let green = try XCTUnwrap(bitmap.colorAt(x: 48, y: 20)?.greenComponent)
+        XCTAssertEqual(green, 0.84, accuracy: 0.08, "a radius right of the edge")
     }
 
     /// A Mac capture of `content` in a stack's scroll view scrolled to its

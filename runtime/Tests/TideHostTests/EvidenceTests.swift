@@ -324,6 +324,20 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(read.foreground, "\(read)")
     }
 
+    /// Where a rect's bottom cuts a text, the line its edge runs through is
+    /// not read, and the whole lines above it still are: a turn's first
+    /// line cut by its limit holds an ellipsis over a second line the
+    /// bottom fade cuts.
+    func testALineCutByARectsBottomIsLeftOutAndThoseAboveItAreRead() throws {
+        let font = NSFont.systemFont(ofSize: 40)
+        let text = NSAttributedString(string: "Take Off the S…\nSmall Saint Jude", attributes: [.font: font])
+        let at = CGRect(x: 30, y: 20, width: text.size().width, height: text.size().height)
+        let pixels = try XCTUnwrap(TideHost.Pixels(try EvidenceTests.png(drawing: text, in: at), scale: 2))
+        let cut = CGRect(x: at.minX, y: at.minY, width: at.width, height: (font.ascender - font.descender + font.leading) * 1.5)
+        XCTAssertTrue(pixels.ellipsisOnALine(in: cut, cutBelow: true), "the first line, whole")
+        XCTAssertTrue(pixels.ellipsisOnALine(in: cut), "read whole")
+    }
+
     /// A part of a capture of the trial Kistu (tide-xcode 0.1.96, macOS
     /// 27.2, at scale 2), kept under `Tests/Fixtures`.
     static func kistu(_ name: String) throws -> Data {
@@ -631,7 +645,28 @@ final class EvidenceTests: XCTestCase {
         let (title, bold, small) = (TextFont(name: "A", points: 17), TextFont(name: "A-Bold", points: 13), TextFont(name: "A", points: 13))
         XCTAssertEqual(TextFont.least([title, bold, small]), small)
         XCTAssertEqual(TextFont.least([title, small, bold]), small)
+        XCTAssertEqual(TextFont.least([bold, title]), bold, "a bold run smaller than a regular one")
         XCTAssertNil(TextFont.least([]))
+    }
+
+    /// A label is set in one font when each text it joins is, whatever its
+    /// runs: one text, or several of the same font, is; a year in footnote
+    /// semibold beside an answer in body is not.
+    @MainActor
+    func testALabelIsSetInOneFontWhenEachOfItsTextsIs() {
+        func text(_ string: String, _ font: NSFont) -> NSAttributedString { NSAttributedString(string: string, attributes: [.font: font]) }
+        func joined(_ texts: NSAttributedString...) -> NSAttributedString {
+            let label = NSMutableAttributedString()
+            for (index, piece) in texts.enumerated() {
+                if index > 0 { label.append(NSAttributedString(string: ", ")) }
+                label.append(piece)
+            }
+            return label
+        }
+        let (body, year) = (NSFont.systemFont(ofSize: 13), NSFont.systemFont(ofSize: 10, weight: .semibold))
+        XCTAssertTrue(Canvas.oneFont(text("At the Victoria Hall dance", body)), "one text")
+        XCTAssertTrue(Canvas.oneFont(joined(text("How did you meet?", body), text("At the dance", body))), "two texts of one font")
+        XCTAssertFalse(Canvas.oneFont(joined(text("1969", year), text("At the dance", body))), "a year beside an answer")
     }
 
     /// A Mac label's font is the one most of its words are set in: a turn's
