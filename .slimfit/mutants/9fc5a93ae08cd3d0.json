@@ -1,0 +1,22 @@
+{
+  "tree": "a032d152ebc40984216137970a3a24bccbded2f4+fbdac9442cd35ba9",
+  "picker": "grok:01a28a6b-69ac-7b80-839c-28b656223109:grok-4.7-build",
+  "author": "codex:74fb23a2-a5ed-5f8d-9f82-dbd731a8ca07:default",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:538:27: replace && with || in Capture::sheet [m-b201b3fee83514b8]",
+        "why": "Container role alone qualifies after the scan start, and every Mac fixture's only container there is the sheet the tests already accept.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/taste.mbt:539:15: replace && with || in Capture::sheet [m-e090a528efa00320]",
+        "why": "A visible container qualifies on role and visibility alone, and a centered frame qualifies on its own; the fixtures' first match is still the sheet.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 36
+}

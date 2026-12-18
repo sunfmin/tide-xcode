@@ -1,0 +1,34 @@
+{
+  "tip": "a032d152ebc40984216137970a3a24bccbded2f4",
+  "from": "31ad82fb27a6eabea300aabbe752dbb37ad1c063",
+  "pool": 24,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:541:37: replace <= with > in Capture::sheet [m-bab91f92be84b5d6]",
+        "outcome": "killed",
+        "at": "541:37"
+      },
+      {
+        "name": "review/taste.mbt:564:6: replace c.sheet() is Some(sheet) with false in taste [m-7f38c1846fad0ec5]",
+        "outcome": "unviable",
+        "at": "564:6"
+      },
+      {
+        "name": "review/taste.mbt:524:8: replace e.role == \"toolbar\" with true in Capture::sheet [m-a5b53f25101e1c14]",
+        "outcome": "killed",
+        "at": "524:8"
+      },
+      {
+        "name": "review/taste.mbt:575:40: replace && with || in taste [m-8b31c851e48ca109]",
+        "outcome": "killed",
+        "at": "575:40"
+      },
+      {
+        "name": "review/taste.mbt:541:10: replace * with / in Capture::sheet [m-058608d75e752cba]",
+        "outcome": "killed",
+        "at": "541:10"
+      }
+    ]
+  }
+}
