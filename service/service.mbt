@@ -169,7 +169,7 @@ async fn answer(
         @design.catalog(),
       )
       if outcome.pass() {
-        mark_reviewed(change.evidence, request)
+        mark_reviewed(change.evidence)
       }
       @core.Answer::checked(outcome)
     }

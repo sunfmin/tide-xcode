@@ -63,13 +63,13 @@ async fn evidence(
     }
   }
   // The evidence a `review check` passed on is kept whole, as `--base last`.
-  let reviewed = at(dir, @project.reviewed_evidence_dir)
-  if @fs.exists("\{kept}/\{@project.reviewed_mark}") {
+  let marked = @fs.exists("\{kept}/\{@project.reviewed_mark}")
+  keep_earlier(kept, "\{out}.earlier", failed_hosts, copy=marked)
+  if marked {
+    let reviewed = at(dir, @project.reviewed_evidence_dir)
     @fs.remove(reviewed, recursive=true, allow_missing=true)
     @fs.rename(kept, reviewed)
-    keep_earlier(reviewed, "\{out}.earlier", failed_hosts, copy=true)
   } else {
-    keep_earlier(kept, "\{out}.earlier", failed_hosts)
     @fs.remove(kept, recursive=true, allow_missing=true)
   }
   answer

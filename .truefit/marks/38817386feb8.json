@@ -1,6 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "Accepted 2026-12-18, Claude for Felix, from the QA trial of 0.1.101 (tide-xcode#416): a newcomer's second review passed `--base` the first one's revision, but `evidence` had replaced `.build/tide/evidence/`, the only copy, and nothing said to copy it first.",
-  "source": "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:3",
-  "why": "history of the trial that led to the decision, not a promise"
-}

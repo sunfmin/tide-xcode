@@ -114,22 +114,18 @@ async fn review_request(
 }
 
 ///|
-/// Marks the evidence at `evidence` as the last reviewed, `request` passed
-/// on it: the next `evidence` run keeps it, as `--base last`. Only a
-/// project's whole evidence, the one `evidence` keeps; any other is left as
-/// it is.
-async fn mark_reviewed(evidence : String, request : @review.Request) -> Unit {
+/// Marks the evidence at `evidence` as the last reviewed, a check passed on
+/// it: the next `evidence` run keeps it, as `--base last`. Only a project's
+/// whole evidence, the one `evidence` keeps; any other is left as it is. The
+/// mark is the file alone.
+async fn mark_reviewed(evidence : String) -> Unit {
   let file = @fs.realpath(evidence) catch { _ => evidence }
   guard file.has_suffix("/\{@project.evidence_dir}/evidence.json") else {
     return
   }
-  let mark : Json = {
-    "kind": "tide-xcode.reviewed",
-    "revision": request.revision,
-  }
   @fs.write_text(
     "\{parent(file)}/\{@project.reviewed_mark}",
-    mark.stringify(),
+    "{}",
     create_mode=CreateOrTruncate,
   )
 }
