@@ -1610,6 +1610,35 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
+    /// In the inspector a short translation of Edit used to leave just
+    /// 36 pt to tap at Large and 41 at accessibility3. Opt in as above.
+    func testTheStartersEditHasRoomInAnIPadInspectorInPunjabi() throws {
+        try optIn()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        let catalog = copy.appendingPathComponent("Sources/TideStarterApp/Localizable.xcstrings")
+        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
+        var strings = try XCTUnwrap(file["strings"] as? [String: Any])
+        strings["Edit"] = ["localizations": ["pa": ["stringUnit": ["state": "translated", "value": "ਸੋਧੋ"]]]]
+        file["strings"] = strings
+        try JSONSerialization.data(withJSONObject: file).write(to: catalog)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts(targets: ["iPadOS"]) { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        for textSize in ["large", "accessibility3"] {
+            let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, textSize: textSize, locale: "pa")
+            let shown = try Captures.capture(hosts, "detail", store: iPad, to: scratch.appendingPathComponent("detail.png").path).elements
+            let edit = try XCTUnwrap(shown.first { $0.id == "detail.edit" })
+            XCTAssertEqual(edit.label, "ਸੋਧੋ")
+            let target = edit.hit ?? edit.frame
+            XCTAssertGreaterThanOrEqual(min(target[2], target[3]), 44, "\(textSize): \(target)")
+        }
+    }
+
     /// An iPad's inspector is glass the system draws, and so are the
     /// sections of a stock grouped Form on it: neither has a `background`.
     /// What the app fills there, a row or the whole column, has the color it

@@ -673,7 +673,11 @@ public struct ItemDetailScreen: View {
                 // Its commands under the last box, at its two ends, as System
                 // Settings has its own: a button alone in a box is a bar of
                 // nothing.
-                Section { doneness(item).frame(maxWidth: .infinity, alignment: .leading) } header: { Text("Status", bundle: .module) }
+                Section {
+                    doneness(item).frame(maxWidth: .infinity, alignment: .leading)
+                } header: {
+                    Text("Status", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
+                }
                 Section { note } header: { noteHeader } footer: {
                     HStack {
                         delete
@@ -755,8 +759,17 @@ public struct ItemDetailScreen: View {
     /// Opens the editor's sheet on the item: in the bar on the iPhone and
     /// iPad, under the box on the Mac.
     private var edit: some View {
-        Button { send(.edit) } label: { Text("Edit", bundle: .module) }
-            .semantic(StarterID.edit)
+        Button { send(.edit) } label: {
+            Text("Edit", bundle: .module)
+                #if !os(macOS)
+                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+                .contentShape(Rectangle())
+                #endif
+        }
+        #if !os(macOS)
+        .buttonStyle(.borderless)
+        #endif
+        .semantic(StarterID.edit)
     }
 
     /// The Mac's beside its toggle, under the box; the iPhone's and iPad's a
