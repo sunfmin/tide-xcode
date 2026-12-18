@@ -774,6 +774,9 @@ async test "help design asks for the design plan before any screen is built, rev
       "what the main content does with more room", "what the first screen shows once it has content",
       "\"as the starter's\" is none", "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
+      "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
+      "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
+      "why every other lost", "is a `review`, AD-152",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -783,6 +786,9 @@ async test "help design asks for the design plan before any screen is built, rev
   assert_true(
     out.find("## The design plan").unwrap() <
     out.find("## The design system").unwrap(),
+  )
+  assert_true(
+    out.find("`## Concepts`").unwrap() < out.find("`## Reference`").unwrap(),
   )
 }
 
