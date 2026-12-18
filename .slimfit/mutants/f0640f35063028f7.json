@@ -1,0 +1,7 @@
+{
+  "tree": "401de468a35dbbb50f29e047a57b83f7803b872b+d1fba762150c532c",
+  "picker": "codex:01a2875d-3f40-73b3-b24e-cb347a050772:default",
+  "author": "claude-code:c22ed329-3bce-5c46-bb8a-20436c84726a:opus",
+  "none": "The change updates guidance, templates, and test assertions, and slimfit lists no mutant candidates or removed tests in any suite.",
+  "added_lines": 7
+}
