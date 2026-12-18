@@ -413,10 +413,12 @@ enum Evidence {
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
-            // are three alike, and so is a line scrolled under a bar or its
-            // fade: the bar's glass blurs it, into dots in one appearance and
-            // not in the other (a 2026-12-19 QA trial, iPad at
-            // accessibility3). A row's are read in each text it draws, where
+            // are three alike. So are those of what scrolls under a bar or
+            // its fade, which the bar's glass blurs, into dots in one
+            // appearance and not in the other (a 2026-12-19 QA trial, iPad at
+            // accessibility3): of a text that scrolls there, only the part
+            // below the bar is read, the line the bar's edge cuts aside, so
+            // a turn cut by a line limit in view still is. A row's are read in each text it draws, where
             // the canvas tells: read across the row, an icon taller than a
             // line joins its lines into one.
             // A control's are read in each line of words it draws narrower
@@ -424,11 +426,24 @@ enum Evidence {
             // fill's rounded edge, an icon) is none of them. A row's or a
             // control's label that holds an ellipsis of its own
             // ("Counting…") is not read for one.
-            func whole(_ rect: CGRect) -> Bool {
-                !rect.isEmpty && item.shown(rect).intersection(scene) == rect && (item.scrolls.isEmpty || !faded.contains { $0.intersects(rect) })
+            func inView(_ rect: CGRect) -> (rect: CGRect, above: Bool, below: Bool)? {
+                guard !rect.isEmpty, item.shown(rect).intersection(scene) == rect else { return nil }
+                guard !item.scrolls.isEmpty else { return (rect, false, false) }
+                var (top, bottom) = (rect.minY, rect.maxY)
+                for fade in faded where fade.intersects(rect) {
+                    guard fade.minX <= rect.minX, fade.maxX >= rect.maxX else { return nil }
+                    if fade.minY <= scene.minY { top = max(top, fade.maxY) } else { bottom = min(bottom, fade.minY) }
+                }
+                guard top < bottom else { return nil }
+                return (CGRect(x: rect.minX, y: top, width: rect.width, height: bottom - top), top > rect.minY, bottom < rect.maxY)
             }
+            func whole(_ rect: CGRect) -> Bool { inView(rect).map { !$0.above && !$0.below } ?? false }
             let unsaid = !["…", "..."].contains { (item.label ?? "").contains($0) }
-            func endsCut(_ lines: [CGRect]) -> Bool { unsaid && lines.contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true } }
+            func endsCut(_ lines: [CGRect]) -> Bool {
+                unsaid && lines.contains { line in
+                    inView(line).map { pixels?.ellipsisOnALine(in: $0.rect, cutAbove: $0.above, cutBelow: $0.below) == true } ?? false
+                }
+            }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
                 || item.needs.map { needs in endsCut(lettering.filter { $0.width + 1 < needs }) } == true
                 || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : lettering))
@@ -826,10 +841,13 @@ struct Pixels {
 
     /// Whether a line drawn in `rect`, each a run of rows that hold ink,
     /// holds an ellipsis: the lines of several texts, or of a text and what
-    /// is drawn beside it, one under another.
-    func ellipsisOnALine(in rect: CGRect) -> Bool {
+    /// is drawn beside it, one under another. Where `rect`'s top or bottom
+    /// cuts the text (`cutAbove`, `cutBelow`), the line its edge runs
+    /// through is not read: what shows of it is no line's.
+    func ellipsisOnALine(in rect: CGRect, cutAbove: Bool = false, cutBelow: Bool = false) -> Bool {
         guard let drawn = contrasts(in: rect, excluding: []) else { return false }
         let lines = Pixels.spans(0..<drawn.rows, gap: 0) { y in (0..<drawn.columns).contains { drawn.contrast[y * drawn.columns + $0] > Pixels.inked } }
+            .filter { !(cutAbove && $0.lowerBound == 0) && !(cutBelow && $0.upperBound == drawn.rows) }
         return lines.contains { Pixels.ellipsis(drawn, rows: $0) }
     }
 

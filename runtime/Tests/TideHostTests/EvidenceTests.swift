@@ -280,16 +280,19 @@ final class EvidenceTests: XCTestCase {
     /// A turn of a thread scrolled under the navigation bar is not judged
     /// cut by what the bar's glass makes of its words there: Ata's
     /// `item-fourth` (a 2026-12-19 QA trial, iPad at accessibility3) read
-    /// cut in light and not in dark. The same line below the bar, cut by
-    /// a line limit, still is; so is one in no scroll view, as a bar's own.
+    /// cut in light and not in dark, nor by what the bar's edge leaves of
+    /// a line. The same line below the bar, cut by a line limit, still is,
+    /// in a text whose first line runs under the bar too, as Ata v1's
+    /// `item-fourth` ("…and it ra…"); so is one in no scroll view, as a
+    /// bar's own.
     func testALineScrolledUnderABarIsNotReadForAnEllipsis() throws {
         let font = NSFont.systemFont(ofSize: 40)
         let frame = CGRect(x: 10, y: -12, width: 314.5, height: 180)
         let label = "Take Off the Stove"
         let misfit = Evidence.misfit(role: "button", NSAttributedString(string: label, attributes: [.font: font]), prompt: false, in: frame.size)
         let scroll = NSObject()
-        func truncated(at y: CGFloat, scrolls: Bool = true) throws -> Bool {
-            let text = NSAttributedString(string: "Take Off the S…", attributes: [.font: font])
+        func truncated(at y: CGFloat, _ drawn: String = "Take Off the S…", scrolls: Bool = true) throws -> Bool {
+            let text = NSAttributedString(string: drawn, attributes: [.font: font])
             let at = CGRect(x: 30, y: y, width: text.size().width, height: text.size().height)
             let found = [
                 Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 500, height: 60)),
@@ -299,7 +302,9 @@ final class EvidenceTests: XCTestCase {
             return try XCTUnwrap(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: [at])).last).truncated
         }
         XCTAssertFalse(try truncated(at: 5), "under the bar")
+        XCTAssertFalse(try truncated(at: 40), "its bottom below the bar's edge")
         XCTAssertTrue(try truncated(at: 100), "below the bar")
+        XCTAssertTrue(try truncated(at: 30, "Small Saint Jude\nTake Off the S…"), "its last line below the bar")
         XCTAssertTrue(try truncated(at: 5, scrolls: false), "in no scroll view")
     }
 
