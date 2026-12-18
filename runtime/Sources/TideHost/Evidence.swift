@@ -426,11 +426,15 @@ enum Evidence {
                 prominent = share >= Pixels.filledShare
             }
             let lettering = Evidence.own(drawings.words, in: drawn)
-            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
-            // A control's label is broken inside a word only where it draws
-            // it: where the canvas tells where words are drawn, one that
-            // draws none of its own (a colour swatch named "Amber") is whole.
+            // Where the canvas tells where words are drawn, a control that
+            // draws none of its own (a colour swatch named "Amber", a mark of
+            // shapes on a plan) only says its label: it is broken inside no
+            // word, and has no text color, as an icon has none; read off its
+            // frame it would be two colors of its ground, a path on white in
+            // a 2026-12-19 QA trial, 1.33:1.
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
+            let ink = unlettered && item.words == nil ? nil
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or

@@ -1273,6 +1273,12 @@ source = "docs/adr/0053-a-picture-in-a-control.md:9"
 check = ["test MacCanvasInkTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn, SimulatorTests/testWordsOverABarOfShapesAreReadAsTheyAreDrawn"]
 
 [[promise]]
+name = "a-control-that-draws-no-words-has-no-text-color"
+says = "A control that draws no words of its own there, an image or shapes alone, has no text color: it is unjudged."
+source = "docs/adr/0053-a-picture-in-a-control.md:11"
+check = ["test EvidenceTests/testAMarkOfShapesOnAPathHasNoTextColor"]
+
+[[promise]]
 name = "evidence-draws-the-platforms-named"
 says = "`evidence --platform` draws only the platforms named, and runs no host the others need."
 source = "docs/adr/0042-partial-evidence.md:7"
