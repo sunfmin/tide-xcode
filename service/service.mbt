@@ -156,9 +156,16 @@ async fn answer(
         Some(path) => read(path, "the explanations", @review.explanations)
         None => []
       }
-      @core.Answer::checked(
-        @review.check(request, given, explanations, @design.catalog()),
+      let outcome = @review.check(
+        request,
+        given,
+        explanations,
+        @design.catalog(),
       )
+      if outcome.pass() {
+        mark_reviewed(change.evidence)
+      }
+      @core.Answer::checked(outcome)
     }
   }
 }

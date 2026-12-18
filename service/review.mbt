@@ -35,6 +35,31 @@ async fn design_plan(system : String) -> String? {
 }
 
 ///|
+/// The evidence file `--base last` names beside the evidence at `evidence`:
+/// the last whole evidence a `review check` passed on. That is the whole
+/// evidence's own directory, marked so, when `evidence` is in another, as
+/// partial evidence is; else the one the next `evidence` run kept,
+/// `reviewed_evidence_dir`. None when there is neither: every capture is in
+/// scope, as on a project's first review.
+async fn last_reviewed(evidence : String) -> String? {
+  let dir = parent(@fs.realpath(evidence) catch { _ => evidence })
+  let beside = (path : String) => {
+    "\{parent(dir)}/\{path[parent(path).length() + 1:]}"
+  }
+  let whole = beside(@project.evidence_dir)
+  let marked = @fs.exists("\{whole}/\{@project.reviewed_mark}") &&
+    (@fs.realpath(whole) catch { _ => whole }) != dir
+  let kept = beside(@project.reviewed_evidence_dir)
+  if marked {
+    Some("\{whole}/evidence.json")
+  } else if @fs.exists("\{kept}/evidence.json") {
+    Some("\{kept}/evidence.json")
+  } else {
+    None
+  }
+}
+
+///|
 /// The review request of `change`. Refused when the design system has
 /// errors or the evidence is of another revision.
 async fn review_request(change : @core.Change) -> @review.Request {
@@ -54,6 +79,10 @@ async fn review_request(change : @core.Change) -> @review.Request {
     )
   }
   let base = match change.base {
+    Some("last") => last_reviewed(change.evidence)
+    other => other
+  }
+  let base = match base {
     Some(path) =>
       Some(read_evidence(path, "the base evidence").without(evidence.left_out))
     None => None
@@ -74,6 +103,23 @@ async fn review_request(change : @core.Change) -> @review.Request {
     critiques~,
     plan?=design_plan(change.system),
     starter=@project.starter_sentences(),
+  )
+}
+
+///|
+/// Marks the evidence at `evidence` as the last reviewed, a check passed on
+/// it: the next `evidence` run keeps it, as `--base last`. Only a project's
+/// whole evidence, the one `evidence` keeps; any other is left as it is. The
+/// mark is the file alone.
+async fn mark_reviewed(evidence : String) -> Unit {
+  let file = @fs.realpath(evidence) catch { _ => evidence }
+  guard file.has_suffix("/\{@project.evidence_dir}/evidence.json") else {
+    return
+  }
+  @fs.write_text(
+    "\{parent(file)}/\{@project.reviewed_mark}",
+    "{}",
+    create_mode=CreateOrTruncate,
   )
 }
 
