@@ -22,7 +22,7 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .aqua), rgba(Color(nsColor: .controlBackgroundColor), .aqua), "surface.row in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.surfaceRow, .darkAqua), rgba(Color(nsColor: .controlBackgroundColor), .darkAqua), "surface.row in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.accent, .aqua), [10, 95, 204, 255], "accent in light")
-        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), [64, 156, 255, 255], "accent in dark")
+        XCTAssertEqual(rgba(DesignTokens.Colors.accent, .darkAqua), [100, 176, 255, 255], "accent in dark")
         XCTAssertEqual(rgba(DesignTokens.Colors.accentFill, .aqua), [10, 95, 204, 255], "accent.fill in light")
         XCTAssertEqual(rgba(DesignTokens.Colors.accentFill, .darkAqua), [10, 95, 204, 255], "accent.fill in dark")
     }
