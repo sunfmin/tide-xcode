@@ -635,8 +635,71 @@ final class ScenarioTests: XCTestCase {
         return lines.first.map { lines.reduce($0) { $0.union($1) } }
     }
 
-    /// The same, a rectangle for each run of rows with ink, from the top: a
-    /// line of text is one.
+    /// The editor on a new item opens with the cursor in its title. SwiftUI
+    /// drops a request for focus that the window refuses, so the title's is
+    /// made again until it is taken. (On the Mac a sheet's first field takes
+    /// the focus of itself, so an item with a title is not asked.)
+    @MainActor
+    func testANewItemsEditorOpensWithTheCursorInItsTitle() {
+        /// Refuses the first `refusals` views that ask for its focus.
+        class RefusingWindow: NSWindow {
+            var refusals = 0
+
+            override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+                guard responder is NSView, refusals > 0 else { return super.makeFirstResponder(responder) }
+                refusals -= 1
+                return false
+            }
+        }
+        func editing(_ draft: Draft, refusals: Int = 0) -> Bool {
+            let window = RefusingWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.refusals = refusals
+            window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: draft) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !(window.firstResponder is NSTextView) {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+            return window.firstResponder is NSTextView
+        }
+        XCTAssertTrue(editing(Draft()))
+        XCTAssertTrue(editing(Draft(), refusals: 2))
+    }
+    #endif
+
+    /// A failure's sentence of 120 characters, an app's own as `starter_words`
+    /// asks for, in the pane beside a 13-inch iPad's sidebar (1032 pt, the
+    /// sidebar's 280 beside it): each line holds 80 characters or fewer,
+    /// counted as `inspect`'s `readable_width` counts them, half the body
+    /// text's size a character. The lines the heading draws without the
+    /// sentence are left out. The Mac's own `ContentUnavailableView` holds
+    /// its sentence narrow; an iPad's, run here under Mac Catalyst, does not.
+    @MainActor
+    func testAStatesSentenceInAWidePaneKeepsItsLinesReadable() throws {
+        let sentence = String(String(repeating: "Your brews are kept online, and that did not answer. ", count: 3).prefix(120))
+        let width = 1032 - AppRoot.sidebarWidth(.large).ideal
+        func lines(_ reason: String) throws -> [CGRect] {
+            try Self.lines(AppRoot(state: AppState(list: .failed(reason))) { _ in }.pane, width: width, height: 600)
+        }
+        #if canImport(UIKit)
+        let points = UIFont.preferredFont(forTextStyle: .body).pointSize
+        #else
+        let points = NSFont.preferredFont(forTextStyle: .body).pointSize
+        #endif
+        let said = try lines(sentence).dropFirst(try lines("").count)
+        XCTAssertFalse(said.isEmpty, "the sentence draws nothing")
+        for line in said {
+            XCTAssertLessThanOrEqual(line.width / (points * 0.5), 80, "a line \(line.width) pt wide, at \(points) pt")
+        }
+    }
+
+    /// A rectangle for each run of rows of `view` with ink, in a frame of
+    /// that size, from the top: a line of text is one.
     @MainActor
     private static func lines(_ view: some View, width: CGFloat, height: CGFloat) throws -> [CGRect] {
         var lines: [CGRect] = []
@@ -674,43 +737,6 @@ final class ScenarioTests: XCTestCase {
             }
         }
     }
-
-    /// The editor on a new item opens with the cursor in its title. SwiftUI
-    /// drops a request for focus that the window refuses, so the title's is
-    /// made again until it is taken. (On the Mac a sheet's first field takes
-    /// the focus of itself, so an item with a title is not asked.)
-    @MainActor
-    func testANewItemsEditorOpensWithTheCursorInItsTitle() {
-        /// Refuses the first `refusals` views that ask for its focus.
-        class RefusingWindow: NSWindow {
-            var refusals = 0
-
-            override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-                guard responder is NSView, refusals > 0 else { return super.makeFirstResponder(responder) }
-                refusals -= 1
-                return false
-            }
-        }
-        func editing(_ draft: Draft, refusals: Int = 0) -> Bool {
-            let window = RefusingWindow(
-                contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
-                styleMask: [.titled], backing: .buffered, defer: false
-            )
-            window.isReleasedWhenClosed = false
-            window.refusals = refusals
-            window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: draft) { _ in })
-            window.orderBack(nil)
-            defer { window.close() }
-            let end = Date().addingTimeInterval(5)
-            while Date() < end, !(window.firstResponder is NSTextView) {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            }
-            return window.firstResponder is NSTextView
-        }
-        XCTAssertTrue(editing(Draft()))
-        XCTAssertTrue(editing(Draft(), refusals: 2))
-    }
-    #endif
 
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
