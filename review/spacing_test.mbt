@@ -5,6 +5,7 @@ fn spaced(
   draw : (Bool) -> Array[Map[String, Json]],
   platform~ : String = "iOS",
   right_to_left~ : Bool = false,
+  size~ : String = "393x852",
 ) -> Array[String] raise {
   let at = (big : Bool) => {
     capture(
@@ -15,7 +16,7 @@ fn spaced(
       digest=if big { "d2" } else { "d1" },
       platform~,
       host=if platform == "macOS" { "macOS" } else { "iOS" },
-      size="393x852",
+      size~,
       right_to_left~,
     )
   }
@@ -172,4 +173,41 @@ test "spacing: a Mac columns Form's rows are laid out by the system, the app's o
   assert_eq(spaced(_ => stacked, platform="macOS"), [
     "spacing:S/s#b", "spacing:S/s#c",
   ])
+}
+
+///|
+test "spacing: a Mac sheet is judged alone, not with the window's text it leaves uncovered" {
+  // Bodka's new-item: the editor sheet over the opened sign's grouped Form,
+  // whose rows and labels it hides, leaving their values to its right, the
+  // system's 21 pt row gaps apart.
+  let hid = (e : Map[String, Json]) => {
+    e["hidden"] = Json::boolean(true)
+    e
+  }
+  let window = [
+    el("container-5", "container", [280, 52, 600, 508]),
+    hid(el("container-7", "container", [300, 218, 560, 110])),
+    hid(el("container-8", "container", [300, 218, 560, 37])),
+    hid(el("container-9", "container", [300, 255, 560, 37])),
+    hid(el("container-10", "container", [300, 292, 560, 36])),
+    hid(line("text-2", "Signals", [310, 228, 44, 16])),
+    line("text-3", "2", [841, 228, 9, 16]),
+    hid(line("text-4", "Length", [310, 265, 42, 16])),
+    line("text-5", "5 units", [808, 265, 42, 16]),
+    hid(line("text-6", "Status", [310, 302, 39, 16])),
+    line("text-7", "Not known yet", [762, 302, 88, 16]),
+    el("toolbar", "toolbar", [0, 0, 880, 52]),
+  ]
+  let sheet = [
+    el("container-16", "container", [205, 52, 470, 345]),
+    line("text-10", "New Sign", [253, 69, 61, 16]),
+    el("editor.cancel", "button", [515, 353, 66, 24]),
+  ]
+  let mac = (elements : Array[Map[String, Json]]) => {
+    spaced(_ => elements, platform="macOS", size="880x560")
+  }
+  assert_eq(mac([..window, ..sheet]), [])
+  // The app's own stack in the sheet is still judged.
+  let own = stack(["a", "b", "c"], 13, x=225, wide=430, tall=20)
+  assert_eq(mac([..window, ..sheet, ..own]), ["spacing:S/s#b", "spacing:S/s#c"])
 }

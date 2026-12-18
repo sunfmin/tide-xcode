@@ -116,7 +116,11 @@ fn spacing(
   // its scale), not by a stack's spacing. In an inspector at regular width
   // a grouped Form's sections and headers are on its glass, and the host
   // reads no fill of them: a `container` there with no `background` is one.
+  // A Mac sheet is a surface of its own: under it only what it holds is
+  // judged, as the window's is where no sheet covers it (its rows hidden,
+  // their values left beside it, are no stack).
   let form = columns_form(c, boxes)
+  let sheet = c.sheet().map(s => [s])
   let drawing = c.drawing()
   let inspectors = c.inspectors()
   let section = (s : Element) => {
@@ -135,7 +139,12 @@ fn spacing(
         (eb.x - sb.x).abs() <= 0.5 &&
         (eb.w - sb.w).abs() <= 0.5
       })
-    !grouping(e.role) && !e.part && e.role != "back" && !held(e, bars) && !row
+    !grouping(e.role) &&
+    !e.part &&
+    e.role != "back" &&
+    !held(e, bars) &&
+    !row &&
+    sheet.map(s => held(e, s)).unwrap_or(true)
   })
   let sibling = (i : Int32, j : Int32) => {
     parent_of[i].map(p => p.id) == parent_of[j].map(p => p.id)
