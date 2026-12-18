@@ -1675,3 +1675,15 @@ name = "an-unjudged-pair-is-refused"
 says = "`check` refuses a plan with no `Judged by:`, a pair with no line, a line without both orders, or one without a reason."
 source = "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:11"
 check = ["test a comparison with no judge, a pair unjudged or one order missing is refused"]
+
+[[promise]]
+name = "a-comparison-left-unanswered-is-named-and-exits-20"
+says = "One still unanswered is left out of the record and named in its `uncompared`"
+source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:7"
+check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]
+
+[[promise]]
+name = "last-on-the-same-request-asks-only-what-it-lacks"
+says = "`review run --last <record>` on the request that record answers, its verdict examined every capture of scope and it lacks comparisons, asks only those"
+source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:9"
+check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]

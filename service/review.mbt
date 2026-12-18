@@ -269,14 +269,56 @@ async fn compare_each(
 }
 
 ///|
+/// `compare_each` on `asked`, and once more on each it left unanswered,
+/// after the rest: a reviewer that answers nothing for a while (a model's
+/// account at its limit) is asked again later than `ask_twice` does. Answers
+/// each comparison's answer, in `asked`'s order, and those still
+/// unanswered, named on stderr.
+async fn compare_all(
+  reviewer : String,
+  asked : Array[@review.Comparison],
+  dir~ : String,
+  at_once~ : Int32,
+) -> (Array[@review.Preference?], Array[@review.Uncompared]) {
+  let answers = compare_each(reviewer, asked, dir~, at_once~)
+  let left = []
+  for i, a in answers {
+    if a is None {
+      left.push(i)
+    }
+  }
+  if !left.is_empty() {
+    say(
+      "review run: \{left.length()} comparison\{if left.length() == 1 { "" } else { "s" }} unanswered, asking each once more",
+    )
+    let again = compare_each(reviewer, left.map(i => asked[i]), dir~, at_once~)
+    for k, i in left {
+      answers[i] = again[k]
+    }
+  }
+  let uncompared = left
+    .filter(i => answers[i] is None)
+    .map(i => asked[i].uncompared())
+  if !uncompared.is_empty() {
+    say(
+      "review run: left \{uncompared.map(u => u.name()).join(", ")} uncompared; the record keeps every other answer and names them in `uncompared`: run `review run` on the same request with `--last` this record, which asks only them",
+    )
+  }
+  (answers, uncompared)
+}
+
+///|
 /// Starts the reviewer on the request at `path`, given nothing but its
 /// verdict request on stdin, once a part, the detail files in a directory
 /// of their own, and once more, fresh, on each comparison the request asks
 /// (`@review.comparisons`), in each order: all of them at once, at
 /// most `@core.reviewer_pool` running, each comparison answered said on
 /// stderr with how many are left. Answers the record of its verdict and
-/// preferences: a comparison answered no preference twice is left out of it,
-/// any other refusal stops the rest. Of the record at `last`, the findings
+/// preferences: a comparison answered no preference twice, and twice again
+/// after the rest, is left out of it and named in its `uncompared`, any
+/// other refusal stops the rest. A record at `last` that answers this
+/// request, its verdict whole, and lacks comparisons is completed instead:
+/// only those are asked (`Record::lacks`). Of the record at `last`, the findings
 /// on captures unchanged since stand. The verdict's reviewer is told nothing
 /// of them; once it has answered, one more is asked which of its findings
 /// restate them.
@@ -307,6 +349,20 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
   guard @env.get_env_var(@core.reviewer_variable) is Some(reviewer) &&
     reviewer != "" else {
     raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
+  }
+  if last is Some(last) && last.lacks(request, digest) is Some(lacked) {
+    say(
+      "review run: the last record answers this request, its verdict whole: asking only the \{lacked.length()} comparisons it lacks, at most \{@core.reviewer_pool} at once",
+    )
+    return @scratch.with_dir("review", async fn(dir) {
+      let (answers, uncompared) = compare_all(
+        reviewer,
+        lacked,
+        dir~,
+        at_once=@core.reviewer_pool,
+      )
+      last.completed(answers.filter_map(p => p), uncompared)
+    })
   }
   let asked = @review.comparisons(request, notes=@review.notes(last, captures))
   // What each reviewer reads, its stdin and the verdict's detail files, for
@@ -348,6 +404,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     let verdict : Ref[@review.Verdict?] = { val: None, }
     let mut preferences = []
     let mut restated = []
+    let mut uncompared = []
     @async.with_task_group(group => {
       group.spawn_bg(() => {
         let answer = @review.Verdict::joined(
@@ -370,12 +427,13 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           ).unwrap_or([])
         }
       })
-      let answers = compare_each(
+      let (answers, left) = compare_all(
         reviewer,
         asked,
         dir~,
         at_once=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
       )
+      uncompared = left
       let orders = @review.agreement(answers)
       say(
         "review run: the two orders preferred the same capture in \{orders.agreed} of \{orders.pairs} pairs",
@@ -391,6 +449,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       captures~,
       last?,
       restated~,
+      uncompared~,
     )
   })
 }

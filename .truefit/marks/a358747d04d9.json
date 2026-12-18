@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Only `review check` said so, after a clean review, and the fix it named, `review run` again, asked the verdict and all 80 once more, about 75 s of reviewer time.",
+  "source": "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:3",
+  "why": "the trial that led to the decision: no promise of the tool"
+}

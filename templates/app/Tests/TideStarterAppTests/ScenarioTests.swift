@@ -541,6 +541,25 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(offered.inset, plain.inset, "nothing stands over the list's foot")
     }
 
+    /// A translation's sentence of one ordinary word, 20 characters, in the
+    /// 320 pt sidebar at the default text size: the bar draws it whole on a
+    /// line of its own rather than break it inside beside Undo, as a Telugu
+    /// "Brew Deleted" (బ్రూ తొలగించబడింది) broke in three on a 13-inch iPad.
+    @MainActor
+    func testTheUndoBarBreaksNoWordInTheSidebar() throws {
+        let word = "MWMWMWMWMWMWMWMWMWMW"
+        XCTAssertEqual(word.count, 20)
+        let bar = UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }.environment(\.dynamicTypeSize, .large)
+        // The words are the bar's only ink this dark: its edge and Undo are lighter.
+        let lines = try Self.lines(bar, width: 320, height: 200)
+        XCTAssertEqual(lines.count, 1, "the word is drawn on one line, whole: \(lines)")
+        // The starter's own sentence still fits beside Undo: a lower bar.
+        func height(_ bar: UndoBar) throws -> Int {
+            try XCTUnwrap(ImageRenderer(content: bar.frame(width: 320).environment(\.dynamicTypeSize, .large)).cgImage).height
+        }
+        XCTAssertLessThan(try height(UndoBar(sidebar: true) { _ in }), try height(UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }))
+    }
+
     /// The sidebar, and a row of the stack, is the bar's own color, or
     /// nearly: an edge all round it shows the undo bar as one, in both
     /// appearances. Read at the top, where the Mac puts the bar (AD-019),

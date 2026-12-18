@@ -841,6 +841,14 @@ pub fn Answer::exit_code(
       } else {
         ExitCode::new(0)
       }
+    // A record that lacks comparisons, asked twice in two rounds, holds
+    // what was answered, for `--last` to complete; the run did not.
+    Recorded(record) =>
+      if record.uncompared.length() > 0 {
+        blocked_exit()
+      } else {
+        ExitCode::new(0)
+      }
     Hosted(code~, ..) =>
       if code > 0 && code <= 125 {
         ExitCode::new(code)

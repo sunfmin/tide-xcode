@@ -157,6 +157,7 @@ pub struct Comparison {
 }
 pub fn Comparison::digest(Self) -> String
 pub fn Comparison::text(Self) -> String
+pub fn Comparison::uncompared(Self) -> Uncompared
 
 #derive(Eq, @debug.Debug)
 pub struct Critique {
@@ -399,10 +400,13 @@ pub struct Record {
   restated : FixedArray[Restated]
   preferences : FixedArray[Preference]
   notes : FixedArray[Judged]
+  uncompared : FixedArray[Uncompared]
   digest : String
 }
+pub fn Record::completed(Self, Array[Preference], Array[Uncompared]) -> Self
 pub fn Record::intact(Self) -> Bool
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated]) -> Self
+pub fn Record::lacks(Self, @json.Json, String) -> Array[Comparison]?
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], uncompared? : Array[Uncompared]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
 
@@ -551,6 +555,15 @@ pub(all) enum Taste {
   Tie
 }
 pub impl @json.ToJson for Taste
+
+#derive(Eq, @debug.Debug)
+pub struct Uncompared {
+  comparison : String
+  capture : String
+  order : Order
+}
+pub fn Uncompared::name(Self) -> String
+pub impl @json.ToJson for Uncompared
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Uncovered {

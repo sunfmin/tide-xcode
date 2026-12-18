@@ -566,6 +566,9 @@ pub struct Record {
   /// The last record's findings on captures drawn anew since, which each
   /// comparison was given as asked of the change (`notes`).
   notes : FixedArray[Judged]
+  /// The comparisons the reviewer left unanswered, asked again and still
+  /// unanswered: none in a complete record.
+  uncompared : FixedArray[Uncompared]
   digest : String
 }
 
@@ -595,6 +598,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.notes.length() > 0 {
     body["notes"] = ToJson::to_json(self.notes)
+  }
+  if self.uncompared.length() > 0 {
+    body["uncompared"] = ToJson::to_json(self.uncompared)
   }
   body
 }
@@ -645,6 +651,49 @@ fn Record::differs(self : Record, request : Request) -> String {
 /// and its verdict answers its request.
 pub fn Record::intact(self : Record) -> Bool {
   self.seal() == self.digest && self.verdict.request == self.request
+}
+
+///|
+/// What `review run --last` with this record, on `request`, the JSON of
+/// the request of digest `digest`, asks to complete it rather than
+/// reviewing anew: when the record answers that request, its verdict
+/// examined every capture of scope and it lacks some comparisons, those,
+/// each as its run asked it, with the record's `notes`. The verdict and
+/// every answer then stand. A complete record is none: run on it, the
+/// review is done anew.
+pub fn Record::lacks(
+  self : Record,
+  request : Json,
+  digest : String,
+) -> Array[Comparison]? {
+  let whole = self.captures
+    .iter()
+    .all(c => self.verdict.examined.iter().any(e => e == c.0))
+  guard self.request == digest && whole else { None }
+  let asked = comparisons(request, notes=Array::from_fixed_array(self.notes))
+  let lacked = unanswered(asked, answered(asked, Some(self)))
+  if lacked.is_empty() {
+    None
+  } else {
+    Some(lacked)
+  }
+}
+
+///|
+/// The record with `preferences`, a rerun's answers to what it lacked,
+/// added to its own, and `uncompared` those still unanswered, sealed again.
+pub fn Record::completed(
+  self : Record,
+  preferences : Array[Preference],
+  uncompared : Array[Uncompared],
+) -> Record {
+  let r = {
+    ..self,
+    preferences: FixedArray::from_array([..self.preferences, ..preferences]),
+    uncompared: FixedArray::from_array(uncompared),
+    digest: "",
+  }
+  { ..r, digest: r.seal(), }
 }
 
 ///|
@@ -746,6 +795,7 @@ pub fn Record::new(
   captures~ : Array[(String, String)] = [],
   last? : Record,
   restated~ : Array[Restated] = [],
+  uncompared~ : Array[Uncompared] = [],
 ) -> Record {
   let carried = Carried::new(verdict, captures, last)
   let s = carried.standing.length()
@@ -773,6 +823,7 @@ pub fn Record::new(
     restated: FixedArray::from_array(restated),
     preferences: FixedArray::from_array(preferences),
     notes: FixedArray::from_array(notes(last, captures)),
+    uncompared: FixedArray::from_array(uncompared),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -797,7 +848,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "preferences", "notes", "digest",
+    "preferences", "notes", "uncompared", "digest",
   ])
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
@@ -841,6 +892,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("notes")
       .mapi((i, f) => judged(f, "the review record's notes[\{i}]", keyed=true)),
+    ),
+    uncompared: FixedArray::from_array(
+      o
+      .items("uncompared")
+      .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
     ),
     digest: o.string("digest"),
   }
@@ -958,7 +1014,7 @@ pub impl @help.Table for Reviewer with fn help(self) {
     Altered =>
       "The record does not match its digest, or its verdict names another request: it was not written as `review run` wrote it. Run `review run` again."
     Incomplete =>
-      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again."
+      "The verdict leaves a capture of scope unexamined, or the record lacks a comparison of a changed capture with its approved one, in either order. Run `review run` again; for a comparison alone, with `--last` the record on the same request."
     Invalid =>
       "A finding of the verdict cites no catalog entry, an unknown one, or a capture outside scope. Run `review run` again."
     Done => "The record answers this request, every capture of scope examined."
@@ -1156,16 +1212,11 @@ fn judge(
       "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
     )
   }
-  let uncompared = []
-  for i, c in asked {
-    if answers[i] is None {
-      uncompared.push("`\{c.capture}` (\{c.order.code()})")
-    }
-  }
+  let uncompared = unanswered(asked, answers).map(c => c.uncompared().name())
   if !uncompared.is_empty() {
     return (
       Incomplete,
-      "the reviewer did not compare \{uncompared.join(", ")} with the approved capture: run `review run` again",
+      "the reviewer did not compare \{uncompared.join(", ")} with the approved capture: run `review run --last` with this record on the same request, which asks only those",
     )
   }
   for f in record.verdict.findings {
