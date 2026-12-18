@@ -27,6 +27,8 @@ pub fn digest(String) -> String
 
 pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
+pub let duo_column_rule : String
+
 pub let evidence_kind : String
 
 pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError

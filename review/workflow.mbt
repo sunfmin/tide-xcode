@@ -5,6 +5,12 @@ pub let inspector_rule : String =
   #|A Mac window whose item opens in an inspector (the `wide` layout) keeps the inspector's button, Hide Inspector in the app's language, in its toolbar whether or not an item is open, disabled while no item is open: its name is the one command it gives, as the Mac's own apps draw an inspector's toggle that cannot act, and the window's toolbar stays the same in every state. Raise nothing about its name or its disabled state when no item is open.
 
 ///|
+/// iPhone Duo's column for the system's bars, empty on a top-level screen:
+/// the reviewer is told it, as `help design` tells the author.
+pub let duo_column_rule : String =
+  #|iPhone Duo keeps a column for the system's bars where they stand on the side: on its outer display, 466 × 678 points, and on its inner one in landscape, the system keeps about 84 points at the display's trailing edge, the right one in either writing direction, clear of the app's content even when the app's bars stand across. On a screen with no Back and no bar item there (a top-level screen) that column is empty, and the content stops 84 points short of the edge. The column is the system's, which the app can neither take nor move: raise nothing about the empty strip, nor about the content's being off-centre for it (AD-211, AD-212).
+
+///|
 /// The kind of the review request `review request` answers.
 pub let request_kind : String = "tide-xcode.review-request"
 
@@ -116,7 +122,7 @@ pub let instructions : String = {
     #|What the pane holds before a row is chosen is weighed too. When, in a capture of scope of the main screen that holds content on a regular-width iPad, an unfolded iPhone Duo or the Mac, the pane beside a split view's sidebar, with no item opened, draws the sidebar's items again (their names as rows, tiles or bars, grouped or not), or one figure blown up to fill it (a count, a time, a share) with a line or two under it, raise one `warning` on that capture, AD-164 in its `guidance` and its `element` null, naming what the pane repeats or the figure and the share of the window left blank, and saying the pane opens the first item, or shows what the sidebar cannot (a summary that adds to it, a map, what is due) sized to the pane. A figure that is a row's own belongs in its row. Raise nothing about it when the pane opens an item, says nothing is selected in the system's few words (its "No … Selected"), or draws what no row shows, at the pane's size.
     #|
     #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a plan of a place, a reference, a tool of one value, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
-  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}"
+  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{duo_column_rule}"
 }
 
 ///|

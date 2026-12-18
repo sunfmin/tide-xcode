@@ -2068,6 +2068,19 @@ test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no ite
 }
 
 ///|
+test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.duo_column_rule))
+  for
+    line in [
+      "466 × 678", "inner one in landscape", "about 84 points", "trailing edge",
+      "raise nothing about the empty strip", "off-centre",
+    ] {
+    assert_true(@review.duo_column_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names" {
   let told = @review.instructions
   for
