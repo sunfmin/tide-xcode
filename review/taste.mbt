@@ -544,8 +544,9 @@ fn Capture::sheet(self : Capture) -> Element? {
 }
 
 ///|
-/// What the taste rules find in the capture `c`.
-fn taste(c : Capture, gather : Gather) -> Unit {
+/// What the taste rules find in the capture `c`; `tool` where the design
+/// plan's `## Reference` follows a tool of one value.
+fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
   let id = c.id()
   let screen = "\{c.screen}/\{c.state}"
   let shown = Array::from_fixed_array(c.elements).filter(e => !e.hidden)
@@ -879,13 +880,34 @@ fn taste(c : Capture, gather : Gather) -> Unit {
       "keep to \{sizes_most} text sizes at most, in any weights: the hierarchy in weight and spacing, not in more sizes",
     )
   }
+  // A tool of one value's readout, its largest text that is no heading at a
+  // readout's size or larger: the hero `help screens` draws larger than
+  // the name heading it, not text a heading must top.
+  let mut hero : (Element, Double)? = None
+  if tool {
+    for e in shown {
+      guard !e.heading &&
+        !chrome(e) &&
+        e.text is Some(_) &&
+        e.points is Some(p) &&
+        p >= readout_range.0 else {
+        continue
+      }
+      if !(hero is Some((_, most)) && most >= p) {
+        hero = Some((e, p))
+      }
+    }
+  }
   // The largest text that is no heading, among the `rows` where given. A
   // section's field is what its header labels: what is typed there is the
   // person's, not the section's hierarchy.
   let largest = (rows : Box?) => {
     let mut best : (Element, Double)? = None
     for e in shown {
-      guard !e.heading && e.text is Some(_) && e.points is Some(p) else {
+      guard !e.heading &&
+        e.text is Some(_) &&
+        e.points is Some(p) &&
+        !(hero is Some((h, _)) && h.id == e.id) else {
         continue
       }
       if rows is Some(within) &&
