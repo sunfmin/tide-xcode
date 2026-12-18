@@ -533,6 +533,37 @@ final class ScenarioTests: XCTestCase {
         XCTAssertTrue(editing(Draft()))
         XCTAssertTrue(editing(Draft(), refusals: 2))
     }
+
+    /// The Mac's grouped form draws each field's label at its leading edge:
+    /// a prompt of the same words at its trailing edge would say the name
+    /// twice, "Title … Title". Each field there shows its name once, its
+    /// prompt not its label.
+    @MainActor
+    func testTheMacEditorSaysEachFieldsNameOnce() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: Draft()) { _ in })
+        window.orderBack(nil)
+        defer { window.close() }
+        func fields(in view: NSView) -> [NSTextField] {
+            view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? [] + fields(in: $0) }
+        }
+        var editable: [NSTextField] = []
+        let end = Date().addingTimeInterval(5)
+        while Date() < end, editable.count < 2 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            editable = fields(in: try XCTUnwrap(window.contentView)).filter(\.isEditable)
+        }
+        XCTAssertEqual(editable.count, 2, "the title's field and the note's")
+        let labels = ["Title", "Note"]
+        for field in editable {
+            let prompt = field.placeholderString ?? field.placeholderAttributedString?.string ?? ""
+            XCTAssertFalse(labels.contains(prompt), "a field's prompt says its label again: \(prompt)")
+        }
+    }
     #endif
 
     /// A rectangle for each run of rows of `view` with ink, in a frame of
