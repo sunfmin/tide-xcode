@@ -62,17 +62,16 @@ enum DrawnFonts {
         var fonts: CGPDFDictionaryRef?
         guard let page = page.dictionary, CGPDFDictionaryGetDictionary(page, "Resources", &resources), let resources,
               CGPDFDictionaryGetDictionary(resources, "Font", &fonts), let fonts else { return [:] }
-        final class Names { var named: [String: String] = [:] }
-        let names = Names()
-        CGPDFDictionaryApplyBlock(fonts, { key, object, info in
+        var named: [String: String] = [:]
+        CGPDFDictionaryApplyBlock(fonts, { key, object, _ in
             var font: CGPDFDictionaryRef?
             var base: UnsafePointer<CChar>?
-            if CGPDFObjectGetValue(object, .dictionary, &font), let font, CGPDFDictionaryGetName(font, "BaseFont", &base), let base, let info {
-                Unmanaged<Names>.fromOpaque(info).takeUnretainedValue().named[String(cString: key)] = String(cString: base)
+            if CGPDFObjectGetValue(object, .dictionary, &font), let font, CGPDFDictionaryGetName(font, "BaseFont", &base), let base {
+                named[String(cString: key)] = String(cString: base)
             }
             return true
-        }, Unmanaged.passUnretained(names).toOpaque())
-        return names.named
+        }, nil)
+        return named
     }
 
     /// What the content stream has set so far, and the fonts of the runs
