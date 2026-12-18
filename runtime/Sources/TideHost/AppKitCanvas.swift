@@ -725,7 +725,7 @@ final class Canvas {
                     // Broken inside a word, as on iOS (`Evidence.misfit`).
                     truncated: misfit.broken,
                     // The sidebar sets each text of a row to one line.
-                    overflows: misfit.overflows,
+                    overflows: misfit.overflows, needs: misfit.needs,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: typeset.font,
