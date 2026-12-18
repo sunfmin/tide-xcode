@@ -148,10 +148,9 @@ async fn answer(
     Review(Run(request~, last~)) => Recorded(run_reviewer(request, last~))
     Review(Check(change, record~, explanations~)) => {
       let (request, system, base) = review_request(change)
-      let record = match record {
-        Some(path) =>
-          Some(read(path, "the review record", @review.Record::read))
-        None => None
+      let given : @review.Given = match record {
+        Some(path) => read(path, "the review record", given)
+        None => NoRecord
       }
       let explanations = match explanations {
         Some(path) => read(path, "the explanations", @review.explanations)
@@ -165,13 +164,30 @@ async fn answer(
       @core.Answer::checked(
         @review.check(
           request,
-          record,
+          given,
           explanations,
           base_findings,
           @design.catalog(),
         ),
       )
     }
+  }
+}
+
+///|
+/// What `review check`'s `--record` holds: the record `review run` wrote,
+/// or the refusal it wrote in its place, when the reviewer was unavailable.
+fn given(json : Json) -> @review.Given raise @input.InputError {
+  let answer : @core.Answer? = Some(@json.from_json(json)) catch { _ => None }
+  match answer {
+    Some(Refused(faults~, ..)) if faults.length() > 0 => {
+      let fault = faults[0]
+      Refusal(
+        "\{@help.Table::code(fault.code)}: \{fault.message}",
+        fix=fault.fix,
+      )
+    }
+    _ => Recorded(@review.Record::read(json))
   }
 }
 

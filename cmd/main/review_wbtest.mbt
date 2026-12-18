@@ -641,6 +641,7 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
     )
     let request_path = save(dir, "request.json", request)
     let none = { "TIDE_XCODE_REVIEWER": "" }
+    let refusals = []
     for env in [none, reviewer("fail"), reviewer("garbage"), reviewer("other")] {
       let (code, json) = tide(
         exe,
@@ -648,6 +649,7 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
         env~,
       )
       assert_eq((code, code_of(json)), (10, "reviewer_unavailable"))
+      refusals.push(json)
       // An answer that is no verdict is quoted, so what the reviewer said is
       // seen: a refusal as too long reads as such, not as JSON that ended.
       if env.get("REVIEWER_MODE") == Some("garbage") {
@@ -674,6 +676,42 @@ async test "an unavailable reviewer is refused and the change stays blocked" {
       ],
     )
     assert_eq((code, field(json, "reviewer")), (20, "missing"))
+    // `review run … > review.json` leaves its refusal where the record would
+    // be: `check` reads it as the review that did not happen, not as a file
+    // of the wrong kind.
+    guard refusals[2] is Object(refusal) &&
+      refusal.get("faults") is Some(Array([Object(fault), ..])) &&
+      fault.get("message") is Some(String(message)) &&
+      fault.get("fix") is Some(String(fix)) else {
+      fail("no refusal: \{refusals[2].stringify()}")
+    }
+    let check = async fn(record : Json) {
+      tide(
+        exe,
+        [
+          "review",
+          "check",
+          ..change("r2", "r2", base="r1"),
+          "--record",
+          save(dir, "review.json", record),
+        ],
+      )
+    }
+    let (code, json) = check(refusals[2])
+    assert_eq((code, field(json, "reviewer")), (20, "missing"))
+    guard field(json, "blocking") is Array(blocking) &&
+      blocking.iter().find_first(b => b is String(s) && s.contains("missing"))
+      is Some(String(missing)) else {
+      fail("no missing reason: \{json.stringify()}")
+    }
+    assert_true(
+      missing.contains("reviewer_unavailable: \{message}") &&
+      missing.contains(fix),
+      msg=missing,
+    )
+    // Any other JSON naming no `kind` is still a file of the wrong kind.
+    let (code, json) = check({ "error": "not ours", "faults": "none" })
+    assert_eq((code, code_of(json)), (5, "unknown_kind"))
   })
 }
 

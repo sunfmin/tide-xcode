@@ -714,6 +714,20 @@ pub fn Record::new(
 }
 
 ///|
+/// What `review check` is given as the review record.
+#derive(Debug)
+pub(all) enum Given {
+  /// No record.
+  NoRecord
+  /// The record `review run` wrote.
+  Recorded(Record)
+  /// The refusal `review run` wrote in its record's place, as when the
+  /// reviewer was unavailable: its first fault, `<code>: <message>`, and
+  /// its fix.
+  Refusal(String, fix~ : String)
+}
+
+///|
 /// A record's JSON read, refused when its shape is wrong.
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
@@ -1018,10 +1032,10 @@ pub impl ToJson for Outcome with fn to_json(self) {
 }
 
 ///|
-/// Where `record` stands against `request`, and why, in words.
+/// Where the record `given` stands against `request`, and why, in words.
 fn judge(
   request : Request,
-  record : Record?,
+  given : Given,
   asked : Array[Comparison],
   answers : Array[Preference?],
   catalog : Array[@design.Entry],
@@ -1030,11 +1044,18 @@ fn judge(
   if ids.is_empty() {
     return (NotNeeded, "no capture changed")
   }
-  guard record is Some(record) else {
-    return (
-      Missing,
-      "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
-    )
+  let record = match given {
+    Recorded(record) => record
+    NoRecord =>
+      return (
+        Missing,
+        "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
+      )
+    Refusal(fault, fix~) =>
+      return (
+        Missing,
+        "no review record: the file given holds `review run`'s refusal, \{fault}; \{fix}",
+      )
   }
   if !record.intact() {
     return (
@@ -1101,14 +1122,15 @@ fn judge(
 /// counted corrected.
 pub fn check(
   request : Request,
-  record : Record?,
+  given : Given,
   explanations : Array[Explanation],
   base_findings : Array[@design.Finding],
   catalog : Array[@design.Entry],
 ) -> Outcome {
+  let record = if given is Recorded(r) { Some(r) } else { None }
   let asked = request.comparisons()
   let answers = answered(asked, record)
-  let (reviewer, why) = judge(request, record, asked, answers, catalog)
+  let (reviewer, why) = judge(request, given, asked, answers, catalog)
   let used = []
   let explain = (key : String) => {
     match explanations.iter().find_first(e => e.finding == key) {
