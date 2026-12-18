@@ -140,7 +140,7 @@ struct AppRoot: View {
             } else {
                 // On the pane's own plain background, as "No Item Selected"
                 // is: the pane keeps its base from state to state.
-                ListStatus(list: state.list, send: send)
+                ListStatus(list: state.list, send: send).readable()
             }
         }
         #if os(macOS)
@@ -529,17 +529,24 @@ struct ListStatus: View {
     /// Shown alone in the stack, in place of the list: centred on the grouped
     /// background the list and the opened item sit on, so the screen keeps
     /// its base from state to state, its lines a readable length in a window
-    /// as wide as an iPad's (AD-169). A split view's pane shows it plain.
+    /// as wide as an iPad's (AD-169). A split view's pane shows it on its
+    /// own plain background, `readable()` alone.
     /// Content on another ground (a drawing or a grid on `surfaceBase`)
     /// passes it as `ground`, so the states keep that one instead.
     func alone(on ground: Color? = nil) -> some View {
         #if os(macOS)
         self
         #else
-        frame(maxWidth: 560)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(ground ?? Color(uiColor: .systemGroupedBackground))
+        readable().background(ground ?? Color(uiColor: .systemGroupedBackground))
         #endif
+    }
+
+    /// Centred in what holds it, its lines no wider than the readable
+    /// column: an app's own failure sentence runs across no pane as wide as
+    /// a 13-inch iPad's beside its sidebar, nor a Mac's widened window.
+    func readable() -> some View {
+        frame(maxWidth: ItemDetailScreen.readable)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func notice(
