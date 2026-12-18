@@ -32,7 +32,7 @@ code = ["runtime/Sources/TideHost/Claims.swift", "runtime/Sources/TideHost/IOSHo
 [[promise]]
 name = "mac-host-draws-as-its-tests"
 says = "The host's tests and its captures draw the same windows; before, only the tests drew glass."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:17"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:21"
 check = ["test HostTests/testTheMacHostRecordsTheSDKItWasBuiltWith, HostTests/testAMacCaptureDrawsTheSidebarsGlassAndItsRows"]
 
 [[promise]]
@@ -44,13 +44,13 @@ check = ["test HostTests/testAMacCaptureDrawsASidebarsVibrantRowsAndRecordsTheSe
 [[promise]]
 name = "mac-host-draws-a-column-in-layer-order"
 says = "Those layers and the views are drawn in the order the layer tree has them: a slider's groove under its fill."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:11"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:15"
 check = ["test HostTests/testAMacSlidersFillIsItsTintAndItsKnobWhiteOverItsGrooveWhereverItsFormStands"]
 
 [[promise]]
 name = "mac-host-lays-a-placeholder-once"
 says = "The capture hides an empty field's label while it draws: its placeholder is laid on once, as the window server shows it."
-source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:17"
 check = ["test HostTests/testAMacCaptureDrawsAnEmptyFieldsPlaceholderOnceInItsColor"]
 
 [[promise]]
@@ -1687,3 +1687,9 @@ name = "last-on-the-same-request-asks-only-what-it-lacks"
 says = "`review run --last <record>` on the request that record answers, its verdict examined every capture of scope and it lacks comparisons, asks only those"
 source = "docs/adr/0088-a-review-run-names-what-it-left-uncompared.md:9"
 check = ["test one comparison answered badly costs that comparison alone: a wrong id is its own, garbage is asked again and after the rest, garbage every time is named, exit 20, and `--last` asks it alone"]
+
+[[promise]]
+name = "mac-host-veils-what-scrolls-under-the-toolbar"
+says = "The capture blurs each pocket's part of the picture by the radius its backdrop's filter names, lays the window's ground over it as much as the pocket replays it, then draws the title bar and toolbar over that."
+source = "docs/adr/0024-mac-host-linked-with-its-sdk.md:13"
+check = ["test HostTests/testAMacCaptureVeilsWhatScrollsUnderTheToolbarAsAFocusedWindowDraws", "test HostTests/testAMacCaptureBlursWhatScrollsUnderTheToolbarAsAFocusedWindowDraws"]

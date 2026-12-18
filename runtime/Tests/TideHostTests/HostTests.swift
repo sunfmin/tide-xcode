@@ -396,6 +396,68 @@ final class HostTests: XCTestCase {
         XCTAssertFalse(accent(fill(cancel)), "Cancel at \(cancel) draws the accent: \(String(describing: fill(cancel)))")
     }
 
+    /// A Mac capture draws what a scroll view runs under the toolbar as a
+    /// focused window on screen does: veiled by the window's ground and
+    /// blurred, never sharp and whole. Measured with `screencapture -l` of a
+    /// key window on macOS 27.3, red content (#FF2600) scrolled under the
+    /// toolbar reads #FF9694 in its band with no inspector open (the scroll
+    /// view's own pocket) and #FFDBDB with one (the title bar's hard pocket),
+    /// whatever `.scrollEdgeEffectStyle` says; the window server composites
+    /// both pockets' backdrops, which `cacheDisplay` leaves out (ADR 0024).
+    func testAMacCaptureVeilsWhatScrollsUnderTheToolbarAsAFocusedWindowDraws() throws {
+        for (inspector, green) in [(false, 0.59), (true, 0.86)] {
+            let image = try scrolledUnderTheToolbar(inspector: inspector) {
+                Color(red: 1, green: 0.15, blue: 0).frame(height: 2000)
+            }
+            let band = try XCTUnwrap(image.colorAt(x: 600, y: 40)?.usingColorSpace(.sRGB))
+            let below = try XCTUnwrap(image.colorAt(x: 600, y: 400)?.usingColorSpace(.sRGB))
+            XCTAssertEqual(band.greenComponent, green, accuracy: 0.07, "inspector \(inspector): the band draws \(band)")
+            XCTAssertLessThan(below.greenComponent, 0.3, "inspector \(inspector): below the band \(below)")
+        }
+    }
+
+    /// A Mac capture blurs what a scroll view runs under the toolbar, as the
+    /// window server does: lines 2 points apart read as one grey there (a
+    /// key window on macOS 27.3 spreads them 0.04 with no inspector open, 0
+    /// with one), and stay black and white below it.
+    func testAMacCaptureBlursWhatScrollsUnderTheToolbarAsAFocusedWindowDraws() throws {
+        for inspector in [false, true] {
+            let image = try scrolledUnderTheToolbar(inspector: inspector) {
+                VStack(spacing: 0) {
+                    ForEach(0..<500) { _ in
+                        Color.black.frame(height: 2)
+                        Color.white.frame(height: 2)
+                    }
+                }
+            }
+            // The spread of brightness down a column of 16 points, in pixels.
+            func spread(from top: Int) -> Double {
+                let values = (top..<top + 32).compactMap { image.colorAt(x: 600, y: $0)?.usingColorSpace(.sRGB)?.greenComponent }
+                return (values.max() ?? 0) - (values.min() ?? 0)
+            }
+            XCTAssertLessThan(spread(from: 40), 0.06, "inspector \(inspector): lines under the toolbar are drawn sharp")
+            XCTAssertGreaterThan(spread(from: 400), 0.8, "inspector \(inspector): lines below the toolbar are not drawn")
+        }
+    }
+
+    /// A Mac capture of `content` in a stack's scroll view scrolled to its
+    /// foot, under a titled toolbar, an inspector beside it or not, as `help
+    /// design`'s `wide` lays out a thread: its pixels at 2x, from the top left.
+    private func scrolledUnderTheToolbar(inspector: Bool, @ViewBuilder _ content: @escaping () -> some View) throws -> NSBitmapImageRep {
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 880, height: 560), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: NavigationStack {
+            ScrollView { content() }
+                .defaultScrollAnchor(.bottom)
+                .navigationTitle("Thread")
+                .inspector(isPresented: .constant(inspector)) { Text("Inspector") }
+                .toolbar { ToolbarItem { Button("Add", systemImage: "plus") {} } }
+        }))
+        canvas.turn()
+        let (png, _, _) = try canvas.png()
+        return try XCTUnwrap(NSBitmapImageRep(data: png))
+    }
+
     /// A tinted glass narrower than it is tall is filled with corners no
     /// rounder than half its width, however large its corner radius: a
     /// 20×60 pt glass of radius 100 is a capsule standing up, its straight
