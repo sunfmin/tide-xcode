@@ -1,0 +1,22 @@
+{
+  "tree": "06b1dcbb0273e9771fac5e788b1c14e0f3234188+d1fba762150c532c",
+  "picker": "codex:01a28b2d-c85c-7500-9a7e-7e5b30ba4b8a:default",
+  "author": "claude-code:b7ec8fea-caf1-5ed0-8765-0eb7e7b60d0f:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/spacing.mbt:142:23: replace && with || in spacing [m-1edca1507e6415c6]",
+        "why": "A non-grouping element could bypass sheet containment even when its uncovered position produces no warning in the fixture.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/spacing.mbt:145:20: replace && with || in spacing [m-f76556b1776013b6]",
+        "why": "The sheet fixture has no stock section row inside the sheet to verify that row exclusions still apply there.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 13
+}
