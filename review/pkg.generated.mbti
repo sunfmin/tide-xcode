@@ -338,6 +338,7 @@ pub struct Outcome {
   warnings : FixedArray[(Warned, Explanation?)]
   corrected : FixedArray[String]
   review : FixedArray[Judged]
+  bar : FixedArray[Found]
   compared : FixedArray[Compared]
   orders : Agreement
   unused : FixedArray[String]
@@ -470,6 +471,10 @@ pub(all) enum Rule {
   StarterWords
   ManyFits
   ChartEmpty
+  RecordList
+  FormDetail
+  LeadingMarks
+  TypeStyles
 }
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity

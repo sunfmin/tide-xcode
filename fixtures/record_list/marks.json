@@ -1,0 +1,39 @@
+{
+"kind": "tide-xcode.rule-marks",
+"version": 1,
+"causes": [
+{"mark": "true", "why": "the first screen opens on rows of records under its bar, nothing of the subject's own above them: a figure, a chart, a drawing or a grid (contact sheet of each app's first capture, iPhone, light, en, large; 2026-12-18)"}
+],
+"marks": [
+["eger", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["eger-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["ferment", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["ferment-probe", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["ferment-probe-157", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["ferment-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["glaze", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["glaze-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["grybai", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["habit-streaks", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["inkwell-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["kanji-deck", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["lent-out", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["lent-out-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["marani", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["phsar", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["plant-care", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["prahar-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["reunion-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["signature-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["split-bill", "record_list:groups", "the first thing under the first screen's bar is a plain list of records", 0],
+["taar", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["tiffin", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["tiffin-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["upkeep", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["upkeep-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["vasal-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["vedbod", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["vulyk", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0],
+["vulyk-starter", "record_list:list", "the first thing under the first screen's bar is a plain list of records", 0]
+]
+}
