@@ -1,0 +1,34 @@
+{
+  "tip": "44d21458a8561dd739f1187d2114661cde9d3415",
+  "from": "1f574f56ca122cf486c3fc20d508e2dcf7ef75e0",
+  "pool": 14,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "service/evidence.mbt:68:6: replace marked with false in evidence [m-9b41bd883787e05c]",
+        "outcome": "killed",
+        "at": "68:6"
+      },
+      {
+        "name": "service/service.mbt:171:10: replace outcome.pass() with true in answer [m-f6855575885e71eb]",
+        "outcome": "killed",
+        "at": "171:10"
+      },
+      {
+        "name": "service/review.mbt:51:48: replace != with == in last_reviewed [m-45a5d9620f4f5c9b]",
+        "outcome": "killed",
+        "at": "51:48"
+      },
+      {
+        "name": "service/review.mbt:55:13: replace @fs.exists(\"\\{kept}/evidence.json\") with true in last_reviewed [m-28df1d41ed7d775a]",
+        "outcome": "killed",
+        "at": "55:13"
+      },
+      {
+        "name": "service/evidence.mbt:73:32: replace true with false in evidence [m-f11aae06a4c11f70]",
+        "outcome": "killed",
+        "at": "73:32"
+      }
+    ]
+  }
+}

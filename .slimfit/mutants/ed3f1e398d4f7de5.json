@@ -1,0 +1,28 @@
+{
+  "tree": "44d21458a8561dd739f1187d2114661cde9d3415+d1fba762150c532c",
+  "picker": "codex:01a28816-3ff3-7a13-953a-fb7150580483:default",
+  "author": "claude-code:b1002a3f-83b8-5d13-a83c-51dc4c48857b:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "service/review.mbt:50:65: replace && with || in last_reviewed [m-9e9cccd2c53fdb46]",
+        "why": "A partial review could use unmarked whole evidence as its base, a case the whole-evidence test does not exercise.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/review.mbt:53:6: replace marked with false in last_reviewed [m-e28f3906fdbb1f8a]",
+        "why": "A partial review could skip the marked whole evidence and fall back to an older archive, while the new test only exercises archive lookup.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "service/evidence.mbt:119:10: replace copy with false in keep_earlier [m-141ebe1cd26008ee]",
+        "why": "If one host fails after a reviewed run, moving its captures into the earlier directory would strip them from the reviewed archive, and both hosts succeed in the new test.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 65
+}
