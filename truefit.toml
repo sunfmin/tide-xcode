@@ -1607,3 +1607,9 @@ name = "a-named-departure-is-no-reference-finding"
 says = "A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number"
 source = "docs/adr/0085-the-references-numbers-are-measured.md:13"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns"]
+
+[[promise]]
+name = "a-rows-things-and-lines-are-read-off-the-picture"
+says = "On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture."
+source = "docs/adr/0085-the-references-numbers-are-measured.md:9"
+check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a row alone, or a container not stacked on another, is no row"]

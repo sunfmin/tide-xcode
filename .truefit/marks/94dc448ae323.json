@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "`uv run scripts/spacing-marks.py <binary> --rule reference` runs `review check` over every evidence file the trials kept and scores the rule's findings by their marks in `fixtures/reference/marks.json`.",
+  "source": "docs/adr/0085-the-references-numbers-are-measured.md:17"
+}
