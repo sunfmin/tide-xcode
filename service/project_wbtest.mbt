@@ -92,3 +92,54 @@ async test "check's strings: a key the sources use that German lacks, named wher
     @fs.remove(root, recursive=true)
   })
 }
+
+///|
+async test "check is red on each key the sources use that the catalog has no entry for, before any build" {
+  @scratch.with_dir("strings-check", async fn(root) {
+    let project = "\{root}/Pantry"
+    let created = handle(
+      New(dir=project, options={
+        name: "Pantry",
+        bundle_id: "com.example.pantry",
+        summary: "",
+        platforms: ["macOS"],
+        locales: ["en", "de"],
+        editions: ["main"],
+      }),
+    )
+    assert_true(
+      created.exit_code().get() == 0,
+      msg=ToJson::to_json(created).stringify(),
+    )
+    put(
+      "\{project}/Sources/PantryApp/Plan.swift",
+      "import SwiftUI\n\nstruct Plan: View {\n    let n: Int\n    let b: Bool\n    var body: some View {\n        Text(\"\\(n) days\", bundle: .module)\n        Text(b ? \"A\" : \"B\", bundle: .module)\n    }\n}\n",
+    )
+    guard handle(Check(dir=project)) is Refused(faults~, error~) else {
+      fail("check passed a catalog without the keys its sources use")
+    }
+    assert_true(error.contains("%lld days"), msg=error)
+    assert_eq(Array::from_fixed_array(faults.map(f => (f.code, f.message))), [
+      (
+        @core.BuildFailed,
+        "\"%lld days\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Plan.swift:7",
+      ),
+      (
+        @core.BuildFailed,
+        "\"A\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Plan.swift:8",
+      ),
+      (
+        @core.BuildFailed,
+        "\"B\": no entry in Sources/PantryApp/Localizable.xcstrings, used at Sources/PantryApp/Plan.swift:8",
+      ),
+    ])
+    guard handle(Inspect(dir=project, verdicts=None, captures=[], approved=[]))
+      is Inspected(untranslated~, ..) else {
+      fail("inspect answered no project")
+    }
+    assert_eq(Array::from_fixed_array(untranslated.map(u => u.missing)), [
+      ["%lld days", "A", "B"],
+    ])
+    @fs.remove(root, recursive=true)
+  })
+}
