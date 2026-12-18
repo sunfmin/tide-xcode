@@ -1,6 +1,0 @@
-{
-  "mark": "not",
-  "sentence": "With a margin, every decided app pair was right (9 and 10 of 20; starters all ties). On web A/B pairs a clear margin was wrong 6 of 6: conversion is not what it judges.",
-  "source": "docs/adr/0020-pairwise-taste.md:30",
-  "why": "a historical measurement of 2026-12-18, not something the system keeps"
-}
