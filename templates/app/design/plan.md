@@ -10,33 +10,44 @@ A personal to-do list: see what is left, add a thing in a few keystrokes with a 
 
 ## Concepts
 
-Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, compared in pairs, each pair in both orders, against each other and the starter (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's.
+Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, each naming the same eight fields, compared in pairs, each pair in both orders by a call that wrote none of them (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's.
 
 A. A paper list on the fridge.
+- Copies: a paper list's lines, written down as they come, struck through when done.
 - First screen: what is left, the to-dos' own words, as a to-do's subject is its words.
 - Visual: none of its own; the words, a line through a done one.
-- Colour: the accent marks what can be done, a done check filled with it. Type: a large title and body, two sizes.
+- Colour: the accent marks what can be done, a done check filled with it.
+- Type: a large title and body, two sizes, no numerals to tick.
 - Signature interaction: a tap on the check ticks it off at once, undone by tapping again.
 - Core tasks: see what is left, add a thing, tick it off, rename it, delete it.
 - Follows: Reminders, its inset grouped rows and the one `+` in the bar.
 
 B. A heat map of what is urgent.
+- Copies: a triage board, the most pressing thing at its top.
 - First screen: the list as bands of colour, the most pressing on top and hottest.
 - Visual: each row's colour, from red at the top to yellow at the foot.
-- Colour: heat says a to-do's place in the order; it changes as rows are moved. Type: one size, bold.
+- Colour: heat says a to-do's place in the order; it changes as rows are moved.
+- Type: one size, bold, the words alone on each band.
 - Signature interaction: a row dragged right is done, with a tick of haptic; pulled down, the list opens a new row.
 - Core tasks: put a thing in its place, add one, finish one.
 - Follows: Clear, its gestures and its rows of colour.
 
 C. The next step alone.
+- Copies: a deck of index cards, the top one in hand.
 - First screen: the one to-do to do now, at a title's size, the rest a count under it.
 - Visual: the stack of what is left as the edges of cards behind the one.
-- Colour: the accent on the one card's Done. Type: a title, body and a footnote, three sizes.
+- Colour: the accent on the one card's Done, nothing else tinted.
+- Type: a title, body and a footnote, three sizes.
 - Signature interaction: Done slides the card off and the next rises, with a soft haptic.
 - Core tasks: see the next thing, do it, skip it, add one.
 - Follows: Crouton's cooking mode, its current step alone at reading size.
 
-Compared: A beats B and C; B against C is a tie. A is the starter, built.
+Judged by: a fresh model call for each pair and order, which wrote none of them and was told nothing but the brief and the two, under shuffled letters, not which the author prefers.
+- A against B: A, then A. B's loud bands of heat compete with the list, against "calm", and it has no rename, delete or note.
+- A against C: A, then A. C shows one thing at a time, hiding what is left, and has no rename or delete.
+- B against C: C, then C. C's one card is calm with one accent; B's red-to-yellow bands and drag gestures are loud.
+
+A wins both its pairs, the starter, built.
 - B lost: its colour is the only sign of order, which no grayscale or colour-blind reader gets, and its gestures have no control to find them by; a to-do list's order is seldom its point.
 - C lost: it hides what is left, which a person opens a to-do list to see, and a skipped thing slips out of sight.
 

@@ -1,0 +1,134 @@
+///|
+/// A tea shelf's concepts, each with all eight fields, judged in both orders
+/// by a call that wrote none of them.
+let shelf_concepts : String =
+  #|# Design plan
+  #|
+  #|## Concepts
+  #|
+  #|A. The kettle's thermometer.
+  #|- Copies: a kitchen thermometer's scale, cool green to boiling red.
+  #|- First screen: the whole shelf as ticks on one scale, hottest first.
+  #|- Visual: the scale's gradient, a brew's own short bar in its colour.
+  #|- Colour: heat, one meaning, how hot the water is.
+  #|- Type: title 3 bold tabular for a temperature, body for a name.
+  #|- Signature interaction: a row opened shows its water and steep first.
+  #|- Core tasks: find how hot the water is, see the steep, add a tea.
+  #|- Follows: Apple's Weather list, its leading figure and range bar.
+  #|
+  #|B. A tin shelf.
+  #|- Copies: the tins on a kitchen shelf, each with its label.
+  #|- First screen: a grid of drawn tins, one for each tea.
+  #|- Visual: drawn tins, each in the colour of its kind.
+  #|- Colour: the kind of tea, green, black, oolong and white.
+  #|- Type: a caption under each tin and a large title.
+  #|- Signature interaction: a tin tapped lifts its lid with a haptic.
+  #|- Core tasks: see what is in the tins, add a tin, open one.
+  #|- Follows: Apple Books' grid of covers, its shelf of fronts.
+  #|
+  #|C. The kettle alone.
+  #|- Copies: a variable-temperature kettle's dial and its readout.
+  #|- First screen: one large readout, the temperature of the brew chosen.
+  #|- Visual: the dial's arc, filled to the brew's temperature.
+  #|- Colour: the dial's fill, from cool to hot, one meaning.
+  #|- Type: a hero numeral in monospaced digits, a caption under it.
+  #|- Signature interaction: turning the dial steps through brews with a tick.
+  #|- Core tasks: choose a brew, read its temperature, read its steep.
+  #|- Follows: Dropset's one readout, its single number at hero size.
+  #|
+  #|Judged by: a fresh call of the reviewer that wrote none of them, labels shuffled, both orders.
+  #|- A against B: A, then A. Tins say what a person owns, not how hot its water is.
+  #|- A against C: A, then A. One value at a time hides the rest of the shelf.
+  #|- B against C: B, then C. A tie: each answers a question the brief asks less.
+  #|- B lost: tins say what a person owns, not how hot its water is.
+  #|- C lost: one value at a time hides the rest of the shelf.
+  #|
+  #|## Core tasks
+  #|
+
+///|
+test "a plan whose concepts are three, each whole and judged in both orders, passes" {
+  assert_eq(@project.concept_problems(shelf_concepts), [])
+}
+
+///|
+test "the starter's plan writes its concepts whole, each pair judged in both orders" {
+  assert_eq(
+    @project.concept_problems(@project.template_text(@project.plan_path)),
+    [],
+  )
+}
+
+///|
+test "a concept missing a field is refused, naming the concept and the field" {
+  // Vedi's C, which had no colour.
+  let plan = shelf_concepts.replace(
+    old="- Colour: the dial's fill, from cool to hot, one meaning.\n",
+    new="",
+  )
+  let found = @project.concept_problems(plan)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("concept C"), msg=found[0])
+  assert_true(found[0].contains("`Colour:`"), msg=found[0])
+}
+
+///|
+test "a field of fewer than five words is a sketch, refused as missing" {
+  let plan = shelf_concepts.replace(
+    old="- First screen: a grid of drawn tins, one for each tea.",
+    new="- First screen: a grid of tins.",
+  )
+  let found = @project.concept_problems(plan)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("concept B"), msg=found[0])
+  assert_true(found[0].contains("`First screen:`"), msg=found[0])
+  assert_true(found[0].contains("4 words"), msg=found[0])
+}
+
+///|
+test "fewer than three concepts, or no Concepts, is refused" {
+  let two = shelf_concepts
+    .split("C. The kettle alone.")
+    .next()
+    .unwrap()
+    .to_owned() +
+    "\n## Core tasks\n"
+  assert_true(
+    @project.concept_problems(two).iter().any(p => p.contains("2 concepts")),
+  )
+  let none = @project.concept_problems("# Design plan\n\n## Core tasks\n")
+  assert_eq(none.length(), 1)
+  assert_true(none[0].contains("`## Concepts`"), msg=none[0])
+}
+
+///|
+test "a comparison with no judge, a pair unjudged or one order missing is refused" {
+  let unjudged = shelf_concepts.replace(
+    old="Judged by: a fresh call of the reviewer that wrote none of them, labels shuffled, both orders.\n",
+    new="",
+  )
+  let found = @project.concept_problems(unjudged)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("`Judged by:`"), msg=found[0])
+  let pair = shelf_concepts.replace(
+    old="- A against C: A, then A. One value at a time hides the rest of the shelf.\n",
+    new="",
+  )
+  let found = @project.concept_problems(pair)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("A against C"), msg=found[0])
+  let once = shelf_concepts.replace(
+    old="- A against B: A, then A.",
+    new="- A against B: A.",
+  )
+  let found = @project.concept_problems(once)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("both orders"), msg=found[0])
+  let reasonless = shelf_concepts.replace(
+    old="- B against C: B, then C. A tie: each answers a question the brief asks less.",
+    new="- B against C: B, then C.",
+  )
+  let found = @project.concept_problems(reasonless)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("reason"), msg=found[0])
+}

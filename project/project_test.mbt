@@ -391,7 +391,8 @@ test "a new project starts with the starter's design plan, the project's to rewr
   for
     line in [
       "## Concepts", "A. A paper list on the fridge.", "B. ", "C. ", "- Follows: Reminders,",
-      "A is the starter, built.", "- B lost:", "- C lost:",
+      "A wins both its pairs, the starter, built.", "Judged by: a fresh model call",
+      "- B lost:", "- C lost:",
     ] {
     assert_true(plan[0].content.contains(line), msg=line)
   }
