@@ -44,7 +44,7 @@ fn rows(
   }
   let found = []
   for g in groups {
-    let run = g.1.copy()
+    let run = g.1
     run.sort_by_key(e => e.y.unwrap_or(0.0))
     guard run.length() >= 3 else { continue }
     let stacked = (0)
@@ -138,12 +138,11 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
     // An opened item, at the base text size: more of it fields and controls
     // than what it shows to read.
     let opened = !sidebars.is_empty() || shown.any(e => e.role == "back")
-    let fields = content.filter(e => e.role == "text_field")
     if c.screen != first.screen &&
       c.variant.text_size == "large" &&
       !scrolled &&
       opened &&
-      !fields.is_empty() {
+      content.any(e => e.role == "text_field") {
       let read = content.filter(e => {
         (e.role == "text" && !e.heading) ||
         ["image", "chart", "progress"].contains(e.role) ||
@@ -183,15 +182,14 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
         y + h > mb.y
       })
     }
-    for run in rows(marks, e => "\{e.role}|\{e.height.unwrap_or(0.0).round()}") {
-      if run.iter().all(led) {
-        add(
-          LeadingMarks,
-          "three or more rows lead with the same `\{run[0].role}`",
-          "lead each row with what only this subject has (its own value or drawing), or with nothing; where a mark stays, say on the screen what it marks",
-        )
-        break
-      }
+    let key = (e : Element) => "\{e.role}|\{e.height.unwrap_or(0.0).round()}"
+    if rows(marks, key).iter().find_first(run => run.iter().all(led))
+      is Some(run) {
+      add(
+        LeadingMarks,
+        "three or more rows lead with the same `\{run[0].role}`",
+        "lead each row with what only this subject has (its own value or drawing), or with nothing; where a mark stays, say on the screen what it marks",
+      )
     }
     // Text styles, at the base text size: the app's, the bars' aside.
     if c.variant.text_size == "large" {

@@ -102,19 +102,13 @@ test "form_detail: an opened item of a field and a button is on the bar; one tha
 
 ///|
 test "leading_marks: three rows led by the same check are on the bar; a check after the row's words is not" {
-  assert_eq(
-    barred([capture("list", "list", [..listed(400.0)], size="393x852")]),
-    [("leading_marks:list", "review")],
-  )
+  assert_eq(barred([first(listed(400.0))]), [("leading_marks:list", "review")])
   let words = [
     line("a", "Kitchen", [20, 404, 50, 20]),
     line("b", "Bathroom", [20, 456, 50, 20]),
     line("c", "Hall", [20, 508, 50, 20]),
   ]
-  assert_eq(
-    barred([capture("list", "list", [..words, ..listed(400.0)], size="393x852")]),
-    [],
-  )
+  assert_eq(barred([first([..words, ..listed(400.0)])]), [])
 }
 
 ///|
@@ -150,7 +144,7 @@ test "type_styles: five styles of size and weight are on the bar, at the base te
 ///|
 test "a finding on the bar is the owner's to weigh: review check answers it under bar, and it blocks nothing" {
   let r = @review.request(
-    evidence("r1", covered("list", "list", [..listed(400.0)])),
+    evidence("r1", covered("list", "list", listed(400.0))),
     None,
     system(),
     @design.catalog(),

@@ -1170,14 +1170,13 @@ pub fn check(
     .iter()
     .filter(f => f.finding.severity() == Error)
     .collect()
-  let bar = request.findings
-    .iter()
-    .filter(f => f.finding.severity() == Review)
-    .collect()
+  let bar = []
   let warnings : Array[(Warned, Explanation?)] = []
   for f in request.findings {
-    if f.finding.severity() == Warning {
-      warnings.push((Ruled(f), explain(f.finding.key())))
+    match f.finding.severity() {
+      Warning => warnings.push((Ruled(f), explain(f.finding.key())))
+      Review => bar.push(f)
+      Error => ()
     }
   }
   let review = []
