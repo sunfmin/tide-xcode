@@ -731,8 +731,7 @@ public struct ItemDetailScreen: View {
                     }
                 }
                 #else
-                Section { heading(under: pane.frame(in: .global).minY) }
-                Section { toggle }
+                Section { toggle } header: { heading(under: pane.frame(in: .global).minY) }
                 Section { note } header: { noteHeader }
                 #endif
             }
@@ -759,18 +758,20 @@ public struct ItemDetailScreen: View {
 
     #if !os(macOS)
     /// The title, on the page's ground above the boxes, as Contacts heads a
-    /// card: it says where it is by the bar, whose lower edge is at `bar`. A
-    /// List drops a row scrolled far off, which then reports no place, only
-    /// that it disappeared.
+    /// card: the first section's header, not a row, whose box would read as
+    /// a field. It says where it is by the bar, whose lower edge is at `bar`.
+    /// A List drops a header scrolled far off, which then reports no place,
+    /// only that it disappeared.
     private func heading(under bar: CGFloat) -> some View {
         Text(verbatim: item.title)
             .font(.title2.weight(.bold))
+            .foregroundStyle(DesignTokens.Colors.textPrimary)
+            .textCase(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, DesignTokens.Spacing.s)
             .accessibilityAddTraits(.isHeader)
             .semantic(StarterID.detailTitle)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: DesignTokens.Spacing.xs, bottom: 0, trailing: DesignTokens.Spacing.xs))
             .onGeometryChange(for: TitlePlace.self) {
                 let title = $0.frame(in: .global)
                 return title.maxY <= bar ? .gone : title.minY <= bar ? .reached : .below
@@ -906,6 +907,12 @@ public struct ItemEditorScreen: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { send(.save) } label: { draft.id == nil ? Text(StarterWord.add) : Text("Save", bundle: .module) }
+                        // The sheet's one thing to do, prominent: the
+                        // Mac's confirmation is its default button already.
+                        #if !os(macOS)
+                        .buttonStyle(.borderedProminent)
+                        .tint(DesignTokens.Colors.accentFill)
+                        #endif
                         .semantic(StarterID.save)
                 }
             }
