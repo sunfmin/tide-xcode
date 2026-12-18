@@ -116,9 +116,11 @@ enum Accessibility {
 
     /// `element`'s `text` as it is drawn: the font of its smallest run, and
     /// its words set in their fonts, nil where a run's font is not named or
-    /// is none this process can make. Its AppKit control's font, or the
-    /// attributed text of a SwiftUI `Text`, or the attributed label of its
-    /// control, names them (macOS 27.2).
+    /// is none this process can make. A run of no attributes parts the
+    /// texts a control's label joins, as on iOS (`Evidence.pieces`), and is
+    /// kept so. Its AppKit control's font, or the attributed text of a
+    /// SwiftUI `Text`, or the attributed label of its control, names them
+    /// (macOS 27.2).
     static func typeset(_ element: NSObject, text: String?) -> (font: TextFont?, words: NSAttributedString?) {
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
@@ -128,6 +130,7 @@ enum Accessibility {
         let words = NSMutableAttributedString(string: said.string)
         var known = said.length > 0
         said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
+            if attributes.isEmpty { return }
             guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
                   let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { known = false; return }
             fonts.append(TextFont(name: name, points: size))
@@ -692,6 +695,7 @@ final class Canvas {
                 let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
                 let typeset = Accessibility.typeset(element, text: text)
+                let misfit = Evidence.misfit(role: mapped, typeset.words, prompt: false, in: frame.size)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
                     label: label ?? (mapped == "text" ? text : nil), text: text,
@@ -699,8 +703,10 @@ final class Canvas {
                     enabled: !acted || Canvas.enabled(element, of: control), heading: role == "AXHeading",
                     selected: acted && Accessibility.selected(element), part: control != nil || Canvas.ofTable(element),
                     multiline: mapped == "text_field" && Canvas.multiline(element),
+                    // Broken inside a word, as on iOS (`Evidence.misfit`).
+                    truncated: misfit.broken,
                     // The sidebar sets each text of a row to one line.
-                    overflows: mapped == "text" && typeset.words.map { Evidence.overflows($0, in: frame.size) } == true,
+                    overflows: misfit.overflows,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: typeset.font,
