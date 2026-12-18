@@ -1,0 +1,319 @@
+///|
+/// A design plan whose `## Reference` holds `lines`.
+fn plan(lines : Array[String]) -> String {
+  [
+    "# Plan", "", "## Reference", "", ..lines, "", "## Sample content", "- Departs: things lines",
+  ].join("\n")
+}
+
+///|
+test "Reference::read: the kind named first, the departures, the readout's size" {
+  let r = @review.Reference::read(
+    plan([
+      "Follows: a tool of one value (`tide-xcode help screens`): one readout is the screen, 84 pt bold tabular, a few things beside it.",
+      "- Departs: the batches are under the readout on the iPhone.",
+    ]),
+  ).unwrap()
+  assert_eq(r.kind, Tool)
+  assert_eq(r.readout, Some(84.0))
+  assert_eq(r.departures, [
+    "departs: the batches are under the readout on the iphone.",
+  ])
+  // Grybai's: a reference, a form named after it in a departure.
+  let r = @review.Reference::read(
+    plan([
+      "Follows: a reference (`tide-xcode help screens`, A reference), as a field guide.",
+      "- Departs: the opened entry is a grouped form.",
+    ]),
+  ).unwrap()
+  assert_eq(r.kind, Lookup)
+  assert_eq(r.readout, None)
+  // Taar's: the departure inside a paragraph.
+  let r = @review.Reference::read(
+    plan([
+      "The first screen follows \"a reference\" of `help screens`, each row three things. Departure: the row's middle is the drawing.",
+    ]),
+  ).unwrap()
+  assert_eq(r.departures, ["departure: the row's middle is the drawing."])
+  // A word that holds a kind's is not it; a plan naming none, or with no
+  // Reference, follows none.
+  assert_eq(
+    @review.Reference::read(
+      plan(["Messages' thread: a logo leads, a formal tone."]),
+    ),
+    None,
+  )
+  assert_eq(
+    @review.Reference::read(
+      "# Plan\n\n## Layout\n\nFollows: a log (`tide-xcode help screens`).",
+    ),
+    None,
+  )
+}
+
+///|
+/// A row of a list, `[x, y, width, height]` in points, holding a toggle.
+fn rows(boxes : Array[(String, Array[Double])]) -> Array[Map[String, Json]] {
+  let out = []
+  for b in boxes {
+    let (id, f) = b
+    out.push({
+      "id": Json::string(id),
+      "role": "container",
+      "frame": Json::array(f.map(n => Json::number(n))),
+    })
+    out.push({
+      "id": Json::string("\{id}.check"),
+      "role": "toggle",
+      "label": "Mark as found",
+      "frame": Json::array(
+        [f[0] + 2.0, f[1] + 5.0, 10.0, 10.0].map(n => Json::number(n)),
+      ),
+    })
+  }
+  out
+}
+
+///|
+/// A capture of `list/list-loaded`, its picture named.
+fn loaded(
+  elements : Array[Map[String, Json]],
+  platform~ : String = "iOS",
+  size~ : String = "100x80",
+  text_size~ : String = "large",
+) -> Json {
+  guard capture(
+      "list",
+      "list-loaded",
+      elements,
+      platform~,
+      host=if platform == "macOS" { "macOS" } else { "iOS" },
+      size~,
+      text_size~,
+    )
+    is Object(o) else {
+    Json::null()
+  }
+  o["image"] = "list-loaded.png"
+  Json::object(o)
+}
+
+///|
+/// The keys of the `reference` findings on the captures, each read off its
+/// picture, against the plan's Reference `followed`.
+fn referenced(
+  captures : Array[(Json, Bytes)],
+  followed : String?,
+) -> Array[String] raise {
+  let e = evidence("r1", captures.map(c => c.0))
+  let read = e.pictured().mapi((i, c) => c.read_off(captures[i].1))
+  let e = e.read_off(read)
+  @review.run(
+    e.captures(),
+    [],
+    system(),
+    reference?=followed.bind(@review.Reference::read),
+  )
+  .filter(f => f.finding().key().has_prefix("reference:"))
+  .map(f => f.finding().key())
+}
+
+///|
+/// Two rows of a list in a window 100 points wide (200 pixels): the first
+/// carries four things (a check, three lines of words, a picture, a
+/// chevron), the second holds four lines of words beside its check; a
+/// separator a pixel thick under the first.
+fn two_rows() -> Bytes {
+  let ink = (40, 40, 40)
+  let drawn = [
+    // The first row, pixels 0 to 80: check, words, picture, chevron.
+    ((4, 20, 8, 20), ink),
+    ((30, 10, 30, 6), ink),
+    ((30, 26, 30, 6), ink),
+    ((30, 42, 30, 6), ink),
+    ((100, 10, 40, 50), ink),
+    ((180, 30, 6, 16), ink),
+    ((0, 79, 200, 1), (200, 200, 200)),
+    // The second, pixels 80 to 160: check and four lines.
+    ((4, 100, 8, 20), ink),
+    ((30, 86, 60, 6), ink),
+    ((30, 100, 60, 6), ink),
+    ((30, 114, 60, 6), ink),
+    ((30, 128, 60, 6), ink),
+  ]
+  picture((255, 255, 255), drawn)
+}
+
+///|
+test "reference: a row carrying four things, or holding four lines, warns for the kind the plan follows" {
+  let list = loaded(
+    rows([
+      ("row-1", [0.0, 0.0, 100.0, 40.0]),
+      ("row-2", [0.0, 40.0, 100.0, 40.0]),
+    ]),
+  )
+  let followed = plan([
+    "Follows: a reference (`tide-xcode help screens`): rows of a title, three lines at most.",
+    "- Departs: the trailing picture is 64 pt, as it is one drawn outline.",
+  ])
+  assert_eq(referenced([(list, two_rows())], Some(followed)), [
+    "reference:list/list-loaded#row-things", "reference:list/list-loaded#row-lines",
+  ])
+  // A departure naming the number is no finding.
+  let departs = plan([
+    "Follows: a reference.", "- Departs: its rows carry four things, the drawing among them.",
+  ])
+  assert_eq(referenced([(list, two_rows())], Some(departs)), [
+    "reference:list/list-loaded#row-lines",
+  ])
+  // No Reference, or one naming no kind: nothing.
+  assert_eq(referenced([(list, two_rows())], None), [])
+  assert_eq(
+    referenced([(list, two_rows())], Some(plan(["Messages' thread."]))),
+    [],
+  )
+  // At an accessibility size, or in another state, not measured.
+  assert_eq(
+    referenced(
+      [
+        (
+          loaded(
+            rows([
+              ("row-1", [0.0, 0.0, 100.0, 40.0]),
+              ("row-2", [0.0, 40.0, 100.0, 40.0]),
+            ]),
+            text_size="accessibility3",
+          ),
+          two_rows(),
+        ),
+      ],
+      Some(followed),
+    ),
+    [],
+  )
+}
+
+///|
+test "reference: a row alone, or a container not stacked on another, is no row" {
+  let lone = loaded(rows([("card", [0.0, 0.0, 100.0, 40.0])]))
+  assert_eq(
+    referenced([(lone, two_rows())], Some(plan(["Follows: a reference."]))),
+    [],
+  )
+}
+
+///|
+/// A plot of a place in a regular-width iPad's window, its marks to `foot`.
+fn place(foot : Double, platform~ : String = "iPadOS") -> Json {
+  loaded(
+    [
+      {
+        "id": "bed",
+        "role": "button",
+        "label": "Kale by the gate",
+        "frame": Json::array(
+          [58.0, 154.0, 916.0, foot - 154.0].map(n => Json::number(n)),
+        ),
+      },
+    ],
+    platform~,
+    size="1032x1376",
+  )
+}
+
+///|
+test "reference: a plan of a place leaving a wide window bare under its marks warns" {
+  let white = picture((255, 255, 255), [])
+  let followed = plan([
+    "Follows: a plan of a place (`tide-xcode help screens`): the place fills the screen.",
+    "- Departs: the beds are drawn as a grid of plots.",
+  ])
+  // Shamba's: marks to 845 of 1376, 39% bare under them.
+  assert_eq(referenced([(place(845.0), white)], Some(followed)), [
+    "reference:list/list-loaded#bare",
+  ])
+  // Down to the window's foot: none.
+  assert_eq(referenced([(place(1300.0), white)], Some(followed)), [])
+  // A departure naming the iPad's window, or a kind whose content keeps
+  // its size, a reference's: none.
+  let departs = plan([
+    "Follows: a plan of a place.", "- Departs on the iPad: the plots keep the phone's size.",
+  ])
+  assert_eq(referenced([(place(845.0), white)], Some(departs)), [])
+  assert_eq(
+    referenced([(place(845.0), white)], Some(plan(["Follows: a reference."]))),
+    [],
+  )
+  // On an iPhone, not judged.
+  assert_eq(
+    referenced([(place(845.0, platform="iOS"), white)], Some(followed)),
+    [],
+  )
+}
+
+///|
+/// A readout whose figures are `tall` pixels tall, in a window 100 points
+/// wide.
+fn figures(tall : Int32) -> Bytes {
+  picture((255, 255, 255), [
+    ((40, 20, 30, tall), (30, 30, 30)),
+    ((80, 20, 30, tall), (30, 30, 30)),
+  ])
+}
+
+///|
+/// A capture of the readout of a tool of one value.
+fn readout(platform~ : String = "iOS") -> Json {
+  loaded(
+    [
+      {
+        "id": "batch.readout",
+        "role": "text",
+        "text": "3:20",
+        "points": 17.0,
+        "frame": Json::array([0.0, 0.0, 100.0, 80.0].map(n => Json::number(n))),
+      },
+    ],
+    platform~,
+  )
+}
+
+///|
+test "reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns" {
+  let followed = plan([
+    "Follows: a tool of one value: one readout is the screen, 84 pt bold tabular.",
+    "- Departs: the batches are under the readout on the iPhone.",
+  ])
+  // Figures 59 pt tall: 84 pt type, the plan's; on the Mac the same.
+  let phone = (readout(), figures(118))
+  assert_eq(referenced([phone], Some(followed)), [])
+  assert_eq(
+    referenced(
+      [phone, (readout(platform="macOS"), figures(118))],
+      Some(followed),
+    ),
+    ["reference:list/list-loaded#readout-wide"],
+  )
+  // Larger on the Mac, 70 pt: none.
+  assert_eq(
+    referenced(
+      [phone, (readout(platform="macOS"), figures(140))],
+      Some(followed),
+    ),
+    [],
+  )
+  // Figures 35 pt tall, about 50 pt type: off the plan's 84.
+  assert_eq(referenced([(readout(), figures(70))], Some(followed)), [
+    "reference:list/list-loaded#readout",
+  ])
+  // Figures 8 pt tall, about 11 pt type: outside the kind's 28 to 100.
+  let unsized = plan(["Follows: a tool of one value."])
+  assert_eq(referenced([(readout(), figures(16))], Some(unsized)), [
+    "reference:list/list-loaded#readout",
+  ])
+  // A departure naming the readout's size: none.
+  let departs = plan([
+    "Follows: a tool of one value, 84 pt.", "- Departs: the readout is sized 40 pt, as it sits beside the list.",
+  ])
+  assert_eq(referenced([(readout(), figures(16))], Some(departs)), [])
+}

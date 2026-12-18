@@ -100,3 +100,32 @@ pub fn one_version(a : Bytes, b : Bytes) -> Bool {
   }
   true
 }
+
+///|
+/// The color most of the box from `(x0, y0)` to `(x1, y1)`, in pixels,
+/// shows: its background, as red, green and blue.
+fn Bitmap::background(
+  self : Bitmap,
+  x0 : Int32,
+  y0 : Int32,
+  x1 : Int32,
+  y1 : Int32,
+) -> (Int32, Int32, Int32) {
+  let counts : Map[Int32, Int32] = Map([])
+  for y in y0..<y1 {
+    for x in x0..<x1 {
+      let (r, g, b) = self.rgb(x, y)
+      let key = (r << 16) | (g << 8) | b
+      counts[key] = counts.get(key).unwrap_or(0) + 1
+    }
+  }
+  let mut bg = 0
+  let mut most = -1
+  for key, n in counts {
+    if n > most || (n == most && key < bg) {
+      bg = key
+      most = n
+    }
+  }
+  ((bg >> 16) & 255, (bg >> 8) & 255, bg & 255)
+}

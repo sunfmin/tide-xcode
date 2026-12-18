@@ -65,7 +65,7 @@ pub let restatement_kind : String
 
 pub let reviewer_budget : Int32
 
-pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String]) -> Array[Found]
+pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array[String], reference? : Reference) -> Array[Found]
 
 pub fn scope(Evidence, Evidence?) -> Scope
 
@@ -103,7 +103,7 @@ pub struct Capture {
   elements : FixedArray[Element]
 }
 pub fn Capture::id(Self) -> String
-pub fn Capture::plotted(Self, Bytes) -> Self
+pub fn Capture::read_off(Self, Bytes) -> Self
 pub impl @json.ToJson for Capture
 
 #derive(Eq, @debug.Debug)
@@ -202,6 +202,7 @@ pub struct Element {
   part : Bool
   multiline : Bool
   blank : Bool
+  ink : Ink?
 }
 pub impl @json.ToJson for Element
 
@@ -216,12 +217,12 @@ pub struct Evidence {
 }
 pub fn Evidence::beyond(Self) -> Array[StateVariants]
 pub fn Evidence::captures(Self) -> Array[Capture]
-pub fn Evidence::charted(Self) -> Array[Capture]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::keeping(Self, Map[String, String]) -> Self
 pub fn Evidence::mapless(Self) -> Array[StateVariants]
-pub fn Evidence::plotted(Self, Array[Capture]) -> Self
+pub fn Evidence::pictured(Self) -> Array[Capture]
 pub fn Evidence::read(@json.Json, String, at? : String) -> Self raise @input.InputError
+pub fn Evidence::read_off(Self, Array[Capture]) -> Self
 pub fn Evidence::revision(Self) -> String
 pub fn Evidence::shared(Self) -> Array[Shared]
 pub fn Evidence::uncovered(Self) -> Array[Uncovered]
@@ -259,6 +260,13 @@ pub(all) enum Given {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct Ink {
+  things : Int32
+  lines : Int32
+  tallest : Double
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Judged {
   severity : @design.Severity
   guidance : FixedArray[String]
@@ -271,6 +279,18 @@ pub struct Judged {
 }
 pub fn Judged::key(Self) -> String
 pub impl @json.ToJson for Judged
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Kind {
+  Log
+  Collection
+  Place
+  Lookup
+  Tool
+  Opened
+  Form
+}
+pub fn Kind::phrase(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Order {
@@ -336,6 +356,14 @@ pub struct Recurring {
   captures : FixedArray[String]
 }
 pub impl @json.ToJson for Recurring
+
+#derive(Eq, @debug.Debug)
+pub struct Reference {
+  kind : Kind
+  departures : Array[String]
+  readout : Double?
+}
+pub fn Reference::read(String) -> Self?
 
 #derive(Eq, @debug.Debug)
 pub struct Request {
@@ -416,6 +444,7 @@ pub(all) enum Rule {
   StarterWords
   ManyFits
   ChartEmpty
+  Referenced
 }
 pub fn Rule::all() -> Array[Self]
 pub fn Rule::severity(Self) -> @design.Severity

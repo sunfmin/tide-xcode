@@ -127,7 +127,7 @@ fn pictured(platform~ : String = "iPadOS", host~ : String = "iOS") -> Json {
 /// captures they fired in.
 fn empty(bitmap : Bytes) -> Array[(String, Array[String])] raise {
   let e = evidence("r1", [pictured(), pictured(platform="macOS", host="macOS")])
-  let e = e.plotted(e.charted().map(c => c.plotted(bitmap)))
+  let e = e.read_off(e.pictured().map(c => c.read_off(bitmap)))
   @review.run(e.captures(), [], system())
   .filter(f => f.finding().key().has_prefix("chart_empty:"))
   .map(f => (f.finding().key(), f.captures()))
@@ -152,7 +152,7 @@ test "chart_empty: Somn's v1, a chart drawing only its grid, a rule and its labe
   assert_eq(empty(picture(card, axes())).length(), 1)
   // The finding names the rule's fix.
   let e = evidence("r1", [pictured()])
-  let e = e.plotted(e.charted().map(c => c.plotted(picture(white, axes()))))
+  let e = e.read_off(e.pictured().map(c => c.read_off(picture(white, axes()))))
   let finding = @review.run(e.captures(), [], system())[0].finding()
   let said = ToJson::to_json(finding).stringify()
   assert_true(said.contains("\"severity\":\"warning\""), msg=said)
@@ -193,7 +193,7 @@ test "chart_empty: a chart with no picture read, or none that is a bitmap, is no
     capture("list", "list-loaded", [nights()], platform="iPadOS", size="100x80"),
   ])
   // No image named: nothing to read.
-  assert_eq(e.charted().length(), 0)
+  assert_eq(e.pictured().length(), 0)
   let unread = @review.run(e.captures(), [], system())
   assert_false(
     unread.iter().any(f => f.finding().key().has_prefix("chart_empty:")),

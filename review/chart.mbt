@@ -44,23 +44,7 @@ fn Bitmap::blank(self : Bitmap, frame : Box, window : Double) -> Bool {
   let side = px(solid_side)
   guard w >= side && h >= side && side > 0 else { return false }
   // The background: the color most of the frame shows.
-  let counts : Map[Int32, Int32] = Map([])
-  for y in y0..<y1 {
-    for x in x0..<x1 {
-      let (r, g, b) = self.rgb(x, y)
-      let key = (r << 16) | (g << 8) | b
-      counts[key] = counts.get(key).unwrap_or(0) + 1
-    }
-  }
-  let mut bg = 0
-  let mut most = -1
-  for key, n in counts {
-    if n > most || (n == most && key < bg) {
-      bg = key
-      most = n
-    }
-  }
-  let (br, bgg, bb) = ((bg >> 16) & 255, (bg >> 8) & 255, bg & 255)
+  let (br, bgg, bb) = self.background(x0, y0, x1, y1)
   let chroma = (r : Int32, g : Int32, b : Int32) => {
     @cmp.maximum(r, @cmp.maximum(g, b)) - @cmp.minimum(r, @cmp.minimum(g, b))
   }
@@ -114,38 +98,55 @@ fn window_width(size : String) -> Double {
 }
 
 ///|
-/// Each capture whose picture the rule `chart_empty` reads: one that shows
-/// a chart.
-pub fn Evidence::charted(self : Evidence) -> Array[Capture] {
+/// Each capture whose picture the rules read: one that shows a chart, for
+/// `chart_empty`, and one of the first screen holding content at the base
+/// text size, whose rows and texts `reference` measures.
+pub fn Evidence::pictured(self : Evidence) -> Array[Capture] {
   self.captures
   .iter()
   .filter(c => {
     c.image is Some(_) &&
-    c.elements.iter().any(e => e.role == "chart" && !e.hidden)
+    (c.elements.iter().any(e => e.role == "chart" && !e.hidden) || c.measured())
   })
   .collect()
 }
 
 ///|
-/// The capture with each chart read off its picture, `bitmap`, an
-/// uncompressed bitmap (BMP): one that draws nothing but its axes, grid and
-/// text is `blank`. A picture that is no bitmap leaves its charts unread.
-pub fn Capture::plotted(self : Capture, bitmap : Bytes) -> Capture {
+/// Whether the plan's Reference is measured on `c`: the first screen
+/// holding content, at the base text size.
+fn Capture::measured(self : Capture) -> Bool {
+  self.state == loaded_state && self.variant.text_size == "large"
+}
+
+///|
+/// The capture with what the rules read off its picture, `bitmap`, an
+/// uncompressed bitmap (BMP): each chart that draws nothing but its axes,
+/// grid and text is `blank`; on the first screen holding content, each
+/// `container` and `text` gets its `ink`. A picture that is no bitmap
+/// leaves it unread.
+pub fn Capture::read_off(self : Capture, bitmap : Bytes) -> Capture {
   guard Bitmap::read(bitmap) is Some(bitmap) else { self }
   let window = window_width(self.variant.size)
+  let measured = self.measured()
   {
     ..self,
     elements: self.elements.map(e => {
-      guard e.role == "chart" && !e.hidden && e.box() is Some(frame) else { e }
-      { ..e, blank: bitmap.blank(frame, window), }
+      guard !e.hidden && e.box() is Some(frame) else { e }
+      if e.role == "chart" {
+        { ..e, blank: bitmap.blank(frame, window), }
+      } else if measured && (e.role == "container" || e.role == "text") {
+        { ..e, ink: bitmap.ink(frame, window), }
+      } else {
+        e
+      }
     }),
   }
 }
 
 ///|
-/// The evidence with each capture of `read`'s id in its place: its charts
-/// read off its picture.
-pub fn Evidence::plotted(self : Evidence, read : Array[Capture]) -> Evidence {
+/// The evidence with each capture of `read`'s id in its place: what the
+/// rules read off its picture.
+pub fn Evidence::read_off(self : Evidence, read : Array[Capture]) -> Evidence {
   let by_id = Map::from_iter(read.iter().map(c => (c.id(), c)))
   { ..self, captures: self.captures.map(c => by_id.get(c.id()).unwrap_or(c)), }
 }

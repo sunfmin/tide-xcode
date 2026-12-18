@@ -48,6 +48,9 @@ pub(all) enum Rule {
   ManyFits
   /// A chart whose plot draws nothing but its axes and grid.
   ChartEmpty
+  /// The first screen off a number of the kind the plan's Reference
+  /// follows, with no departure named.
+  Referenced
 }
 
 ///|
@@ -77,6 +80,7 @@ pub fn Rule::all() -> Array[Rule] {
     StarterWords,
     ManyFits,
     ChartEmpty,
+    Referenced,
   ]
 }
 
@@ -116,6 +120,7 @@ fn Rule::guidance(self : Rule) -> FixedArray[String] {
     StarterWords => ["AD-193", "AD-194", "AD-191"]
     ManyFits => ["AD-190"]
     ChartEmpty => ["AD-148"]
+    Referenced => ["AD-145"]
   }
 }
 
@@ -145,6 +150,7 @@ pub impl @help.Table for Rule with fn code(self) {
     StarterWords => "starter_words"
     ManyFits => "many_fits"
     ChartEmpty => "chart_empty"
+    Referenced => "reference"
   }
 }
 
@@ -197,6 +203,8 @@ pub impl @help.Table for Rule with fn help(self) {
       "Warning, taste. A capture of the scenario `\{many_state}`, more items than the screen holds, at the `large` text size with no `beyond`: its screen shows all it holds, so no capture shows the list scroll, its second row or its content under a bar, and the wide place stands bare beside it. Each platform is judged by its own captures, an iPad's and a Mac window's among them, the largest it is drawn on; one at an accessibility size is not, as larger text fills any screen sooner. Give `\{many_state}` more items, in the one file of sample content, than its largest screen holds at `large`: the starter's Sample.swift writes them as one list, `many`; a wide grid that grows its cells to show every item, as help design's `Fit` does, holds more than it fits at its least cell, as that help says (AD-190)."
     ChartEmpty =>
       "Warning. A visible `chart` whose plot draws nothing but its axes, its grid and text, read off its frame in the capture's picture: no ink with more color than its background (more chroma by \{colored} of 255), and no more than \{solid_most * 100.0}% of the frame in squares \{solid_side} pt wide of solid ink, as a grid line, a dashed `RuleMark` and an axis's labels are thin and a bar, an area or a point is not. A chart that draws only thin grey or black lines (a grey `LineMark`) reads as empty too. Swift Charts draws no mark it cannot place on its scales, and says nothing: a `BarMark` given `height:` on a numeric `y` (`y: .value(\"Night\", index)`, `index` an `Int`) draws no bar. Check the marks' scale types (make that `y` categorical, `.value(\"Night\", String(index))`), then capture again. A state with nothing to chart shows its empty state in the chart's place, not a bare grid (AD-148)."
+    Referenced =>
+      "Warning, taste. The first screen against the kind of screen the design plan's `## Reference` follows (`tide-xcode help screens`): the first of the kinds it names (\{kinds.map(k => "`\{k.phrase()}`").join(", ")}); a plan with none, or no Reference, is not judged. Measured on the captures of `\{loaded_state}` at `large`, read off each picture: a list's row (a `container` stacked on another of its width, no header) carrying more than \{row_most} things side by side (runs of ink more than \{thing_gap} pt apart: a check, its words, a picture, a chevron), or holding more than \{row_most} lines of text (lines of ink more than \{line_gap} pt apart, in one of its things whose every line is at most \{line_tallest} pt tall), on every platform; for a log, a collection or a plan of a place, whose content takes the window, more than \{bare_most * 100.0}% of the Mac's or a regular-width iPad's window bare below or beside the content in the pane beside its sidebar, unless it goes on past the capture (`beyond`); for a tool of one value, its readout (the text outside a bar, no heading, whose line of ink is tallest, its size that line's height over \{figures_em}, SF's figures' height): on the iPhone outside \{readout_range.0} to \{readout_range.1} pt, or off the size the Reference takes after the word `readout` (`84 pt`), by more than \{readout_within * 100.0}%, and in a wide window no larger than on the iPhone. A departure the plan names is no finding: the text of any line of its Reference from the word `depart` on (`- Departs: …`), naming the number: `things`, `lines`, the `readout` with its `pt` or `size`, and the wide window as `Mac`, `iPad`, `wide` or `window`. What the plan takes beyond these, the reviewer weighs (AD-145)."
   }
 }
 
@@ -833,14 +841,19 @@ let many_state : String = "list-many"
 /// What the rules find in `captures`, of which `scoped` are those in scope,
 /// against the design system `system`.
 /// `starter` holds the starter's sentences (`starter_words`), its source's
-/// and each locale's.
+/// and each locale's; `reference` is the design plan's (`reference`).
 pub fn run(
   captures : Array[Capture],
   scoped : Array[String],
   system : @tokens.DesignSystem,
   starter~ : Array[String] = [],
+  reference? : Reference,
 ) -> Array[Found] {
   let gather = Gather([])
+  // The first screen against the kind the plan's Reference follows.
+  if reference is Some(reference) {
+    followed(captures, reference, gather)
+  }
   for c in captures {
     let id = c.id()
     let appearance = c.variant.appearance

@@ -91,27 +91,28 @@ async fn bitmap_of(png : String, out : String) -> Bytes {
 }
 
 ///|
-/// `evidence` with each chart read off its capture's picture, for
-/// `chart_empty`. A picture `sips` does not read leaves its charts unread.
-async fn plotted(evidence : @review.Evidence) -> @review.Evidence {
-  let charted = evidence.charted()
-  if charted.is_empty() {
+/// `evidence` with what the rules read off each capture's picture: its
+/// charts, for `chart_empty`; the first screen's rows and texts, for
+/// `reference`. A picture `sips` does not read is left unread.
+async fn read_off(evidence : @review.Evidence) -> @review.Evidence {
+  let pictured = evidence.pictured()
+  if pictured.is_empty() {
     return evidence
   }
-  @scratch.with_dir("charts-", async fn(dir) {
+  @scratch.with_dir("pictures-", async fn(dir) {
     let read = @async.all(
-      charted.mapi((i, c) => {
+      pictured.mapi((i, c) => {
         async fn() {
           guard c.image is Some(png) else { None }
           let bytes = bitmap_of(png, "\{dir}/\{i}.bmp") catch {
             _ => return None
           }
-          Some(c.plotted(bytes))
+          Some(c.read_off(bytes))
         }
       }),
       max_concurrency=comparing,
     )
-    evidence.plotted(read.iter().filter_map(c => c).collect())
+    evidence.read_off(read.iter().filter_map(c => c).collect())
   }) catch {
     _ => evidence
   }

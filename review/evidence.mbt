@@ -77,8 +77,12 @@ pub struct Element {
   multiline : Bool
   /// A `chart` whose plot draws nothing but its axes, grid and text: no
   /// mark of its data, read off its capture's picture by `review`
-  /// (`Evidence::plotted`), never by its host; `false` until read.
+  /// (`Evidence::read_off`), never by its host; `false` until read.
   blank : Bool
+  /// What it draws, read off its capture's picture by `review`
+  /// (`Evidence::read_off`) for a row or a text of the first screen the
+  /// plan's Reference is measured on; none until read.
+  ink : Ink?
 }
 
 ///|
@@ -410,6 +414,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     part: o.flag("part", false),
     multiline: o.flag("multiline", false),
     blank: false,
+    ink: None,
   }
 }
 
