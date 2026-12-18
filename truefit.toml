@@ -1577,3 +1577,9 @@ source = "docs/adr/0020-pairwise-taste.md:17"
 check = [
     "test the owner's revision is kept as what to change, to what, and why; one without both is refused",
 ]
+
+[[promise]]
+name = "base-last-names-the-last-reviewed-evidence"
+says = "`review request` and `review check` take `--base last`: beside `--evidence`, the whole evidence when it is marked and is not `--evidence` itself, as for partial evidence; else `.build/tide/evidence.reviewed/`; else no base, every capture in scope, as on a first review."
+source = "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:9"
+check = ["test the evidence a review check passed on is kept when evidence runs again, and --base last names it: only what changed since is in scope"]

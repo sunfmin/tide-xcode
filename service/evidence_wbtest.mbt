@@ -292,6 +292,110 @@ async fn snapshot(dir : String) -> Array[(String, Bytes)] {
 }
 
 ///|
+async test "the evidence a review check passed on is kept when evidence runs again, and --base last names it: only what changed since is in scope" {
+  @scratch.with_dir("evidence-reviewed", async fn(root) {
+    let (dir, phone, mac) = todo(root)
+    let ios = (digest : String) => {
+      ..mac,
+      host: "iOS",
+      captures: [
+        {
+          ..mac.captures[0],
+          host: "iOS",
+          platform: "iPhone",
+          variant: phone.id,
+          sha256: digest,
+        },
+      ],
+    }
+    @fs.write_text("\{root}/macOS.json", ToJson::to_json(mac).stringify())
+    @fs.write_text("\{root}/iOS.json", ToJson::to_json(ios("ab12")).stringify())
+    let host = "\{root}/host"
+    @fs.write_text(
+      host,
+      "#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in --out) out=$2;; --platform) on=$2;; esac; shift; done\nmkdir -p \"$out\"\ncp \"\{root}/$on.json\" \"$out/manifest.json\"\n",
+    )
+    @process.run("chmod", ["+x", host]) |> ignore
+    stand_in(host)
+    defer stand_down()
+    let out = at(dir, @project.evidence_dir)
+    let kept = at(dir, @project.reviewed_evidence_dir)
+    let path = "\{out}/evidence.json"
+    let change = (base : String) => @core.Change::{
+      evidence: path,
+      base: Some(base),
+      system: at(dir, @project.design_system_path),
+      revision: mac.revision,
+      critiques: None,
+    }
+    let request = async fn(base : String) -> Json {
+      ToJson::to_json(handle(Review(Ask(change(base)))))
+    }
+    // Its two warnings explained: with nothing in scope, a check passes.
+    let explanations = "\{root}/explanations.json"
+    let explained : Json = {
+      "kind": "tide-xcode.explanations",
+      "version": 1,
+      "explanations": [
+        "target_size:list/list-loaded#add", "mac_toolbar:list/list-loaded",
+      ].map(key => { "finding": key, "reason": "a stand-in", "by": "author" }),
+    }
+    @fs.write_text(explanations, explained.stringify())
+    let check = async fn(base : String) -> Json {
+      ToJson::to_json(
+        handle(
+          Review(
+            Check(change(base), record=None, explanations=Some(explanations)),
+          ),
+        ),
+      )
+    }
+    handle(Evidence(dir~, platforms=[])) |> ignore
+    // Nothing reviewed yet: `last` is no base, every capture in scope, and
+    // a check that does not pass keeps nothing.
+    guard request("last") is Object(r) && r.get("added") is Some(Array(added)) else {
+      fail("no request")
+    }
+    assert_eq(added.length(), 2)
+    guard check("last") is Object(c) && c.get("status") is Some("blocked") else {
+      fail("not blocked")
+    }
+    handle(Evidence(dir~, platforms=[])) |> ignore
+    assert_false(@fs.exists(kept))
+    // A check that passes: nothing changed since its base.
+    let passed = check(path)
+    guard passed is Object(c) && c.get("status") is Some("pass") else {
+      fail("no pass: \{passed.stringify()}")
+    }
+    let reviewed = snapshot(out)
+    // A change to the iPhone's screen, drawn again: the reviewed evidence is
+    // kept whole, its images with it.
+    @fs.write_text("\{root}/iOS.json", ToJson::to_json(ios("cd34")).stringify())
+    handle(Evidence(dir~, platforms=[])) |> ignore
+    assert_eq(
+      snapshot(kept).map(f => (f.0.replace(old=kept, new=out), f.1)),
+      reviewed,
+    )
+    // `--base last` reads it: the iPhone's capture alone is in scope, and
+    // asked again, the request is the same.
+    let first = request("last")
+    guard first is Object(r) &&
+      r.get("added") is Some([]) &&
+      r.get("changed") is Some([String(changed)]) else {
+      fail("not scoped to the change: \{first.stringify()}")
+    }
+    assert_true(changed.contains("@iOS,"), msg=changed)
+    assert_eq(request("last"), first)
+    // Checked with the same arguments, it judges that request.
+    guard check("last") is Object(c) && c.get("request") is Some(digest) else {
+      fail("no check")
+    }
+    assert_eq(Some(digest), r.get("digest"))
+    @fs.remove(root, recursive=true)
+  })
+}
+
+///|
 async test "a copied evidence directory, as a later --base, reads its own images, not those the next evidence run writes" {
   @scratch.with_dir("evidence-copy", async fn(root) {
     let out = "\{root}/.build/tide/evidence"
