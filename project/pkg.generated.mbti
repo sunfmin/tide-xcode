@@ -26,8 +26,6 @@ pub fn compare_replays(Array[Replayed], Array[Replayed]) -> Array[Changed]
 
 pub fn core_tasks(String) -> Array[CoreTask]?
 
-pub let core_tasks_heading : String
-
 pub fn declared_scenarios(Array[(String, String)]) -> Array[String]
 
 pub fn delivery_seeds(Manifest) -> Array[File]
@@ -120,7 +118,7 @@ pub let skeleton : Int32
 
 pub fn starter_flows() -> FixedArray[Flow]
 
-pub fn starter_scenarios() -> Array[String]
+pub fn starter_scenarios(modules? : Bool) -> Array[String]
 
 pub fn starter_sentences() -> Array[String]
 
