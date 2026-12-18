@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A rule of the bar ships only once it has been run over every evidence file the trials kept and its distinct findings marked true or false in `fixtures/<rule>/marks.json` (`uv run scripts/spacing-marks.py <binary> --rule <rule>`). A check that measures poorly is asked instead.",
+  "source": "docs/adr/0084-review-on-two-tiers.md:7"
+}
