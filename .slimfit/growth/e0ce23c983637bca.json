@@ -1,0 +1,10 @@
+{
+  "tree": "77ade39960e18178edcbf14caeeaffa047ddb23f+50236ae8470a199c",
+  "lines": 99,
+  "serves": "tide-xcode#443",
+  "considered": "Reusing Drawings' layer walk (it keeps rects, not layers, and clips; the font reader needs each word layer itself, so it shares only Drawings.drawsWords); PDFKit's attributedString for the fonts (it substitutes the font, losing the weight, hence the content-stream scan); reporting no font for every said label (it would drop points from every SwiftUI button on the Mac, as accessibility says a drawn and a said label alike)",
+  "reviewer": "codex:01a288fb-e9fb-7a33-b70f-bd44f51897c4:default",
+  "author": "claude-code:151023c1-797f-58c9-9d3f-7f1d0a568ef1:opus",
+  "cut": "In runtime/Sources/TideHost/DrawnFonts.swift, have the CGPDFDictionaryApplyBlock closure capture and update a local font dictionary directly, then return that dictionary. Delete the Names wrapper and its Unmanaged pointer round trip.",
+  "answer": "Done: the block captures a local dictionary; Names and its Unmanaged round trip are gone."
+}

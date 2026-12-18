@@ -41,7 +41,7 @@ struct Drawings {
                 if !shown.isEmpty { pictures.append(inScene(shown)) }
                 return
             }
-            if Drawings.wordLayers.contains(name) {
+            if Drawings.drawsWords(layer) {
                 if !shown.isEmpty { words.append(inScene(shown)) }
             } else if layer.contents != nil || layer.backgroundColor != nil, !shown.isEmpty {
                 fills.append(Fill(frame: inScene(shown), over: pictures.count))
@@ -66,6 +66,9 @@ struct Drawings {
                  fills: fills + later.fills.map { Fill(frame: $0.frame, over: $0.over + pictures.count) },
                  shapes: shapes + later.shapes)
     }
+
+    /// Whether `layer` is one SwiftUI draws words in.
+    static func drawsWords(_ layer: CALayer) -> Bool { wordLayers.contains(String(describing: type(of: layer))) }
 
     /// Whether `layer` is a fill of SwiftUI's own: a plain `CALayer` it
     /// colors, none of AppKit's or UIKit's views.

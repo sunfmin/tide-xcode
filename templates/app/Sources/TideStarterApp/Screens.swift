@@ -863,16 +863,18 @@ public struct ItemEditorScreen: View {
         #endif
     }
 
-    /// A field named `key`, its prompt the same words: in the quiet grey on
-    /// iOS, whose own is too faint to read. The Mac's reads, and a prompt
-    /// given a color there leaves the caret's side. Its name is its label on
-    /// both: iOS gives a vertical field's none to VoiceOver (iOS 27.2).
+    /// A field named `key`, its name said once. iOS's form draws no label,
+    /// so the name is the prompt, in the quiet grey: its own is too faint to
+    /// read. The Mac's grouped form draws the label at the field's leading
+    /// edge, so the field there has no prompt: the same words again at its
+    /// trailing edge would say the name twice. Its name is its label on both:
+    /// iOS gives a vertical field's none to VoiceOver (iOS 27.2).
     private func field(_ key: LocalizedStringKey, _ text: String, _ edit: @escaping (String) -> AppAction) -> some View {
         let name = Text(key, bundle: .module)
         #if os(macOS)
-        let prompt = name
+        let prompt: Text? = nil
         #else
-        let prompt = name.foregroundStyle(DesignTokens.Colors.textSecondary)
+        let prompt: Text? = name.foregroundStyle(DesignTokens.Colors.textSecondary)
         #endif
         return TextField(text: Binding(get: { text }, set: { send(edit($0)) }), prompt: prompt, axis: .vertical) { name }
             .accessibilityLabel(name)
