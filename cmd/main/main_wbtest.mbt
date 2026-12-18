@@ -304,3 +304,29 @@ async test "a command's usage refusal points at that command's --help" {
     "run `\{@core.binary} new --help`, then the command with what it takes",
   )
 }
+
+///|
+async test "every command's usage refusal names that command's --help, in its message and fix" {
+  let names : Array[String] = []
+  for path in manual().paths(served=_ => true) {
+    let name = path.1.split("/").filter(part => part != "").to_array()[0].to_owned()
+    if !names.contains(name) {
+      names.push(name)
+    }
+  }
+  let cases = names.map(name => [name, "--bogus"])
+  cases.push(["tokens", "check", "--system", "x"])
+  cases.push(["review", "request", "--bogus"])
+  for argv in cases {
+    let (code, out, err) = run(argv)
+    assert_eq((code, err), (2, ""), msg=argv.join(" "))
+    let answer : @core.Answer = @json.from_json(@json.parse(out))
+    guard answer is Refused(faults~, ..) && faults.length() == 1 else {
+      fail("not one fault: \{out}")
+    }
+    let help = "run `\{@core.binary} \{argv[0]} --help`"
+    assert_eq(faults[0].code, Usage)
+    assert_eq(faults[0].fix, "\{help}, then the command with what it takes")
+    assert_true(faults[0].message.contains(help), msg=out)
+  }
+}
