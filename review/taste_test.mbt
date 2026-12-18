@@ -1916,3 +1916,29 @@ test "primary_action: the item opened in an iPhone Duo's inner display's inspect
     "primary_action:S/s",
   ])
 }
+
+///|
+test "mac_sizing: a plain button outside a List stacking two lines of text is as tall as they are; one framed 44 pt is judged" {
+  // Taar's string row: its name (body semibold) over its note
+  // (subheadline), its age beside them, combined by SwiftUI into one label,
+  // 8 pt padding above and below: 48 pt, as the inspector leaves it 600 pt
+  // wide (QA trial of 0.1.102, `check-review-v3.json`: 16 such warnings).
+  let row = (label : String, height : Double) => {
+    el("string-baaj", "button", [0, 68, 600, height], fields={
+      "label": Json::string(label),
+      "points": 11.0,
+      "measured": true,
+    })
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  let judged = ["mac_sizing:S/s#string-baaj"]
+  assert_eq(found(row("Baaj, Ma, 41 days", 48)), [])
+  // The same row as wide as the window, the inspector closed: judged alike.
+  let wide = row("Baaj, Ma, 41 days", 48)
+  wide["frame"] = [0, 68, 960, 48]
+  assert_eq(found(wide), [])
+  // Framed 44 pt, its lines or one, it is sized to the touch target.
+  assert_eq(found(row("Baaj, Ma, 41 days", 44)), judged)
+  assert_eq(found(row("Baaj", 44)), judged)
+  assert_eq(found(row("Baaj", 48)), judged)
+}
