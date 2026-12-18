@@ -690,22 +690,13 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
 
 ///|
 /// The type of the elements of a value of the type `t`, as a closure that
-/// maps over it takes them: of an optional, the wrapped type; of an array
-/// or a set, its element's. Empty where it is none of those, or a
-/// dictionary's.
+/// maps over it takes them: of an optional, the wrapped type; of an array,
+/// its element's. Empty for a dictionary's.
 fn element_of(t : String) -> String {
   let t = t.trim_end(chars="?!").to_owned()
   let inner = match t.strip_prefix("[").bind(r => r.strip_suffix("]")) {
     Some(r) => r.to_owned()
-    None => {
-      let mut found = t
-      for wrapper in ["Array<", "Set<", "Optional<"] {
-        if t.strip_prefix(wrapper).bind(r => r.strip_suffix(">")) is Some(r) {
-          found = r.to_owned()
-        }
-      }
-      found
-    }
+    None => t
   }
   if inner.contains(":") || inner.contains(",") {
     return ""
@@ -755,10 +746,7 @@ fn closure_of(cs : Array[Char], at : Int32) -> (String, String)? {
     (j + 2 == cs.length() || !word(cs[j + 2]))
   let name = if binds && name != "" { name } else { "" }
   // What it maps over.
-  let mut end = code_end(cs, k)
-  if end > 0 && cs[end - 1] == '(' {
-    end = code_end(cs, end - 1)
-  }
+  let end = code_end(cs, k)
   let chain = (e : Int32) => {
     let mut b = e
     while b > 0 && (word(cs[b - 1]) || cs[b - 1] == '.') {
