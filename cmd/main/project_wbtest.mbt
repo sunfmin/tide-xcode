@@ -376,11 +376,13 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
 }
 
 ///|
-/// scripts/qa-preflight.sh on the project at `dir`: its exit code and stdout.
-async fn preflight(dir : String) -> (Int32, String) {
+/// scripts/qa-preflight.sh on the project at `dir`, asking `exe`: its exit
+/// code and stdout.
+async fn preflight(exe : String, dir : String) -> (Int32, String) {
   let ran = @process.run(
     "scripts/qa-preflight.sh",
     [dir],
+    extra_env={ "TIDE_XCODE": exe },
     stdin=Empty,
     stdout=Collect,
     accepted_exit_code=_ => true,
@@ -393,8 +395,9 @@ async test "the QA trial's pre-flight passes a fresh project unbuilt, and names 
   let exe = binary()
   @scratch.with_dir("project", async fn(scratch) {
     let dir = todo(exe, scratch)
-    let (code, out) = preflight(dir)
+    let (code, out) = preflight(exe, dir)
     assert_eq(code, 0, msg=out)
+    assert_true(out.contains("preflight: sources pass in "), msg=out)
     assert_true(out.contains("preflight: iOS pass in "), msg=out)
     assert_true(out.contains("preflight: macOS pass in "), msg=out)
     let model = "\{dir}/Sources/TodoApp/Model.swift"
@@ -404,12 +407,55 @@ async test "the QA trial's pre-flight passes a fresh project unbuilt, and names 
       "#if os(iOS)\nfunc broken(_ b: Bool) -> Int { if b { return 1 } }\n#endif\n",
       create_mode=CreateOrTruncate,
     )
-    let (code, out) = preflight(dir)
+    let (code, out) = preflight(exe, dir)
     assert_eq(code, 1, msg=out)
     assert_true(out.contains("Model.swift:"), msg=out)
     assert_true(out.contains("error: missing return"), msg=out)
     assert_true(out.contains("preflight: iOS fail in "), msg=out)
     assert_true(out.contains("preflight: macOS pass in "), msg=out)
+  })
+}
+
+///|
+async test "the QA trial's pre-flight names a key the sources use that the string catalog has no entry for, in check's own words, building nothing" {
+  let exe = binary()
+  @scratch.with_dir("project", async fn(scratch) {
+    let dir = todo(exe, scratch)
+    @fs.write_text(
+      "\{dir}/Sources/TodoApp/Empty.swift",
+      "import SwiftUI\n\nstruct Empty: View {\n    var body: some View { Text(\"No Item Selected\", bundle: .module) }\n}\n",
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = preflight(exe, dir)
+    assert_eq(code, 1, msg=out)
+    assert_true(
+      out.contains(
+        "the string catalog has no entry for 1 key(s) the app's sources use: \"No Item Selected\": no entry in Sources/TodoApp/Localizable.xcstrings, used at Sources/TodoApp/Empty.swift:4",
+      ),
+      msg=out,
+    )
+    assert_true(out.contains("preflight: sources fail in "), msg=out)
+    let (code, out) = tide(exe, ["check", dir, "--no-build"])
+    assert_eq((code, code_of(out)), (17, "build_failed"), msg=out.stringify())
+    // A plan check refuses too: both are named, the plan's first.
+    let plan = "\{dir}/design/plan.md"
+    @fs.write_text(
+      plan,
+      @fs.read_text(plan).replace(
+        old="A personal to-do list:",
+        new="A field guide to the mushrooms of the woods:",
+      ),
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = tide(exe, ["check", dir, "--no-build"])
+    assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
+    guard field(out, "faults") is Array(faults) else { fail("no faults") }
+    assert_true(
+      field(faults[faults.length() - 1], "message") is String(m) &&
+      m.contains("\"No Item Selected\": no entry"),
+      msg=out.stringify(),
+    )
+    assert_false(@fs.exists("\{dir}/.build/tide/logs"))
   })
 }
 
@@ -438,7 +484,7 @@ async test "a LabelStyle and a ButtonStyle written as Apple writes them compile 
       styles,
       create_mode=CreateOrTruncate,
     )
-    let (code, out) = preflight(fresh)
+    let (code, out) = preflight(exe, fresh)
     assert_eq(code, 0, msg=out)
     let old = "\{scratch}/MacApp"
     let _ = @process.run("cp", ["-R", "fixtures/old-layout/MacApp", old])
@@ -457,7 +503,7 @@ async test "a LabelStyle and a ButtonStyle written as Apple writes them compile 
     )
     let (code, out) = tide(exe, ["upgrade", old])
     assert_eq(code, 0, msg=out.stringify())
-    let (code, out) = preflight(old)
+    let (code, out) = preflight(exe, old)
     assert_eq(code, 0, msg=out)
   })
 }

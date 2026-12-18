@@ -108,11 +108,15 @@ async fn step(
 
 ///|
 /// `check`: refuses a design plan whose core tasks are not the app's own,
-/// or whose concepts are not each whole and judged by another call,
-/// then runs each of the project's checks in order, timing each, and stops
-/// at the first that fails; answers with each string the sources use
-/// that a locale of the manifest lacks, and what its sample lacks there.
-async fn check(dir : String) -> @core.Answer {
+/// or whose concepts are not each whole and judged by another call, and
+/// each key the sources use that the string catalog has no entry for, all
+/// in one refusal; then runs each of the project's checks in order, timing
+/// each, and stops at the first that fails; answers with each string the
+/// sources use that a locale of the manifest lacks, and what its sample
+/// lacks there. With `no_build`, it stops before the first check: what it
+/// refuses then reads only the sources, so it runs in seconds outside any
+/// queue.
+async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let seen = see(dir)
   // The subject's own tasks, before any build: nothing built stands in for
   // them (ADR 0082).
@@ -127,23 +131,35 @@ async fn check(dir : String) -> @core.Answer {
   if plan is Some(plan) {
     tasks.append(@project.concept_problems(plan))
   }
-  if !tasks.is_empty() {
-    raise Stop(
-      @core.Answer::bad_project(
-        tasks,
-        fix="correct the design plan's concepts or core tasks, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
-      ),
-    )
-  }
   let locales = Array::from_fixed_array(seen.manifest.locales)
   let strings = strings(dir, seen.manifest)
   let found = strings.missing(locales)
-  if lacking(found, @project.strings_catalog(seen.manifest)) is Some(refused) {
+  let keys = lacking(found, @project.strings_catalog(seen.manifest))
+  // Each is read from the sources alone: named together, so one run tells
+  // all that a build would wait in the queue to refuse.
+  if !tasks.is_empty() {
+    let refused = @core.Answer::bad_project(
+      tasks,
+      fix="correct the design plan's concepts or core tasks, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
+    )
+    match (refused, keys) {
+      (Refused(error~, faults~), Some(Refused(error=more, faults=also))) =>
+        return Refused(
+          error="\{error}; \{more}",
+          faults=FixedArray::from_array(
+            Array::from_fixed_array(faults) + Array::from_fixed_array(also),
+          ),
+        )
+      _ => return refused
+    }
+  }
+  if keys is Some(refused) {
     return refused
   }
   let logs = at(dir, "\{@project.check_dir}/logs")
   let ran : Array[@core.Ran] = []
-  for i, argv in @project.checks(dir, seen.manifest) {
+  let checks = if no_build { [] } else { @project.checks(dir, seen.manifest) }
+  for i, argv in checks {
     let log = "\{logs}/\{i + 1}-\{argv[0]}.log"
     let (seconds, code) = step(argv, log)
     if code != 0 {
