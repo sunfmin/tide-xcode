@@ -101,7 +101,7 @@ pub let severity_rule : String =
 /// What the reviewer is told, before the request's data.
 pub let instructions : String = {
   let before =
-    #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
+    #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
     #|
     #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
     #|
@@ -109,7 +109,7 @@ pub let instructions : String = {
   let after =
     #|Raise no `error`: errors are decided by the tool's rules. Cite at least one `guidance` id per finding, and only captures of `scope`. Report nothing you cannot point to in the evidence.
     #|
-    #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+    #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares changed captures with their approved ones apart.
     #|
     #|`plan` is the text of the app's design plan, null when it has none. A plan names the app's signature: the one element that shows the app's subject rather than names it, and the screens that hold it; or it says there is none and why, a valid answer for an app that is better plain. Compare the captures with it, once for the app, and let that stand for the AD-148 question of `rubric`. Raise one `warning`, AD-148 first in its `guidance` and its `element` null, on the first capture of scope of the main screen that holds content, when the plan has neither a signature nor a reason for none, or when the signature it names is not drawn on a screen it says holds it. What an app of any subject could show as it is (a check, a stock symbol, the accent color, a feeling, the words alone) is no signature, whatever the plan calls it. Raise nothing about it when the signature is drawn, when the plan gives its reason for none, or when no capture of scope is of a screen and state that should hold it. The plan is here for this comparison and those below alone: a departure from any other part of it is no finding.
     #|
@@ -503,6 +503,22 @@ pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
 }
 
 ///|
+/// The verdicts of a verdict request's parts as one: what each examined and
+/// found, in the parts' order, on the request the first answers. Whether
+/// each answers the request is `review run`'s to refuse.
+pub fn Verdict::joined(parts : Array[Verdict]) -> Verdict {
+  {
+    request: parts.iter().map(v => v.request).head().unwrap_or(""),
+    examined: FixedArray::from_array(
+      parts.iter().flat_map(v => v.examined.iter()).collect(),
+    ),
+    findings: FixedArray::from_array(
+      parts.iter().flat_map(v => v.findings.iter()).collect(),
+    ),
+  }
+}
+
+///|
 /// What `review run` records: the request it gave the reviewer, the
 /// reviewer, the verdict it answered and what the review finds with it,
 /// sealed by a digest of them all.
@@ -513,7 +529,8 @@ pub struct Record {
   reviewer : String
   /// Each capture of the request's scope, its id and its digest.
   captures : FixedArray[(String, String)]
-  /// What the reviewer answered, untouched.
+  /// What the reviewer answered, untouched: of a split request, its
+  /// parts' verdicts joined (`Verdict::joined`).
   verdict : Verdict
   /// What the review finds: the last record's findings on captures
   /// unchanged since, as first judged, then the verdict's of other faults.

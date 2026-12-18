@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Accepted 2026-12-18, Claude for Felix, after three trials in a row opened an item onto the starter's detail almost as it is, a text field holding the item's name and one action, the screen mostly blank: Kiselo (0.1.100), whose batches' temperature, time left and progress are on the list alone; Grybai (0.1.97), whose guide text sits above the mushroom's name in an edit field; Kistu (0.1.96). Of the 22 kept trials with an iOS detail capture, 21 open onto the item's name in a field, and 6 onto nothing else: a field, an action or two and at most one line of text.",
+  "source": "docs/adr/0081-an-opened-item-is-read.md:3"
+}

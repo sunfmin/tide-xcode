@@ -1087,7 +1087,7 @@ test "a capture whose screen runs past it says how far, the evidence names its s
     @review.request(read, None, system(), @design.catalog()),
   )
   let asked = @review.VerdictRequest::new(request, "/d")
-  guard @input.parse(asked.text, "the verdict request")
+  guard @input.parse(asked.parts[0], "the verdict request")
     is {
       "scope": [
         Object(mapped),

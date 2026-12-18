@@ -472,3 +472,16 @@ test "the Mac window's size is declared whole and positive; left out, the Mac di
     assert_eq(found(s), [("token_malformed:window.width", "error")])
   }
 }
+
+///|
+test "list selection: the system's grey is iOS's, in its own appearance only" {
+  fn grey(hex : String) -> @tokens.Rgb {
+    @tokens.ColorValue::parse(hex).unwrap().hex().unwrap()
+  }
+  assert_true(@tokens.list_selection_fill(grey("#D1D1D6"), IOS, "light"))
+  assert_true(@tokens.list_selection_fill(grey("#3A3A3C"), IOS, "dark"))
+  // An app's own fill on a selected iPhone row is the app's.
+  assert_false(@tokens.list_selection_fill(grey("#FF0000"), IOS, "light"))
+  // The same grey on a Mac row is not the system's selection there.
+  assert_false(@tokens.list_selection_fill(grey("#D1D1D6"), MacOS, "light"))
+}

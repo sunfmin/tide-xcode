@@ -807,6 +807,27 @@ async test "help screens gives each kind of screen its measured numbers" {
 }
 
 ///|
+async test "help design and help screens say an opened item is read, more than its row, its editing behind Edit" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "An opened item is read", "its editing waits behind Edit in the bar or in a sheet",
+      "A field whose text is the item's name is no detail", "whether it shows more than its row did",
+      "(AD-147): a no is a `review`",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## An opened item").unwrap()
+  assert_true(
+    out[at:].contains("Editing waits behind Edit in the bar or in a sheet"),
+  )
+  assert_true(!out.contains("editable where it is the item's name"))
+}
+
+///|
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
