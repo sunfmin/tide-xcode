@@ -4,7 +4,7 @@
 - A **scenario** defines a repeatable initial state, actions and observable expectations in Swift.
 - A **variant** selects a rendering environment: a platform's device, locale, size, appearance or text scale. Its platform alone picks its host.
 - A **flow** is an ordered path through screens and states that ends in an observable result.
-- A **core flow** is a product-critical path designated for the owner's approval before integration.
+- A **core flow** is a product-critical path designated for the owner's approval before integration: a **core task**'s scenario, of the plan.
 - A **prototype** runs production views with replaceable local dependencies.
 - **Integration** connects the reviewed path to real business services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.

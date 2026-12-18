@@ -63,7 +63,7 @@ pub(all) enum Answer {
   Hosted(argv~ : FixedArray[String], code~ : Int32)
   Refused(error~ : String, faults~ : FixedArray[Fault])
 }
-pub fn Answer::bad_project(Array[String]) -> Self
+pub fn Answer::bad_project(Array[String], fix? : String) -> Self
 pub fn Answer::checked(@review.Outcome) -> Self
 pub fn Answer::design_system(Array[@design.Finding]) -> Self
 pub fn Answer::drawn(String, Array[@project.Screenshot], failing~ : Array[String], gaps~ : Array[@project.Gap], steps~ : Array[Ran]) -> Self

@@ -40,6 +40,14 @@ Compared: A beats B and C; B against C is a tie. A is the starter, built.
 - B lost: its colour is the only sign of order, which no grayscale or colour-blind reader gets, and its gestures have no control to find them by; a to-do list's order is seldom its point.
 - C lost: it hides what is left, which a person opens a to-do list to see, and a skipped thing slips out of sight.
 
+## Core tasks
+
+The core tasks of the concept that won: what a person comes to the app to do, three to five, in their words, each ending in the scenario that shows it. Name your subject's before any screen is built: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. The manifest's core flows are their scenarios. The starter's flows below are a to-do's, to delete, not to keep: `tide-xcode check` refuses a plan of another subject whose tasks are still these, or whose app's scenarios are still exactly the starter's.
+
+- Add a thing in a few keystrokes: `add-item`
+- Rename it: `edit-item`
+- Tick it off: `complete-item`
+
 ## Tokens
 
 - Tint: the design system's `accent`, on every interactive element but a delete, and nothing else (AD-159), lighter in dark mode so it reads as text there; `accent.fill` under white, on a prominent button, a selected row and a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`, whose knob is white), as no one dark-mode value does both (AD-075). All other colors but the quiet text's are the system's semantic ones, so dark mode and increased contrast follow on their own (AD-182).

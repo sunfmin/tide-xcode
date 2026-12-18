@@ -1565,3 +1565,27 @@ name = "base-last-names-the-last-reviewed-evidence"
 says = "`review request` and `review check` take `--base last`: beside `--evidence`, the whole evidence when it is marked and is not `--evidence` itself, as for partial evidence; else `.build/tide/evidence.reviewed/`; else no base, every capture in scope, as on a first review."
 source = "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:9"
 check = ["test the evidence a review check passed on is kept when evidence runs again, and --base last names it: only what changed since is in scope"]
+
+[[promise]]
+name = "check-refuses-a-plan-without-its-core-tasks"
+says = "`tide-xcode check` refuses with `bad_project` before it builds anything when the plan names no core tasks, or fewer than three or more than five."
+source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:11"
+check = ["test a plan with no core tasks, or none at all, is refused", "test a task names a scenario the sources declare, and the plan three to five"]
+
+[[promise]]
+name = "core-flows-are-the-core-tasks-scenarios"
+says = "It also refuses when a task names no scenario or one that no source declares, or when the manifest's core flows hold any other scenario or leave out a task's."
+source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
+check = ["test an app's own tasks pass once its scenarios and core flows are theirs", "test a task names a scenario the sources declare, and the plan three to five"]
+
+[[promise]]
+name = "a-reskinned-starter-is-refused"
+says = "Two refusals are for a plan whose Brief is not the starter's: its core tasks are still the starter's to-do's, or its scenarios, a module's left out, are still exactly the starter's."
+source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
+check = ["test an app of its own subject that keeps the starter's tasks and scenarios is refused for each", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
+
+[[promise]]
+name = "the-starters-plan-names-its-tasks"
+says = "The starter's plan names its own three, whose scenarios are its core flows, and says they are to delete, not to keep."
+source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
+check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest"]
