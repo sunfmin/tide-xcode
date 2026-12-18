@@ -7,7 +7,6 @@ import CoreImage
 /// it, both backdrop layers the window server composites and
 /// `cacheDisplay` leaves out. A capture without them draws the content
 /// sharp and whole through the toolbar (ADR 0024).
-@available(macOS 26, *)
 @MainActor
 struct ScrollPocket {
     /// Where it lies, in the frame's points.

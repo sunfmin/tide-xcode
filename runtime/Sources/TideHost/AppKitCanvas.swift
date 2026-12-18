@@ -364,11 +364,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         Vibrancy.hiding(placeholderLabels) {
-            if #available(macOS 26, *) {
-                ScrollPocket.drawing(frame, in: bounds, into: drawn) { frame.cacheDisplay(in: bounds, to: drawn) }
-            } else {
-                frame.cacheDisplay(in: bounds, to: drawn)
-            }
+            ScrollPocket.drawing(frame, in: bounds, into: drawn) { frame.cacheDisplay(in: bounds, to: drawn) }
             drawMarkers(of: frame, in: bounds, into: drawn)
             if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
             drawSheets(in: bounds, into: drawn)
