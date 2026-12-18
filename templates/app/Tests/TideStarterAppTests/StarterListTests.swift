@@ -153,6 +153,17 @@ final class StarterListTests: XCTestCase {
         XCTAssertLessThan(try height(UndoBar(sidebar: true) { _ in }), try height(UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }))
     }
 
+    /// The bar's words are at the edge of the rows' text: in the stack, 4 pt
+    /// further in than in the sidebar, on each side.
+    @MainActor
+    func testTheStacksUndoBarIsFurtherInThanTheSidebars() throws {
+        func width(sidebar: Bool) throws -> CGFloat {
+            let renderer = ImageRenderer(content: UndoBar(sidebar: sidebar) { _ in }.environment(\.dynamicTypeSize, .large))
+            return CGFloat(try XCTUnwrap(renderer.cgImage).width) / renderer.scale
+        }
+        XCTAssertEqual(try width(sidebar: false) - width(sidebar: true), 2 * DesignTokens.Spacing.xs, accuracy: 0.5)
+    }
+
     /// At an accessibility size a row's title, and the opened item's action,
     /// start every line of their words at one edge, with the symbol alone
     /// above them, not after that edge; below those the words sit beside it,

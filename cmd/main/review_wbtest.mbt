@@ -1066,6 +1066,8 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
       msg=err,
     )
     assert_eq(field(record, "uncompared"), Json::null())
+    // None left, none named left.
+    assert_true(!err.contains("uncompared;"), msg=err)
     let (code, json) = check(record)
     assert_eq(
       (code, field(json, "reviewer")),
