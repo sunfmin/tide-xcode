@@ -1,0 +1,249 @@
+import Foundation
+import SwiftUI
+import XCTest
+
+@testable import TideStarterApp
+
+/// The to-do list's own layout: the split view's sidebar of rows
+/// (`ItemListScreen(sidebar:)`, `ItemRow`, `TickableRow`, its width), the
+/// pane beside it (`AppRoot.pane`, "No Item Selected") and the detail's
+/// margin in that pane. An app whose first screen takes the wide place
+/// instead (`tide-xcode help design`, `wide`), a drawing, a grid or a chart,
+/// deletes this file with the list; `ScenarioTests` holds what any shape
+/// keeps (adding, undo, the window's toolbar, the catalog), and compiles and
+/// passes without it.
+final class StarterListTests: XCTestCase {
+    #if os(macOS)
+    /// A row selected in the sidebar opens in place of the one opened.
+    @MainActor
+    func testSelectingAnotherRowOfTheSidebarOpensItsItem() throws {
+        var sent: [AppAction] = []
+        let items = TideStarter.sample
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(items), sidebar: true, selected: items[0].id) { sent.append($0) })
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        func wait(_ done: () -> Bool) {
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        wait { table(window.contentView)?.selectedRow ?? -1 >= 0 }
+        let rows = try XCTUnwrap(table(window.contentView))
+        rows.selectRowIndexes([rows.selectedRow + 1], byExtendingSelection: false)
+        wait { !sent.isEmpty }
+        XCTAssertEqual(sent, [.open(id: items[1].id)])
+    }
+
+    /// With no items the sidebar still holds a row: a List with none draws
+    /// no background, and adding the first item would flip the column.
+    @MainActor
+    func testTheSidebarHoldsARowWithNoItems() {
+        XCTAssertEqual(Self.rows(.loaded([])), 1)
+        XCTAssertEqual(Self.rows(.loading), 1)
+        XCTAssertEqual(Self.rows(.loaded(TideStarter.sample)), TideStarter.sample.count)
+    }
+
+    /// How many rows the sidebar draws of `list`.
+    @MainActor
+    private static func rows(_ list: ListPhase) -> Int? {
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ItemListScreen(list: list, sidebar: true) { _ in })
+        window.orderBack(nil)
+        defer { window.close() }
+        func table(_ view: NSView?) -> NSTableView? {
+            (view as? NSTableView) ?? view?.subviews.lazy.compactMap(table).first
+        }
+        let end = Date().addingTimeInterval(2)
+        while Date() < end, (table(window.contentView)?.numberOfRows ?? 0) == 0 { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        return table(window.contentView)?.numberOfRows
+    }
+
+    /// The darkest pixel `view` draws in a 400-point pane: 1.0 when it
+    /// draws nothing, as `ImageRenderer` draws no `ScrollView`'s content.
+    @MainActor
+    private static func darkest(_ view: some View) throws -> CGFloat {
+        try ScenarioTests.brightness(view, width: 400, height: 400).joined().min() ?? 1
+    }
+
+    /// The darkest pixel of a secondary sentence, which a heading is darker than.
+    @MainActor
+    private static func sentence() throws -> CGFloat {
+        try darkest(Text(verbatim: "Height").foregroundStyle(DesignTokens.Colors.textSecondary))
+    }
+
+    /// Each full-pane state's heading (an empty list's, a failure's) is in
+    /// the primary text color, darker than the sentence
+    /// under it: the Mac's own for it is a paler grey.
+    @MainActor
+    func testEachStatesHeadingIsDarkerThanItsSentence() throws {
+        let sentence = try Self.sentence()
+        for list in [ListPhase.loaded([]), .failed(TideStarter.failure)] {
+            let pane = AppRoot(state: AppState(list: list)) { _ in }.pane
+            XCTAssertLessThan(try Self.darkest(pane), sentence - 0.1, "\(list)")
+        }
+    }
+
+    /// The starter's habit, not a state: beside a loaded list with no item
+    /// open, the pane says "No Item Selected" under a heading darker than its
+    /// sentence. An app whose pane shows content of its own there has
+    /// dropped the habit, and deletes this test.
+    @MainActor
+    func testTheEmptyPaneBesideTheListSaysNoItemSelected() throws {
+        let pane = AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in }.pane
+        XCTAssertLessThan(try Self.darkest(pane), try Self.sentence() - 0.1, "the \"No Item Selected\" pane draws no heading darker than its sentence")
+    }
+
+    /// More rows than the Mac's sidebar holds, and a deletion: the bar stands
+    /// over the list, which fills the rest of the column to its foot, so no
+    /// row is drawn behind the bar and no control is at the window's foot.
+    @MainActor
+    func testTheMacsUndoBarStandsOverTheSidebarsListNotAtItsFoot() throws {
+        func list(undoable: Bool) throws -> (top: CGFloat, foot: CGFloat, inset: CGFloat) {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            let items = (0..<40).map { Item("item-\($0)", "Item \($0)") }
+            window.contentView = NSHostingView(rootView: ItemListScreen(list: .loaded(items), sidebar: true, undoable: undoable) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let view = try XCTUnwrap(window.contentView)
+            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, scroll(view) == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            view.layoutSubtreeIfNeeded()
+            let found = try XCTUnwrap(scroll(view))
+            let frame = found.convert(found.bounds, to: nil)
+            return (view.bounds.height - frame.maxY, frame.minY, found.contentInsets.bottom)
+        }
+        let (plain, offered) = (try list(undoable: false), try list(undoable: true))
+        XCTAssertGreaterThanOrEqual(offered.top - plain.top, 32, "the bar is over the list")
+        XCTAssertEqual(offered.foot, plain.foot, "the list reaches as far down as with no bar")
+        XCTAssertEqual(offered.inset, plain.inset, "nothing stands over the list's foot")
+    }
+
+    /// A translation's sentence of one ordinary word, 20 characters, in the
+    /// 320 pt sidebar at the default text size: the bar draws it whole on a
+    /// line of its own rather than break it inside beside Undo, as a Telugu
+    /// "Brew Deleted" (బ్రూ తొలగించబడింది) broke in three on a 13-inch iPad.
+    @MainActor
+    func testTheUndoBarBreaksNoWordInTheSidebar() throws {
+        let word = "MWMWMWMWMWMWMWMWMWMW"
+        XCTAssertEqual(word.count, 20)
+        let bar = UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }.environment(\.dynamicTypeSize, .large)
+        // The words are the bar's only ink this dark: its edge and Undo are lighter.
+        let lines = try ScenarioTests.lines(bar, width: 320, height: 200)
+        XCTAssertEqual(lines.count, 1, "the word is drawn on one line, whole: \(lines)")
+        // The starter's own sentence still fits beside Undo: a lower bar.
+        func height(_ bar: UndoBar) throws -> Int {
+            try XCTUnwrap(ImageRenderer(content: bar.frame(width: 320).environment(\.dynamicTypeSize, .large)).cgImage).height
+        }
+        XCTAssertLessThan(try height(UndoBar(sidebar: true) { _ in }), try height(UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }))
+    }
+
+    /// At an accessibility size a row's title, and the opened item's action,
+    /// start every line of their words at one edge, with the symbol alone
+    /// above them, not after that edge; below those the words sit beside it,
+    /// and no line of them starts under it. The edge is the row's own, not
+    /// x 0: an app that draws its words inset (a bubble) keeps it there. How
+    /// wide the words are is not held: what an app adds after them leaves
+    /// them less room.
+    @MainActor
+    func testARowsWordsStartEveryLineAtOneEdge() throws {
+        let words = "Height Height Height Height"
+        let action = Label { Text(verbatim: words) } icon: { Image(systemName: "checkmark.circle") }
+        for (row, name) in [
+            (AnyView(TickableRow(item: Item("item-1", words), inset: 8, toggle: {}, open: {})), "row"),
+            (AnyView(action.labelStyle(WrappingLabelStyle())), "action"),
+        ] {
+            func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
+                let drawn = row.frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
+                return try ScenarioTests.lines(drawn, width: 110, height: 200)
+            }
+            let stacked = try lines(.accessibility1)
+            XCTAssertGreaterThan(stacked.count, 2, "\(name): the symbol, then words that wrap")
+            let symbol = try XCTUnwrap(stacked.first)
+            XCTAssertLessThan(symbol.width, 20, "\(name): the symbol is alone on its line")
+            let words = stacked.dropFirst()
+            let edge = try XCTUnwrap(words.map(\.minX).min())
+            for line in words where line.minX > edge + 2 {
+                XCTFail("\(name): a line of the words starts at x \(Int(line.minX)), another at \(Int(edge)). \(Self.oneEdge)")
+            }
+            XCTAssertLessThanOrEqual(symbol.minX, edge + 2, "\(name): the symbol starts at x \(Int(symbol.minX)), after the words' edge at \(Int(edge)), not above them. \(Self.oneEdge)")
+            let beside = try lines(.xxxLarge)
+            let start = try XCTUnwrap(beside.map(\.minX).min())
+            XCTAssertEqual(beside.filter { $0.minX < start + 20 }.count, 1, "\(name): a line of the words starts under the symbol, not beside it. \(Self.oneEdge)")
+        }
+    }
+
+    /// The habit a row's lines keep, as the plan states it.
+    private static let oneEdge = "Every line of a row's words starts at one edge, at each text size, the symbol alone above them at the accessibility sizes (design/plan.md, Layout). An app that draws its words inset, as in a bubble, holds them to its own edge, not to x 0."
+    #endif
+
+    /// A failure's sentence of 120 characters, an app's own as `starter_words`
+    /// asks for, in the pane beside a 13-inch iPad's sidebar (1032 pt, the
+    /// sidebar's 280 beside it): each line holds 80 characters or fewer,
+    /// counted as `inspect`'s `readable_width` counts them, half the body
+    /// text's size a character. The lines the heading draws without the
+    /// sentence are left out. The Mac's own `ContentUnavailableView` holds
+    /// its sentence narrow; an iPad's, run here under Mac Catalyst, does not.
+    @MainActor
+    func testAStatesSentenceInAWidePaneKeepsItsLinesReadable() throws {
+        let sentence = String(String(repeating: "Your brews are kept online, and that did not answer. ", count: 3).prefix(120))
+        let width = 1032 - AppRoot.sidebarWidth(.large).ideal
+        func lines(_ reason: String) throws -> [CGRect] {
+            try ScenarioTests.lines(AppRoot(state: AppState(list: .failed(reason))) { _ in }.pane, width: width, height: 600)
+        }
+        #if canImport(UIKit)
+        let points = UIFont.preferredFont(forTextStyle: .body).pointSize
+        #else
+        let points = NSFont.preferredFont(forTextStyle: .body).pointSize
+        #endif
+        let said = try lines(sentence).dropFirst(try lines("").count)
+        XCTAssertFalse(said.isEmpty, "the sentence draws nothing")
+        for line in said {
+            XCTAssertLessThanOrEqual(line.width / (points * 0.5), 80, "a line \(line.width) pt wide, at \(points) pt")
+        }
+    }
+
+    /// A regular-width iPad pane centres the detail's readable column; a pane
+    /// it would nearly fill keeps the system's inset.
+    func testTheDetailCentresItsReadableColumnOnlyInAWidePane() {
+        XCTAssertEqual(ItemDetailScreen.margin(1032), 236)
+        XCTAssertEqual(ItemDetailScreen.margin(640), 40)
+        XCTAssertNil(ItemDetailScreen.margin(600))
+        XCTAssertNil(ItemDetailScreen.margin(390))
+    }
+
+    /// The split view's sidebar keeps its width up to the largest standard
+    /// text size, and widens at the accessibility sizes, so a title's words
+    /// stay whole under the check.
+    func testTheSidebarWidensOnlyAtAccessibilitySizes() {
+        XCTAssertEqual(AppRoot.sidebarWidth(.xxxLarge), AppRoot.sidebarWidth(.large))
+        XCTAssertEqual(AppRoot.sidebarWidth(.large).ideal, 280)
+        XCTAssertGreaterThan(AppRoot.sidebarWidth(.accessibility1).min, AppRoot.sidebarWidth(.large).max)
+    }
+
+    #if os(macOS)
+    /// The sidebar is the bar's own color, or nearly: an edge all round it
+    /// shows the undo bar as one, in both appearances.
+    @MainActor
+    func testTheUndoBarHasAnEdgeOfAnotherColorInTheSidebar() throws {
+        try ScenarioTests.undoBarHasAnEdge("sidebar") {
+            ItemListScreen(list: .loaded(TideStarter.sample), sidebar: true, undoable: true) { _ in }
+        }
+    }
+    #endif
+}

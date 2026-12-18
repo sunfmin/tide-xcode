@@ -1804,3 +1804,27 @@ test "a run's phases add up to its seconds, each from its mark to the next" {
     0.0,
   )
 }
+
+///|
+test "the starter's tests of the list's own layout are in StarterListTests.swift alone, so an app under wide deletes it and keeps the rest unedited" {
+  let scenario = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  let list = @project.template_text(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  // The views and sizes `help design`'s `wide` takes away with the list.
+  for
+    name in [
+      "sidebar: true", ".pane", "TickableRow(", "sidebarWidth", "ItemDetailScreen.margin",
+      "UndoBar(sidebar",
+    ] {
+    assert_false(scenario.contains(name), msg="ScenarioTests: \{name}")
+    assert_true(list.contains(name), msg="StarterListTests: \{name}")
+  }
+  assert_false(scenario.contains("ItemRow("), msg="ScenarioTests: ItemRow(")
+  // An added item is compared by its fields, so an app's Item may gain some.
+  assert_false(scenario.contains("Item(\""), msg="ScenarioTests builds an Item")
+  // ScenarioTests reads nothing of the file deleted with the list.
+  assert_false(scenario.contains("StarterListTests."))
+}

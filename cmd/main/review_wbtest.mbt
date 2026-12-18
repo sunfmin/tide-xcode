@@ -850,6 +850,25 @@ async test "help design and help screens say an opened item is read, more than i
 }
 
 ///|
+async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("`beside` is a parameter the list screen gains").unwrap()
+  let said = out[at:]
+  assert_true(
+    said.contains("`Tests/<Name>AppTests/StarterListTests.swift`"),
+    msg="names the file",
+  )
+  assert_true(said.contains("delete it with the list"))
+  assert_true(said.contains("compiles and passes under `wide` with no edit"))
+  // The file it names is one the template writes.
+  assert_true(
+    @project.template_text("Tests/TideStarterAppTests/StarterListTests.swift") !=
+    "",
+  )
+}
+
+///|
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
