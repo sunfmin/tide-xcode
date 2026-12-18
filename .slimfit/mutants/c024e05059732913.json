@@ -1,0 +1,40 @@
+{
+  "tree": "cfa63c43a752979ff246e5156159e49629b98e84+2c2e93b4fe60bdf6",
+  "picker": "codex:01a289e7-6dd0-7300-8d97-a2db4ccb2c1d:default",
+  "author": "claude-code:e642db30-f6ee-516c-9d58-888a637e5219:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/AppKitCanvas.swift:809:37: replace != with == in Canvas.oneFont",
+        "why": "The mixed-font fixture still suppresses the width requirement, but a uniform-font label could lose the requirement it needs to detect truncation.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:186:82: replace && with || in TextFont.least",
+        "why": "A bold run can make a larger regular run rank as the smaller font, while the new font-selection tests exercise size ties and contrast fallback separately.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:870:88: replace == with != in Pixels.ellipsisOnALine",
+        "why": "The added toolbar fixture clips from above, so it may miss a bottom fade that retains the clipped line and discards intact lines above it.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/ScrollPocket.swift:57:94: replace && with || in ScrollPocket.found",
+        "why": "An active layer of another class can contribute filters to the pocket, and the two capture fixtures may lack a sibling layer whose radius would change the blur.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/ScrollPocket.swift:79:102: replace * with / in ScrollPocket.blur",
+        "why": "At 2× this quarters the intended pixel radius, yet the smaller blur may still flatten the two-point stripes enough to pass the spread threshold.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 103
+}

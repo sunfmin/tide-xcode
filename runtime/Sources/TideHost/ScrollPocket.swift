@@ -69,7 +69,7 @@ struct ScrollPocket {
 
     /// Blurs the part of `bitmap`, which covers `bounds` of the frame, the
     /// pocket lies on, drawn in the current context in the frame's points.
-    private func blur(_ bitmap: NSBitmapImageRep, covering bounds: NSRect) {
+    func blur(_ bitmap: NSBitmapImageRep, covering bounds: NSRect) {
         let shown = shape.intersection(bounds)
         guard radius > 0, !shown.isEmpty, let picture = bitmap.cgImage else { return }
         let scale = Double(bitmap.pixelsWide) / bounds.width

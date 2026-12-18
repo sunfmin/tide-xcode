@@ -1,0 +1,34 @@
+{
+  "tip": "cfa63c43a752979ff246e5156159e49629b98e84",
+  "from": "c76288ba9f790365cdb15168c79261fbd4dada70",
+  "pool": 41,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:870:34: replace && with || in Pixels.ellipsisOnALine",
+        "outcome": "killed",
+        "at": "870:34"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:450:75: replace == with != in Evidence.inView",
+        "outcome": "killed",
+        "at": "450:75"
+      },
+      {
+        "name": "Sources/TideHost/ScrollPocket.swift:36:51: replace > with < in ScrollPocket.drawing",
+        "outcome": "killed",
+        "at": "36:51"
+      },
+      {
+        "name": "Sources/TideHost/ScrollPocket.swift:55:31: replace >= with <= in ScrollPocket.found",
+        "outcome": "killed",
+        "at": "55:31"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:186:57: replace == with != in TextFont.least",
+        "outcome": "killed",
+        "at": "186:57"
+      }
+    ]
+  }
+}
