@@ -22,6 +22,12 @@ final class ScenarioTests: XCTestCase {
         item.map { [$0.id, $0.title, $0.note] }
     }
 
+    /// The editor's draft by the fields the starter edits, so `Draft` may
+    /// gain fields too.
+    func fields(_ draft: Draft?) -> [String?]? {
+        draft.map { [$0.id, $0.title, $0.note] }
+    }
+
     /// The sample's ids, in its order, with the deleted ones gone.
     func ids(without deleted: String...) -> [String] {
         TideStarter.sample.map(\.id).filter { !deleted.contains($0) }
@@ -86,7 +92,7 @@ final class ScenarioTests: XCTestCase {
     /// and only its Add puts what was typed in the list.
     func testAddOpensTheEditorAndTheItemIsAddedOnlyByItsAdd() {
         var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
-        XCTAssertEqual(run.state.editor, Draft())
+        XCTAssertEqual(fields(run.state.editor), [nil, "", ""])
         XCTAssertEqual(run.state.items, TideStarter.sample)
         run.send(.editTitle(text: "Milk"))
         run.send(.editNote(text: "Oat"))
@@ -104,7 +110,7 @@ final class ScenarioTests: XCTestCase {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
         let item = TideStarter.sample[0]
         run.send(.edit)
-        XCTAssertEqual(run.state.editor, Draft(id: item.id, title: item.title, note: item.note))
+        XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
         run.send(.save)
         var saved = item
