@@ -360,6 +360,19 @@ async test "the evidence a review check passed on is kept when evidence runs aga
     guard check("last") is Object(c) && c.get("status") is Some("blocked") else {
       fail("not blocked")
     }
+    // Partial evidence takes `last` from the whole evidence beside it, once a
+    // check passed on that: unmarked, it is no base, every capture in scope.
+    let partial = async fn() -> Json {
+      let drawn = ToJson::to_json(handle(Evidence(dir~, platforms=[MacOS])))
+      guard drawn is Object(d) && d.get("evidence") is Some(String(p)) else {
+        fail("no partial evidence: \{drawn.stringify()}")
+      }
+      let asked : @core.Change = { ..change("last"), evidence: p, }
+      ToJson::to_json(handle(Review(Ask(asked))))
+    }
+    guard partial() is Object(r) && r.get("added") is Some([_]) else {
+      fail("the unmarked whole evidence is a base")
+    }
     handle(Evidence(dir~, platforms=[])) |> ignore
     assert_false(@fs.exists(kept))
     // A check that passes: nothing changed since its base.
@@ -368,6 +381,13 @@ async test "the evidence a review check passed on is kept when evidence runs aga
       fail("no pass: \{passed.stringify()}")
     }
     let reviewed = snapshot(out)
+    // Partial evidence now has it as its base: the Mac's capture is as it was.
+    let scoped = partial()
+    guard scoped is Object(r) &&
+      r.get("added") is Some([]) &&
+      r.get("changed") is Some([]) else {
+      fail("the reviewed whole evidence is no base: \{scoped.stringify()}")
+    }
     // A change to the iPhone's screen, drawn again: the reviewed evidence is
     // kept whole, its images with it.
     @fs.write_text("\{root}/iOS.json", ToJson::to_json(ios("cd34")).stringify())
@@ -391,6 +411,20 @@ async test "the evidence a review check passed on is kept when evidence runs aga
       fail("no check")
     }
     assert_eq(Some(digest), r.get("digest"))
+    // Passed again, then drawn with the iPhone's host capturing nothing: this
+    // evidence replaces the one kept before, whole, the iPhone's captures with
+    // it, and they are copied apart as that host's earlier ones.
+    guard check(path) is Object(c) && c.get("status") is Some("pass") else {
+      fail("no second pass")
+    }
+    let again = snapshot(out)
+    @fs.remove("\{root}/iOS.json")
+    handle(Evidence(dir~, platforms=[])) |> ignore
+    assert_eq(
+      snapshot(kept).map(f => (f.0.replace(old=kept, new=out), f.1)),
+      again,
+    )
+    assert_true(@fs.exists("\{out}.earlier/iOS/manifest.json"))
     @fs.remove(root, recursive=true)
   })
 }
