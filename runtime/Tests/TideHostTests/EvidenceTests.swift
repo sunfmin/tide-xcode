@@ -308,6 +308,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(try truncated(at: 5, scrolls: false), "in no scroll view")
     }
 
+    /// A mark of shapes on a plan draws no words, where the canvas tells
+    /// where words are: it has no text color, never two of the ground it
+    /// stands on. Parikrama's Main Gate (tide-xcode 0.1.117, iOS at
+    /// accessibility3, a part 100 pt square at scale 2 under
+    /// `Tests/Fixtures`) was read #FFFFFF on its path's #E4DED3, 1.33:1.
+    func testAMarkOfShapesOnAPathHasNoTextColor() throws {
+        let png = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/parikrama-ios-mark.png"))
+        let mark = CGRect(x: 28, y: 28, width: 44, height: 44)
+        // Its place's name, below it, its top 3 points in the mark's frame.
+        let name = CGRect(x: 0, y: 69, width: 100, height: 31)
+        let read = Evidence.elements([Found(role: "button", label: "Main Gate", frame: mark)], png: png, scale: 2, window: CGSize(width: 100, height: 100),
+                                     drawings: Drawings(words: [name]))[0]
+        XCTAssertNil(read.foreground, "\(read)")
+    }
+
     /// Where a rect's bottom cuts a text, the line its edge runs through is
     /// not read, and the whole lines above it still are: a turn's first
     /// line cut by its limit holds an ellipsis over a second line the
