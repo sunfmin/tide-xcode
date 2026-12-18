@@ -1155,6 +1155,42 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(try broken("large"), [])
     }
 
+    /// On an iPhone at accessibility3 a button whose label is drawn on one
+    /// line shorter than its words, "Take Off the S…", says so, prominent,
+    /// bordered or plain, as a 2026-12-18 QA trial saw it say nothing; the
+    /// same label let wrap whole does not, nor one whose own words end in an
+    /// ellipsis. At large each fits. Opt in as the tests above.
+    func testAnIPhonesButtonLabelCutWithAnEllipsisSaysSoAndOneWrappedWholeDoesNot() throws {
+        try optIn()
+        let copy = try IOSHostTests.copyOfTasks()
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let screens = copy.appendingPathComponent("Sources/TasksApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let title = "            Text(item.title).font(.title2).accessibilityAddTraits(.isHeader).semantic(TasksID.detailTitle)\n"
+        XCTAssertTrue(text.contains(title))
+        try text.replacingOccurrences(of: title, with: """
+                    Button {} label: { Text("Take Off the Stove").lineLimit(1) }.buttonStyle(.borderedProminent).controlSize(.large).semantic("prominent")
+                    Button {} label: { Text("Take Off the Stove").lineLimit(1) }.buttonStyle(.bordered).semantic("bordered")
+                    Button {} label: { Text("Take Off the Stove").lineLimit(1) }.frame(width: 300, alignment: .leading).semantic("plain")
+                    Button {} label: { Text("Take Off the Stove").multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                        .buttonStyle(.borderedProminent).controlSize(.large).semantic("wrapped")
+                    Button {} label: { Text("More…") }.buttonStyle(.bordered).semantic("more")
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try leased(copy, scratch)
+        defer { hosts.close() }
+        func cut(_ textSize: String) throws -> [String] {
+            let variant = Variant("iphone-\(textSize)", platform: "iPhone", width: 402, height: 874, textSize: textSize)
+            let elements = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(textSize).png").path).elements
+            let buttons = elements.filter { ["prominent", "bordered", "plain", "wrapped", "more"].contains($0.id) }
+            XCTAssertEqual(buttons.map(\.role), Array(repeating: "button", count: 5), "\(textSize): \(elements)")
+            return buttons.filter(\.truncated).map(\.id)
+        }
+        XCTAssertEqual(try cut("accessibility3"), ["prominent", "bordered", "plain"])
+        XCTAssertEqual(try cut("large"), [])
+    }
+
     /// On an iPhone a bar's title and an empty field's prompt cut with an
     /// ellipsis say so, large or inline, of a field of one line or of a
     /// vertical axis; the same whole do not, nor a title iOS shrinks to fit.

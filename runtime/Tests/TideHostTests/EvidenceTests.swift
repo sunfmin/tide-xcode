@@ -253,6 +253,29 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(try cut("3 of 3 done", drawn: "● ● ●", 150))
     }
 
+    /// A button is cut when a text of its label is wider than it and the
+    /// words it draws, on its prominent fill, hold an ellipsis: "Take Off
+    /// the S…" (a 2026-12-18 QA trial, iPhone at accessibility3), its label
+    /// ending in one of its own or not. The same label wrapped whole is not,
+    /// nor one it draws no words of (an icon's three dots).
+    func testAButtonIsCutWhenItsLabelIsWiderThanItAndItsWordsDrawAnEllipsis() throws {
+        let font = NSFont.systemFont(ofSize: 40)
+        let frame = CGRect(x: 10, y: 10, width: 314.5, height: 78)
+        func truncated(_ label: String, drawn: String, words: Bool = true) throws -> Bool {
+            let said = NSAttributedString(string: label, attributes: [.font: font])
+            let misfit = Evidence.misfit(role: "button", said, prompt: false, in: frame.size)
+            let text = NSAttributedString(string: drawn, attributes: [.font: font, .foregroundColor: NSColor.white])
+            let at = CGRect(x: frame.minX + 20, y: frame.minY + 15, width: text.size().width, height: text.size().height)
+            let found = [Found(id: "take-off", role: "button", label: label, frame: frame, needs: misfit.needs)]
+            let png = try EvidenceTests.png(drawing: [(text, at)], on: (.systemOrange, frame), rounded: 39)
+            return try XCTUnwrap(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: words ? [at] : [])).first).truncated
+        }
+        XCTAssertTrue(try truncated("Take Off the Stove", drawn: "Take Off the S…"))
+        XCTAssertFalse(try truncated("Take Off the Stove", drawn: "Take Off the\nStove"))
+        XCTAssertTrue(try truncated("More of the Dishes…", drawn: "More of the Di…"), "its own label ends in one")
+        XCTAssertFalse(try truncated("Take Off the Stove", drawn: "• • •", words: false), "no words drawn")
+    }
+
     /// A part of a capture of the trial Kistu (tide-xcode 0.1.96, macOS
     /// 27.2, at scale 2), kept under `Tests/Fixtures`.
     static func kistu(_ name: String) throws -> Data {

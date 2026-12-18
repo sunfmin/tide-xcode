@@ -54,11 +54,13 @@ public struct Element: Codable, Equatable {
     /// other platform's says so.
     public var multiline: Bool
     /// Its words do not fit its width: a menu `Picker`'s value, a one-line
-    /// text, a bar's title or an empty field's prompt cut with an ellipsis, a
-    /// field of a vertical axis held to one line too narrow, or a text broken
-    /// inside a word. On macOS a one-line text cut with an ellipsis, and a
-    /// List row's one element where a line it draws ends in one its label
-    /// does not hold (`Found.rowOfLines`).
+    /// text, a bar's title, a button's, a link's or a toggle's label or an
+    /// empty field's prompt cut with an ellipsis, a field of a vertical axis
+    /// held to one line too narrow, or a text or a control's label broken
+    /// inside a word. On macOS a one-line text or a control's label cut with
+    /// an ellipsis, a label broken inside a word, and a List row's one
+    /// element where a line it draws ends in one its label does not hold
+    /// (`Found.rowOfLines`).
     public var truncated: Bool
     /// Drawn over by a Mac sheet, half of it or more: kept, as VoiceOver
     /// still reads it, but none of what the capture shows, so no rule judges
@@ -123,6 +125,10 @@ struct Found {
     /// One line narrower than its words or its prompt (`Evidence.overflows`):
     /// cut, if the pixels where it draws them show an ellipsis.
     var overflows = false
+    /// The width a button's, a link's or a toggle's widest text needs on one
+    /// line (`Evidence.misfit`): cut, if a line of words it draws is
+    /// narrower and ends in an ellipsis, as "Take Off the S…" is.
+    var needs: CGFloat?
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
     /// not hold (`Pixels.ellipsisOnALine`).
@@ -409,10 +415,14 @@ enum Evidence {
             // are three alike. A row's are read in each text it draws, where
             // the canvas tells: read across the row, an icon taller than a
             // line joins its lines into one.
+            // A control's are read in each line of words it draws narrower
+            // than its label needs: what its frame holds besides (its
+            // fill's rounded edge, an icon) is none of them.
             func whole(_ rect: CGRect) -> Bool { !rect.isEmpty && item.shown(rect).intersection(scene) == rect }
+            func endsCut(_ lines: [CGRect]) -> Bool { lines.contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true } }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
-                || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) }
-                    && (lettering.isEmpty ? [line] : lettering).contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true })
+                || item.needs.map { needs in lettering.contains { $0.width + 1 < needs && endsCut([$0]) } } == true
+                || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && endsCut(lettering.isEmpty ? [line] : lettering))
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
@@ -444,16 +454,18 @@ enum Evidence {
     /// `prompt`, do not fit `size`: a text's or a progress's message, or any
     /// of the texts a button's, a link's or a toggle's label joins (`pieces`),
     /// each drawn in the frame's width, may be broken inside a word, and a
-    /// text or a prompt overflow its line. No other role's label is drawn as
-    /// said, nor is overflow told of a control's, whose label may hold more
-    /// than it draws; nor is a control's label it does not draw (`drawn`)
-    /// broken.
-    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool) {
-        guard let words else { return (false, false) }
+    /// text or a prompt overflow its line; and the width a control's
+    /// widest text needs on one line, which a line it draws narrower and
+    /// ending in an ellipsis is cut of ("Take Off the S…"; `Found.needs`). No
+    /// other role's label is drawn as said, nor is overflow told of a
+    /// control's, whose label may hold more than it draws; nor is a
+    /// control's label it does not draw (`drawn`) broken.
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?) {
+        guard let words else { return (false, false, nil) }
         let texts = pieces(of: words)
         let broken = ["text", "progress"].contains(role) ? breaksAWord(words, in: size)
             : brokenControls.contains(role) && drawn(texts, in: size) && texts.contains { breaksAWord($0, in: size) }
-        return (broken, (role == "text" || prompt) && overflows(words, in: size))
+        return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil)
     }
 
     /// Whether a control of `size` may draw the `texts` its label joins: set
