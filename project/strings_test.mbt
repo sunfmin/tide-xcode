@@ -401,3 +401,54 @@ test "check: only ForEach's own closure takes its elements: not one after its mo
     "%lf kg", "\\($0) tasks", "\\($0) pages",
   ])
 }
+
+///|
+test "check: a name is of the type its declaration in scope says, not another type's of the same name" {
+  let source =
+    #|struct PlaceMark {
+    #|    let passed: Bool
+    #|}
+    #|struct KoraPlan {
+    #|    let items: [Item]
+    #|    var key: some View {
+    #|        let passed: Int = items.filter(\.done).count
+    #|        Text("\(passed) of \(items.count) passed today", bundle: .module)
+    #|    }
+    #|    var left: some View {
+    #|        let passed = items.filter(\.done).count
+    #|        Text("\(passed) done", bundle: .module)
+    #|    }
+    #|    var other: some View {
+    #|        let passed = items.first(where: \.done)
+    #|        Text("\(passed) first", bundle: .module)
+    #|        let weights = items.count
+    #|        weights.map { Text("\($0) weighed", bundle: .module) }
+    #|    }
+    #|}
+    #|struct Tally {
+    #|    let passed: Int
+    #|    var body: some View {
+    #|        if flag {
+    #|            let passed = "no"
+    #|        }
+    #|        Text("\(passed) tallied", bundle: .module)
+    #|    }
+    #|}
+    #|struct Lap {
+    #|    let passed: Int
+    #|    var body: some View {
+    #|        if let passed = label { Text("\(passed) named", bundle: .module) }
+    #|        Text("\(passed) laps", bundle: .module)
+    #|    }
+    #|}
+    #|struct KoraDial {
+    #|    let passed: Bool
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Plan.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%lld of %lld passed today", "%lld done", "\\(passed) first", "\\($0) weighed",
+    "%lld tallied", "\\(passed) named", "%lld laps",
+  ])
+}

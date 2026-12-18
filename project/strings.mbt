@@ -557,7 +557,7 @@ fn used(
         }
         if depth == 0 && cs[i] == ')' {
           let expr = String::from_array(cs[value:i])
-          match specifier(expr, sources, bound) {
+          match specifier(expr, sources, bound, (cs, start)) {
             Some(s) => {
               form.write_string(s)
               shaped.write_string(s)
@@ -601,12 +601,16 @@ fn used(
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
 /// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
-/// `ForEach(xs) { … }`). None where the sources do not tell its type: the
-/// app may look up any specifier.
+/// `ForEach(xs) { … }`). A name is of the type its declaration in scope at
+/// `scope` (a file's text and the literal's place in it) says, or its
+/// value's, before any declaration of the name the sources write (see
+/// `in_scope`). None where the sources do not tell its type: the app may
+/// look up any specifier.
 fn specifier(
   value : String,
   sources : Array[(String, String)],
   bound : (String, String)?,
+  scope : (Array[Char], Int32),
 ) -> String? {
   let v = value.trim().to_owned()
   if v.contains("specifier:") && v.split("\"").collect() is [_, s, ..] {
@@ -633,9 +637,26 @@ fn specifier(
   }
   guard v.iter().all(c => word(c) || c == '.') &&
     v.split(".").collect().last() is Some(name) &&
-    name != "" &&
-    declared(name.to_owned(), sources) is Some(t) else {
+    name != "" else {
     return None
+  }
+  let (cs, at) = scope
+  let t = match (if v.contains(".") { None } else { in_scope(cs, at, v) }) {
+    Some((d, _)) if d.has_prefix(":") => typed(d[1:])
+    // A value's type, unless what is taken is its elements'.
+    Some((d, k)) => {
+      let e = d.split("\n").next().unwrap_or("").strip_prefix("=")
+      return if element {
+        None
+      } else {
+        e.bind(e => specifier(e.to_owned(), sources, None, (cs, k)))
+      }
+    }
+    None =>
+      match declared(name.to_owned(), sources) {
+        Some(t) => t
+        None => return None
+      }
   }
   let t = if element {
     element_of(t)
@@ -654,6 +675,44 @@ fn specifier(
 }
 
 ///|
+/// The declaration of the name `name` in scope at `at` in `cs`, what
+/// follows the name (`: Int = …`, `= xs.count`), and where it is: the
+/// nearest `let` or `var` of it before `at` in a block that holds `at` (a
+/// local of the enclosing function or computed property first, then a member
+/// of the enclosing type); an `if let` or `while let` only where `at` is in
+/// its body. None where no such declaration is in the file.
+fn in_scope(cs : Array[Char], at : Int32, name : String) -> (String, Int32)? {
+  let mut depth = 0
+  // Whether the first `{` after the place read is one whose block holds `at`.
+  let mut opens_scope = false
+  for k = at - 1; k >= 0; k = k - 1 {
+    if cs[k] == '}' {
+      depth += 1
+    } else if cs[k] == '{' {
+      opens_scope = depth == 0
+      depth = if depth > 0 { depth - 1 } else { 0 }
+    } else if depth == 0 &&
+      (cs[k] == 'l' || cs[k] == 'v') &&
+      (k == 0 || !word(cs[k - 1])) {
+      let ahead = String::from_array(cs[k:(k + 200).min(cs.length())])
+      let rest = ahead[ahead.length().min(4):].trim_start(chars=" ")
+      // The code just before it, to tell an `if let` from a `let`.
+      let before = String::from_array(cs[(k - 64).max(0):k]).trim_end()
+      let conditional = [",", " if", " while"]
+        .iter()
+        .any(w => before.has_suffix(w))
+      if (ahead.has_prefix("let ") || ahead.has_prefix("var ")) &&
+        rest.has_prefix(name) &&
+        !rest.iter().drop(name.length()).take(1).any(word) &&
+        (!conditional || opens_scope) {
+        return Some((rest[name.length():].trim_start(chars=" ").to_owned(), k))
+      }
+    }
+  }
+  None
+}
+
+///|
 /// Whether `c` may be in a Swift name.
 fn word(c : Char) -> Bool {
   c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
@@ -667,8 +726,7 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
     let mut before = ""
     for part in s.1.split("\{name}: ") {
       let whole = !before.rev_iter().take(1).any(c => word(c) || c == '.')
-      let t = part.iter().take_while(c => !"=,){;\n".contains_char(c))
-      let t = String::from_iter(t).trim().to_owned()
+      let t = typed(part)
       if before != "" && whole && t != "" {
         return Some(t)
       }
@@ -676,6 +734,13 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
     }
   }
   None
+}
+
+///|
+/// The type written at the start of `s`, the text after a name's `:`.
+fn typed(s : StringView) -> String {
+  let t = s.iter().take_while(c => !"=,){;\n".contains_char(c))
+  String::from_iter(t).trim().to_owned()
 }
 
 ///|
