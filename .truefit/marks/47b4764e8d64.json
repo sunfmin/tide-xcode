@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Editing in place behind Edit, the page's text turning into fields: two layouts of one screen, and every platform's sheet already is the cancellable editor ADR 0029 kept for a confirmation.",
+  "source": "docs/adr/0085-the-starters-opened-item-is-read.md:19",
+  "why": "a rejected alternative, no behaviour"
+}

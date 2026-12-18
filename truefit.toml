@@ -665,6 +665,15 @@ check = [
 ]
 
 [[promise]]
+name = "starters-opened-item-is-read"
+says = "The opened item is read: its title as the page's heading on the iPhone and iPad"
+source = "docs/adr/0085-the-starters-opened-item-is-read.md:11"
+check = [
+    "test webdriver drives the app template's own controls, each by its own semantic ID",
+    "test SimulatorTests/testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor",
+]
+
+[[promise]]
 name = "starter-adds-with-plus"
 says = "A `+` in the list's bar (on the Mac the toolbar's) opens the editor, a sheet, on a new item"
 source = "docs/adr/0085-the-starters-opened-item-is-read.md:13"
