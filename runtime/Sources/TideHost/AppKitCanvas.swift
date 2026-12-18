@@ -120,28 +120,41 @@ enum Accessibility {
     /// texts a control's label joins, as on iOS (`Evidence.pieces`), and is
     /// kept so. Its AppKit control's font, or the attributed text of a
     /// SwiftUI `Text`, or the attributed label of its control, names them
-    /// (macOS 27.2).
-    static func typeset(_ element: NSObject, text: String?) -> (font: TextFont?, words: NSAttributedString?) {
+    /// (macOS 27.2). A control's label is said in the system's 13 pt
+    /// regular when `.accessibilityLabel` sets it, whatever the control
+    /// draws: where the fonts of the texts `drawn` in its frame are not the
+    /// label's, it is set in the least of those.
+    static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, words: NSAttributedString?) {
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
         }
-        guard let said = said(element, text: text) else { return (nil, nil) }
-        var fonts: [TextFont] = []
-        let words = NSMutableAttributedString(string: said.string)
-        var known = said.length > 0
+        guard let (said, labelled) = said(element, text: text) else { return (nil, nil) }
+        var runs: [(range: NSRange, font: (name: String, points: Double)?)] = []
         said.enumerateAttributes(in: NSRange(location: 0, length: said.length)) { attributes, range, _ in
             if attributes.isEmpty { return }
-            guard let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any],
-                  let name = font["AXFontName"] as? String, let size = (font["AXFontSize"] as? NSNumber)?.doubleValue else { known = false; return }
-            fonts.append(TextFont(name: name, points: size))
-            if let made = Accessibility.font(named: name, size: size) { words.addAttribute(.font, value: made, range: range) } else { known = false }
+            let font = attributes[NSAttributedString.Key("AXFont")] as? [String: Any]
+            let name = font?["AXFontName"] as? String, size = (font?["AXFontSize"] as? NSNumber)?.doubleValue
+            runs.append((range, name.flatMap { name in size.map { (name, $0) } }))
         }
-        return (TextFont.least(fonts), known ? words : nil)
+        let shown = labelled ? drawn() : []
+        let fonts = { (fonts: [(name: String, points: Double)]) in fonts.map { TextFont(name: $0.name, points: $0.points) } }
+        if let least = TextFont.least(fonts(shown)), let font = shown.first(where: { TextFont(name: $0.name, points: $0.points) == least }),
+           fonts(runs.compactMap(\.font)).contains(where: { !fonts(shown).contains($0) }) {
+            runs = runs.map { ($0.range, font) }
+        }
+        let words = NSMutableAttributedString(string: said.string)
+        var known = said.length > 0
+        for run in runs {
+            guard let font = run.font, let made = Accessibility.font(named: font.name, size: font.points) else { known = false; continue }
+            words.addAttribute(.font, value: made, range: run.range)
+        }
+        return (TextFont.least(fonts(runs.compactMap(\.font))), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
-    /// range of a SwiftUI `Text`, or a control's attributed label.
-    private static func said(_ element: NSObject, text: String?) -> NSAttributedString? {
+    /// range of a SwiftUI `Text`, or a control's attributed label, which
+    /// says whether it is the label.
+    private static func said(_ element: NSObject, text: String?) -> (NSAttributedString, labelled: Bool)? {
         let ranged = NSSelectorFromString("accessibilityAttributedStringForRange:")
         var said: NSAttributedString?
         // The ranges are the value's, and one past its end raises.
@@ -149,10 +162,9 @@ enum Accessibility {
             typealias Ranged = @convention(c) (AnyObject, Selector, NSRange) -> NSAttributedString?
             said = unsafeBitCast(element.method(for: ranged), to: Ranged.self)(element, ranged, NSRange(location: 0, length: (text as NSString).length))
         }
-        if said?.length ?? 0 == 0, !(element is NSView) {
-            said = element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AXAttributedDescription")) as? NSAttributedString
-        }
-        return said
+        if let said, said.length > 0 { return (said, false) }
+        guard !(element is NSView) else { return said.map { ($0, false) } }
+        return (element.accessibilityAttributeValue(NSAccessibility.Attribute(rawValue: "AXAttributedDescription")) as? NSAttributedString).map { ($0, true) }
     }
 
     /// The font `name` names: the system's (`.SFNS-Semibold`) by its weight
@@ -657,6 +669,8 @@ final class Canvas {
         beApp()
         let scene = window.frame
         var found: [Found] = []
+        // The texts the window being walked draws, in screen points.
+        var texts: [(frame: NSRect, layer: CALayer)] = []
         // `control`: the stock control `element` is a part of, if any;
         // `rows`: the rows its window's Forms draw.
         // `indicators`: the spinners and bars AppKit draws in it.
@@ -694,7 +708,12 @@ final class Canvas {
                 // (macOS 27.2).
                 let text = Evidence.text(role: mapped, input: value, label: mapped == "text" ? label ?? value : label)
                 let acted = !["text", "image", "container", "toolbar", "progress"].contains(mapped)
-                let typeset = Accessibility.typeset(element, text: text)
+                // A control's drawn texts, not a container's, which may hold
+                // every one of the window.
+                let typeset = Accessibility.typeset(element, text: text) {
+                    guard acted, let drawn = Accessibility.frame(element)?.insetBy(dx: -1, dy: -1) else { return [] }
+                    return texts.filter { drawn.contains($0.frame) }.flatMap { DrawnFonts.of($0.layer) }
+                }
                 let misfit = Evidence.misfit(role: mapped, typeset.words, prompt: false, in: frame.size)
                 found.append(Found(
                     id: mapped == "back" ? nil : Accessibility.string(element, "Identifier"), role: mapped,
@@ -731,6 +750,7 @@ final class Canvas {
             // accessibility elements (macOS 27.2).
             let rows = Canvas.shown(in: window) { String(describing: type(of: $0)) == "_FocusRingView" }
             let indicators = Canvas.shown(in: window) { $0 is NSProgressIndicator }
+            texts = Canvas.texts(in: window)
             for element in elements { walk(element, inScene, rows: rows, indicators: indicators) }
             // What a sheet is drawn over is none of what the capture shows,
             // as its words are none of `drawings`.
@@ -771,6 +791,19 @@ final class Canvas {
             all.words = all.words.filter { !area.intersects($0) }
             all = all.then(own)
         }
+    }
+
+    /// Each layer that draws words in `window`, with its screen frame.
+    private static func texts(in window: NSWindow) -> [(frame: NSRect, layer: CALayer)] {
+        guard let content = window.contentView else { return [] }
+        let frame = content.superview ?? content
+        guard let root = frame.layer else { return [] }
+        func walk(_ layer: CALayer) -> [(NSRect, CALayer)] {
+            let here = Drawings.drawsWords(layer)
+                ? [(window.convertToScreen(frame.convert(frame.convertFromLayer(layer.convert(layer.bounds, to: root)), to: nil)), layer)] : []
+            return here + (layer.sublayers ?? []).flatMap(walk)
+        }
+        return walk(root)
     }
 
     /// The screen frames of the views shown in `window` that are `wanted`.
