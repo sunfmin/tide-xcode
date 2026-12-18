@@ -144,17 +144,15 @@ fn lacking(
   found : Array[@project.MissingString],
   catalog : String,
 ) -> @core.Answer? {
-  let faults : Array[@core.Fault] = []
-  for s in found {
-    let message = "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}"
-    if s.state == "missing" && !faults.iter().any(f => f.message == message) {
-      faults.push({
-        code: BuildFailed,
-        message,
-        fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
-      })
-    }
-  }
+  // A key with no entry is missing alike in every locale: named once.
+  guard found is [{ locale, .. }, ..] else { None }
+  let faults : Array[@core.Fault] = found
+    .filter(s => s.state == "missing" && s.locale == locale)
+    .map(s => {
+      code: BuildFailed,
+      message: "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}",
+      fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
+    })
   guard faults is [first, ..] else { None }
   Some(
     Refused(

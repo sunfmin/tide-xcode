@@ -481,8 +481,8 @@ fn used(
       let start = i
       let key = StringBuilder()
       let form = StringBuilder()
-      // The interpolation being read, its value's expression.
-      let value = StringBuilder()
+      // Where the interpolation being read starts, its value's expression.
+      let mut value = i
       let mut depth = 0
       i += 1
       while i < n && cs[i] != '\n' && (depth > 0 || cs[i] != '"') {
@@ -491,9 +491,7 @@ fn used(
           match e {
             '(' => {
               if depth == 0 {
-                value.reset()
-              } else {
-                value.write_string("\\(")
+                value = i + 2
               }
               depth += 1
               key.write_string("\\(")
@@ -521,9 +519,6 @@ fn used(
               key.write_char(read)
               if depth == 0 {
                 form.write_char(read)
-              } else {
-                value.write_char('\\')
-                value.write_char(e)
               }
             }
           }
@@ -538,17 +533,14 @@ fn used(
           depth -= 1
         }
         if depth == 0 && cs[i] == ')' {
-          form.write_string(specifier(value.to_string(), sources))
-        } else if depth > 0 {
-          value.write_char(cs[i])
+          form.write_string(specifier(String::from_array(cs[value:i]), sources))
         }
         key.write_char(cs[i])
         i += 1
       }
-      let first = i < n && cs[i] == '"' && conditional(cs, start)
-      if i < n &&
-        cs[i] == '"' &&
-        (first || keyed(cs, start) || otherwise(start)) {
+      let closed = i < n && cs[i] == '"'
+      let first = closed && conditional(cs, start)
+      if closed && (first || keyed(cs, start) || otherwise(start)) {
         found.push({ key: key.to_string(), form: form.to_string(), path, line, })
       }
       if first {
@@ -585,12 +577,16 @@ fn specifier(value : String, sources : Array[(String, String)]) -> String {
     name != "" else {
     return "%@"
   }
-  // The type of the first `name: Type` the sources write.
+  // The type of the first `name: Type` the sources write, `name` a whole
+  // name.
   let mut typed = ""
   for s in sources {
-    if s.1.split("\{name}: ").collect() is [_, after, ..] {
-      typed = String::from_array(after.iter().take_while(word).collect())
-      break
+    let parts = s.1.split("\{name}: ").collect()
+    for k in 1..<parts.length() {
+      if typed == "" &&
+        !parts[k - 1].rev_iter().take(1).any(c => word(c) || c == '.') {
+        typed = String::from_array(parts[k].iter().take_while(word).collect())
+      }
     }
   }
   match typed {
