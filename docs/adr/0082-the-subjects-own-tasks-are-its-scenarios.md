@@ -6,7 +6,7 @@ Of the 46 kept trial apps, 16 have that set exactly, setting aside the old `list
 
 ## Decision
 
-The design plan names the subject's core tasks under `## Core tasks` before any screen: three to five lines, each what a person comes to the app to do, in their words, ending in the scenario that shows it. Where concepts are compared first, they are the chosen concept's tasks. The scenarios and the manifest's core flows come from them.
+The design plan names the subject's core tasks under `## Core tasks` before any screen: three to five lines, each what a person comes to the app to do, in their words, ending in the scenario that shows it. Where concepts are compared first ([ADR 0083](0083-concepts-that-differ-in-kind-come-first.md)), they are the chosen concept's tasks. The scenarios and the manifest's core flows come from them.
 
 `tide-xcode check` refuses with `bad_project` before it builds anything when the plan names no core tasks, or fewer than three or more than five.
 

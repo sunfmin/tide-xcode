@@ -774,7 +774,10 @@ async test "help design asks for the design plan before any screen is built, rev
       "what the main content does with more room", "what the first screen shows once it has content",
       "\"as the starter's\" is none", "a first screen that is the starter's list, with no reason given for keeping it, is a `warning`",
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
-      "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
+      "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
+      "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
+      "why every other lost", "is a `review`, AD-152", "The plan names, under `## Core tasks` and before any screen",
+      "the manifest's `core_flows`: these scenarios and no others",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -784,6 +787,9 @@ async test "help design asks for the design plan before any screen is built, rev
   assert_true(
     out.find("## The design plan").unwrap() <
     out.find("## The design system").unwrap(),
+  )
+  assert_true(
+    out.find("`## Concepts`").unwrap() < out.find("`## Reference`").unwrap(),
   )
 }
 
@@ -1153,6 +1159,25 @@ async test "help design says a wide grid grows its cells first and its count sec
   }
   assert_false(
     out.contains("a grid's `GridItem(.adaptive(minimum:))` fits more to a row"),
+  )
+}
+
+///|
+async test "help design says, by `Fit`, how many items `list-many` holds so a Fit grid still scrolls on the 13-inch iPad" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  // A `Fit` grows its cells until every item fits, so a
+  // `list-many` it can fit shows whole and `many_fits` warns.
+  guard out.find("struct Fit") is Some(fit) else { fail("no Fit") }
+  guard out.find(
+      "`list-many` holds more items than the 13-inch iPad's room fits at `least`",
+    )
+    is Some(many) else {
+    fail("no sentence on list-many by Fit")
+  }
+  assert_true(many > fit && many - fit < 4000)
+  assert_true(
+    out.contains("nine columns of 104 pt by eight rows, 72: 81 or more"),
   )
 }
 
