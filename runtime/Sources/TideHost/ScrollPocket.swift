@@ -73,14 +73,13 @@ struct ScrollPocket {
         let shown = shape.intersection(bounds)
         guard radius > 0, !shown.isEmpty, let picture = bitmap.cgImage else { return }
         let scale = Double(bitmap.pixelsWide) / bounds.width
-        // Pixels from the bitmap's bottom left, as Core Image counts them.
-        let pixels = CGRect(x: (shown.minX - bounds.minX) * scale, y: (shown.minY - bounds.minY) * scale,
-                            width: shown.width * scale, height: shown.height * scale).integral
+        // Frame points to pixels from the bitmap's bottom left, as Core Image counts them.
+        let toPixels = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -bounds.minX, y: -bounds.minY)
+        let pixels = shown.applying(toPixels).integral
         let blurred = CIImage(cgImage: picture).clampedToExtent().applyingGaussianBlur(sigma: radius * scale)
         let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
         guard let drawn = context.createCGImage(blurred, from: pixels) else { return }
-        NSGraphicsContext.current?.cgContext.draw(drawn, in: CGRect(x: pixels.minX / scale + bounds.minX, y: pixels.minY / scale + bounds.minY,
-                                                                   width: pixels.width / scale, height: pixels.height / scale))
+        NSGraphicsContext.current?.cgContext.draw(drawn, in: pixels.applying(toPixels.inverted()))
     }
 }
 #endif
