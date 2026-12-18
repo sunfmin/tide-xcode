@@ -50,6 +50,15 @@ The one element that shows the app's subject rather than names it: which screens
 
 None, because a to-do's subject is its words: a picture or a chart beside them would say nothing they do not, and the app is better as a plain list. The one thing that stands out is a done item's check, a filled circle in the accent, as in any list with checks; everything around it stays quiet (AD-148).
 
+## Preferences
+
+Where good designers split, the app's choice, recorded and never judged right or wrong by the review (`tide-xcode help design`, The two tiers): how dense its screens are, light or dark first, decorative or utilitarian, one primary action or many features.
+
+- Density: airy, a few to-dos at a time with room around each, as what is left matters more than how much.
+- Appearance: light and dark alike, the system's.
+- Utilitarian, not decorative: no picture or texture behind the list.
+- One primary action, adding a to-do; ticking off is each row's own.
+
 ## Sample content
 
 `Sources/<Name>App/Sample.swift` holds every sample the previews, scenarios, captures and store screenshots show: plausible items a person would write, a long title and more items than a screen holds (AD-188, AD-189, AD-190).

@@ -97,7 +97,7 @@ async test "help design is the offline manual: the catalog's counts, kinds, seve
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "carries a catalog of 219 entries", "from 69 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
+      "carries a catalog of 227 entries", "from 76 pages", "- `review_requirement`: A requirement of the App Review Guidelines",
       "- `technical_restriction`:", "- `error`: A deterministic violation of a mandatory rule",
       "- `review`: A subjective judgment by the independent reviewer", "- `stale`: The record answers another request",
       "`TIDE_XCODE_REVIEWER` names a program", "It is a `warning` when both hold: the `guidance` of an entry it cites",
@@ -118,7 +118,7 @@ async test "guidance answers the catalog offline, filtered, each entry with its 
     "guidance", "--platform", "macos", "--kind", "review_requirement",
   ])
   assert_eq(code, 0)
-  assert_eq((field(json, "count"), field(json, "total")), (22, 219))
+  assert_eq((field(json, "count"), field(json, "total")), (22, 227))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-075", "--id", "AD-121"])
   guard field(json, "entries") is Array([contrast, scaling]) else {
     fail("not two entries: \{json.stringify()}")
@@ -168,7 +168,7 @@ async test "source regeneration: the catalog built in is apple.jsonl, regenerate
     assert_eq(grown, once + "  #|" + entry + "\n")
     // And the catalog read from it holds the entry, every other unchanged.
     let (entries, problems) = @design.read(source + entry)
-    assert_eq((entries.length(), problems), (220, []))
+    assert_eq((entries.length(), problems), (228, []))
   })
 }
 
@@ -804,7 +804,7 @@ async test "help screens gives each kind of screen its measured numbers" {
 async test "guidance answers the taste entries, each with its basis and licence" {
   let exe = binary()
   let (code, json) = tide(exe, ["guidance", "--kind", "taste"])
-  assert_eq((code, field(json, "count")), (0, 65))
+  assert_eq((code, field(json, "count")), (0, 73))
   let (_, json) = tide(exe, ["guidance", "--id", "AD-196"])
   guard field(json, "entries") is Array([primary]) else {
     fail("not one entry: \{json.stringify()}")
@@ -1205,4 +1205,19 @@ async test "chart_empty: Somn's v1 chart, its grid and rule alone, warns on the 
     ),
   ])
   assert_eq(found("drawn"), [])
+}
+
+///|
+async test "help design holds the review to two tiers: craft the gate, the bar measured or asked, and preferences judged by neither" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  for
+    line in [
+      "The review holds a change to two tiers. The gate is craft", "The bar is excellence",
+      "- `record_list`: Review, the bar.", "- `form_detail`: Review, the bar.", "- `leading_marks`: Review, the bar.",
+      "- `type_styles`: Review, the bar.", "under `bar` in `review check`'s answer",
+      "it blocks nothing", "The plan's `## Preferences` records the choices good designers split on",
+    ] {
+    assert_true(out.contains(line), msg=line)
+  }
 }
