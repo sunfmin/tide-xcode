@@ -1135,7 +1135,8 @@ async fn main {
   let manual = manual()
   match manual.parse(argv, env=@env.get_env_vars()) {
     Answer(text) => @output.markdown(text)
-    Refused(why) => finish(@core.Answer::usage(why))
+    Refused(why) =>
+      finish(@core.Answer::usage(why, command?=manual.command_named(argv)))
     Run(Help, args) => help(manual, args)
     Run(command, args) =>
       match request(command, args) {
