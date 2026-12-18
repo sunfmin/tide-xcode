@@ -421,6 +421,8 @@ test "check: a name is of the type its declaration in scope says, not another ty
     #|    var other: some View {
     #|        let passed = items.first(where: \.done)
     #|        Text("\(passed) first", bundle: .module)
+    #|        let weights = items.count
+    #|        weights.map { Text("\($0) weighed", bundle: .module) }
     #|    }
     #|}
     #|struct Tally {
@@ -446,7 +448,7 @@ test "check: a name is of the type its declaration in scope says, not another ty
     ("Sources/AApp/Plan.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lld of %lld passed today", "%lld done", "\\(passed) first", "%lld tallied",
-    "\\(passed) named", "%lld laps",
+    "%lld of %lld passed today", "%lld done", "\\(passed) first", "\\($0) weighed",
+    "%lld tallied", "\\(passed) named", "%lld laps",
   ])
 }
