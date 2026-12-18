@@ -1,0 +1,10 @@
+{
+  "tree": "5966ad6dc3fa4c977c0381bd1e4abf3e809d71a5+d1fba762150c532c",
+  "lines": 129,
+  "serves": "tide-xcode#431",
+  "considered": "catalog_shape and specifier's declaration scan (reused: declared() is that scan, extracted); conditional()'s bracket walk (closure_of walks the same way, but to an unmatched brace, and conditional stops at commas and assignments, so not shared); the Array<>/Set<>/Optional<> wrappers and .map({ }) parenthesised closures (deleted before review)",
+  "reviewer": "codex:01a288a7-3050-74c3-bc0c-041c31030b31:default",
+  "author": "claude-code:b20dde16-2548-5ad8-99a0-caffb7256011:opus",
+  "cut": "In project/strings.mbt, reuse one literal-character writer for the Unicode escape, ordinary escape, and plain-character paths in used. In closure_of, replace the manual parameter cursor loops with a trimmed slice, a Swift-name prefix scan using word, and a whole-token check for in. In declared, scan adjacent split segments directly and return the first nonempty whole-name match, eliminating the collected array and index loop.",
+  "answer": "Made all three: used writes each literal character through one closure; closure_of reads its parameter from a trimmed slice with a word prefix scan and a whole-token in check; declared scans split segments in one pass keeping the previous one. The rest is the issue's need: resolving a closure parameter's receiver (closure_of, element_of), telling an unknown type from a known one (Option specifier, %* in the shape, fits), and the tests."
+}
