@@ -105,10 +105,13 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// Edit opens the editor on the opened item's title and note; Save
-    /// changes them, done or not, and the item stays open.
+    /// changes them alone, keeping done and every other field an app's
+    /// `Item` gains, and the item stays open.
     func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        let item = TideStarter.sample[0]
+        run.send(.toggle(id: first))
+        let item = run.state.items[0]
+        XCTAssertTrue(item.done)
         run.send(.edit)
         XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
@@ -246,6 +249,18 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.path, [])
     }
 
+    /// Ticking changes done alone: the item keeps its note and every other
+    /// field an app's `Item` gains.
+    func testTickingAnItemKeepsEveryOtherField() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        let item = TideStarter.sample[0]
+        XCTAssertFalse(item.note.isEmpty)
+        run.send(.toggle(id: first))
+        var ticked = item
+        ticked.done.toggle()
+        XCTAssertEqual(run.state.items[0], ticked)
+    }
+
     #if os(macOS)
     /// The system's Undo and Redo, the Edit menu's, follow each deletion,
     /// and one the list's own Undo took back is no longer theirs.
@@ -337,21 +352,19 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(app.run.state.items, TideStarter.sample)
     }
 
-    /// The Mac window is titled by the opened item, and by the list with
-    /// none open; its toolbar holds the same items in every scenario, the +
+    /// The Mac window is titled by the item beside the list
+    /// (`AppRoot.opened(in:)`), and by the list with none; its toolbar holds the same items in every scenario, the +
     /// among them: none comes or goes as loading ends.
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
         let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) }
         var toolbars: [String: Int] = [:]
         for (id, state) in shown {
-            // Derived from what the scenario ends on, not from its id: one
-            // an app adds that ends on an opened item is held to its title.
-            let opened: Item? = {
-                guard case .detail(let id)? = state.path.last else { return nil }
-                return state.items.first { $0.id == id }
-            }()
-            let title = opened?.title ?? String(localized: StarterWord.items)
+            // Derived from what the scenario ends on, not from its id, by the
+            // root's own notion of the item beside the list: one an app adds
+            // that ends on an opened item, or an app that opens its first
+            // item first, is held to that item's title.
+            let title = AppRoot.opened(in: state)?.title ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false

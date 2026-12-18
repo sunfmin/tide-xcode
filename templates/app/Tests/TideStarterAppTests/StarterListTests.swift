@@ -96,8 +96,9 @@ final class StarterListTests: XCTestCase {
 
     /// The starter's habit, not a state: beside a loaded list with no item
     /// open, the pane says "No Item Selected" under a heading darker than its
-    /// sentence. An app whose pane shows content of its own there has
-    /// dropped the habit, and deletes this test.
+    /// sentence. An app whose pane shows content of its own there, or that
+    /// opens its first item (`AppRoot.opened(in:)`), has dropped the habit,
+    /// and deletes this test.
     @MainActor
     func testTheEmptyPaneBesideTheListSaysNoItemSelected() throws {
         let pane = AppRoot(state: AppState(list: .loaded(TideStarter.sample))) { _ in }.pane
@@ -151,6 +152,50 @@ final class StarterListTests: XCTestCase {
             try XCTUnwrap(ImageRenderer(content: bar.frame(width: 320).environment(\.dynamicTypeSize, .large)).cgImage).height
         }
         XCTAssertLessThan(try height(UndoBar(sidebar: true) { _ in }), try height(UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }))
+    }
+
+    /// A translation's Undo of one ordinary word, 10 letters ("Afturkalla",
+    /// "Widerrufen"), beside a short sentence at an accessibility size on an
+    /// iPhone's width: the bar draws the word whole on one line, under the
+    /// sentence if it must, rather than break it inside beside it, as an
+    /// Icelandic "Afturkall / a" did at accessibility3. Drawn in a window, as
+    /// the Mac's renderer draws no button; its text is not sized by
+    /// `dynamicTypeSize`, so a 40 pt font stands in for accessibility3's.
+    @MainActor
+    func testTheUndoBarBreaksNoWordOfUndo() throws {
+        let word = "MWMWMWMWMW"
+        XCTAssertEqual(word.count, 10)
+        // Undo is the bar's only dark ink: the sentence is light.
+        let bar = UndoBar(
+            sidebar: false,
+            words: Text(verbatim: "Skýi eytt").foregroundColor(Color(white: 0.9)),
+            label: Text(verbatim: word).foregroundColor(.black)
+        ) { _ in }
+        let (width, height) = (393, 600)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = NSHostingView(rootView: bar.font(.system(size: 40)).frame(width: CGFloat(width), height: CGFloat(height)).background(Color.white))
+        window.orderBack(nil)
+        defer { window.close() }
+        let view = try XCTUnwrap(window.contentView)
+        view.layoutSubtreeIfNeeded()
+        let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        // The runs of rows with dark ink: one for each line of Undo.
+        var lines = 0, inked = false
+        for y in 0..<image.pixelsHigh {
+            let dark = (0..<image.pixelsWide).contains { x in
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return max(color.redComponent, color.greenComponent, color.blueComponent) < 0.5
+            }
+            if dark, !inked { lines += 1 }
+            inked = dark
+        }
+        XCTAssertEqual(lines, 1, "Undo is drawn on one line, whole")
     }
 
     /// The bar's words are at the edge of the rows' text: in the stack, 4 pt

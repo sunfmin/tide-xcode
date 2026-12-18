@@ -178,6 +178,26 @@ test "the reviewer is told the two tiers, not to raise a rule's bar finding agai
 }
 
 ///|
+test "record_list: a plan whose Reference follows a kind help screens opens on rows (a reference) leaves its rows off the bar; a log's are on it" {
+  // Skyjabok's first screen in the trial of 0.1.116: a reference, rows of
+  // a title as `help screens` gives them.
+  let rows = [..navigation(), ..listed(168.0)]
+  let followed = (kind : String) => {
+    let reference = @review.Reference::read(
+      "## Reference\n\nFollows: \{kind} (`tide-xcode help screens`).",
+    )
+    let e = evidence("r1", [first(rows)])
+    @review.run(e.captures(), [], system(), reference?)
+    .filter(f => f.finding().key().has_prefix("record_list:"))
+    .map(f => f.finding().key())
+  }
+  assert_eq(followed("a reference"), [])
+  assert_eq(followed("a form"), [])
+  assert_eq(followed("a log"), ["record_list:list"])
+  assert_eq(followed("a collection"), ["record_list:list"])
+}
+
+///|
 /// The starter's new item on a Mac, as Skyjabok's QA trial of 0.1.116 kept
 /// it (`new-item`, 880x560): its editor sheet over the window, beside the
 /// sidebar, over the detail it hid; `sheet=false`, the same fields opened in

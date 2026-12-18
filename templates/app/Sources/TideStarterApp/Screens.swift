@@ -42,8 +42,15 @@ struct AppRoot: View {
             }
     }
 
-    private var opened: Item? {
-        guard case .detail(let id)? = state.path.last else { return nil }
+    private var opened: Item? { Self.opened(in: state) }
+
+    /// The item beside the list in `state`, which the pane shows, the
+    /// sidebar selects and the Mac's window is titled by: the one the user
+    /// opened, none with none. An app that opens its first item first (`help
+    /// design`, the pane) ends the return with `?? state.items.first`, and
+    /// the starter's tests follow it.
+    static func opened(in state: AppState) -> Item? {
+        let id: String? = if case .detail(let id)? = state.path.last { id } else { nil }
         return state.items.first { $0.id == id }
     }
 
@@ -937,18 +944,19 @@ func doneness(_ item: Item) -> Text {
 
 /// What a deletion leaves: its words and its Undo, in a bar at the list's
 /// edge (`ItemListScreen` places it). `words` is the app's sentence for a
-/// deletion; a test gives a longer one.
+/// deletion, `label` its Undo; a test gives longer ones.
 struct UndoBar: View {
     let sidebar: Bool
     var words = Text("Item Deleted", bundle: .module)
+    var label = Text("Undo", bundle: .module)
     let send: (AppAction) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.barRadius)
         // The words beside Undo while both fit whole on one line, at any
-        // size; otherwise Undo under them, so a long word of a translation
-        // is never broken inside in a narrow sidebar.
+        // size; otherwise Undo under them, so a long word of a translation,
+        // the words' or Undo's, is never broken inside.
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: DesignTokens.Spacing.s) { sentence; undo }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) { sentence; undo }
@@ -974,7 +982,10 @@ struct UndoBar: View {
 
     private var undo: some View {
         Button { send(.undoDelete) } label: {
-            Text("Undo", bundle: .module)
+            // Whole at its ideal width, never wrapped: beside the words
+            // only while that fits, else `ViewThatFits` takes the stack.
+            label
+                .fixedSize()
                 .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
                 .contentShape(Rectangle())
         }

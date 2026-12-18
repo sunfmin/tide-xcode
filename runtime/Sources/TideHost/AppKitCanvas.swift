@@ -253,6 +253,7 @@ final class Canvas {
             "the window's toolbar is macOS's: navigation bars and titles are drawn as a Mac draws them",
             "a focused field draws its caret but no focus ring",
             "a sidebar's glass is drawn as the window's background under its rows, without the refraction the window server composites; its rows' vibrant text, symbols and selection through their vibrancy's color matrix over that background; a toolbar item over it, its symbol in the label color without its glass platter",
+            "what a scroll view runs under the toolbar is blurred and veiled by the window's ground, as a focused window draws it, by a Gaussian blur of the radius its scroll edge effect names, not the window server's own composite",
             "a sheet is drawn by the host over its window, centered below the toolbar, with a shadow of its own; an alert is not drawn, and fails its scenario",
         ] + (HostedLocale.available ? [] : ["a sheet is drawn in the host's locale, not the variant's: this macOS's SwiftUI has no environment override for its window",
                                                 "the window's title is in the host's language, not the variant's: this macOS's SwiftUI has no environment override for it"])
@@ -364,7 +365,7 @@ final class Canvas {
         }
         let drawn = try make(alpha: true)
         Vibrancy.hiding(placeholderLabels) {
-            frame.cacheDisplay(in: bounds, to: drawn)
+            ScrollPocket.drawing(frame, in: bounds, into: drawn) { frame.cacheDisplay(in: bounds, to: drawn) }
             drawMarkers(of: frame, in: bounds, into: drawn)
             if #available(macOS 26, *) { fillGlass(of: frame, in: bounds, into: drawn) }
             drawSheets(in: bounds, into: drawn)

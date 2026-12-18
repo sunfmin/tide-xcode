@@ -70,9 +70,18 @@ fn area(elements : Array[Element]) -> Double {
 
 ///|
 /// The bar's measured checks on `captures`, the first of which is the
-/// first screen with the first scenario the evidence holds.
-fn bar(captures : Array[Capture], gather : Gather) -> Unit {
+/// first screen with the first scenario the evidence holds; `reference` is
+/// the design plan's.
+fn bar(
+  captures : Array[Capture],
+  gather : Gather,
+  reference : Reference?,
+) -> Unit {
   guard captures.get(0) is Some(first) else { return }
+  let rowed = kinds
+    .filter(k => k.opens_on_rows())
+    .map(k => k.phrase())
+    .join(", ")
   for c in captures {
     let id = c.id()
     let add = (rule : Rule, message : String, fix : String) => {
@@ -107,8 +116,9 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
         }
       })
     // The first screen, at compact width: the first thing under its bar a
-    // list of rows of words.
+    // list of rows of words, unless the plan follows a kind that opens so.
     if c.screen == first.screen &&
+      !(reference is Some(r) && r.kind.opens_on_rows()) &&
       c.state == first.state &&
       sidebars.is_empty() &&
       !scrolled &&
@@ -131,7 +141,7 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
         add(
           RecordList,
           "the first thing under the first screen's bar is a plain list of records",
-          "build the first screen around the subject's one object or question (its figure, its drawing, its timeline, its map) above the rows or in their place; where a list is what this subject is, say so in the plan",
+          "build the first screen around the subject's one object or question (its figure, its drawing, its timeline, its map) above the rows or in their place; where a list is what this subject is, say so in the plan's `## Reference`: follow a kind `tide-xcode help screens` opens on rows (\{rowed})",
         )
       }
     }
