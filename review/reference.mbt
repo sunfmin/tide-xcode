@@ -372,8 +372,13 @@ fn followed(
   let loaded = captures.filter(c => c.measured())
   for c in loaded {
     let place = "\{c.screen}/\{c.state}"
-    // Rows: three things at most, and three lines of text.
-    let rows = c.rows()
+    // Rows: three things at most, and three lines of text. A row the
+    // window's edge cuts is not measured: its picture is a slice, where a
+    // drawing's marks, their round ends cut off, stand apart as things.
+    let shown = window(c.variant)
+    let rows = c
+      .rows()
+      .filter(r => !(shown is Some(w) && r.box() is Some(b) && !b.within(w)))
     let most = (measure : (Ink) -> Int32) => {
       let mut found : (Element, Int32)? = None
       for r in rows {

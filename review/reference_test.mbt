@@ -202,6 +202,40 @@ test "reference: a row carrying four things, or holding four lines, warns for th
 }
 
 ///|
+/// A reference's rows in a window 100 points by 60 (200 pixels by 120):
+/// each a title, its code drawn trailing as round marks 6 pt apart, and a
+/// chevron. The window's foot cuts the second row at its marks' tops, where
+/// the rounding leaves them more than a thing's gap apart.
+fn coded_rows() -> Bytes {
+  let ink = (40, 40, 40)
+  let drawn = [((10, 30, 12, 20), ink), ((180, 30, 6, 16), ink)]
+  for x in [50, 76, 102, 128] {
+    drawn.push(((x, 34, 14, 12), ink))
+  }
+  drawn.push(((10, 110, 12, 10), ink))
+  drawn.push(((180, 112, 6, 8), ink))
+  for x in [55, 81, 107, 133] {
+    drawn.push(((x, 116, 4, 4), ink))
+  }
+  picture((255, 255, 255), drawn, h=120)
+}
+
+///|
+test "reference: a drawing of several marks counts one thing, and a row the window's edge cuts is not measured" {
+  let list = loaded(
+    rows([
+      ("row-1", [0.0, 0.0, 100.0, 40.0]),
+      ("row-2", [0.0, 40.0, 100.0, 40.0]),
+    ]),
+    size="100x60",
+  )
+  assert_eq(
+    referenced([(list, coded_rows())], Some(plan(["Follows: a reference."]))),
+    [],
+  )
+}
+
+///|
 test "reference: a row alone, or a container not stacked on another, is no row" {
   let lone = loaded(rows([("card", [0.0, 0.0, 100.0, 40.0])]))
   assert_eq(
