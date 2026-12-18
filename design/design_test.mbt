@@ -485,3 +485,22 @@ test "the rubric asks whether a screen is native, not a ported website, and on t
   assert_true(on(MacOS).contains("AD-166"))
   assert_true(!on(IOS).contains("AD-166"))
 }
+
+///|
+test "the rubric asks of an opened item whether it shows more than its row did, read, its editing behind Edit" {
+  let entry = @design.catalog()
+    .iter()
+    .find_first(e => e.id() == "AD-147")
+    .unwrap()
+  let asked = entry.question().unwrap()
+  for
+    words in [
+      "打开的一项给出的比列表里它那一行多吗", "编辑放在「编辑」或 sheet 后面",
+      "一个名称输入框加一个按钮、其余留白",
+    ] {
+    assert_true(asked.contains(words), msg=words)
+  }
+  assert_true(
+    entry.applies(IOS) && entry.applies(IPadOS) && entry.applies(MacOS),
+  )
+}
