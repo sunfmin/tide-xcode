@@ -413,7 +413,10 @@ enum Evidence {
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
-            // are three alike. A row's are read in each text it draws, where
+            // are three alike, and so is a line scrolled under a bar or its
+            // fade: the bar's glass blurs it, into dots in one appearance and
+            // not in the other (a 2026-12-19 QA trial, iPad at
+            // accessibility3). A row's are read in each text it draws, where
             // the canvas tells: read across the row, an icon taller than a
             // line joins its lines into one.
             // A control's are read in each line of words it draws narrower
@@ -421,7 +424,9 @@ enum Evidence {
             // fill's rounded edge, an icon) is none of them. A row's or a
             // control's label that holds an ellipsis of its own
             // ("Counting…") is not read for one.
-            func whole(_ rect: CGRect) -> Bool { !rect.isEmpty && item.shown(rect).intersection(scene) == rect }
+            func whole(_ rect: CGRect) -> Bool {
+                !rect.isEmpty && item.shown(rect).intersection(scene) == rect && (item.scrolls.isEmpty || !faded.contains { $0.intersects(rect) })
+            }
             let unsaid = !["…", "..."].contains { (item.label ?? "").contains($0) }
             func endsCut(_ lines: [CGRect]) -> Bool { unsaid && lines.contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true } }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
