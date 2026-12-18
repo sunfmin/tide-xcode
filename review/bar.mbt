@@ -47,14 +47,12 @@ fn rows(
     let run = g.1.copy()
     run.sort_by_key(e => e.y.unwrap_or(0.0))
     guard run.length() >= 3 else { continue }
-    let mut stacked = true
-    for i in 0..<(run.length() - 1) {
-      let a = run[i].box().unwrap()
-      let b = run[i + 1].box().unwrap()
-      if b.y < a.y + a.h - row_overlap {
-        stacked = false
-      }
-    }
+    let stacked = (0)
+      .until(run.length() - 1)
+      .all(i => {
+        let (a, b) = (run[i].box().unwrap(), run[i + 1].box().unwrap())
+        b.y >= a.y + a.h - row_overlap
+      })
     if stacked {
       found.push(run)
     }
@@ -66,10 +64,7 @@ fn rows(
 /// The total area of `elements`, in square points.
 fn area(elements : Array[Element]) -> Double {
   elements.fold(init=0.0, (sum, e) => {
-    match e.box() {
-      Some(b) => sum + b.w * b.h
-      None => sum
-    }
+    sum + e.box().map(b => b.w * b.h).unwrap_or(0.0)
   })
 }
 
@@ -89,10 +84,7 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
     let bars = shown.filter(e => e.role == "toolbar" || e.role == "sidebar")
     let sidebars = shown.filter(e => e.role == "sidebar")
     let chrome = (e : Element) => {
-      e.role == "toolbar" ||
-      e.role == "sidebar" ||
-      e.role == "back" ||
-      held(e, bars)
+      ["toolbar", "sidebar", "back"].contains(e.role) || held(e, bars)
     }
     let content = shown.filter(e => !chrome(e) && e.role != "container")
     let scrolled = c.beyond is Some(b) && b.above > 0.0
@@ -154,30 +146,18 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
       !fields.is_empty() {
       let read = content.filter(e => {
         (e.role == "text" && !e.heading) ||
-        e.role == "image" ||
-        e.role == "chart" ||
-        e.role == "progress" ||
+        ["image", "chart", "progress"].contains(e.role) ||
         e.holds_content()
       })
       let controls = content.filter(e => {
-        (
-          e.role == "text_field" ||
-          e.role == "toggle" ||
-          e.role == "picker" ||
-          e.role == "slider" ||
-          e.role == "button"
-        ) &&
+        ["text_field", "toggle", "picker", "slider", "button"].contains(e.role) &&
         !e.part &&
         !e.holds_content()
       })
       // A drawing no element reads (a `Canvas`) stands above the first.
-      let drawn = match top {
-        Some(t) =>
-          t.y.unwrap_or(0.0) - foot > drawn_least ||
-          t.role == "image" ||
-          t.role == "chart"
-        None => true
-      }
+      let drawn = top is None ||
+        top.unwrap().y.unwrap_or(0.0) - foot > drawn_least ||
+        ["image", "chart"].contains(top.unwrap().role)
       if !drawn && area(read) <= area(controls) {
         add(
           FormDetail,
@@ -188,7 +168,7 @@ fn bar(captures : Array[Capture], gather : Gather) -> Unit {
     }
     // Three rows or more led by the same mark.
     let marks = shown.filter(e => {
-      (e.role == "toggle" || e.role == "image") && !e.part
+      ["toggle", "image"].contains(e.role) && !e.part
     })
     let led = (m : Element) => {
       guard m.box() is Some(mb) else { false }
