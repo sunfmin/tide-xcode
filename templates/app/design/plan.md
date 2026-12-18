@@ -2,11 +2,43 @@
 
 The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list; its list and form are a starting point. Choose the main screen's shape from your app's content: a grid of pictures, a chart, a timeline, a calendar, one large value or a list, native components first.
 
-Then name, in Reference, the kind of screen it follows (`tide-xcode help screens`) and where it departs, and answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
+First write, in Concepts, 3 to 5 concepts of your app that differ in kind, and build the one that wins. Then name, in Reference, the kind of screen it follows (`tide-xcode help screens`) and where it departs, and answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
 
 ## Brief
 
 A personal to-do list: see what is left, add a thing in a few keystrokes, rename it, tick it off, delete it. One feeling: calm. Nothing on screen competes with the list.
+
+## Concepts
+
+Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, compared in pairs, each pair in both orders, against each other and the starter (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's.
+
+A. A paper list on the fridge.
+- First screen: what is left, the to-dos' own words, as a to-do's subject is its words.
+- Visual: none of its own; the words, a line through a done one.
+- Colour: the accent marks what can be done, a done check filled with it. Type: a large title and body, two sizes.
+- Signature interaction: a tap on the check ticks it off at once, undone by tapping again.
+- Core tasks: see what is left, add a thing, tick it off, rename it, delete it.
+- Follows: Reminders, its inset grouped rows and the one `+` in the bar.
+
+B. A heat map of what is urgent.
+- First screen: the list as bands of colour, the most pressing on top and hottest.
+- Visual: each row's colour, from red at the top to yellow at the foot.
+- Colour: heat says a to-do's place in the order; it changes as rows are moved. Type: one size, bold.
+- Signature interaction: a row dragged right is done, with a tick of haptic; pulled down, the list opens a new row.
+- Core tasks: put a thing in its place, add one, finish one.
+- Follows: Clear, its gestures and its rows of colour.
+
+C. The next step alone.
+- First screen: the one to-do to do now, at a title's size, the rest a count under it.
+- Visual: the stack of what is left as the edges of cards behind the one.
+- Colour: the accent on the one card's Done. Type: a title, body and a footnote, three sizes.
+- Signature interaction: Done slides the card off and the next rises, with a soft haptic.
+- Core tasks: see the next thing, do it, skip it, add one.
+- Follows: Crouton's cooking mode, its current step alone at reading size.
+
+Compared: A beats B and C; B against C is a tie. A is the starter, built.
+- B lost: its colour is the only sign of order, which no grayscale or colour-blind reader gets, and its gestures have no control to find them by; a to-do list's order is seldom its point.
+- C lost: it hides what is left, which a person opens a to-do list to see, and a skipped thing slips out of sight.
 
 ## Tokens
 

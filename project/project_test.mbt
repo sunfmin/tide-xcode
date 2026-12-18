@@ -386,6 +386,19 @@ test "a new project starts with the starter's design plan, the project's to rewr
   assert_true(plan[0].ownership is Seed)
   assert_true(plan[0].content.has_prefix("# Design plan\n"))
   assert_true(plan[0].content.contains("## The signature"))
+  // It writes a to-do's concepts, the starter the winner, each other lost
+  // with its reason.
+  for
+    line in [
+      "## Concepts", "A. A paper list on the fridge.", "B. ", "C. ", "- Follows: Reminders,",
+      "A is the starter, built.", "- B lost:", "- C lost:",
+    ] {
+    assert_true(plan[0].content.contains(line), msg=line)
+  }
+  assert_true(
+    plan[0].content.find("## Concepts").unwrap() <
+    plan[0].content.find("## Layout").unwrap(),
+  )
   // It answers what it asks of an app: the first screen, and each habit
   // it keeps with its reason, a to-do's.
   for

@@ -1529,3 +1529,10 @@ name = "reviewer-warns-on-an-unlabelled-leading-control"
 says = "A reason in the plan is not on the screen: the reviewer raises the same Warning when every row of the first screen leads with a control and no visible text says what it marks, whatever the plan says."
 source = "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11"
 check = ["test the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason"]
+
+[[promise]]
+name = "the-reviewer-weighs-the-plans-concepts"
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+says = "The reviewer raises one Review, AD-152 first, no element, on the first screen with content, when the plan has fewer than three concepts, concepts that share one first screen, no reason why each lost, or a first screen other than the winner's."
+source = "docs/adr/0083-concepts-that-differ-in-kind-come-first.md:11"
+check = ["test the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn"]

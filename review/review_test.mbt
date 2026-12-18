@@ -2110,3 +2110,20 @@ test "the reviewer is told to warn on a pane that, before a selection, repeats t
     told[at:].contains("AD-164 in its `guidance` and its `element` null"),
   )
 }
+
+///|
+test "the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn" {
+  let told = @review.instructions
+  for
+    line in [
+      "The plan's `## Concepts` holds 3 to 5 concepts of the app, which differ in kind",
+      "holds fewer than three, holds concepts that share one first screen", "does not say why each concept but the winner lost",
+      "is not the one the winner says it is built around", "which concept won is the plan's to argue, not yours",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  let at = told.find("The plan's `## Concepts`").unwrap()
+  assert_true(
+    told[at:].contains("AD-152 first in its `guidance` and its `element` null"),
+  )
+}
