@@ -1010,7 +1010,8 @@ final class SimulatorTests: XCTestCase {
     /// An empty field's prompt is read with its color on iPhone and iPad,
     /// light and dark, whether its field is of one line or grows: iOS's own
     /// is under 3:1, the starter's editor's title's 4.5:1 and more. A field
-    /// holding text has none. Opt in as the tests above.
+    /// holding text has none; the starter's fields have their names. Opt in
+    /// as the tests above.
     func testAnEmptyFieldsPromptIsReadWithItsColorAndTheStartersReads() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
@@ -1046,6 +1047,9 @@ final class SimulatorTests: XCTestCase {
                     return try TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
                 }
                 XCTAssertEqual(try ["editor.title-field", "line", "tall", "full"].map { try field($0).prompt }, ["Title", "Stock line", "Stock tall", nil], said)
+                // The starter's fields are named as VoiceOver reads them, as
+                // on the Mac: a vertical field's name is no label on iOS.
+                XCTAssertEqual(try ["editor.title-field", "editor.note-field"].map { try field($0).label }, ["Title", "Note"], said)
                 for id in ["line", "tall"] { XCTAssertLessThan(try contrast(field(id)), 3, "\(said), \(id)") }
                 let title = try contrast(field("editor.title-field"))
                 XCTAssertGreaterThanOrEqual(title, 4.5, said)
