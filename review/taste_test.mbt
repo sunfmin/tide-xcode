@@ -102,6 +102,11 @@ test "repeated_text: a Mac sheet and its window each say Note once" {
   let warning = ["repeated_text:S/s#text-5"]
   assert_eq(repeats([heading, again]), warning)
   assert_eq(repeats([heading, ..sheet, bar]), warning)
+  // A sheet must be centred and touch the bottom of the toolbar.
+  let left = el("left", "container", [0, 52, 300, 345])
+  let inset = el("inset", "container", [145, 68, 470, 320])
+  assert_eq(repeats([heading, bar, left, label]), warning)
+  assert_eq(repeats([heading, bar, inset, label]), warning)
   assert_eq(repeats([..window, again, ..sheet]), warning)
   let second = line("second", "Note", [175, 260, 30, 16])
   assert_eq(repeats([..window, ..sheet, second]), ["repeated_text:S/s#text-8"])
