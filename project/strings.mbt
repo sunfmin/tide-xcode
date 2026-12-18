@@ -95,8 +95,8 @@ fn Entry::words(self : Entry, locale : String) -> String? {
 #derive(Eq, Debug, ToJson)
 pub(all) struct MissingString {
   locale : String
-  /// The key as the catalog writes it, or as the source does when the
-  /// catalog has no entry for it.
+  /// The key as the catalog writes it: its entry's, else the source's
+  /// literal with each interpolation its format specifier.
   key : String
   /// `missing`: the catalog has no entry for it; `untranslated`: none in
   /// this locale; else the catalog's state for it (`needs_review`, `new`).
@@ -107,10 +107,12 @@ pub(all) struct MissingString {
 
 ///|
 /// One key a source uses: as the source writes it, its shape (each
-/// interpolation a `\u{1}`), where.
+/// interpolation a `\u{1}`), the catalog's form of it (each interpolation
+/// its format specifier), where.
 priv struct Use {
   key : String
   shape : String
+  form : String
   path : String
   line : Int32
 }
@@ -147,8 +149,10 @@ pub(all) struct SampleGap {
 /// the project and its text. A key is used where a source writes it as the
 /// first argument of `Text(…)` (its `bundle:` and `tableName:` forms too,
 /// never `Text(verbatim:)`), `String(localized:)`, `LocalizedStringKey(…)`
-/// or `LocalizedStringResource(…)`, as one literal; an interpolation
-/// stands for the format specifier the catalog writes for it.
+/// or `LocalizedStringResource(…)`, `Label(…)` or `Button(…)`, as one
+/// literal or as either literal of a conditional (`c ? "a" : "b"`); an
+/// interpolation stands for the format specifier the catalog writes for it,
+/// which the type its value is declared with in `sources` chooses.
 ///
 /// `samples` is the sample catalog's text, none when the project has none.
 pub fn Strings::new(
@@ -159,7 +163,7 @@ pub fn Strings::new(
   let (source, entries) = read_catalog(catalog)
   let uses = []
   for s in sources {
-    uses.append(used(s.0, s.1))
+    uses.append(used(s.0, s.1, sources))
   }
   let looked_up = sources.iter().any(s => s.1.contains("SampleLocale.words("))
   { source, entries, uses, samples: read_catalog(samples).1, looked_up, }
@@ -244,7 +248,7 @@ pub fn Strings::missing(
     let mine : Array[MissingString] = []
     for u in self.uses {
       let (key, state) = match self.entry(u) {
-        None => (u.key, "missing")
+        None => (u.form, "missing")
         Some(e) if !e.translate => continue
         Some(e) => (e.key, e.state(locale))
       }
@@ -353,17 +357,61 @@ fn catalog_shape(key : String) -> String {
 /// The calls whose first argument, a literal, is a key.
 let keyed_calls : Array[String] = [
   "Text(", "String(localized:", "String(localized: ", "LocalizedStringKey(", "LocalizedStringResource(",
+  "Label(", "Button(",
 ]
 
 ///|
-/// Whether the code before `at` in `cs` ends in one of `keyed_calls`, the
-/// call's name a whole identifier.
-fn keyed(cs : Array[Char], at : Int32) -> Bool {
+/// Where the code before `at` in `cs` ends: past its last character not a
+/// space, a tab or a line break.
+fn code_end(cs : Array[Char], at : Int32) -> Int32 {
   let mut end = at
   while end > 0 &&
         (cs[end - 1] == ' ' || cs[end - 1] == '\n' || cs[end - 1] == '\t') {
     end -= 1
   }
+  end
+}
+
+///|
+/// Whether the literal at `at` in `cs` is the first of a conditional
+/// (`c ? "a" : "b"`) whose condition starts where a key of `keyed_calls`
+/// does: read back over the condition to the bracket, label, comma or
+/// assignment before it.
+fn conditional(cs : Array[Char], at : Int32) -> Bool {
+  let q = code_end(cs, at) - 1
+  // `??` is no conditional.
+  guard q > 0 && cs[q] == '?' && cs[q - 1] != '?' else { return false }
+  let n = cs.length()
+  // An `=` neither of `==`, `!=`, `<=`, `>=`, nor one's second.
+  let assigns = (k : Int32) => {
+    cs[k] == '=' &&
+    (k == 0 || !"=!<>".contains_char(cs[k - 1])) &&
+    (k + 1 == n || cs[k + 1] != '=')
+  }
+  let mut depth = 0
+  let mut k = q - 1
+  while k >= 0 {
+    let c = cs[k]
+    if c == ')' || c == ']' || c == '}' {
+      depth += 1
+    } else if c == '(' || c == '[' || c == '{' {
+      if depth == 0 {
+        break
+      }
+      depth -= 1
+    } else if depth == 0 && (c == ',' || c == ';' || c == ':' || assigns(k)) {
+      break
+    }
+    k -= 1
+  }
+  k >= 0 && keyed(cs, k + 1)
+}
+
+///|
+/// Whether the code before `at` in `cs` ends in one of `keyed_calls`, the
+/// call's name a whole identifier.
+fn keyed(cs : Array[Char], at : Int32) -> Bool {
+  let end = code_end(cs, at)
   let start = if end > 40 { end - 40 } else { 0 }
   let before = String::from_array(cs[start:end])
   keyed_calls
@@ -378,15 +426,22 @@ fn keyed(cs : Array[Char], at : Int32) -> Bool {
 
 ///|
 /// Each key the Swift source `text`, at `path`, uses: a one-line literal
-/// that is the first argument of a keyed call, its escapes read and its
-/// interpolations kept as written. Comments, multi-line and raw literals
-/// are passed over.
-fn used(path : String, text : String) -> Array[Use] {
+/// that is the first argument of a keyed call, or either literal of a
+/// conditional that is, its escapes read and its interpolations kept as
+/// written; its catalog form's specifiers chosen by the declarations of
+/// `sources`. Comments, multi-line and raw literals are passed over.
+fn used(
+  path : String,
+  text : String,
+  sources : Array[(String, String)],
+) -> Array[Use] {
   let cs = text.to_array()
   let n = cs.length()
   let found = []
   let mut line = 1
   let mut i = 0
+  // Where the `:` of a conditional whose first literal was a key is.
+  let mut otherwise = -1
   let at = (k : Int32, s : String) => {
     k + s.length() <= n && String::from_array(cs[k:k + s.length()]) == s
   }
@@ -420,6 +475,9 @@ fn used(path : String, text : String) -> Array[Use] {
       let start = i
       let key = StringBuilder()
       let shape = StringBuilder()
+      let form = StringBuilder()
+      // The interpolation being read, its value's expression.
+      let value = StringBuilder()
       let mut depth = 0
       i += 1
       while i < n && cs[i] != '\n' && (depth > 0 || cs[i] != '"') {
@@ -429,6 +487,9 @@ fn used(path : String, text : String) -> Array[Use] {
             '(' => {
               if depth == 0 {
                 shape.write_char('\u{1}')
+                value.reset()
+              } else {
+                value.write_string("\\(")
               }
               depth += 1
               key.write_string("\\(")
@@ -441,7 +502,10 @@ fn used(path : String, text : String) -> Array[Use] {
                 j += 1
               }
               key.write_char(Int32::unsafe_to_char(v))
-              shape.write_char(Int32::unsafe_to_char(v))
+              if depth == 0 {
+                shape.write_char(Int32::unsafe_to_char(v))
+                form.write_char(Int32::unsafe_to_char(v))
+              }
               i = j - 1
             }
             e => {
@@ -454,6 +518,10 @@ fn used(path : String, text : String) -> Array[Use] {
               key.write_char(read)
               if depth == 0 {
                 shape.write_char(read)
+                form.write_char(read)
+              } else {
+                value.write_char('\\')
+                value.write_char(e)
               }
             }
           }
@@ -462,28 +530,159 @@ fn used(path : String, text : String) -> Array[Use] {
         }
         if depth == 0 {
           shape.write_char(cs[i])
+          form.write_char(cs[i])
         } else if cs[i] == '(' {
           depth += 1
         } else if cs[i] == ')' {
           depth -= 1
         }
+        if depth == 0 && cs[i] == ')' {
+          form.write_string(specifier(value.to_string(), sources))
+        } else if depth > 0 {
+          value.write_char(cs[i])
+        }
         key.write_char(cs[i])
         i += 1
       }
-      if i < n && cs[i] == '"' && keyed(cs, start) {
+      let first = i < n && cs[i] == '"' && conditional(cs, start)
+      if i < n &&
+        cs[i] == '"' &&
+        (first || keyed(cs, start) || code_end(cs, start) - 1 == otherwise) {
         found.push({
           key: key.to_string(),
           shape: shape.to_string(),
+          form: form.to_string(),
           path,
           line,
         })
       }
       i += 1
+      if first {
+        let mut j = i
+        while j < n && (cs[j] == ' ' || cs[j] == '\n' || cs[j] == '\t') {
+          j += 1
+        }
+        otherwise = if j < n && cs[j] == ':' { j } else { -1 }
+      }
     } else {
       i += 1
     }
   }
   found
+}
+
+///|
+/// The format specifier the catalog writes for an interpolation of `value`,
+/// an expression: the one it names (`specifier:`); `%lld` for an integer
+/// (a literal, a `.count`, a name `sources` declare an `Int`); `%llu` for
+/// an unsigned one; `%lf` for a `Double` or `CGFloat`, `%f` for a `Float`;
+/// else `%@`, as for a `String`, a `format:` or a value of any other type.
+fn specifier(value : String, sources : Array[(String, String)]) -> String {
+  let cs = value.trim().to_owned().to_array()
+  let v = String::from_array(cs)
+  if v.find("specifier:") is Some(k) {
+    let rest = v.to_array()[k:].to_owned()
+    let open = rest.search('"')
+    if open is Some(o) {
+      let tail = rest[o + 1:].to_owned()
+      if tail.search('"') is Some(c) {
+        return String::from_array(tail[:c])
+      }
+    }
+  }
+  if v.contains(",") {
+    return "%@"
+  }
+  let digits = (s : Array[Char]) => {
+    !s.is_empty() && s.iter().all(c => c.is_ascii_digit() || c == '_')
+  }
+  if digits(cs) {
+    return "%lld"
+  }
+  if cs.search('.') is Some(d) &&
+    digits(cs[:d].to_owned()) &&
+    digits(cs[d + 1:].to_owned()) {
+    return "%lf"
+  }
+  if v.has_suffix(".count") {
+    return "%lld"
+  }
+  // The last name of `a.b.c`, past a `!` or `?`.
+  let mut end = cs.length()
+  while end > 0 && (cs[end - 1] == '!' || cs[end - 1] == '?') {
+    end -= 1
+  }
+  let mut start = end
+  while start > 0 &&
+        (
+          cs[start - 1].is_ascii_alphabetic() ||
+          cs[start - 1].is_ascii_digit() ||
+          cs[start - 1] == '_'
+        ) {
+    start -= 1
+  }
+  guard start < end && (start == 0 || cs[start - 1] == '.') else { return "%@" }
+  let name = String::from_array(cs[start:end])
+  match declared(name, sources) {
+    Some("Int" | "Int8" | "Int16" | "Int32" | "Int64") => "%lld"
+    Some("UInt" | "UInt8" | "UInt16" | "UInt32" | "UInt64") => "%llu"
+    Some("Double" | "CGFloat" | "TimeInterval") => "%lf"
+    Some("Float") => "%f"
+    _ => "%@"
+  }
+}
+
+///|
+/// The type the first declaration of `name` in `sources` writes
+/// (`name: Type`), or its value's when it is a number (`name = 3` an `Int`,
+/// `name = 1.5` a `Double`); none where no source declares it.
+fn declared(name : String, sources : Array[(String, String)]) -> String? {
+  let word = (c : Char) => {
+    c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
+  }
+  for s in sources {
+    let cs = s.1.to_array()
+    let n = cs.length()
+    let m = name.length()
+    let names = name.to_array()
+    for k in 0..<(n - m + 1) {
+      if (k > 0 && (word(cs[k - 1]) || cs[k - 1] == '.')) ||
+        (k + m < n && word(cs[k + m])) ||
+        cs[k:k + m].to_owned() != names {
+        continue
+      }
+      let mut j = k + m
+      while j < n && cs[j] == ' ' {
+        j += 1
+      }
+      guard j < n && (cs[j] == ':' || cs[j] == '=') else { continue }
+      let colon = cs[j] == ':'
+      j += 1
+      if j < n && (cs[j] == ':' || cs[j] == '=') {
+        continue
+      }
+      while j < n && cs[j] == ' ' {
+        j += 1
+      }
+      let mut e = j
+      while e < n && (word(cs[e]) || (!colon && cs[e] == '.')) {
+        e += 1
+      }
+      let t = cs[j:e].to_owned()
+      if t.is_empty() {
+        continue
+      }
+      if colon && t[0].is_ascii_uppercase() {
+        return Some(String::from_array(t))
+      }
+      if !colon &&
+        t.iter().all(c => c.is_ascii_digit() || c == '_' || c == '.') &&
+        t[0].is_ascii_digit() {
+        return Some(if t.contains('.') { "Double" } else { "Int" })
+      }
+    }
+  }
+  None
 }
 
 ///|

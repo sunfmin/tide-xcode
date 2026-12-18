@@ -496,7 +496,7 @@ pub impl @help.Table for Refusal with fn help(self) {
     NoRollback =>
       "There is no upgrade to undo: none wrote anything since the last rollback, or `.tide/rollback/` was removed."
     BuildFailed =>
-      "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run."
+      "A check of the project failed: the message names the command, its exit code, its last error and its log. The checks after it did not run. Before any of them, `check` fails on each key the app's sources use that the string catalog has no entry for, each a fault naming the key as the catalog writes it and where it is used."
     OwnerOnly =>
       "Submitting for review and publishing cannot be undone: the owner takes them in App Store Connect, signed in to their own account. tide-xcode carries no client of it and sends nothing."
     NoHost =>
