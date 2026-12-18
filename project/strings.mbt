@@ -107,10 +107,13 @@ pub(all) struct MissingString {
 
 ///|
 /// One key a source uses: as the source writes it, the catalog's form of
-/// it (each interpolation its format specifier), where.
+/// it (each interpolation its format specifier, or as written where the
+/// sources do not tell its type), the shape of the keys it may look up,
+/// where.
 priv struct Use {
   key : String
   form : String
+  shape : String
   path : String
   line : Int32
 }
@@ -219,16 +222,30 @@ pub fn Strings::samples(
 
 ///|
 /// The catalog entry of the key `u` writes: by its key, else by its shape,
-/// each interpolation a format specifier.
+/// each interpolation a format specifier of its value's kind, any kind
+/// where the sources do not tell its type.
 fn Strings::entry(self : Strings, u : Use) -> Entry? {
   match self.entries.iter().find_first(e => e.key == u.key) {
     Some(e) => Some(e)
-    None if u.form == u.key => None
+    None if !u.key.contains("\\(") => None
     None =>
-      self.entries
-      .iter()
-      .find_first(e => catalog_shape(e.key) == catalog_shape(u.form))
+      self.entries.iter().find_first(e => fits(catalog_shape(e.key), u.shape))
   }
+}
+
+///|
+/// Whether the catalog key of shape `key` is one a use of shape `wanted` looks
+/// up: each specifier of the same kind, or of any where the use's is `*`.
+fn fits(key : String, wanted : String) -> Bool {
+  let k = key.to_array()
+  let u = wanted.to_array()
+  guard k.length() == u.length() else { return false }
+  for i in 0..<k.length() {
+    if k[i] != u[i] && !(u[i] == '*' && i > 0 && u[i - 1] == '\u{1}') {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -318,7 +335,9 @@ pub fn Strings::passes_over(
 
 ///|
 /// A catalog key's shape: each format specifier (`%@`, `%lld`, `%1$@`) a
-/// `\u{1}`.
+/// `\u{1}` and its kind, the conversion that ends it (`@`, `d` for `%lld`
+/// and `%i`, `f` for `%.1f` and `%lf`); `%*`, of a value of a type the
+/// sources do not tell, `\u{1}*`.
 fn catalog_shape(key : String) -> String {
   let cs = key.to_array()
   let out = StringBuilder()
@@ -331,7 +350,8 @@ fn catalog_shape(key : String) -> String {
         continue
       }
       let mut j = i + 1
-      while j < cs.length() && ((cs[j] >= '0' && cs[j] <= '9') || cs[j] == '$') {
+      while j < cs.length() &&
+            ((cs[j] >= '0' && cs[j] <= '9') || cs[j] == '$' || cs[j] == '.') {
         j += 1
       }
       while j < cs.length() && (cs[j] == 'l' || cs[j] == 'h' || cs[j] == 'q') {
@@ -341,9 +361,11 @@ fn catalog_shape(key : String) -> String {
         (
           (cs[j] >= 'a' && cs[j] <= 'z') ||
           (cs[j] >= 'A' && cs[j] <= 'Z') ||
-          cs[j] == '@'
+          cs[j] == '@' ||
+          cs[j] == '*'
         ) {
         out.write_char('\u{1}')
+        out.write_char(if cs[j] == 'i' { 'd' } else { cs[j] })
         i = j + 1
         continue
       }
@@ -481,9 +503,22 @@ fn used(
       let start = i
       let key = StringBuilder()
       let form = StringBuilder()
+      // The form, each interpolation of a type the sources do not tell `%*`.
+      let shaped = StringBuilder()
+      // The closure the literal is in: its parameter and what it maps over.
+      let bound = closure_of(cs, start)
       // Where the interpolation being read starts, its value's expression.
       let mut value = i
       let mut depth = 0
+      // A character of the literal: the key's, and the form's outside an
+      // interpolation.
+      let write = (ch : Char) => {
+        key.write_char(ch)
+        if depth == 0 {
+          form.write_char(ch)
+          shaped.write_char(ch)
+        }
+      }
       i += 1
       while i < n && cs[i] != '\n' && (depth > 0 || cs[i] != '"') {
         if cs[i] == '\\' && i + 1 < n {
@@ -503,45 +538,48 @@ fn used(
                 v = v * 16 + hex(cs[j])
                 j += 1
               }
-              key.write_char(Int32::unsafe_to_char(v))
-              if depth == 0 {
-                form.write_char(Int32::unsafe_to_char(v))
-              }
+              write(Int32::unsafe_to_char(v))
               i = j - 1
             }
-            e => {
-              let read = match e {
-                'n' => '\n'
-                't' => '\t'
-                '0' => '\u{0}'
-                other => other
-              }
-              key.write_char(read)
-              if depth == 0 {
-                form.write_char(read)
-              }
-            }
+            'n' => write('\n')
+            't' => write('\t')
+            '0' => write('\u{0}')
+            other => write(other)
           }
           i += 2
           continue
         }
-        if depth == 0 {
-          form.write_char(cs[i])
-        } else if cs[i] == '(' {
+        write(cs[i])
+        if depth > 0 && cs[i] == '(' {
           depth += 1
-        } else if cs[i] == ')' {
+        } else if depth > 0 && cs[i] == ')' {
           depth -= 1
         }
         if depth == 0 && cs[i] == ')' {
-          form.write_string(specifier(String::from_array(cs[value:i]), sources))
+          let expr = String::from_array(cs[value:i])
+          match specifier(expr, sources, bound) {
+            Some(s) => {
+              form.write_string(s)
+              shaped.write_string(s)
+            }
+            None => {
+              form.write_string("\\(\{expr})")
+              shaped.write_string("%*")
+            }
+          }
         }
-        key.write_char(cs[i])
         i += 1
       }
       let closed = i < n && cs[i] == '"'
       let first = closed && conditional(cs, start)
       if closed && (first || keyed(cs, start) || otherwise(start)) {
-        found.push({ key: key.to_string(), form: form.to_string(), path, line, })
+        found.push({
+          key: key.to_string(),
+          form: form.to_string(),
+          shape: catalog_shape(shaped.to_string()),
+          path,
+          line,
+        })
       }
       if first {
         condition = i
@@ -556,44 +594,173 @@ fn used(
 
 ///|
 /// The format specifier the catalog writes for an interpolation of `value`,
-/// an expression: the one it names (`specifier: "…"`); `%lld` for an
-/// integer literal, a `.count` or a name `sources` declare an `Int`; `%lf`
-/// for a `Double` or `CGFloat`, `%f` for a `Float`; else `%@`, as for a
-/// `String`, a `format:` or a value of any other type.
-fn specifier(value : String, sources : Array[(String, String)]) -> String {
-  let v = value.trim().trim_end(chars="!?").to_owned()
-  let word = (c : Char) => {
-    c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
-  }
+/// an expression, in a literal in the closure `bound` (its parameter and
+/// what it maps over, see `closure_of`): the one it names (`specifier:
+/// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
+/// a name `sources` declare an `Int`; `%lf` for a `Double` or `CGFloat`,
+/// `%f` for a `Float`; `%@` for a name of any other type. A closure's
+/// parameter (`$0`, or the name it binds) is of the type of the elements
+/// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
+/// `ForEach(xs) { … }`). None where the sources do not tell its type: the
+/// app may look up any specifier.
+fn specifier(
+  value : String,
+  sources : Array[(String, String)],
+  bound : (String, String)?,
+) -> String? {
+  let v = value.trim().to_owned()
   if v.contains("specifier:") && v.split("\"").collect() is [_, s, ..] {
-    return s.to_owned()
+    return Some(s.to_owned())
+  }
+  if v.contains("format:") {
+    return Some("%@")
+  }
+  // `a ?? b` is of `a`'s type.
+  let v = match v.split("??").next() {
+    Some(a) => a.trim().trim_end(chars="!?").to_owned()
+    None => v
   }
   if v.has_suffix(".count") ||
     (v != "" && v.iter().all(c => c.is_ascii_digit())) {
-    return "%lld"
+    return Some("%lld")
+  }
+  let parameter = v.has_prefix("$") &&
+    v.length() > 1 &&
+    v.iter().drop(1).all(c => c.is_ascii_digit())
+  let (v, element) = match bound {
+    Some((name, over)) if parameter || (name != "" && v == name) => (over, true)
+    _ => (v, false)
   }
   guard v.iter().all(c => word(c) || c == '.') &&
     v.split(".").collect().last() is Some(name) &&
-    name != "" else {
-    return "%@"
+    name != "" &&
+    declared(name.to_owned(), sources) is Some(t) else {
+    return None
   }
-  // The type of the first `name: Type` the sources write, `name` a whole
-  // name.
-  let mut typed = ""
+  let t = if element {
+    element_of(t)
+  } else if t.has_prefix("[") {
+    "[]"
+  } else {
+    String::from_array(t.iter().take_while(word).collect())
+  }
+  match t {
+    "" => None
+    "Int" | "Int8" | "Int16" | "Int32" | "Int64" => Some("%lld")
+    "Double" | "CGFloat" => Some("%lf")
+    "Float" => Some("%f")
+    _ => Some("%@")
+  }
+}
+
+///|
+/// Whether `c` may be in a Swift name.
+fn word(c : Char) -> Bool {
+  c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
+}
+
+///|
+/// The type of the first `name: Type` the sources write, `name` a whole
+/// name, as written (`Int?`, `[Double]`); none where they write none.
+fn declared(name : String, sources : Array[(String, String)]) -> String? {
   for s in sources {
-    let parts = s.1.split("\{name}: ").collect()
-    for k in 1..<parts.length() {
-      if typed == "" &&
-        !parts[k - 1].rev_iter().take(1).any(c => word(c) || c == '.') {
-        typed = String::from_array(parts[k].iter().take_while(word).collect())
+    let mut before = ""
+    for part in s.1.split("\{name}: ") {
+      let whole = !before.rev_iter().take(1).any(c => word(c) || c == '.')
+      let t = part.iter().take_while(c => !"=,){;\n".contains_char(c))
+      let t = String::from_iter(t).trim().to_owned()
+      if before != "" && whole && t != "" {
+        return Some(t)
       }
+      before = part.to_owned()
     }
   }
-  match typed {
-    "Int" | "Int8" | "Int16" | "Int32" | "Int64" => "%lld"
-    "Double" | "CGFloat" => "%lf"
-    "Float" => "%f"
-    _ => "%@"
+  None
+}
+
+///|
+/// The type of the elements of a value of the type `t`, as a closure that
+/// maps over it takes them: of an optional, the wrapped type; of an array,
+/// its element's. Empty for a dictionary's.
+fn element_of(t : String) -> String {
+  let t = t.trim_end(chars="?!").to_owned()
+  let inner = match t.strip_prefix("[").bind(r => r.strip_suffix("]")) {
+    Some(r) => r.to_owned()
+    None => t
+  }
+  if inner.contains(":") || inner.contains(",") {
+    return ""
+  }
+  String::from_array(inner.trim().iter().take_while(word).collect())
+}
+
+///|
+/// The closure the literal at `at` in `cs` is in, where it maps over a
+/// value: the name its parameter binds (`x` of `{ x in`, empty for `$0`)
+/// and the value, a name (`n` of `n.map {`, `xs` of `ForEach(xs) {`). None
+/// where the literal is in no closure, or in one over no such value.
+fn closure_of(cs : Array[Char], at : Int32) -> (String, String)? {
+  let mut depth = 0
+  let mut k = at - 1
+  while k >= 0 {
+    let c = cs[k]
+    if c == ')' || c == ']' || c == '}' {
+      depth += 1
+    } else if c == '(' || c == '[' || c == '{' {
+      if depth == 0 && c == '{' {
+        break
+      }
+      if depth > 0 {
+        depth -= 1
+      }
+    }
+    k -= 1
+  }
+  guard k >= 0 else { return None }
+  // The name it binds.
+  let after = String::from_array(
+    cs[k + 1:if k + 64 < cs.length() { k + 64 } else { cs.length() }],
+  )
+  let after = after.trim_start(chars=" \t")
+  let name = String::from_iter(after.iter().take_while(word))
+  let rest = after[name.length():].trim_start(chars=" ")
+  let binds = rest.has_prefix("in") && !rest.iter().drop(2).take(1).any(word)
+  let name = if binds { name } else { "" }
+  // What it maps over.
+  let end = code_end(cs, k)
+  let chain = (e : Int32) => {
+    let mut b = e
+    while b > 0 && (word(cs[b - 1]) || cs[b - 1] == '.') {
+      b -= 1
+    }
+    String::from_array(cs[b:e]).trim_start(chars=".").to_owned()
+  }
+  let before = chain(end)
+  for call in [".map", ".compactMap", ".flatMap", ".forEach"] {
+    if before.strip_suffix(call) is Some(over) && over != "" {
+      return Some((name, over.to_owned()))
+    }
+  }
+  // `ForEach(xs) {`, `ForEach(xs, id: \.self) {`.
+  guard end > 0 && cs[end - 1] == ')' else { return None }
+  let mut open = end - 1
+  let mut d = 0
+  while open >= 0 {
+    if cs[open] == ')' {
+      d += 1
+    } else if cs[open] == '(' {
+      d -= 1
+      if d == 0 {
+        break
+      }
+    }
+    open -= 1
+  }
+  guard open > 0 && chain(open) == "ForEach" else { return None }
+  let args = String::from_array(cs[open + 1:end - 1])
+  match args.split(",").next() {
+    Some(first) => Some((name, first.trim().to_owned()))
+    None => None
   }
 }
 
