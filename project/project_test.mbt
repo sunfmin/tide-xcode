@@ -1865,3 +1865,18 @@ test "the starter's tests of the list's own layout are in StarterListTests.swift
   // ScenarioTests reads nothing of the file deleted with the list.
   assert_false(scenario.contains("StarterListTests."))
 }
+
+///|
+test "the starter's tests every app keeps ask nothing of the many items' done, as a log's past items are all done or none" {
+  let scenario = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  // A to-do list's many mix done and open; swims, batches or visits finish
+  // in turn, and such an app drops the check (`help design`) with no edit here.
+  for line in scenario.split("\n") {
+    let line = line.to_owned()
+    if line.contains("many") {
+      assert_false(line.contains("done"), msg="ScenarioTests: \{line}")
+    }
+  }
+}
