@@ -1663,3 +1663,15 @@ name = "a-rows-things-and-lines-are-read-off-the-picture"
 says = "On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture."
 source = "docs/adr/0086-the-references-numbers-are-measured.md:9"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a row alone, or a container not stacked on another, is no row"]
+
+[[promise]]
+name = "a-concept-missing-a-field-is-refused"
+says = "`tide-xcode check` refuses with `bad_project`, before it builds, a plan whose `## Concepts` holds other than 3 to 5 concepts, a concept missing a field, or a field under five words"
+source = "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:9"
+check = ["test a concept missing a field is refused, naming the concept and the field", "test a field of fewer than five words is a sketch, refused as missing", "test fewer than three concepts, or no Concepts, is refused"]
+
+[[promise]]
+name = "an-unjudged-pair-is-refused"
+says = "`check` refuses a plan with no `Judged by:`, a pair with no line, a line without both orders, or one without a reason."
+source = "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:11"
+check = ["test a comparison with no judge, a pair unjudged or one order missing is refused"]

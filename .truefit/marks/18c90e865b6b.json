@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Every concept is a heading line, its letter and its analogy, then eight fields, a line `- <field>: …` apiece: `Copies`, `First screen`, `Visual`, `Colour`, `Type`, `Signature interaction`, `Core tasks`, `Follows`. `tide-xcode check` refuses with `bad_project`, before it builds, a plan whose `## Concepts` holds other than 3 to 5 concepts, a concept missing a field, or a field under five words (`concept_fields` in `project/concepts.mbt`).",
+  "source": "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:9",
+  "why": "18c9: check's refusals, kept by project/concepts_test.mbt; the rest are what help design asks of the agent, or a rejected option's reason, which no code can check"
+}

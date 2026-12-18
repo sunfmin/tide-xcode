@@ -1,7 +1,7 @@
 ///|
 /// The fields every concept of the plan's `## Concepts` names, each on a
 /// `- <field>: ` line of its own (ADR 0083, ADR 0089).
-pub let concept_fields : Array[String] = [
+let concept_fields : Array[String] = [
   "Copies", "First screen", "Visual", "Colour", "Type", "Signature interaction",
   "Core tasks", "Follows",
 ]
@@ -32,14 +32,22 @@ fn concept_letter(line : String) -> String? {
 }
 
 ///|
-/// Whether `line` is the judge's record of a pair, `- A against B: …`.
-fn judge_line(line : String) -> Bool {
-  let chars = line.to_array()
-  chars.length() > 13 &&
-  line.has_prefix("- ") &&
-  chars[2] >= 'A' &&
-  chars[2] <= 'Z' &&
-  line[3:].has_prefix(" against ")
+/// The judge's record of `x` and `y` among the plan's `bullets`, in the
+/// order it names them, and what follows its `: `.
+fn pair_record(
+  bullets : Array[String],
+  x : String,
+  y : String,
+) -> (String, String, String)? {
+  for bullet in bullets {
+    for pair in [(x, y), (y, x)] {
+      let prefix = "\{pair.0} against \{pair.1}: "
+      if bullet.has_prefix(prefix) {
+        return Some((pair.0, pair.1, bullet[prefix.length():].to_owned()))
+      }
+    }
+  }
+  None
 }
 
 ///|
@@ -58,21 +66,19 @@ pub fn concept_problems(plan : String) -> Array[String] {
   let found = []
   // Each concept's letter and its fields, in order.
   let concepts : Array[(String, Map[String, String])] = []
-  let judged = []
+  let judged : Array[String] = []
   let mut judge = false
   for line in lines {
     if concept_letter(line) is Some(letter) {
       concepts.push((letter, {}))
     } else if line.has_prefix("Judged by:") {
       judge = words(line[10:].to_owned()) >= fewest_words
-    } else if judge_line(line) {
-      judged.push(line[2:].to_owned())
-    } else if line.has_prefix("- ") && !concepts.is_empty() {
-      let parts = line[2:].split(": ").map(p => p.to_owned()).collect()
-      if parts.length() >= 2 && concept_fields.contains(parts[0]) {
-        concepts[concepts.length() - 1].1[parts[0]] = parts[1:]
-          .iter()
-          .join(": ")
+    } else if line.has_prefix("- ") {
+      let bullet = line[2:].to_owned()
+      judged.push(bullet)
+      if bullet.find(": ") is Some(at) && !concepts.is_empty() {
+        concepts[concepts.length() - 1].1[bullet[:at].to_owned()] = bullet[at +
+        2:].to_owned()
       }
     }
   }
@@ -109,24 +115,13 @@ pub fn concept_problems(plan : String) -> Array[String] {
     for j in (i + 1)..<concepts.length() {
       let x = concepts[i].0
       let y = concepts[j].0
-      let record = judged
-        .iter()
-        .find_first(l => {
-          l.has_prefix("\{x} against \{y}: ") ||
-          l.has_prefix("\{y} against \{x}: ")
-        })
-      guard record is Some(record) else {
+      let found_record = pair_record(judged, x, y)
+      guard found_record is Some((first, second, after)) else {
         found.push(
           "the judge's record holds no line for \{x} against \{y}: add `- \{x} against \{y}: <the winner shown \{x} first>, then <the winner shown \{y} first>. <the judge's reason>`",
         )
         continue
       }
-      let (first, second) = if record.has_prefix("\{x} against") {
-        (x, y)
-      } else {
-        (y, x)
-      }
-      let after = record["\{first} against \{second}: ".length():].to_owned()
       let (orders, reason) = match after.find(". ") {
         Some(at) => (after[:at].to_owned(), after[at + 2:].to_owned())
         None => (after.trim_end(chars=".").to_owned(), "")

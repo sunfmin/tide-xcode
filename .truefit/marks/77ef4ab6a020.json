@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The reviewer program `TIDE_XCODE_REVIEWER` names is always at hand for it.",
+  "source": "docs/adr/0089-concepts-are-equal-and-judged-by-another.md:11",
+  "why": "18c9: check's refusals, kept by project/concepts_test.mbt; the rest are what help design asks of the agent, or a rejected option's reason, which no code can check"
+}
