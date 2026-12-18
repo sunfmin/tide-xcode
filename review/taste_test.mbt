@@ -1938,6 +1938,60 @@ test "mac_sizing: a plain button outside a List stacking two lines of text is as
 }
 
 ///|
+test "repeated_text: a Mac window titled by the item read in its inspector, its heading saying it again, is told the window's title is that item's one title" {
+  // Peenar, QA of 0.1.108: under `wide` the window takes the opened bed's
+  // name, and the inspector headed it too (ADR 0090).
+  let title = line("navigation-title", "Carrots ‘Nantes’", [
+    300, 16, 120, 16,
+  ])
+  let inspector = el("inspector", "container", [1120, 52, 320, 848])
+  let heading = line("detail.title", "Carrots ‘Nantes’", [1136, 80, 288, 25])
+  let e = evidence("r1", [
+    capture(
+      "detail",
+      "detail",
+      [title, inspector, heading],
+      platform="macOS",
+      host="macOS",
+      size="1440x900",
+    ),
+  ])
+  let repeated = @review.run(
+      e.captures(),
+      e.captures().map(c => c.id()),
+      system(),
+    )
+    .map(f => f.finding())
+    .filter(f => f.rule() == "repeated_text")
+  assert_eq(repeated.map(f => f.key()), [
+    "repeated_text:detail/detail#navigation-title",
+  ])
+  assert_true(
+    repeated[0].fix().contains("the Mac window's title is the item's one title"),
+  )
+  // On an iPad the bar's title says it once the heading has scrolled away:
+  // the fix there is the general one.
+  let ipad = evidence("r1", [
+    capture(
+      "detail",
+      "detail",
+      [title, heading],
+      platform="iPadOS",
+      size="1440x900",
+    ),
+  ])
+  let fixes = @review.run(
+      ipad.captures(),
+      ipad.captures().map(c => c.id()),
+      system(),
+    )
+    .map(f => f.finding())
+    .filter(f => f.rule() == "repeated_text")
+    .map(f => f.fix())
+  assert_false(fixes.iter().any(f => f.contains("Mac")))
+}
+
+///|
 /// Peenar's plan of 12 beds on the Mac, in the QA trial of 0.1.108, where
 /// `review` warned 92 `mac_sizing` and 81 `spacing` on them: each bed a button
 /// sized by its metres at the plot's scale, the paths between them 19 pt
