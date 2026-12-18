@@ -240,6 +240,10 @@ test "reference: a plan of a place leaving a wide window bare under its marks wa
   assert_eq(referenced([(place(845.0), white)], Some(followed)), [
     "reference:list/list-loaded#bare",
   ])
+  // No grid of cells: the content is told to grow, `Fit`.
+  let fixes = bare_fixes(place(845.0), followed)
+  assert_eq(fixes.length(), 1)
+  assert_true(fixes[0].contains("Fit"))
   // Down to the window's foot: none.
   assert_eq(referenced([(place(1300.0), white)], Some(followed)), [])
   // A departure naming the iPad's window, or a kind whose content keeps
@@ -329,7 +333,8 @@ test "reference: a tool of one value's readout off the plan's size, or keeping t
 ///|
 /// A `Fit` grid of `rows` rows of four cells 241 by 253 points, 12 apart,
 /// from 154 down a regular-width iPad's window: Aptieka's kit.
-fn grid(rows : Int32) -> Json {
+/// `bottom_up` lists the rows from the last up, as a capture may.
+fn grid(rows : Int32, bottom_up~ : Bool = false) -> Json {
   let cells = []
   for r in 0..<rows {
     for c in 0..<4 {
@@ -343,7 +348,27 @@ fn grid(rows : Int32) -> Json {
       })
     }
   }
+  if bottom_up {
+    cells.rev_in_place()
+  }
   loaded(cells, platform="iPadOS", size="1032x1376")
+}
+
+///|
+/// The fixes of the bare findings on `capture`, read off a white picture,
+/// against the plan's Reference `followed`.
+fn bare_fixes(capture : Json, followed : String) -> Array[String] raise {
+  let e = evidence("r1", [capture])
+  let read = e.pictured().map(c => c.read_off(picture((255, 255, 255), [])))
+  @review.run(
+    e.read_off(read).captures(),
+    [],
+    system(),
+    reference?=@review.Reference::read(followed),
+  )
+  .map(f => f.finding())
+  .filter(f => f.key() == "reference:list/list-loaded#bare")
+  .map(f => f.fix())
 }
 
 ///|
@@ -353,18 +378,10 @@ test "reference: a Fit grid's remainder under its last row, less than a row, is 
   // Aptieka's v1: three rows to 937 of 1376, 32% under them, less than a
   // row's 265 pt: what `Fit` leaves at a whole number of columns.
   assert_eq(referenced([(grid(3), white)], Some(followed)), [])
+  // Its rows listed from the last up: the last row is still the lowest.
+  assert_eq(referenced([(grid(3, bottom_up=true), white)], Some(followed)), [])
   // Two rows to 672: more than a row bare, a grid at its `most`.
-  let e = evidence("r1", [grid(2)])
-  let read = e.pictured().map(c => c.read_off(white))
-  let fixes = @review.run(
-      e.read_off(read).captures(),
-      [],
-      system(),
-      reference?=@review.Reference::read(followed),
-    )
-    .map(f => f.finding())
-    .filter(f => f.key() == "reference:list/list-loaded#bare")
-    .map(f => f.fix())
+  let fixes = bare_fixes(grid(2), followed)
   assert_eq(fixes.length(), 1)
   assert_true(!fixes[0].contains("Fit"))
   assert_true(fixes[0].contains("Layout"))

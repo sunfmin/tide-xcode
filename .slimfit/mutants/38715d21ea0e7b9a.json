@@ -1,0 +1,22 @@
+{
+  "tree": "5cb41e749205ad90952d0673b77ccaf84e486561+d1fba762150c532c",
+  "picker": "codex:01a2896b-bd68-75b0-8eea-3949b1a14494:default",
+  "author": "claude-code:6899579f-37ee-51d8-80a2-53cec622cac2:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/reference.mbt:318:8: replace !(foot is Some(f) && f >= b.y + b.h) with true in Capture::bare [m-d3b0258894ed48d1]",
+        "why": "The grid fixture lists cells from top to bottom, so taking the last eligible element still finds the lowest row and leaves out-of-order captures untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/reference.mbt:408:20: replace grid with true in followed [m-731fa91f9c94ae2d]",
+        "why": "The new test checks the fix for a grid, so an ordinary wide layout could receive grid-specific advice without failing it.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 51
+}
