@@ -953,6 +953,13 @@ test "type_scale: a tool of one value's readout is its hero, not text its headin
   assert_eq(finds("type_scale", [small, row], plan=tool), [
     "type_scale:S/s#rows.title",
   ])
+  // Of two readout-sized texts, the larger is the hero, whichever comes
+  // first: the other, 30 pt, stays under a 40 pt heading.
+  let large = line("rows.title", "Jasmine", [16, 60, 300, 44], points=40.0)
+  large["heading"] = true
+  let unit = line("detail.unit", "ml", [16, 300, 300, 34], points=30.0)
+  assert_eq(finds("type_scale", [large, water(72.0), unit], plan=tool), [])
+  assert_eq(finds("type_scale", [large, unit, water(72.0)], plan=tool), [])
 }
 
 ///|

@@ -1,0 +1,36 @@
+{
+  "tree": "5023ea3bda8ff6931c00afd245ee5a30610a1e04+4c7e8d4c1fa80955",
+  "picker": "codex:01a28adf-ec45-7f61-bec9-29888ec2f00a:default",
+  "author": "claude-code:693d09e6-2c37-5522-8e12-cb5eb9febb23:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:896:10: replace !(hero is Some((_, most)) && most >= p) with true in taste [m-53f30bf666162947]",
+        "why": "Every tool fixture has at most one qualifying readout, so choosing the last eligible element instead of the largest may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:896:44: replace >= with < in taste [m-b8a492d143065d06]",
+        "why": "Selecting the smallest qualifying readout could survive because no fixture exercises competing readouts in increasing size order.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/taste.mbt:896:10: replace !(hero is Some((_, most)) && most >= p) with true in taste [m-07eeb76a045d3603]",
+        "why": "Every tool fixture has at most one qualifying readout, so choosing the last eligible element instead of the largest may go unnoticed.",
+        "outcome": null,
+        "first_outcome": "killed",
+        "gone": true
+      },
+      {
+        "name": "review/taste.mbt:896:44: replace >= with < in taste [m-5971cf819c1c4987]",
+        "why": "Selecting the smallest qualifying readout could survive because no fixture exercises competing readouts in increasing size order.",
+        "outcome": null,
+        "first_outcome": "killed",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 23
+}
