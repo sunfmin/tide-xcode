@@ -1517,3 +1517,9 @@ name = "the-starters-sidebar-shown-again-unfolded"
 says = "Collapsed at compact width, it leaves its columns detail-only, and unfolded, the list would stay hidden."
 source = "docs/adr/0073-a-session-folds.md:11"
 check = ["test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace"]
+
+[[promise]]
+name = "the-pane-before-a-selection-never-repeats-the-rows"
+says = "It never draws the sidebar's items again, and never one figure blown up to fill it."
+source = "docs/adr/0080-the-pane-before-a-selection-holds-a-decision.md:7"
+check = ["test the reviewer is told to warn on a pane that, before a selection, repeats the sidebar's rows or fills itself with one figure"]
