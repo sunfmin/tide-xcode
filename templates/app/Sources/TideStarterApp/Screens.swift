@@ -850,10 +850,13 @@ public struct ItemEditorScreen: View {
                     Button { send(.save) } label: { draft.id == nil ? Text(StarterWord.add) : Text("Save", bundle: .module) }
                         // The sheet's one thing to do, prominent: the
                         // Mac's confirmation is its default button already.
+                        // Either is filled with the tint, under white text:
+                        // the fill's, as the sheet's text tint is too light
+                        // for white on it in dark.
                         #if !os(macOS)
                         .buttonStyle(.borderedProminent)
-                        .tint(DesignTokens.Colors.accentFill)
                         #endif
+                        .tint(DesignTokens.Colors.accentFill)
                         .semantic(StarterID.save)
                 }
             }

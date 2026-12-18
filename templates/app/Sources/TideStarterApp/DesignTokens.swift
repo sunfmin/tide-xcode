@@ -10,7 +10,7 @@ public enum DesignTokens {
   public enum Colors {
     public static let textSecondary = adaptive(light: PlatformColor(rgb: 0x5C5C61), dark: PlatformColor(rgb: 0xAEAEB2))
     public static let textOnAccent = adaptive(light: PlatformColor(rgb: 0xFFFFFF), dark: PlatformColor(rgb: 0xFFFFFF))
-    public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x409CFF))
+    public static let accent = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x64B0FF))
     public static let accentFill = adaptive(light: PlatformColor(rgb: 0x0A5FCC), dark: PlatformColor(rgb: 0x0A5FCC))
     #if canImport(UIKit)
     public static let textPrimary = Color(uiColor: .label)

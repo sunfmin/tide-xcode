@@ -14,7 +14,7 @@
     "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
     "surface.grouped": { "light": "systemGroupedBackground", "dark": "systemGroupedBackground" },
     "surface.row": { "light": "secondarySystemGroupedBackground", "dark": "secondarySystemGroupedBackground" },
-    "accent": { "light": "#0A5FCC", "dark": "#409CFF" },
+    "accent": { "light": "#0A5FCC", "dark": "#64B0FF" },
     "accent.fill": { "light": "#0A5FCC", "dark": "#0A5FCC" }
   },
   "contrast": [

@@ -597,12 +597,12 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
     })
   }
   assert_eq(shown(accent), [
-    "universal 0x0A", "universal 0x40 dark", "mac 0x0A", "mac 0x0A dark",
+    "universal 0x0A", "universal 0x64 dark", "mac 0x0A", "mac 0x0A dark",
   ])
   // A fill that is the accent, or none, gives the Mac no color of its own.
   for
     fill in [
-      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#409CFF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#64B0FF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
     ] {
     let same = @tokens.read(
       @json.parse(
@@ -613,7 +613,7 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
       ),
     )
     assert_eq(shown(content_of(same, accent_path)), [
-      "universal 0x0A", "universal 0x40 dark",
+      "universal 0x0A", "universal 0x64 dark",
     ])
   }
   let icon = content("App/AppIcon.icon/icon.json")
@@ -1667,11 +1667,14 @@ test "the starter's accent reads as text in both appearances, and white on its f
   let reads = (a : @tokens.Rgb, b : String) => {
     @tokens.contrast(a, @tokens.Rgb::parse(b).unwrap()) >= 4.5
   }
-  // Black, a grouped row, and that row elevated, as in a split view's column.
-  for surface in ["#000000", "#1C1C1E", "#2C2C2E"] {
+  // Black, a grouped row, and that row elevated, as in a split view's
+  // column; and the glass of a bar's button on the iPad's sheet, as the
+  // editor's Cancel is drawn on it (iOS 27.2, at large and at
+  // accessibility3), a ground no token names.
+  for surface in ["#000000", "#1C1C1E", "#2C2C2E", "#3A3A3C", "#3B3B3D"] {
     assert_true(reads(value("accent", true), surface), msg=surface)
   }
-  for surface in ["#FFFFFF", "#F2F2F7"] {
+  for surface in ["#FFFFFF", "#F2F2F7", "#F4F4F8"] {
     assert_true(reads(value("accent", false), surface), msg=surface)
   }
   for dark in [false, true] {
@@ -1696,6 +1699,29 @@ test "the starter's accent reads as text in both appearances, and white on its f
   }
   assert_eq(failed("#0A5FCC", "#0A5FCC"), pairs("dark"))
   assert_eq(failed("#409CFF", "#409CFF"), pairs("light"))
+}
+
+///|
+test "the starter's editor fills its Save with accent.fill on every platform: the Mac's default button is filled with the tint, under white" {
+  let swift = @project.template_text("Sources/TideStarterApp/Screens.swift")
+  guard swift.find("Button { send(.save) }") is Some(start) else {
+    fail("no Save")
+  }
+  let rest = swift[start:].to_owned()
+  guard rest.find(".semantic(StarterID.save)") is Some(end) else {
+    fail("no Save's id")
+  }
+  let save = rest[:end].to_owned()
+  // After the last platform branch, so the Mac's takes it too: the sheet's
+  // own tint, the accent, is too light for white on it in dark.
+  let shared = match save.rev_find("#endif") {
+    Some(i) => save[i:].to_owned()
+    None => save
+  }
+  assert_true(
+    shared.contains(".tint(DesignTokens.Colors.accentFill)"),
+    msg=save,
+  )
 }
 
 ///|
