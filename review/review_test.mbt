@@ -1818,6 +1818,21 @@ test "the reviewer is told to warn on the starter's list kept with no reason, as
 }
 
 ///|
+test "the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason" {
+  let told = @review.instructions
+  for
+    line in [
+      "a leading control in every row whose meaning no label says", "A reason in the plan is not on the screen",
+      "A to-do's check needs no label",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  // Raised as a kept habit's is: it never stands and none hides it.
+  let at = told.find("A reason in the plan is not on the screen").unwrap()
+  assert_true(told[at:].contains("AD-148 first in its `guidance`"))
+}
+
+///|
 test "the reviewer is told to warn on a signature drawn in the sidebar beside an empty pane, as on a kept habit" {
   let told = @review.instructions
   for
