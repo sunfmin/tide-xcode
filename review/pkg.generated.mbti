@@ -53,6 +53,8 @@ pub fn known_set(@json.Json) -> Array[Known] raise @input.InputError
 
 pub fn one_version(Bytes, Bytes) -> Bool
 
+pub fn orders_agree(Preference, Preference) -> Bool
+
 pub fn pictured(String, String) -> @json.Json
 
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json
@@ -81,7 +83,7 @@ pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array
 
 pub fn scope(Evidence, Evidence?) -> Scope
 
-pub fn settle(Side, Side) -> Taste
+pub fn settle((Side, Margin), (Side, Margin)) -> Taste
 
 pub let severity_rule : String
 
@@ -138,6 +140,7 @@ pub impl @json.ToJson for Capture
 pub struct Compared {
   capture : String
   taste : Taste
+  agreed : Bool
   reasons : FixedArray[String]
 }
 pub fn Compared::key(Self) -> String
@@ -157,6 +160,7 @@ pub fn Comparison::text(Self) -> String
 pub struct Critique {
   capture : Capture
   verdict : String
+  revision : (String, String)?
   reason : String
   by : String
 }
@@ -313,6 +317,12 @@ pub fn Known::id(Self) -> String
 pub fn Known::sides(Self) -> (Shown, Shown)
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Margin {
+  Clear
+  Slight
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Order {
   NewFirst
   ApprovedFirst
@@ -328,6 +338,7 @@ pub struct Outcome {
   corrected : FixedArray[String]
   review : FixedArray[Judged]
   compared : FixedArray[Compared]
+  orders : Agreement
   unused : FixedArray[String]
 }
 pub fn Outcome::blocking(Self) -> Array[String]
@@ -340,8 +351,10 @@ pub struct Preference {
   capture : String
   order : Order
   preferred : Side
+  margin : Margin
   reason : String
 }
+pub fn Preference::choice(Self) -> (Side, Margin)
 pub fn Preference::read(@json.Json, Comparison) -> Self raise @input.InputError
 pub impl @json.ToJson for Preference
 

@@ -1,19 +1,32 @@
-# 0020 · Taste judged in pairs, with the owner's critiques
+# 0020 · Taste judged in pairs, trusted on large gaps
 
-Accepted 2026-12-14. Decided by the implementing agent for Felix, under ADR 0003, on his brief of that day: “For taste, the reviewer compares, never scores alone … a disagreement between orders goes to the owner as a tie.”
+Accepted 2026-12-14, under ADR 0003. Revised 2026-12-18 on the owner's decision that the judge is calibrated to an external bar, not to his choices.
 
 ## Evidence
 
-Single-screen scores by a vision model agree with people at about chance on hierarchy and ease of use; pairwise comparison beats them by 8–11 points (WebDevJudge, arXiv 2510.18560: GPT-4.1 70.3% against 60.9%; MLLM as a UI Judge, arXiv 2510.08783). Order changes the verdict in 10–17% of pairs. Without the screenshot a judge loses about 10 points. Recalled designer critiques raised critique quality 55% (UICrit, arXiv 2407.08850). Designers agree weakly among themselves (DesignPref, arXiv 2511.20513, α = 0.25), and a written correction carries more than a ranking (arXiv 2509.16779).
+Pairwise beats single scores by 8–11 points (arXiv 2510.18560, 2510.08783). Judges are about 90% right on large gaps, 50% on near-ties (2510.08783), and fall near chance once both orders must agree (WiserUI-Bench, 2505.05026). Designers agree weakly (DesignPref, α = 0.25), and a correction carries more than a ranking (2509.16779).
 
 ## Method
 
-So the reviewer gets each capture's image and view tree. A yes/no rubric comes from the catalog's `question`s, asked only of taste entries a reviewer judges: native app or ported website (AD-165), and on the Mac a stretched iOS layout (AD-166). A no is a Review item. Taste is never scored alone. `review run` asks a fresh reviewer to compare each changed capture with the base's capture of its id, the one last reviewed, in both orders. Preferred in both is better. The base preferred in both is a Warning. Orders that disagree are a tie, for the owner; a tie does not block.
+`review run` asks a fresh reviewer to compare each changed capture of the sample with the base's, in both orders, saying a margin, `clear` or `slight`. Preferred in both orders by a clear margin is better; the base so preferred is a Warning. A disagreement or a slight margin is a tie, for the owner, and never blocks. `review check` answers the run's order agreement. A yes/no rubric comes from the catalog's `question`s; a no is a Review item.
 
 ## The owner's critiques
 
-The owner's taste memory is a critiques file. It holds each capture they rejected or commented on (lightbox, Moonlight) with a one-line reason. The three most alike, by shared screen, state, platform, element ids and roles (at least 0.3), go into the request and each comparison. A reason given twice (letter pairs ≥ 0.5 alike) is answered as recurring, to propose as a review rule in an issue.
+A critiques file keeps what the owner rejected, commented on or revised, each with a one-line reason; the three most alike (≥ 0.3 shared) go into each comparison. A reason given twice is answered as recurring, a rule to propose. The owner is asked for a revision, what to change to what and why, never which of two they prefer.
+
+## Calibration
+
+`bench calibrate` (bench/README.md) measures the judge on 42 known pairs, before and after a change: 20 trial revisions (a fault found, then corrected), 6 starter lists against distinctive apps, 16 WiserUI-Bench web A/B winners (CC BY-NC-SA 4.0, kept in a cache, never committed). Its mobile pairs are one picture of both; UICrit needs RICO's screenshots and DesignPref was not fetched.
+
+On 2026-12-18, two runs each, Opus asked as `scripts/qa-reviewer.sh` asks:
+
+| | orders agreed | right / wrong / tie | wrong warnings, app pairs |
+|---|---|---|---|
+| before | 37, 35 of 42 | 25/12/5, 26/9/7 | 3, 2 |
+| margin | 37, 36 of 42 | 10/6/26 both | 0, 0 |
+
+With a margin, every decided app pair was right (9 and 10 of 20; starters all ties). On web A/B pairs a clear margin was wrong 6 of 6: conversion is not what it judges.
 
 ## Not yet
 
-Best-of-n variants for a new screen have no published evidence for UI. They wait for a measurement against the owner's choices, as does this judge's agreement with them: on 2026-12-14 TodoTide had no owner verdict in Moonlight and no lightbox project.
+Best-of-n variants for a new screen have no published evidence for UI, and are not made.

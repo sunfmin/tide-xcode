@@ -9,6 +9,7 @@ fn known_pairs(n : Int32) -> Array[@review.Known] raise {
     "worse": {
       "evidence": Json::string("~/v1/evidence.json"),
       "capture": Json::string("list/list-loaded@iOS"),
+      "image": Json::string("~/shown/1.png"),
     },
   })
   @review.known_set({
@@ -34,7 +35,8 @@ fn answered_by(
           @review.Preference::read(
             {
               "kind": "tide-xcode.preference",
-              "version": 1,
+              "version": 2,
+              "margin": "clear",
               "preferred": Json::string(
                 if j == 0 {
                   choices[i].0

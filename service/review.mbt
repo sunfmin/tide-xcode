@@ -314,10 +314,15 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           ).unwrap_or([])
         }
       })
-      preferences = @async.all(
+      let answers = @async.all(
         asked.map(c => () => compare(c)),
         max_concurrency=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
-      ).filter_map(p => p)
+      )
+      let orders = @review.agreement(answers)
+      say(
+        "review run: the two orders preferred the same capture in \{orders.agreed} of \{orders.pairs} pairs",
+      )
+      preferences = answers.filter_map(p => p)
     })
     @review.Record::new(
       digest,

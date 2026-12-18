@@ -1,7 +1,8 @@
 // Taste judged in pairs: changed captures, a sample of each scenario's
 // variants, each against the one last reviewed of its id, asked of the
-// reviewer in both orders. Orders that disagree are a tie, for the owner.
-// ADR 0003 records why, ADR 0078 why a sample.
+// reviewer in both orders. Orders that disagree, or a margin either calls
+// slight, are a tie, for the owner. ADR 0003 and ADR 0020 record why, ADR
+// 0078 why a sample.
 
 ///|
 /// The kind of a comparison `review run` asks the reviewer.
@@ -14,9 +15,9 @@ pub let preference_kind : String = "tide-xcode.preference"
 ///|
 /// What the reviewer is told of a comparison, before its data.
 pub let comparison_instructions : String =
-  #|You compare two captures of one screen, in one state and variant: `first` and `second`, each its `image` and its `elements`. Judge which is the better design as a skilled designer of the platform would: hierarchy, restraint, spacing, type, and whether it feels native. Weigh the owner's `critiques` of similar screens. Say which you prefer even when they are close; order tells you nothing.
+  #|You compare two captures of one screen, in one state and variant: `first` and `second`, each its `image` and its `elements`. Judge which is the better design as a skilled designer of the platform would: hierarchy, restraint, spacing, type, and whether it feels native. Weigh the owner's `critiques` of similar screens. Say which you prefer even when they are close; order tells you nothing. Then say by how much: `clear` only when a skilled designer would not hesitate, as when one shows a fault the other corrects (text cut or overlapping, a broken hierarchy, a control that is not the platform's) or is plainly calmer and more legible; `slight` when they are close, or differ in taste alone. A clear answer can block the change, so give it only for a large gap.
   #|
-  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.preference", "version": 1, "preferred": "first" | "second", "reason": "<one line: what in the captures decided it>"}.
+  #|Answer one JSON object and nothing else: {"kind": "tide-xcode.preference", "version": 2, "preferred": "first" | "second", "margin": "clear" | "slight", "reason": "<one line: what in the captures decided it>"}.
 
 ///|
 /// Which capture a comparison shows first.
@@ -53,14 +54,36 @@ fn Side::code(self : Side) -> String {
 }
 
 ///|
+/// By how much the reviewer preferred one capture: a judge is right on
+/// large gaps and near chance on close ones (ADR 0020), so only a clear
+/// margin, in both orders, settles a pair.
+#derive(Eq, Debug)
+pub(all) enum Margin {
+  /// A gap a skilled designer would not hesitate on.
+  Clear
+  /// Close, or a difference of taste alone.
+  Slight
+}
+
+///|
+fn Margin::code(self : Margin) -> String {
+  match self {
+    Clear => "clear"
+    Slight => "slight"
+  }
+}
+
+///|
 /// What two orders of one pair settle.
 #derive(Eq, Debug)
 pub(all) enum Taste {
-  /// Preferred over the approved capture in both orders.
+  /// Preferred over the approved capture in both orders, by a clear margin.
   Better
-  /// The approved capture preferred in both orders: a warning.
+  /// The approved capture preferred in both orders, by a clear margin: a
+  /// warning.
   Worse
-  /// The orders disagree: the owner decides.
+  /// The orders disagree, or either calls the margin slight: the owner
+  /// decides, and nothing blocks.
   Tie
 }
 
@@ -79,15 +102,30 @@ pub impl ToJson for Taste with fn to_json(self) {
 }
 
 ///|
-/// What the reviewer's answers in the two orders settle: the changed
-/// capture is better only when preferred in both, worse only when the
-/// approved one is; otherwise its position decided, and that is a tie.
-pub fn settle(new_first : Side, approved_first : Side) -> Taste {
+/// What the reviewer's answers in the two orders settle, each the side it
+/// preferred and by how much: the changed capture is better only when
+/// preferred in both by a clear margin, worse only when the approved one
+/// is; otherwise its position decided, or the gap is too small to trust,
+/// and that is a tie.
+pub fn settle(
+  new_first : (Side, Margin),
+  approved_first : (Side, Margin),
+) -> Taste {
   match (new_first, approved_first) {
-    (First, Second) => Better
-    (Second, First) => Worse
+    ((First, Clear), (Second, Clear)) => Better
+    ((Second, Clear), (First, Clear)) => Worse
     _ => Tie
   }
+}
+
+///|
+/// Whether the two orders of one pair preferred the same capture, whatever
+/// the margin.
+pub fn orders_agree(
+  new_first : Preference,
+  approved_first : Preference,
+) -> Bool {
+  new_first.preferred != approved_first.preferred
 }
 
 ///|
@@ -271,7 +309,14 @@ pub struct Preference {
   capture : String
   order : Order
   preferred : Side
+  margin : Margin
   reason : String
+}
+
+///|
+/// The side the reviewer preferred and by how much.
+pub fn Preference::choice(self : Preference) -> (Side, Margin) {
+  (self.preferred, self.margin)
 }
 
 ///|
@@ -281,27 +326,38 @@ pub impl ToJson for Preference with fn to_json(self) {
     "capture": Json::string(self.capture),
     "order": Json::string(self.order.code()),
     "preferred": Json::string(self.preferred.code()),
+    "margin": Json::string(self.margin.code()),
     "reason": Json::string(self.reason),
   }
 }
 
 ///|
-/// The reviewer's answer to `asked` read, refused unless it names a side.
+/// The reviewer's answer to `asked` read, refused unless it names a side
+/// and a margin.
 /// Each comparison is one reviewer started on it alone, so its answer is
 /// that comparison's: a `comparison` it echoes, right or wrong, is ignored.
 pub fn Preference::read(
   json : Json,
   asked : Comparison,
 ) -> Preference raise @input.InputError {
-  let o = @input.Obj::stamped(json, "the preference", preference_kind, 1, [
-    "comparison", "preferred", "reason",
+  let o = @input.Obj::stamped(json, "the preference", preference_kind, 2, [
+    "comparison", "preferred", "margin", "reason",
   ])
   let preferred = side(o)
+  let margin = match o.string_or_none("margin") {
+    Some("clear") => Clear
+    Some("slight") => Slight
+    s =>
+      raise @input.BadInput(
+        "\{o.at("margin")} is `\{s.unwrap_or("")}`: it is `clear` for a gap a skilled designer would not hesitate on, else `slight`",
+      )
+  }
   {
     comparison: asked.digest,
     capture: asked.capture,
     order: asked.order,
     preferred,
+    margin,
     reason: o.string("reason"),
   }
 }
@@ -320,10 +376,11 @@ fn side(o : @input.Obj) -> Side raise @input.InputError {
 }
 
 ///|
-/// A preference as a record holds it.
+/// A preference as a record holds it; one a record from before margins
+/// holds is slight, as it claimed no large gap.
 fn preference(json : Json, path : String) -> Preference raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "comparison", "capture", "order", "preferred", "reason",
+    "comparison", "capture", "order", "preferred", "margin", "reason",
   ])
   let order = match o.string("order") {
     "new_first" => NewFirst
@@ -331,11 +388,17 @@ fn preference(json : Json, path : String) -> Preference raise @input.InputError 
     s => raise @input.BadInput("\{o.at("order")} `\{s}` is no order")
   }
   let preferred = side(o)
+  let margin = match o.string_or_none("margin") {
+    Some("clear") => Clear
+    None | Some("slight") => Slight
+    Some(s) => raise @input.BadInput("\{o.at("margin")} `\{s}` is no margin")
+  }
   {
     comparison: o.string("comparison"),
     capture: o.string("capture"),
     order,
     preferred,
+    margin,
     reason: o.string("reason"),
   }
 }
@@ -346,6 +409,8 @@ fn preference(json : Json, path : String) -> Preference raise @input.InputError 
 pub struct Compared {
   capture : String
   taste : Taste
+  /// Whether both orders preferred the same capture, whatever the margin.
+  agreed : Bool
   reasons : FixedArray[String]
 }
 
@@ -361,6 +426,7 @@ pub impl ToJson for Compared with fn to_json(self) {
     "key": Json::string(self.key()),
     "capture": Json::string(self.capture),
     "result": Json::string(self.taste.code()),
+    "orders": Json::string(if self.agreed { "agreed" } else { "disagreed" }),
     "reasons": ToJson::to_json(self.reasons),
     "decided_by": Json::string(
       if self.taste == Tie {

@@ -1,7 +1,7 @@
 {
  "kind": "tide-xcode.calibration-set",
  "version": 1,
- "about": "Pairs of one screen whose better capture is known, for `bench calibrate` (bench/README.md). Images are neutral copies under ~/.cache/tide-xcode/calibration/shown, made by the set's builder; WiserUI-Bench (CC BY-NC-SA 4.0) is not redistributed: only its pair ids are here.",
+ "about": "Pairs of one screen whose better capture is known, for `bench calibrate` (bench/README.md), written by scripts/calibration-set.py. Images are neutral copies under ~/.cache/tide-xcode/calibration/shown; WiserUI-Bench (CC BY-NC-SA 4.0) is not redistributed: only its pair ids are here.",
  "pairs": [
   {
    "id": "calico-v1-v2",

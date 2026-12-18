@@ -37,7 +37,7 @@ case $request in
                 echo '{"kind":"tide-xcode.restated","version":1,"restated":[{"finding":0,"standing":0}]}'
                 exit 0 ;;
         esac
-        printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"
+        printf '{"kind":"tide-xcode.preference","version":2,"comparison":"%s","preferred":"first","margin":"clear","reason":"The first reads more calmly."}\n' "${REVIEWER_ECHO:-$digest}"
         exit 0 ;;
 esac
 # Each capture's detail file is there to Read while the reviewer runs.

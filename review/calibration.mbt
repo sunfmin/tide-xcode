@@ -141,12 +141,6 @@ fn ratio(n : Int32, of : Int32) -> Json {
 }
 
 ///|
-/// Whether the two orders of one pair named the same capture.
-fn same_capture(new_first : Preference, approved_first : Preference) -> Bool {
-  new_first.preferred != approved_first.preferred
-}
-
-///|
 /// The agreement of answers to comparisons asked a pair at a time, its two
 /// orders adjacent: a pair is counted when both are answered.
 pub fn agreement(answers : Array[Preference?]) -> Agreement {
@@ -155,7 +149,7 @@ pub fn agreement(answers : Array[Preference?]) -> Agreement {
   for i = 0; i + 1 < answers.length(); i = i + 2 {
     guard answers[i] is Some(a) && answers[i + 1] is Some(b) else { continue }
     pairs += 1
-    if same_capture(a, b) {
+    if orders_agree(a, b) {
       agreed += 1
     }
   }
@@ -210,7 +204,7 @@ pub fn calibrate(
       }
       kept.push(Some(a))
       kept.push(Some(b))
-      let taste = settle(a.preferred, b.preferred)
+      let taste = settle(a.choice(), b.choice())
       if taste == Tie {
         ties += 1
       } else if taste == expected(i) {

@@ -1,10 +1,12 @@
 ///|
 /// The reviewer's answers to every comparison of `r`: `new_first` in the
-/// order that shows the changed capture first, `approved_first` in the other.
+/// order that shows the changed capture first, `approved_first` in the other,
+/// each by `margin`.
 fn prefer(
   r : @review.Request,
   new_first : String,
   approved_first : String,
+  margin~ : String = "clear",
 ) -> Array[@review.Preference] raise {
   r
   .comparisons()
@@ -16,8 +18,9 @@ fn prefer(
     @review.Preference::read(
       {
         "kind": "tide-xcode.preference",
-        "version": 1,
+        "version": 2,
         "comparison": Json::string(c.digest()),
+        "margin": Json::string(margin),
         "preferred": Json::string(
           if order == "new_first" {
             new_first
@@ -57,11 +60,44 @@ fn recorded(
 }
 
 ///|
-test "settle: a choice that follows the order is a tie" {
-  assert_eq(@review.settle(First, Second), Better)
-  assert_eq(@review.settle(Second, First), Worse)
-  assert_eq(@review.settle(First, First), Tie)
-  assert_eq(@review.settle(Second, Second), Tie)
+test "settle: a choice that follows the order is a tie, and so is one either order calls slight" {
+  assert_eq(@review.settle((First, Clear), (Second, Clear)), Better)
+  assert_eq(@review.settle((Second, Clear), (First, Clear)), Worse)
+  assert_eq(@review.settle((First, Clear), (First, Clear)), Tie)
+  assert_eq(@review.settle((Second, Clear), (Second, Clear)), Tie)
+  assert_eq(@review.settle((First, Slight), (Second, Clear)), Tie)
+  assert_eq(@review.settle((Second, Clear), (First, Slight)), Tie)
+}
+
+///|
+test "a slight margin never blocks: the approved one preferred in both orders, but slightly, is a tie" {
+  let r = changed()
+  let o = outcome(
+    r,
+    Some(recorded(r, prefer(r, "second", "first", margin="slight"))),
+  )
+  assert_eq(o.get("status"), Some("pass"))
+  guard o.get("compared") is Some(Array([Object(c), ..])) else {
+    fail("no compared")
+  }
+  assert_eq(c.get("result"), Some("tie"))
+  assert_eq(c.get("orders"), Some("agreed"))
+  assert_eq(c.get("decided_by"), Some("owner"))
+}
+
+///|
+test "review check says how often the two orders preferred the same capture" {
+  let r = changed()
+  let follows = outcome(r, Some(recorded(r, prefer(r, "first", "first"))))
+  assert_eq(
+    follows.get("order_consistency"),
+    Some({ "pairs": 4, "agreed": 0, "rate": 0 }),
+  )
+  let steady = outcome(r, Some(recorded(r, prefer(r, "first", "second"))))
+  assert_eq(
+    steady.get("order_consistency"),
+    Some({ "pairs": 4, "agreed": 4, "rate": 1 }),
+  )
 }
 
 ///|
@@ -104,6 +140,7 @@ test "a pair whose two orders disagree is a tie for the owner, and does not bloc
   assert_eq(compared.length(), 4)
   guard compared[0] is Object(tie) else { fail("not an object") }
   assert_eq(tie.get("result"), Some("tie"))
+  assert_eq(tie.get("orders"), Some("disagreed"))
   assert_eq(tie.get("decided_by"), Some("owner"))
   assert_eq(tie.get("key"), Some("taste:S/s@iOS,390x844,light,en,large"))
   assert_eq(
@@ -147,15 +184,16 @@ test "a record missing a comparison in either order is incomplete" {
 }
 
 ///|
-test "a preference is its comparison's whatever id it echoes, and refused without a side" {
+test "a preference is its comparison's whatever id it echoes, and refused without a side or a margin" {
   let asked = changed().comparisons()
-  let answer = (comparison : String, preferred : String) => {
+  let answer = (comparison : String, preferred : String, margin : Json) => {
     @review.Preference::read(
       {
         "kind": "tide-xcode.preference",
-        "version": 1,
+        "version": 2,
         "comparison": Json::string(comparison),
         "preferred": Json::string(preferred),
+        "margin": margin,
         "reason": "close",
       },
       asked[0],
@@ -165,17 +203,26 @@ test "a preference is its comparison's whatever id it echoes, and refused withou
     }
   }
   let own = asked[0].digest()
-  assert_eq(answer(asked[1].digest(), "first"), own)
-  assert_eq(answer("fnv1a64:0000000000000000", "second"), own)
+  assert_eq(answer(asked[1].digest(), "first", "slight"), own)
+  assert_eq(answer("fnv1a64:0000000000000000", "second", "clear"), own)
   assert_true(
-    answer(asked[0].digest(), "neither").contains("a choice even when close"),
+    answer(asked[0].digest(), "neither", "clear").contains(
+      "a choice even when close",
+    ),
+  )
+  assert_true(
+    answer(asked[0].digest(), "first", Json::null()).contains("else `slight`"),
+  )
+  assert_true(
+    answer(asked[0].digest(), "first", "huge").contains("else `slight`"),
   )
   // An answer that names no comparison is its comparison's too.
   let bare = @review.Preference::read(
     {
       "kind": "tide-xcode.preference",
-      "version": 1,
+      "version": 2,
       "preferred": "first",
+      "margin": "clear",
       "reason": "close",
     },
     asked[0],
@@ -422,4 +469,44 @@ test "a scenario changed in many variants is compared in the fewest that show ea
     assert_eq(asked[i].order, NewFirst)
     assert_eq(asked[i + 1].order, ApprovedFirst)
   }
+}
+
+///|
+test "the owner's revision is kept as what to change, to what, and why; one without both is refused" {
+  let shown = ToJson::to_json(capture("A", "s", [text("t")]))
+  let read = (revision : Map[String, Json]) => {
+    let entry : Map[String, Json] = {
+      "capture": shown,
+      "verdict": "revised",
+      "reason": "a found mushroom is not a done task",
+      "by": "Felix",
+    }
+    for k, v in revision {
+      entry[k] = v
+    }
+    @review.critiques({
+      "kind": "tide-xcode.critiques",
+      "version": 1,
+      "critiques": [Json::object(entry)],
+    })
+  }
+  let kept = read({
+    "change": "the line through a found mushroom's name",
+    "to": "the name as it is, the filled check alone saying found",
+  })
+  guard ToJson::to_json(kept[0]) is Object(o) else { fail("not an object") }
+  assert_eq(o.get("verdict"), Some("revised"))
+  assert_eq(o.get("change"), Some("the line through a found mushroom's name"))
+  assert_eq(
+    o.get("to"),
+    Some("the name as it is, the filled check alone saying found"),
+  )
+  let refused = try {
+    read({ "change": "the line" }) |> ignore
+    ""
+  } catch {
+    @input.BadInput(m) => m
+    _ => "other"
+  }
+  assert_true(refused.contains("`to`"), msg=refused)
 }
