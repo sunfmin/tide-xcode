@@ -1,6 +1,7 @@
-// Taste judged in pairs: each changed capture against the one last
-// reviewed of its id, asked of the reviewer in both orders. Orders that
-// disagree are a tie, for the owner. ADR 0003 records why.
+// Taste judged in pairs: changed captures, a sample of each scenario's
+// variants, each against the one last reviewed of its id, asked of the
+// reviewer in both orders. Orders that disagree are a tie, for the owner.
+// ADR 0003 records why, ADR 0078 why a sample.
 
 ///|
 /// The kind of a comparison `review run` asks the reviewer.
@@ -109,8 +110,9 @@ pub fn Comparison::text(self : Comparison) -> String {
 }
 
 ///|
-/// The comparisons of a review request's JSON: each changed capture against
-/// its approved one, in both orders, with the critiques recalled for it.
+/// The comparisons of a review request's JSON: each changed capture of the
+/// sample (`sampled`) against its approved one, in both orders, with the
+/// critiques recalled for it.
 pub fn comparisons(request : Json) -> Array[Comparison] {
   guard request is Object(r) &&
     r.get("scope") is Some(Array(scope)) &&
@@ -126,11 +128,8 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
     _ => []
   }
   let asked = []
-  for old in approved {
-    let capture = id(old)
-    guard scope.iter().find_first(c => id(c) == capture) is Some(new) else {
-      continue
-    }
+  for pair in sampled(approved, scope, id) {
+    let (capture, new, old) = pair
     let critiques = match recalled.iter().find_first(c => id(c) == capture) {
       Some(Object(c)) => c.get("critiques").unwrap_or(Json::array([]))
       _ => Json::array([])
@@ -161,6 +160,95 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
     }
   }
   asked
+}
+
+///|
+/// The changed captures a request's taste is compared in, each with its
+/// approved one, in `approved`'s order: of each screen, state and platform,
+/// the fewest, picked greedily and first in order on a tie, that show each
+/// value of each other axis of its variants (size, appearance, locale, text
+/// size) at least once. Taste is the scenario's, alike in its variants, so
+/// one small change does not cost a comparison per variant; a fault of one
+/// variant is the rules' and the verdict's, which see every capture of
+/// scope.
+fn sampled(
+  approved : Array[Json],
+  scope : Array[Json],
+  id : (Json) -> String,
+) -> Array[(String, Json, Json)] {
+  let pairs = approved.filter_map(old => {
+    let capture = id(old)
+    scope
+    .iter()
+    .find_first(c => id(c) == capture)
+    .map(new => (capture, new, old))
+  })
+  let families : Map[String, Array[Int32]] = Map([])
+  for i, pair in pairs {
+    let key = family(pair.1)
+    match families.get(key) {
+      Some(members) => members.push(i)
+      None => families[key] = [i]
+    }
+  }
+  let picked = []
+  for _, members in families {
+    let shows = members.map(i => axes(pairs[i].1))
+    let unseen = []
+    for values in shows {
+      for v in values {
+        if !unseen.contains(v) {
+          unseen.push(v)
+        }
+      }
+    }
+    // At least one, though its variants have no axis: a capture picked
+    // already shows nothing unseen, so it is never picked again.
+    while true {
+      let mut best = 0
+      let mut most = -1
+      for m, values in shows {
+        let n = values.filter(v => unseen.contains(v)).length()
+        if n > most {
+          best = m
+          most = n
+        }
+      }
+      picked.push(members[best])
+      unseen.retain(v => !shows[best].contains(v))
+      if unseen.is_empty() {
+        break
+      }
+    }
+  }
+  picked.sort()
+  picked.map(i => pairs[i])
+}
+
+///|
+/// A capture's screen, state and platform: what its variants share.
+fn family(c : Json) -> String {
+  guard c is Object(o) else { "" }
+  let field = (j : Json?) => {
+    guard j is Some(String(s)) else { "" }
+    s
+  }
+  let platform = match o.get("variant") {
+    Some(Object(v)) => field(v.get("platform"))
+    _ => ""
+  }
+  "\{field(o.get("screen"))}/\{field(o.get("state"))}@\{platform}"
+}
+
+///|
+/// Each value of a capture's variant but its platform, as `axis=value`.
+fn axes(c : Json) -> Array[String] {
+  guard c is Object(o) && o.get("variant") is Some(Object(v)) else { [] }
+  v
+  .iter()
+  .filter(kv => kv.0 != "platform")
+  .map(kv => "\{kv.0}=\{kv.1.stringify()}")
+  .collect()
 }
 
 ///|

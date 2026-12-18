@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "Each part holds its share of `scope`, every other field whole, and a `part` field.",
+  "source": "docs/adr/0077-a-small-change-costs-a-small-review.md:9"
+}
