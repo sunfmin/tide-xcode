@@ -114,16 +114,16 @@ enum Accessibility {
         }
     }
 
-    /// `element`'s `text` as it is drawn: the font of its smallest run, and
-    /// its words set in their fonts, nil where a run's font is not named or
-    /// is none this process can make. A run of no attributes parts the
-    /// texts a control's label joins, as on iOS (`Evidence.pieces`), and is
-    /// kept so. Its AppKit control's font, or the attributed text of a
-    /// SwiftUI `Text`, or the attributed label of its control, names them
-    /// (macOS 27.2). A control's label is said in the system's 13 pt
-    /// regular when `.accessibilityLabel` sets it, whatever the control
-    /// draws: where the fonts of the texts `drawn` in its frame are not the
-    /// label's, it is set in the least of those.
+    /// `element`'s `text` as it is drawn: the font most of it is set in
+    /// (`TextFont.most`), and its words set in their fonts, nil where a
+    /// run's font is not named or is none this process can make. A run of
+    /// no attributes parts the texts a control's label joins, as on iOS
+    /// (`Evidence.pieces`), and is kept so. Its AppKit control's font, or
+    /// the attributed text of a SwiftUI `Text`, or the attributed label of
+    /// its control, names them (macOS 27.2). A control's label is said in
+    /// the system's 13 pt regular when `.accessibilityLabel` sets it,
+    /// whatever the control draws: where the fonts of the texts `drawn` in
+    /// its frame are not the label's, it is set in the least of those.
     static func typeset(_ element: NSObject, text: String?, drawn: () -> [(name: String, points: Double)] = { [] }) -> (font: TextFont?, words: NSAttributedString?) {
         if let own = (element as? NSCell)?.font ?? (element as? NSTextView)?.font ?? (element as? NSControl)?.font {
             return (TextFont(name: own.fontName, points: own.pointSize), text.flatMap { $0.isEmpty ? nil : NSAttributedString(string: $0, attributes: [.font: own]) })
@@ -148,7 +148,8 @@ enum Accessibility {
             guard let font = run.font, let made = Accessibility.font(named: font.name, size: font.points) else { known = false; continue }
             words.addAttribute(.font, value: made, range: run.range)
         }
-        return (TextFont.least(fonts(runs.compactMap(\.font))), known ? words : nil)
+        let set = runs.compactMap { run in run.font.map { (font: TextFont(name: $0.name, points: $0.points), length: run.range.length) } }
+        return (TextFont.most(set), known ? words : nil)
     }
 
     /// `element`'s `text` as accessibility gives it attributed: the value's
@@ -724,8 +725,11 @@ final class Canvas {
                     multiline: mapped == "text_field" && Canvas.multiline(element),
                     // Broken inside a word, as on iOS (`Evidence.misfit`).
                     truncated: misfit.broken,
-                    // The sidebar sets each text of a row to one line.
-                    overflows: misfit.overflows, needs: misfit.needs,
+                    // The sidebar sets each text of a row to one line. Of a
+                    // label joining texts of several fonts (a question, its
+                    // year and its wrapped answer, combined), which line
+                    // each draws is not said: none is held to the widest's.
+                    overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: typeset.font,
@@ -791,6 +795,17 @@ final class Canvas {
             all.words = all.words.filter { !area.intersects($0) }
             all = all.then(own)
         }
+    }
+
+    /// Whether the texts `words` joins (`Evidence.pieces`) are set in one
+    /// font: each its smallest run's.
+    static func oneFont(_ words: NSAttributedString?) -> Bool {
+        let fonts = (words.map(Evidence.pieces) ?? []).map { piece in
+            var fonts: [NSFont] = []
+            piece.enumerateAttribute(.font, in: NSRange(location: 0, length: piece.length)) { font, _, _ in (font as? NSFont).map { fonts.append($0) } }
+            return TextFont.least(fonts.map { TextFont(name: $0.fontName, points: $0.pointSize) })
+        }
+        return !fonts.contains { $0 != fonts.first }
     }
 
     /// Each layer that draws words in `window`, with its screen frame.

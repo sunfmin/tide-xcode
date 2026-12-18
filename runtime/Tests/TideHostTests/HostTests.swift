@@ -662,6 +662,49 @@ final class HostTests: XCTestCase {
         XCTAssertEqual(elements.filter { $0.id == "bed" }.map(\.truncated), [false], "\(elements)")
     }
 
+    /// A button whose label combines texts drawn in several fonts is judged
+    /// by the texts it draws, not by one of their fonts: a turn of Ata's
+    /// thread (`item-third` of a QA trial of 0.1.115), its question in
+    /// subheadline, its year in footnote semibold and its wrapped answer
+    /// in body, drawn whole. Each text is set in its own font, and its
+    /// `points` are those most of its words are set in, the answer's 13,
+    /// not the year's 10; no line it draws is held to the width its
+    /// widest text needs on one line, which every wrapped line of the
+    /// answer is narrower than: it is not truncated.
+    func testAMacButtonCombiningTextsInSeveralFontsIsNotHeldToItsWidestTextsLine() throws {
+        Accessibility.enable()
+        let canvas = Canvas(Variant("mac", platform: "Mac", width: 600, height: 400), whole: false)
+        defer { canvas.close() }
+        canvas.place(NSHostingView(rootView: VStack(alignment: .leading, spacing: 12) {
+            Button {} label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Spacer(minLength: 120)
+                        Text(verbatim: "How did you meet Grandma?").font(.subheadline).foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(verbatim: "1969").font(.footnote.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .leading)
+                        Text(verbatim: "At the Victoria Hall dance on a Saturday in March. She was with her sister and wouldn't dance with me until I'd asked three times. I walked her home in the rain to Pellon Lane and missed the last bus back.")
+                            .font(.body).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(8).frame(width: 471, alignment: .leading).contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }.buttonStyle(.plain).accessibilityIdentifier("turn")
+        }.frame(width: 600, height: 400, alignment: .topLeading)))
+        for _ in 0..<5 { canvas.turn() }
+        let found = canvas.found()
+        let turn = try XCTUnwrap(found.first { $0.id == "turn" }, "\(found)")
+        XCTAssertEqual(turn.font, TextFont(name: ".SFNS-Regular", points: 13), "\(turn)")
+        XCTAssertNil(turn.needs, "\(turn)")
+        let elements = Evidence.elements(found, png: try canvas.png(opaque: true).png, scale: 2, window: CGSize(width: 600, height: 400), drawings: canvas.drawings)
+        XCTAssertEqual(elements.filter { $0.id == "turn" }.map(\.truncated), [false], "\(elements)")
+    }
+
     /// A font a PDF names is named as accessibility names it: its subset
     /// tag dropped, its weight axis read as the nearest weight.
     func testADrawnFontIsNamedAsAccessibilityNamesIt() {

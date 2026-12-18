@@ -587,6 +587,22 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(TextFont.least([]))
     }
 
+    /// A Mac label's font is the one most of its words are set in: a turn's
+    /// 13 pt answer, not its 10 pt year. Where that one is large text and a
+    /// smaller one is not, the smaller's, as its contrast asks more
+    /// (AD-075); of as many words, the least.
+    func testAMacLabelsFontIsTheOneMostOfItsWordsAreSetIn() {
+        let (body, year, question) = (TextFont(name: ".SFNS-Regular", points: 13), TextFont(name: ".SFNS-Semibold", points: 10), TextFont(name: ".SFNS-Regular", points: 11))
+        XCTAssertEqual(TextFont.most([(question, 25), (year, 4), (body, 160)]), body)
+        XCTAssertEqual(TextFont.most([(body, 10), (year, 4), (body, 10), (question, 18)]), body, "runs of one font together")
+        XCTAssertEqual(TextFont.most([(body, 10), (year, 10)]), year)
+        let (title, heading) = (TextFont(name: ".SFNS-Regular", points: 20), TextFont(name: ".SFNS-Bold", points: 13))
+        XCTAssertEqual(TextFont.most([(title, 40), (question, 12)]), question, "large text over a small caption")
+        XCTAssertEqual(TextFont.most([(heading, 40), (year, 12)]), year, "bold text over a semibold caption")
+        XCTAssertEqual(TextFont.most([(title, 40), (heading, 12)]), title, "large text all of it")
+        XCTAssertNil(TextFont.most([]))
+    }
+
     /// When two colors cover as much of an area, the background is the
     /// lower `#RRGGBB` of the two, the same whichever is drawn first.
     func testATieOfColorsAnswersTheLowerOne() throws {
@@ -907,7 +923,7 @@ final class MacCanvasInkTests: XCTestCase {
         let quiet = try elements(row(0.6, icon: 0)).first { $0.role == "button" }
         // 2.85:1 as drawn; smoothing takes up to a tenth (`smoothed`, review/rules.mbt).
         XCTAssertTrue((2.85 * 0.9...2.86).contains(contrast(quiet)), "\(contrast(quiet)): \(String(describing: quiet))")
-        XCTAssertEqual(quiet?.points, 10, "the caption's, the smaller")
+        XCTAssertEqual(quiet?.points, 13, "the title's, most of its words (`TextFont.most`)")
         let icon = try elements(row(0, icon: 0.8)).first { $0.role == "button" }
         XCTAssertGreaterThan(contrast(icon), 10, "\(String(describing: icon))")
         let alone = try elements(Button {} label: { Image(systemName: "plus") }.buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Add")))

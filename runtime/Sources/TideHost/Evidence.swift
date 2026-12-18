@@ -174,11 +174,31 @@ struct TextFont: Equatable {
         weight = ["ultralight", "thin", "light", "medium", "semibold", "bold", "heavy", "black"].first(where: said.contains) ?? "regular"
     }
 
+    /// Whether text in this font is bold, and whether large, asked 3:1
+    /// and not 4.5:1: 18 pt and above, or bold (`bold` and `large_text`,
+    /// tokens/).
+    var bold: Bool { ["bold", "heavy", "black"].contains(weight) }
+    var large: Bool { points >= 18 || bold }
+
     /// The font of a label set in `fonts`: its smallest, the lightest of
     /// two weights of that size, as the contrast it needs is the most.
     static func least(_ fonts: [TextFont]) -> TextFont? {
-        let bold = ["bold", "heavy", "black"]
-        return fonts.min { $0.points < $1.points || ($0.points == $1.points && !bold.contains($0.weight) && bold.contains($1.weight)) }
+        fonts.min { $0.points < $1.points || ($0.points == $1.points && !$0.bold && $1.bold) }
+    }
+
+    /// The font of a label whose `runs` are set in fonts, each as long as
+    /// it is: the one most of its characters are set in, as a reader reads
+    /// it (a turn's answer in body, not its year in footnote), the least of
+    /// those set in as many. Where that one is large text and another is
+    /// not, the least of those, as the contrast they need is the more.
+    static func most(_ runs: [(font: TextFont, length: Int)]) -> TextFont? {
+        var lengths: [(font: TextFont, length: Int)] = []
+        for run in runs {
+            if let known = lengths.firstIndex(where: { $0.font == run.font }) { lengths[known].length += run.length } else { lengths.append(run) }
+        }
+        let longest = lengths.map(\.length).max()
+        let most = least(lengths.filter { $0.length == longest }.map(\.font))
+        return most?.large == true ? least(lengths.map(\.font).filter { !$0.large }) ?? most : most
     }
 
     /// The fonts of `text`, each run's as `named` reads its attributes.
