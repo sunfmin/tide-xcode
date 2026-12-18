@@ -2085,6 +2085,19 @@ test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no ite
 }
 
 ///|
+test "the reviewer is told the starter's Mac detail, commands under the last box and parts in boxes, is a Mac layout, not an iPhone habit" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.mac_detail_rule))
+  for
+    line in [
+      "System Settings", "push buttons under the last box", "Item menu", "rather than in the toolbar",
+      "bordered push-button look", "boxes or cards", "AD-166, AD-224",
+    ] {
+    assert_true(@review.mac_detail_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help design gives it" {
   let told = @review.instructions
   assert_true(told.contains(@review.duo_column_rule))

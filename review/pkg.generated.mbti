@@ -51,6 +51,8 @@ pub let instructions : String
 
 pub fn known_set(@json.Json) -> Array[Known] raise @input.InputError
 
+pub let mac_detail_rule : String
+
 pub fn notes(Record?, Array[(String, String)]) -> Array[Judged]
 
 pub fn one_version(Bytes, Bytes) -> Bool
