@@ -49,6 +49,15 @@ fn Kind::takes_window(self : Kind) -> Bool {
 }
 
 ///|
+/// Whether `help screens` gives the kind's first screen on the iPhone as
+/// rows: a reference's titles, a conversation's threads, an opened item's
+/// properties, a form's grouped rows. A log leads with its figure, a
+/// collection with its grid, a place and a tool with their drawing.
+fn Kind::opens_on_rows(self : Kind) -> Bool {
+  self is (Lookup | Conversation | Opened | Form)
+}
+
+///|
 /// What a design plan's `## Reference` gives `check`: the kind it follows,
 /// each departure it names, lowercased, and the readout's size in points
 /// it takes, if it says one.
