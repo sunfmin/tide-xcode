@@ -1,0 +1,42 @@
+{
+  "tree": "87b6308efaee7ba6223c8595dd32d4d35ad92286+7219a3693a70ed01",
+  "picker": "codex:01a288be-46ba-79f1-a0bc-8a94116f50be:default",
+  "author": "claude-code:9624cbe6-871f-5771-ac13-a4b9c9a3bdc8:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:671:55: replace == with != in Record::lacks [m-fa7f59d6c13a34a7]",
+        "why": "With several examined captures, another capture can satisfy the inverted test, so the resume case may pass while a partial verdict slips through.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:368:27: replace cs[j] == 'i' with false in catalog_shape [m-e9e65685f0fa7d3a]",
+        "why": "The integer examples use %lld, so a regression that stops matching the equivalent %i catalog entry may survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:669:63: replace || with && in declared [m-5dc41d9bfdfb0276]",
+        "why": "The closure fixtures use distinct receiver names, so a declaration such as oven: Double could supply the type for an interpolation of n without being caught.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:691:6: replace inner.contains(\":\") || inner.contains(\",\") with false in element_of [m-3ee28691956ce866]",
+        "why": "The closure tests cover optionals and arrays, leaving room for a dictionary parameter to be assigned its key type instead of remaining unknown.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "starter": [
+      {
+        "name": "Sources/TideStarterApp/Screens.swift:950:54: replace + with - in UndoBar.body",
+        "why": "The new layout test uses the sidebar, where the extra inset is zero, so the stack bar could shift out of alignment and still pass.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 395
+}
