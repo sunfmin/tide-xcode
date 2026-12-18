@@ -8,6 +8,7 @@ let for_each_change : String = "Run for every UI change"
 
 ///|
 /// The binary's commands, each answering its help.
+#derive(Eq)
 enum Command {
   Doctor
   New
@@ -442,11 +443,11 @@ impl @help.Command for Command with fn help(self) {
           @help.Arg::positional("dir", help="The project's directory."),
           @help.Arg::option(
             "name",
-            help="The app's name: an ASCII letter, then letters and digits, at most 40. It names the targets, the package and the Swift types.",
+            help="Required. The app's name: an ASCII letter, then letters and digits, at most 40. It names the targets, the package and the Swift types.",
           ),
           @help.Arg::option(
             "bundle-id",
-            help="The main edition's bundle identifier, reverse-DNS, such as `com.example.todo`.",
+            help="Required. The main edition's bundle identifier, reverse-DNS, such as `com.example.todo`.",
           ),
           @help.Arg::option(
             "summary",
@@ -1144,9 +1145,17 @@ async fn main {
               provider="\{@core.binary}/\{version}",
             ),
           )
-        Err(why) => finish(@core.Answer::usage(why))
+        Err(why) =>
+          finish(@core.Answer::usage(why, command=name(manual, command)))
       }
   }
+}
+
+///|
+/// `command`'s name, as the manual writes it: `new`.
+fn name(manual : @help.Help[Command], command : Command) -> String {
+  let path = manual.paths(served=c => c == command)[0].1
+  path.split("/").filter(part => part != "").to_array()[0].to_owned()
 }
 
 ///|

@@ -784,12 +784,18 @@ pub fn Refusal::exit_code(
 }
 
 ///|
-/// The answer when the arguments did not parse: `message` says why.
-pub fn Answer::usage(message : String) -> Answer {
+/// The answer when the arguments did not parse: `message` says why. Its fix
+/// points at the help of `command`, when the refusal is of one, else at the
+/// index.
+pub fn Answer::usage(message : String, command? : String) -> Answer {
+  let help = match command {
+    Some(command) => "\{binary} \{command} --help"
+    None => "\{binary} --help"
+  }
   Answer::refuse(
     Usage,
     message,
-    "run `\{binary} --help`, then the command with what it takes",
+    "run `\{help}`, then the command with what it takes",
   )
 }
 
