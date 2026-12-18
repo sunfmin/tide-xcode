@@ -7,24 +7,32 @@ pub let reviewer_budget : Int32 = 300_000
 
 ///|
 /// What `review run` gives the reviewer of a review request: the request
-/// with each capture of `scope`'s elements, and the findings the rules made
-/// on it, moved into a `detail` file of its own the reviewer Reads; its
+/// with each capture of `scope` cut to its id, its image and a `detail`
+/// file of its own the reviewer Reads, which holds the rest of the capture,
+/// its elements among it, and the findings the rules made on it; its
 /// `findings` counted by rule; and no `approved`, which only the
-/// comparisons show. The digest stays the request's, which the verdict
-/// answers.
+/// comparisons show. A request past `reviewer_budget` is split into parts,
+/// each a reviewer's, each with a share of `scope` and the rest whole. The
+/// digest stays the request's, which each part's verdict answers.
 pub struct VerdictRequest {
-  /// The JSON the reviewer reads on stdin.
-  text : String
+  /// The JSON each reviewer reads on stdin: one part, or several, each
+  /// with its `part`, `{"number", "of"}`.
+  parts : Array[String]
   /// Each detail file, its path and its JSON.
   details : Array[(String, String)]
 }
+
+///|
+/// The fields of a capture its brief keeps: what the instructions name
+/// before the detail is Read.
+let brief_fields : Array[String] = ["capture", "image", "beyond", "mapless"]
 
 ///|
 /// The verdict request of `request`, a review request's JSON, its detail
 /// files under `dir`.
 pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
   guard request is Object(fields) else {
-    { text: request.stringify(), details: [], }
+    { parts: [request.stringify()], details: [], }
   }
   let findings = match fields.get("findings") {
     Some(Array(all)) => all
@@ -37,23 +45,72 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
         guard c is Object(c) && c.get("capture") is Some(String(id)) else { c }
         let path = "\{dir}/capture-\{i + 1}.json"
         let detail : Map[String, Json] = { "capture": Json::string(id) }
+        let brief : Map[String, Json] = Map([])
+        for key, value in c {
+          if brief_fields.contains(key) {
+            brief[key] = value
+          } else {
+            detail[key] = value
+          }
+        }
         detail[elements_field] = c
           .get(elements_field)
           .unwrap_or(Json::array([]))
         detail["findings"] = Json::array(findings.filter_map(f => on(f, id)))
         details.push((path, Json::object(detail).stringify()))
-        let brief = c.copy()
-        brief.remove(elements_field)
         brief["detail"] = Json::string(path)
         Json::object(brief)
       })
     _ => []
   }
   let body = fields.copy()
-  body["scope"] = Json::array(scope)
   body["findings"] = by_rule(findings)
   body.remove("approved")
-  { text: Json::object(body).stringify(), details, }
+  { parts: split(body, scope), details, }
+}
+
+///|
+/// `body` with `scope` in parts, in order, each part's JSON within
+/// `reviewer_budget` unless its one capture is past it; one part, which
+/// says nothing of parts, when the whole is within it.
+fn split(body : Map[String, Json], scope : Array[Json]) -> Array[String] {
+  let holding = (share : Array[Json], part : (Int32, Int32)?) => {
+    let b = body.copy()
+    b["scope"] = Json::array(share)
+    if part is Some((number, of)) {
+      b["part"] = {
+        "number": Json::number(number.to_double()),
+        "of": Json::number(of.to_double()),
+      }
+    }
+    Json::object(b).stringify()
+  }
+  let whole = holding(scope, None)
+  if bytes(whole) <= reviewer_budget {
+    return [whole]
+  }
+  // What a part holds besides its scope, with room for its `part`.
+  let fixed = bytes(holding([], Some((1000, 1000))))
+  let shares : Array[Array[Json]] = [[]]
+  let mut used = fixed
+  for c in scope {
+    let size = bytes(c.stringify()) + 1
+    let share = shares[shares.length() - 1]
+    if !share.is_empty() && used + size > reviewer_budget {
+      shares.push([c])
+      used = fixed + size
+    } else {
+      share.push(c)
+      used += size
+    }
+  }
+  shares.mapi((k, share) => holding(share, Some((k + 1, shares.length()))))
+}
+
+///|
+/// The bytes of `text` as UTF-8.
+fn bytes(text : String) -> Int32 {
+  @utf8.encode(text).length()
 }
 
 ///|
@@ -107,16 +164,22 @@ fn by_rule(findings : Array[Json]) -> Json {
 
 ///|
 /// What `review request` and `review run` say of the verdict request's
-/// size: its bytes and its detail files', and a warning past
-/// `reviewer_budget`.
+/// size: its bytes, in how many parts, and its detail files', and a warning
+/// when a part is past `reviewer_budget`, which only a part of one capture
+/// can be.
 pub fn VerdictRequest::size(self : VerdictRequest) -> String {
-  let bytes = @utf8.encode(self.text).length()
-  let largest = self.details.fold(init=0, (m, d) => {
-    @cmp.maximum(m, @utf8.encode(d.1).length())
-  })
-  let said = "the reviewer reads a verdict request of \{kb(bytes)} (about \{bytes * 10 / 23 / 1000}k tokens) and \{self.details.length()} detail files of at most \{kb(largest)}"
-  if bytes > reviewer_budget {
-    "\{said}: past the budget of \{kb(reviewer_budget)}, a reviewer may refuse it as too long; review fewer captures at once against a base"
+  let sizes = self.parts.map(bytes)
+  let total = sizes.fold(init=0, (n, b) => n + b)
+  let most = sizes.fold(init=0, @cmp.maximum)
+  let largest = self.details.fold(init=0, (m, d) => @cmp.maximum(m, bytes(d.1)))
+  let parts = if sizes.length() > 1 {
+    " in \{sizes.length()} parts of at most \{kb(most)} (about \{most * 10 / 23 / 1000}k tokens), one reviewer each,"
+  } else {
+    " (about \{most * 10 / 23 / 1000}k tokens)"
+  }
+  let said = "the reviewer reads a verdict request of \{kb(total)}\{parts} and \{self.details.length()} detail files of at most \{kb(largest)}"
+  if most > reviewer_budget {
+    "\{said}: past the budget of \{kb(reviewer_budget)}, a reviewer may refuse it as too long; what every part holds besides its scope (the instructions, guidance, plan and findings) is past it whatever its scope"
   } else {
     said
   }

@@ -2,11 +2,43 @@
 
 The app's design, decided before its screens are built (`tide-xcode help design`, "The design plan"). It is the project's: rewrite it for the app before its first screen, review it against the brief and the catalog, and keep it true as the screens change. This one is the starter's, a short to-do list; its list and form are a starting point. Choose the main screen's shape from your app's content: a grid of pictures, a chart, a timeline, a calendar, one large value or a list, native components first.
 
-Then name, in Reference, the kind of screen it follows (`tide-xcode help screens`) and where it departs, and answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
+First write, in Concepts, 3 to 5 concepts of your app that differ in kind, and build the one that wins. Then name, in Reference, the kind of screen it follows (`tide-xcode help screens`) and where it departs, and answer, in Layout, what your first screen shows and which of the starter's habits you keep, each with your app's own reason: the reasons below are a to-do's.
 
 ## Brief
 
 A personal to-do list: see what is left, add a thing in a few keystrokes, rename it, tick it off, delete it. One feeling: calm. Nothing on screen competes with the list.
+
+## Concepts
+
+Before the layout, 3 to 5 concepts that differ in kind, each built around another thing, compared in pairs, each pair in both orders, against each other and the starter (`tide-xcode help design`). An app of another subject writes its own: these are a to-do's.
+
+A. A paper list on the fridge.
+- First screen: what is left, the to-dos' own words, as a to-do's subject is its words.
+- Visual: none of its own; the words, a line through a done one.
+- Colour: the accent marks what can be done, a done check filled with it. Type: a large title and body, two sizes.
+- Signature interaction: a tap on the check ticks it off at once, undone by tapping again.
+- Core tasks: see what is left, add a thing, tick it off, rename it, delete it.
+- Follows: Reminders, its inset grouped rows and the one `+` in the bar.
+
+B. A heat map of what is urgent.
+- First screen: the list as bands of colour, the most pressing on top and hottest.
+- Visual: each row's colour, from red at the top to yellow at the foot.
+- Colour: heat says a to-do's place in the order; it changes as rows are moved. Type: one size, bold.
+- Signature interaction: a row dragged right is done, with a tick of haptic; pulled down, the list opens a new row.
+- Core tasks: put a thing in its place, add one, finish one.
+- Follows: Clear, its gestures and its rows of colour.
+
+C. The next step alone.
+- First screen: the one to-do to do now, at a title's size, the rest a count under it.
+- Visual: the stack of what is left as the edges of cards behind the one.
+- Colour: the accent on the one card's Done. Type: a title, body and a footnote, three sizes.
+- Signature interaction: Done slides the card off and the next rises, with a soft haptic.
+- Core tasks: see the next thing, do it, skip it, add one.
+- Follows: Crouton's cooking mode, its current step alone at reading size.
+
+Compared: A beats B and C; B against C is a tie. A is the starter, built.
+- B lost: its colour is the only sign of order, which no grayscale or colour-blind reader gets, and its gestures have no control to find them by; a to-do list's order is seldom its point.
+- C lost: it hides what is left, which a person opens a to-do list to see, and a skipped thing slips out of sight.
 
 ## Tokens
 
@@ -22,6 +54,7 @@ A personal to-do list: see what is left, add a thing in a few keystrokes, rename
 - Kept: the check, as a to-do is done or not, and ticking it off is the app's one daily act. A check says done and nothing else: an app of another subject drops it from the row, or, where marking is its daily act, says on the screen what the mark means (a section's header, a word by the control).
 - Kept: the line through a done title, as a done to-do is gone from what is left to do. Where done means something else (a hive inspected, a set swum, a book read), the item is not gone: say what done means there before keeping the line.
 - Kept: the empty pane beside the list, "No Item Selected", on a regular-width iPad and the Mac, as a to-do holds nothing its row does not show, so no item is opened first. It holds no more than that: never the rows again, nor a count of them blown up to fill it (AD-164).
+- Kept: the opened item as its title in a field and Mark as Done, as a to-do is its words alone, renamed where it is read, and holds nothing its row does not show. An item with facts, a state or a history (a batch's temperature and time left, a mushroom's look-alikes) is opened to be read: it shows them, more than its row, and its editing waits behind Edit or in a sheet (AD-147).
 - Adding and editing, everywhere: as Notes and Reminders do, a plain `+` in the list's bar (the Mac's toolbar) adds an untitled item, opens it and puts the cursor in its title. Its row reads "New Item" until the title is typed, quiet unless selected, as quiet text does not read on a selected row's fill. Every edit applies as it is made: the opened item is no modal, so it has no Save, and an item left with a blank title goes. A confirmation, Cancel and a prominent Add or Done, belongs only to a sheet or an editor that can be cancelled.
 - Ticking, from the list: on the iPhone and iPad a row's check is a control of its own, 44 pt to tap, a toggle VoiceOver reads as done or not done whatever row is open, and the rest of the row opens the item. On the Mac the sidebar is navigation: the selected row is ticked from the Item menu, any row from its context menu (AD-176, AD-181).
 - Deleting, at once and undone rather than confirmed (AD-054, AD-198, AD-199): a swipe on the iPhone's and iPad's row, and a trash in the opened item's bar for whoever does not swipe (AD-079); on the Mac the Delete key on the selected row, Delete Item in the Item and context menus, and a button under the item's box. In the opened item it is in the label's color on every platform, as the trash in Photos' bar is, not the accent, which marks what to do next, nor red, which is too loud for a calm app where Undo takes the deletion back; red is for the swipe and the context menu.

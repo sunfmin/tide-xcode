@@ -1519,6 +1519,23 @@ source = "docs/adr/0073-a-session-folds.md:11"
 check = ["test SimulatorTests/testTheStartersFlowFoldsAndUnfoldsAnIPhoneDuoKeepingTheOpenedItemAndTheScrollPlace"]
 
 [[promise]]
+name = "a-sample-of-variants-compared"
+says = "Every changed capture is still in the verdict's scope, and the rules still judge it, so a fault in one variant alone is still caught there."
+source = "docs/adr/0078-a-small-change-costs-a-small-review.md:7"
+check = [
+    "test a scenario changed in many variants is compared in the fewest that show each size, appearance, locale and text size of each platform once",
+]
+
+[[promise]]
+name = "a-verdict-request-split-within-the-budget"
+says = "Each part holds its share of `scope`, every other field whole, and a `part` field."
+source = "docs/adr/0078-a-small-change-costs-a-small-review.md:9"
+check = [
+    "test a verdict request too large for one reviewer is split into parts each within the budget, every capture of scope in one",
+    "test the verdicts of a split request's parts join into one, which check judges as one verdict on the whole scope",
+]
+
+[[promise]]
 name = "the-pane-before-a-selection-never-repeats-the-rows"
 says = "It never draws the sidebar's items again, and never one figure blown up to fill it."
 source = "docs/adr/0080-the-pane-before-a-selection-holds-a-decision.md:7"
@@ -1552,3 +1569,16 @@ name = "what-designers-split-on-is-never-judged"
 says = "The plan's `## Preferences` records each, and the reviewer raises nothing on them."
 source = "docs/adr/0084-review-on-two-tiers.md:9"
 check = ["test the reviewer is told the two tiers, not to raise a rule's bar finding again, and nothing on what designers split on"]
+
+[[promise]]
+name = "an-opened-item-is-asked-whether-it-shows-more-than-its-row"
+says = "AD-147 asks the reviewer of each opened item whether it shows more than its row did, a no being a `review`."
+source = "docs/adr/0081-an-opened-item-is-read.md:9"
+check = ["test the rubric asks of an opened item whether it shows more than its row did, read, its editing behind Edit"]
+
+[[promise]]
+name = "the-reviewer-weighs-the-plans-concepts"
+why = "No concurrency: it is a sentence the reviewer is told, read off the instructions, which no order of events changes."
+says = "The reviewer raises one Review, AD-152 first, no element, on the first screen with content, when the plan has fewer than three concepts, concepts that share one first screen, no reason why each lost, or a first screen other than the winner's."
+source = "docs/adr/0083-concepts-that-differ-in-kind-come-first.md:11"
+check = ["test the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn"]

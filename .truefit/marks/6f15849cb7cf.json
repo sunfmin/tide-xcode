@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The comparison catches that only when the sample holds one of them.",
+  "source": "docs/adr/0077-a-small-change-costs-a-small-review.md:32",
+  "why": "context or a limit, no behaviour the tool keeps"
+}

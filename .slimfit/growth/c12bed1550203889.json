@@ -1,0 +1,10 @@
+{
+  "tree": "aae02894ace57420b58f30b696fdbe3f0fccf6c1+816d91e222c9a5a9",
+  "lines": 139,
+  "serves": "tide-xcode#390",
+  "considered": "review/pairwise.mbt comparisons() (kept, its loop now reads the sample); VerdictRequest::new (reshaped in place, no second builder); the verdict task in service/review.mbt run_reviewer (extended to parts, not duplicated); Verdict struct (joined reuses it, no new record shape)",
+  "reviewer": "codex:01a2857f-706e-7982-9c26-885b5dc42a77:default",
+  "author": "claude-code:5c62a0ff-5615-5084-9ea4-04359bebb487:opus",
+  "cut": "In review/pairwise.mbt, use a Map keyed by unseen axis values, remove the chosen capture’s values after each pick, and break when the map is empty. This drops the first-pass flag and the picked-membership check because a previous pick covers zero unseen values. In review/verdict_request.mbt, build the part metadata inside the existing holding closure and delete the separate part helper. In service/review.mbt, replace the comparison concurrency branch with @cmp.maximum(1, @core.reviewer_pool - parts.length()).",
+  "answer": "Done, all three: the flag and the picked-membership check are gone (the loop picks once, then breaks when nothing is unseen; an Array of unseen values, as a Map gains nothing at a family's few values); the part helper is folded into holding; the concurrency is @cmp.maximum. Net -6 lines."
+}

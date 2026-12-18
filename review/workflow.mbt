@@ -101,7 +101,7 @@ pub let severity_rule : String =
 /// What the reviewer is told, before the request's data.
 pub let instructions : String = {
   let before =
-    #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds its elements and findings there: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
+    #|You are an independent reviewer of a SwiftUI change, started fresh for this request alone: judge only what it holds. Examine every capture in `scope` (its `image`, when given, its `elements` and the findings the tool already made on it) against the `guidance` entries and the platform's conventions. A capture that names a `detail` file holds the rest of it there, its variant and `elements` among it, with the findings on it: Read it, and `findings` then counts them by rule; otherwise they are in the capture and in `findings`. A request with `part`, `{"number", "of"}`, is one of that many, each a reviewer's: its `scope` is its share of the change's captures and all else is whole, so examine and answer for its `scope` alone, and answer what the paragraphs on `plan` ask of the app only in part 1. A capture is one screen of its content: one with `beyond`, `{"above", "below"}`, leaves out that many points of it, scrolled away, in no image and no element. Judge what it shows, never the rest as seen or as missing; when no capture of `scope` shows the rest, say so in one `review` finding for that screen. One with `mapless` shows a blank or a bare grid where the app draws a live map, as the map's tiles did not reach the capture: the app has no fault there, so judge all but the map. `unjudged` counts what each rule could not judge: no finding there is no pass, so look at those in the image.
     #|
     #|Answer one JSON object and nothing else: {"kind": "tide-xcode.verdict", "version": 1, "request": "<this request's digest>", "examined": ["<every capture id of scope>"], "findings": [{"severity": "warning" | "review", "guidance": ["AD-…"], "capture": "<a capture id of scope>", "element": "<element id>" | null, "finding": "<what is wrong>", "fix": "<what to change>", "evidence": "<what in the capture shows it>"}]}.
     #|
@@ -111,7 +111,7 @@ pub let instructions : String = {
     #|
     #|The review has two tiers. The gate is craft: the rules' errors and warnings and yours. The bar is excellence, what the top apps of the platform do: the rules' findings of severity `review` (`record_list`, `form_detail`, `leading_marks`, `type_styles`) measure it, and the rubric's questions ask it. A rule's finding on the bar stands as measured: raise it again as none of yours. The plan's `## Preferences` records what designers split on: how dense the screens are, light or dark first, decorative or utilitarian, one primary action or many features. Raise nothing on any of these, whichever the plan chose or whether it says, as neither choice is a fault.
     #|
-    #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares each changed capture with its approved one apart.
+    #|Answer each question of `rubric` for each capture of scope on a platform it names: a yes needs nothing, a no is a `review` finding citing that entry. `critiques` holds what the owner said of the screens most like each capture: weigh them as the owner's taste. `recurring` holds reasons the owner gave more than once. Taste is not scored here: `review run` compares changed captures with their approved ones apart.
     #|
     #|`plan` is the text of the app's design plan, null when it has none. A plan names the app's signature: the one element that shows the app's subject rather than names it, and the screens that hold it; or it says there is none and why, a valid answer for an app that is better plain. Compare the captures with it, once for the app, and let that stand for the AD-148 question of `rubric`. Raise one `warning`, AD-148 first in its `guidance` and its `element` null, on the first capture of scope of the main screen that holds content, when the plan has neither a signature nor a reason for none, or when the signature it names is not drawn on a screen it says holds it. What an app of any subject could show as it is (a check, a stock symbol, the accent color, a feeling, the words alone) is no signature, whatever the plan calls it. Raise nothing about it when the signature is drawn, when the plan gives its reason for none, or when no capture of scope is of a screen and state that should hold it. The plan is here for this comparison and those below alone: a departure from any other part of it is no finding.
     #|
@@ -122,6 +122,8 @@ pub let instructions : String = {
     #|How large the content is drawn there is weighed too. When a capture of scope of the main screen that holds content, on a regular-width iPad or the Mac, draws the plan's signature, a grid or a drawing across the wide place with its cells no larger than the iPhone's captures of that screen draw them (with none in scope, about a phone's: a hundred points or so), and leaves more than half the window under it blank, raise one `review` on that capture, AD-164 in its `guidance` and its `element` null, naming the cells' size and the share left blank, and saying a wide grid grows its cells first and its count second. Raise nothing about it when the plan says what the room holds or that it stays blank on purpose, or when the content goes on past the capture (`beyond`).
     #|
     #|What the pane holds before a row is chosen is weighed too. When, in a capture of scope of the main screen that holds content on a regular-width iPad, an unfolded iPhone Duo or the Mac, the pane beside a split view's sidebar, with no item opened, draws the sidebar's items again (their names as rows, tiles or bars, grouped or not), or one figure blown up to fill it (a count, a time, a share) with a line or two under it, raise one `warning` on that capture, AD-164 in its `guidance` and its `element` null, naming what the pane repeats or the figure and the share of the window left blank, and saying the pane opens the first item, or shows what the sidebar cannot (a summary that adds to it, a map, what is due) sized to the pane. A figure that is a row's own belongs in its row. Raise nothing about it when the pane opens an item, says nothing is selected in the system's few words (its "No … Selected"), or draws what no row shows, at the pane's size.
+    #|
+    #|The plan's `## Concepts` holds 3 to 5 concepts of the app, which differ in kind, each naming its real-world analogy, what the first screen is built around, the subject's own visual, the colour that carries a meaning, the signature interaction of its core act and a shipped app it follows; then which won the pairwise comparison and why each other lost. Raise one `review` on the first capture of scope of the main screen that holds content, AD-152 first in its `guidance` and its `element` null, when the plan has no Concepts, holds fewer than three, holds concepts that share one first screen and differ in colour or words alone, or does not say why each concept but the winner lost; name which. When the first screen, read off that capture, is not the one the winner says it is built around, raise that `review` all the same, naming the winner's first screen and the one drawn. Raise nothing else from the Concepts: which concept won is the plan's to argue, not yours.
     #|
     #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a plan of a place, a reference, a tool of one value, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
   "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{duo_column_rule}"
@@ -503,6 +505,22 @@ pub fn Verdict::read(json : Json) -> Verdict raise @input.InputError {
 }
 
 ///|
+/// The verdicts of a verdict request's parts as one: what each examined and
+/// found, in the parts' order, on the request the first answers. Whether
+/// each answers the request is `review run`'s to refuse.
+pub fn Verdict::joined(parts : Array[Verdict]) -> Verdict {
+  {
+    request: parts.iter().map(v => v.request).head().unwrap_or(""),
+    examined: FixedArray::from_array(
+      parts.iter().flat_map(v => v.examined.iter()).collect(),
+    ),
+    findings: FixedArray::from_array(
+      parts.iter().flat_map(v => v.findings.iter()).collect(),
+    ),
+  }
+}
+
+///|
 /// What `review run` records: the request it gave the reviewer, the
 /// reviewer, the verdict it answered and what the review finds with it,
 /// sealed by a digest of them all.
@@ -513,7 +531,8 @@ pub struct Record {
   reviewer : String
   /// Each capture of the request's scope, its id and its digest.
   captures : FixedArray[(String, String)]
-  /// What the reviewer answered, untouched.
+  /// What the reviewer answered, untouched: of a split request, its
+  /// parts' verdicts joined (`Verdict::joined`).
   verdict : Verdict
   /// What the review finds: the last record's findings on captures
   /// unchanged since, as first judged, then the verdict's of other faults.

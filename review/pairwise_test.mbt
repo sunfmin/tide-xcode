@@ -314,3 +314,112 @@ test "progress says how many comparisons are answered and how long the rest take
     "review run: compared 128 of 128 in 90 s, about 0 s left",
   )
 }
+
+///|
+/// `screen`/`state` in every variant of two sizes, two appearances, two
+/// locales and two text sizes on the iPhone, sixteen, and two on the Mac.
+fn crossed(
+  screen : String,
+  state : String,
+  digest~ : String = "d1",
+) -> Array[Json] {
+  let all = []
+  for size in ["390x844", "430x932"] {
+    for appearance in ["light", "dark"] {
+      for locale in ["en", "ar"] {
+        for text_size in ["large", "accessibility3"] {
+          all.push(
+            capture(
+              screen,
+              state,
+              [button("submit")],
+              size~,
+              appearance~,
+              locale~,
+              text_size~,
+              digest~,
+            ),
+          )
+        }
+      }
+    }
+  }
+  for appearance in ["light", "dark"] {
+    all.push(
+      capture(
+        screen,
+        state,
+        [button("submit")],
+        platform="macOS",
+        host="macOS",
+        size="1024x768",
+        appearance~,
+        digest~,
+      ),
+    )
+  }
+  all
+}
+
+///|
+test "a scenario changed in many variants is compared in the fewest that show each size, appearance, locale and text size of each platform once" {
+  let before = evidence("r1", crossed("S", "s") + crossed("S", "t"))
+  // One variant the sample leaves out regressed alone: its words are cut.
+  let regressed = "S/s@iOS,430x932,light,ar,accessibility3"
+  let cut = text("words")
+  cut["truncated"] = true
+  let changed = crossed("S", "s", digest="d2").map(c => {
+    guard c is Object(o) &&
+      o.get("variant") is Some(Object(v)) &&
+      v.get("size") == Some("430x932") &&
+      v.get("appearance") == Some("light") &&
+      v.get("locale") == Some("ar") &&
+      v.get("text_size") == Some("accessibility3") else {
+      c
+    }
+    let o = o.copy()
+    o["elements"] = Json::array([
+      Json::object(button("submit")),
+      Json::object(cut),
+    ])
+    Json::object(o)
+  })
+  let after = evidence("r2", changed + crossed("S", "t", digest="d2"))
+  let r = @review.request(after, Some(before), system(), @design.catalog())
+  // Every changed capture is still the verdict's to examine, and the rules'.
+  assert_eq(r.scope().ids().length(), 36)
+  assert_true(r.scope().ids().contains(regressed))
+  assert_true(
+    r
+    .findings()
+    .iter()
+    .any(f => {
+      f.finding().key() == "truncated:S/s#words" &&
+      f.captures().contains(regressed)
+    }),
+  )
+  let asked = r.comparisons()
+  assert_true(!asked.iter().any(c => c.capture == regressed))
+  // Per state, two iPhone captures cover both values of every axis, and one
+  // Mac capture its one size; the other Mac appearance needs a second.
+  assert_eq(asked.length(), 2 * 2 * (2 + 2))
+  let shown = (state : String) => {
+    asked.filter(c => c.capture.has_prefix("S/\{state}@")).map(c => c.capture)
+  }
+  for state in ["s", "t"] {
+    let ids = shown(state)
+    for
+      value in [
+        "iOS,390x844", "iOS,430x932", ",light,", ",dark,", ",en,", ",ar,", ",large",
+        ",accessibility3", "macOS,1024x768,light", "macOS,1024x768,dark",
+      ] {
+      assert_true(ids.iter().any(id => id.contains(value)), msg="\{value}")
+    }
+  }
+  // Each pair's two orders stay adjacent, the changed capture first.
+  for i = 0; i + 1 < asked.length(); i = i + 2 {
+    assert_eq(asked[i].capture, asked[i + 1].capture)
+    assert_eq(asked[i].order, NewFirst)
+    assert_eq(asked[i + 1].order, ApprovedFirst)
+  }
+}
