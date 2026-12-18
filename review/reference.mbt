@@ -153,7 +153,7 @@ let loaded_state : String = "list-loaded"
 ///|
 /// The most things a row carries, and the most lines of text it holds:
 /// `help screens`, every kind's row and a reference's.
-let row_most : Int32 = 3
+let row_carries_most : Int32 = 3
 
 ///|
 /// The share of a wide window the content may leave bare below or beside
@@ -335,7 +335,7 @@ fn followed(
       let mut found : (Element, Int32)? = None
       for r in rows {
         guard r.ink is Some(ink) else { continue }
-        if measure(ink) > row_most &&
+        if measure(ink) > row_carries_most &&
           !(found is Some((_, n)) && n >= measure(ink)) {
           found = Some((r, measure(ink)))
         }
@@ -346,7 +346,7 @@ fn followed(
       gather.add(
         Referenced.finding(
           "\{place}#row-things",
-          "a row carries \{n} things (`\{r.id}`), where a row of \{kind.phrase()} carries \{row_most} at most (\{screens})",
+          "a row carries \{n} things (`\{r.id}`), where a row of \{kind.phrase()} carries \{row_carries_most} at most (\{screens})",
           "drop what the row need not carry (a chevron, a second picture), or name the departure in the plan's `## Reference`: a `Departs:` line saying how many things its row carries and why",
         ),
         c.id(),
@@ -356,7 +356,7 @@ fn followed(
       gather.add(
         Referenced.finding(
           "\{place}#row-lines",
-          "a row holds \{n} lines of text (`\{r.id}`), where a row of \{kind.phrase()} holds \{row_most} at most (\{screens})",
+          "a row holds \{n} lines of text (`\{r.id}`), where a row of \{kind.phrase()} holds \{row_carries_most} at most (\{screens})",
           "give the row's column the width its words need, or say less in it, or name the departure in the plan's `## Reference`: a `Departs:` line saying how many lines its row holds and why",
         ),
         c.id(),

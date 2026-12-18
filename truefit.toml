@@ -1548,6 +1548,29 @@ source = "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11"
 check = ["test the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason"]
 
 [[promise]]
+name = "a-finding-on-the-bar-blocks-nothing"
+says = "each a `Review` finding that `review check` answers under `bar` and that blocks nothing"
+source = "docs/adr/0085-review-on-two-tiers.md:7"
+check = ["test a finding on the bar is the owner's to weigh: review check answers it under bar, and it blocks nothing"]
+
+[[promise]]
+name = "the-bar-measures-the-first-screen-the-opened-item-and-the-rows"
+says = "Where a capture's elements tell it, a rule measures it: `record_list`, `form_detail`, `leading_marks` and `type_styles`"
+source = "docs/adr/0085-review-on-two-tiers.md:7"
+check = [
+  "test record_list: the first screen opening on rows of records is on the bar; a figure over them, or another screen's list, is not",
+  "test form_detail: an opened item of a field and a button is on the bar; one that shows more to read, or a modal form, is not",
+  "test leading_marks: three rows led by the same check are on the bar; a check after the row's words is not",
+  "test type_styles: five styles of size and weight are on the bar, at the base text size alone; four are not",
+]
+
+[[promise]]
+name = "what-designers-split-on-is-never-judged"
+says = "The plan's `## Preferences` records each, and the reviewer raises nothing on them."
+source = "docs/adr/0085-review-on-two-tiers.md:11"
+check = ["test the reviewer is told the two tiers, not to raise a rule's bar finding again, and nothing on what designers split on"]
+
+[[promise]]
 name = "an-opened-item-is-asked-whether-it-shows-more-than-its-row"
 says = "AD-147 asks the reviewer of each opened item whether it shows more than its row did, a no being a `review`."
 source = "docs/adr/0081-an-opened-item-is-read.md:9"
@@ -1599,17 +1622,17 @@ check = ["test the starter's plan names its to-do's tasks, each a core flow's sc
 [[promise]]
 name = "the-references-numbers-are-measured"
 says = "`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names."
-source = "docs/adr/0085-the-references-numbers-are-measured.md:7"
+source = "docs/adr/0086-the-references-numbers-are-measured.md:7"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a plan of a place leaving a wide window bare under its marks warns", "test reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns", "test Reference::read: the kind named first, the departures, the readout's size"]
 
 [[promise]]
 name = "a-named-departure-is-no-reference-finding"
 says = "A departure the plan names, the text of a Reference line from its word `depart` on, is no finding where it names the number"
-source = "docs/adr/0085-the-references-numbers-are-measured.md:13"
+source = "docs/adr/0086-the-references-numbers-are-measured.md:13"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a tool of one value's readout off the plan's size, or keeping the iPhone's in a wide window, warns"]
 
 [[promise]]
 name = "a-rows-things-and-lines-are-read-off-the-picture"
 says = "On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture."
-source = "docs/adr/0085-the-references-numbers-are-measured.md:9"
+source = "docs/adr/0086-the-references-numbers-are-measured.md:9"
 check = ["test reference: a row carrying four things, or holding four lines, warns for the kind the plan follows", "test reference: a row alone, or a container not stacked on another, is no row"]

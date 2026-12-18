@@ -1,10 +1,10 @@
-# 0085 · The Reference's numbers are measured on the first screen
+# 0086 · The Reference's numbers are measured on the first screen
 
-Accepted 2026-12-18, Claude for Felix. The plan's `## Reference` names the kind of screen its first screen follows (ADR 0083's plans, `help screens`), and the reviewer was asked to weigh the capture against its numbers. In the three trials after it (grybai, kiselo, shamba) each first screen departed from a number of its kind with no departure named, and no reviewer raised one: two reviews ended without a verdict, the third passed.
+Accepted 2026-12-18, Claude for Felix. The plan's `## Reference` names the kind of screen its first screen follows (ADR 0083's plans, `help screens`), and the reviewer was asked to weigh the capture against its numbers. In the three trials after it each first screen departed from a number of its kind unnamed, and no reviewer raised one.
 
 ## Decision
 
-`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names. A plan with no Reference, or one naming no kind, is not judged.
+`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names. A plan with no Reference, or one naming no kind, is not judged. Each finding is a `Review` on the bar (ADR 0085), blocking nothing.
 
 - On every kind and platform, a list's row (a `container` stacked on another of its width, no header) carrying more than three things side by side, or holding more than three lines of text, read off the picture.
 - For a log, a collection and a plan of a place, more than a quarter of the Mac's or a regular-width iPad's window bare below or beside the content, in the pane beside its sidebar.
