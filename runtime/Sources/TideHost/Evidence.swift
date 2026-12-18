@@ -404,9 +404,14 @@ enum Evidence {
                 // inside it covers and no bar covers or fades, each as much
                 // of it as is shown (a scroll view runs past the window),
                 // nor a sidebar or an inspector it runs under. A sidebar's is its column's,
-                // the bars aside; a section's is its rows'.
+                // the bars aside; a section's is its rows'. Nor a shape
+                // drawn clear of both its sides: a ground reaches its sides,
+                // and what stands inset on it (a card, an undo bar's box) is
+                // on it, as a 2026-12-19 QA trial read a full screen white
+                // from the box of the bar under a grey list.
                 let own = seen(item)
-                let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + drawings.pictures.map { $0.intersection(scene) })
+                let onIt = drawings.shapes.map { $0.intersection(scene) }.filter { $0.minX > own.minX + 0.5 && $0.maxX < own.maxX - 0.5 }
+                let inside = item.role == "sidebar" ? [] : (shown.filter { !$0.row && (planes.contains($0.role) || $0.role == "image") }.map(seen) + drawings.pictures.map { $0.intersection(scene) } + onIt)
                     .filter { $0 != own && own.contains($0) }
                 let covered = inside + faded + columns.filter { !$0.contains(own) }
                 // On a column's glass only what the app draws is read: the
