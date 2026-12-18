@@ -597,12 +597,12 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
     })
   }
   assert_eq(shown(accent), [
-    "universal 0x0A", "universal 0x40 dark", "mac 0x0A", "mac 0x0A dark",
+    "universal 0x0A", "universal 0x64 dark", "mac 0x0A", "mac 0x0A dark",
   ])
   // A fill that is the accent, or none, gives the Mac no color of its own.
   for
     fill in [
-      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#409CFF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
+      "\"accent.fill\": { \"light\": \"#0A5FCC\", \"dark\": \"#64B0FF\" }", "\"accent.other\": { \"light\": \"#0A5FCC\", \"dark\": \"#0A5FCC\" }",
     ] {
     let same = @tokens.read(
       @json.parse(
@@ -613,7 +613,7 @@ test "the asset catalog's accent and the icon's fill are the design system's acc
       ),
     )
     assert_eq(shown(content_of(same, accent_path)), [
-      "universal 0x0A", "universal 0x40 dark",
+      "universal 0x0A", "universal 0x64 dark",
     ])
   }
   let icon = content("App/AppIcon.icon/icon.json")
