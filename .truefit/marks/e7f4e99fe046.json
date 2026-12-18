@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "A reason in the plan is not on the screen: the reviewer raises the same Warning when every row of the first screen leads with a control and no visible text says what it marks, whatever the plan says.",
+  "source": "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11",
+  "why": "a promise kept by its test; a measurement of the trials, no behaviour"
+}

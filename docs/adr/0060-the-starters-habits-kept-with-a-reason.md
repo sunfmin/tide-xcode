@@ -8,6 +8,10 @@ The plan's Layout says what the first screen shows once it has content, and whic
 
 The reviewer raises one Warning, as for the signature ([ADR 0047](0047-the-plan-names-a-signature.md)): AD-148 first, no element, so it rests on the plan as that one does. It fires when the first screen with content is the starter's list and the plan gives no reason for a habit kept. A list is right for many apps; what is wrong is the starter's answer kept without being chosen.
 
+Amended 2026-12-18, Claude for Felix, after three trials (Kistu, Grybai, Kiselo) kept the check with a reason in the plan and none on the screen, and no warning fired. A reason in the plan is not on the screen: the reviewer raises the same Warning when every row of the first screen leads with a control and no visible text says what it marks, whatever the plan says. A to-do's check needs no label, as done is what a check says.
+
+`help design` and the starter's plan say an app of another subject drops the check from the row, or labels what it marks. Over the 40 kept trial apps, 21 first screens led every row with a circle; 13 of them since the toggle became its own element.
+
 ## Rejected
 
 A rule that tells a list with checks from the elements: it would fail a list kept for a reason.
