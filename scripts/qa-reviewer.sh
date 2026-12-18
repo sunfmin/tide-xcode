@@ -9,6 +9,12 @@
 # A reviewer makes files of its own (montages of the captures, scripts), and
 # chose fixed paths in /tmp for them, which nothing removed: it is given a
 # scratch directory instead, as its TMPDIR and by name, gone as this ends.
+#
+# Where stablehand is installed, claude starts through `stablehand run`, on an
+# account `stablehand pick` says has room: in the 0.1.122 trial the host's
+# default login, at its weekly limit, refused all six concept judgements in
+# 2 s while another account had room. Where it is missing, `claude` starts
+# on its own login.
 set -eu
 log=${QA_REVIEWER_LOG:-$(mktemp -d -t tide-qa-reviewer)}
 mkdir -p "$log"
@@ -24,7 +30,9 @@ prompt="You are an independent UI reviewer. The file $request holds one review r
 # What it prints that is no JSON (a usage limit, an auth error, prose before
 # the object) goes to stderr, where `review run` quotes it, never dropped;
 # so does all it says on stderr, kept in the log too.
-TMPDIR=$scratch claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>"$log/$stamp.err" |
+run=
+command -v stablehand >/dev/null 2>&1 && run='stablehand run --engine claude-code'
+TMPDIR=$scratch $run claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>"$log/$stamp.err" |
     sed -e '/^```/d' |
     awk '/^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
 cat "$log/$stamp.err" >> "$log/stderr.txt"
