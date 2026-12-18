@@ -9,6 +9,17 @@ pub let evidence_dir : String = ".build/tide/evidence"
 pub let partial_evidence_dir : String = ".build/tide/evidence.partial"
 
 ///|
+/// Where `evidence` keeps the last whole evidence a `review check` passed
+/// on, laid out as `evidence_dir` is, when it draws the next: the base
+/// `review --base last` reads.
+pub let reviewed_evidence_dir : String = ".build/tide/evidence.reviewed"
+
+///|
+/// The file `review check` writes beside an `evidence.json` it passed: the
+/// mark that keeps that evidence as the last reviewed.
+pub let reviewed_mark : String = "reviewed.json"
+
+///|
 /// Every variant `m`'s screens are captured in for review, each with the
 /// display it is drawn on: each display its platforms require, in each
 /// appearance, locale and text size `system` requires, crossed, the text

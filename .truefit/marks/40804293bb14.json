@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The review took every capture again: 416 in scope, a 359 KB verdict request over the 300 KB budget, 125 s, where a base would have scoped the changed screens.",
+  "source": "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:3",
+  "why": "history of the trial that led to the decision, not a promise"
+}
