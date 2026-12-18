@@ -325,3 +325,47 @@ test "reference: a tool of one value's readout off the plan's size, or keeping t
   ])
   assert_eq(referenced([(readout(), figures(16))], Some(departs)), [])
 }
+
+///|
+/// A `Fit` grid of `rows` rows of four cells 241 by 253 points, 12 apart,
+/// from 154 down a regular-width iPad's window: Aptieka's kit.
+fn grid(rows : Int32) -> Json {
+  let cells = []
+  for r in 0..<rows {
+    for c in 0..<4 {
+      let x = 16.0 + c.to_double() * 253.0
+      let y = 154.0 + r.to_double() * 265.0
+      cells.push({
+        "id": Json::string("item-\{r * 4 + c}"),
+        "role": "button",
+        "label": "Plasters",
+        "frame": Json::array([x, y, 241.0, 253.0].map(n => Json::number(n))),
+      })
+    }
+  }
+  loaded(cells, platform="iPadOS", size="1032x1376")
+}
+
+///|
+test "reference: a Fit grid's remainder under its last row, less than a row, is not bare" {
+  let white = picture((255, 255, 255), [])
+  let followed = plan(["Follows: a collection (`tide-xcode help screens`)."])
+  // Aptieka's v1: three rows to 937 of 1376, 32% under them, less than a
+  // row's 265 pt: what `Fit` leaves at a whole number of columns.
+  assert_eq(referenced([(grid(3), white)], Some(followed)), [])
+  // Two rows to 672: more than a row bare, a grid at its `most`.
+  let e = evidence("r1", [grid(2)])
+  let read = e.pictured().map(c => c.read_off(white))
+  let fixes = @review.run(
+      e.read_off(read).captures(),
+      [],
+      system(),
+      reference?=@review.Reference::read(followed),
+    )
+    .map(f => f.finding())
+    .filter(f => f.key() == "reference:list/list-loaded#bare")
+    .map(f => f.fix())
+  assert_eq(fixes.length(), 1)
+  assert_true(!fixes[0].contains("Fit"))
+  assert_true(fixes[0].contains("Layout"))
+}

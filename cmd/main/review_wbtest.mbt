@@ -1355,3 +1355,14 @@ async test "help design holds the review to two tiers: craft the gate, the bar m
     assert_true(out.contains(line), msg=line)
   }
 }
+
+///|
+async test "help design says `reference` leaves the row `Fit` may leave under its grid uncounted" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  assert_true(
+    out.contains(
+      "`reference` does not count that remainder as bare, a cell's height and its spacing under a grid",
+    ),
+  )
+}
