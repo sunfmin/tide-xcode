@@ -651,17 +651,22 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(fields(run.state.items.last), ["item-1", TideStarter.added, TideStarter.addedNote])
     }
 
-    /// The opened item shows more than its row: every item of the sample has
-    /// a note, which the detail says and its row does not.
-    func testTheOpenedItemShowsANoteItsRowDoesNot() {
+    /// The opened item shows more than its row: its detail says, as text,
+    /// something the list does not, and holds no field. The starter's is the
+    /// note, said where an item has one; an item with none still opens to
+    /// more than its row, as an app's own facts may stand in the note's
+    /// place (a sign's code and look-alikes).
+    func testTheOpenedItemShowsMoreThanItsRow() {
+        let list = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).map(\.label)
         for item in TideStarter.sample {
-            XCTAssertFalse(item.note.isEmpty, item.id)
-            let opened = AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample))
-            let said = TideStarter.semantics(of: opened)
-            XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note)
-            XCTAssertFalse(said.contains { $0.role == "field" }, "the opened item is read: no field")
-            let row = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).filter { $0.label.contains(item.note) }
-            XCTAssertEqual(row, [], "the list does not say the note")
+            let said = TideStarter.semantics(of: AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample)))
+            XCTAssertFalse(said.contains { $0.role == "field" }, "\(item.id): the opened item is read: no field")
+            let more = said.filter { text in text.role == "text" && !text.label.isEmpty && !list.contains { $0.contains(text.label) } }
+            XCTAssertFalse(more.isEmpty, "\(item.id): the opened item says nothing as text that its row does not")
+            if !item.note.isEmpty {
+                XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note, item.id)
+                XCTAssertFalse(list.contains { $0.contains(item.note) }, "\(item.id): the list does not say the note")
+            }
         }
     }
 
