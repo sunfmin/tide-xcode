@@ -543,9 +543,20 @@ final class ScenarioTests: XCTestCase {
     /// The Mac's grouped form draws each field's label at its leading edge:
     /// a prompt of the same words at its trailing edge would say the name
     /// twice, "Title … Title". Each field there shows its name once, its
-    /// prompt not its label.
+    /// prompt not its label, however many fields the editor has and whatever
+    /// they are called: each one's label is read from the form.
     @MainActor
     func testTheMacEditorSaysEachFieldsNameOnce() throws {
+        // SwiftUI tells which words name an AppKit field only to an
+        // assistive app, which says it is there by this attribute of the
+        // application (set by its selector: the setter is deprecated, and no
+        // other sets it), and asks for the window's elements.
+        func assist(_ on: Bool) {
+            let set = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+            _ = NSApplication.shared.perform(set, with: NSNumber(value: on), with: "AXEnhancedUserInterface")
+        }
+        assist(true)
+        defer { assist(false) }
         let window = NSWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
             styleMask: [.titled], backing: .buffered, defer: false
@@ -557,17 +568,27 @@ final class ScenarioTests: XCTestCase {
         func fields(in view: NSView) -> [NSTextField] {
             view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? [] + fields(in: $0) }
         }
+        // The editor's fields, once it has some and their count has held
+        // for ten turns of the run loop.
         var editable: [NSTextField] = []
+        var held = 0
         let end = Date().addingTimeInterval(5)
-        while Date() < end, editable.count < 2 {
+        while Date() < end, editable.isEmpty || held < 10 {
             RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            editable = fields(in: try XCTUnwrap(window.contentView)).filter(\.isEditable)
+            let content = try XCTUnwrap(window.contentView)
+            _ = content.accessibilityChildren()
+            let now = fields(in: content).filter(\.isEditable)
+            held = now.count == editable.count ? held + 1 : 0
+            editable = now
         }
-        XCTAssertEqual(editable.count, 2, "the title's field and the note's")
-        let labels = ["Title", "Note"]
+        XCTAssertFalse(editable.isEmpty, "the editor's fields")
         for field in editable {
+            // The words the form draws at its leading edge, its title.
+            let title = field.cell?.accessibilityTitleUIElement() as? NSObject
+            let label = title?.value(forKey: "accessibilityValue") as? String ?? ""
             let prompt = field.placeholderString ?? field.placeholderAttributedString?.string ?? ""
-            XCTAssertFalse(labels.contains(prompt), "a field's prompt says its label again: \(prompt)")
+            XCTAssertFalse(label.isEmpty, "a field without a label, its prompt \"\(prompt)\"")
+            XCTAssertNotEqual(prompt, label, "a field's prompt says its label again: \(prompt)")
         }
     }
     #endif
