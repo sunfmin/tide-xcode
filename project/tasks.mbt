@@ -3,15 +3,6 @@
 pub let plan_path : String = "design/plan.md"
 
 ///|
-/// One of the app's core tasks, as the design plan names it: what a person
-/// comes to the app to do, in their words, and the scenario that shows it.
-#derive(Eq, Debug)
-pub struct CoreTask {
-  words : String
-  scenario : String?
-}
-
-///|
 /// The lines under `heading` in the markdown `plan`, to the next heading;
 /// none when the plan has no such heading.
 fn section(plan : String, heading : String) -> Array[String]? {
@@ -24,23 +15,15 @@ fn section(plan : String, heading : String) -> Array[String]? {
 }
 
 ///|
-/// The core tasks the plan names: each `- ` line under `## Core tasks`, its
-/// scenario in its last backticks; none when the plan has no such section.
-pub fn core_tasks(plan : String) -> Array[CoreTask]? {
+/// The core tasks the plan names, each a `- ` line under `## Core tasks`
+/// without its dash; none when the plan has no such section.
+pub fn core_tasks(plan : String) -> Array[String]? {
   section(plan, "## Core tasks").map(lines => {
-    lines
-    .filter(l => l.has_prefix("- "))
-    .map(l => {
-      let parts = l.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
-      let n = parts.length()
-      let words = l[2:].to_owned()
-      {
-        words,
-        scenario: if n >= 3 && parts[n - 2] != "" {
-          Some(parts[n - 2])
-        } else {
-          None
-        },
+    lines.filter_map(l => {
+      if l.has_prefix("- ") {
+        Some(l[2:].to_owned())
+      } else {
+        None
       }
     })
   })
@@ -109,20 +92,25 @@ pub fn task_problems(
     )
   }
   let declared = declared_scenarios(sources)
+  let named = []
   for task in tasks {
-    match task.scenario {
-      None =>
-        found.push(
-          "the core task \"\{task.words}\" names no scenario: end it with the scenario that shows it, in backticks",
-        )
-      Some(s) if !declared.contains(s) =>
-        found.push(
-          "the core task \"\{task.words}\" names the scenario `\{s}`, which no source declares: add `Scenario(\"\{s}\", …)` to the app's scenarios, or name one it has",
-        )
-      _ => ()
+    // Its scenario is in its last backticks.
+    let parts = task.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
+    let n = parts.length()
+    if n < 3 || parts[n - 2] == "" {
+      found.push(
+        "the core task \"\{task}\" names no scenario: end it with the scenario that shows it, in backticks",
+      )
+      continue
     }
+    let s = parts[n - 2]
+    if !declared.contains(s) {
+      found.push(
+        "the core task \"\{task}\" names the scenario `\{s}`, which no source declares: add `Scenario(\"\{s}\", …)` to the app's scenarios, or name one it has",
+      )
+    }
+    named.push(s)
   }
-  let named = tasks.filter_map(t => t.scenario)
   let flowing = m.core_flows.iter().flat_map(f => f.scenarios.iter()).collect()
   for flow in m.core_flows {
     for s in flow.scenarios {
