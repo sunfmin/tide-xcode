@@ -74,6 +74,11 @@ fn Taste::code(self : Taste) -> String {
 }
 
 ///|
+pub impl ToJson for Taste with fn to_json(self) {
+  Json::string(self.code())
+}
+
+///|
 /// What the reviewer's answers in the two orders settle: the changed
 /// capture is better only when preferred in both, worse only when the
 /// approved one is; otherwise its position decided, and that is a tie.
@@ -134,32 +139,39 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
       Some(Object(c)) => c.get("critiques").unwrap_or(Json::array([]))
       _ => Json::array([])
     }
-    for order in [NewFirst, ApprovedFirst] {
-      let (first, second) = match order {
-        NewFirst => (new, old)
-        ApprovedFirst => (old, new)
-      }
-      let body : Map[String, Json] = {
-        "kind": Json::string(comparison_kind),
-        "version": Json::number(1.0),
-        "capture": Json::string(capture),
-        "order": Json::string(order.code()),
-        "instructions": Json::string(comparison_instructions),
-        "first": first,
-        "second": second,
-        "critiques": critiques,
-      }
-      let sealed_by = digest(Json::object(body).stringify())
-      body["digest"] = Json::string(sealed_by)
-      asked.push({
-        capture,
-        order,
-        digest: sealed_by,
-        text: Json::object(body).stringify(),
-      })
-    }
+    asked.append(both_orders(capture, new, old, critiques))
   }
   asked
+}
+
+///|
+/// The two comparisons of `capture`'s changed capture `new` with its
+/// approved one `old`, the changed one first, each sealed apart.
+pub fn both_orders(
+  capture : String,
+  new : Json,
+  old : Json,
+  critiques : Json,
+) -> Array[Comparison] {
+  [NewFirst, ApprovedFirst].map(order => {
+    let (first, second) = match order {
+      NewFirst => (new, old)
+      ApprovedFirst => (old, new)
+    }
+    let body : Map[String, Json] = {
+      "kind": Json::string(comparison_kind),
+      "version": Json::number(1.0),
+      "capture": Json::string(capture),
+      "order": Json::string(order.code()),
+      "instructions": Json::string(comparison_instructions),
+      "first": first,
+      "second": second,
+      "critiques": critiques,
+    }
+    let sealed_by = digest(Json::object(body).stringify())
+    body["digest"] = Json::string(sealed_by)
+    { capture, order, digest: sealed_by, text: Json::object(body).stringify(), }
+  })
 }
 
 ///|
