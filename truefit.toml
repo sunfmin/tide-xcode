@@ -169,7 +169,7 @@ check = [
 [[promise]]
 name = "rubric-questions-only-judged-taste"
 says = "A yes/no rubric comes from the catalog's `question`s, asked only of taste entries a reviewer judges: native app or ported website (AD-165), and on the Mac a stretched iOS layout (AD-166)."
-source = "docs/adr/0020-pairwise-taste.md:11"
+source = "docs/adr/0020-pairwise-taste.md:13"
 check = [
     "test a yes/no question puts a taste entry the reviewer judges in the rubric",
     "test the rubric asks whether a screen is native, not a ported website, and on the Mac not a stretched iOS layout",
@@ -1557,6 +1557,29 @@ source = "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11"
 check = ["test the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason"]
 
 [[promise]]
+name = "a-finding-on-the-bar-blocks-nothing"
+says = "each a `Review` finding that `review check` answers under `bar` and that blocks nothing"
+source = "docs/adr/0085-review-on-two-tiers.md:7"
+check = ["test a finding on the bar is the owner's to weigh: review check answers it under bar, and it blocks nothing"]
+
+[[promise]]
+name = "the-bar-measures-the-first-screen-the-opened-item-and-the-rows"
+says = "Where a capture's elements tell it, a rule measures it: `record_list`, `form_detail`, `leading_marks` and `type_styles`"
+source = "docs/adr/0085-review-on-two-tiers.md:7"
+check = [
+  "test record_list: the first screen opening on rows of records is on the bar; a figure over them, or another screen's list, is not",
+  "test form_detail: an opened item of a field and a button is on the bar; one that shows more to read, or a modal form, is not",
+  "test leading_marks: three rows led by the same check are on the bar; a check after the row's words is not",
+  "test type_styles: five styles of size and weight are on the bar, at the base text size alone; four are not",
+]
+
+[[promise]]
+name = "what-designers-split-on-is-never-judged"
+says = "The plan's `## Preferences` records each, and the reviewer raises nothing on them."
+source = "docs/adr/0085-review-on-two-tiers.md:11"
+check = ["test the reviewer is told the two tiers, not to raise a rule's bar finding again, and nothing on what designers split on"]
+
+[[promise]]
 name = "an-opened-item-is-asked-whether-it-shows-more-than-its-row"
 says = "AD-147 asks the reviewer of each opened item whether it shows more than its row did, a no being a `review`."
 source = "docs/adr/0081-an-opened-item-is-read.md:9"
@@ -1570,9 +1593,27 @@ source = "docs/adr/0083-concepts-that-differ-in-kind-come-first.md:11"
 check = ["test the reviewer weighs the plan's concepts: three that differ in kind, each lost with a reason, the winner's first screen drawn"]
 
 [[promise]]
+name = "slight-or-split-taste-never-blocks"
+says = "A disagreement or a slight margin is a tie, for the owner, and never blocks."
+source = "docs/adr/0020-pairwise-taste.md:11"
+check = [
+    "test a pair whose two orders disagree is a tie for the owner, and does not block",
+    "test settle: a choice that follows the order is a tie, and so is one either order calls slight",
+    "test a slight margin never blocks: the approved one preferred in both orders, but slightly, is a tie",
+]
+
+[[promise]]
+name = "owner-asked-for-revisions"
+says = "The owner is asked for a revision, what to change to what and why, never which of two they prefer."
+source = "docs/adr/0020-pairwise-taste.md:17"
+check = [
+    "test the owner's revision is kept as what to change, to what, and why; one without both is refused",
+]
+
+[[promise]]
 name = "comparison-told-what-was-asked"
 says = "So each comparison holds `asked`: the base's errors and warnings the change no longer shows (the request's `corrected`), and the last review's findings on captures drawn anew since (the record's `notes`)."
-source = "docs/adr/0020-pairwise-taste.md:21"
+source = "docs/adr/0020-pairwise-taste.md:36"
 check = ["test a comparison is told what the change was asked: the contrast it corrected and the last review's notes, and `review check` weighs that"]
 
 [[promise]]

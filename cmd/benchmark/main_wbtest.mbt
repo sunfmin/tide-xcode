@@ -5,6 +5,10 @@ test "the verbs and flags parse; anything else is usage" {
     parse(["run", "--record", "/r", "--tool", "/t"]),
     Some(("run", { "record": "/r", "tool": "/t" })),
   )
+  assert_eq(
+    parse(["calibrate", "--set", "/s"]),
+    Some(("calibrate", { "set": "/s" })),
+  )
   assert_eq(parse(["run", "--record"]), None)
   assert_eq(parse(["run", "--other", "x"]), None)
   assert_eq(parse(["measure"]), None)

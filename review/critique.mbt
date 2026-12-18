@@ -1,6 +1,8 @@
-// The owner's taste memory: each capture they rejected or commented on,
-// with their one-line reason, recalled for the captures most like it and
-// put before the reviewer. A reason said again is a rule to propose.
+// The owner's taste memory: each capture they rejected, commented on or
+// revised, with their one-line reason, recalled for the captures most like
+// it and put before the reviewer. A reason said again is a rule to propose.
+// A revision, what to change to what, carries more than a ranking (ADR
+// 0020): the owner is asked for one, never which of two they prefer.
 
 ///|
 /// The kind of a file of the owner's critiques.
@@ -20,11 +22,13 @@ let recall_most : Int32 = 3
 let alike_least : Double = 0.5
 
 ///|
-/// One reason the owner gave for rejecting or commenting on a capture.
+/// One reason the owner gave for rejecting, commenting on or revising a
+/// capture; a revision's what to change, and to what.
 #derive(Eq, Debug)
 pub struct Critique {
   capture : Capture
   verdict : String
+  revision : (String, String)?
   reason : String
   by : String
 }
@@ -38,6 +42,14 @@ pub impl ToJson for Critique with fn to_json(self) {
       None => Json::null()
     },
     "verdict": Json::string(self.verdict),
+    "change": match self.revision {
+      Some((change, _)) => Json::string(change)
+      None => Json::null()
+    },
+    "to": match self.revision {
+      Some((_, to)) => Json::string(to)
+      None => Json::null()
+    },
     "reason": Json::string(self.reason),
     "by": Json::string(self.by),
   }
@@ -45,7 +57,8 @@ pub impl ToJson for Critique with fn to_json(self) {
 
 ///|
 /// A file of critiques read: each a capture as evidence holds one, the
-/// owner's verdict, `rejected` or `commented`, and a reason of one line.
+/// owner's verdict, `rejected`, `commented` or `revised`, and a reason of
+/// one line; a revision says what to `change` and what `to`.
 pub fn critiques(json : Json) -> Array[Critique] raise @input.InputError {
   let o = @input.Obj::stamped(json, "the critiques", critiques_kind, 1, [
     "critiques",
@@ -54,12 +67,25 @@ pub fn critiques(json : Json) -> Array[Critique] raise @input.InputError {
   .items("critiques")
   .mapi((i, c) => {
     let path = "the critiques[\{i}]"
-    let c = @input.Obj::new(c, path, ["capture", "verdict", "reason", "by"])
+    let c = @input.Obj::new(c, path, [
+      "capture", "verdict", "change", "to", "reason", "by",
+    ])
     let verdict = c.string("verdict")
-    guard verdict == "rejected" || verdict == "commented" else {
-      raise @input.BadInput(
-        "\{c.at("verdict")} is `\{verdict}`: `rejected` or `commented`",
-      )
+    let revision = match verdict {
+      "rejected" | "commented" => None
+      "revised" =>
+        match (c.string_or_none("change"), c.string_or_none("to")) {
+          (Some(change), Some(to)) if change != "" && to != "" =>
+            Some((change, to))
+          _ =>
+            raise @input.BadInput(
+              "\{path} is a revision: it says what to `change` and what `to`, as the owner said it",
+            )
+        }
+      _ =>
+        raise @input.BadInput(
+          "\{c.at("verdict")} is `\{verdict}`: `rejected`, `commented` or `revised`",
+        )
     }
     let reason = c.string("reason").trim().to_owned()
     guard reason != "" && !reason.contains("\n") else {
@@ -73,6 +99,7 @@ pub fn critiques(json : Json) -> Array[Critique] raise @input.InputError {
     {
       capture: capture(shown, c.at("capture")),
       verdict,
+      revision,
       reason,
       by: c.string("by"),
     }
