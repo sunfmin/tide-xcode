@@ -28,6 +28,8 @@ public enum DesignTokens {
   public enum Fonts {
     public static let title = Font.system(.largeTitle, weight: .bold)
     public static let body = Font.system(.body, weight: .regular)
+    public static let subheadline = Font.system(.subheadline, weight: .regular)
+    public static let footnote = Font.system(.footnote, weight: .regular)
     public static let caption = Font.system(.caption, weight: .regular)
     public static let button = Font.system(.headline, weight: .semibold)
   }

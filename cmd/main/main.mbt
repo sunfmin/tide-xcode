@@ -238,7 +238,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|- `platforms`: those it is built for, of `iOS`, `iPadOS`, `macOS`.
     #|- `variants`: what every screen's evidence covers: `locales` (the development locale first), `appearances` (`light` and `dark`) and `text_sizes` (SwiftUI's `DynamicTypeSize` names: `large`, the default, and an accessibility size such as `accessibility3`; on iOS and iPadOS alone, as macOS has no Dynamic Type and a Mac screen keeps `large`).
     #|- `colors`: `{"<name>": {"light": "<color>", "dark": "<color>"}}`, each value a fixed `#RRGGBB` or a system color by its UIKit name, which adapts to dark mode and increased contrast as Apple's own views do (AD-021, AD-022): {const:system_colors}. The Swift names the system color, AppKit's twin on the Mac (`label` is `labelColor`; `systemGroupedBackground` the window's background; `tint` the accent). `check` and `review` judge a system color at its value on each declared platform, as read from iOS 27.2 and macOS 27.2.1, a translucent one over its background. A name is lowercase-led parts of letters and digits joined by `.`; `text.primary` is `DesignTokens.Colors.textPrimary`. `accent` is the app's tint, drawn as text and symbols; `accent.fill` is what white sits on, a prominent button, a selected row or a switch that is on (`.tint(DesignTokens.Colors.accentFill)` on its `Toggle`: the root's `accent` is too light in dark mode under the white knob), and is `accent` when left out. In dark mode no one value does both at 4.5:1 on a grouped row, so declare both.
-    #|- `contrast`: the text and background pairs the views use, `[{"foreground": "<color>", "background": "<color>", "text": "<type>"}]`, each judged in both appearances. Only a declared pair is judged: declare `accent` as a foreground on each surface it is drawn on.
+    #|- `contrast`: the text and background pairs the views use, `[{"foreground": "<color>", "background": "<color>", "text": "<type>"}]`, each judged in both appearances. `text` names a token of the system's `typography`, the size and weight the pair is judged at, and none else: a new project declares {const:starter_typography}, so a seat's mark in footnote bold (`help screens`) names `footnote`; a size of another text style, `callout`, is a token added to `typography` first. Left out, the pair is judged at `body`. Only a declared pair is judged: declare `accent` as a foreground on each surface it is drawn on.
     #|- `typography`: `{"<name>": {"style": "body", "weight": "regular"}}`, a Dynamic Type text style, or `{"family": "<font>", "size": 13, "relative_to": "caption"}`, a custom font that scales with one. `weight` left out, a text style keeps its own (`headline` is `semibold`, the rest `regular`), and a custom font is `regular`.
     #|- `spacing`: `{"<name>": <points>}`. `motion`: `{"<name>": {"duration_ms": <ms>}}`.
     #|- `controls`: `{"minimum_target": <points>, "mac_control_size": "<size>"}`, each platform's: `minimum_target`, 44 or more, is the touch target on iOS and iPadOS; on the Mac a control's size is its `.controlSize`, one of {const:control_sizes} (`regular`, 24 pt tall, when left out), never iOS's 44 pt. `DesignTokens.Controls.size` and `minimumTarget` are the platform's.
@@ -1067,6 +1067,7 @@ fn manual() -> @help.Help[Command] {
     "system_colors",
     @tokens.system_color_names().map(n => "`\{n}`").join(", "),
   )
+  .constant("starter_typography", starter_typography())
   .constant(
     "control_sizes",
     @tokens.control_size_names().map(n => "`\{n}`").join(", "),
@@ -1462,4 +1463,15 @@ fn value(args : @argparse.Matches, name : String) -> String {
     Some([value, ..]) => value
     _ => ""
   }
+}
+
+///|
+/// The typography tokens a new project's design system declares, by name, as
+/// the manual lists them: read from the starter's own file.
+fn starter_typography() -> String {
+  let system = @json.parse(@project.template_text(@project.design_system_path)) catch {
+    _ => panic()
+  }
+  guard system is { "typography": Object(types), .. } else { panic() }
+  types.keys().map(n => "`\{n}`").collect().join(", ")
 }
