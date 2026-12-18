@@ -215,31 +215,44 @@ final class StarterListTests: XCTestCase {
     /// and no line of them starts under it. The edge is the row's own, not
     /// x 0: an app that draws its words inset (a bubble) keeps it there. How
     /// wide the words are is not held: what an app adds after them leaves
-    /// them less room.
+    /// them less room. A row drawn with no symbol, as an app that drops the
+    /// check from its rows draws it (`tide-xcode help design`, Layout), holds
+    /// its words to one edge alone.
     @MainActor
     func testARowsWordsStartEveryLineAtOneEdge() throws {
         let words = "Height Height Height Height"
         let action = Label { Text(verbatim: words) } icon: { Image(systemName: "checkmark.circle") }
-        for (row, name) in [
-            (AnyView(TickableRow(item: Item("item-1", words), inset: 8, toggle: {}, open: {})), "row"),
-            (AnyView(action.labelStyle(WrappingLabelStyle())), "action"),
+        func row(_ title: String) -> AnyView {
+            AnyView(TickableRow(item: Item("item-1", title), inset: 8, toggle: {}, open: {}))
+        }
+        func lines(_ row: AnyView, _ size: DynamicTypeSize) throws -> [CGRect] {
+            let drawn = row.frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
+            return try ScenarioTests.lines(drawn, width: 110, height: 200)
+        }
+        // What a row with no title draws: its symbol, or nothing.
+        let symbolled = try !lines(row(""), .accessibility1).isEmpty
+        for (row, name, symbol) in [
+            (row(words), "row", symbolled),
+            (AnyView(action.labelStyle(WrappingLabelStyle())), "action", true),
         ] {
-            func lines(_ size: DynamicTypeSize) throws -> [CGRect] {
-                let drawn = row.frame(maxWidth: .infinity, alignment: .leading).environment(\.dynamicTypeSize, size)
-                return try ScenarioTests.lines(drawn, width: 110, height: 200)
-            }
-            let stacked = try lines(.accessibility1)
-            XCTAssertGreaterThan(stacked.count, 2, "\(name): the symbol, then words that wrap")
-            let symbol = try XCTUnwrap(stacked.first)
-            XCTAssertLessThan(symbol.width, 20, "\(name): the symbol is alone on its line")
-            let words = stacked.dropFirst()
+            let stacked = try lines(row, .accessibility1)
+            XCTAssertGreaterThan(stacked.count, symbol ? 2 : 1, "\(name): words that wrap")
+            let words = symbol ? stacked.dropFirst() : stacked[...]
             let edge = try XCTUnwrap(words.map(\.minX).min())
             for line in words where line.minX > edge + 2 {
                 XCTFail("\(name): a line of the words starts at x \(Int(line.minX)), another at \(Int(edge)). \(Self.oneEdge)")
             }
-            XCTAssertLessThanOrEqual(symbol.minX, edge + 2, "\(name): the symbol starts at x \(Int(symbol.minX)), after the words' edge at \(Int(edge)), not above them. \(Self.oneEdge)")
-            let beside = try lines(.xxxLarge)
+            let beside = try lines(row, .xxxLarge)
             let start = try XCTUnwrap(beside.map(\.minX).min())
+            guard symbol else {
+                for line in beside where line.minX > start + 2 {
+                    XCTFail("\(name): a line of the words starts at x \(Int(line.minX)), another at \(Int(start)). \(Self.oneEdge)")
+                }
+                continue
+            }
+            let mark = try XCTUnwrap(stacked.first)
+            XCTAssertLessThan(mark.width, 20, "\(name): the symbol is alone on its line")
+            XCTAssertLessThanOrEqual(mark.minX, edge + 2, "\(name): the symbol starts at x \(Int(mark.minX)), after the words' edge at \(Int(edge)), not above them. \(Self.oneEdge)")
             XCTAssertEqual(beside.filter { $0.minX < start + 20 }.count, 1, "\(name): a line of the words starts under the symbol, not beside it. \(Self.oneEdge)")
         }
     }
