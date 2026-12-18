@@ -488,7 +488,7 @@ final class Canvas {
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : (input as? UITextView).map(Canvas.heldToALine) ?? misfit.broken,
                         overflows: misfit.overflows,
-                        hit: bar || role == "back" ? touched(element, drawn: frame) : nil,
+                        hit: Evidence.measuresHit(bar: bar, role: role) ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)

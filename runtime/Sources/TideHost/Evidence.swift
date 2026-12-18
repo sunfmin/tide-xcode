@@ -548,6 +548,11 @@ enum Evidence {
         bar ? button && (id == "BackButton" || id == "chevron.backward") : id == "BackButton"
     }
 
+    /// Whether the area a touch acts on an element is measured: a bar's
+    /// controls, and the back button wherever it stands, on a folded iPhone
+    /// Duo's side bar too, outside any bar.
+    static func measuresHit(bar: Bool, role: String) -> Bool { bar || role == "back" }
+
     /// The id a found element carries: its identifier, or
     /// `navigation-title` for a heading's text a navigation bar draws
     /// without one: in the `bar`, or as its large title, whose label's
