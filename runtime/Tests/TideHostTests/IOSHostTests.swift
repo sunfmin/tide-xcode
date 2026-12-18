@@ -325,6 +325,25 @@ final class IOSHostTests: XCTestCase {
         return copy
     }
 
+    /// The starter with the opened item in an inspector, as in `help design`'s wide layout.
+    static func copyWithDetailInspector() throws -> URL {
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try Self.copy(of: starter)
+        let screens = copy.appendingPathComponent("Sources/TideStarterApp/Screens.swift")
+        let text = try String(contentsOf: screens, encoding: .utf8)
+        let root = try XCTUnwrap(text.range(of: "\n        root\n"))
+        try text.replacingCharacters(in: root, with: """
+
+                NavigationStack { Color.white }
+                    .inspector(isPresented: .constant(true)) {
+                        NavigationStack { pane }
+                            .inspectorColumnWidth(380)
+                    }
+
+        """).write(to: screens, atomically: true, encoding: .utf8)
+        return copy
+    }
+
     /// The reference prototype, copied, its runtime named by its absolute path.
     static func copyOfTasks() throws -> URL {
         let copy = try Self.copy(of: HostTests.package)

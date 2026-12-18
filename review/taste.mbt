@@ -510,6 +510,40 @@ fn developer(text : String) -> String? {
 }
 
 ///|
+/// The Mac host reads the window through its toolbar, then the sheet's
+/// content, centred below the bar (Canvas.placement). A pane can have the
+/// same frame, but comes before the bar. Without a bar only a sheet can
+/// account for a hidden element, which the host also reads before it.
+fn Capture::sheet(self : Capture) -> Element? {
+  guard self.variant.platform is MacOS && window(self.variant) is Some(win) else {
+    return None
+  }
+  let mut start = 0
+  let mut top = None
+  for i, e in self.elements {
+    if e.role == "toolbar" {
+      top = e.box().map(b => b.y + b.h)
+      start = i + 1
+      break
+    }
+    if e.hidden {
+      start = i + 1
+    }
+  }
+  guard start > 0 else { return None }
+  self.elements
+  .iter()
+  .drop(start)
+  .find_first(e => {
+    e.role == "container" &&
+    !e.hidden &&
+    e.box() is Some(b) &&
+    (b.x * 2.0 + b.w - win.w).abs() <= 1.0 &&
+    (b.y - top.unwrap_or(b.y)).abs() <= 0.5
+  })
+}
+
+///|
 /// What the taste rules find in the capture `c`; `tool` where the design
 /// plan's `## Reference` follows a tool of one value.
 fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
@@ -525,10 +559,13 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
   let sidebars = shown.filter(e => e.role == "sidebar")
   let toolbars = shown.filter(e => e.role == "toolbar")
   let titled = (e : Element) => e.id == "navigation-title"
-  let cells = shown.filter(Element::table_part)
-  // The same text twice. A Table's cells hold its rows' values, which may be
-  // equal, or what another text names: each cell's are compared among
-  // themselves.
+  // Compare a Table's values within each cell, then the remaining text
+  // within the sheet or the window that shows it.
+  let groups = shown.filter(Element::table_part)
+  let sheet = c.sheet()
+  if sheet is Some(sheet) {
+    groups.push(sheet)
+  }
   let said : Array[(String, String?, Array[Element])] = []
   for e in shown {
     guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
@@ -536,10 +573,10 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
     }
     let t = t.trim().to_owned()
     guard t != "" else { continue }
-    let cell = cells.iter().find_first(c => held(e, [c])).map(c => c.id)
-    match said.search_by(s => s.0 == t && s.1 == cell) {
+    let group = groups.iter().find_first(c => held(e, [c])).map(c => c.id)
+    match said.search_by(s => s.0 == t && s.1 == group) {
       Some(i) => said[i].2.push(e)
-      None => said.push((t, cell, [e]))
+      None => said.push((t, group, [e]))
     }
   }
   for s in said {
@@ -772,7 +809,7 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool = false) -> Unit {
     let inset = b.x >= 1.0 && b.x + b.w <= wb.w - 1.0
     let around = parent(filled, e, window=win)
     inset &&
-    !c.stock(e) &&
+    !c.stock(e, sheet~) &&
     (match around {
       Some(a) => a.background != e.background
       None => true

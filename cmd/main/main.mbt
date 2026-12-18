@@ -155,7 +155,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|`beside` is a parameter the list screen gains: with it an item opens by `send(.open(id:))`, as a sidebar's row does, not by a `NavigationLink`, and the selected one is marked; its empty, failed and loading states are the stack's, as no pane stands beside them, shown `alone()`, which holds their lines to a readable length in a window that wide (AD-169). `alone()` sets them on the grouped grey the starter's list sits on; content on another ground, as a drawing or a grid on `surface.base`, gives them its own, `alone(on: DesignTokens.Colors.surfaceBase)`, or the window turns from one to the other as loading ends. The content then grows with the window, its cells first and their count second, as the grid below; a chart widens and grows taller. The pane's "No Item Selected" and the sidebar's width go, and so does the plan's line keeping the empty pane. So does `Tests/<Name>AppTests/StarterListTests.swift`, the starter's tests of the list's own layout (the sidebar's rows, `ItemRow` and `TickableRow`, the pane beside them, the sidebar's width, the detail's margin in that pane): delete it with the list. `ScenarioTests.swift` holds what any shape keeps (adding, editing, undo, the window's toolbar and title, the catalog), and compiles and passes under `wide` with no edit; it compares an added item, and the editor's draft, by their id, title and note, so `Item` and `Draft` may gain fields, and holds each field of the Mac editor to a prompt other than the label the form draws beside it, so the editor may gain fields and rename them. On the Mac no list's table takes the keys: the content is made `.focusable()` for Delete, and the starter's Delete-key test presses it there, the first view that takes the focus in the window's first column (the split view's, the inspector's pane after it), passing over every text, as it presses the sidebar's table in `split`. The undo bar, `beside` or not, stands at the top on the Mac, its foot holding no control (AD-019), and the starter's test of its edge finds it there, from wherever the content's margin starts it. In light, iPadOS draws the opened item's form sections on the inspector's glass, `#D3D7E1` on 27.2 where the pane's are white: an accent that reads 4.5:1 on white may not there.
     #|
-    #|A grid of `GridItem(.adaptive(minimum:))` with the phone's minimum puts a wider window into more cells of the phone's size, never larger ones: the wider the window the shorter the grid, and on a 13-inch iPad two rows of nine leave two thirds of it blank, their names breaking inside words. A larger minimum per size class is better, yet blind to how many items there are. Keep the phone's adaptive grid on the stack, and across the wide place choose the columns from the room and the number of items: the largest cell, from the phone's up to a limit, at which every item fits in the room, and only where none fits at the phone's size as many columns of it as the width takes, the grid then scrolling; the drawing, its name and its spacing scaled with the cell, so a name breaks between words. The room is read in the same pass as the grid, by a `GeometryReader` around the scroll view, so it is the width left beside an open inspector; a size kept in `@State` from `onGeometryChange` arrives a pass late, and the grid runs under the inspector. A fit, small enough to copy:
+    #|A grid of `GridItem(.adaptive(minimum:))` with the phone's minimum puts a wider window into more cells of the phone's size, never larger ones: the wider the window the shorter the grid, and on a 13-inch iPad two rows of nine leave two thirds of it blank, their names breaking inside words. A larger minimum per size class is better, yet blind to how many items there are. Keep the phone's adaptive grid on the stack. Across the wide place, try each column count. Subtract the gaps from the width and height, then divide the width among the columns and the height among the rows. For each count, the largest side is the minimum of the column width, the row height divided by `tall`, and `most`. Keep the largest side that reaches `least`, with the drawing, its name and its spacing scaled with the cell. If no count fits every item at `least`, use as many columns as the width takes at that size and let the grid scroll. The room is read in the same pass as the grid, by a `GeometryReader` around the scroll view, so it is the width left beside an open inspector; a size kept in `@State` from `onGeometryChange` arrives a pass late, and the grid runs under the inspector. A fit, small enough to copy:
     #|
     #|```swift
     #|/// A wide grid's columns: the largest cell, from the phone's `least` side up
@@ -169,12 +169,19 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|    init(count: Int, room: CGSize, least: CGFloat, most: CGFloat, tall: CGFloat, spacing: CGFloat) {
     #|        let widest = max(1, Int((room.width + spacing) / (least + spacing)))
     #|        func side(_ c: Int) -> CGFloat { (room.width - CGFloat(c - 1) * spacing) / CGFloat(c) }
-    #|        let fits = (1...widest).first { c in
-    #|            CGFloat((count + c - 1) / c) * (min(most, side(c)) * tall + spacing) - spacing <= room.height
+    #|        columns = widest
+    #|        var best: CGFloat = 0
+    #|        for c in 1...widest {
+    #|            let rows = CGFloat(max(1, (count + c - 1) / c))
+    #|            let height = (room.height - (rows - 1) * spacing) / rows
+    #|            let candidate = min(most, side(c), height / tall)
+    #|            if candidate >= least && candidate > best {
+    #|                columns = c
+    #|                best = candidate
+    #|            }
     #|        }
-    #|        columns = fits ?? widest
-    #|        self.side = min(most, side(columns))
-    #|        scale = fits == nil ? 1 : self.side / least
+    #|        self.side = best > 0 ? best : min(most, side(widest))
+    #|        scale = best > 0 ? best / least : 1
     #|    }
     #|}
     #|
@@ -189,12 +196,14 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|LazyVGrid(columns: Array(repeating: GridItem(.fixed(fit.side), spacing: s, alignment: .top), count: fit.columns), spacing: s) {
     #|    ForEach(items) { Pot(item: $0, scale: fit.scale) } // its ring 52 × scale, padding s × scale, its name .body past 1.25, .title3 past 1.6
     #|}
-    #|.frame(maxWidth: .infinity) // centred once the cells reach `most`
+    #|.frame(maxWidth: .infinity) // centred when height or `most` limits the side
     #|```
     #|
     #|`tall` is a cell's height over its width as drawn (a square gauge's 1, a ring over two lines of name about 1.35), and `most` the largest the drawing is still itself at, two to three times the phone's: set from the pictures, as the pictures then show. Thota's eighteen pots so go five to a row of 190 pt on the 13-inch iPad, their names whole, and Mazha's thirty days six to a row there and eight in the Mac's window; the iPhone's pictures do not change, as the stack keeps its grid. At an accessibility size the least is that size's, and the grid scrolls sooner. So `list-many` holds more items than the 13-inch iPad's room fits at `least`, as many columns of `least` as its width takes times as many rows of them as its height takes, and a row more, or the grid shows them all, grown, and nothing of it scrolls (`many_fits`): with the numbers above, in a room of about 1000 by 1180 pt, nine columns of 104 pt by eight rows, 72: 81 or more.
     #|
-    #|`Fit` takes the largest cell at which every item fits and stops at a whole number of columns, so it may leave up to a row's height under the last row: Aptieka's twelve parts four to a row of 241 pt on the 13-inch iPad, three rows, as three of 300 (`most`) do not fit four rows down. `reference` does not count that remainder as bare, a cell's height and its spacing under a grid; do not stretch the cells taller than their content to fill it.
+    #|Give Phulkari's twelve square motifs a room of 1000 × 1153.5 pt on the 13-inch iPad, with 8 pt gaps, `least` 116 and `most` 300. At three columns the width allows the 300 pt cap. Four rows limit each side to (1153.5 − 24) / 4 = 282.375 pt, larger than the 244 pt that four columns allow. The grid fills the height and is 863.125 pt wide, centred.
+    #|
+    #|When width limits the side, `Fit` can leave room under the last row. `reference` does not count that remainder as bare, a cell's height and its spacing under a grid. Do not stretch the cells taller than their content to fill it.
     #|
     #|Some content is short: a few items reach `most` and stop, centred in the width, with room under them. The plan says what the room left holds, in its Layout: the opened item (the first opened beside it), a summary the items add up to (a week's totals, the month's rain), or nothing, blank on purpose, as a short list keeps its size and the window may open smaller (the design system's `window`). It is not left blank by default, nor filled by a drawing set larger than the pictures bear.
     #|
