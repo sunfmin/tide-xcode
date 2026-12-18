@@ -236,6 +236,38 @@ async fn[T] ask_twice(
 }
 
 ///|
+/// Each of `asked` put to `reviewer`, fresh, its input in `dir`, at most
+/// `at_once` running, each answered said on stderr with how many are left
+/// and about how long they take: one answered no preference twice is none.
+async fn compare_each(
+  reviewer : String,
+  asked : Array[@review.Comparison],
+  dir~ : String,
+  at_once~ : Int32,
+) -> Array[@review.Preference?] {
+  let start = @async.now()
+  let mut compared = 0
+  @async.all(
+    asked.map(c => {
+      () => {
+        let answer = ask_twice(
+          reviewer,
+          c.text(),
+          input="\{dir}/\{c.digest().replace_all(old=":", new="-")}.json",
+          question="comparison \{c.digest()}",
+          answer="preference",
+          json => @review.Preference::read(json, c),
+        )
+        compared += 1
+        say(@review.progress(compared, asked.length(), @async.now() - start))
+        answer
+      }
+    }),
+    max_concurrency=at_once,
+  )
+}
+
+///|
 /// Starts the reviewer on the request at `path`, given nothing but its
 /// verdict request on stdin, once a part, the detail files in a directory
 /// of their own, and once more, fresh, on each comparison the request asks
@@ -283,27 +315,11 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     for detail in verdict_request.details {
       @fs.write_text(detail.0, detail.1)
     }
-    let start = @async.now()
     let parts = verdict_request.parts
     say(
       "review run: asking \{parts.length()} verdict\{if parts.length() == 1 { "" } else { "s (one a part)" }} and \{asked.length()} comparisons, at most \{@core.reviewer_pool} at once",
     )
     say("review run: \{verdict_request.size()}")
-    let mut compared = 0
-    let compare = async fn(c : @review.Comparison) -> @review.Preference? {
-      let name = c.digest().replace_all(old=":", new="-")
-      let answer = ask_twice(
-        reviewer,
-        c.text(),
-        input="\{dir}/\{name}.json",
-        question="comparison \{c.digest()}",
-        answer="preference",
-        json => @review.Preference::read(json, c),
-      )
-      compared += 1
-      say(@review.progress(compared, asked.length(), @async.now() - start))
-      answer
-    }
     // One part's verdict, refused unless it answers this request.
     let judge = async fn(k : Int32, part : String) -> @review.Verdict {
       let (out, err) = ask(
@@ -353,10 +369,17 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
           ).unwrap_or([])
         }
       })
-      preferences = @async.all(
-        asked.map(c => () => compare(c)),
-        max_concurrency=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
-      ).filter_map(p => p)
+      let answers = compare_each(
+        reviewer,
+        asked,
+        dir~,
+        at_once=@cmp.maximum(1, @core.reviewer_pool - parts.length()),
+      )
+      let orders = @review.agreement(answers)
+      say(
+        "review run: the two orders preferred the same capture in \{orders.agreed} of \{orders.pairs} pairs",
+      )
+      preferences = answers.filter_map(p => p)
     })
     @review.Record::new(
       digest,

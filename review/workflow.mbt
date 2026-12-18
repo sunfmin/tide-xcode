@@ -1004,6 +1004,9 @@ pub struct Outcome {
   bar : FixedArray[Found]
   /// Each changed capture against its approved one; a tie is the owner's.
   compared : FixedArray[Compared]
+  /// How often the reviewer's two orders of a pair preferred the same
+  /// capture, this run: a judge that follows the order agrees on none.
+  orders : Agreement
   unused : FixedArray[String]
 }
 
@@ -1097,6 +1100,7 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "review": ToJson::to_json(self.review),
     "bar": ToJson::to_json(self.bar),
     "compared": ToJson::to_json(self.compared),
+    "order_consistency": ToJson::to_json(self.orders),
     "recurring_critiques": ToJson::to_json(self.request.recurring),
     "unused_explanations": ToJson::to_json(self.unused),
     "blocking": ToJson::to_json(self.blocking()),
@@ -1241,7 +1245,8 @@ pub fn check(
       guard answers[i] is Some(a) && answers[i + 1] is Some(b) else { continue }
       let c = {
         capture: asked[i].capture,
-        taste: settle(a.preferred, b.preferred),
+        taste: settle(a.choice(), b.choice()),
+        agreed: orders_agree(a, b),
         reasons: [a.reason, b.reason],
       }
       if c.taste == Worse {
@@ -1264,6 +1269,10 @@ pub fn check(
     review: FixedArray::from_array(review),
     bar: FixedArray::from_array(bar),
     compared: FixedArray::from_array(settled),
+    orders: {
+      pairs: settled.length(),
+      agreed: settled.iter().filter(c => c.agreed).count(),
+    },
     unused: FixedArray::from_array(unused),
   }
 }

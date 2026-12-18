@@ -1,0 +1,573 @@
+{
+ "kind": "tide-xcode.calibration-set",
+ "version": 1,
+ "about": "Pairs of one screen whose better capture is known, for `bench calibrate` (bench/README.md), written by scripts/calibration-set.py. Images are neutral copies under ~/.cache/tide-xcode/calibration/shown; WiserUI-Bench (CC BY-NC-SA 4.0) is not redistributed: only its pair ids are here.",
+ "pairs": [
+  {
+   "id": "calico-v1-v2",
+   "source": "trial-revision",
+   "why": "calico's v2 corrected what the review of v1 found on this capture (AD-143: The block's empty note field repeats its caption as its placeholder.), and its review of v2 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/calico/.build/evidence-v2/evidence.json",
+    "capture": "detail/complete-item@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/c56d60a714815edb.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/calico/.build/evidence-v1/evidence.json",
+    "capture": "detail/complete-item@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/3da477ea8ce2a316.png"
+   }
+  },
+  {
+   "id": "darak-v1b-v3",
+   "source": "trial-revision",
+   "why": "darak's v3 corrected what the review of v1b found on this capture (AD-183: The Mac window's content margin is 24 pt, not the 20 pt the guidance names.), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/darak/.build/evidence-v3/evidence.json",
+    "capture": "list/list-loaded@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/a1fc39edb0fd1375.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/darak/.build/evidence-v1b/evidence.json",
+    "capture": "list/list-loaded@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/d26e44f12f861969.png"
+   }
+  },
+  {
+   "id": "eger-v1b-v3",
+   "source": "trial-revision",
+   "why": "eger's v3 corrected what the review of v1b found on this capture (AD-030, AD-148: The empty state's picture is a generic to-do checklist, which says nothing of a bicycle or of wear and suggests another kind of app.), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/eger/.build/evidence-v3/evidence.json",
+    "capture": "list/list-empty@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/18eab69eef678529.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/eger/.build/evidence-v1b/evidence.json",
+    "capture": "list/list-empty@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/b506490907d19013.png"
+   }
+  },
+  {
+   "id": "grybai-v1b-v3",
+   "source": "trial-revision",
+   "why": "grybai's v3 corrected what the review of v1b found on this capture (AD-148: The first screen is the starter's list (a check, then a name, with the signature small at the trailing edge), and it draws a line through the name of every tick), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/grybai/.build/evidence-v3/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/e4d121d4296f6a3a.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/grybai/.build/evidence-v1b/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/8585ebc385298e11.png"
+   }
+  },
+  {
+   "id": "kvasek-v2-v4",
+   "source": "trial-revision",
+   "why": "kvasek's v4 corrected what the review of v2 found on this capture (AD-076, AD-004: The button for a feed that is not baked carries a circled checkmark in the accent color, which can be taken for already baked. The list shows the same state as ), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/kvasek/.build/evidence-v4/evidence.json",
+    "capture": "detail/detail@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/e2e0aac1b5d75d83.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/kvasek/.build/evidence-v2/evidence.json",
+    "capture": "detail/detail@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/141ad825fdc29665.png"
+   }
+  },
+  {
+   "id": "marani-v2-v3",
+   "source": "trial-revision",
+   "why": "marani's v3 corrected what the review of v2 found on this capture (AD-090, AD-010: When a tile's wine and state line wraps, its lines are aligned to the leading edge while the jar, the name and every one-line state are centred, so texts of one), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-v3/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,ka,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/43e65ff8b9ecef26.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-v2/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,ka,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/347edd0e97c93598.png"
+   }
+  },
+  {
+   "id": "mazha-v2-v4b",
+   "source": "trial-revision",
+   "why": "mazha's v4b corrected what the review of v2 found on this capture (AD-183: The Mac grid's window margin is 16 pt, not the 20 pt the Mac spacing entry names.), and its review of v4b found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/mazha/.build/evidence-v4b/evidence.json",
+    "capture": "list/list-loaded@macOS,1120x720,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/f331cf17bd646597.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/mazha/.build/evidence-v2/evidence.json",
+    "capture": "list/list-loaded@macOS,1120x720,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/618cb22de639bc5b.png"
+   }
+  },
+  {
+   "id": "palanta-v1-v4",
+   "source": "trial-revision",
+   "why": "palanta's v4 corrected what the review of v1 found on this capture (AD-033, AD-145: On the Mac in light mode the leaves are also hard to see on the soil, so the sprouted cells read as a dim smudge.), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-v4/evidence.json",
+    "capture": "detail/detail@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/cf1dd23f0cd5a9d0.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-v1/evidence.json",
+    "capture": "detail/detail@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/3cfdb239c615198e.png"
+   }
+  },
+  {
+   "id": "phsar-v1c-v4",
+   "source": "trial-revision",
+   "why": "phsar's v4 corrected what the review of v1c found on this capture (AD-044: The new line's row is out of sight in the sidebar while its form is open, so nothing there shows which line is being edited. No Mac capture shows the rest of th), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/phsar/.build/evidence-v4/evidence.json",
+    "capture": "detail/new-item@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/03609b2b46f4d4a2.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/phsar/.build/evidence-v1c/evidence.json",
+    "capture": "detail/new-item@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/2f4ae5791f6a45e0.png"
+   }
+  },
+  {
+   "id": "prahar-v1-v3",
+   "source": "trial-revision",
+   "why": "prahar's v3 corrected what the review of v1 found on this capture (AD-075: The outline of the chosen hours is drawn through the hour numerals at both its ends, and in dark mode it is the same white as the night numerals, so they merge ), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/prahar/.build/evidence-v3/evidence.json",
+    "capture": "list/prahar-none@iOS,393x852,dark,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/11752a00cdf22d45.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/prahar/.build/evidence-v1/evidence.json",
+    "capture": "list/prahar-none@iOS,393x852,dark,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/a97c5605767ce13e.png"
+   }
+  },
+  {
+   "id": "reunion-v1-v3",
+   "source": "trial-revision",
+   "why": "reunion's v3 corrected what the review of v1 found on this capture (AD-180: A newly added dish does not take the focus. It stays in the dinner's Served at field, so typing a name would go to the wrong control.), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/reunion/.build/evidence-v3/evidence.json",
+    "capture": "detail/new-item@macOS,1440x900,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/9daa42a993921dc6.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/reunion/.build/evidence-v1/evidence.json",
+    "capture": "detail/new-item@macOS,1440x900,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/e3ae1cf1cab45276.png"
+   }
+  },
+  {
+   "id": "rucha-v1-v3",
+   "source": "trial-revision",
+   "why": "rucha's v3 corrected what the review of v1 found on this capture (AD-020: The same green means two things on one screen: a run at goal pace in the chart and a race in the rows. A runner may take the green points for the races.), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/rucha/.build/evidence-v3/evidence.json",
+    "capture": "list/complete-item@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/268b3b0a0a37b5a8.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/rucha/.build/evidence-v1/evidence.json",
+    "capture": "list/complete-item@macOS,880x560,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/d58cba1db054b069.png"
+   }
+  },
+  {
+   "id": "somn-v1-v4",
+   "source": "trial-revision",
+   "why": "somn's v4 corrected what the review of v1 found on this capture (AD-013, AD-074: With the inspector open at the large accessibility size, the chart's hour labels are drawn over one another and cannot be read.), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/somn/.build/evidence-v4/evidence.json",
+    "capture": "detail/detail@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/57c77649e1984b57.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/somn/.build/evidence-v1/evidence.json",
+    "capture": "detail/detail@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/ffe77badba02bc86.png"
+   }
+  },
+  {
+   "id": "splits-v2-v4",
+   "source": "trial-revision",
+   "why": "splits's v4 corrected what the review of v2 found on this capture (AD-148, AD-154: The empty state could belong to any to-do app: a checklist symbol and nothing of swimming or pace but the words.), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/splits/.build/evidence-v4/evidence.json",
+    "capture": "list/list-empty@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/dc3f94f5b8040955.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/splits/.build/evidence-v2/evidence.json",
+    "capture": "list/list-empty@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/4617d9ec6cb4d227.png"
+   }
+  },
+  {
+   "id": "tassa-v2-v5",
+   "source": "trial-revision",
+   "why": "tassa's v5 corrected what the review of v2 found on this capture (AD-010, AD-013: At accessibility3 on the iPad the acidity axis does not line up with the plot it labels: \"Bright\" stands wholly to the right of the grid's right edge and \"Acidi), and its review of v5 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/tassa/.build/evidence-v5/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/32aa870332011eb3.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/tassa/.build/evidence-v2/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/de932c802d7f8151.png"
+   }
+  },
+  {
+   "id": "thota-v1b-v2",
+   "source": "trial-revision",
+   "why": "thota's v2 corrected what the review of v1b found on this capture (AD-071, AD-013: At accessibility3 on the iPad a pot's cadence is wider than its column, so neighbouring pots overlap: two cadences print over each other and the two buttons sha), and its review of v2 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/thota/.build/evidence-v2/evidence.json",
+    "capture": "list/delete-item@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/6bc3ac948a0ddda1.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/thota/.build/evidence-v1b/evidence.json",
+    "capture": "list/delete-item@iPadOS,1032x1376,light,en,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/737cbc0af6d831eb.png"
+   }
+  },
+  {
+   "id": "traverse-v1-v3",
+   "source": "trial-revision",
+   "why": "traverse's v3 corrected what the review of v1 found on this capture (AD-145: The inspector's editable values do not look editable: they read as a plain list of facts, and only the darker grey tone separates them from the computed climb a), and its review of v3 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/traverse/.build/evidence-v3/evidence.json",
+    "capture": "detail/detail@macOS,1440x900,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/52864924a92f25f6.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/traverse/.build/evidence-v1/evidence.json",
+    "capture": "detail/detail@macOS,1440x900,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/17b8cc9928636dfd.png"
+   }
+  },
+  {
+   "id": "vasal-v1-v5",
+   "source": "trial-revision",
+   "why": "vasal's v5 corrected what the review of v1 found on this capture (AD-074, AD-124: In the Widest Row row, the Tamil label and its value are both broken inside words, because label, value and stepper stay side by side at the accessibility size.), and its review of v5 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/vasal/.build/evidence-v5/evidence.json",
+    "capture": "detail/detail-end@iOS,393x852,light,ta,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/8a89cc6da2ea8ab1.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/vasal/.build/evidence-v1/evidence.json",
+    "capture": "detail/detail-end@iOS,393x852,light,ta,accessibility3",
+    "image": "~/.cache/tide-xcode/calibration/shown/1da63e66d2b08079.png"
+   }
+  },
+  {
+   "id": "vedbod-v2-v4b",
+   "source": "trial-revision",
+   "why": "vedbod's v4b corrected what the review of v2 found on this capture (AD-143: Every stack's name and moisture is written twice on the iPhone's one screen: once over its bar in the chart, and again in the row below.), and its review of v4b found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/vedbod/.build/evidence-v4b/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/f409fddf7d1473a6.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/vedbod/.build/evidence-v2/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/b0865a972751dac8.png"
+   }
+  },
+  {
+   "id": "vulyk-v1-v4",
+   "source": "trial-revision",
+   "why": "vulyk's v4 corrected what the review of v1 found on this capture (AD-098, AD-145: A new hive shows ten empty frames and only offers to say what each holds. Nothing visible tells the beekeeper how to record brood, honey or pollen, so the next ), and its review of v4 found nothing on it",
+   "better": {
+    "evidence": "~/Developments/tide-trials/vulyk/.build/evidence-v4/evidence.json",
+    "capture": "detail/new-item@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/3d9072316f5909bd.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/vulyk/.build/evidence-v1/evidence.json",
+    "capture": "detail/new-item@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/bc239e2d86566950.png"
+   }
+  },
+  {
+   "id": "starter-palanta-vs-grybai-v3",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in palanta's evidence-starter) against grybai's v3, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/grybai/.build/evidence-v3/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/c9430083f71df0e7.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/abc291869a0dabd0.png"
+   }
+  },
+  {
+   "id": "starter-marani-vs-vulyk-v4",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in marani's evidence-starter) against vulyk's v4, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/vulyk/.build/evidence-v4/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/eef830aacbb6dc07.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/fc9edb56a406f500.png"
+   }
+  },
+  {
+   "id": "starter-palanta-vs-tassa-v5",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in palanta's evidence-starter) against tassa's v5, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/tassa/.build/evidence-v5/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/be2633a807231e20.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/abc291869a0dabd0.png"
+   }
+  },
+  {
+   "id": "starter-palanta-vs-marani-v3",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in palanta's evidence-starter) against marani's v3, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-v3/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/a4278d1fcabbf00b.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/abc291869a0dabd0.png"
+   }
+  },
+  {
+   "id": "starter-marani-vs-palanta-v4",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in marani's evidence-starter) against palanta's v4, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/palanta/.build/evidence-v4/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/3bc1e8589d544017.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iPadOS,1032x1376,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/f66e664ba01f2a24.png"
+   }
+  },
+  {
+   "id": "starter-marani-vs-kvasek-v4",
+   "source": "starter-vs-trial",
+   "why": "the starter's own list as `tide-xcode new` draws it (kept in marani's evidence-starter) against kvasek's v4, the last kept version of a distinctive app",
+   "better": {
+    "evidence": "~/Developments/tide-trials/kvasek/.build/evidence-v4/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/4ea43a1c66900445.png"
+   },
+   "worse": {
+    "evidence": "~/Developments/tide-trials/marani/.build/evidence-starter/evidence.json",
+    "capture": "list/list-loaded@iOS,393x852,light,en,large",
+    "image": "~/.cache/tide-xcode/calibration/shown/fc9edb56a406f500.png"
+   }
+  },
+  {
+   "id": "wiserui-36",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 36 (Netflix, signup/login page): the A/B test's winner, from https://goodui.org/leaks/netflix-a-b-tests-displaying-a-password-field-which-fails-and-gets-rejected/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/35834243e3ac810a.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/c3cc02abf9039ce7.png"
+   }
+  },
+  {
+   "id": "wiserui-91",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 91 (Google, search page): the A/B test's winner, from https://goodui.org/leaks/are-icons-with-labels-better-than-labels-alone-google-a-b-tested-this/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/1e56108e35099bc0.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/26ec27862f7a17b6.png"
+   }
+  },
+  {
+   "id": "wiserui-101",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 101 (Booking.com, search page): the A/B test's winner, from https://goodui.org/leaks/booking-a-b-tested-3-search-bars-challenging-the-fewer-form-fields-pattern/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/0529e1aa1f5e8b9b.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/3e75d9dfd1429dc0.png"
+   }
+  },
+  {
+   "id": "wiserui-7",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 7 (Netflix, landing page): the A/B test's winner, from https://goodui.org/leaks/netflix-a-b-tests-early-email-capture-at-the-start-of-their-signup-flow-and-it-succeeds/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/78a6b5a2953fc510.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/e9d953126f4d4300.png"
+   }
+  },
+  {
+   "id": "wiserui-13",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 13 (Netflix, homepage): the A/B test's winner, from https://goodui.org/leaks/netflix-rejected-all-these-tested-homepage-variations-perhaps-this-one-will-help/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/364f2a205f2dd54c.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/d66467173d3c123e.png"
+   }
+  },
+  {
+   "id": "wiserui-25",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 25 (Amazon, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/amazon-discovers-that-showing-structured-product-details-is-better/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/53a00453742bec61.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/2e1d3f07cc5e4e00.png"
+   }
+  },
+  {
+   "id": "wiserui-14",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 14 (Airbnb, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/airbnb-a-b-tests-and-discovers-that-a-higher-button-position-is-better/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/1db21351f3a6f8ce.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/3bac99571d94e204.png"
+   }
+  },
+  {
+   "id": "wiserui-38",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 38 (Airbnb, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/airbnb-a-b-tested-these-3-button-labels-and-they-all-failed/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/621e8433a5629004.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/028c0c85717dc2b6.png"
+   }
+  },
+  {
+   "id": "wiserui-24",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 24 (Amazon, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/amazon-a-b-tested-this-bigger-price-style/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/1fb502a55a72c21a.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/61baa65ccb8fd04c.png"
+   }
+  },
+  {
+   "id": "wiserui-73",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 73 (Etsy, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/etsy-a-b-tests-a-winning-shipping-timeline/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/84d35771832eb78f.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/c6773b8e5c976f61.png"
+   }
+  },
+  {
+   "id": "wiserui-59",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 59 (Etsy, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/etsys-product-quantity-options-receive-a-confirmation-from-this-a-b-test/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/d19c96beaa45393e.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/65d31a4613246c1f.png"
+   }
+  },
+  {
+   "id": "wiserui-61",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 61 (Netflix, pricing page): the A/B test's winner, from https://goodui.org/leaks/netflix-keeps-its-older-price-comparison-table-and-rejects-a-new-plan-layout-in-this-a-b-test/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/81785741eebd4c12.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/6c9ca5197369806a.png"
+   }
+  },
+  {
+   "id": "wiserui-0",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 0 (Etsy, listing page): the A/B test's winner, from https://goodui.org/leaks/etsy-a-b-tests-5-vs-4-listing-tiles/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/8b97a07dd86bbfa4.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/3961a5e692f355d6.png"
+   }
+  },
+  {
+   "id": "wiserui-9",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 9 (Walmart, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/walmart-a-b-tests-and-rolls-out-this-new-product-page-layout/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/343e095bc9d429a1.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/5f7e6569b3d51b1f.png"
+   }
+  },
+  {
+   "id": "wiserui-77",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 77 (Netflix, homepage): the A/B test's winner, from https://goodui.org/leaks/netflix-a-b-tested-these-4-button-labels-with-join-now-possibly-leading/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/0a35ba586cae1b98.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/d9308a74f37a7d86.png"
+   }
+  },
+  {
+   "id": "wiserui-90",
+   "source": "wiserui-web",
+   "why": "WiserUI-Bench pair 90 (Airbnb, product/service detail page): the A/B test's winner, from https://goodui.org/leaks/airbnb-discovers-a-better-calendar-picker-component-from-this-ui-experiment/",
+   "better": {
+    "image": "~/.cache/tide-xcode/calibration/shown/cd0f9c47b4e1ead0.png"
+   },
+   "worse": {
+    "image": "~/.cache/tide-xcode/calibration/shown/4776526f4efb41b7.png"
+   }
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The owner is asked for a revision, what to change to what and why, never which of two they prefer.",
+  "source": "docs/adr/0020-pairwise-taste.md:17",
+  "why": "behaviour of review run and the critiques file, kept by review/pairwise_test.mbt"
+}
