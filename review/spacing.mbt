@@ -112,9 +112,12 @@ fn spacing(
   // column), a `part` a stock control's (a Stepper's half, a Table's cell,
   // a scroll bar), a row or a header a stock List lays out is as wide as
   // its section, and a Mac columns Form sets its rows' labels and controls.
+  // A drawing's marks are spaced by what they measure (a plan's paths at
+  // its scale), not by a stack's spacing.
   let form = columns_form(c, boxes)
+  let drawing = c.drawing()
   let mine = boxes.mapi((i, e) => {
-    guard !form[i] else { return false }
+    guard !form[i] && !drawing.contains(e.id) else { return false }
     guard e.box() is Some(eb) else { return false }
     let row = boxes
       .iter()

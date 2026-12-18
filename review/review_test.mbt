@@ -1921,6 +1921,21 @@ test "many_fits: `list-many` with nothing beyond its capture at `large` warns, p
   // Another state that holds all it has is no list of many.
   guard capture("list", "list-loaded", [text("item-1")]) is loaded
   assert_eq(fits([loaded]), [])
+  // Peenar's plan of a place shows the whole place by design
+  // ("The place fills the screen edge to edge"); a collection's grid is
+  // still judged.
+  let followed = (kind : String, captures : Array[Json]) => {
+    let reference = @review.Reference::read(
+      "## Reference\n\nFollows: \{kind} (`tide-xcode help screens`).",
+    )
+    let e = evidence("r1", captures)
+    @review.run(e.captures(), [], system(), reference?)
+    .filter(f => f.finding().key().has_prefix("many_fits:"))
+    .map(f => f.finding().key())
+  }
+  let whole = [many("macOS", "880x560", "large", None)]
+  assert_eq(followed("a plan of a place", whole), [])
+  assert_eq(followed("a collection", whole), ["many_fits:list/list-many"])
 }
 
 ///|

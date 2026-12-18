@@ -1936,3 +1936,54 @@ test "mac_sizing: a plain button outside a List stacking two lines of text is as
   assert_eq(found(row("Baaj", 44, 600)), judged)
   assert_eq(found(row("Baaj", 48, 600)), judged)
 }
+
+///|
+/// Peenar's plan of 12 beds on the Mac, in the QA trial of 0.1.108, where
+/// `review` warned 92 `mac_sizing` and 81 `spacing` on them: each bed a button
+/// sized by its metres at the plot's scale, the paths between them 19 pt
+/// across and 22 pt down, in the plot's filled container.
+fn plot_plan(
+  wide~ : Double = 86.0,
+  tall~ : Double = 59.0,
+  across~ : Double = 19.0,
+  down~ : Double = 22.0,
+) -> Array[Map[String, Json]] {
+  let beds = Array::makei(12, i => {
+    let x = 38.0 + (i % 6).to_double() * (wide + across)
+    let y = 119.0 + (i / 6).to_double() * (tall + down)
+    el("bed-\{i}", "button", [x, y, wide, tall], fields={
+      "label": Json::string("Bed \{i}"),
+      "points": 13.0,
+      "measured": true,
+      "background": "#F7D9B5",
+    })
+  })
+  [
+    el("plot", "container", [0, 52, 697, 508], fields={
+      "background": "#EFE8DB",
+    }),
+  ] +
+  beds
+}
+
+///|
+test "mac_sizing and spacing: a plan's beds drawn to scale are a drawing, not controls; a grid or a column framed 44 pt is judged" {
+  let plan = plot_plan()
+  assert_eq(finds("mac_sizing", plan, platform="macOS"), [])
+  assert_eq(spaced(_ => plot_plan(), platform="macOS"), [])
+  // Of one bed size, and of many, as Peenar's loaded plot draws them.
+  let mixed = plot_plan()
+  mixed[3]["frame"] = [353, 119, 86, 140]
+  assert_eq(finds("mac_sizing", mixed, platform="macOS"), [])
+  // A keypad's keys, each framed at iOS's 44 pt target, are controls.
+  let keys = plot_plan(tall=44, down=13)
+  assert_eq(finds("mac_sizing", keys, platform="macOS").length(), 12)
+  // A Mac List's rows padded to 44 pt, one column, are controls too.
+  let rows = stack(["a", "b", "c"], 13, tall=44)
+  assert_eq(finds("mac_sizing", rows, platform="macOS"), [
+    "mac_sizing:S/s#a", "mac_sizing:S/s#b", "mac_sizing:S/s#c",
+  ])
+  assert_eq(spaced(_ => stack(["a", "b", "c"], 13), platform="macOS"), [
+    "spacing:S/s#b", "spacing:S/s#c",
+  ])
+}
