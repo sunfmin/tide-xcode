@@ -105,10 +105,13 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// Edit opens the editor on the opened item's title and note; Save
-    /// changes them, done or not, and the item stays open.
+    /// changes them alone, keeping done and every other field an app's
+    /// `Item` gains, and the item stays open.
     func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        let item = TideStarter.sample[0]
+        run.send(.toggle(id: first))
+        let item = run.state.items[0]
+        XCTAssertTrue(item.done)
         run.send(.edit)
         XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
@@ -244,6 +247,18 @@ final class ScenarioTests: XCTestCase {
         done[2].toggle()
         XCTAssertEqual(run.state.items.map(\.done), done)
         XCTAssertEqual(run.state.path, [])
+    }
+
+    /// Ticking changes done alone: the item keeps its note and every other
+    /// field an app's `Item` gains.
+    func testTickingAnItemKeepsEveryOtherField() {
+        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        let item = TideStarter.sample[0]
+        XCTAssertFalse(item.note.isEmpty)
+        run.send(.toggle(id: first))
+        var ticked = item
+        ticked.done.toggle()
+        XCTAssertEqual(run.state.items[0], ticked)
     }
 
     #if os(macOS)

@@ -176,7 +176,10 @@ public enum TideStarter: Prototype {
             guard case .detail(let id)? = state.path.last, let item = state.items.first(where: { $0.id == id }) else { return }
             state.editor = Draft(id: id, title: item.title, note: item.note)
         case .toggle(id: let id):
-            state.list = .loaded(state.items.map { $0.id == id ? Item($0.id, $0.title, done: !$0.done) : $0 })
+            guard let index = state.items.firstIndex(where: { $0.id == id }) else { return }
+            var items = state.items
+            items[index].done.toggle()
+            state.list = .loaded(items)
         case .delete(id: let id):
             guard let index = state.items.firstIndex(where: { $0.id == id }) else { return }
             if state.path.last == .detail(id) { state.path.removeLast() }
@@ -199,7 +202,12 @@ public enum TideStarter: Prototype {
             guard !draft.isBlank else { state.editor?.untitled = true; return }
             state.editor = nil
             if let id = draft.id {
-                state.list = .loaded(state.items.map { $0.id == id ? Item(id, draft.title, note: draft.note, done: $0.done) : $0 })
+                var items = state.items
+                if let index = items.firstIndex(where: { $0.id == id }) {
+                    items[index].title = draft.title
+                    items[index].note = draft.note
+                }
+                state.list = .loaded(items)
             } else {
                 state.list = .loaded(state.items + [Item(world.makeID("item"), draft.title, note: draft.note)])
             }
