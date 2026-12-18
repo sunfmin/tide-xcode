@@ -2117,6 +2117,7 @@ test "the reviewer weighs the plan's concepts: three that differ in kind, each l
       "The plan's `## Concepts` holds 3 to 5 concepts of the app, which differ in kind",
       "holds fewer than three, holds concepts that share one first screen", "does not say why each concept but the winner lost",
       "is not the one the winner says it is built around", "which concept won is the plan's to argue, not yours",
+      "the record of a judge that wrote none of them, each pair in both orders",
     ] {
     assert_true(told.contains(line), msg=line)
   }

@@ -776,8 +776,9 @@ async test "help design asks for the design plan before any screen is built, rev
       "read `tide-xcode help screens`", "The plan's `## Reference` names the kind its first screen follows",
       "it writes 3 to 5 concepts under `## Concepts`, which differ in kind, not in look",
       "each pair judged twice, in both orders", "a pair whose two orders disagree is a tie",
-      "why every other lost", "is a `review`, AD-152", "The plan names, under `## Core tasks` and before any screen",
-      "the manifest's `core_flows`: these scenarios and no others",
+      "why every other lost", "is a `review`, AD-152", "A field missing or under five words is a sketch, written to lose: `check` refuses it",
+      "never by the agent that wrote them", "under letters shuffled anew", "a line `Judged by: <the call>`",
+      "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
     ] {
     assert_true(out.contains(line), msg=line)
   }
