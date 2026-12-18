@@ -1567,7 +1567,7 @@ check = [
 [[promise]]
 name = "what-designers-split-on-is-never-judged"
 says = "The plan's `## Preferences` records each, and the reviewer raises nothing on them."
-source = "docs/adr/0084-review-on-two-tiers.md:9"
+source = "docs/adr/0084-review-on-two-tiers.md:11"
 check = ["test the reviewer is told the two tiers, not to raise a rule's bar finding again, and nothing on what designers split on"]
 
 [[promise]]
