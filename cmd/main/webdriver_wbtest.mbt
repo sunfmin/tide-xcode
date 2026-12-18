@@ -163,7 +163,7 @@ async test "a live session draws every scenario of the app template as the host'
 }
 
 ///|
-async test "webdriver adds with the app template's +, which opens the new item; its title applies as typed" {
+async test "webdriver adds with the app template's +, which opens the editor's sheet; its Add puts the item in the list" {
   acceptance("adds with the app template's +")
 }
 

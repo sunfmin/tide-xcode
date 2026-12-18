@@ -49,22 +49,22 @@ extension TideStarter {
             expect: [.items(role: "row", ids: sample.map(\.id)), .hides(StarterID.failure)]
         ),
         Scenario(
-            "new-item", "An item just added, its title still to be typed", state: AppState(list: .loaded(sample)),
+            "new-item", "The editor + opens, its title still to be typed", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [.send(.add)],
-            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle)]
+            expect: [.screen("editor"), .shows(StarterID.titleField), .shows(StarterID.save), .shows(StarterID.cancel)]
         ),
         Scenario(
-            "add-item", "Adds an item, names it, goes back", state: AppState(list: .loaded(sample)),
+            "add-item", "Adds an item, its title and a note, and is back on the list", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
-            steps: [.send(.add), .send(.editTitle(text: added)), .send(.back)],
+            steps: [.send(.add), .send(.editTitle(text: added)), .send(.editNote(text: addedNote)), .send(.save)],
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id) + ["item-1"])]
         ),
         Scenario(
-            "edit-item", "Opens an item, renames it, goes back", state: AppState(list: .loaded(sample)),
+            "edit-item", "Opens an item, renames it with Edit, saves, goes back", state: AppState(list: .loaded(sample)),
             fixtures: loadsSample,
             steps: [
-                .send(.open(id: "item-first")), .send(.editTitle(text: renamed)), .send(.back),
+                .send(.open(id: "item-first")), .send(.edit), .send(.editTitle(text: renamed)), .send(.save), .send(.back),
             ],
             expect: [.screen("list"), .items(role: "row", ids: sample.map(\.id))]
         ),
@@ -84,7 +84,10 @@ extension TideStarter {
             "detail", "An item opened",
             state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
             fixtures: loadsSample,
-            expect: [.screen("detail"), .shows(StarterID.titleField), .shows(StarterID.toggle), .shows(StarterID.delete)]
+            expect: [
+                .screen("detail"), .shows(StarterID.detailTitle), .shows(StarterID.note), .shows(StarterID.toggle),
+                .shows(StarterID.edit), .shows(StarterID.delete), .hides(StarterID.titleField),
+            ]
         ),
     ] }
 
@@ -103,4 +106,4 @@ extension TideStarter {
 #Preview("Failure") { TideStarter.preview("list-failure") }
 #Preview("Item deleted") { TideStarter.preview("delete-item") }
 #Preview("Detail") { TideStarter.preview("detail") }
-#Preview("New item") { TideStarter.preview("new-item") }
+#Preview("Editor") { TideStarter.preview("new-item") }

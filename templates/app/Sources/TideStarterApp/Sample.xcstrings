@@ -133,6 +133,17 @@
         }
       }
     },
+    "Chocolate, with Lena's name on it. The bakery closes at 6.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "巧克力味的，写上丽丽的名字。蛋糕店六点关门。"
+          }
+        }
+      }
+    },
     "Clean out the fridge": {
       "extractionState": "manual",
       "localizations": {
@@ -162,6 +173,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "给电水壶除水垢"
+          }
+        }
+      }
+    },
+    "Dr Patel's surgery opens at 8. Ask about the filling that came loose, and whether a morning slot is free.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "口腔医院八点开门。问问松掉的那颗补牙，再看看有没有上午的号。"
           }
         }
       }
@@ -349,6 +371,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "把旧衣服投进小区捐衣箱"
+          }
+        }
+      }
+    },
+    "The beans from the market stall, not the supermarket's. A dozen eggs for the weekend's baking.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "牛奶要低脂的，挂面买细的。鸡蛋一盒十个，周末包饺子用。"
+          }
+        }
+      }
+    },
+    "Three are due on the 14th; the renewed one can wait until the end of the month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三本14号到期，续借的那本可以等到月底。"
           }
         }
       }

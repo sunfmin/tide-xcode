@@ -565,7 +565,8 @@ const cases = [
     try {
       const own = {
         'list-loaded': ['items.add', 'item-first', 'item-second', 'item-third'],
-        detail: ['detail.title-field', 'detail.toggle', 'detail.delete'],
+        detail: ['detail.edit', 'detail.toggle', 'detail.delete'],
+        'new-item': ['editor.title-field', 'editor.note-field', 'editor.cancel', 'editor.save'],
         'delete-item': ['item-first', 'item-third', 'items.undo'],
       }
       // The protocol's conformance scene, served beside it, has its twin on purpose.
@@ -583,8 +584,9 @@ const cases = [
         const value = (sid) => drawn.find((c) => c.semanticId === sid)?.value
         if (id === 'list-loaded') assert.deepEqual(['item-first', 'item-second'].map(value), ['Not done', 'Done'])
         if (id === 'detail') assert.equal(value('detail.toggle'), 'Not done')
-        // Add asks for no title first: no list screen draws a field.
-        if (id.startsWith('list-')) assert.deepEqual(drawn.filter((c) => c.traits.includes('textField')).map((c) => c.semanticId), [], `${id}: no field on the list`)
+        // Add asks for no title first: no list screen draws a field, and the
+        // opened item is read, its fields behind Edit.
+        if (id.startsWith('list-') || id === 'detail') assert.deepEqual(drawn.filter((c) => c.traits.includes('textField')).map((c) => c.semanticId), [], `${id}: no field on the list`)
       }
     } finally { await b.deleteSession() }
   }],
@@ -610,20 +612,20 @@ const cases = [
     } finally { await b.deleteSession() }
   }],
 
-  ["adds with the app template's +, which opens the new item; its title applies as typed, with no Save", async (ctx) => {
+  ["adds with the app template's +, which opens the editor's sheet; its Add puts the item in the list", async (ctx) => {
     const e = await ctx.endpoint({ pkg: resolve('templates/app'), product: 'TideStarterScenes' })
     const b = await open(e.url, { 'moonlight:scenario': 'list-loaded' })
     try {
       await b.elementClick(await find(b, 'items.add'))
-      const field = await control(b, 'detail.title-field')
-      assert.ok(field?.traits.includes('textField'), 'the + opened the new item, its title a field')
-      await b.elementSendKeys(await find(b, 'detail.title-field'), 'Water plants')
-      // The field is bound to the list's own item, so what it holds after a
-      // draw is what the list holds. The sidebar's rows are not declared
-      // while an item is open, so the host inspects none.
+      const field = await control(b, 'editor.title-field')
+      assert.ok(field?.traits.includes('textField'), 'the + opened the editor, its title a field')
+      await b.elementSendKeys(await find(b, 'editor.title-field'), 'Water plants')
+      assert.equal((await control(b, 'editor.title-field'))?.value, 'Water plants')
+      await b.elementClick(await find(b, 'editor.save'))
+      // Back on the list, the new item its last row; no field is left.
       const drawn = (await b.moonlightInspect()).controls
-      assert.equal(drawn.find((c) => c.semanticId === 'detail.title-field')?.value, 'Water plants')
-      assert.deepEqual(drawn.map((c) => c.semanticId).sort(), ['detail.delete', 'detail.title-field', 'detail.toggle'], 'no Save beside it')
+      assert.equal(drawn.find((c) => c.semanticId === 'item-1')?.label, 'Water plants', `${drawn.map((c) => c.semanticId)}`)
+      assert.deepEqual(drawn.filter((c) => c.traits.includes('textField')).map((c) => c.semanticId), [], 'the sheet closed')
     } finally { await b.deleteSession() }
   }],
 

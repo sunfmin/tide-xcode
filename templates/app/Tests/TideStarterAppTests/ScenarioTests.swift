@@ -70,15 +70,48 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
     }
 
-    /// Add asks for nothing first: it adds an untitled item and opens it,
-    /// and what is typed is its title at once, with no Save.
-    func testAddingOpensAnUntitledItemWhoseTitleAppliesAsTyped() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.add)
-        XCTAssertEqual(run.state.path, [.detail("item-1")])
-        XCTAssertEqual(run.state.items, TideStarter.sample + [Item("item-1", "")])
+    /// Add asks for nothing first: it opens the editor on an empty draft,
+    /// and only its Add puts what was typed in the list.
+    func testAddOpensTheEditorAndTheItemIsAddedOnlyByItsAdd() {
+        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
+        XCTAssertEqual(run.state.editor, Draft())
+        XCTAssertEqual(run.state.items, TideStarter.sample)
         run.send(.editTitle(text: "Milk"))
-        XCTAssertEqual(run.state.items.last, Item("item-1", "Milk"))
+        run.send(.editNote(text: "Oat"))
+        XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is added while it is typed")
+        run.send(.save)
+        XCTAssertNil(run.state.editor)
+        XCTAssertEqual(run.state.items, TideStarter.sample + [Item("item-1", "Milk", note: "Oat")])
+        XCTAssertEqual(run.state.path, [])
+    }
+
+    /// Edit opens the editor on the opened item's title and note; Save
+    /// changes them, done or not, and the item stays open.
+    func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
+        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+        let item = TideStarter.sample[0]
+        run.send(.edit)
+        XCTAssertEqual(run.state.editor, Draft(id: item.id, title: item.title, note: item.note))
+        run.send(.editNote(text: "Tuesday"))
+        run.send(.save)
+        XCTAssertEqual(run.state.items[0], Item(item.id, item.title, note: "Tuesday", done: item.done))
+        XCTAssertEqual(run.state.path, [.detail(item.id)])
+        var none = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
+        none.send(.edit)
+        XCTAssertNil(none.state.editor, "with no item open there is nothing to edit")
+    }
+
+    /// Cancel drops what was typed, of a new item or the opened one.
+    func testCancelDropsTheDraft() {
+        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
+        run.send(.edit)
+        run.send(.editTitle(text: "Milk"))
+        run.send(.cancel)
+        run.send(.add)
+        run.send(.editTitle(text: "Eggs"))
+        run.send(.cancel)
+        XCTAssertNil(run.state.editor)
+        XCTAssertEqual(run.state.items, TideStarter.sample)
     }
 
     /// One action, one name: the bar's + and the empty list's button add alike.
@@ -89,23 +122,35 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(adds[0].label, adds[1].label)
     }
 
-    func testAddingWhileAnItemIsOpenOpensTheNewOneInItsPlace() {
+    /// The editor is a sheet over the opened item, which is still open under
+    /// it once the new one is added.
+    func testAddingWhileAnItemIsOpenKeepsItOpen() {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
         run.send(.add)
-        XCTAssertEqual(run.state.path, [.detail("item-1")])
+        run.send(.editTitle(text: "Milk"))
+        run.send(.save)
+        XCTAssertEqual(run.state.path, [.detail(first)])
+        XCTAssertEqual(run.state.items.last?.title, "Milk")
     }
 
-    /// An item left with a blank title goes, as a list app drops a new row
-    /// left empty; one with a title stays.
-    func testAnItemLeftUntitledGoes() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.add)
+    /// Add and Save with no title keep the sheet open and say what it lacks,
+    /// changing nothing: an item always has a title.
+    func testSavingWithNoTitleSaysSoAndChangesNothing() {
+        func said(_ state: AppState) -> Bool { TideStarter.semantics(of: state).contains { $0.id == StarterID.untitled } }
+        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
+        XCTAssertFalse(said(run.state))
         run.send(.editTitle(text: "  "))
-        run.send(.back)
+        run.send(.save)
+        XCTAssertTrue(said(run.state))
+        XCTAssertNotNil(run.state.editor)
         XCTAssertEqual(run.state.items, TideStarter.sample)
-        run.send(.add)
+        run.send(.cancel)
         run.send(.open(id: first))
-        XCTAssertEqual(run.state.items, TideStarter.sample, "opening another leaves it too")
+        run.send(.edit)
+        run.send(.editTitle(text: ""))
+        run.send(.save)
+        XCTAssertTrue(said(run.state))
+        XCTAssertEqual(run.state.items, TideStarter.sample)
     }
 
     func testOpeningAnItemTheListDoesNotHoldChangesNothing() {
@@ -159,13 +204,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertFalse(offered(run.state))
         run.send(.undoDelete)
         XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-    }
-
-    /// An item still untitled is no item: deleted, it leaves nothing to undo.
-    func testDeletingAnUntitledItemLeavesNothingToUndo() {
-        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
-        run.send(.delete(id: "item-1"))
-        XCTAssertEqual(run.state, AppState(list: .loaded(TideStarter.sample)))
     }
 
     /// A list loaded anew holds what the service does: nothing deleted from
@@ -278,16 +316,12 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(app.run.state.items, TideStarter.sample)
     }
 
-    /// The Mac window is titled by the opened item, "New Item" while its
-    /// title is blank, and by the list with none open; its toolbar holds the
-    /// same items in every scenario, the + among them: none comes or goes as
-    /// loading ends.
+    /// The Mac window is titled by the opened item, and by the list with
+    /// none open; its toolbar holds the same items in every scenario, the +
+    /// among them: none comes or goes as loading ends.
     @MainActor
     func testEveryScenariosWindowIsTitledByWhatItShowsUnderOneToolbar() {
-        let newItem = String(localized: StarterWord.newItem)
-        var spaced = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
-        spaced.send(.editTitle(text: "  "))
-        let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) } + [("spaced", spaced.state)]
+        let shown = TideStarter.scenarios.map { ($0.id, $0.finish.state) }
         var toolbars: [String: Int] = [:]
         for (id, state) in shown {
             // Derived from what the scenario ends on, not from its id: one
@@ -296,7 +330,7 @@ final class ScenarioTests: XCTestCase {
                 guard case .detail(let id)? = state.path.last else { return nil }
                 return state.items.first { $0.id == id }
             }()
-            let title = opened.map { $0.isBlank ? newItem : $0.title } ?? String(localized: StarterWord.items)
+            let title = opened?.title ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false
@@ -393,31 +427,6 @@ final class ScenarioTests: XCTestCase {
         let end = Date().addingTimeInterval(2)
         while Date() < end, (table(window.contentView)?.numberOfRows ?? 0) == 0 { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         return table(window.contentView)?.numberOfRows
-    }
-
-    /// "New Item" is quiet in the list, and reads as a title does on the
-    /// selected row: with the cursor in the field, the Mac fills that row
-    /// with a grey no quiet text reads on. The title is found by its text,
-    /// where "New Item" draws what another title does not, so wherever the
-    /// row puts it (after its check, inset in a bubble) only its letters
-    /// count, not the check nor what an app adds after or under them.
-    @MainActor
-    func testNewItemIsQuietOnlyOnARowNotSelected() throws {
-        func darkest(selected: Bool) throws -> CGFloat {
-            func drawn(_ title: String) throws -> [[CGFloat]] {
-                let row = ItemRow(item: Item("item-1", title), selected: selected).fixedSize()
-                return try Self.brightness(row.frame(maxWidth: .infinity, alignment: .leading), width: 400, height: 100)
-            }
-            let letters = zip(try drawn(""), try drawn(".")).map { rows in
-                zip(rows.0, rows.1).compactMap { abs($0 - $1) > 0.1 ? $0 : nil }
-            }
-            let title = letters.drop { $0.isEmpty }.prefix { !$0.isEmpty }
-            XCTAssertFalse(title.isEmpty, "ItemRow draws an untitled item as it does one titled \".\": it shows no \"New Item\" (design/plan.md, Layout, Adding and editing)")
-            return title.joined().min() ?? 1
-        }
-        let quiet = "Its row reads \"New Item\" until the title is typed, quiet unless selected (design/plan.md, Layout, Adding and editing)"
-        XCTAssertLessThan(try darkest(selected: true), 0.25, "the selected row's \"New Item\" is quiet, which its fill hides. \(quiet)")
-        XCTAssertGreaterThan(try darkest(selected: false), 0.33, "a row's \"New Item\" reads as a title, not quiet. \(quiet)")
     }
 
     /// The darkest pixel `view` draws in a 400-point pane: 1.0 when it
@@ -666,11 +675,12 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
-    /// The untitled item opens with the cursor in its title; a titled one
-    /// takes no focus. SwiftUI drops a request for focus that the window
-    /// refuses, so the title's is made again until it is taken.
+    /// The editor on a new item opens with the cursor in its title. SwiftUI
+    /// drops a request for focus that the window refuses, so the title's is
+    /// made again until it is taken. (On the Mac a sheet's first field takes
+    /// the focus of itself, so an item with a title is not asked.)
     @MainActor
-    func testOnlyAnUntitledItemOpensWithTheCursorInItsTitle() {
+    func testANewItemsEditorOpensWithTheCursorInItsTitle() {
         /// Refuses the first `refusals` views that ask for its focus.
         class RefusingWindow: NSWindow {
             var refusals = 0
@@ -681,39 +691,44 @@ final class ScenarioTests: XCTestCase {
                 return false
             }
         }
-        func editing(_ item: Item, refusals: Int = 0) -> Bool {
+        func editing(_ draft: Draft, refusals: Int = 0) -> Bool {
             let window = RefusingWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
                 styleMask: [.titled], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
             window.refusals = refusals
-            window.contentView = NSHostingView(rootView: ItemDetailScreen(item: item) { _ in })
+            window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: draft) { _ in })
             window.orderBack(nil)
             defer { window.close() }
-            let end = Date().addingTimeInterval(item.title.isEmpty ? 5 : 0.5)
+            let end = Date().addingTimeInterval(5)
             while Date() < end, !(window.firstResponder is NSTextView) {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
             }
             return window.firstResponder is NSTextView
         }
-        XCTAssertTrue(editing(Item("item-1", "")))
-        XCTAssertTrue(editing(Item("item-1", ""), refusals: 2))
-        XCTAssertFalse(editing(TideStarter.sample[0]))
+        XCTAssertTrue(editing(Draft()))
+        XCTAssertTrue(editing(Draft(), refusals: 2))
     }
     #endif
 
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
-        XCTAssertEqual(run.state.items.last, Item("item-1", TideStarter.added))
+        XCTAssertEqual(run.state.items.last, Item("item-1", TideStarter.added, note: TideStarter.addedNote))
     }
 
-    /// The screen the first tap of + meets is a scenario, so captures show it:
-    /// the item just added, open, its title still to be typed.
-    func testAScenarioEndsOnTheItemJustAddedUntitledAndOpen() {
-        let run = TideStarter.scenarios.first { $0.id == "new-item" }?.finish
-        XCTAssertEqual(run?.state.path, [.detail("item-1")])
-        XCTAssertEqual(run?.state.items, TideStarter.sample + [Item("item-1", "")])
+    /// The opened item shows more than its row: every item of the sample has
+    /// a note, which the detail says and its row does not.
+    func testTheOpenedItemShowsANoteItsRowDoesNot() {
+        for item in TideStarter.sample {
+            XCTAssertFalse(item.note.isEmpty, item.id)
+            let opened = AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample))
+            let said = TideStarter.semantics(of: opened)
+            XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note)
+            XCTAssertFalse(said.contains { $0.role == "field" }, "the opened item is read: no field")
+            let row = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).filter { $0.label.contains(item.note) }
+            XCTAssertEqual(row, [], "the list does not say the note")
+        }
     }
 
     func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {

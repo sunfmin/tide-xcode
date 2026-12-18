@@ -665,15 +665,24 @@ check = [
 ]
 
 [[promise]]
+name = "starters-opened-item-is-read"
+says = "The opened item is read: its title as the page's heading on the iPhone and iPad"
+source = "docs/adr/0087-the-starters-opened-item-is-read.md:11"
+check = [
+    "test webdriver drives the app template's own controls, each by its own semantic ID",
+    "test SimulatorTests/testTheStartersIPadSidebarKeepsItsColorAndDrawsTheWidthItAsksFor",
+]
+
+[[promise]]
 name = "starter-adds-with-plus"
-says = "A `+` in the list's bar (on the Mac the toolbar's) adds an untitled item and opens it"
-source = "docs/adr/0029-add-opens-edits-apply.md:11"
-check = ["test webdriver adds with the app template's +, which opens the new item; its title applies as typed"]
+says = "A `+` in the list's bar (on the Mac the toolbar's) opens the editor, a sheet, on a new item"
+source = "docs/adr/0087-the-starters-opened-item-is-read.md:13"
+check = ["test webdriver adds with the app template's +, which opens the editor's sheet; its Add puts the item in the list"]
 
 [[promise]]
 name = "review-asks-only-modal-forms"
 says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac or an iPad a field outside the window's inspector, its window-high trailing column."
-source = "docs/adr/0029-add-opens-edits-apply.md:19"
+source = "docs/adr/0029-add-opens-edits-apply.md:21"
 check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test SimulatorTests/testTheStartersOpenedItemFoldedOnAnIPhoneDuoHasItsSideBarsBack", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
 
 [[promise]]

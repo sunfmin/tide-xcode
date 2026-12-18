@@ -16,12 +16,22 @@ import TideScene
 extension TideStarter {
     /// What a person has after some months of use, the list's first screen
     /// and the store's screenshots: of a to-do list, worked down as it
-    /// grows, a few open at once, one done. Dozens for a bookshelf.
+    /// grows, a few open at once, one done. Dozens for a bookshelf. Each
+    /// with a note, what its opened item shows that its row does not.
     static var sample: [Item] {
         [
-            Item("item-first", words("Book the dentist for next week")),
-            Item("item-second", words("Return the library books"), done: true),
-            Item("item-third", words("Buy oat milk, eggs and coffee beans")),
+            Item(
+                "item-first", words("Book the dentist for next week"),
+                note: words("Dr Patel's surgery opens at 8. Ask about the filling that came loose, and whether a morning slot is free.")
+            ),
+            Item(
+                "item-second", words("Return the library books"),
+                note: words("Three are due on the 14th; the renewed one can wait until the end of the month."), done: true
+            ),
+            Item(
+                "item-third", words("Buy oat milk, eggs and coffee beans"),
+                note: words("The beans from the market stall, not the supermarket's. A dozen eggs for the weekend's baking.")
+            ),
         ]
     }
 
@@ -54,6 +64,8 @@ extension TideStarter {
     static var added: String { words("Pick up the birthday cake") }
     /// What the edit-item scenario renames the first item to.
     static var renamed: String { words("Book the dentist for Tuesday morning") }
+    /// What the add-item scenario notes of the item it adds.
+    static var addedNote: String { words("Chocolate, with Lena's name on it. The bakery closes at 6.") }
     /// Why a load failed: a key of the string catalog.
     static let failure = "The server didn’t answer. Check your connection and try again."
 }

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "So an item always has a title, and no blank one is removed on closing.",
+  "source": "docs/adr/0087-the-starters-opened-item-is-read.md:13",
+  "why": "held by the starter's own swift tests (ScenarioTests), which the gate's slimfit starter suite runs and the promises listing does not"
+}

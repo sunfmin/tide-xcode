@@ -1,0 +1,10 @@
+{
+  "tree": "2ff9ec8cebc5e1581950d21cdc2a646348f33547+d1fba762150c532c",
+  "lines": 143,
+  "serves": "tide-xcode#420",
+  "considered": "keeping the detail's title field and edits applied as typed (the old shape), editing in place behind Edit, and reusing ItemDetailScreen's form for the editor; the read page and the sheet are what the issue asks, and the editor needs its own draft, Save and Cancel",
+  "reviewer": "codex:01a28863-133b-75f2-a16a-0da867d0da25:default",
+  "author": "claude-code:6bb4512d-5fb9-5cf0-ab22-66df558bc2f1:opus",
+  "cut": "In Screens.swift, replace the prompt helper with a shared vertical TextField builder that uses the same catalog-backed Text for the label and prompt, keeping iOS prompt contrast and the field-specific modifiers at the call sites. In Model.swift, set state.editor?.untitled directly on failed Save and read the draft as a let. In ScenarioTests.swift, start the add-and-save test from new-item.finish, check that the draft is empty and the list is unchanged before typing, and delete the separate test that repeats those checks.",
+  "answer": "made all three: field(_:_:_:) builds both fields, Save sets state.editor?.untitled and reads the draft as a let, the add test starts from new-item and the repeated test is gone; the starter's 92 tests pass. The rest is the editor's draft, actions and sheet the issue asks for"
+}
