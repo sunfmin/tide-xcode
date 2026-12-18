@@ -106,12 +106,10 @@ pub(all) struct MissingString {
 }
 
 ///|
-/// One key a source uses: as the source writes it, its shape (each
-/// interpolation a `\u{1}`), the catalog's form of it (each interpolation
-/// its format specifier), where.
+/// One key a source uses: as the source writes it, the catalog's form of
+/// it (each interpolation its format specifier), where.
 priv struct Use {
   key : String
-  shape : String
   form : String
   path : String
   line : Int32
@@ -225,8 +223,11 @@ pub fn Strings::samples(
 fn Strings::entry(self : Strings, u : Use) -> Entry? {
   match self.entries.iter().find_first(e => e.key == u.key) {
     Some(e) => Some(e)
-    None if u.shape == u.key => None
-    None => self.entries.iter().find_first(e => catalog_shape(e.key) == u.shape)
+    None if u.form == u.key => None
+    None =>
+      self.entries
+      .iter()
+      .find_first(e => catalog_shape(e.key) == catalog_shape(u.form))
   }
 }
 
@@ -440,8 +441,13 @@ fn used(
   let found = []
   let mut line = 1
   let mut i = 0
-  // Where the `:` of a conditional whose first literal was a key is.
-  let mut otherwise = -1
+  // Where the first literal of the last conditional of two keys ends.
+  let mut condition = -1
+  // Whether the literal at `k` follows that one's `:`.
+  let otherwise = (k : Int32) => {
+    let colon = code_end(cs, k) - 1
+    colon > 0 && cs[colon] == ':' && code_end(cs, colon) - 1 == condition
+  }
   let at = (k : Int32, s : String) => {
     k + s.length() <= n && String::from_array(cs[k:k + s.length()]) == s
   }
@@ -474,7 +480,6 @@ fn used(
     } else if c == '"' {
       let start = i
       let key = StringBuilder()
-      let shape = StringBuilder()
       let form = StringBuilder()
       // The interpolation being read, its value's expression.
       let value = StringBuilder()
@@ -486,7 +491,6 @@ fn used(
           match e {
             '(' => {
               if depth == 0 {
-                shape.write_char('\u{1}')
                 value.reset()
               } else {
                 value.write_string("\\(")
@@ -503,7 +507,6 @@ fn used(
               }
               key.write_char(Int32::unsafe_to_char(v))
               if depth == 0 {
-                shape.write_char(Int32::unsafe_to_char(v))
                 form.write_char(Int32::unsafe_to_char(v))
               }
               i = j - 1
@@ -517,7 +520,6 @@ fn used(
               }
               key.write_char(read)
               if depth == 0 {
-                shape.write_char(read)
                 form.write_char(read)
               } else {
                 value.write_char('\\')
@@ -529,7 +531,6 @@ fn used(
           continue
         }
         if depth == 0 {
-          shape.write_char(cs[i])
           form.write_char(cs[i])
         } else if cs[i] == '(' {
           depth += 1
@@ -547,23 +548,13 @@ fn used(
       let first = i < n && cs[i] == '"' && conditional(cs, start)
       if i < n &&
         cs[i] == '"' &&
-        (first || keyed(cs, start) || code_end(cs, start) - 1 == otherwise) {
-        found.push({
-          key: key.to_string(),
-          shape: shape.to_string(),
-          form: form.to_string(),
-          path,
-          line,
-        })
+        (first || keyed(cs, start) || otherwise(start)) {
+        found.push({ key: key.to_string(), form: form.to_string(), path, line, })
+      }
+      if first {
+        condition = i
       }
       i += 1
-      if first {
-        let mut j = i
-        while j < n && (cs[j] == ' ' || cs[j] == '\n' || cs[j] == '\t') {
-          j += 1
-        }
-        otherwise = if j < n && cs[j] == ':' { j } else { -1 }
-      }
     } else {
       i += 1
     }
@@ -573,116 +564,41 @@ fn used(
 
 ///|
 /// The format specifier the catalog writes for an interpolation of `value`,
-/// an expression: the one it names (`specifier:`); `%lld` for an integer
-/// (a literal, a `.count`, a name `sources` declare an `Int`); `%llu` for
-/// an unsigned one; `%lf` for a `Double` or `CGFloat`, `%f` for a `Float`;
-/// else `%@`, as for a `String`, a `format:` or a value of any other type.
+/// an expression: the one it names (`specifier: "…"`); `%lld` for an
+/// integer literal, a `.count` or a name `sources` declare an `Int`; `%lf`
+/// for a `Double` or `CGFloat`, `%f` for a `Float`; else `%@`, as for a
+/// `String`, a `format:` or a value of any other type.
 fn specifier(value : String, sources : Array[(String, String)]) -> String {
-  let cs = value.trim().to_owned().to_array()
-  let v = String::from_array(cs)
-  if v.find("specifier:") is Some(k) {
-    let rest = v.to_array()[k:].to_owned()
-    let open = rest.search('"')
-    if open is Some(o) {
-      let tail = rest[o + 1:].to_owned()
-      if tail.search('"') is Some(c) {
-        return String::from_array(tail[:c])
-      }
-    }
-  }
-  if v.contains(",") {
-    return "%@"
-  }
-  let digits = (s : Array[Char]) => {
-    !s.is_empty() && s.iter().all(c => c.is_ascii_digit() || c == '_')
-  }
-  if digits(cs) {
-    return "%lld"
-  }
-  if cs.search('.') is Some(d) &&
-    digits(cs[:d].to_owned()) &&
-    digits(cs[d + 1:].to_owned()) {
-    return "%lf"
-  }
-  if v.has_suffix(".count") {
-    return "%lld"
-  }
-  // The last name of `a.b.c`, past a `!` or `?`.
-  let mut end = cs.length()
-  while end > 0 && (cs[end - 1] == '!' || cs[end - 1] == '?') {
-    end -= 1
-  }
-  let mut start = end
-  while start > 0 &&
-        (
-          cs[start - 1].is_ascii_alphabetic() ||
-          cs[start - 1].is_ascii_digit() ||
-          cs[start - 1] == '_'
-        ) {
-    start -= 1
-  }
-  guard start < end && (start == 0 || cs[start - 1] == '.') else { return "%@" }
-  let name = String::from_array(cs[start:end])
-  match declared(name, sources) {
-    Some("Int" | "Int8" | "Int16" | "Int32" | "Int64") => "%lld"
-    Some("UInt" | "UInt8" | "UInt16" | "UInt32" | "UInt64") => "%llu"
-    Some("Double" | "CGFloat" | "TimeInterval") => "%lf"
-    Some("Float") => "%f"
-    _ => "%@"
-  }
-}
-
-///|
-/// The type the first declaration of `name` in `sources` writes
-/// (`name: Type`), or its value's when it is a number (`name = 3` an `Int`,
-/// `name = 1.5` a `Double`); none where no source declares it.
-fn declared(name : String, sources : Array[(String, String)]) -> String? {
+  let v = value.trim().trim_end(chars="!?").to_owned()
   let word = (c : Char) => {
     c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
   }
+  if v.contains("specifier:") && v.split("\"").collect() is [_, s, ..] {
+    return s.to_owned()
+  }
+  if v.has_suffix(".count") ||
+    (v != "" && v.iter().all(c => c.is_ascii_digit())) {
+    return "%lld"
+  }
+  guard v.iter().all(c => word(c) || c == '.') &&
+    v.split(".").collect().last() is Some(name) &&
+    name != "" else {
+    return "%@"
+  }
+  // The type of the first `name: Type` the sources write.
+  let mut typed = ""
   for s in sources {
-    let cs = s.1.to_array()
-    let n = cs.length()
-    let m = name.length()
-    let names = name.to_array()
-    for k in 0..<(n - m + 1) {
-      if (k > 0 && (word(cs[k - 1]) || cs[k - 1] == '.')) ||
-        (k + m < n && word(cs[k + m])) ||
-        cs[k:k + m].to_owned() != names {
-        continue
-      }
-      let mut j = k + m
-      while j < n && cs[j] == ' ' {
-        j += 1
-      }
-      guard j < n && (cs[j] == ':' || cs[j] == '=') else { continue }
-      let colon = cs[j] == ':'
-      j += 1
-      if j < n && (cs[j] == ':' || cs[j] == '=') {
-        continue
-      }
-      while j < n && cs[j] == ' ' {
-        j += 1
-      }
-      let mut e = j
-      while e < n && (word(cs[e]) || (!colon && cs[e] == '.')) {
-        e += 1
-      }
-      let t = cs[j:e].to_owned()
-      if t.is_empty() {
-        continue
-      }
-      if colon && t[0].is_ascii_uppercase() {
-        return Some(String::from_array(t))
-      }
-      if !colon &&
-        t.iter().all(c => c.is_ascii_digit() || c == '_' || c == '.') &&
-        t[0].is_ascii_digit() {
-        return Some(if t.contains('.') { "Double" } else { "Int" })
-      }
+    if s.1.split("\{name}: ").collect() is [_, after, ..] {
+      typed = String::from_array(after.iter().take_while(word).collect())
+      break
     }
   }
-  None
+  match typed {
+    "Int" | "Int8" | "Int16" | "Int32" | "Int64" => "%lld"
+    "Double" | "CGFloat" => "%lf"
+    "Float" => "%f"
+    _ => "%@"
+  }
 }
 
 ///|
