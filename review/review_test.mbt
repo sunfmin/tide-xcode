@@ -2077,3 +2077,19 @@ test "the reviewer weighs the first screen against the numbers the plan's Refere
     assert_true(told.contains(line), msg=line)
   }
 }
+
+///|
+test "the reviewer is told to warn on a pane that, before a selection, repeats the sidebar's rows or fills itself with one figure" {
+  let told = @review.instructions
+  for
+    line in [
+      "the pane beside a split view's sidebar, with no item opened, draws the sidebar's items again",
+      "or one figure blown up to fill it", "Raise nothing about it when the pane opens an item, says nothing is selected",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  let at = told.find("draws the sidebar's items again").unwrap()
+  assert_true(
+    told[at:].contains("AD-164 in its `guidance` and its `element` null"),
+  )
+}

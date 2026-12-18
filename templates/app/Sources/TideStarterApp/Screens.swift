@@ -113,6 +113,10 @@ struct AppRoot: View {
     /// to it, as the starter's test holds it.
     static let least = CGSize(width: sidebarWidth(.large).min + paneLeast.width, height: paneLeast.height)
 
+    /// Beside the sidebar: the opened item, or with none the system's few
+    /// words, as a to-do opens nothing first. An app whose pane holds more
+    /// before a selection opens its first item or shows what no row does,
+    /// never the rows again nor one figure blown up (`help design`).
     var pane: some View {
         Group {
             if let item = opened {
