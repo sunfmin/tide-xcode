@@ -262,6 +262,36 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(truncated(said: "Цэрэнгийн", points: 60, in: CGRect(x: 100, y: 100, width: 120, height: 300), drawing: "Цэрэнгийн", drawnPoints: 60))
     }
 
+    /// A text's words broken inside a word are ones it draws: a numeral
+    /// drawing "0" in 160 pt and saying "0 lengths" (Krog, a 2026-12-19 QA
+    /// trial, iPad at accessibility3, en) is drawn taller than its label
+    /// takes wrapped in its width, and is whole. One drawing its label
+    /// broken as said is still cut, as is one cut with an ellipsis.
+    func testATextDrawingOtherWordsThanItSaysIsNotBrokenInsideAWord() throws {
+        func truncated(said: String, points: Double, drawing drawn: NSAttributedString, width: CGFloat? = nil) -> Bool {
+            let size = drawn.boundingRect(with: CGSize(width: width ?? .greatestFiniteMagnitude, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin).size
+            let frame = CGRect(x: 464, y: 259.5, width: width ?? size.width.rounded(.up), height: size.height.rounded(.up))
+            let misfit = Evidence.misfit(role: "text", NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: points)]), prompt: false, in: frame.size)
+            XCTAssertTrue(misfit.broken, "\(said) is broken as said in \(frame.size)")
+            let found = [Found(id: "swim.count", role: "text", label: said, text: said, frame: frame, truncated: misfit.broken, wraps: misfit.wraps, font: TextFont(name: ".SFUI-Regular", points: points))]
+            let at = CGRect(origin: frame.origin, size: size)
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1032, height: 1376), drawings: Drawings(words: [at]))[0].truncated
+        }
+        let rounded = NSFont.systemFont(ofSize: 160, weight: .bold).fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 160) }
+        let numeral = NSAttributedString(string: "0", attributes: [.font: try XCTUnwrap(rounded)])
+        XCTAssertFalse(truncated(said: "0 lengths", points: 40, drawing: numeral))
+        let word = "kilekasvuhoones"
+        let broken = NSAttributedString(string: word, attributes: [.font: NSFont.systemFont(ofSize: 40)])
+        XCTAssertTrue(truncated(said: word, points: 40, drawing: broken, width: 120), "drawn broken, as said")
+        // Cut with an ellipsis, its lettering told.
+        let font = NSFont.systemFont(ofSize: 40)
+        let frame = CGRect(x: 10, y: 10, width: 245.5, height: 48)
+        let said = NSAttributedString(string: "Κατασκευαστής", attributes: [.font: font])
+        let found = [Found(id: "cut", role: "text", label: said.string, text: said.string, frame: frame, overflows: Evidence.overflows(said, in: frame.size), font: TextFont(name: ".SFUI-Regular", points: 40))]
+        let png = try EvidenceTests.png(drawing: NSAttributedString(string: "Κατασκευασ…", attributes: [.font: font, .foregroundColor: NSColor.black]), in: frame)
+        XCTAssertEqual(Evidence.elements(found, png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: Drawings(words: [frame])).map(\.truncated), [true])
+    }
+
     /// A text is cut when its words are wider than the one line it has and
     /// what it draws holds an ellipsis: "Κατασκευασ…". The same words
     /// whole, wrapped between words, or wider only as they are said and not
