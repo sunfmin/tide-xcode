@@ -24,6 +24,8 @@ pub fn compare_hosts(Array[(@design.Platform, Array[Replayed])], Array[(@design.
 
 pub fn compare_replays(Array[Replayed], Array[Replayed]) -> Array[Changed]
 
+pub fn concept_problems(String) -> Array[String]
+
 pub fn core_tasks(String) -> Array[String]?
 
 pub fn declared_scenarios(Array[(String, String)]) -> Array[String]

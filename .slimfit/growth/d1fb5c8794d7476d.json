@@ -1,0 +1,10 @@
+{
+  "tree": "ba6ee1215069ff8be074a86ef8b62dc8e7a131fa+d1fba762150c532c",
+  "lines": 123,
+  "serves": "tide-xcode#434",
+  "considered": "project/tasks.mbt's section() and task_problems, reused for the section read and the refusal; review/workflow.mbt's reviewer text, which could not read a missing field reliably",
+  "reviewer": "codex:01a288a8-2d57-7013-a58c-819484bcc741:default",
+  "author": "claude-code:caaa03fc-4d20-5cec-98a7-73745c61a967:opus",
+  "cut": "In project/concepts.mbt, collect bullet lines as comparison candidates and delete `judge_line`, since the exact pair-prefix lookup already filters them. Return the matched prefix and its letter order from that lookup so validation can slice the record and format diagnostics without rechecking its orientation. Split field bullets at the first `: ` using `find` and slices, preserving later delimiters without collecting and rejoining every segment. Make `concept_fields` private and regenerate project/pkg.generated.mbti to drop the unused export.",
+  "answer": "Made all four: judge_line deleted, bullets collected and matched by pair prefix in pair_record (which returns the order), fields split at the first ': ' by find, concept_fields private and the mbti regenerated"
+}
