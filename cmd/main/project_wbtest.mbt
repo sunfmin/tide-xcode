@@ -423,14 +423,14 @@ async test "the QA trial's pre-flight names a key the sources use that the strin
     let dir = todo(exe, scratch)
     @fs.write_text(
       "\{dir}/Sources/TodoApp/Empty.swift",
-      "import SwiftUI\n\nstruct Empty: View {\n    var body: some View { Text(\"No Item Selected\", bundle: .module) }\n}\n",
+      "import SwiftUI\n\nstruct Empty: View {\n    var body: some View { Text(\"No Mushroom Found\", bundle: .module) }\n}\n",
       create_mode=CreateOrTruncate,
     )
     let (code, out) = preflight(exe, dir)
     assert_eq(code, 1, msg=out)
     assert_true(
       out.contains(
-        "the string catalog has no entry for 1 key(s) the app's sources use: \"No Item Selected\": no entry in Sources/TodoApp/Localizable.xcstrings, used at Sources/TodoApp/Empty.swift:4",
+        "the string catalog has no entry for 1 key(s) the app's sources use: \"No Mushroom Found\": no entry in Sources/TodoApp/Localizable.xcstrings, used at Sources/TodoApp/Empty.swift:4",
       ),
       msg=out,
     )
@@ -452,7 +452,7 @@ async test "the QA trial's pre-flight names a key the sources use that the strin
     guard field(out, "faults") is Array(faults) else { fail("no faults") }
     assert_true(
       field(faults[faults.length() - 1], "message") is String(m) &&
-      m.contains("\"No Item Selected\": no entry"),
+      m.contains("\"No Mushroom Found\": no entry"),
       msg=out.stringify(),
     )
     assert_false(@fs.exists("\{dir}/.build/tide/logs"))
