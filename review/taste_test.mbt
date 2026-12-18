@@ -216,8 +216,9 @@ test "primary_action: the item opened in a Mac window's inspector, with no sideb
     )
   }
   assert_eq(judged(opened, "macOS", false), [])
-  // No iPhone has one.
-  assert_eq(judged(opened, "iOS", false), ["primary_action:S/s"])
+  // Nor at an iPhone's regular width, the iPhone Duo's inner display; at
+  // its compact width, see the Duo's test below.
+  assert_eq(judged(opened, "iOS", false), [])
   // Its edits apply as they are made: a prominent Save in the bar trips it.
   let save = button("save")
   save["frame"] = [1380, 14, 40, 24]
@@ -1884,4 +1885,34 @@ test "off_token: a List's system selection on an iPhone Duo unfolded is the syst
     e
   })
   assert_eq(of(unselected, "light"), ["off_token:S/s#container-3"])
+}
+
+///|
+test "primary_action: the item opened in an iPhone Duo's inner display's inspector asks for none, as an iPad's; a compact width's sheet does" {
+  // help design's `wide` on the inner display (iOS, 951 pt wide): the plan's
+  // beds across the window, the opened bed's form in the inspector.
+  let duo = [
+    section("window", [0, 0, 951, 669], background="#FFFFFF"),
+    el("item-first", "button", [24, 120, 560, 52], fields={ "label": "First" }),
+    el("item-second", "button", [24, 180, 560, 52], fields={ "label": "Second" }),
+    el("inspector", "container", [621, 0, 330, 669]),
+    el("detail.name", "text_field", [637, 120, 298, 22], fields={
+      "label": "Name",
+    }),
+    el("inspector-bar", "toolbar", [621, 24, 330, 54]),
+  ]
+  assert_eq(finds("primary_action", duo, size="951x669"), [])
+  // At compact width iOS draws no inspector: a form in a column there asks
+  // for its confirmation.
+  let compact = [
+    section("window", [0, 0, 600, 669], background="#FFFFFF"),
+    el("item-first", "button", [16, 120, 260, 52], fields={ "label": "First" }),
+    el("column", "container", [300, 0, 300, 669]),
+    el("detail.name", "text_field", [316, 120, 268, 22], fields={
+      "label": "Name",
+    }),
+  ]
+  assert_eq(finds("primary_action", compact, size="600x669"), [
+    "primary_action:S/s",
+  ])
 }

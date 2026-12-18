@@ -238,10 +238,12 @@ fn Capture::columns(self : Capture, trailing~ : Bool = false) -> Array[Element] 
 }
 
 ///|
-/// The inspector of a Mac's or an iPad's window, its trailing column. At
-/// compact width iPadOS presents one as a sheet, which is none.
+/// The inspector of a Mac's or an iPad's window, its trailing column, and of
+/// an iPhone's at regular width (the iPhone Duo's inner display). At compact
+/// width iOS presents one as a sheet, which is none.
 fn Capture::inspectors(self : Capture) -> Array[Element] {
-  if self.variant.platform is IOS {
+  if self.variant.platform is IOS &&
+    !(window(self.variant) is Some(wb) && wb.w >= regular_least) {
     []
   } else {
     self.columns(trailing=true)
@@ -502,7 +504,7 @@ fn taste(c : Capture, gather : Gather) -> Unit {
   // sidebar's add row) adds to the list, no form; the sidebar's buttons (its
   // rows, its toggle) navigate, and are no candidate for a confirmation. A
   // form beside a split view's sidebar, pushed under a back button, or in a
-  // Mac's or an iPad's inspector, is the item opened, whose edits apply as
+  // Mac's, an iPad's or an unfolded iPhone Duo's inspector, is the item opened, whose edits apply as
   // they are made: it asks for none, and a prominent button in its bar is a
   // Save it does not need. A sheet over that window is centred, out of its
   // inspector.
