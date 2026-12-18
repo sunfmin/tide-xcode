@@ -10,6 +10,7 @@ import {
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
+  "moonbitlang/core/json",
   "moonbitlang/core/async/stdio",
 }
 
@@ -22,7 +23,6 @@ import {
   "moonbitlang/core/async/process",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/json",
 } for "wbtest"
 
 pkgtype(kind: "executable")

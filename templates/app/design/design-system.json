@@ -30,6 +30,8 @@
   "typography": {
     "title": { "style": "largeTitle", "weight": "bold" },
     "body": { "style": "body" },
+    "subheadline": { "style": "subheadline" },
+    "footnote": { "style": "footnote" },
     "caption": { "style": "caption" },
     "button": { "style": "headline" }
   },

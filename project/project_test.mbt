@@ -501,6 +501,17 @@ test "the template's DesignTokens.swift and its test are what its design system 
 }
 
 ///|
+test "a new project's contrast pair may name footnote and subheadline, the sizes help screens prescribes" {
+  for text in ["footnote", "subheadline"] {
+    let design = @project.template_text(@project.design_system_path).replace(
+      old="\"contrast\": [",
+      new="\"contrast\": [\n    { \"foreground\": \"text.onAccent\", \"background\": \"accent.fill\", \"text\": \"\{text}\" },",
+    )
+    assert_eq(@tokens.read(@json.parse(design)).check().length(), 0)
+  }
+}
+
+///|
 test "no check names a simulator, on any platform" {
   for
     platforms in [
