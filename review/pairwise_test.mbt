@@ -510,3 +510,114 @@ test "the owner's revision is kept as what to change, to what, and why; one with
   }
   assert_true(refused.contains("`to`"), msg=refused)
 }
+
+///|
+/// The `asked` of each comparison of `r` given `notes`, as JSON.
+fn asked_of(
+  r : @review.Request,
+  notes : Array[@review.Judged],
+) -> Array[Json] raise {
+  r
+  .comparisons(notes~)
+  .map(c => {
+    guard @input.parse(c.text(), "the comparison") is Object(o) else {
+      Json::null()
+    }
+    o.get("asked").unwrap_or(Json::null())
+  })
+}
+
+///|
+test "a comparison is told what the change was asked: the contrast it corrected and the last review's notes, and `review check` weighs that" {
+  // v1 draws a form's value in the system's secondary grey, 3.27:1, and its
+  // review asks the rows to grow.
+  let faint = text("value")
+  faint["foreground"] = "#8E8E93"
+  let before = evidence("r1", covered("S", "s", [faint]))
+  let r1 = @review.request(before, None, system(), @design.catalog())
+  let v1 = r1.scope().ids().map(id => (id, "d1"))
+  let grow : Json = {
+    "severity": "review",
+    "guidance": ["AD-164"],
+    "capture": Json::string(r1.scope().ids()[0]),
+    "element": Json::null(),
+    "finding": "Seven rows about 56 pt tall, phone size; most of the window under them is blank.",
+    "fix": "Grow the rows.",
+    "evidence": "The rows end at a third of the window.",
+  }
+  let last = @review.Record::new(
+    r1.digest(),
+    r1.revision(),
+    "reviewer",
+    verdict(r1, [grow]),
+    captures=v1,
+  )
+  // v2 draws it in the primary text and grows the rows: no other change.
+  let after = evidence("r2", covered("S", "s", [text("value")], digest="d2"))
+  let r2 = @review.request(after, Some(before), system(), @design.catalog())
+  let v2 = r2.scope().ids().map(id => (id, "d2"))
+  let notes = @review.notes(Some(last), v2)
+  assert_eq(notes.length(), 1)
+  // Each comparison holds both, whichever order it shows.
+  for asked in asked_of(r2, notes) {
+    guard asked is Object(a) &&
+      a.get("corrected") is Some(Array([Object(fault)])) &&
+      a.get("notes") is Some(Array([Object(note)])) else {
+      fail("no asked: \{asked.stringify()}")
+    }
+    assert_eq(fault.get("key"), Some("contrast:S/s#value"))
+    assert_eq(fault.get("severity"), Some("error"))
+    assert_eq(note.get("fix"), Some("Grow the rows."))
+  }
+  assert_true(@review.comparison_instructions.contains("never against it"))
+  // A change with nothing asked of it is compared as before.
+  assert_true(asked_of(changed(), []).iter().all(a => a is Null))
+  // The judge, told what was asked, prefers the change in both orders; the
+  // record keeps the notes its comparisons were given, so `check` finds
+  // each answer.
+  let record = @review.Record::new(
+    r2.digest(),
+    r2.revision(),
+    "reviewer",
+    verdict(r2, []),
+    preferences=r2
+      .comparisons(notes~)
+      .map(c => {
+        guard @input.parse(c.text(), "the comparison") is Object(o) &&
+          o.get("order") is Some(String(order)) else {
+          fail("no order")
+        }
+        @review.Preference::read(
+          {
+            "kind": "tide-xcode.preference",
+            "version": 2,
+            "preferred": if order == "new_first" {
+              "first"
+            } else {
+              "second"
+            },
+            "margin": "clear",
+            "reason": "the values read, and the rows fill the window as asked",
+          },
+          c,
+        )
+      }),
+    captures=v2,
+    last~,
+  )
+  let o = outcome(r2, Some(record))
+  assert_eq(o.get("reviewer"), Some("done"))
+  assert_eq(o.get("errors"), Some([]))
+  assert_eq(o.get("corrected"), Some(["contrast:S/s#value"]))
+  guard o.get("compared") is Some(Array(compared)) else { fail("no compared") }
+  assert_true(compared.length() > 0)
+  for c in compared {
+    guard c is Object(c) else { fail("not an object") }
+    assert_eq(c.get("result"), Some("better"))
+  }
+  assert_eq(o.get("status"), Some("pass"))
+  // A record read back keeps its notes, and so its answers.
+  let read = @review.Record::read(ToJson::to_json(record))
+  assert_true(read.intact())
+  assert_eq(outcome(r2, Some(read)).get("status"), Some("pass"))
+}

@@ -326,6 +326,37 @@ async test "check runs a fresh project's checks green, timing each; a broken Swi
 }
 
 ///|
+async test "check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything" {
+  let exe = binary()
+  @scratch.with_dir("project", async fn(scratch) {
+    let dir = "\{scratch}/Guide"
+    let (code, out) = tide(exe, [
+      "new", dir, "--name", "Guide", "--bundle-id", "com.example.guide", "--platforms",
+      "macos",
+    ])
+    assert_eq(code, 0, msg=out.stringify())
+    let plan = "\{dir}/design/plan.md"
+    @fs.write_text(
+      plan,
+      @fs.read_text(plan).replace(
+        old="A personal to-do list:",
+        new="A field guide to the mushrooms of the woods:",
+      ),
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = tide(exe, ["check", dir])
+    assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
+    guard field(out, "faults") is Array(faults) else { fail("no faults") }
+    assert_eq(faults.length(), 2, msg=out.stringify())
+    assert_true(
+      field(faults[0], "message") is String(m) &&
+      m.contains("core tasks are still the starter's"),
+    )
+    assert_false(@fs.exists("\{dir}/.build/tide/logs"))
+  })
+}
+
+///|
 /// scripts/qa-preflight.sh on the project at `dir`: its exit code and stdout.
 async fn preflight(dir : String) -> (Int32, String) {
   let ran = @process.run(

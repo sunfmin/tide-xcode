@@ -545,7 +545,7 @@ pub fn files(
     } else if documents().contains(path) ||
       module_seeds.contains(path) ||
       // The design plan: the project's from the moment it is written.
-      path == "design/plan.md" {
+      path == plan_path {
       found.push({ path, content: text, ownership: Seed, })
     } else if path == design_system_path {
       let content = match own.get(path) {

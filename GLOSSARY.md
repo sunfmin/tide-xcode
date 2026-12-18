@@ -4,7 +4,7 @@
 - A **scenario** defines a repeatable initial state, actions and observable expectations in Swift.
 - A **variant** selects a rendering environment: a platform's device, locale, size, appearance or text scale. Its platform alone picks its host.
 - A **flow** is an ordered path through screens and states that ends in an observable result.
-- A **core flow** is a product-critical path designated for the owner's approval before integration.
+- A **core flow** is a product-critical path designated for the owner's approval before integration: a **core task**'s scenario, of the plan.
 - A **prototype** runs production views with replaceable local dependencies.
 - **Integration** connects the reviewed path to real business services or persistence.
 - A **version** is a durable, reviewable capture in Moonlight.
@@ -17,7 +17,7 @@
 - A **review request** binds the scope, the rules' findings and the guidance to a revision under one digest. The reviewer answers it with a **verdict**; `review run` keeps both in a **review record**. It is read as a **verdict request**: each capture's elements and the findings on it in a **detail** file, the findings counted by rule.
 - An **Error** is a deterministic violation of a mandatory rule. A **Warning** is corrected or explained. A **Review** item is the reviewer's judgment with its evidence. An **explanation** records why a Warning may stay.
 - A **standing** finding is the last record's, kept on an unchanged capture; a **restatement** asks which new ones repeat it.
-- A **comparison** asks the reviewer which of a changed capture and its **approved** one, the base's of its id, is better, in one order. Orders that agree by a clear **margin** settle it better or worse; else a **tie**, the owner's. A **critique** is the owner's one-line reason for rejecting, commenting on or revising a capture, recalled for captures alike.
+- A **comparison** asks the reviewer which of a changed capture and its **approved** one is better, in one order. Orders agreeing by a clear **margin** settle it better or worse; else a **tie**, the owner's. A **critique** is the owner's one-line reason for rejecting, commenting on or revising a capture, recalled for like ones.
 - A **run** is a prototype's state on its deterministic world: clock, identifiers, fixtures and pending work.
 - A **host** renders one platform's screens natively, loading a prototype's library and drawing its runs: an **iOS host** iOS and iPadOS, the **macOS host** macOS alone. The macOS host is a macOS process that draws offscreen. The iOS host is an iOS app on a Mac with Apple silicon, signed for development and relaunched on each rebuild. Both are tide-xcode's own, never a project's.
 - The **host build** is the host tide-xcode built from the runtime it carries, named by its version and the runtime's digest; each record a host writes names it in `host_build`.

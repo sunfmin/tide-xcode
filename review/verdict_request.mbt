@@ -10,8 +10,8 @@ pub let reviewer_budget : Int32 = 300_000
 /// with each capture of `scope` cut to its id, its image and a `detail`
 /// file of its own the reviewer Reads, which holds the rest of the capture,
 /// its elements among it, and the findings the rules made on it; its
-/// `findings` counted by rule; and no `approved`, which only the
-/// comparisons show. A request past `reviewer_budget` is split into parts,
+/// `findings` counted by rule; and no `approved` or `corrected`, which only
+/// the comparisons show. A request past `reviewer_budget` is split into parts,
 /// each a reviewer's, each with a share of `scope` and the rest whole. The
 /// digest stays the request's, which each part's verdict answers.
 pub struct VerdictRequest {
@@ -66,6 +66,7 @@ pub fn VerdictRequest::new(request : Json, dir : String) -> VerdictRequest {
   let body = fields.copy()
   body["findings"] = by_rule(findings)
   body.remove("approved")
+  body.remove("corrected")
   { parts: split(body, scope), details, }
 }
 

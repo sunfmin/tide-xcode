@@ -1916,3 +1916,23 @@ test "primary_action: the item opened in an iPhone Duo's inner display's inspect
     "primary_action:S/s",
   ])
 }
+
+///|
+test "mac_sizing: a plain button outside a List stacking two lines of text is as tall as they are; one framed 44 pt is judged" {
+  // Taar's row: a name over a note, 8 pt padding, 48 pt; 600 pt wide beside
+  // the inspector, 960 without it: judged alike.
+  let row = (label : String, height : Double, width : Double) => {
+    el("string-baaj", "button", [0, 68, width, height], fields={
+      "label": Json::string(label),
+      "points": 11.0,
+      "measured": true,
+    })
+  }
+  let found = e => finds("mac_sizing", [e], platform="macOS")
+  let judged = ["mac_sizing:S/s#string-baaj"]
+  assert_eq(found(row("Baaj, Ma, 41 days", 48, 600)), [])
+  assert_eq(found(row("Baaj, Ma, 41 days", 48, 960)), [])
+  assert_eq(found(row("Baaj, Ma, 41 days", 44, 600)), judged)
+  assert_eq(found(row("Baaj", 44, 600)), judged)
+  assert_eq(found(row("Baaj", 48, 600)), judged)
+}

@@ -13,19 +13,19 @@ import {
 // Values
 pub fn agreement(Array[Preference?]) -> Agreement
 
-pub fn both_orders(String, @json.Json, @json.Json, @json.Json) -> Array[Comparison]
+pub fn both_orders(String, @json.Json, @json.Json, @json.Json, asked? : @json.Json) -> Array[Comparison]
 
 pub fn calibrate(Array[Known], Array[Preference?]) -> (Calibration, Array[(String, Calibration)])
 
 pub let calibration_kind : String
 
-pub fn check(Request, Given, Array[Explanation], Array[@design.Finding], Array[@design.Entry]) -> Outcome
+pub fn check(Request, Given, Array[Explanation], Array[@design.Entry]) -> Outcome
 
 pub let comparison_instructions : String
 
 pub let comparison_kind : String
 
-pub fn comparisons(@json.Json) -> Array[Comparison]
+pub fn comparisons(@json.Json, notes? : Array[Judged]) -> Array[Comparison]
 
 pub fn critiques(@json.Json) -> Array[Critique] raise @input.InputError
 
@@ -50,6 +50,8 @@ pub let inspector_rule : String
 pub let instructions : String
 
 pub fn known_set(@json.Json) -> Array[Known] raise @input.InputError
+
+pub fn notes(Record?, Array[(String, String)]) -> Array[Judged]
 
 pub fn one_version(Bytes, Bytes) -> Bool
 
@@ -374,6 +376,7 @@ pub struct Record {
   findings : FixedArray[Judged]
   restated : FixedArray[Restated]
   preferences : FixedArray[Preference]
+  notes : FixedArray[Judged]
   digest : String
 }
 pub fn Record::intact(Self) -> Bool
@@ -399,6 +402,7 @@ pub struct Request {
   failed : FixedArray[Failed]
   left_out : FixedArray[@design.Platform]
   findings : FixedArray[Found]
+  corrected : FixedArray[Found]
   unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
   plan : String?
@@ -406,7 +410,7 @@ pub struct Request {
   critiques : FixedArray[Recalled]
   recurring : FixedArray[Recurring]
 }
-pub fn Request::comparisons(Self) -> Array[Comparison]
+pub fn Request::comparisons(Self, notes? : Array[Judged]) -> Array[Comparison]
 pub fn Request::digest(Self) -> String
 pub fn Request::findings(Self) -> Array[Found]
 pub fn Request::read(@json.Json) -> (String, String, Array[(String, String)]) raise @input.InputError

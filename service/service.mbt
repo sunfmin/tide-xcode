@@ -135,7 +135,7 @@ async fn answer(
       version(dir, bump~, to~, dry_run~, replay~, tool=provider)
     Add(dir~, capability~) => add(dir, capability)
     Review(Ask(change)) => {
-      let request = review_request(change).0
+      let request = review_request(change)
       // Sized under a stand-in directory: `review run`'s own differs only in
       // the length of its path, in each capture's `detail`.
       let sized = @review.VerdictRequest::new(
@@ -147,7 +147,7 @@ async fn answer(
     }
     Review(Run(request~, last~)) => Recorded(run_reviewer(request, last~))
     Review(Check(change, record~, explanations~)) => {
-      let (request, system, base) = review_request(change)
+      let request = review_request(change)
       let given : @review.Given = match record {
         Some(path) => read(path, "the review record", given)
         None => NoRecord
@@ -156,16 +156,10 @@ async fn answer(
         Some(path) => read(path, "the explanations", @review.explanations)
         None => []
       }
-      let base_findings = match base {
-        Some(base) =>
-          @review.run(base.captures(), [], system).map(f => f.finding())
-        None => []
-      }
       let outcome = @review.check(
         request,
         given,
         explanations,
-        base_findings,
         @design.catalog(),
       )
       if outcome.pass() {
