@@ -252,6 +252,25 @@ async test "a changed design system rewrites DesignTokens.swift and its test; on
     // The project's own, as it is: no locale to add.
     assert_eq(actions(out).get("design/design-system.json"), Some("unchanged"))
     assert_true(@fs.read_text(tokens).contains("xs: CGFloat = 6"))
+    // The accent changed, as `tokens --help` says: `upgrade` writes the
+    // tokens, their test and the asset, and leaves nothing in conflict.
+    @fs.write_text(
+      system,
+      @fs.read_text(system).replace_all(old="#0A5FCC", new="#1F6B5C"),
+      create_mode=CreateOrTruncate,
+    )
+    let (code, out) = tide(exe, ["upgrade", dir])
+    assert_eq(code, 0, msg=out.stringify())
+    let accent = actions(out)
+    for
+      path in [
+        "Sources/TodoApp/DesignTokens.swift", "Tests/TodoAppTests/DesignTokensTests.swift",
+        "App/Assets.xcassets/AccentColor.colorset/Contents.json",
+      ] {
+      assert_eq(accent.get(path), Some("update"), msg=path)
+    }
+    let (code, out) = tide(exe, ["upgrade", dir, "--dry-run"])
+    assert_eq((code, field(out, "status")), (0, "current"), msg=out.stringify())
     // A color edited, the test of the tokens follows it.
     let tokens_test = "\{dir}/Tests/TodoAppTests/DesignTokensTests.swift"
     @fs.write_text(

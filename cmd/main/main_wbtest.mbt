@@ -119,6 +119,22 @@ async test "--help answers the manual's index" {
 }
 
 ///|
+async test "after a design-system change, tokens --help and upgrade --help name one step: upgrade" {
+  let (_, tokens, _) = run(["tokens", "--help"])
+  assert_true(
+    tokens.contains("whenever the design system changes, run `upgrade`"),
+    msg=tokens,
+  )
+  let (_, upgrade, _) = run(["upgrade", "--help"])
+  assert_true(
+    upgrade.contains(
+      "Run it whenever the manifest or the design system changes",
+    ),
+    msg=upgrade,
+  )
+}
+
+///|
 async test "a command there is not is refused: usage, exit 2" {
   let (code, out, err) = run(["nosuch"])
   assert_eq((code, err), (2, ""))
