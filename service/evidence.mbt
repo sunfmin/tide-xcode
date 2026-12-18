@@ -7,7 +7,9 @@
 /// no host drew. The evidence before it is set aside while it draws and is
 /// kept whole when it is refused; when it is not, each failed host's last
 /// completed captures are kept apart (`keep_earlier`): a run that draws
-/// nothing destroys nothing.
+/// nothing destroys nothing. The evidence before it, when a `review check`
+/// passed on it, is kept whole in `reviewed_evidence_dir`, the base `review
+/// --base last` reads.
 ///
 /// With `platforms` named, only those are drawn. When that leaves out one the
 /// project targets, the evidence is partial: it names each left out, and goes
@@ -60,8 +62,16 @@ async fn evidence(
       )
     }
   }
-  keep_earlier(kept, "\{out}.earlier", failed_hosts)
-  @fs.remove(kept, recursive=true, allow_missing=true)
+  // The evidence a `review check` passed on is kept whole, as `--base last`.
+  let reviewed = at(dir, @project.reviewed_evidence_dir)
+  if @fs.exists("\{kept}/\{@project.reviewed_mark}") {
+    @fs.remove(reviewed, recursive=true, allow_missing=true)
+    @fs.rename(kept, reviewed)
+    keep_earlier(reviewed, "\{out}.earlier", failed_hosts, copy=true)
+  } else {
+    keep_earlier(kept, "\{out}.earlier", failed_hosts)
+    @fs.remove(kept, recursive=true, allow_missing=true)
+  }
   answer
 }
 
@@ -87,11 +97,13 @@ fn left_out(
 /// the last run the host completed: the one in `kept`, the evidence before
 /// this one, when it has the manifest a host writes last, naming its
 /// revision; else the one `earlier` has already. It is never in the new
-/// evidence's directory, whose pictures are all of its own revision.
+/// evidence's directory, whose pictures are all of its own revision. Moved
+/// out of `kept`, or with `copy`, copied, `kept` staying whole.
 async fn keep_earlier(
   kept : String,
   earlier : String,
   failed_hosts : Array[String],
+  copy~ : Bool = false,
 ) -> Unit {
   if @fs.exists(earlier) {
     for name in @fs.readdir(earlier) {
@@ -104,7 +116,12 @@ async fn keep_earlier(
     if @fs.exists("\{kept}/\{name}/manifest.json") {
       @fs.remove("\{earlier}/\{name}", recursive=true, allow_missing=true)
       @fs.mkdir(earlier, recursive=true, allow_existing=true)
-      @fs.rename("\{kept}/\{name}", "\{earlier}/\{name}")
+      if copy {
+        @process.run("cp", ["-R", "\{kept}/\{name}", "\{earlier}/\{name}"])
+        |> ignore
+      } else {
+        @fs.rename("\{kept}/\{name}", "\{earlier}/\{name}")
+      }
     }
   }
 }

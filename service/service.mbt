@@ -161,15 +161,17 @@ async fn answer(
           @review.run(base.captures(), [], system).map(f => f.finding())
         None => []
       }
-      @core.Answer::checked(
-        @review.check(
-          request,
-          given,
-          explanations,
-          base_findings,
-          @design.catalog(),
-        ),
+      let outcome = @review.check(
+        request,
+        given,
+        explanations,
+        base_findings,
+        @design.catalog(),
       )
+      if outcome.pass() {
+        mark_reviewed(change.evidence, request)
+      }
+      @core.Answer::checked(outcome)
     }
   }
 }

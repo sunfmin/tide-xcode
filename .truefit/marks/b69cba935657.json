@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`review request` and `review check` take `--base last`: beside `--evidence`, the whole evidence when it is marked and is not `--evidence` itself, as for partial evidence; else `.build/tide/evidence.reviewed/`; else no base, every capture in scope, as on a first review.",
+  "source": "docs/adr/0084-the-last-reviewed-evidence-is-kept.md:9"
+}
