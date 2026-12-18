@@ -253,6 +253,47 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(try cut("3 of 3 done", drawn: "● ● ●", 150))
     }
 
+    /// A part of a capture of the trial Kistu (tide-xcode 0.1.96, macOS
+    /// 27.2, at scale 2), kept under `Tests/Fixtures`.
+    static func kistu(_ name: String) throws -> Data {
+        try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/kistu-mac-\(name).png"))
+    }
+
+    /// A Mac List row is read for an ellipsis in each text it draws, where
+    /// the canvas tells where: Kistu's selected row, drawn whole on the
+    /// unfocused sidebar's grey, holds a ring 18 pt tall beside its two
+    /// lines, which read across the row are one line, and pieces of its grey
+    /// second line, at half the contrast of its white first, three dots
+    /// (the dark sidebar's `item-first`, 280 by 140 pt of it).
+    func testAMacRowIsReadForAnEllipsisInEachTextItDraws() throws {
+        let row = Found(id: "item-first", role: "button", label: "Kitchen, 5 of 12 boxes packed", frame: CGRect(x: 15.5, y: 54.5, width: 147.5, height: 37.5), selected: true, rowOfLines: true)
+        // Where its two texts are drawn, as the canvas tells a Label's.
+        let words = [CGRect(x: 46, y: 59, width: 50, height: 16), CGRect(x: 46, y: 77.5, width: 117, height: 15)]
+        let png = try EvidenceTests.kistu("selected-row")
+        XCTAssertEqual(Evidence.elements([row], png: png, scale: 2, window: CGSize(width: 280, height: 140), drawings: Drawings(words: words)).map(\.truncated), [false])
+    }
+
+    /// A row the window's edge or its scroll view's cuts is not read for an
+    /// ellipsis: what shows of its lines is not all of them. Kistu's last
+    /// row shown on the Mac, in Arabic, shows the dots over its name's
+    /// letters alone, three alike (the sidebar's foot, 280 by 80 pt).
+    func testARowTheEdgeCutsIsNotReadForAnEllipsis() throws {
+        let png = try EvidenceTests.kistu("cut-row")
+        let frame = CGRect(x: 152, y: 67, width: 92, height: 34)
+        // Where its texts are drawn, as in the row over it, 41 pt higher.
+        let words = [CGRect(x: 150, y: 70, width: 68, height: 16), CGRect(x: 150, y: 87, width: 68, height: 14)]
+        for told in [[], words] {
+            let row = Found(id: "item-9", role: "button", label: "غرفة الغسيل، المعبّأ: 2 من 2", frame: frame, rowOfLines: true)
+            XCTAssertEqual(Evidence.elements([row], png: png, scale: 2, window: CGSize(width: 280, height: 80), drawings: Drawings(words: told)).map(\.truncated), [false], "\(told)")
+            // The window as tall as the row, its List's scroll view cut at
+            // the capture's foot.
+            var scrolled = row
+            scrolled.port = CGRect(x: 0, y: 0, width: 280, height: 80)
+            XCTAssertEqual(Evidence.elements([scrolled], png: png, scale: 2, window: CGSize(width: 280, height: 110), drawings: Drawings(words: told)).map(\.truncated), [false], "a scroll view's edge, \(told)")
+        }
+    }
+
     /// A field's prompt is cut where its own words show an ellipsis: what
     /// else its frame holds over them does not hide it.
     func testAPromptIsCutByTheEllipsisInItsOwnWords() throws {
@@ -638,6 +679,20 @@ final class EvidenceTests: XCTestCase {
         XCTAssertNil(id(role: "button", bar: true), "a bar's button read as a heading")
         XCTAssertEqual(id("items.add", role: "button", heading: false), "items.add")
         XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
+    }
+
+    /// The back button in a navigation bar is the bar's own element, a
+    /// button; on a folded iPhone Duo's side bar, outside any navigation
+    /// bar, the view UIKit draws it as, which has no button trait
+    /// (iOS 27.2). That view in a navigation bar is not read twice.
+    func testTheBackButtonIsReadInTheNavigationBarAndOnTheSideBar() {
+        XCTAssertTrue(Evidence.isBack("BackButton", bar: true, button: true))
+        XCTAssertTrue(Evidence.isBack("chevron.backward", bar: true, button: true))
+        XCTAssertFalse(Evidence.isBack("BackButton", bar: true, button: false), "the view under the bar's own element")
+        XCTAssertTrue(Evidence.isBack("BackButton", bar: false, button: false), "on the side bar")
+        XCTAssertFalse(Evidence.isBack("chevron.backward", bar: false, button: false), "the chevron's picture in it")
+        XCTAssertFalse(Evidence.isBack("detail.delete", bar: false, button: true))
+        XCTAssertFalse(Evidence.isBack(nil, bar: true, button: true))
     }
 
     func testOnlyAnIPadsSimulatedCaptureSaysWhatItsSidebarsGlassLacks() {

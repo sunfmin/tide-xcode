@@ -2,7 +2,7 @@
 # The QA trial's reviewer (TIDE_XCODE_REVIEWER for `review run`,
 # docs/qa/trial.md): a fresh `claude -p` per request, as a person setting
 # up tide-xcode would wire one. It reads one review request on stdin and
-# prints only the JSON object the request's instructions ask for. Each
+# prints on stdout only the JSON object the request's instructions ask for. Each
 # request and answer is kept in $QA_REVIEWER_LOG (default a new temporary
 # directory), so the trial can time and quote them.
 #
@@ -21,6 +21,12 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 prompt="You are an independent UI reviewer. The file $request holds one review request (JSON) from tide-xcode. Read it, follow its \"instructions\" field exactly, Read every capture image (PNG path) it names that you must judge, and answer with ONLY the single JSON object the instructions ask for: no prose, no code fences. Write every file you make on the way (a montage, a script, notes) only under $scratch, never elsewhere in /tmp: it is removed as you end."
-TMPDIR=$scratch claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>>"$log/stderr.txt" |
-    sed -e '/^```/d' | awk '/^[[:space:]]*\{/ { p = 1 } p' > "$log/$stamp.out"
+# What it prints that is no JSON (a usage limit, an auth error, prose before
+# the object) goes to stderr, where `review run` quotes it, never dropped;
+# so does all it says on stderr, kept in the log too.
+TMPDIR=$scratch claude -p "$prompt" --allowedTools Read --permission-mode bypassPermissions 2>"$log/$stamp.err" |
+    sed -e '/^```/d' |
+    awk '/^[[:space:]]*\{/ { p = 1 } p { print; next } NF { print > "/dev/stderr" }' > "$log/$stamp.out"
+cat "$log/$stamp.err" >> "$log/stderr.txt"
+cat "$log/$stamp.err" >&2
 cat "$log/$stamp.out"

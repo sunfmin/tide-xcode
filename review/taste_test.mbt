@@ -909,6 +909,29 @@ test "type_scale: an iOS section's header is the heading of its own rows, not of
 }
 
 ///|
+test "type_scale: an iOS section's header over a field is its label, not judged against what is typed" {
+  // The starter's detail as Grybai drew it (iOS 27.2, 393 pt wide): its
+  // header over the title field's section, the field 20 pt, the header 17.
+  let header = el("container-6", "container", [16, 310.5, 361, 40.5], fields={
+    "heading": true,
+  })
+  let name = line("text-2", "Name", [16, 310.5, 361, 40.5], weight="semibold")
+  name["heading"] = true
+  let row = el("container-4", "container", [16, 351, 361, 55])
+  let field = el("detail.title-field", "text_field", [36, 366, 321, 25], fields={
+    "label": "Name",
+    "text": "",
+    "points": 20,
+    "weight": "semibold",
+  })
+  let detail = [header, name, row, field]
+  assert_eq(finds("type_scale", detail), [])
+  // A text in the field's row is still its section's, and judged.
+  let note = line("note", "Found in May", [36, 366, 321, 25], points=20.0)
+  assert_eq(finds("type_scale", detail + [note]), ["type_scale:S/s#text-2"])
+}
+
+///|
 test "type_scale: the header macOS draws over a grouped Form's section is its section's heading; a page's is the screen's" {
   // An inspector beside a board (macOS 27.2, 1440 pt wide).
   let header = line(
@@ -1810,4 +1833,55 @@ test "off_token, backgrounds: a List's system selection under an iPad's inspecto
   })
   assert_eq(of("off_token", unselected, "light"), ["off_token:S/s#row-1"])
   assert_eq(of("backgrounds", unselected, "light"), ["backgrounds:S/s"])
+}
+
+///|
+/// The rooms' column of an iPhone Duo unfolded (iOS 27.2, 669 by 951 pt,
+/// the trial Kistu's `detail/detail`): the opened row keeps the system's
+/// selection, its `container` filled with the selection's grey, its check
+/// and its button `selected`, over rows filled white.
+fn duo_selection(
+  selection : String,
+  row~ : String = "#FFFFFF",
+  column~ : String = "#F2F2F7",
+) -> Array[Map[String, Json]] {
+  [
+    section("container-2", [0, 0, 270, 951], background=column),
+    section("container-3", [16, 125.5, 238, 70.5], background=selection),
+    el("item-first.check", "toggle", [36, 138.5, 44, 44.5], fields={
+      "label": "Pack a box in “Kitchen”",
+      "selected": true,
+    }),
+    el("item-first", "button", [80, 132.5, 154, 56.5], fields={
+      "label": "Kitchen, 5 of 12 packed",
+      "selected": true,
+    }),
+    section("container-4", [16, 196, 238, 70.5], background=row),
+    el("item-second.check", "toggle", [36, 209, 44, 44.5], fields={
+      "label": "Unpack a box in “Bathroom”",
+    }),
+    el("item-second", "button", [80, 203, 154, 56.5], fields={
+      "label": "Bathroom, 3 of 3 packed",
+    }),
+    el("navigation-bar", "toolbar", [0, 10, 270, 115.5]),
+    section("container-10", [270.5, 0, 398.5, 951], background=column),
+  ]
+}
+
+///|
+test "off_token: a List's system selection on an iPhone Duo unfolded is the system's, as on an iPad" {
+  let of = (elements, appearance : String) => {
+    finds("off_token", elements, size="669x951", appearance~)
+  }
+  assert_eq(of(duo_selection("#D1D1D6"), "light"), [])
+  assert_eq(
+    of(duo_selection("#3A3A3C", row="#1C1C1E", column="#000000"), "dark"),
+    [],
+  )
+  // Nothing in the row is selected: the grey is a fill of the app's.
+  let unselected = duo_selection("#D1D1D6").map(e => {
+    e.remove("selected")
+    e
+  })
+  assert_eq(of(unselected, "light"), ["off_token:S/s#container-3"])
 }

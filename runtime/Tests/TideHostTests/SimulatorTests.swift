@@ -496,6 +496,37 @@ final class SimulatorTests: XCTestCase {
         print("duo flow captures: \(out.path)")
     }
 
+    /// Folded, iPhone Duo's outer display stands the opened item's Back on
+    /// a bar down its side, not in the navigation bar at its top: the
+    /// starter's opened item there has one `back`, as on an iPhone, so no
+    /// rule takes it for a form the user must confirm. Opt
+    /// in as the tests above.
+    func testTheStartersOpenedItemFoldedOnAnIPhoneDuoHasItsSideBarsBack() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        let outer = Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678)
+        let iPhone = Variant("iphone-light", platform: "iPhone", width: 393, height: 852)
+        for variant in [outer, iPhone] {
+            let capture = try Captures.capture(hosts, "detail", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path)
+            let said = "\(variant.id): \(capture.elements.map { "\($0.role) \($0.id) \($0.label ?? "") \($0.frame) \($0.hit ?? [])" })"
+            let backs = capture.elements.filter { $0.role == "back" }
+            XCTAssertEqual(backs.count, 1, said)
+            // Touched in no less than the target, as `target_size` measures it.
+            let touched = try XCTUnwrap(backs.first.map { $0.hit ?? $0.frame }, said)
+            XCTAssertGreaterThanOrEqual(min(touched[2], touched[3]), 44, said)
+            if variant == outer { XCTAssertGreaterThan(touched[0], 380, "on the side bar, not the top's leading edge: \(said)") }
+        }
+    }
+
     /// A `Toggle` in a `Form` is one labelled `toggle`: the `UISwitch` iOS
     /// draws in its row is read as its `part`, named as it is, never a
     /// second, unnamed toggle, on iPhone and iPad. Opt in
@@ -1480,10 +1511,10 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// An iPad sidebar's glass is the system's color, so what only shows it
-    /// (the column, its list, a stock row) has no `background`; what the
-    /// app fills, a row or the whole column, has the color it fills it
-    /// with. Opt in as the tests above.
+    /// An iPad sidebar's glass is the system's color, and so is iPhone Duo's
+    /// unfolded, so what only shows it (the column, its list, a stock row)
+    /// has no `background`; what the app fills, a row or the whole column,
+    /// has the color it fills it with. Opt in as the tests above.
     func testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground() throws {
         guard ProcessInfo.processInfo.environment["TIDE_SIMULATOR_TESTS"] == "1" else {
             throw XCTSkip("leases simulators: TIDE_SIMULATOR_TESTS=1 runs it")
@@ -1514,16 +1545,18 @@ final class SimulatorTests: XCTestCase {
             }
         }
         defer { hosts.close() }
-        for dark in [false, true] {
+        // iPhone Duo unfolded is an iPad at regular width: its sidebar is
+        // the system's as well.
+        for (platform, width, height, dark) in [("iPad", 1032.0, 1376.0, false), ("iPad", 1032, 1376, true), ("iPhone Duo", 951, 669, false), ("iPhone Duo", 951, 669, true)] {
             func elements(_ scenario: String) throws -> [Element] {
-                let iPad = Variant("ipad", platform: "iPad", width: 1032, height: 1376, dark: dark)
-                return try Captures.capture(hosts, scenario, store: iPad, to: scratch.appendingPathComponent("\(scenario).png").path).elements
+                let variant = Variant("v", platform: platform, width: width, height: height, dark: dark)
+                return try Captures.capture(hosts, scenario, store: variant, to: scratch.appendingPathComponent("\(scenario).png").path).elements
             }
             let loaded = try elements("list-loaded")
             func row(_ id: String) throws -> String? { try Self.rowFill(id, in: loaded) }
             let column = try XCTUnwrap(loaded.first { $0.role == "sidebar" })
             let list = try XCTUnwrap(loaded.first { $0.role == "container" && $0.frame[2] == column.frame[2] })
-            let said = dark ? "dark" : "light"
+            let said = "\(platform), \(dark ? "dark" : "light")"
             XCTAssertNil(column.background, said)
             XCTAssertNil(list.background, said)
             XCTAssertNil(try row("item-first"), "a stock row, \(said)")

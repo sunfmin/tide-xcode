@@ -444,7 +444,7 @@ final class Canvas {
                 let prompt = input.flatMap(Canvas.prompt)
                 var role: String?
                 if input != nil { role = "text_field" }
-                else if bar, traits.contains(.button), id == "BackButton" || id == "chevron.backward" { role = "back" }
+                else if Evidence.isBack(id, bar: bar, button: traits.contains(.button)) { role = "back" }
                 // A menu `Picker`'s button, never a `Menu`'s.
                 else if (element as? UIButton)?.changesSelectionAsPrimaryAction == true { role = "picker" }
                 else if traits.contains(.button) { role = traits.contains(.toggleButton) ? "toggle" : "button" }
@@ -488,7 +488,7 @@ final class Canvas {
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : (input as? UITextView).map(Canvas.heldToALine) ?? misfit.broken,
                         overflows: misfit.overflows,
-                        hit: bar ? touched(element, drawn: frame) : nil,
+                        hit: bar || role == "back" ? touched(element, drawn: frame) : nil,
                         confirmation: Evidence.confirms(
                             bar: bar, role: role,
                             weights: (element as? UIView).map(Canvas.labelWeights)
@@ -686,7 +686,10 @@ final class Canvas {
                 context.cgContext.restoreGState()
             }
             for column in columns {
+                let glass = Canvas.glassLayers(in: column.view.layer)
+                glass.forEach { $0.isHidden = true }
                 render(column.view)
+                glass.forEach { $0.isHidden = false }
                 for cell in Canvas.stockSections(under: column.view) {
                     context.cgContext.clear(cell.convert(cell.bounds, to: window))
                     render(cell.contentView)
@@ -694,6 +697,15 @@ final class Canvas {
             }
         }
         return Glass(columns: columns.map(\.frame), drawn: drawn)
+    }
+
+    /// The layers in `layer` that draw UIKit's own glass: at regular width
+    /// on an iPhone (iPhone Duo unfolded), a split view's column draws its
+    /// glass in its own view, a visual effect's background under its
+    /// content, where an iPad draws it behind the column (ADR 0079).
+    private static func glassLayers(in layer: CALayer) -> [CALayer] {
+        if let view = layer.delegate, NSStringFromClass(type(of: view)) == "_UIVisualEffectBackgroundView" { return [layer] }
+        return (layer.sublayers ?? []).flatMap(glassLayers)
     }
 
     /// The cells under `view` UIKit fills as a stock grouped List's or

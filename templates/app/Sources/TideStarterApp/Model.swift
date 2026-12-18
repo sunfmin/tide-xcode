@@ -186,12 +186,12 @@ public enum TideStarter: Prototype {
                 SemanticItem(StarterID.detailTitle, role: "title", label: item.title),
                 SemanticItem(StarterID.titleField, role: "field", label: "Title"),
                 SemanticItem(StarterID.toggle, role: "button", label: item.done ? "Mark as Not Done" : "Mark as Done"),
-                SemanticItem(StarterID.delete, role: "button", label: "Delete Item"),
+                SemanticItem(StarterID.delete, role: "button", label: String(localized: StarterWord.deleteItem)),
             ]
         case nil:
             var shown = [
-                SemanticItem(StarterID.title, role: "title", label: "Items"),
-                SemanticItem(StarterID.add, role: "button", label: "Add Item"),
+                SemanticItem(StarterID.title, role: "title", label: String(localized: StarterWord.items)),
+                SemanticItem(StarterID.add, role: "button", label: String(localized: StarterWord.addItem)),
             ]
             switch state.list {
             case .loading:
@@ -202,7 +202,7 @@ public enum TideStarter: Prototype {
             case .loaded(let items):
                 if items.isEmpty {
                     shown.append(SemanticItem(StarterID.empty, role: "banner", label: "No Items Yet"))
-                    shown.append(SemanticItem(StarterID.addFirst, role: "button", label: "Add Item"))
+                    shown.append(SemanticItem(StarterID.addFirst, role: "button", label: String(localized: StarterWord.addItem)))
                 }
                 for item in items {
                     shown.append(SemanticItem(item.id, role: "row", label: item.title))
@@ -247,4 +247,20 @@ public enum StarterID {
     public static let titleField = "detail.title-field"
     public static let toggle = "detail.toggle"
     public static let delete = "detail.delete"
+}
+
+/// The app's words that several places say: the views, `semantics`, the
+/// undo action's name and the tests all read them from here, so renaming
+/// one for the app's subject (Add Item → Add Mushroom) is this line and its
+/// key in `Localizable.xcstrings`. A view draws one with `Text(_:)`, in the
+/// locale its environment gives; code needing a `String` reads
+/// `String(localized:)` of it.
+public enum StarterWord {
+    public static let items = LocalizedStringResource("Items", bundle: here)
+    public static let addItem = LocalizedStringResource("Add Item", bundle: here)
+    public static let deleteItem = LocalizedStringResource("Delete Item", bundle: here)
+    /// An item's name while its title is blank.
+    public static let newItem = LocalizedStringResource("New Item", bundle: here)
+
+    private static let here = LocalizedStringResource.BundleDescription.atURL(Bundle.module.bundleURL)
 }

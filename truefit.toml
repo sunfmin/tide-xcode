@@ -78,6 +78,12 @@ source = "docs/adr/0036-ios-host-linked-with-its-sdk.md:17"
 check = ["test EvidenceTests/testOnlyWhatIsFilledOnASidebarsGlassHasABackground, SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
 
 [[promise]]
+name = "duo-sidebar-glass-is-no-background"
+says = "iPhone Duo unfolded is an iPhone at regular width, and its split view's sidebar is glass as an iPad's is: its column, its list and the rows that only show the glass carry no `background`, and a row or a column the app fills keeps its color."
+source = "docs/adr/0079-an-iphone-duos-sidebar-glass.md:7"
+check = ["test SimulatorTests/testOnlyWhatTheAppFillsInAnIPadSidebarHasABackground"]
+
+[[promise]]
 name = "ipad-inspector-glass-is-no-background"
 says = "The column and a stock grouped `Form`'s sections on it carry no `background`, as a sidebar's glass carries none, and are not counted unjudged."
 source = "docs/adr/0057-an-ipads-inspector.md:9"
@@ -128,6 +134,12 @@ check = [
     "test a screen drawn again one colour level apart is unchanged, and two levels apart changed",
     "test inspect keeps an approval of a capture drawn again one colour level apart, given the approved picture, and not two",
 ]
+
+[[promise]]
+name = "frame-read-by-its-pixels-alone"
+says = "The pixels are read as the 8-bit bitmap `/usr/bin/sips` writes, and only they: sips leaves the padding that ends each row unwritten, so two bitmaps of one PNG differ there"
+source = "docs/adr/0037-one-level-is-one-version.md:9"
+check = ["test two frames whose pixels are alike are one version, whatever their rows' padding holds or the order of their rows"]
 
 [[promise]]
 name = "frame-judged-only-as-its-record-names-it"
@@ -662,7 +674,7 @@ check = ["test webdriver adds with the app template's +, which opens the new ite
 name = "review-asks-only-modal-forms"
 says = "`primary_action` asks a form for a prominent confirmation only when it is modal: a capture holding a `text_field`, neither a `sidebar` nor a `back`, and on a Mac or an iPad a field outside the window's inspector, its window-high trailing column."
 source = "docs/adr/0029-add-opens-edits-apply.md:19"
-check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
+check = ["test primary_action: the item opened beside a sidebar or under a back button asks for no Save, and a prominent one in its bar trips it", "test SimulatorTests/testTheStartersOpenedItemFoldedOnAnIPhoneDuoHasItsSideBarsBack", "test primary_action: the item opened in a Mac window's inspector, with no sidebar, asks for no Save; a sheet's form over it does", "test an iPad's inspector with no sidebar trips no rule; the app's own fill in it and a sheet's form over the window do"]
 
 [[promise]]
 name = "spacing-judges-a-constant"
@@ -1522,3 +1534,15 @@ check = [
     "test a verdict request too large for one reviewer is split into parts each within the budget, every capture of scope in one",
     "test the verdicts of a split request's parts join into one, which check judges as one verdict on the whole scope",
 ]
+
+[[promise]]
+name = "the-pane-before-a-selection-never-repeats-the-rows"
+says = "It never draws the sidebar's items again, and never one figure blown up to fill it."
+source = "docs/adr/0080-the-pane-before-a-selection-holds-a-decision.md:7"
+check = ["test the reviewer is told to warn on a pane that, before a selection, repeats the sidebar's rows or fills itself with one figure"]
+
+[[promise]]
+name = "reviewer-warns-on-an-unlabelled-leading-control"
+says = "A reason in the plan is not on the screen: the reviewer raises the same Warning when every row of the first screen leads with a control and no visible text says what it marks, whatever the plan says."
+source = "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11"
+check = ["test the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason"]

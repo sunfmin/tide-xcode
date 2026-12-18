@@ -492,7 +492,11 @@ fn outcome(
   explanations~ : Array[@review.Explanation] = [],
   base~ : Array[@design.Finding] = [],
 ) -> Map[String, Json] {
-  let o = @review.check(request, record, explanations, base, @design.catalog())
+  let given : @review.Given = match record {
+    Some(r) => Recorded(r)
+    None => NoRecord
+  }
+  let o = @review.check(request, given, explanations, base, @design.catalog())
   guard ToJson::to_json(o) is Object(json) else { {} }
   json
 }
@@ -1818,6 +1822,21 @@ test "the reviewer is told to warn on the starter's list kept with no reason, as
 }
 
 ///|
+test "the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason" {
+  let told = @review.instructions
+  for
+    line in [
+      "a leading control in every row whose meaning no label says", "A reason in the plan is not on the screen",
+      "A to-do's check needs no label",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  // Raised as a kept habit's is: it never stands and none hides it.
+  let at = told.find("A reason in the plan is not on the screen").unwrap()
+  assert_true(told[at:].contains("AD-148 first in its `guidance`"))
+}
+
+///|
 test "the reviewer is told to warn on a signature drawn in the sidebar beside an empty pane, as on a kept habit" {
   let told = @review.instructions
   for
@@ -2053,6 +2072,19 @@ test "the reviewer is told the `wide` Mac's Hide Inspector, disabled with no ite
 }
 
 ///|
+test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty on a top-level screen, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.duo_column_rule))
+  for
+    line in [
+      "466 × 678", "inner one in landscape", "about 84 points", "trailing edge",
+      "raise nothing about the empty strip", "off-centre",
+    ] {
+    assert_true(@review.duo_column_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names" {
   let told = @review.instructions
   for
@@ -2061,4 +2093,20 @@ test "the reviewer weighs the first screen against the numbers the plan's Refere
     ] {
     assert_true(told.contains(line), msg=line)
   }
+}
+
+///|
+test "the reviewer is told to warn on a pane that, before a selection, repeats the sidebar's rows or fills itself with one figure" {
+  let told = @review.instructions
+  for
+    line in [
+      "the pane beside a split view's sidebar, with no item opened, draws the sidebar's items again",
+      "or one figure blown up to fill it", "Raise nothing about it when the pane opens an item, says nothing is selected",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+  let at = told.find("draws the sidebar's items again").unwrap()
+  assert_true(
+    told[at:].contains("AD-164 in its `guidance` and its `element` null"),
+  )
 }

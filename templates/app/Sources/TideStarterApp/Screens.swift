@@ -113,6 +113,10 @@ struct AppRoot: View {
     /// to it, as the starter's test holds it.
     static let least = CGSize(width: sidebarWidth(.large).min + paneLeast.width, height: paneLeast.height)
 
+    /// Beside the sidebar: the opened item, or with none the system's few
+    /// words, as a to-do opens nothing first. An app whose pane holds more
+    /// before a selection opens its first item or shows what no row does,
+    /// never the rows again nor one figure blown up (`help design`).
     var pane: some View {
         Group {
             if let item = opened {
@@ -133,7 +137,7 @@ struct AppRoot: View {
         // The window's, which the Mac takes from this column and shows in
         // the Window menu, Mission Control and the Dock: the opened item's
         // name, or the list's with none open.
-        .navigationTitle(opened.map(name) ?? Text("Items", bundle: .module))
+        .navigationTitle(opened.map(name) ?? Text(StarterWord.items))
         #endif
     }
 }
@@ -182,7 +186,7 @@ final class DeletionUndo {
 
     private func register(_ step: Step, _ manager: UndoManager, _ act: @escaping @MainActor () -> Void) {
         manager.registerUndo(withTarget: step) { _ in MainActor.assumeIsolated(act) }
-        manager.setActionName(String(localized: "Delete Item", bundle: .module))
+        manager.setActionName(String(localized: StarterWord.deleteItem))
     }
 }
 
@@ -226,7 +230,7 @@ extension TideStarter {
             switch route { case .detail(let id): id }
         }
         CommandGroup(replacing: .newItem) {
-            Button { send(.add) } label: { Text("Add Item", bundle: .module) }
+            Button { send(.add) } label: { Text(StarterWord.addItem) }
                 .keyboardShortcut("n")
                 .disabled(!state.list.isLoaded)
         }
@@ -238,7 +242,7 @@ extension TideStarter {
             .disabled(opened == nil)
             Divider()
             // Not ⌘⌫, which in the item's title deletes to the line's start.
-            Button { if let id = opened { send(.delete(id: id)) } } label: { Text("Delete Item", bundle: .module) }
+            Button { if let id = opened { send(.delete(id: id)) } } label: { Text(StarterWord.deleteItem) }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
                 .disabled(opened == nil)
         }
@@ -267,7 +271,7 @@ public struct ItemListScreen: View {
 
     public var body: some View {
         placed
-            .navigationTitle(Text("Items", bundle: .module))
+            .navigationTitle(Text(StarterWord.items))
             .toolbar {
                 // Add: a plain +, the list's own bar's (the Mac's toolbar,
                 // over the sidebar), in view however long the list. Disabled
@@ -276,7 +280,7 @@ public struct ItemListScreen: View {
                 // title would jump as loading ends.
                 ToolbarItem(placement: .primaryAction) {
                     Button { send(.add) } label: {
-                        Label { Text("Add Item", bundle: .module) } icon: { Image(systemName: "plus") }
+                        Label { Text(StarterWord.addItem) } icon: { Image(systemName: "plus") }
                             #if !os(macOS)
                             // The bar gives a lone symbol 42 pt to tap:
                             // framed here, the label is the target.
@@ -288,7 +292,7 @@ public struct ItemListScreen: View {
                     #if !os(macOS)
                     .buttonStyle(.borderless)
                     #endif
-                    .help(Text("Add Item", bundle: .module))
+                    .help(Text(StarterWord.addItem))
                     .disabled(!list.isLoaded)
                     .semantic(StarterID.add)
                 }
@@ -451,7 +455,7 @@ public struct ItemListScreen: View {
     @ViewBuilder private func commands(_ item: Item) -> some View {
         Button { send(.toggle(id: item.id)) } label: { Text(item.done ? "Mark as Not Done" : "Mark as Done", bundle: .module) }
         Divider()
-        Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text("Delete Item", bundle: .module) }
+        Button(role: .destructive) { send(.delete(id: item.id)) } label: { Text(StarterWord.deleteItem) }
     }
     #else
     /// A row that, swiped, offers Delete, as the opened item's bar does.
@@ -459,7 +463,7 @@ public struct ItemListScreen: View {
         TickableRow(item: item, selected: item.id == selected, inset: inset, toggle: { send(.toggle(id: item.id)) }, open: open)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { send(.delete(id: item.id)) } label: {
-                Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
+                Label { Text(StarterWord.deleteItem) } icon: { Image(systemName: "trash") }
             }
         }
     }
@@ -502,7 +506,7 @@ struct ListStatus: View {
             } description: {
                 Text("Add the first thing you want to get done.", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
             } actions: {
-                action(Text("Add Item", bundle: .module), StarterID.addFirst, .add)
+                action(Text(StarterWord.addItem), StarterID.addFirst, .add)
             }
         case .loaded:
             EmptyView()
@@ -746,9 +750,9 @@ public struct ItemDetailScreen: View {
         // and Undo takes the deletion back.
         Button { send(.delete(id: item.id)) } label: {
             #if os(macOS)
-            Text("Delete Item", bundle: .module)
+            Text(StarterWord.deleteItem)
             #else
-            Label { Text("Delete Item", bundle: .module) } icon: { Image(systemName: "trash") }
+            Label { Text(StarterWord.deleteItem) } icon: { Image(systemName: "trash") }
                 .labelStyle(.iconOnly)
                 .frame(width: DesignTokens.Controls.minimumTarget, height: DesignTokens.Controls.minimumTarget)
                 .contentShape(Rectangle())
@@ -780,7 +784,7 @@ public struct ItemDetailScreen: View {
     /// no other name of it. iOS's own grey is too faint to read. The Mac's
     /// reads, and a prompt given a color there leaves the caret's side.
     private var prompt: Text {
-        let prompt = Text("New Item", bundle: .module)
+        let prompt = Text(StarterWord.newItem)
         #if os(macOS)
         return prompt
         #else
@@ -869,7 +873,7 @@ extension View {
 /// What `item` is called, on its row, as the Mac window's title and in the
 /// iPhone's bar: its title, or "New Item" while that is blank.
 func name(_ item: Item) -> Text {
-    item.isBlank ? Text("New Item", bundle: .module) : Text(verbatim: item.title)
+    item.isBlank ? Text(StarterWord.newItem) : Text(verbatim: item.title)
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

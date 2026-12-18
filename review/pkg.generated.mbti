@@ -11,7 +11,7 @@ import {
 }
 
 // Values
-pub fn check(Request, Record?, Array[Explanation], Array[@design.Finding], Array[@design.Entry]) -> Outcome
+pub fn check(Request, Given, Array[Explanation], Array[@design.Finding], Array[@design.Entry]) -> Outcome
 
 pub let comparison_instructions : String
 
@@ -27,6 +27,8 @@ pub fn digest(String) -> String
 
 pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
+pub let duo_column_rule : String
+
 pub let evidence_kind : String
 
 pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
@@ -36,6 +38,8 @@ pub let explanations_kind : String
 pub let inspector_rule : String
 
 pub let instructions : String
+
+pub fn one_version(Bytes, Bytes) -> Bool
 
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json
 
@@ -244,6 +248,13 @@ pub struct Found {
 pub fn Found::captures(Self) -> Array[String]
 pub fn Found::finding(Self) -> @design.Finding
 pub impl @json.ToJson for Found
+
+#derive(@debug.Debug)
+pub(all) enum Given {
+  NoRecord
+  Recorded(Record)
+  Refusal(String, fix~ : String)
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Judged {

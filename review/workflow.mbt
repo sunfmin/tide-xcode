@@ -5,6 +5,12 @@ pub let inspector_rule : String =
   #|A Mac window whose item opens in an inspector (the `wide` layout) keeps the inspector's button, Hide Inspector in the app's language, in its toolbar whether or not an item is open, disabled while no item is open: its name is the one command it gives, as the Mac's own apps draw an inspector's toggle that cannot act, and the window's toolbar stays the same in every state. Raise nothing about its name or its disabled state when no item is open.
 
 ///|
+/// iPhone Duo's column for the system's bars, empty on a top-level screen:
+/// the reviewer is told it, as `help design` tells the author.
+pub let duo_column_rule : String =
+  #|iPhone Duo keeps a column for the system's bars where they stand on the side: on its outer display, 466 × 678 points, and on its inner one in landscape, the system keeps about 84 points at the display's trailing edge, the right one in either writing direction, clear of the app's content even when the app's bars stand across. On a screen with no Back and no bar item there (a top-level screen) that column is empty, and the content stops 84 points short of the edge. The column is the system's, which the app can neither take nor move: raise nothing about the empty strip, nor about the content's being off-centre for it (AD-211, AD-212).
+
+///|
 /// The kind of the review request `review request` answers.
 pub let request_kind : String = "tide-xcode.review-request"
 
@@ -107,14 +113,16 @@ pub let instructions : String = {
     #|
     #|`plan` is the text of the app's design plan, null when it has none. A plan names the app's signature: the one element that shows the app's subject rather than names it, and the screens that hold it; or it says there is none and why, a valid answer for an app that is better plain. Compare the captures with it, once for the app, and let that stand for the AD-148 question of `rubric`. Raise one `warning`, AD-148 first in its `guidance` and its `element` null, on the first capture of scope of the main screen that holds content, when the plan has neither a signature nor a reason for none, or when the signature it names is not drawn on a screen it says holds it. What an app of any subject could show as it is (a check, a stock symbol, the accent color, a feeling, the words alone) is no signature, whatever the plan calls it. Raise nothing about it when the signature is drawn, when the plan gives its reason for none, or when no capture of scope is of a screen and state that should hold it. The plan is here for this comparison and those below alone: a departure from any other part of it is no finding.
     #|
-    #|The plan's Layout also says what the first screen shows once it has content, and which of the starter's habits the app keeps, each with its reason in the app's own words: the check on every row, the line through a done item's name, and the split view's empty pane beside the list. When the first capture of scope of the main screen that holds content is the starter's list, rows of a name with a check, a small strip or line under each name or not, and the plan gives no reason for the check, or for a line through a done name or an empty pane the captures draw, raise one `warning` on that capture, as for the signature: AD-148 first in its `guidance` and its `element` null, naming each habit kept without a reason. When the signature's `warning` is raised too, name both in that one. A reason is the app's own when it speaks of the subject the plan's brief names: "a set is swum or not" is one for an app of swim sets, and a to-do's reason is one only for a to-do list. "As the starter's" is none, nor is a to-do's or an item's reason left in the plan of an app of another subject. Read the first screen from its capture: the shape of the item it opens is not the first screen's, and a signature drawn small in its rows does not make it another shape. Raise nothing about it when the first screen is of another shape, or when the plan gives a reason for each habit it keeps.
+    #|The plan's Layout also says what the first screen shows once it has content, and which of the starter's habits the app keeps, each with its reason in the app's own words: the check on every row, the line through a done item's name, and the split view's empty pane beside the list. When the first capture of scope of the main screen that holds content is the starter's list, rows of a name with a check, a small strip or line under each name or not, and the plan gives no reason for the check, or for a line through a done name or an empty pane the captures draw, raise one `warning` on that capture, as for the signature: AD-148 first in its `guidance` and its `element` null, naming each habit kept without a reason. When the signature's `warning` is raised too, name both in that one. A reason is the app's own when it speaks of the subject the plan's brief names: "a set is swum or not" is one for an app of swim sets, and a to-do's reason is one only for a to-do list. "As the starter's" is none, nor is a to-do's or an item's reason left in the plan of an app of another subject. Read the first screen from its capture: the shape of the item it opens is not the first screen's, and a signature drawn small in its rows does not make it another shape. Raise nothing about it when the first screen is of another shape, or when the plan gives a reason for each habit it keeps. A reason in the plan is not on the screen, though: when every row of that first screen leads with a control (a check, a ring, a toggle: the `toggle` elements by the rows' leading edge, whose `label` says what a press does) and no visible text on the screen says what it marks (a section's header, a word by the control, a column's title), raise that `warning` all the same, naming "a leading control in every row whose meaning no label says" and what its `label` says it means. A to-do's check needs no label: done is what a check says, so raise nothing about it for a to-do list's check, nor when the rows lead with no control.
     #|
     #|Which side of an iPad's or a Mac's window gets the room is the plan's too: a split view's sidebar is for rows of words, as a to-do's; a drawing, a grid or a chart takes the wide place, and the item it opens goes in an inspector, a sheet or a push. When the first capture of scope of the main screen that holds content, on a regular-width iPad or the Mac, draws the plan's signature, or a grid, a chart or a drawing, in the split view's sidebar beside a pane that shows nothing opened (its "No … Selected", or nothing), raise one `warning` on that capture, as for a kept habit: AD-148 first in its `guidance`, AD-164 after it, and its `element` null, naming what the sidebar draws and the pane left empty, and saying the content takes the wide place. A signature drawn small in the sidebar's rows is drawn there too. A reason the plan gives for the pane (why nothing is opened first) is about the pane, not about which side gets the room: a reason that speaks only of the empty pane does not answer it. When the habit's or the signature's `warning` is raised on that capture too, name all in that one. Raise nothing about it when the sidebar holds rows of words with at most a symbol each, when the content fills the window, or when an item is opened beside it.
     #|
     #|How large the content is drawn there is weighed too. When a capture of scope of the main screen that holds content, on a regular-width iPad or the Mac, draws the plan's signature, a grid or a drawing across the wide place with its cells no larger than the iPhone's captures of that screen draw them (with none in scope, about a phone's: a hundred points or so), and leaves more than half the window under it blank, raise one `review` on that capture, AD-164 in its `guidance` and its `element` null, naming the cells' size and the share left blank, and saying a wide grid grows its cells first and its count second. Raise nothing about it when the plan says what the room holds or that it stays blank on purpose, or when the content goes on past the capture (`beyond`).
     #|
+    #|What the pane holds before a row is chosen is weighed too. When, in a capture of scope of the main screen that holds content on a regular-width iPad, an unfolded iPhone Duo or the Mac, the pane beside a split view's sidebar, with no item opened, draws the sidebar's items again (their names as rows, tiles or bars, grouped or not), or one figure blown up to fill it (a count, a time, a share) with a line or two under it, raise one `warning` on that capture, AD-164 in its `guidance` and its `element` null, naming what the pane repeats or the figure and the share of the window left blank, and saying the pane opens the first item, or shows what the sidebar cannot (a summary that adds to it, a map, what is due) sized to the pane. A figure that is a row's own belongs in its row. Raise nothing about it when the pane opens an item, says nothing is selected in the system's few words (its "No … Selected"), or draws what no row shows, at the pane's size.
+    #|
     #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a plan of a place, a reference, a tool of one value, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
-  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}"
+  "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{duo_column_rule}"
 }
 
 ///|
@@ -723,6 +731,20 @@ pub fn Record::new(
 }
 
 ///|
+/// What `review check` is given as the review record.
+#derive(Debug)
+pub(all) enum Given {
+  /// No record.
+  NoRecord
+  /// The record `review run` wrote.
+  Recorded(Record)
+  /// The refusal `review run` wrote in its record's place, as when the
+  /// reviewer was unavailable: its first fault, `<code>: <message>`, and
+  /// its fix.
+  Refusal(String, fix~ : String)
+}
+
+///|
 /// A record's JSON read, refused when its shape is wrong.
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
@@ -1027,10 +1049,10 @@ pub impl ToJson for Outcome with fn to_json(self) {
 }
 
 ///|
-/// Where `record` stands against `request`, and why, in words.
+/// Where the record `given` stands against `request`, and why, in words.
 fn judge(
   request : Request,
-  record : Record?,
+  given : Given,
   asked : Array[Comparison],
   answers : Array[Preference?],
   catalog : Array[@design.Entry],
@@ -1039,11 +1061,18 @@ fn judge(
   if ids.is_empty() {
     return (NotNeeded, "no capture changed")
   }
-  guard record is Some(record) else {
-    return (
-      Missing,
-      "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
-    )
+  let record = match given {
+    Recorded(record) => record
+    NoRecord =>
+      return (
+        Missing,
+        "no review record: run `review run` on this request; if no reviewer is available, the change waits for one",
+      )
+    Refusal(fault, fix~) =>
+      return (
+        Missing,
+        "no review record: the file given holds `review run`'s refusal, \{fault}; \{fix}",
+      )
   }
   if !record.intact() {
     return (
@@ -1110,14 +1139,15 @@ fn judge(
 /// counted corrected.
 pub fn check(
   request : Request,
-  record : Record?,
+  given : Given,
   explanations : Array[Explanation],
   base_findings : Array[@design.Finding],
   catalog : Array[@design.Entry],
 ) -> Outcome {
+  let record = if given is Recorded(r) { Some(r) } else { None }
   let asked = request.comparisons()
   let answers = answered(asked, record)
-  let (reviewer, why) = judge(request, record, asked, answers, catalog)
+  let (reviewer, why) = judge(request, given, asked, answers, catalog)
   let used = []
   let explain = (key : String) => {
     match explanations.iter().find_first(e => e.finding == key) {

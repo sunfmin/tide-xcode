@@ -24,6 +24,15 @@ fn written(files : Array[@project.File]) -> Map[String, String] {
 }
 
 ///|
+/// What a new project of `files` leaves untranslated: every file created.
+fn untranslated_new(
+  m : @project.Manifest,
+  files : Array[@project.File],
+) -> Array[@project.Untranslated] {
+  @project.untranslated(m, files, @project.plan(files, None, Map([])).0, [])
+}
+
+///|
 /// The action the plan takes on `path`.
 fn action(steps : Array[@project.Step], path : String) -> @project.Action? {
   for s in steps {
@@ -194,7 +203,7 @@ test "a locale the template has no words for is written in English, to translate
       }),
     )
   }
-  assert_eq(@project.untranslated(m, files), [
+  assert_eq(untranslated_new(m, files), [
     {
       locale: "ja",
       strings: strings.length(),
@@ -203,7 +212,7 @@ test "a locale the template has no words for is written in English, to translate
     },
   ])
   assert_eq(
-    @project.untranslated(manifest(), @project.files(manifest(), system())),
+    untranslated_new(manifest(), @project.files(manifest(), system())),
     [],
   )
   let ds = @tokens.read(
@@ -265,7 +274,12 @@ test "a locale added to the manifest is added to the catalog and design system, 
     value(localized(merged, "de"), "Water"),
     Some({ "stringUnit": { "state": "translated", "value": "Gießen" } }),
   )
-  assert_eq(@project.untranslated(m, next), [
+  let on_disk = files
+    .filter(f => {
+      f.path.has_prefix("Sources/TodoApp/") && f.path.has_suffix(".swift")
+    })
+    .map(f => (f.path, f.content))
+  assert_eq(@project.untranslated(m, next, steps, on_disk), [
     {
       locale: "fr",
       strings: fr.length() - 1,
@@ -303,9 +317,52 @@ test "a key the written sources use that the project's catalog lacks is untransl
     own=Map::from_array([(path, own)]),
   )
   assert_false(content(next, path).contains("\"Add Item\""))
-  assert_eq(@project.untranslated(manifest(), next), [
+  assert_eq(untranslated_new(manifest(), next), [
     { locale: "zh-Hans", strings: 1, samples: 0, missing: ["Add Item"], },
   ])
+}
+
+///|
+test "a starter key the project's kept sources renamed is untranslated in no locale" {
+  let path = "Sources/TodoApp/Localizable.xcstrings"
+  let model = "Sources/TodoApp/Model.swift"
+  let old = @project.files(manifest(), system())
+  let (_, ledger) = @project.plan(old, None, Map([]))
+  // The app renamed `Add Item` in its model and its catalog, translated.
+  let renamed = (text : String) => {
+    text.replace_all(old="\"Add Item\"", new="\"Add Mushroom\"")
+  }
+  let own = renamed(content(old, path))
+  let sources = old
+    .filter(f => {
+      f.path.has_prefix("Sources/TodoApp/") && f.path.has_suffix(".swift")
+    })
+    .map(f => {
+      (f.path, if f.path == model { renamed(f.content) } else { f.content })
+    })
+  let disk = written(old)
+  disk[model] = @project.digest(renamed(content(old, model)))
+  disk[path] = @project.digest(own)
+  let next = @project.files(
+    manifest(),
+    system(),
+    own=Map::from_array([(path, own)]),
+  )
+  let (steps, _) = @project.plan(next, Some(ledger), disk)
+  assert_eq(action(steps, model), Some(Kept))
+  assert_eq(@project.untranslated(manifest(), next, steps, sources), [])
+  // A build that writes the model otherwise offers its text beside it:
+  // the project's still holds no `Add Item`.
+  let offered = next.map(f => {
+    if f.path == model {
+      @project.File::{ ..f, content: f.content + "// next build\n", }
+    } else {
+      f
+    }
+  })
+  let (steps, _) = @project.plan(offered, Some(ledger), disk)
+  assert_eq(action(steps, model), Some(Conflict))
+  assert_eq(@project.untranslated(manifest(), offered, steps, sources), [])
 }
 
 ///|

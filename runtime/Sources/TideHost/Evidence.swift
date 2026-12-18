@@ -70,7 +70,8 @@ public struct Element: Codable, Equatable {
     public var hit: [Double]?
     /// A container's or sidebar's color, `#RRGGBB`: the one most of the
     /// area it alone shows is drawn in; none where that is the Liquid Glass
-    /// of an iPad's sidebar or inspector, or a stock Form's section on it,
+    /// of a regular-width sidebar or inspector (an iPad's, iPhone Duo's
+    /// unfolded), or a stock Form's section on it,
     /// with nothing of the app's drawn on most of it, or where too little
     /// is left of that area (`Evidence.open`); on that glass, only what the
     /// app draws is read, never the glass around it. With a `foreground`,
@@ -379,7 +380,7 @@ enum Evidence {
                     background = pixels?.dominant(in: own, excluding: covered) { glassy?.drawn(at: $0) ?? true }
                 }
             }
-            let drawn = item.shown(item.frame), line = item.shown(item.words ?? item.frame)
+            let drawn = item.shown(item.frame), line = item.words ?? item.frame
             let own = labelled.contains(item.role) ? own(drawings.pictures, in: drawn) : []
             var prominent = item.confirmation && !item.selected
             // A shape its label draws is no style's fill, whatever its color.
@@ -393,11 +394,20 @@ enum Evidence {
             // it: where the canvas tells where words are drawn, one that
             // draws none of its own (a colour swatch named "Amber") is whole.
             let unlettered = Evidence.brokenControls.contains(item.role) && !drawings.words.isEmpty && lettering.isEmpty
+            // An ellipsis is read only in lines shown whole: past the edge of
+            // the window or of a scroll view, the dots over letters cut off
+            // are three alike. A row's are read in each text it draws, where
+            // the canvas tells: read across the row, an icon taller than a
+            // line joins its lines into one.
+            func whole(_ rect: CGRect) -> Bool { !rect.isEmpty && item.shown(rect).intersection(scene) == rect }
+            let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
+                || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) }
+                    && (lettering.isEmpty ? [line] : lettering).contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true })
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || (item.overflows && !line.isNull && pixels?.ellipsis(in: line) == true) || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && pixels?.ellipsisOnALine(in: line) == true), hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -526,6 +536,16 @@ enum Evidence {
             label.append(piece)
         }
         return label
+    }
+
+    /// Whether an element of `id` is the navigation's back button: in a
+    /// navigation bar, its own element, a button; outside one, the view
+    /// UIKit draws it as, which carries no button trait. Folded, an iPhone
+    /// Duo stands it on the bar down its side, no navigation bar: a
+    /// `_UIButtonBarButton` in a `_UIFloatingBarContainerView`, measured on
+    /// the starter's opened item (iOS 27.2).
+    static func isBack(_ id: String?, bar: Bool, button: Bool) -> Bool {
+        bar ? button && (id == "BackButton" || id == "chevron.backward") : id == "BackButton"
     }
 
     /// The id a found element carries: its identifier, or
