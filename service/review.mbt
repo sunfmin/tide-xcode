@@ -60,12 +60,9 @@ async fn last_reviewed(evidence : String) -> String? {
 }
 
 ///|
-/// The review request of `change`, with the design system and the base
-/// evidence it was made from. Refused when the design system has errors or
-/// the evidence is of another revision.
-async fn review_request(
-  change : @core.Change,
-) -> (@review.Request, @tokens.DesignSystem, @review.Evidence?) {
+/// The review request of `change`. Refused when the design system has
+/// errors or the evidence is of another revision.
+async fn review_request(change : @core.Change) -> @review.Request {
   let system = design_system(change.system)
   let errors = system.check().filter(f => f.severity() == Error)
   if !errors.is_empty() {
@@ -98,18 +95,14 @@ async fn review_request(
     Some(path) => read(path, "the critiques", @review.critiques)
     None => []
   }
-  (
-    @review.request(
-      evidence,
-      base,
-      system,
-      @design.catalog(),
-      critiques~,
-      plan?=design_plan(change.system),
-      starter=@project.starter_sentences(),
-    ),
-    system,
+  @review.request(
+    evidence,
     base,
+    system,
+    @design.catalog(),
+    critiques~,
+    plan?=design_plan(change.system),
+    starter=@project.starter_sentences(),
   )
 }
 
@@ -282,7 +275,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
     reviewer != "" else {
     raise unavailable("no reviewer: \{@core.reviewer_variable} is not set")
   }
-  let asked = @review.comparisons(request)
+  let asked = @review.comparisons(request, notes=@review.notes(last, captures))
   // What each reviewer reads, its stdin and the verdict's detail files, for
   // as long as the run lasts.
   @scratch.with_dir("review", async fn(dir) {

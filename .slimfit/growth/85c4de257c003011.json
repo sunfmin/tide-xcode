@@ -1,0 +1,10 @@
+{
+  "tree": "ebfbc153e494e5ff9d53bfba0e5a6f6f0bf81edd+c78e1e9f730cecc2",
+  "lines": 138,
+  "serves": "tide-xcode#409",
+  "considered": "Reusing review's markdown readers (none parse a plan section) and strings.mbt's Swift scanner (it reads literals of keyed calls, not Scenario ids); deleting the per-module filter, the count rule and the second starter rule (each is an ADR 0082 promise with its own test)",
+  "reviewer": "codex:01a287ab-ab41-7d80-81ee-5518571a4da1:default",
+  "author": "claude-code:02c91c2f-c330-5ca7-bc8e-4d77ac927626:opus",
+  "cut": "In project/tasks.mbt, keep core tasks as their bullet text, extract the scenario once per bullet during validation, and collect each parsed ID in that same pass. The bullet text already determines starter-task equality, so delete CoreTask and its generated interface entries in project/pkg.generated.mbti. In project/tasks_test.mbt, use the existing starter validation assertion to check that the starter’s three tasks match its declared scenarios and manifest core flows.",
+  "answer": "Done: CoreTask and its interface entries are deleted, core_tasks answers the bullets' text, task_problems reads each scenario once and collects the names in that loop, and the starter test asserts its three tasks plus the existing no-problems check. Before this, tasks.mbt was cut from 224 to 163 lines (one starter_scenarios, plain splits). It is 151 now."
+}

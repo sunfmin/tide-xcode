@@ -16,6 +16,8 @@ pub let preference_kind : String = "tide-xcode.preference"
 pub let comparison_instructions : String =
   #|You compare two captures of one screen, in one state and variant: `first` and `second`, each its `image` and its `elements`. Judge which is the better design as a skilled designer of the platform would: hierarchy, restraint, spacing, type, and whether it feels native. Weigh the owner's `critiques` of similar screens. Say which you prefer even when they are close; order tells you nothing.
   #|
+  #|`asked`, when given, holds what the change between them was asked to do: `corrected`, the faults the tool's rules found before that one capture no longer shows (an `error` or `warning`, its `message` and `fix`), and `notes`, what the last review asked of these screens (`finding` and `fix`). A difference that does what one of them asks counts for the capture that does it, never against it: judge it only on how well it does it. The rules settle what they find, not taste: text drawn darker to read above its contrast floor is right where the paler one looked quieter, and rows or a drawing grown as a note asked are right where the smaller ones looked more native.
+  #|
   #|Answer one JSON object and nothing else: {"kind": "tide-xcode.preference", "version": 1, "preferred": "first" | "second", "reason": "<one line: what in the captures decided it>"}.
 
 ///|
@@ -112,8 +114,13 @@ pub fn Comparison::text(self : Comparison) -> String {
 ///|
 /// The comparisons of a review request's JSON: each changed capture of the
 /// sample (`sampled`) against its approved one, in both orders, with the
-/// critiques recalled for it.
-pub fn comparisons(request : Json) -> Array[Comparison] {
+/// critiques recalled for it and, as `asked`, what the change was asked to
+/// do: the request's `corrected` and `notes`, the last review's findings
+/// on captures drawn anew since.
+pub fn comparisons(
+  request : Json,
+  notes~ : Array[Judged] = [],
+) -> Array[Comparison] {
   guard request is Object(r) &&
     r.get("scope") is Some(Array(scope)) &&
     r.get("approved") is Some(Array(approved)) else {
@@ -126,6 +133,19 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
   let recalled = match r.get("critiques") {
     Some(Array(all)) => all
     _ => []
+  }
+  let corrected = match r.get("corrected") {
+    Some(Array(all)) => all
+    _ => []
+  }
+  let asked_of = if corrected.is_empty() && notes.is_empty() {
+    None
+  } else {
+    Some(
+      (
+        { "corrected": Json::array(corrected), "notes": ToJson::to_json(notes) } :
+        Json),
+    )
   }
   let asked = []
   for pair in sampled(approved, scope, id) {
@@ -148,6 +168,9 @@ pub fn comparisons(request : Json) -> Array[Comparison] {
         "first": first,
         "second": second,
         "critiques": critiques,
+      }
+      if asked_of is Some(asked_of) {
+        body["asked"] = asked_of
       }
       let sealed_by = digest(Json::object(body).stringify())
       body["digest"] = Json::string(sealed_by)

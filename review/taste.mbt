@@ -120,11 +120,15 @@ fn Element::wrapped_row(self : Element) -> Bool {
 /// `ios_target`, the bezel macOS draws around a label framed to it included.
 /// A Mac List row's (`hit`) height is what its label stacks (lines of text,
 /// a picture), and a button's whose label the host reads no words off (not
-/// `measured`: a drawing, a symbol) is its drawing's: either is sized to the
-/// target only by a frame of it, as tall as it to half a point.
+/// `measured`: a drawing, a symbol) is its drawing's, as is a button's whose
+/// label combines several texts (SwiftUI joins them with ", "), which may
+/// stack them in lines: each is sized to the target only by a frame of it,
+/// as tall as it to half a point.
 fn Element::framed_to_target(self : Element) -> Bool {
   let height = self.height.unwrap_or(0.0)
-  if self.hit is Some(_) || (self.role == "button" && !self.measured) {
+  let stacked = self.label is Some(l) && l.contains(", ")
+  if self.hit is Some(_) ||
+    (self.role == "button" && (!self.measured || stacked)) {
     (height - ios_target).abs() <= 0.5
   } else {
     height >= ios_target

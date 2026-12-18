@@ -149,6 +149,9 @@ pub struct Request {
   /// review.
   left_out : FixedArray[@design.Platform]
   findings : FixedArray[Found]
+  /// The errors and warnings the rules find on the base evidence that they
+  /// do not find on the current one: what the change corrected.
+  corrected : FixedArray[Found]
   /// What the rules could not judge of the current evidence.
   unjudged : FixedArray[Unjudged]
   guidance : FixedArray[@design.Entry]
@@ -215,6 +218,7 @@ fn Request::body(self : Request) -> Map[String, Json] {
     "removed": ToJson::to_json(self.scope.removed),
     "historical": historical_json(self.historical),
     "findings": ToJson::to_json(self.findings),
+    "corrected": ToJson::to_json(self.corrected),
     "unjudged": ToJson::to_json(self.unjudged),
     "guidance": ToJson::to_json(self.guidance),
     "rubric": rubric(self.guidance),
@@ -261,9 +265,13 @@ fn rubric(guidance : FixedArray[@design.Entry]) -> Json {
 }
 
 ///|
-/// The comparisons `review run` asks of the reviewer for this request.
-pub fn Request::comparisons(self : Request) -> Array[Comparison] {
-  comparisons(ToJson::to_json(self))
+/// The comparisons `review run` asks of the reviewer for this request,
+/// each given `notes`, the last review's findings the change answers.
+pub fn Request::comparisons(
+  self : Request,
+  notes~ : Array[Judged] = [],
+) -> Array[Comparison] {
+  comparisons(ToJson::to_json(self), notes~)
 }
 
 ///|
@@ -305,6 +313,15 @@ pub fn request(
   let guidance = catalog.filter(e => {
     e.how() != Automated && platforms.iter().any(p => e.applies(p))
   })
+  let findings = run(all, ids, system, starter~)
+  let now = findings.map(f => f.finding.key())
+  let corrected = match base {
+    Some(base) =>
+      run(Array::from_fixed_array(base.captures), [], system).filter(f => {
+        f.finding.severity() != Review && !now.contains(f.finding.key())
+      })
+    None => []
+  }
   let r = {
     revision: current.revision,
     digest: "",
@@ -314,7 +331,8 @@ pub fn request(
     uncovered: current.uncovered,
     failed: current.failed,
     left_out: current.left_out,
-    findings: FixedArray::from_array(run(all, ids, system, starter~)),
+    findings: FixedArray::from_array(findings),
+    corrected: FixedArray::from_array(corrected),
     unjudged: FixedArray::from_array(unjudged(all)),
     guidance: FixedArray::from_array(guidance),
     plan,
@@ -543,6 +561,9 @@ pub struct Record {
   restated : FixedArray[Restated]
   /// The reviewer's answer to each comparison of the request.
   preferences : FixedArray[Preference]
+  /// The last record's findings on captures drawn anew since, which each
+  /// comparison was given as asked of the change (`notes`).
+  notes : FixedArray[Judged]
   digest : String
 }
 
@@ -569,6 +590,9 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.restated.length() > 0 {
     body["restated"] = ToJson::to_json(self.restated)
+  }
+  if self.notes.length() > 0 {
+    body["notes"] = ToJson::to_json(self.notes)
   }
   body
 }
@@ -638,6 +662,23 @@ fn Record::holds(
     c.0 == finding.capture &&
     captures.iter().any(n => n.0 == c.0 && (n.1 != c.1) == redrawn)
   })
+}
+
+///|
+/// The findings of `last`, the record of the review before, on pictures
+/// drawn anew among `captures`, each an id and a digest: what that review
+/// asked of the change, which each comparison is given so that doing it
+/// is not judged worse taste. One on the app's signature is the plan's, no
+/// picture's, and is left out.
+pub fn notes(
+  last : Record?,
+  captures : Array[(String, String)],
+) -> Array[Judged] {
+  guard last is Some(last) else { [] }
+  last.findings
+  .iter()
+  .filter(j => last.holds(j, captures, redrawn=true))
+  .collect()
 }
 
 ///|
@@ -729,6 +770,7 @@ pub fn Record::new(
     findings: FixedArray::from_array(findings),
     restated: FixedArray::from_array(restated),
     preferences: FixedArray::from_array(preferences),
+    notes: FixedArray::from_array(notes(last, captures)),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -753,7 +795,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "preferences", "digest",
+    "preferences", "notes", "digest",
   ])
   let verdict = match o.get("verdict") {
     Some(v) => Verdict::read(v)
@@ -793,6 +835,11 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       .items("preferences")
       .mapi((i, p) => preference(p, "the review record's preferences[\{i}]")),
     ),
+    notes: FixedArray::from_array(
+      o
+      .items("notes")
+      .mapi((i, f) => judged(f, "the review record's notes[\{i}]", keyed=true)),
+    ),
     digest: o.string("digest"),
   }
 }
@@ -809,8 +856,8 @@ pub fn Request::read(
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "failed", "left_out", "findings", "unjudged", "guidance", "rubric",
-    "plan", "approved", "critiques", "recurring", "digest",
+    "uncovered", "failed", "left_out", "findings", "corrected", "unjudged", "guidance",
+    "rubric", "plan", "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -1142,18 +1189,18 @@ fn judge(
 
 ///|
 /// The outcome of the change whose review is `request`: the review record
-/// judged against it, each warning matched to an explanation, and the
-/// warnings `base_findings` had that `request`'s evidence no longer shows
-/// counted corrected.
+/// judged against it, each warning matched to an explanation, and what the
+/// request's base showed that its evidence no longer does counted corrected.
 pub fn check(
   request : Request,
   given : Given,
   explanations : Array[Explanation],
-  base_findings : Array[@design.Finding],
   catalog : Array[@design.Entry],
 ) -> Outcome {
   let record = if given is Recorded(r) { Some(r) } else { None }
-  let asked = request.comparisons()
+  let asked = request.comparisons(
+    notes=record.map(r => Array::from_fixed_array(r.notes)).unwrap_or([]),
+  )
   let answers = answered(asked, record)
   let (reviewer, why) = judge(request, given, asked, answers, catalog)
   let used = []
@@ -1203,10 +1250,7 @@ pub fn check(
       settled.push(c)
     }
   }
-  let now = request.findings.iter().map(f => f.finding.key()).collect()
-  let corrected = base_findings
-    .filter(f => f.severity() != Review && !now.contains(f.key()))
-    .map(f => f.key())
+  let corrected = request.corrected.map(f => f.finding.key())
   let unused = explanations
     .filter(e => !used.contains(e.finding))
     .map(e => e.finding)
