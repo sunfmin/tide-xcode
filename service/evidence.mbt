@@ -86,6 +86,7 @@ fn left_out(
     raise Stop(
       @core.Answer::usage(
         "`evidence --platform \{p.name()}`: the project targets \{m.platforms.iter().map(t => t.name()).join(", ")} alone",
+        command="evidence",
       ),
     )
   }

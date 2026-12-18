@@ -311,6 +311,7 @@ async fn apply(
         raise Stop(
           @core.Answer::usage(
             "`--resolved \{path}` names no file \{@core.binary} writes in this project",
+            command="upgrade",
           ),
         )
     }

@@ -281,3 +281,26 @@ test "arguments that contradict or lack each other are refused, saying which" {
     assert_true(why.contains(c.1), msg=why)
   }
 }
+
+///|
+async test "new --help marks --name and --bundle-id required" {
+  let (code, out, err) = run(["new", "--help"])
+  assert_eq((code, err), (0, ""))
+  assert_true(out.contains("`--name <name>`: Required."), msg=out)
+  assert_true(out.contains("`--bundle-id <bundle-id>`: Required."), msg=out)
+}
+
+///|
+async test "a command's usage refusal points at that command's --help" {
+  let (code, out, err) = run(["new", "d"])
+  assert_eq((code, err), (2, ""))
+  let answer : @core.Answer = @json.from_json(@json.parse(out))
+  guard answer is Refused(faults~, ..) && faults.length() == 1 else {
+    fail("not one fault: \{out}")
+  }
+  assert_eq(faults[0].code, Usage)
+  assert_eq(
+    faults[0].fix,
+    "run `\{@core.binary} new --help`, then the command with what it takes",
+  )
+}

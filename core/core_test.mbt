@@ -89,3 +89,14 @@ test "a refused evidence run names the evidence it keeps, with its revision and 
   }
   assert_true(error.contains("2000-02-29 00:00 UTC"), msg=error)
 }
+
+///|
+test "a command's usage refusal points at that command's help" {
+  guard @core.Answer::usage("x", command="new") is Refused(faults~, ..) else {
+    fail("not refused")
+  }
+  assert_eq(
+    faults[0].fix,
+    "run `tide-xcode new --help`, then the command with what it takes",
+  )
+}

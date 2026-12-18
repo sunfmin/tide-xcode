@@ -6,6 +6,7 @@ package "tide-xcode/cmd/main"
 // Errors
 
 // Types and methods
+#derive(Eq)
 type Command
 
 // Type aliases
