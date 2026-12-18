@@ -153,6 +153,60 @@ fn Element::holds_content(self : Element) -> Bool {
 }
 
 ///|
+/// The least of a drawing's marks that stand beside another of them: two
+/// rows of two at least, more than a form's pair of buttons over a third.
+let drawing_least : Int32 = 4
+
+///|
+/// The ids of the app's buttons that draw a plan, a chart or a grid to
+/// their content's measure (a bed at its metres times the plot's scale, a
+/// `Fit` grid's cells), not controls the platform lays out: of one innermost
+/// container, `drawing_least` or more of them set beside another on a row,
+/// and two over one another in a column. A button framed to `ios_target`
+/// (a keypad's key) is a control wherever it stands, as are a List's row
+/// (`hit`) and a stock control's `part`.
+fn Capture::drawing(self : Capture) -> Array[String] {
+  let boxes = self.elements
+    .iter()
+    .filter(e => !e.hidden && e.box() is Some(_))
+    .collect()
+  let marks = boxes.filter(e => {
+    e.role == "button" &&
+    !e.part &&
+    e.hit is None &&
+    (e.height.unwrap_or(0.0) - ios_target).abs() > 0.5
+  })
+  let within = marks.map(e => parent(boxes, e, window=None).map(p => p.id))
+  let drawn : Array[String] = []
+  for i, a in marks {
+    guard !drawn.contains(a.id) else { continue }
+    let group : Array[Element] = []
+    for j, b in marks {
+      if within[j] == within[i] {
+        group.push(b)
+      }
+    }
+    let boxed = group.map(e => e.box().unwrap())
+    let beside = (p : Box, q : Box) => {
+      p.y < q.y + q.h &&
+      q.y < p.y + p.h &&
+      (p.x + p.w <= q.x || q.x + q.w <= p.x)
+    }
+    let over = (p : Box, q : Box) => {
+      p.x < q.x + q.w &&
+      q.x < p.x + p.w &&
+      (p.y + p.h <= q.y || q.y + q.h <= p.y)
+    }
+    let paired = boxed.filter(p => boxed.iter().any(q => beside(p, q))).length()
+    let stacked = boxed.iter().any(p => boxed.iter().any(q => over(p, q)))
+    if paired >= drawing_least && stacked {
+      group.each(e => drawn.push(e.id))
+    }
+  }
+  drawn
+}
+
+///|
 /// The smallest box holding `self` and `other`.
 fn Box::union(self : Box, other : Box) -> Box {
   let x = @cmp.minimum(self.x, other.x)
@@ -600,9 +654,11 @@ fn taste(c : Capture, gather : Gather) -> Unit {
         "put the window's actions in its toolbar (`.toolbar`), leaving the content to the content",
       )
     }
+    let drawing = c.drawing()
     for e in shown {
       if interactive_role(e.role) &&
         !e.part &&
+        !drawing.contains(e.id) &&
         e.role != "picker" &&
         !e.wrapped_row() &&
         !e.multiline &&
