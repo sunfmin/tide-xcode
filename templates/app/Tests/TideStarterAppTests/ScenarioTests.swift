@@ -111,7 +111,7 @@ final class ScenarioTests: XCTestCase {
         var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
         run.send(.toggle(id: first))
         let item = run.state.items[0]
-        XCTAssertTrue(item.done)
+        XCTAssertNotEqual(item.done, TideStarter.sample[0].done, "ticking flips the first item, done or not in the sample")
         run.send(.edit)
         XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
         run.send(.editNote(text: "Tuesday"))
