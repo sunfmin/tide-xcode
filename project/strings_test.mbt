@@ -291,3 +291,60 @@ test "check: both literals of a conditional are keys, in Text, Label, Button and
     ("No", ["Sources/AApp/A.swift:10"]),
   ])
 }
+
+///|
+test "check: a closure's parameter is the type of the value it maps over" {
+  let source =
+    #|struct Heat: View {
+    #|    let n: Int? = 3
+    #|    let picks: [Double]
+    #|    var body: some View {
+    #|        n.map { Text("\($0) degrees", bundle: .module) }
+    #|        ForEach(picks, id: \.self) { p in Text("\(p) kg") }
+    #|    }
+    #|}
+  let sources = [("Sources/AApp/Heat.swift", source)]
+  let keys = (de : Array[(String, String, String)]) => {
+    @project.Strings::new(catalog=Some(catalog(de)), sources~)
+    .missing(["de"])
+    .map(m => (m.key, m.state))
+  }
+  assert_eq(keys([]), [("%lld degrees", "missing"), ("%lf kg", "missing")])
+  assert_eq(
+    keys([
+      ("%lld degrees", "translated", "%lld Grad"),
+      ("%lf kg", "translated", "%lf kg"),
+    ]),
+    [],
+  )
+  // An entry under a key the app never looks up is none.
+  assert_eq(
+    keys([
+      ("%@ degrees", "translated", "%@ Grad"),
+      ("%lf kg", "translated", "%lf kg"),
+    ]),
+    [("%lld degrees", "missing")],
+  )
+}
+
+///|
+test "check: an interpolation of a type the sources do not tell is named as written, never %@" {
+  let source = "Text(\"\\($0) degrees\")\nText(\"\\(total(of: xs)) left\")"
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/A.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "\\($0) degrees", "\\(total(of: xs)) left",
+  ])
+  // Its entry under any specifier is the one it may look up.
+  let found = @project.Strings::new(
+    catalog=Some(
+      catalog([
+        ("%lld degrees", "translated", "%lld Grad"),
+        ("%@ left", "translated", "%@ übrig"),
+      ]),
+    ),
+    sources=[("Sources/AApp/A.swift", source)],
+  )
+  assert_eq(found.missing(["de"]), [])
+}
