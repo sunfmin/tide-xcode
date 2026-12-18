@@ -11,6 +11,14 @@ import {
 }
 
 // Values
+pub fn agreement(Array[Preference?]) -> Agreement
+
+pub fn both_orders(String, @json.Json, @json.Json, @json.Json, asked? : @json.Json) -> Array[Comparison]
+
+pub fn calibrate(Array[Known], Array[Preference?]) -> (Calibration, Array[(String, Calibration)])
+
+pub let calibration_kind : String
+
 pub fn check(Request, Given, Array[Explanation], Array[@design.Entry]) -> Outcome
 
 pub let comparison_instructions : String
@@ -31,6 +39,8 @@ pub let duo_column_rule : String
 
 pub let evidence_kind : String
 
+pub fn expected(Int32) -> Taste
+
 pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
 
 pub let explanations_kind : String
@@ -39,9 +49,15 @@ pub let inspector_rule : String
 
 pub let instructions : String
 
+pub fn known_set(@json.Json) -> Array[Known] raise @input.InputError
+
 pub fn notes(Record?, Array[(String, String)]) -> Array[Judged]
 
 pub fn one_version(Bytes, Bytes) -> Bool
+
+pub fn orders_agree(Preference, Preference) -> Bool
+
+pub fn pictured(String, String) -> @json.Json
 
 pub fn platform_names(FixedArray[@design.Platform]) -> @json.Json
 
@@ -69,7 +85,7 @@ pub fn run(Array[Capture], Array[String], @tokens.DesignSystem, starter? : Array
 
 pub fn scope(Evidence, Evidence?) -> Scope
 
-pub fn settle(Side, Side) -> Taste
+pub fn settle((Side, Margin), (Side, Margin)) -> Taste
 
 pub let severity_rule : String
 
@@ -80,6 +96,13 @@ pub let verdict_kind : String
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Agreement {
+  pairs : Int32
+  agreed : Int32
+}
+pub impl @json.ToJson for Agreement
+
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Beyond {
   above : Double
@@ -88,6 +111,15 @@ pub(all) struct Beyond {
 
 #derive(Eq, @debug.Debug)
 type Box
+
+#derive(Eq, @debug.Debug)
+pub struct Calibration {
+  orders : Agreement
+  right : Int32
+  wrong : Int32
+  ties : Int32
+}
+pub impl @json.ToJson for Calibration
 
 #derive(Eq, @debug.Debug)
 pub struct Capture {
@@ -110,6 +142,7 @@ pub impl @json.ToJson for Capture
 pub struct Compared {
   capture : String
   taste : Taste
+  agreed : Bool
   reasons : FixedArray[String]
 }
 pub fn Compared::key(Self) -> String
@@ -129,6 +162,7 @@ pub fn Comparison::text(Self) -> String
 pub struct Critique {
   capture : Capture
   verdict : String
+  revision : (String, String)?
   reason : String
   by : String
 }
@@ -287,10 +321,28 @@ pub(all) enum Kind {
   Place
   Lookup
   Tool
+  Conversation
   Opened
   Form
 }
 pub fn Kind::phrase(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct Known {
+  id : String
+  source : String
+  better : Shown
+  worse : Shown
+}
+pub fn Known::asked(Self, Int32, @json.Json, @json.Json) -> Array[Comparison]
+pub fn Known::id(Self) -> String
+pub fn Known::sides(Self) -> (Shown, Shown)
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Margin {
+  Clear
+  Slight
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Order {
@@ -309,6 +361,7 @@ pub struct Outcome {
   review : FixedArray[Judged]
   bar : FixedArray[Found]
   compared : FixedArray[Compared]
+  orders : Agreement
   unused : FixedArray[String]
 }
 pub fn Outcome::blocking(Self) -> Array[String]
@@ -321,8 +374,10 @@ pub struct Preference {
   capture : String
   order : Order
   preferred : Side
+  margin : Margin
   reason : String
 }
+pub fn Preference::choice(Self) -> (Side, Margin)
 pub fn Preference::read(@json.Json, Comparison) -> Self raise @input.InputError
 pub impl @json.ToJson for Preference
 
@@ -472,6 +527,12 @@ pub(all) struct Shared {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Shown {
+  Captured(evidence~ : String, capture~ : String, image~ : String)
+  Pictured(String)
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Side {
   First
   Second
@@ -489,6 +550,7 @@ pub(all) enum Taste {
   Worse
   Tie
 }
+pub impl @json.ToJson for Taste
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Uncovered {

@@ -35,6 +35,14 @@ test "Reference::read: the kind named first, the departures, the readout's size"
     ]),
   ).unwrap()
   assert_eq(r.departures, ["departure: the row's middle is the drawing."])
+  // help screens' conversation, a kind of its own.
+  assert_eq(
+    @review.Reference::read(plan(["Follows: a conversation, as Messages."])).map(r => {
+        r.kind
+      },
+    ),
+    Some(Conversation),
+  )
   // A word that holds a kind's is not it; a plan naming none, or with no
   // Reference, follows none.
   assert_eq(

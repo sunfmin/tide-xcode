@@ -125,7 +125,7 @@ pub let instructions : String = {
     #|
     #|The plan's `## Concepts` holds 3 to 5 concepts of the app, which differ in kind, each naming its real-world analogy, what the first screen is built around, the subject's own visual, the colour that carries a meaning, the signature interaction of its core act and a shipped app it follows; then which won the pairwise comparison and why each other lost. Raise one `review` on the first capture of scope of the main screen that holds content, AD-152 first in its `guidance` and its `element` null, when the plan has no Concepts, holds fewer than three, holds concepts that share one first screen and differ in colour or words alone, or does not say why each concept but the winner lost; name which. When the first screen, read off that capture, is not the one the winner says it is built around, raise that `review` all the same, naming the winner's first screen and the one drawn. Raise nothing else from the Concepts: which concept won is the plan's to argue, not yours.
     #|
-    #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a plan of a place, a reference, a tool of one value, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. The rule `reference` measures some of these numbers itself, off that screen's captures (its `findings`): a row's things and lines of text, the share of a wide window a log, a collection or a plan of a place leaves bare, and a tool of one value's readout; raise no `review` for a number it measures, and weigh the rest. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
+    #|The plan's `## Reference` names the kind of screen its first screen follows in `tide-xcode help screens` (a log, a collection, a plan of a place, a reference, a tool of one value, a conversation, an opened item, a form), the numbers it takes from it, and each departure with its reason. Weigh the first capture of scope of the main screen that holds content against those numbers: how many things its first view offers, its type sizes, its rows' height and what they carry, its margins and spacing, and what a regular-width iPad's or the Mac's width holds. Where it departs from a number the Reference takes, by what is read off the capture, raise one `review` on that capture, AD-145 in its `guidance` and its `element` null, naming the number taken and the one drawn; a departure the plan names with its reason is no finding. The rule `reference` measures some of these numbers itself, off that screen's captures (its `findings`): a row's things and lines of text, the share of a wide window a log, a collection or a plan of a place leaves bare, and a tool of one value's readout; raise no `review` for a number it measures, and weigh the rest. When the plan has no Reference, raise one `review` on that capture, AD-145 and AD-152 in its `guidance`, saying the plan names no kind of screen it follows. Raise nothing else from the Reference: a kind chosen is the plan's to argue, not yours.
   "\{before} \{severity_rule} \{after}\n\n\{inspector_rule}\n\n\{duo_column_rule}"
 }
 
@@ -1006,6 +1006,9 @@ pub struct Outcome {
   bar : FixedArray[Found]
   /// Each changed capture against its approved one; a tie is the owner's.
   compared : FixedArray[Compared]
+  /// How often the reviewer's two orders of a pair preferred the same
+  /// capture, this run: a judge that follows the order agrees on none.
+  orders : Agreement
   unused : FixedArray[String]
 }
 
@@ -1099,6 +1102,7 @@ pub impl ToJson for Outcome with fn to_json(self) {
     "review": ToJson::to_json(self.review),
     "bar": ToJson::to_json(self.bar),
     "compared": ToJson::to_json(self.compared),
+    "order_consistency": ToJson::to_json(self.orders),
     "recurring_critiques": ToJson::to_json(self.request.recurring),
     "unused_explanations": ToJson::to_json(self.unused),
     "blocking": ToJson::to_json(self.blocking()),
@@ -1243,7 +1247,8 @@ pub fn check(
       guard answers[i] is Some(a) && answers[i + 1] is Some(b) else { continue }
       let c = {
         capture: asked[i].capture,
-        taste: settle(a.preferred, b.preferred),
+        taste: settle(a.choice(), b.choice()),
+        agreed: orders_agree(a, b),
         reasons: [a.reason, b.reason],
       }
       if c.taste == Worse {
@@ -1266,6 +1271,10 @@ pub fn check(
     review: FixedArray::from_array(review),
     bar: FixedArray::from_array(bar),
     compared: FixedArray::from_array(settled),
+    orders: {
+      pairs: settled.length(),
+      agreed: settled.iter().filter(c => c.agreed).count(),
+    },
     unused: FixedArray::from_array(unused),
   }
 }

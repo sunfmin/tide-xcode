@@ -18,6 +18,12 @@ An app with a step slower than the version before is measured once more, each st
 
 `--record <dir>` keeps a trial run's record apart from the real one.
 
+## Calibrate the taste judge
+
+The taste judge (ADR 0020) is measured on pairs whose better capture is known, before and after any change to it: its comparison's instructions, what a comparison shows, how two orders settle, or the reviewer. `bench/calibration/known.json` holds the pairs; `uv run scripts/calibration-set.py` writes it from the trials this host keeps and WiserUI-Bench, and its own help says what each pair is.
+
+`TIDE_XCODE_REVIEWER=<reviewer> moon run --target native cmd/benchmark -- calibrate` asks the reviewer each pair in both orders, as `review run` does, and prints how often its orders preferred the same capture and how often it settled right, of all pairs and of each source; each run's summary is appended to the record's `calibration.jsonl`. A change to the judge lands with both runs' numbers in ADR 0020.
+
 ## Label a new finding
 
 A false positive task names a finding a version newly reports. Judge it on its capture and add it to the app's findings file with its why: true, and explain it in the app's explanations file if it is a warning; false, it is the tool's bug to fix.

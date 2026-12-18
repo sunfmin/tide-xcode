@@ -1,0 +1,10 @@
+{
+  "tree": "9690b95482a76915d7bae8cae19e72ab6bc7f6c9+67876f66ceecf68e",
+  "lines": 364,
+  "serves": "tide-xcode#412",
+  "considered": "Reusing review run's own comparison path (both_orders, compare_each, settle, Preference::read) for calibration instead of a second asker; bench's run/next verbs instead of a new binary; the critiques file's verdicts instead of a new owner-input file",
+  "reviewer": "codex:01a28736-ef5b-7232-a145-a6c397178260:default",
+  "author": "claude-code:023359b7-9faf-5bae-9f69-6a83ebb681f4:opus",
+  "cut": "In review/pairwise.mbt, share margin decoding between live replies and saved preferences, keeping the missing-margin fallback for saved records. In review/workflow.mbt, derive order consistency from the settled comparisons’ existing agreed flags instead of scanning the answers again. In review/calibration.mbt, validate why without storing the unused field and tally agreement and outcomes together without rebuilding an answer array. In service/calibrate.mbt and service/review.mbt, share the comparison retry, parsing, and progress code while keeping each caller’s concurrency limit. In scripts/calibration-set.py, share the trial and starter pair assembly and replace the source-count loop with collections.Counter.",
+  "answer": "Made all five cuts: one margin() reader with a missing default; order_consistency from settled comparisons' agreed; Known keeps no why and calibrate tallies in one pass; compare_each in service/review.mbt shared by review run and bench calibrate; the script shares captured() and uses Counter. Set rebuilt identical."
+}

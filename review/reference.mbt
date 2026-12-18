@@ -8,13 +8,23 @@ pub(all) enum Kind {
   Place
   Lookup
   Tool
+  Conversation
   Opened
   Form
 }
 
 ///|
 /// Every kind, as `help screens` lists them.
-let kinds : Array[Kind] = [Log, Collection, Place, Lookup, Tool, Opened, Form]
+let kinds : Array[Kind] = [
+  Log,
+  Collection,
+  Place,
+  Lookup,
+  Tool,
+  Conversation,
+  Opened,
+  Form,
+]
 
 ///|
 /// The words a plan names the kind by, as `help screens` heads it.
@@ -25,6 +35,7 @@ pub fn Kind::phrase(self : Kind) -> String {
     Place => "a plan of a place"
     Lookup => "a reference"
     Tool => "a tool of one value"
+    Conversation => "a conversation"
     Opened => "an opened item"
     Form => "a form"
   }

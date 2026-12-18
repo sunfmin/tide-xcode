@@ -9,7 +9,7 @@ request=$(cat)
 digest=$(printf '%s' "$request" | grep -o '"digest":"fnv1a64:[0-9a-f]*"' | tail -n 1 | sed 's/.*"\(fnv1a64:[0-9a-f]*\)"/\1/')
 case $request in
     *'"kind":"tide-xcode.comparison"'*)
-        printf '{"kind":"tide-xcode.preference","version":1,"comparison":"%s","preferred":"first","reason":"The benchmark prefers no capture."}\n' "$digest"
+        printf '{"kind":"tide-xcode.preference","version":2,"comparison":"%s","preferred":"first","margin":"slight","reason":"The benchmark prefers no capture."}\n' "$digest"
         exit 0 ;;
 esac
 examined=$(printf '%s' "$request" | grep -o '"capture":"[^"]*"' | sed 's/"capture"://' | sort -u | paste -s -d, -)
