@@ -127,7 +127,8 @@ struct Found {
     var overflows = false
     /// The width a button's, a link's or a toggle's widest text needs on one
     /// line (`Evidence.misfit`): cut, if a line of words it draws is
-    /// narrower and ends in an ellipsis, as "Take Off the S…" is.
+    /// narrower and ends in an ellipsis its label does not hold, as "Take
+    /// Off the S…" is.
     var needs: CGFloat?
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
@@ -417,12 +418,15 @@ enum Evidence {
             // line joins its lines into one.
             // A control's are read in each line of words it draws narrower
             // than its label needs: what its frame holds besides (its
-            // fill's rounded edge, an icon) is none of them.
+            // fill's rounded edge, an icon) is none of them. A row's or a
+            // control's label that holds an ellipsis of its own
+            // ("Counting…") is not read for one.
             func whole(_ rect: CGRect) -> Bool { !rect.isEmpty && item.shown(rect).intersection(scene) == rect }
-            func endsCut(_ lines: [CGRect]) -> Bool { lines.contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true } }
+            let unsaid = !["…", "..."].contains { (item.label ?? "").contains($0) }
+            func endsCut(_ lines: [CGRect]) -> Bool { unsaid && lines.contains { whole($0) && pixels?.ellipsisOnALine(in: $0) == true } }
             let cut = (item.overflows && whole(line) && pixels?.ellipsis(in: line) == true)
-                || item.needs.map { needs in lettering.contains { $0.width + 1 < needs && endsCut([$0]) } } == true
-                || (item.rowOfLines && !["…", "..."].contains { (item.label ?? "").contains($0) } && endsCut(lettering.isEmpty ? [line] : lettering))
+                || item.needs.map { needs in endsCut(lettering.filter { $0.width + 1 < needs }) } == true
+                || (item.rowOfLines && endsCut(lettering.isEmpty ? [line] : lettering))
             func points(_ f: CGRect) -> [Double] { [f.minX, f.minY, f.width, f.height].map { (Double($0) * 2).rounded() / 2 } }
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,

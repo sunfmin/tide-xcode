@@ -255,9 +255,10 @@ final class EvidenceTests: XCTestCase {
 
     /// A button is cut when a text of its label is wider than it and the
     /// words it draws, on its prominent fill, hold an ellipsis: "Take Off
-    /// the S…" (a 2026-12-18 QA trial, iPhone at accessibility3), its label
-    /// ending in one of its own or not. The same label wrapped whole is not,
-    /// nor one it draws no words of (an icon's three dots).
+    /// the S…" (a 2026-12-18 QA trial, iPhone at accessibility3). The same
+    /// label wrapped whole is not, nor one it draws no words of (an icon's
+    /// three dots), nor one whose label holds an ellipsis of its own, as a
+    /// Mac row's is not.
     func testAButtonIsCutWhenItsLabelIsWiderThanItAndItsWordsDrawAnEllipsis() throws {
         let font = NSFont.systemFont(ofSize: 40)
         let frame = CGRect(x: 10, y: 10, width: 314.5, height: 78)
@@ -272,7 +273,7 @@ final class EvidenceTests: XCTestCase {
         }
         XCTAssertTrue(try truncated("Take Off the Stove", drawn: "Take Off the S…"))
         XCTAssertFalse(try truncated("Take Off the Stove", drawn: "Take Off the\nStove"))
-        XCTAssertTrue(try truncated("More of the Dishes…", drawn: "More of the Di…"), "its own label ends in one")
+        XCTAssertFalse(try truncated("Counting the Whistles…", drawn: "Counting the W…"), "its own label holds one: not read for one")
         XCTAssertFalse(try truncated("Take Off the Stove", drawn: "• • •", words: false), "no words drawn")
     }
 
