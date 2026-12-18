@@ -321,83 +321,21 @@ public struct ItemListScreen: View {
         if sidebar {
             VStack(spacing: 0) {
                 #if os(macOS)
-                if undoable { undoBar }
+                if undoable { UndoBar(sidebar: sidebar, send: send) }
                 #endif
                 content
                 #if !os(macOS)
                 // A line where the rows end: cut on one color, they look broken.
-                if undoable { Divider(); undoBar }
+                if undoable { Divider(); UndoBar(sidebar: sidebar, send: send) }
                 #endif
             }
         } else {
             #if os(macOS)
-            content.safeAreaInset(edge: .top) { if undoable { undoBar } }
+            content.safeAreaInset(edge: .top) { if undoable { UndoBar(sidebar: sidebar, send: send) } }
             #else
-            content.safeAreaInset(edge: .bottom) { if undoable { undoBar } }
+            content.safeAreaInset(edge: .bottom) { if undoable { UndoBar(sidebar: sidebar, send: send) } }
             #endif
         }
-    }
-
-    /// What a deletion leaves: its words and its Undo.
-    private var undoBar: some View {
-        // Stacked at an accessibility size, where a line holds only one.
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.s))
-            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.s))
-        let shape = RoundedRectangle(cornerRadius: Self.barRadius)
-        return layout {
-            Text("Item Deleted", bundle: .module)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .semantic(StarterID.deleted)
-            Button { send(.undoDelete) } label: {
-                Text("Undo", bundle: .module)
-                    .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(DesignTokens.Colors.accent)
-            .semantic(StarterID.undo)
-        }
-        // At the edge of the rows' text, 4 pt further in on the iPhone.
-        .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
-        .padding(.vertical, typeSize.isAccessibilitySize ? DesignTokens.Spacing.s : DesignTokens.Spacing.xs)
-        .background(Self.barColor, in: shape)
-        // A row, and a sidebar, is the bar's own color, or nearly: its edge
-        // shows it.
-        .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
-        .padding(.horizontal, DesignTokens.Spacing.m)
-        .padding(.vertical, DesignTokens.Spacing.s)
-        // The stack's rows end above it, on the list's own ground.
-        .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
-    }
-
-    /// A row's own, by the system's name: the design system of a project made
-    /// before `surface.row` has no token for it.
-    private static var barColor: Color {
-        #if os(macOS)
-        Color(nsColor: .controlBackgroundColor)
-        #else
-        Color(uiColor: .secondarySystemGroupedBackground)
-        #endif
-    }
-
-    /// The stack's list's own, by the system's name for the same reason.
-    private static var groundColor: Color {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(uiColor: .systemGroupedBackground)
-        #endif
-    }
-
-    /// Under half the bar's height: the Mac's is 32 pt, and an edge drawn
-    /// round corners of half of it breaks at the bar's two ends.
-    private static var barRadius: CGFloat {
-        #if os(macOS)
-        DesignTokens.Spacing.s
-        #else
-        DesignTokens.Spacing.m
-        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -988,4 +926,82 @@ func name(_ item: Item) -> Text {
 /// its toggle.
 func doneness(_ item: Item) -> Text {
     item.done ? Text("Done", bundle: .module) : Text("Not done", bundle: .module)
+}
+
+/// What a deletion leaves: its words and its Undo, in a bar at the list's
+/// edge (`ItemListScreen` places it). `words` is the app's sentence for a
+/// deletion; a test gives a longer one.
+struct UndoBar: View {
+    let sidebar: Bool
+    var words = Text("Item Deleted", bundle: .module)
+    let send: (AppAction) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Self.barRadius)
+        // The words beside Undo while both fit whole on one line, at any
+        // size; otherwise Undo under them, so a long word of a translation
+        // is never broken inside in a narrow sidebar.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.s) { sentence; undo }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.s) { sentence; undo }
+        }
+        // At the edge of the rows' text, 4 pt further in on the iPhone.
+        .padding(.horizontal, DesignTokens.Spacing.m + (sidebar ? 0 : DesignTokens.Spacing.xs))
+        .padding(.vertical, typeSize.isAccessibilitySize ? DesignTokens.Spacing.s : DesignTokens.Spacing.xs)
+        .background(Self.barColor, in: shape)
+        // A row, and a sidebar, is the bar's own color, or nearly: its edge
+        // shows it.
+        .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
+        .padding(.horizontal, DesignTokens.Spacing.m)
+        .padding(.vertical, DesignTokens.Spacing.s)
+        // The stack's rows end above it, on the list's own ground.
+        .background { if !sidebar { Self.groundColor.ignoresSafeArea() } }
+    }
+
+    private var sentence: some View {
+        words
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .semantic(StarterID.deleted)
+    }
+
+    private var undo: some View {
+        Button { send(.undoDelete) } label: {
+            Text("Undo", bundle: .module)
+                .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(DesignTokens.Colors.accent)
+        .semantic(StarterID.undo)
+    }
+
+    /// A row's own, by the system's name: the design system of a project made
+    /// before `surface.row` has no token for it.
+    private static var barColor: Color {
+        #if os(macOS)
+        Color(nsColor: .controlBackgroundColor)
+        #else
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #endif
+    }
+
+    /// The stack's list's own, by the system's name for the same reason.
+    private static var groundColor: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemGroupedBackground)
+        #endif
+    }
+
+    /// Under half the bar's height: the Mac's is 32 pt, and an edge drawn
+    /// round corners of half of it breaks at the bar's two ends.
+    private static var barRadius: CGFloat {
+        #if os(macOS)
+        DesignTokens.Spacing.s
+        #else
+        DesignTokens.Spacing.m
+        #endif
+    }
 }
