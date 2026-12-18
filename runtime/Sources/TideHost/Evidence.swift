@@ -205,8 +205,13 @@ enum Evidence {
     /// of its words. Where the canvas tells its `lettering`, a control's is
     /// read there alone, on what is drawn around it there, the faintest
     /// answered, one that shows no ink at the contrast it does show
-    /// (`Pixels.faint`): a shape beside it is none of either.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
+    /// (`Pixels.faint`): a shape beside it is none of either. Words half or
+    /// more on one of `grounds`, a shape or a picture of the control's own
+    /// (a bubble, a fill or a `Canvas`, behind an answer), are read inside
+    /// it, on it: their layer runs past it, 2 points on a Mac, and the row
+    /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
+    /// 2026-12-18 QA trial.
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
         guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(item.frame),
               !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
@@ -217,8 +222,13 @@ enum Evidence {
         }) else { return nil }
         let label = labelled.contains(item.role), others = parts.filter(item.frame.intersects) + [item.indicator].compactMap { $0 }
         let inks = label && item.words == nil && !lettering.isEmpty
-            ? lettering.map { $0.intersection(drawn) }.compactMap {
-                pixels.ink(in: $0, excluding: others, label: true, outlined: false) ?? pixels.faint(in: $0, excluding: others)
+            ? lettering.map { $0.intersection(drawn) }.compactMap { words in
+                let ground = grounds.filter { !own([words], in: $0).isEmpty }.min { $0.width * $0.height < $1.width * $1.height }
+                let (rect, beside) = ground.map { g in (words.intersection(g), others.filter { $0 != g }) } ?? (words, others)
+                // Cut at the ground's edge, the rect's top or foot is its
+                // outline or its rounded corners, where the row shows.
+                let outlined = ground.map { !$0.contains(words) } ?? false
+                return pixels.ink(in: rect, excluding: beside, label: true, outlined: outlined) ?? pixels.faint(in: rect, excluding: beside)
             }
             : [pixels.ink(in: drawn, excluding: others, label: label)].compactMap { $0 }
         return inks.min { $0.contrast < $1.contrast }.map { ($0.text, $0.on) }
@@ -389,7 +399,7 @@ enum Evidence {
                 prominent = share >= Pixels.filledShare
             }
             let lettering = Evidence.own(drawings.words, in: drawn)
-            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, lettering: lettering)
+            let ink = ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // A control's label is broken inside a word only where it draws
             // it: where the canvas tells where words are drawn, one that
             // draws none of its own (a colour swatch named "Amber") is whole.
