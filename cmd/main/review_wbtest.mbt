@@ -1250,6 +1250,36 @@ async test "help design says a wide grid grows its cells first and its count sec
 }
 
 ///|
+async test "help design's Fit sizes the grid by both dimensions and scrolls at the accessibility minimum" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  let start = out.find("struct Fit {").unwrap()
+  let end = start + out[start:].find("\n}").unwrap() + 2
+  let script =
+    $|import Foundation
+    $|\{out[start:end]}
+    #|func grid(_ count: Int, _ height: CGFloat, least: CGFloat, tall: CGFloat) {
+    #|    let fit = Fit(count: count, room: CGSize(width: 1000, height: height),
+    #|                  least: least, most: 300, tall: tall, spacing: 8)
+    #|    print(fit.columns, fit.side, fit.scale == 1)
+    #|}
+    #|grid(12, 1153.5, least: 116, tall: 1)
+    #|grid(12, 1096, least: 116, tall: 1.5)
+    #|grid(81, 1153.5, least: 116, tall: 1)
+    #|grid(37, 1153.5, least: 160, tall: 1)
+  let ran = @process.run(
+    "swift",
+    ["-e", script],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  assert_eq(
+    ran.stdout_text(),
+    "3 282.375 false\n4 240.0 false\n8 118.0 true\n6 160.0 true\n",
+  )
+}
+
+///|
 async test "help design says, by `Fit`, how many items `list-many` holds so a Fit grid still scrolls on the 13-inch iPad" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
