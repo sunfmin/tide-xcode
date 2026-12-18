@@ -800,10 +800,30 @@ async test "help screens gives each kind of screen its measured numbers" {
   for
     line in [
       "## A log", "## A collection", "## A plan of a place", "## A reference", "## A tool of one value",
-      "## An opened item", "## A form", "ui-craft", "MIT", "1032 × 1376", "880 × 560",
-      "`## Reference`",
+      "## A conversation", "## An opened item", "## A form", "ui-craft", "MIT", "1032 × 1376",
+      "880 × 560", "`## Reference`",
     ] {
     assert_true(out.contains(line), msg=line)
+  }
+}
+
+///|
+async test "help design and the reviewer name every kind help screens lays out" {
+  let (code, screens, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let (code, design, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  let kinds = []
+  for line in screens.split("\n") {
+    let line = line.to_owned()
+    if line.has_prefix("## A ") || line.has_prefix("## An ") {
+      kinds.push("a" + line[4:].to_owned())
+    }
+  }
+  assert_eq(kinds.length(), 8)
+  for kind in kinds {
+    assert_true(design.contains(kind), msg="help design: \{kind}")
+    assert_true(@review.instructions.contains(kind), msg="reviewer: \{kind}")
   }
 }
 
