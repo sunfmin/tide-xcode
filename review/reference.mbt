@@ -276,9 +276,13 @@ fn Capture::wide_words(self : Capture) -> Array[String] {
 
 ///|
 /// The share of the wide window of `c` that its content leaves bare, below
-/// it or beside it, in the pane beside its sidebar; none where its content
-/// goes on past the capture, or it holds none.
-fn Capture::bare(self : Capture) -> Double? {
+/// it or beside it, in the pane beside its sidebar, and whether its foot is
+/// a grid's (`Capture::drawing`); none where its content goes on past the
+/// capture, or it holds none. Under a grid one row is not counted, its
+/// cell's height and the spacing above it: `Fit` grows the cells until
+/// every item fits and stops at a whole number of columns, so it leaves up
+/// to a row under the last.
+fn Capture::bare(self : Capture) -> (Double, Bool)? {
   guard self.beyond is None && window(self.variant) is Some(w) else {
     return None
   }
@@ -300,6 +304,7 @@ fn Capture::bare(self : Capture) -> Double? {
   }
   let bars = self.elements.iter().filter(e => e.role == "toolbar").collect()
   let mut foot : Double? = None
+  let mut lowest : Element? = None
   let mut trail = lead
   for e in self.elements {
     guard !grouping(e.role) &&
@@ -310,13 +315,31 @@ fn Capture::bare(self : Capture) -> Double? {
       !held(e, bars) else {
       continue
     }
-    foot = Some(@cmp.maximum(foot.unwrap_or(0.0), b.y + b.h))
+    if !(foot is Some(f) && f >= b.y + b.h) {
+      foot = Some(b.y + b.h)
+      lowest = Some(e)
+    }
     trail = @cmp.maximum(trail, b.led(rtl).x + b.w)
   }
   guard foot is Some(foot) && led.x + w.w > lead else { return None }
-  let below = (w.h - foot) / w.h
+  // The grid's last row: its cell, and the spacing up to the one above it.
+  let drawn = self.drawing()
+  let row = match lowest {
+    Some(e) if drawn.contains(e.id) && e.box() is Some(b) =>
+      self.elements
+      .iter()
+      .filter_map(o => {
+        guard drawn.contains(o.id) && o.box() is Some(ob) && ob.y + ob.h <= b.y else {
+          return None
+        }
+        Some(b.y + b.h - (ob.y + ob.h))
+      })
+      .fold(init=None, (m : Double?, r) => Some(@cmp.minimum(m.unwrap_or(r), r)))
+    _ => None
+  }
+  let below = @cmp.maximum(0.0, w.h - foot - row.unwrap_or(0.0)) / w.h
   let beside = (led.x + w.w - trail) / (led.x + w.w - lead)
-  Some(@cmp.maximum(below, beside))
+  Some((@cmp.maximum(below, beside), row is Some(_)))
 }
 
 ///|
@@ -377,13 +400,21 @@ fn followed(
     if kind.takes_window() &&
       c.wide() &&
       !followed.departs(c.wide_words()) &&
-      c.bare() is Some(share) &&
+      c.bare() is Some((share, grid)) &&
       share > bare_most {
+      let departs = "name the departure in the plan's `## Reference`: a `Departs:` line saying what the window of \{c.variant.platform.name()} holds and why"
+      // A grid grows already: a `Fit` at its `most` leaves the room under
+      // it to what the plan's Layout says it holds.
+      let fix = if grid {
+        "put in the room under the grid what the plan's Layout says it holds (the opened item, a summary the items add up to: `tide-xcode help design`, of short content), or \{departs}"
+      } else {
+        "let the content grow with the window (`tide-xcode help design`, Fit), or \{departs}"
+      }
       gather.add(
         Referenced.finding(
           "\{place}#bare",
           "the content leaves \{percent(share)} of the \{c.variant.size} window of \{c.variant.platform.name()} bare below or beside it, where \{kind.phrase()} takes the whole window (\{screens})",
-          "let the content grow with the window (`tide-xcode help design`, Fit), or name the departure in the plan's `## Reference`: a `Departs:` line saying what the window of \{c.variant.platform.name()} holds and why",
+          fix,
         ),
         c.id(),
       )
