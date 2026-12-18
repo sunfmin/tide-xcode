@@ -80,7 +80,7 @@ pub fn known_set(json : Json) -> Array[Known] raise @input.InputError {
 /// A picture alone as a comparison shows it: its id the pair's, no view
 /// tree.
 pub fn pictured(id : String, image : String) -> Json {
-  { "capture": Json::string(id), "image": Json::string(image), "elements": [] }
+  { "capture": Json::string(id), "image": Json::string(image) }
 }
 
 ///|
