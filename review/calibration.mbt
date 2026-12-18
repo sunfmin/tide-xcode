@@ -18,12 +18,12 @@ pub(all) enum Shown {
 }
 
 ///|
-/// A pair of captures of one screen whose better one is known, and why.
+/// A pair of captures of one screen whose better one is known; the set says
+/// why, for whoever reads it.
 #derive(Eq, Debug)
 pub struct Known {
   id : String
   source : String
-  why : String
   better : Shown
   worse : Shown
 }
@@ -66,10 +66,10 @@ pub fn known_set(json : Json) -> Array[Known] raise @input.InputError {
           Captured(evidence~, capture=s.string("capture"), image~)
       }
     }
+    p.string("why") |> ignore
     {
       id: p.string("id"),
       source: p.string("source"),
-      why: p.string("why"),
       better: shown("better"),
       worse: shown("worse"),
     }
@@ -192,7 +192,8 @@ pub fn calibrate(
   answers : Array[Preference?],
 ) -> (Calibration, Array[(String, Calibration)]) {
   let score = (keep : (Known) -> Bool) => {
-    let kept = []
+    let mut pairs = 0
+    let mut agreed = 0
     let mut right = 0
     let mut wrong = 0
     let mut ties = 0
@@ -202,8 +203,10 @@ pub fn calibrate(
         answers.get(2 * i + 1) is Some(Some(b)) else {
         continue
       }
-      kept.push(Some(a))
-      kept.push(Some(b))
+      pairs += 1
+      if orders_agree(a, b) {
+        agreed += 1
+      }
       let taste = settle(a.choice(), b.choice())
       if taste == Tie {
         ties += 1
@@ -213,7 +216,7 @@ pub fn calibrate(
         wrong += 1
       }
     }
-    { orders: agreement(kept), right, wrong, ties, }
+    { orders: { pairs, agreed, }, right, wrong, ties, }
   }
   let sources = []
   for known in set {

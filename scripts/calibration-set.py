@@ -26,6 +26,7 @@ tell it. Nothing it downloads is committed: the set names copies in CACHE.
 """
 
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -78,6 +79,11 @@ def side(kept, cid, shown):
     return {"evidence": tilde(path), "capture": cid, "image": neutral(image, shown)}
 
 
+def captured(pid, source, why, better, worse, cid, shown):
+    return {"id": pid, "source": source, "why": why,
+            "better": side(better, cid, shown), "worse": side(worse, cid, shown)}
+
+
 def plain_first(cid):
     plain = "light" in cid and ",en," in cid and cid.endswith("large")
     return (0 if plain else 1, cid)
@@ -108,13 +114,8 @@ def revisions(trials, shown):
         if not candidates:
             continue
         _, _, c, f = min(candidates, key=lambda x: x[:2])
-        pairs.append({
-            "id": f"{app}-{first}-{last}",
-            "source": "trial-revision",
-            "why": f"{app}'s {last} corrected what the review of {first} found on this capture ({', '.join(f['guidance'])}: {f['finding'][:160]}), and its review of {last} found nothing on it",
-            "better": side(new, c, shown),
-            "worse": side(old, c, shown),
-        })
+        why = f"{app}'s {last} corrected what the review of {first} found on this capture ({', '.join(f['guidance'])}: {f['finding'][:160]}), and its review of {last} found nothing on it"
+        pairs.append(captured(f"{app}-{first}-{last}", "trial-revision", why, new, old, c, shown))
     return pairs
 
 
@@ -128,13 +129,8 @@ def starters(trials, shown):
         common = sorted([c for c in new[1] if c in old[1] and c.startswith("list/list-loaded@")], key=plain_first)
         if not common:
             sys.exit(f"{app} {last} and {starter}'s starter share no list capture")
-        pairs.append({
-            "id": f"starter-{starter}-vs-{app}-{last}",
-            "source": "starter-vs-trial",
-            "why": f"the starter's own list as `tide-xcode new` draws it (kept in {starter}'s evidence-starter) against {app}'s {last}, the last kept version of a distinctive app",
-            "better": side(new, common[0], shown),
-            "worse": side(old, common[0], shown),
-        })
+        why = f"the starter's own list as `tide-xcode new` draws it (kept in {starter}'s evidence-starter) against {app}'s {last}, the last kept version of a distinctive app"
+        pairs.append(captured(f"starter-{starter}-vs-{app}-{last}", "starter-vs-trial", why, new, old, common[0], shown))
     return pairs
 
 
@@ -182,9 +178,7 @@ def main():
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    counts = {}
-    for p in pairs:
-        counts[p["source"]] = counts.get(p["source"], 0) + 1
+    counts = collections.Counter(p["source"] for p in pairs)
     print(json.dumps({"out": a.out, "pairs": len(pairs), "by_source": counts}))
 
 

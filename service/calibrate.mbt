@@ -68,30 +68,11 @@ pub async fn calibrate(flags : Map[String, String]) -> Json {
       k.asked(i, shown(k.id(), better, kept), shown(k.id(), worse, kept)),
     )
   }
+  say(
+    "bench calibrate: asking \{asked.length()} comparisons of \{set.length()} pairs, at most \{@core.reviewer_pool} at once",
+  )
   let answers = @scratch.with_dir("calibrate", async fn(dir) {
-    let start = @async.now()
-    say(
-      "bench calibrate: asking \{asked.length()} comparisons of \{set.length()} pairs, at most \{@core.reviewer_pool} at once",
-    )
-    let mut done = 0
-    @async.all(
-      asked.map(c => {
-        () => {
-          let answer = ask_twice(
-            reviewer,
-            c.text(),
-            input="\{dir}/\{c.digest().replace_all(old=":", new="-")}.json",
-            question="comparison \{c.digest()}",
-            answer="preference",
-            json => @review.Preference::read(json, c),
-          )
-          done += 1
-          say(@review.progress(done, asked.length(), @async.now() - start))
-          answer
-        }
-      }),
-      max_concurrency=@core.reviewer_pool,
-    )
+    compare_each(reviewer, asked, dir~, at_once=@core.reviewer_pool)
   })
   let (all, by) = @review.calibrate(set, answers)
   let pairs : Array[Json] = set.mapi((i, k) => {

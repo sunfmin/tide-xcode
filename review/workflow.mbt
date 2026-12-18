@@ -1213,7 +1213,10 @@ pub fn check(
     corrected: FixedArray::from_array(corrected),
     review: FixedArray::from_array(review),
     compared: FixedArray::from_array(settled),
-    orders: agreement(answers),
+    orders: {
+      pairs: settled.length(),
+      agreed: settled.iter().filter(c => c.agreed).count(),
+    },
     unused: FixedArray::from_array(unused),
   }
 }

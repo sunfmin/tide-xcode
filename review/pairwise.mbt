@@ -344,14 +344,7 @@ pub fn Preference::read(
     "comparison", "preferred", "margin", "reason",
   ])
   let preferred = side(o)
-  let margin = match o.string_or_none("margin") {
-    Some("clear") => Clear
-    Some("slight") => Slight
-    s =>
-      raise @input.BadInput(
-        "\{o.at("margin")} is `\{s.unwrap_or("")}`: it is `clear` for a gap a skilled designer would not hesitate on, else `slight`",
-      )
-  }
+  let margin = margin(o, missing=None)
   {
     comparison: asked.digest,
     capture: asked.capture,
@@ -376,6 +369,21 @@ fn side(o : @input.Obj) -> Side raise @input.InputError {
 }
 
 ///|
+/// The margin `o` names, refused unless `clear` or `slight`; `missing`
+/// when it names none, refused where that is none.
+fn margin(o : @input.Obj, missing~ : Margin?) -> Margin raise @input.InputError {
+  match (o.string_or_none("margin"), missing) {
+    (Some("clear"), _) => Clear
+    (Some("slight"), _) => Slight
+    (None, Some(m)) => m
+    (s, _) =>
+      raise @input.BadInput(
+        "\{o.at("margin")} is `\{s.unwrap_or("")}`: it is `clear` for a gap a skilled designer would not hesitate on, else `slight`",
+      )
+  }
+}
+
+///|
 /// A preference as a record holds it; one a record from before margins
 /// holds is slight, as it claimed no large gap.
 fn preference(json : Json, path : String) -> Preference raise @input.InputError {
@@ -388,11 +396,7 @@ fn preference(json : Json, path : String) -> Preference raise @input.InputError 
     s => raise @input.BadInput("\{o.at("order")} `\{s}` is no order")
   }
   let preferred = side(o)
-  let margin = match o.string_or_none("margin") {
-    Some("clear") => Clear
-    None | Some("slight") => Slight
-    Some(s) => raise @input.BadInput("\{o.at("margin")} `\{s}` is no margin")
-  }
+  let margin = margin(o, missing=Some(Slight))
   {
     comparison: o.string("comparison"),
     capture: o.string("capture"),

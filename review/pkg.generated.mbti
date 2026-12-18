@@ -308,7 +308,6 @@ pub impl @json.ToJson for Judged
 pub struct Known {
   id : String
   source : String
-  why : String
   better : Shown
   worse : Shown
 }
