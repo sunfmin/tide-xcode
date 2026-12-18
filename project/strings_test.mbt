@@ -348,3 +348,37 @@ test "check: an interpolation of a type the sources do not tell is named as writ
   )
   assert_eq(found.missing(["de"]), [])
 }
+
+///|
+test "check: an Int's entry under %i is the %lld one the app looks up" {
+  let source = "let days: Int\nText(\"\\(days) days\", bundle: .module)"
+  let keys = (de : Array[(String, String, String)]) => {
+    @project.Strings::new(catalog=Some(catalog(de)), sources=[
+      ("Sources/AApp/A.swift", source),
+    ])
+    .missing(["de"])
+    .map(m => m.key)
+  }
+  assert_eq(keys([]), ["%lld days"])
+  assert_eq(keys([("%i days", "translated", "%i Tage")]), [])
+}
+
+///|
+test "check: a closure over a dictionary, and a projected value in a closure, are of a type the sources do not tell" {
+  let source =
+    #|struct Tally: View {
+    #|    let counts: [String: Int]?
+    #|    let n: Int?
+    #|    @State var flag: Bool
+    #|    var body: some View {
+    #|        counts.map { Text("\($0) counted", bundle: .module) }
+    #|        n.map { Text("\($flag) set", bundle: .module) }
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Tally.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "\\($0) counted", "\\($flag) set",
+  ])
+}

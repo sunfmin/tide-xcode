@@ -560,6 +560,17 @@ final class ScenarioTests: XCTestCase {
         XCTAssertLessThan(try height(UndoBar(sidebar: true) { _ in }), try height(UndoBar(sidebar: true, words: Text(verbatim: word)) { _ in }))
     }
 
+    /// The bar's words are at the edge of the rows' text: in the stack, 4 pt
+    /// further in than in the sidebar, on each side.
+    @MainActor
+    func testTheStacksUndoBarIsFurtherInThanTheSidebars() throws {
+        func width(sidebar: Bool) throws -> CGFloat {
+            let renderer = ImageRenderer(content: UndoBar(sidebar: sidebar) { _ in }.environment(\.dynamicTypeSize, .large))
+            return CGFloat(try XCTUnwrap(renderer.cgImage).width) / renderer.scale
+        }
+        XCTAssertEqual(try width(sidebar: false) - width(sidebar: true), 2 * DesignTokens.Spacing.xs, accuracy: 0.5)
+    }
+
     /// The sidebar, and a row of the stack, is the bar's own color, or
     /// nearly: an edge all round it shows the undo bar as one, in both
     /// appearances. Read at the top, where the Mac puts the bar (AD-019),

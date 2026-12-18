@@ -621,3 +621,30 @@ test "a comparison is told what the change was asked: the contrast it corrected 
   assert_true(read.intact())
   assert_eq(outcome(r2, Some(read)).get("status"), Some("pass"))
 }
+
+///|
+test "lacks: a record whose verdict examined only some captures of scope is reviewed anew, never completed" {
+  let r = changed()
+  let ids = r.scope().ids()
+  assert_true(ids.length() > 2)
+  let captures = ids.map(id => (id, "d2"))
+  let partial = (examined : Array[String]) => {
+    @review.Record::new(
+      r.digest(),
+      r.revision(),
+      "reviewer",
+      verdict(r, [], examined~),
+      captures~,
+    )
+  }
+  let json = ToJson::to_json(r)
+  // Its verdict whole, it lacks every comparison it did not answer.
+  guard partial(ids).lacks(json, r.digest()) is Some(lacked) else {
+    fail("a whole verdict lacks its comparisons")
+  }
+  assert_eq(lacked.length(), r.comparisons().length())
+  // Its verdict on two of them: none, though each examined one is in scope.
+  assert_true(partial([ids[0], ids[1]]).lacks(json, r.digest()) is None)
+  // Of another request: none.
+  assert_true(partial(ids).lacks(json, "another") is None)
+}
