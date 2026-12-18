@@ -19,7 +19,10 @@ test "the verdict request moves each capture's elements and findings into a deta
     @review.request(current, Some(base), system(), @design.catalog()),
   )
   let asked = @review.VerdictRequest::new(request, "/d")
-  let view = @input.parse(asked.text, "the verdict request")
+  // Small enough for one reviewer: one part, which says nothing of parts.
+  assert_eq(asked.parts.length(), 1)
+  let view = @input.parse(asked.parts[0], "the verdict request")
+  assert_eq(get(view, "part"), Json::null())
   // The verdict answers the request's digest, under its instructions.
   assert_eq(get(view, "digest"), get(request, "digest"))
   assert_eq(get(view, "instructions"), get(request, "instructions"))
@@ -35,13 +38,20 @@ test "the verdict request moves each capture's elements and findings into a deta
   for i, c in brief {
     let path = "/d/capture-\{i + 1}.json"
     assert_eq(get(c, "detail"), Json::string(path))
-    assert_eq(get(c, "elements"), Json::null())
+    // The brief is the capture's id, image and detail alone: the rest of
+    // it is the detail's, as its elements are.
+    guard c is Object(o) else { fail("not an object") }
+    for key in o.keys() {
+      assert_true(["capture", "image", "detail"].contains(key), msg=key)
+    }
     assert_eq(get(c, "capture"), get(full[i], "capture"))
     let (written, text) = asked.details[i]
     assert_eq(written, path)
     let detail = @input.parse(text, "a detail")
     assert_eq(get(detail, "capture"), get(full[i], "capture"))
-    assert_eq(get(detail, "elements"), get(full[i], "elements"))
+    for key in ["elements", "screen", "state", "variant", "host", "digest"] {
+      assert_eq(get(detail, key), get(full[i], key))
+    }
     // Its findings are those on it, each without the captures it is on.
     let on = findings.filter(f => {
       get(f, "captures") is Array(on) && on.contains(get(full[i], "capture"))
@@ -64,14 +74,84 @@ test "the verdict request moves each capture's elements and findings into a deta
 }
 
 ///|
-test "a verdict request past the budget says so, with what to do" {
+/// The request of `n` screens, each in its four variants, none reviewed
+/// before, with `plan` as the design plan.
+fn many(n : Int32, plan? : String) -> Json raise {
   let captures = []
-  for i in 0..<200 {
+  for i in 0..<n {
     captures.append(covered("S\{i}", "s", [text("t")]))
   }
-  let request = ToJson::to_json(
-    @review.request(evidence("r1", captures), None, system(), @design.catalog()),
+  ToJson::to_json(
+    @review.request(
+      evidence("r1", captures),
+      None,
+      system(),
+      @design.catalog(),
+      plan?,
+    ),
   )
-  let size = @review.VerdictRequest::new(request, "/d").size()
+}
+
+///|
+test "a verdict request too large for one reviewer is split into parts each within the budget, every capture of scope in one" {
+  let request = many(300)
+  // Detail files under a long path, as a scratch directory's may be.
+  let asked = @review.VerdictRequest::new(request, "/\{"d".repeat(200)}")
+  let n = asked.parts.length()
+  assert_true(n > 1, msg="\{n} parts")
+  guard get(request, "scope") is Array(full) else { fail("no scope") }
+  let seen = []
+  for k, part in asked.parts {
+    assert_true(
+      @utf8.encode(part).length() <= @review.reviewer_budget,
+      msg="part \{k + 1}",
+    )
+    let view = @input.parse(part, "a part")
+    // Each part answers the request's digest, under its instructions.
+    assert_eq(get(view, "digest"), get(request, "digest"))
+    assert_eq(get(view, "instructions"), get(request, "instructions"))
+    assert_eq(get(view, "part"), {
+      "number": Json::number((k + 1).to_double()),
+      "of": Json::number(n.to_double()),
+    })
+    guard get(view, "scope") is Array(scope) else { fail("no scope") }
+    for c in scope {
+      seen.push(get(c, "capture"))
+    }
+  }
+  assert_eq(seen, full.map(c => get(c, "capture")))
+  assert_eq(asked.details.length(), full.length())
+  let size = asked.size()
+  assert_true(size.contains("in \{n} parts"), msg=size)
+  assert_true(!size.contains("past the budget"), msg=size)
+}
+
+///|
+test "a verdict request whose part of one capture is past the budget says so, with what makes it so" {
+  let plan = "a".repeat(@review.reviewer_budget)
+  let size = @review.VerdictRequest::new(many(1, plan~), "/d").size()
   assert_true(size.contains("past the budget of 300 KB"), msg=size)
+  assert_true(size.contains("whatever its scope"), msg=size)
+}
+
+///|
+test "the verdicts of a split request's parts join into one, which check judges as one verdict on the whole scope" {
+  let before = evidence("r1", covered("A", "s", [button("submit")]))
+  let after = evidence("r2", covered("A", "s", [button("submit")], digest="d2"))
+  let r = @review.request(after, Some(before), system(), @design.catalog())
+  let ids = r.scope().ids()
+  let first = verdict(r, [judged(r, "review")], examined=ids[:2].to_owned())
+  let second = verdict(r, [], examined=ids[2:].to_owned())
+  let joined = @review.Verdict::joined([first, second])
+  assert_eq(joined, verdict(r, [judged(r, "review")]))
+  // One part alone leaves the rest of scope unexamined.
+  let alone = outcome(
+    r,
+    Some(@review.Record::new(r.digest(), r.revision(), "reviewer", first)),
+  )
+  guard alone.get("blocking") is Some(Array(why)) else { fail("no blocking") }
+  assert_true(
+    why.iter().any(w => w is String(w) && w.contains("did not examine")),
+    msg=Json::array(why).stringify(),
+  )
 }

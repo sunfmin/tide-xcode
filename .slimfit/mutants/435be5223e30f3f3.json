@@ -1,0 +1,37 @@
+{
+  "tree": "dc5de967c7f57b1dda1a5ab6ea555fc2b8f18b17+d1fba762150c532c",
+  "picker": "codex:01a2858d-aec9-7371-b544-985f3964d1d0:default",
+  "author": "claude-code:f72e047f-d6e7-5f11-bd8c-c861a411cd48:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "tokens/system.mbt:307:36: replace && with || in list_selection_fill [m-08011a237aa4ba44]",
+        "why": "This can exempt a selected iOS row with an app-defined fill, while the review fixtures use the system grey for every selected row.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:685:37: replace * with / in Pixels.drawn",
+        "why": "The glass fixtures sample at 1×, where dividing and multiplying give the same result, so they can miss a horizontally misaligned mask at 2×.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:402:54: replace && with || in Evidence.elements",
+        "why": "This lets the single-line ellipsis scan mark a clipped standalone text or a literal ellipsis even when layout reports no overflow, while the new clipping fixture exercises a List row.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/UIKitCanvas.swift:491:34: replace || with && in Canvas.walk",
+        "why": "The folded Duo test falls back to the frame when hit is absent, so losing the side Back button’s hit rectangle can pass when its frame is already 44 points wide and tall.",
+        "outcome": null,
+        "first_outcome": "survived",
+        "gone": true
+      }
+    ]
+  },
+  "added_lines": 60
+}
