@@ -906,6 +906,14 @@ final class SimulatorTests: XCTestCase {
         try capture("ShapeButtons()", declared: ShapeButtons.source, ShapeButtons.check)
     }
 
+    /// A row's button holding an answer in a bubble, a fill or a `Canvas`,
+    /// is read by its words on iPhone and iPad, never by the bubble's edge:
+    /// a 2026-12-18 QA trial read a `Canvas` bubble's at 1.05:1. Opt in as
+    /// the tests above.
+    func testABubbleInARowsButtonIsNoneOfItsWords() throws {
+        try capture("BubbleButtons()", declared: BubbleButtons.source, BubbleButtons.check)
+    }
+
     /// Has `check` judge a light iPhone's and iPad's capture of `view`,
     /// which the source `declared` declares, in an item's detail.
     private func capture(_ view: String, declared: String, _ check: ([Element], String, StaticString, UInt) throws -> Void) throws {

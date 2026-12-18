@@ -425,6 +425,30 @@ final class EvidenceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(try contrast(white), 4.5)
     }
 
+    /// A row's button whose answer is drawn on a bubble, a `Canvas` or a
+    /// fill, is read on it: the words' layer runs 2 points past the bubble,
+    /// over its smoothed edge, as an iPhone's did in a 2026-12-18 QA trial,
+    /// which read that edge at 1.05:1 as the words.
+    func testWordsOnABubbleAreReadOnItNotOnTheEdgeTheirLayerRunsPast() throws {
+        let bubble = CGRect(x: 30, y: 60, width: 300, height: 49.75)
+        let ink = NSColor(srgbRed: 0xEF / 255.0, green: 0xEA / 255.0, blue: 0xE1 / 255.0, alpha: 1)
+        let answer = NSAttributedString(string: "Pašticada, at Christmas", attributes: [.font: NSFont.systemFont(ofSize: 24), .foregroundColor: NSColor.black])
+        let question = NSAttributedString(string: "What did you cook on Sundays?", attributes: [.font: NSFont.systemFont(ofSize: 24), .foregroundColor: NSColor.black])
+        let asked = CGRect(origin: CGPoint(x: 30, y: 20), size: question.size())
+        let said = CGRect(origin: CGPoint(x: 42, y: 68), size: answer.size())
+        // The words' layer, from their top to 2 points past the bubble.
+        let layer = CGRect(x: said.minX, y: said.minY, width: said.width, height: bubble.maxY + 2 - said.minY)
+        let png = try EvidenceTests.png(drawing: [(question, asked), (answer, said)], on: (ink, bubble), rounded: 16)
+        let row = CGRect(x: 20, y: 10, width: 400, height: 120)
+        for drawings in [Drawings(pictures: [bubble], words: [asked, layer]), Drawings(words: [asked, layer], shapes: [bubble])] {
+            let button = Found(id: "q-1", role: "button", label: "What did you cook on Sundays?, Pašticada, at Christmas", frame: row)
+            let read = Evidence.elements([button], png: png, scale: 2, window: CGSize(width: 500, height: 200), drawings: drawings)[0]
+            let (text, on) = (try XCTUnwrap(read.foreground, "\(read)"), try XCTUnwrap(read.background, "\(read)"))
+            let contrast = TideHost.Pixels.contrast(try XCTUnwrap(UInt32(text.dropFirst(), radix: 16)), try XCTUnwrap(UInt32(on.dropFirst(), radix: 16)))
+            XCTAssertGreaterThan(contrast, 4.5, "\(drawings.pictures.isEmpty ? "a fill" : "a Canvas"): \(read)")
+        }
+    }
+
     /// A drawing is a control's own when at least half of it is in the
     /// control: not one beside it that reaches into it.
     func testADrawingIsAControlsOwnWhenHalfOfItIsInIt() {
@@ -572,8 +596,9 @@ final class EvidenceTests: XCTestCase {
     }
 
     /// Each text drawn at its frame's top left on white, over `fill`'s
-    /// color in its rect, a 500 by 200 pt window at 2x.
-    static func png(drawing texts: [(NSAttributedString, CGRect)], on fill: (NSColor, CGRect)?) throws -> Data {
+    /// color in its rect, its corners `rounded` and its edges smoothed, a
+    /// 500 by 200 pt window at 2x.
+    static func png(drawing texts: [(NSAttributedString, CGRect)], on fill: (NSColor, CGRect)?, rounded: CGFloat = 0) throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 1000, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
@@ -586,7 +611,8 @@ final class EvidenceTests: XCTestCase {
         NSRect(x: 0, y: 0, width: 500, height: 200).fill()
         if let (color, rect) = fill {
             color.setFill()
-            NSRect(x: rect.minX, y: 200 - rect.maxY, width: rect.width, height: rect.height).fill()
+            let flipped = NSRect(x: rect.minX, y: 200 - rect.maxY, width: rect.width, height: rect.height)
+            if rounded > 0 { NSBezierPath(roundedRect: flipped, xRadius: rounded, yRadius: rounded).fill() } else { flipped.fill() }
         }
         for (text, frame) in texts { text.draw(at: NSPoint(x: frame.minX, y: 200 - frame.minY - text.size().height)) }
         return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
@@ -930,6 +956,14 @@ final class MacCanvasInkTests: XCTestCase {
     /// whichever covers more, as words alone and words in a fill are.
     func testWordsOverABarOfShapesAreReadAsTheyAreDrawn() throws {
         try ShapeButtons.check(elements(ShapeButtons(), height: 600), "Mac")
+    }
+
+    /// A row's button holding an answer in a bubble, a fill or a `Canvas`,
+    /// is read by its words, light and dark, never by the bubble's edge.
+    func testABubbleInARowsButtonIsNoneOfItsWords() throws {
+        for dark in [false, true] {
+            try BubbleButtons.check(elements(BubbleButtons(), dark: dark, height: 600), dark ? "Mac dark" : "Mac light")
+        }
     }
 
     /// The words a sheet covers are none of its window's drawings: a button
