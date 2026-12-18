@@ -1,0 +1,10 @@
+{
+  "tree": "411c19c2b7267367a69c3478a9fed0b4a545a88f+2eb674522ca2ea1e",
+  "lines": 133,
+  "serves": "tide-xcode#433",
+  "considered": "Reused compare_each and ask_twice for the second round rather than a new retry loop; reused answered() and the check's naming for the record's lacks; weighed rebuilding a resumed record through Record::new (rejected: it recomputes notes from --last, changing every comparison's digest, and re-carries findings) and computing what a record lacks at exit time (rejected: the answer has no request to compare against, so the record keeps it sealed)",
+  "reviewer": "codex:01a288a1-7749-7420-961a-cc1fc6719364:default",
+  "author": "claude-code:9c78fdc9-d4fe-52db-a138-c3a3fc335cf3:opus",
+  "cut": "In review/workflow.mbt, have Record::lacks and judge share the loop that selects unanswered comparisons from asked and answers. In service/review.mbt, build the final uncompared list from the retry indexes instead of scanning every comparison again. In cmd/main/review_wbtest.mbt, let the existing run helper accept optional --last arguments and reuse it for the resume case.",
+  "answer": "Made all three cuts: one unanswered() in review/pairwise.mbt serves judge and Record::lacks; uncompared is built from the retry indexes; the test's run helper takes the --last arguments (positionally: a local async closure takes no labelled argument) and the resume case uses it."
+}

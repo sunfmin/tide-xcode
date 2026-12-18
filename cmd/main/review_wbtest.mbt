@@ -981,10 +981,13 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
       ["review", "request", ..change("r2", "r2", base="r1")],
     )
     let request_path = save(dir, "request.json", request)
-    let run = async fn(env : Map[String, String]) -> (Int32, Json, String) {
+    let run = async fn(
+      env : Map[String, String],
+      last : Array[String],
+    ) -> (Int32, Json, String) {
       let ran = @process.run(
         exe,
-        ["review", "run", "--request", request_path],
+        ["review", "run", "--request", request_path, ..last],
         extra_env=env,
         stdin=Empty,
         stdout=Collect,
@@ -1004,7 +1007,7 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
       fail("no digest")
     }
     env["REVIEWER_ECHO"] = request_digest
-    let (code, record, err) = run(env)
+    let (code, record, err) = run(env, [])
     assert_eq((code, count(record)), (0, 8), msg=err)
     let check = async fn(record : Json) -> (Int32, Json) {
       tide(
@@ -1026,7 +1029,7 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     let env = reviewer("review")
     env["REVIEWER_BAD"] = bad
     env["REVIEWER_ONCE"] = dir
-    let (code, record, err) = run(env)
+    let (code, record, err) = run(env, [])
     assert_eq((code, count(record)), (0, 8), msg=err)
     assert_true(err.contains("asking once more"), msg=err)
     // Unanswered both times it is first asked: asked again after the rest,
@@ -1036,7 +1039,7 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     env["REVIEWER_ONCE"] = "\{dir}/twice"
     env["REVIEWER_TIMES"] = "2"
     @fs.mkdir("\{dir}/twice")
-    let (code, record, err) = run(env)
+    let (code, record, err) = run(env, [])
     assert_eq((code, count(record)), (0, 8), msg=err)
     assert_true(
       err.contains("1 comparison unanswered, asking each once more"),
@@ -1054,7 +1057,7 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     // the one left out and exits 20, and so does check.
     let env = reviewer("review")
     env["REVIEWER_BAD"] = bad
-    let (code, partial, err) = run(env)
+    let (code, partial, err) = run(env, [])
     assert_eq((code, count(partial)), (20, 7), msg=err)
     assert_true(field(partial, "verdict") is Object(_))
     assert_true(err.contains("left \{name} uncompared"), msg=err)
@@ -1069,19 +1072,11 @@ async test "one comparison answered badly costs that comparison alone: a wrong i
     // Run again with that record as `--last` on the same request: only the
     // one comparison is asked, not the verdict (a reviewer that fails every
     // verdict answers it), and the record is whole, its verdict kept.
-    let last = save(dir, "partial.json", partial)
-    let ran = @process.run(
-      exe,
-      ["review", "run", "--request", request_path, "--last", last],
-      extra_env=reviewer("fail"),
-      stdin=Empty,
-      stdout=Collect,
-      stderr=Collect,
-      accepted_exit_code=_ => true,
-    )
-    let err = ran.stderr_text()
-    let whole = @json.parse(ran.stdout_text())
-    assert_eq((ran.exit_code, count(whole)), (0, 8), msg=err)
+    let (code, whole, err) = run(reviewer("fail"), [
+      "--last",
+      save(dir, "partial.json", partial),
+    ])
+    assert_eq((code, count(whole)), (0, 8), msg=err)
     assert_true(err.contains("asking only the 1 comparisons it lacks"), msg=err)
     assert_eq(field(whole, "verdict"), field(partial, "verdict"))
     assert_eq(field(whole, "uncompared"), Json::null())

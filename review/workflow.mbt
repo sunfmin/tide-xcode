@@ -671,13 +671,7 @@ pub fn Record::lacks(
     .all(c => self.verdict.examined.iter().any(e => e == c.0))
   guard self.request == digest && whole else { None }
   let asked = comparisons(request, notes=Array::from_fixed_array(self.notes))
-  let answers = answered(asked, Some(self))
-  let lacked = []
-  for i, c in asked {
-    if answers[i] is None {
-      lacked.push(c)
-    }
-  }
+  let lacked = unanswered(asked, answered(asked, Some(self)))
   if lacked.is_empty() {
     None
   } else {
@@ -1218,12 +1212,7 @@ fn judge(
       "the reviewer did not examine \{unexamined.join(", ")}: run `review run` again",
     )
   }
-  let uncompared = []
-  for i, c in asked {
-    if answers[i] is None {
-      uncompared.push(c.uncompared().name())
-    }
-  }
+  let uncompared = unanswered(asked, answers).map(c => c.uncompared().name())
   if !uncompared.is_empty() {
     return (
       Incomplete,

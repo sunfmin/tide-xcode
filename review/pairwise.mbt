@@ -528,6 +528,22 @@ fn answered(asked : Array[Comparison], record : Record?) -> Array[Preference?] {
 }
 
 ///|
+/// The comparisons of `asked` that `answers`, in its order, leave
+/// unanswered.
+fn unanswered(
+  asked : Array[Comparison],
+  answers : Array[Preference?],
+) -> Array[Comparison] {
+  let left = []
+  for i, c in asked {
+    if answers[i] is None {
+      left.push(c)
+    }
+  }
+  left
+}
+
+///|
 /// The line `review run` says when `done` of `total` comparisons are
 /// answered, `ms` after it began, `done` at least 1: how far, and about
 /// how long the rest take at the pace so far.

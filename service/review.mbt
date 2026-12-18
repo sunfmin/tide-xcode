@@ -296,12 +296,9 @@ async fn compare_all(
       answers[i] = again[k]
     }
   }
-  let uncompared = []
-  for i, c in asked {
-    if answers[i] is None {
-      uncompared.push(c.uncompared())
-    }
-  }
+  let uncompared = left
+    .filter(i => answers[i] is None)
+    .map(i => asked[i].uncompared())
   if !uncompared.is_empty() {
     say(
       "review run: left \{uncompared.map(u => u.name()).join(", ")} uncompared; the record keeps every other answer and names them in `uncompared`: run `review run` on the same request with `--last` this record, which asks only them",
