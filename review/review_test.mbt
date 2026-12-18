@@ -490,13 +490,12 @@ fn outcome(
   request : @review.Request,
   record : @review.Record?,
   explanations~ : Array[@review.Explanation] = [],
-  base~ : Array[@design.Finding] = [],
 ) -> Map[String, Json] {
   let given : @review.Given = match record {
     Some(r) => Recorded(r)
     None => NoRecord
   }
-  let o = @review.check(request, given, explanations, base, @design.catalog())
+  let o = @review.check(request, given, explanations, @design.catalog())
   guard ToJson::to_json(o) is Object(json) else { {} }
   json
 }
@@ -566,8 +565,7 @@ test "a warning passes once explained, or is counted corrected when it goes" {
   let after = evidence("r2", covered("S", "s", [text("caption")], digest="d2"))
   let r2 = @review.request(after, Some(before), system(), @design.catalog())
   let record2 = recorded(r2, prefer(r2, "first", "second"))
-  let base = r.findings().map(f => f.finding())
-  let o = outcome(r2, Some(record2), base~)
+  let o = outcome(r2, Some(record2))
   assert_eq(o.get("status"), Some("pass"))
   assert_eq(o.get("corrected"), Some(["truncated:S/s#caption"]))
 }
