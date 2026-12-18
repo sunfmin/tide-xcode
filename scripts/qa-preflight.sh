@@ -10,6 +10,9 @@
 # on PATH) for what `check` refuses before any build, a key the sources use
 # that the string catalog has no entry for among it, in check's own words.
 #
+# A tide-xcode that has no `check --no-build` (it answers `usage`) is said
+# so, `preflight: sources skipped: …`, and counts as no failure.
+#
 # It prints those refusals and the compiler's errors, one line for the
 # sources' and one per platform, `preflight: <sources|iOS|macOS> <pass|fail>
 # in <n>s`, and exits 1 when one failed.
@@ -55,12 +58,20 @@ targets() {
 }
 
 code=0
-start=$(date +%s) result=pass
-"${TIDE_XCODE:-tide-xcode}" check . --no-build >"$out_check" || {
-    result=fail code=1
+tide=${TIDE_XCODE:-tide-xcode}
+start=$(date +%s)
+if "$tide" check . --no-build >"$out_check"; then
+    echo "preflight: sources pass in $(($(date +%s) - start))s"
+elif jq -e 'any(.faults[]?; .code == "usage")' "$out_check" >/dev/null 2>&1; then
+    # A cut made before `check --no-build` (the trial runs a cut, this script
+    # is proving's): its compiler steps below still run.
+    version=$("$tide" --version 2>/dev/null | sed -n 's/^tide-xcode //p')
+    echo "preflight: sources skipped: tide-xcode ${version:-$tide} has no check --no-build"
+else
+    code=1
     jq -r '.error, (.faults[]? | "  \(.message)")' "$out_check"
-}
-echo "preflight: sources $result in $(($(date +%s) - start))s"
+    echo "preflight: sources fail in $(($(date +%s) - start))s"
+fi
 for platform in $platforms; do
     case $platform in
     iOS) sdk=iphoneos target=arm64-apple-ios$(minimum iOS) ;;

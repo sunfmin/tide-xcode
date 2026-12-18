@@ -400,6 +400,25 @@ async test "the QA trial's pre-flight passes a fresh project unbuilt, and names 
     assert_true(out.contains("preflight: sources pass in "), msg=out)
     assert_true(out.contains("preflight: iOS pass in "), msg=out)
     assert_true(out.contains("preflight: macOS pass in "), msg=out)
+    // A cut made before `check --no-build`: it answers `usage` to it.
+    let old = "\{scratch}/old-tide-xcode"
+    let answers =
+      #|#!/bin/sh
+      #|[ "$1" = --version ] && echo 'tide-xcode 0.1.111' && exit 0
+      #|echo '{"error":"unexpected argument","faults":[{"code":"usage","message":"unexpected argument"}]}'
+      #|exit 2
+    @fs.write_text(old, answers)
+    @fs.chmod(old, 0o755)
+    let (code, out) = preflight(old, dir)
+    assert_eq(code, 0, msg=out)
+    assert_true(
+      out.contains(
+        "preflight: sources skipped: tide-xcode 0.1.111 has no check --no-build",
+      ),
+      msg=out,
+    )
+    assert_true(out.contains("preflight: iOS pass in "), msg=out)
+    assert_true(out.contains("preflight: macOS pass in "), msg=out)
     let model = "\{dir}/Sources/TodoApp/Model.swift"
     @fs.write_text(
       model,
