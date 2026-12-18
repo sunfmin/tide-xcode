@@ -1546,3 +1546,9 @@ name = "reviewer-warns-on-an-unlabelled-leading-control"
 says = "A reason in the plan is not on the screen: the reviewer raises the same Warning when every row of the first screen leads with a control and no visible text says what it marks, whatever the plan says."
 source = "docs/adr/0060-the-starters-habits-kept-with-a-reason.md:11"
 check = ["test the reviewer is told to warn on a leading control in every row whose meaning no label says, whatever the plan's reason"]
+
+[[promise]]
+name = "an-opened-item-is-asked-whether-it-shows-more-than-its-row"
+says = "AD-147 asks the reviewer of each opened item whether it shows more than its row did, a no being a `review`."
+source = "docs/adr/0081-an-opened-item-is-read.md:9"
+check = ["test the rubric asks of an opened item whether it shows more than its row did, read, its editing behind Edit"]
