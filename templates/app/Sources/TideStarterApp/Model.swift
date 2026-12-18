@@ -195,12 +195,8 @@ public enum TideStarter: Prototype {
         case .editNote(text: let text):
             state.editor?.note = text
         case .save:
-            guard var draft = state.editor else { return }
-            guard !draft.isBlank else {
-                draft.untitled = true
-                state.editor = draft
-                return
-            }
+            guard let draft = state.editor else { return }
+            guard !draft.isBlank else { state.editor?.untitled = true; return }
             state.editor = nil
             if let id = draft.id {
                 state.list = .loaded(state.items.map { $0.id == id ? Item(id, draft.title, note: draft.note, done: $0.done) : $0 })

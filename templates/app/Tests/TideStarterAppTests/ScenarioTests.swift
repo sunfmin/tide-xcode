@@ -73,10 +73,9 @@ final class ScenarioTests: XCTestCase {
     /// Add asks for nothing first: it opens the editor on an empty draft,
     /// and only its Add puts what was typed in the list.
     func testAddOpensTheEditorAndTheItemIsAddedOnlyByItsAdd() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.add)
+        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
         XCTAssertEqual(run.state.editor, Draft())
-        XCTAssertEqual(TideStarter.screen(of: run.state), "editor")
+        XCTAssertEqual(run.state.items, TideStarter.sample)
         run.send(.editTitle(text: "Milk"))
         run.send(.editNote(text: "Oat"))
         XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is added while it is typed")
@@ -716,14 +715,6 @@ final class ScenarioTests: XCTestCase {
     func testTheAddedScenarioNamesItsItem() {
         let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
         XCTAssertEqual(run.state.items.last, Item("item-1", TideStarter.added, note: TideStarter.addedNote))
-    }
-
-    /// The screen the first tap of + meets is a scenario, so captures show it:
-    /// the editor on a new item, its title still to be typed.
-    func testAScenarioEndsOnTheEditorOfANewItem() {
-        let run = TideStarter.scenarios.first { $0.id == "new-item" }?.finish
-        XCTAssertEqual(run?.state.editor, Draft())
-        XCTAssertEqual(run?.state.items, TideStarter.sample)
     }
 
     /// The opened item shows more than its row: every item of the sample has

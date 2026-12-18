@@ -874,9 +874,7 @@ public struct ItemEditorScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(text: Binding(get: { draft.title }, set: { send(.editTitle(text: $0)) }), prompt: prompt("Title"), axis: .vertical) {
-                        Text("Title", bundle: .module)
-                    }
+                    field("Title", draft.title) { .editTitle(text: $0) }
                     .focusable(StarterID.titleField)
                     .focused($naming)
                     .task { if draft.title.isEmpty { await askForTheCursor() } }
@@ -888,9 +886,7 @@ public struct ItemEditorScreen: View {
                     }
                 }
                 Section {
-                    TextField(text: Binding(get: { draft.note }, set: { send(.editNote(text: $0)) }), prompt: prompt("Note"), axis: .vertical) {
-                        Text("Note", bundle: .module)
-                    }
+                    field("Note", draft.note) { .editNote(text: $0) }
                     .lineLimit(4...)
                     .focusable(StarterID.noteField)
                 }
@@ -922,15 +918,17 @@ public struct ItemEditorScreen: View {
         #endif
     }
 
-    /// A field's prompt, its name: iOS's own grey is too faint to read. The
-    /// Mac's reads, and a prompt given a color there leaves the caret's side.
-    private func prompt(_ key: LocalizedStringKey) -> Text {
-        let prompt = Text(key, bundle: .module)
+    /// A field named `key`, its prompt the same words: in the quiet grey on
+    /// iOS, whose own is too faint to read. The Mac's reads, and a prompt
+    /// given a color there leaves the caret's side.
+    private func field(_ key: LocalizedStringKey, _ text: String, _ edit: @escaping (String) -> AppAction) -> some View {
+        let name = Text(key, bundle: .module)
         #if os(macOS)
-        return prompt
+        let prompt = name
         #else
-        return prompt.foregroundStyle(DesignTokens.Colors.textSecondary)
+        let prompt = name.foregroundStyle(DesignTokens.Colors.textSecondary)
         #endif
+        return TextField(text: Binding(get: { text }, set: { send(edit($0)) }), prompt: prompt, axis: .vertical) { name }
     }
 
     /// Puts the cursor in the title, asking again until the field has it, for
