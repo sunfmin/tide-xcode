@@ -766,6 +766,43 @@ test "card: a card in a card trips it, one card on iOS does not, any card on the
 }
 
 ///|
+test "card, off_token: a Mac sheet over a grid is the system's, an inset card in it is the app's" {
+  let bar = el("toolbar", "toolbar", [0, 0, 880, 52])
+  let grid = el("grid", "container", [0, 100, 880, 460])
+  for seen in [("light", "#F9F9F9"), ("dark", "#1D1D1D")] {
+    let sheet = section("container-4", [205, 52, 470, 345], background=seen.1)
+    let editor = [
+      grid,
+      bar,
+      sheet,
+      el("editor.title-field", "text_field", [270, 130, 375, 16]),
+      el("editor.note-field", "text_field", [273, 176, 372, 64]),
+      el("editor.cancel", "button", [515, 353, 66, 24]),
+      el("editor.save", "button", [589, 353, 66, 24]),
+    ]
+    for rule in ["card", "off_token"] {
+      let of = elements => {
+        finds(
+          rule,
+          elements,
+          platform="macOS",
+          size="880x560",
+          appearance=seen.0,
+        )
+      }
+      assert_eq(of(editor), [])
+      // SwiftUI can give a child the same identifier as its container.
+      for id in ["card", "container-4"] {
+        let card = section(id, [225, 120, 430, 130], background="#FFF4E0")
+        assert_eq(of([..editor, card]), ["\{rule}:S/s#\{id}"])
+      }
+      // The same fill and frame in the window, before the bar, are the app's.
+      assert_eq(of([grid, sheet, bar]), ["\{rule}:S/s#container-4"])
+    }
+  }
+}
+
+///|
 test "card: the system's grouped sections, in a split view's columns, a sheet or a Mac form, are no cards" {
   // An iPad detail's middle column, inset-grouped: the column the grouped
   // background, its rows the grouped sections, in light and in dark, where
