@@ -287,12 +287,24 @@ final class StarterListTests: XCTestCase {
         }
     }
 
+    /// Body text across the readable column, at its margin of `Spacing.m` a
+    /// side, holds no more characters a line than `review check`'s
+    /// `readable_width` allows (80, a character half the text's points), at
+    /// the Mac's body size, the smallest a platform draws.
+    func testBodyTextAcrossTheReadableColumnPassesReadableWidthOnTheMac() {
+        #if os(macOS)
+        XCTAssertEqual(NSFont.preferredFont(forTextStyle: .body).pointSize, ItemDetailScreen.macBody)
+        #endif
+        let text = ItemDetailScreen.readable - 2 * DesignTokens.Spacing.m
+        XCTAssertLessThanOrEqual(text / (ItemDetailScreen.macBody * 0.5), 80, "a line \(text) pt wide")
+    }
+
     /// A regular-width iPad pane centres the detail's readable column; a pane
     /// it would nearly fill keeps the system's inset.
     func testTheDetailCentresItsReadableColumnOnlyInAWidePane() {
-        XCTAssertEqual(ItemDetailScreen.margin(1032), 236)
-        XCTAssertEqual(ItemDetailScreen.margin(640), 40)
-        XCTAssertNil(ItemDetailScreen.margin(600))
+        XCTAssertEqual(ItemDetailScreen.margin(1032), 240)
+        XCTAssertEqual(ItemDetailScreen.margin(640), 44)
+        XCTAssertNil(ItemDetailScreen.margin(592))
         XCTAssertNil(ItemDetailScreen.margin(390))
     }
 

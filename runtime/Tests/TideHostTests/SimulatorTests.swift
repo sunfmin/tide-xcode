@@ -1483,13 +1483,13 @@ final class SimulatorTests: XCTestCase {
                 XCTAssertEqual(Double(drawn) / 2, read[2], accuracy: 1, "drawn: \(said)")
                 guard scenario == "detail", let field = shown.first(where: { $0.id == "detail.note" })?.frame else { continue }
                 // The opened item's note's row, the narrowest box around it:
-                // 560 pt wide, centred in what the sidebar leaves.
+                // 552 pt wide (`ItemDetailScreen.readable`), centred in what the sidebar leaves.
                 let row = try XCTUnwrap(shown.filter { box in
                     box.role == "container" && box.frame[0] <= field[0] && box.frame[0] + box.frame[2] >= field[0] + field[2]
                         && box.frame[1] <= field[1] && box.frame[1] + box.frame[3] >= field[1] + field[3]
                 }.map(\.frame).min { $0[2] < $1[2] }, "\(shown)")
-                XCTAssertEqual(row[2], 560, accuracy: 1, "the row: \(said)")
-                XCTAssertEqual(row[0], (locale == "fa" ? 0 : width) + (1032 - width - 560) / 2, accuracy: 1, "the row: \(said)")
+                XCTAssertEqual(row[2], 552, accuracy: 1, "the row: \(said)")
+                XCTAssertEqual(row[0], (locale == "fa" ? 0 : width) + (1032 - width - 552) / 2, accuracy: 1, "the row: \(said)")
             }
         }
         for dark in [false, true] {

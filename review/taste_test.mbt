@@ -590,6 +590,22 @@ test "readable_width: a Mac field over the readable width, or a line over 80 cha
 }
 
 ///|
+test "readable_width: body text across the starter's readable column at its margin passes on the Mac" {
+  let long = "A paragraph long enough to fill a line of the column, " +
+    "so its width decides how many characters a line holds, " +
+    "and then some more words to be sure it wraps."
+  // The starter's `ItemDetailScreen.readable`, 552 pt, less 16 pt a side:
+  // 520 pt at the Mac's 13 pt, 80 characters a line.
+  let column = line("body", long, [196, 100, 520, 60], points=13.0)
+  assert_eq(finds("readable_width", [column], platform="macOS"), [])
+  // The old 560 pt column's 528 pt: 81.2 characters a line, as Pyaw's thread was.
+  let old = line("body", long, [196, 100, 528, 60], points=13.0)
+  assert_eq(finds("readable_width", [old], platform="macOS"), [
+    "readable_width:S/s#body",
+  ])
+}
+
+///|
 /// A Mac window's `Table`, a `heading` beside it: its header and two rows of
 /// three cells, each saying what `said` holds for it, the second row drawn in
 /// `fill`.
