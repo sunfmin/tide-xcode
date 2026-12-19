@@ -107,8 +107,8 @@ pub(all) struct MissingString {
 
 ///|
 /// One key a source uses: as the source writes it, the catalog's form of
-/// it (each interpolation its format specifier, or as written where the
-/// sources do not tell its type), the shape of the keys it may look up,
+/// it (each interpolation its format specifier, or `%{specifier of \(…)}`
+/// where the sources do not tell its type), the shape of the keys it may look up,
 /// where.
 priv struct Use {
   key : String
@@ -635,7 +635,7 @@ fn used(
               shaped.write_string(s)
             }
             None => {
-              form.write_string("\\(\{expr})")
+              form.write_string("%{specifier of \\(\{expr})}")
               shaped.write_string("%*")
             }
           }
@@ -669,7 +669,8 @@ fn used(
 /// an expression, in a literal in the closure `bound` (its parameter and
 /// what it maps over, see `closure_of`): the one it names (`specifier:
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
-/// a name `sources` declare an `Int`; `%lf` for a `Double` or `CGFloat`,
+/// a name `sources` declare an `Int` (or a `let` of an integer literal);
+/// arithmetic its operands'; `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
 /// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
@@ -696,9 +697,38 @@ fn specifier(
     Some(a) => a.trim().trim_end(chars="!?").to_owned()
     None => v
   }
-  if v.has_suffix(".count") ||
-    (v != "" && v.iter().all(c => c.is_ascii_digit())) {
+  if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
+  }
+  // Arithmetic (`item.rounds + 1`): its operands' one specifier, a number
+  // literal taking it as Swift does; none where one is not told (one in
+  // brackets never is) or two disagree.
+  let parts = String::from_iter(
+      v.iter().map(c => if "+-*/%".contains_char(c) { '\u{1}' } else { c }),
+    )
+    .split("\u{1}")
+    .map(p => p.trim())
+    .filter(p => p != "")
+    .collect()
+  if parts.length() > 1 {
+    let mut kind = None
+    let mut fraction = false
+    for p in parts {
+      match literal(p) {
+        "Int" => ()
+        "Double" => fraction = true
+        _ => {
+          let k = specifier(p.to_owned(), sources, bound, scope)
+          guard k is Some(_) && (kind is None || kind == k) else { return None }
+          kind = k
+        }
+      }
+    }
+    return match kind {
+      None => Some(if fraction { "%lf" } else { "%lld" })
+      Some("%lld") if fraction => None
+      k => k
+    }
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -792,20 +822,48 @@ fn word(c : Char) -> Bool {
 
 ///|
 /// The type of the first `name: Type` the sources write, `name` a whole
-/// name, as written (`Int?`, `[Double]`); none where they write none.
+/// name, as written (`Int?`, `[Double]`), else the type of the literal a
+/// `let` or `var` of it is (`let n = 108`, `Int`); none where they write
+/// neither.
 fn declared(name : String, sources : Array[(String, String)]) -> String? {
+  // The type of the first `let n = 108`, where none is written.
+  let mut inferred = None
   for s in sources {
     let mut before = ""
-    for part in s.1.split("\{name}: ") {
-      let whole = !before.rev_iter().take(1).any(c => word(c) || c == '.')
-      let t = typed(part)
-      if before != "" && whole && t != "" {
+    for part in s.1.split(name) {
+      let whole = before != "" &&
+        !before.rev_iter().take(1).any(c => word(c) || c == '.')
+      let t = typed(part.strip_prefix(": ").unwrap_or(""))
+      if whole && t != "" {
         return Some(t)
+      }
+      let value = part.trim_start(chars=" ").strip_prefix("=")
+      if whole &&
+        inferred is None &&
+        (before.has_suffix("let ") || before.has_suffix("var ")) &&
+        value is Some(value) {
+        let line = value.iter().take_while(c => !";\n".contains_char(c))
+        let t = literal(String::from_iter(line).trim())
+        inferred = if t != "" { Some(t) } else { None }
       }
       before = part.to_owned()
     }
   }
-  None
+  inferred
+}
+
+///|
+/// The type of the number literal `v`: `Int` of `108` (`1_000` too),
+/// `Double` of `0.5`; empty where it is none.
+fn literal(v : StringView) -> String {
+  let digits = (d : StringView) => {
+    d != "" && d.iter().all(c => c.is_ascii_digit() || c == '_')
+  }
+  match v.split(".").collect() {
+    [i] if digits(i) => "Int"
+    [i, f] if digits(i) && digits(f) => "Double"
+    _ => ""
+  }
 }
 
 ///|

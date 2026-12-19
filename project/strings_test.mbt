@@ -328,13 +328,13 @@ test "check: a closure's parameter is the type of the value it maps over" {
 }
 
 ///|
-test "check: an interpolation of a type the sources do not tell is named as written, never %@" {
+test "check: an interpolation of a type the sources do not tell is named as one whose specifier is to be chosen, never %@" {
   let source = "Text(\"\\($0) degrees\")\nText(\"\\(total(of: xs)) left\")"
   let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
     ("Sources/AApp/A.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "\\($0) degrees", "\\(total(of: xs)) left",
+    "%{specifier of \\($0)} degrees", "%{specifier of \\(total(of: xs))} left",
   ])
   // Its entry under any specifier is the one it may look up.
   let found = @project.Strings::new(
@@ -379,7 +379,7 @@ test "check: a closure over a dictionary, and a projected value in a closure, ar
     ("Sources/AApp/Tally.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "\\($0) counted", "\\($flag) set",
+    "%{specifier of \\($0)} counted", "%{specifier of \\($flag)} set",
   ])
 }
 
@@ -398,7 +398,7 @@ test "check: only ForEach's own closure takes its elements: not one after its mo
     ("Sources/AApp/Pick.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lf kg", "\\($0) tasks", "\\($0) pages",
+    "%lf kg", "%{specifier of \\($0)} tasks", "%{specifier of \\($0)} pages",
   ])
 }
 
@@ -448,8 +448,9 @@ test "check: a name is of the type its declaration in scope says, not another ty
     ("Sources/AApp/Plan.swift", source),
   ])
   assert_eq(strings.missing(["de"]).map(m => m.key), [
-    "%lld of %lld passed today", "%lld done", "\\(passed) first", "\\($0) weighed",
-    "%lld tallied", "\\(passed) named", "%lld laps",
+    "%lld of %lld passed today", "%lld done", "%{specifier of \\(passed)} first",
+    "%{specifier of \\($0)} weighed", "%lld tallied", "%{specifier of \\(passed)} named",
+    "%lld laps",
   ])
 }
 
@@ -520,5 +521,34 @@ test "check: catalog keys that differ only in case or punctuation name one strin
       ("Poured tonight", ["Sources/KupelaApp/Pour.swift:4"]),
       ("Poured, tonight!", ["Sources/KupelaApp/Pour.swift:5"]),
     ],
+  ])
+}
+
+///|
+test "check: a let of an integer literal in another file, and arithmetic of Int operands, are Ints" {
+  let model =
+    #|public let n = 108
+    #|struct Item {
+    #|    let rounds: Int
+    #|    let weight: Double
+    #|}
+  let screen =
+    #|struct Count: View {
+    #|    let item: Item
+    #|    var body: some View {
+    #|        Text("\(n) of \(item.count + 1)", bundle: .module)
+    #|        Text("Round \(item.rounds + 1) of \(n * 2)", bundle: .module)
+    #|        Text("\(item.weight * 0.5) kg", bundle: .module)
+    #|        Text("\(item.weight + item.rounds) mixed", bundle: .module)
+    #|        Text("\(total(of: item) + 1) left", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Model.swift", model),
+    ("Sources/AApp/Count.swift", screen),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%lld of %lld", "Round %lld of %lld", "%lf kg", "%{specifier of \\(item.weight + item.rounds)} mixed",
+    "%{specifier of \\(total(of: item) + 1)} left",
   ])
 }
