@@ -705,16 +705,16 @@
       "reason": "the rise bought the template modules' scenario and fixture tests and every locale of its catalog checked; 6 s for the suite"
     },
     {
-      "suite": "moonbit",
-      "metric": "uncovered_lines",
-      "level": 2515.0,
-      "reason": "16 lines over 5 landings (2499 to 2515, 2504 now) from #339's spacing rule rewritten on the trials' measurements, #350's contrast of text that shows no ink, #353's empty chart check and #344's chart element: each judged in review's own tests; the lines left uncovered are service code run through the built program (service/approval.mbt, service/frame.mbt, service/check.mbt), as their kept spans say"
-    },
-    {
       "suite": "tasks",
       "metric": "uncovered_lines",
       "level": 186.0,
       "reason": "the reference prototype's screens grew (124 to 186) with the compose sheet, its due day and the catalog's words the host tests draw: the rise is TasksRoot.body, a SwiftUI body drawn only where a host draws it (HostTests, MacHostTests, the webdriver tests), its states and semantics TasksTests'; kept as task 11 keeps its span"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 2572.0,
+      "reason": "the rise is project/strings.mbt's reading of the type a called function returns (tide-xcode#560: a call to a function the sources declare takes the type it returns), whose defensive branches (a generic head, a call with no closing bracket, two declarations that disagree) no fixture's sources hold; the level is back to 2566 now"
     }
   ],
   "measured": {
