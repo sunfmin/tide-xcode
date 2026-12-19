@@ -1,7 +1,7 @@
 ///|
 /// The words of a plan line that answers a signature interaction with no
 /// haptic, its reason after them (ADR 0096).
-pub let no_haptic : String = "No haptic, because"
+let no_haptic : String = "No haptic, because"
 
 ///|
 /// What the signature interaction's own feedback lacks, read from the
@@ -23,18 +23,10 @@ pub fn signature_warnings(
   let all = sources.map(s => s.1.to_array())
   let actions = sent_actions(all, scenario)
   guard !actions.is_empty() else { return [] }
-  let fields = []
-  for action in actions {
-    for field in case_fields(all, action) {
-      if !fields.contains(field) {
-        fields.push(field)
-      }
-    }
-  }
+  let fields = case_fields(all, actions)
   // Where no reducer case tells it, the action's name stands for its state.
   let names = if fields.is_empty() { actions } else { fields }
-  let answered = plan.split("\n").any(l => l.contains(no_haptic))
-  let felt = answered ||
+  let felt = plan.contains(no_haptic) ||
     all
     .iter()
     .any(text => {
@@ -85,14 +77,7 @@ fn places(text : Array[Char], what : String, whole~ : Bool) -> Array[Int32] {
   let w = what.to_array()
   let found = []
   for i in 0..<(text.length() - w.length() + 1) {
-    let mut same = true
-    for j in 0..<w.length() {
-      if text[i + j] != w[j] {
-        same = false
-        break
-      }
-    }
-    guard same else { continue }
+    guard text[i:i + w.length()] == w[:] else { continue }
     if word(w[0]) && i > 0 && word(text[i - 1]) {
       continue
     }
@@ -211,35 +196,34 @@ fn sent_actions(sources : Array[Array[Char]], id : String) -> Array[String] {
 }
 
 ///|
-/// The state's fields the reducer's `case .<action>` reads or changes:
-/// each `state.<field>` up to the next case. A field it only reads widens
+/// The state's fields the reducer's case of each of `actions` reads or
+/// changes, each once: each `state.<field>` up to the next case. A field it only reads widens
 /// what a trigger may name, so it costs a warning, never makes one.
-fn case_fields(sources : Array[Array[Char]], action : String) -> Array[String] {
+fn case_fields(
+  sources : Array[Array[Char]],
+  actions : Array[String],
+) -> Array[String] {
   let found = []
   for text in sources {
-    for at in places(text, "case .\{action}", whole=true) {
-      let rest = text[at + 6 + action.length():].to_owned()
-      // The next case starts its line: a `guard case .x` inside is none.
-      let ends = (places(rest, "case .", whole=false) +
-      places(rest, "default:", whole=false)).filter(p => {
-        let mut i = p - 1
-        while i >= 0 && (rest[i] == ' ' || rest[i] == '\t') {
-          i -= 1
-        }
-        i < 0 || rest[i] == '\n'
-      })
-      let end = ends.fold(init=rest.length(), (a, b) => {
-        if b < a {
-          b
-        } else {
-          a
-        }
-      })
-      let body = rest[:end].to_owned()
-      for s in places(body, "state.", whole=false) {
-        let field = ident_at(body, s + 6)
-        if field != "" && !found.contains(field) {
-          found.push(field)
+    for action in actions {
+      for at in places(text, "case .\{action}", whole=true) {
+        let rest = text[at + 6 + action.length():].to_owned()
+        // The next case starts its line: a `guard case .x` inside is none.
+        let ends = (places(rest, "case .", whole=false) +
+        places(rest, "default:", whole=false)).filter(p => {
+          let mut i = p - 1
+          while i >= 0 && (rest[i] == ' ' || rest[i] == '\t') {
+            i -= 1
+          }
+          i < 0 || rest[i] == '\n'
+        })
+        let end = ends.fold(init=rest.length(), Int32::min)
+        let body = rest[:end].to_owned()
+        for s in places(body, "state.", whole=false) {
+          let field = ident_at(body, s + 6)
+          if field != "" && !found.contains(field) {
+            found.push(field)
+          }
         }
       }
     }

@@ -70,8 +70,6 @@ pub fn merged_paths(Manifest) -> Array[String]
 
 pub fn module_of(String) -> Module?
 
-pub let no_haptic : String
-
 pub fn no_longer_run(Array[Step]) -> Array[String]
 
 pub let offered_suffix : String
@@ -79,8 +77,6 @@ pub let offered_suffix : String
 pub fn openapi_client(String) -> String raise DocumentError
 
 pub let openapi_path : String
-
-pub fn own_brief(String) -> Bool
 
 pub let partial_evidence_dir : String
 
@@ -151,8 +147,6 @@ pub fn target_name(@protocol.Target) -> String
 pub fn targets(Manifest) -> Array[Target]
 
 pub fn task_problems(Manifest, String?, Array[(String, String)], tests? : Array[(String, String)]) -> Array[String]
-
-pub fn task_scenario(String) -> String?
 
 pub fn template_text(String) -> String
 

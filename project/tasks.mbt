@@ -32,7 +32,7 @@ pub fn core_tasks(plan : String) -> Array[String]? {
 ///|
 /// The scenario a core task names, in its last backticks; none when it
 /// names none.
-pub fn task_scenario(task : String) -> String? {
+fn task_scenario(task : String) -> String? {
   let parts = task.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
   let n = parts.length()
   if n < 3 || parts[n - 2] == "" {
@@ -45,7 +45,7 @@ pub fn task_scenario(task : String) -> String? {
 ///|
 /// Whether the plan's Brief is the app's own, no longer the starter's: what
 /// holds an app to its own tasks and signature (ADR 0082).
-pub fn own_brief(plan : String) -> Bool {
+fn own_brief(plan : String) -> Bool {
   section(plan, "## Brief") != section(template(plan_path), "## Brief")
 }
 
