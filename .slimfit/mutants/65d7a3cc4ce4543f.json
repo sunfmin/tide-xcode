@@ -1,0 +1,40 @@
+{
+  "tree": "18301003e08b887bfcb8a400a704d5236c17e690+cafee2be7d4c508a",
+  "picker": "codex:01a28f0b-39a5-7560-b3ab-28446c7cddf5:default",
+  "author": "claude-code:c527cd6d-33ab-5fec-ab6d-793d0efcc9d9:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/spacing.mbt:31:38: replace == with != in segments [m-09c482a05ae4c0b6]",
+        "why": "The Mac tabs have no selection and their 7.5 pt gap already passes ordinary tolerance, so excluding tabs and admitting unrelated roles may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/spacing.mbt:37:30: replace && with || in segments [m-7673355499273bd6]",
+        "why": "The fixtures use aligned, touching segments and may miss unrelated controls joining solely because they share a vertical position.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/spacing.mbt:38:30: replace && with || in segments [m-dc36c76e9ad671c0]",
+        "why": "Equal-height controls on different rows could form a run despite their vertical separation, which the single-row examples do not exercise.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "review/spacing.mbt:48:10: replace joined(run[run.length() - 1].1, next.1) with true in segments [m-6367ac354122a6e4]",
+        "why": "A selected control could extend the exemption to disconnected buttons beyond its run, while the fixtures contain only one contiguous group.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "review/spacing.mbt:300:47: replace - with + in spacing [m-0c74a325c296bbbf]",
+        "why": "The selected 7 pt example exercises the extra point of reach but does not distinguish the lower half-point boundary at 6.5 pt.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 57
+}
