@@ -2253,3 +2253,33 @@ test "the reviewer weighs the signature scenario's captures: the state before an
     assert_true(told.contains(line), msg=line)
   }
 }
+
+///|
+test "contrast: the message names the colors it measured, their tokens, and the capture it read them in" {
+  let says = (fg : String, appearance : String) => {
+    let e = text("hint")
+    e["foreground"] = Json::string(fg)
+    e["background"] = Json::string(
+      if appearance == "light" {
+        "#FFFFFF"
+      } else {
+        "#000000"
+      },
+    )
+    @review.run(
+      evidence("r1", [capture("S", "s", [e], appearance~)]).captures(),
+      [],
+      system(),
+    )
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("contrast"))
+    .map(f => f.message())
+  }
+  assert_eq(says("#8E8E93", "light"), [
+    "`hint` is #8E8E93 (`text.faint`) on #FFFFFF (`surface.base`), 3.26:1, below 4.50:1, in S/s@iOS,390x844,light,en,large",
+  ])
+  // A color no token draws is named by its hex alone.
+  assert_eq(says("#333333", "dark"), [
+    "`hint` is #333333 on #000000 (`surface.base`), 1.66:1, below 4.50:1, in S/s@iOS,390x844,dark,en,large",
+  ])
+}

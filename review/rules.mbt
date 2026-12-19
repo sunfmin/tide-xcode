@@ -179,7 +179,7 @@ pub impl @help.Table for Rule with fn code(self) {
 pub impl @help.Table for Rule with fn help(self) {
   match self {
     Contrast =>
-      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (a control that is an icon or a picture, a `Canvas` or an image whatever its label says, where a caption beside the picture is judged; a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar, text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly (a turn of a conversation opened at its latest, under an iPhone's status bar or a Mac's toolbar), a row scrolled under words that do not scroll with it, as those of a bar the app insets), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1, and the text a Swift Charts `Chart` draws, its axis labels and annotations, which no host reads as an element: each `chart` is counted, and its text judged only in the image (Swift Charts' own axis grey is under 4.5:1 in light; draw it in a color token). A control's words are judged by their own color, on the fill or `Canvas` they are drawn on (an answer's bubble), whatever shapes it draws beside them; where one draws no text of SwiftUI's, as a wrapped AppKit or UIKit view, shapes may be read as words, and go in a `Canvas`. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there."
+      "Error. Visible, enabled text, a control's label and an empty field's `prompt` among it, whose `foreground` on `background` is below 4.5:1, or 3:1 at 18 pt and above or bold (AD-075). Hidden and disabled elements are not judged. Not judged either, and counted under `unjudged`: text whose color its host could not tell from the pixels (a control that is an icon or a picture, a `Canvas` or an image whatever its label says, where a caption beside the picture is judged; a Mac's switch or graphical `DatePicker`, text over a picture, text partly under a bar, text that scrolls under a bar or its scroll edge to the window's edge, wholly or partly (a turn of a conversation opened at its latest, under an iPhone's status bar or a Mac's toolbar), a row scrolled under words that do not scroll with it, as those of a bar the app insets), text of no known size between 3:1 and 4.5:1, small text `measured` up to \{smoothed * 100.0}% under what it needs, as smoothed edges measure small text that much fainter, the section headers of a Mac's sidebar, which macOS itself draws at about 2.1:1, and the text a Swift Charts `Chart` draws, its axis labels and annotations, which no host reads as an element: each `chart` is counted, and its text judged only in the image (Swift Charts' own axis grey is under 4.5:1 in light; draw it in a color token). A control's words are judged by their own color, on the fill or `Canvas` they are drawn on (an answer's bubble), whatever shapes it draws beside them; where one draws no text of SwiftUI's, as a wrapped AppKit or UIKit view, shapes may be read as words, and go in a `Canvas`. A stock section header or footer of a List or Form on iOS and iPadOS is judged, and in light fails: iOS's own grey is under 4.5:1 on the grouped background (a header's 3.6 to 3.9:1), and the app sets another. Draw each in a color token that reads there, as the starter's `text.secondary` does: `Section { … } header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`. So is an empty field's prompt there, and fails: iOS's own is about 1.7:1 in light and 2.5:1 in dark. Draw it in a token too, on iOS and iPadOS alone, `prompt: Text(…).foregroundStyle(DesignTokens.Colors.textSecondary)`: on macOS a prompt given a color leaves the caret's side of the field, and its host reads no prompt, so none is judged or counted there. A `contrast` message names what it measured: the text's color on what it is drawn on, each as `#RRGGBB` and, where one draws it, the design system's token (#8E8E93 (`text.faint`) on #FFFFFF (`surface.base`)), then the ratio, the one it needs and the capture it was read in. One finding stands for the element in every capture it fails in, listed under its captures; its message gives the first's reading, so change the color it names and capture again."
     Label =>
       "Error. A visible `button`, `link`, `toggle`, `text_field`, `slider`, `tab`, `menu`, `picker` or `back` with no `label` (AD-082). A stock control's `part` (a stepper's arrow or half, a scroller's, the switch of an iOS `Toggle`) carries its control's name: unnamed, its control is."
     Localized =>
@@ -685,7 +685,8 @@ priv enum Legible {
   NoText
   /// It reaches the contrast it needs.
   Reads
-  Faint(have~ : Double, need~ : Double)
+  /// It falls short: the colors measured, and the contrast it has and needs.
+  Faint(fg~ : @tokens.Rgb, bg~ : @tokens.Rgb, have~ : Double, need~ : Double)
   /// Nothing says whether it does, and why.
   Unsure(String)
 }
@@ -743,7 +744,7 @@ fn Capture::legible(self : Capture, e : Element) -> Legible {
       "measured so little under the contrast it needs that its smoothed edges may be all it lacks",
     )
   } else if have < need {
-    Faint(have~, need~)
+    Faint(fg~, bg~, have~, need~)
   } else if e.points is None && have < most {
     Unsure(
       "its host could not tell its text's size, and it reads only if it is large",
@@ -899,11 +900,19 @@ pub fn run(
       }
       let at = c.at(e.id)
       // Contrast and tokens.
-      if c.legible(e) is Faint(have~, need~) {
+      if c.legible(e) is Faint(fg~, bg~, have~, need~) {
+        // Each color named by its hex, and its token where one draws it.
+        let named = (rgb : @tokens.Rgb, background : @tokens.Rgb?) => {
+          match
+            system.token_of(rgb, appearance, c.variant.platform, background?) {
+            Some(token) => "\{rgb.hex()} (`\{token}`)"
+            None => rgb.hex()
+          }
+        }
         gather.add(
           Contrast.finding(
             at,
-            "`\{e.id}` is \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}",
+            "`\{e.id}` is \{named(fg, Some(bg))} on \{named(bg, None)}, \{@tokens.ratio(have)}, below \{@tokens.ratio(need)}, in \{id}",
             if c.headed_by(e) is Some(_) {
               "iOS draws a section's header in a grey of its own: give it a color token that reads on its background, as the starter's `text.secondary` does, `header: { Text(…).foregroundStyle(DesignTokens.Colors.textSecondary) }`"
             } else if e.shows_prompt() {
