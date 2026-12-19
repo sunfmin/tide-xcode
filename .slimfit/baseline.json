@@ -181,6 +181,14 @@
       "seconds": 0.45557158927211727,
       "suite_seconds": 11.587,
       "reason": "its time is a real AppKit window laying out the undo bar at 40 pt, whose drawn text it reads for a broken word: nothing cheaper lays out SwiftUI text"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.StarterListTests::testTheUndoBarHasAnEdgeOfAnotherColorInTheSidebar",
+      "kind": "slow-test",
+      "seconds": 0.2399827370564567,
+      "suite_seconds": 11.587,
+      "reason": "its time is a real AppKit window drawing the list in the sidebar, whose pixels it reads for the bar's edge: what it checks is what AppKit draws"
     }
   ],
   "kept_files": [
