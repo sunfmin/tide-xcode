@@ -495,6 +495,17 @@ fn developer(text : String) -> String? {
       }) {
       return Some("nothing but \"\{said.join(" ")}\"")
     }
+    // A generic noun and a number warn only in a line that holds nothing
+    // else (`Item 1`, never `Next, at row 48`). A count against a total,
+    // `Row 47 / 120`, reads as `Row 47 of 120`: no placeholder reads so.
+    let counted = words(line.replace_all(old="/", new=" of "))
+    if !counted
+      .iter()
+      .all(w => {
+        developer_words.contains(w) || generic_nouns.contains(w) || number(w)
+      }) {
+      continue
+    }
     for i in 1..<said.length() {
       if generic_nouns.contains(said[i - 1]) &&
         number(said[i]) &&
