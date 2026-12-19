@@ -234,6 +234,54 @@ fn starter_file(path : String) -> (String, String) {
 }
 
 ///|
+/// The template's test files, by their paths in a project named `Guide`.
+fn starter_tests() -> Array[(String, String)] {
+  [
+    "ScenarioTests", "StarterListTests", "EditorTests", "UndoTests", "RecoveryTests",
+  ].map(name => starter_file("Tests/TideStarterAppTests/\{name}.swift"))
+}
+
+///|
+test "each of the starter's flows an app may delete has its tests in a file deleted whole with it, so ScenarioTests passes unedited" {
+  let own = ["season", "identify", "look-alikes"]
+  let found = @project.task_problems(
+    flowing(own),
+    Some(guide_plan),
+    guide_sources(own),
+    tests=starter_tests(),
+  )
+  assert_eq(found.length(), 3, msg=found.join("\n"))
+  for fault in found {
+    assert_false(fault.contains("ScenarioTests.swift"), msg=fault)
+  }
+  assert_true(
+    found[0].contains("Tests/GuideAppTests/EditorTests.swift"),
+    msg=found[0],
+  )
+  assert_true(
+    found[1].contains("Tests/GuideAppTests/UndoTests.swift"),
+    msg=found[1],
+  )
+  assert_true(
+    found[2].contains("Tests/GuideAppTests/RecoveryTests.swift"),
+    msg=found[2],
+  )
+  // Of StarterListTests, which a sidebar keeps, the tests that hold the undo
+  // bar are those named for it, as `help screens` says to delete them.
+  let list = @project.template_text(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  for case in list.split("func test").to_array()[1:] {
+    let case = case.to_owned()
+    let name = case.split("(").next().unwrap().to_owned()
+    let marked = [
+      "UndoBar", "DeletionUndo", "StarterID.undo", "undoDelete", "undoable", "UndoTests.",
+    ].any(mark => case.contains(mark))
+    assert_eq(marked, name.contains("UndoBar"), msg=name)
+  }
+}
+
+///|
 test "an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery" {
   let own = ["season", "identify", "look-alikes"]
   let sources = guide_sources(own) +
@@ -242,10 +290,7 @@ test "an app of its own subject keeps none of the starter's flows its core tasks
       starter_file("Sources/TideStarterApp/Model.swift"),
       starter_file("Sources/TideStarterApp/Screens.swift"),
     ]
-  let tests = [
-    starter_file("Tests/TideStarterAppTests/StarterListTests.swift"),
-    starter_file("Tests/TideStarterAppTests/ScenarioTests.swift"),
-  ]
+  let tests = starter_tests()
   let found = @project.task_problems(
     flowing(own),
     Some(guide_plan),
@@ -256,7 +301,7 @@ test "an app of its own subject keeps none of the starter's flows its core tasks
   assert_true(found[0].contains("the starter's editor sheet"), msg=found[0])
   assert_true(
     found[0].contains("Sources/GuideApp/Screens.swift") &&
-    found[0].contains("Tests/GuideAppTests/ScenarioTests.swift"),
+    found[0].contains("Tests/GuideAppTests/EditorTests.swift"),
     msg=found[0],
   )
   assert_true(found[1].contains("the starter's undo bar"), msg=found[1])

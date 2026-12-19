@@ -5,44 +5,17 @@ import XCTest
 
 @testable import TideStarterApp
 
-/// The app's behaviour, whatever shape its first screen takes: its
-/// scenarios, adding and editing, deleting and undo, the window's title,
-/// toolbar and least size, the states with no items, the catalog. The to-do
-/// list's own layout, its sidebar's rows and the pane beside them, is
+/// The app's behaviour, whatever shape its first screen takes and whichever
+/// of the starter's flows it keeps: its scenarios, opening and ticking, the
+/// window's title, toolbar and least size, the states with no items, the
+/// catalog. Each flow an app may delete (ADR 0093) has its tests in a file of
+/// its own, deleted whole with it: the editor sheet's `EditorTests`, the undo
+/// bar's `UndoTests`, the recovery's `RecoveryTests`. The to-do list's own
+/// layout, its sidebar's rows and the pane beside them, is
 /// `StarterListTests`', which an app whose first screen takes the wide place
-/// deletes with the list (`tide-xcode help design`, `wide`).
-final class ScenarioTests: XCTestCase {
-    /// The sample's first three items, by whatever ids it gives them: the
-    /// tests read the sample, so an app's own, of any size, keeps them green.
-    /// Those that start from `detail` take the item it opens from it, `opened`.
-    let first = TideStarter.sample[0].id, second = TideStarter.sample[1].id, third = TideStarter.sample[2].id
-
-    /// The item the `detail` scenario opens, read from its own state, so
-    /// an app's `detail` may open any item of its sample.
-    let opened: String = {
-        guard case .detail(let id)? = TideStarter.scenarios.first(where: { $0.id == "detail" })!.state.path.last else {
-            preconditionFailure("the detail scenario opens an item")
-        }
-        return id
-    }()
-
-    /// An item as the tests compare one they add: its id, title and note, so
-    /// an app's `Item` may gain fields the tests do not name.
-    func fields(_ item: Item?) -> [String]? {
-        item.map { [$0.id, $0.title, $0.note] }
-    }
-
-    /// The editor's draft by the fields the starter edits, so `Draft` may
-    /// gain fields too.
-    func fields(_ draft: Draft?) -> [String?]? {
-        draft.map { [$0.id, $0.title, $0.note] }
-    }
-
-    /// The sample's ids, in its order, with the deleted ones gone.
-    func ids(without deleted: String...) -> [String] {
-        TideStarter.sample.map(\.id).filter { !deleted.contains($0) }
-    }
-
+/// deletes with the list (`tide-xcode help design`, `wide`). This file holds
+/// none of those, so it passes unedited without them.
+final class ScenarioTests: XCTestCase, ReadsTheSample {
     func testEveryScenarioMeetsItsExpectations() {
         for scenario in TideStarter.scenarios {
             XCTAssertEqual(scenario.failures(), [], scenario.id)
@@ -80,167 +53,10 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
-    func testAFailedLoadRecoversOnRetry() {
-        var run = TideStarter.scenarios.first { $0.id == "recovered" }!.start
-        run.send(.refresh)
-        run.advance(300)
-        XCTAssertEqual(run.state.list, .failed(TideStarter.failure))
-        run.send(.refresh)
-        run.advance(300)
-        XCTAssertEqual(run.state.list, .loaded(TideStarter.sample))
-    }
-
-    /// Add asks for nothing first: it opens the editor on an empty draft,
-    /// and only its Add puts what was typed in the list.
-    func testAddOpensTheEditorAndTheItemIsAddedOnlyByItsAdd() {
-        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
-        XCTAssertEqual(fields(run.state.editor), [nil, "", ""])
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-        run.send(.editTitle(text: "Milk"))
-        run.send(.editNote(text: "Oat"))
-        XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is added while it is typed")
-        run.send(.save)
-        XCTAssertNil(run.state.editor)
-        XCTAssertEqual(Array(run.state.items.dropLast()), TideStarter.sample)
-        XCTAssertEqual(fields(run.state.items.last), ["item-1", "Milk", "Oat"])
-        XCTAssertEqual(run.state.path, [])
-    }
-
-    /// Edit opens the editor on the opened item's title and note; Save
-    /// changes them alone, keeping done and every other field an app's
-    /// `Item` gains, and the item stays open.
-    func testEditOpensTheEditorOnTheOpenedItemAndSaveChangesIt() {
-        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.toggle(id: opened))
-        let at = run.state.items.firstIndex { $0.id == opened }!
-        let item = run.state.items[at]
-        XCTAssertNotEqual(item.done, TideStarter.sample[at].done, "ticking flips the opened item, done or not in the sample")
-        run.send(.edit)
-        XCTAssertEqual(fields(run.state.editor), [item.id, item.title, item.note])
-        run.send(.editNote(text: "Tuesday"))
-        run.send(.save)
-        var saved = item
-        saved.note = "Tuesday"
-        XCTAssertEqual(run.state.items[at], saved)
-        XCTAssertEqual(run.state.path, [.detail(item.id)])
-        var none = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        none.send(.edit)
-        XCTAssertNil(none.state.editor, "with no item open there is nothing to edit")
-    }
-
-    /// Cancel drops what was typed, of a new item or the opened one.
-    func testCancelDropsTheDraft() {
-        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.edit)
-        run.send(.editTitle(text: "Milk"))
-        run.send(.cancel)
-        run.send(.add)
-        run.send(.editTitle(text: "Eggs"))
-        run.send(.cancel)
-        XCTAssertNil(run.state.editor)
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-    }
-
-    /// One action, one name: the bar's + and the empty list's button add alike.
-    func testBothWaysToAddOnAnEmptyListHaveOneLabel() {
-        let run = TideStarter.scenarios.first { $0.id == "list-empty" }!.finish
-        let adds = TideStarter.semantics(of: run.state).filter { [StarterID.add, StarterID.addFirst].contains($0.id) }
-        XCTAssertEqual(adds.count, 2)
-        XCTAssertEqual(adds[0].label, adds[1].label)
-    }
-
-    /// The editor is a sheet over the opened item, which is still open under
-    /// it once the new one is added.
-    func testAddingWhileAnItemIsOpenKeepsItOpen() {
-        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.add)
-        run.send(.editTitle(text: "Milk"))
-        run.send(.save)
-        XCTAssertEqual(run.state.path, [.detail(opened)])
-        XCTAssertEqual(run.state.items.last?.title, "Milk")
-    }
-
-    /// Add and Save with no title keep the sheet open and say what it lacks,
-    /// changing nothing: an item always has a title.
-    func testSavingWithNoTitleSaysSoAndChangesNothing() {
-        func said(_ state: AppState) -> Bool { TideStarter.semantics(of: state).contains { $0.id == StarterID.untitled } }
-        var run = TideStarter.scenarios.first { $0.id == "new-item" }!.finish
-        XCTAssertFalse(said(run.state))
-        run.send(.editTitle(text: "  "))
-        run.send(.save)
-        XCTAssertTrue(said(run.state))
-        XCTAssertNotNil(run.state.editor)
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-        run.send(.cancel)
-        run.send(.open(id: first))
-        run.send(.edit)
-        run.send(.editTitle(text: ""))
-        run.send(.save)
-        XCTAssertTrue(said(run.state))
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-    }
-
     func testOpeningAnItemTheListDoesNotHoldChangesNothing() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
         run.send(.open(id: "gone"))
         XCTAssertEqual(run.state.path, [])
-    }
-
-    /// Deleting asks nothing, as Undo takes it back: an item of the list,
-    /// with another opened or none, leaves what is open as it is.
-    func testDeletingAnItemNotOpenedTakesItAloneFromTheList() {
-        for path in [[], [Route.detail(first)]] {
-            var run = Run<TideStarter>(state: AppState(path: path, list: .loaded(TideStarter.sample)), world: World(fixtures: TideStarter.loadsSample))
-            run.send(.delete(id: second))
-            XCTAssertEqual(run.state.items.map(\.id), ids(without: second))
-            XCTAssertEqual(run.state.path, path)
-            run.send(.delete(id: "gone"))
-            XCTAssertEqual(run.state.deletions.count, 1, "an item the list does not hold is not deleted")
-        }
-    }
-
-    func testDeletingTheOpenedItemClosesIt() {
-        var run = TideStarter.scenarios.first { $0.id == "detail" }!.start
-        run.send(.delete(id: opened))
-        XCTAssertEqual(run.state.items.map(\.id), ids(without: opened))
-        XCTAssertEqual(run.state.path, [])
-    }
-
-    /// Each Undo puts the last one deleted back where it was, done or not.
-    func testUndoPutsDeletedItemsBackOneByOneWhereTheyWere() {
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        run.send(.delete(id: second))
-        run.send(.delete(id: first))
-        run.send(.undoDelete)
-        XCTAssertEqual(run.state.items.map(\.id), ids(without: second))
-        run.send(.undoDelete)
-        XCTAssertEqual(run.state.items, TideStarter.sample)
-        run.send(.undoDelete)
-        XCTAssertEqual(run.state.items, TideStarter.sample, "nothing is left to undo")
-    }
-
-    /// The list offers Undo until the next thing done; the system's Undo
-    /// still takes the deletion back after it.
-    func testTheListOffersUndoUntilTheNextThingDone() {
-        func offered(_ state: AppState) -> Bool { TideStarter.semantics(of: state).contains { $0.id == StarterID.undo } }
-        var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        XCTAssertFalse(offered(run.state))
-        run.send(.delete(id: second))
-        XCTAssertTrue(offered(run.state))
-        run.send(.toggle(id: first))
-        XCTAssertFalse(offered(run.state))
-        run.send(.undoDelete)
-        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-    }
-
-    /// A list loaded anew holds what the service does: nothing deleted from
-    /// the one before is put back into it.
-    func testLoadingAgainLeavesNothingToUndo() {
-        var run = TideStarter.scenarios.first { $0.id == "delete-item" }!.finish
-        run.send(.refresh)
-        run.advance(300)
-        run.send(.undoDelete)
-        XCTAssertEqual(run.state, AppState(list: .loaded(TideStarter.sample)))
     }
 
     func testTickingAnItemFromTheListOpensNothing() {
@@ -266,97 +82,26 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(run.state.items[0], ticked)
     }
 
+    /// The opened item shows more than its row: its detail says, as text,
+    /// something the list does not, and holds no field. The starter's is the
+    /// note, said where an item has one; an item with none still opens to
+    /// more than its row, as an app's own facts may stand in the note's
+    /// place (a sign's code and look-alikes).
+    func testTheOpenedItemShowsMoreThanItsRow() {
+        let list = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).map(\.label)
+        for item in TideStarter.sample {
+            let said = TideStarter.semantics(of: AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample)))
+            XCTAssertFalse(said.contains { $0.role == "field" }, "\(item.id): the opened item is read: no field")
+            let more = said.filter { text in text.role == "text" && !text.label.isEmpty && !list.contains { $0.contains(text.label) } }
+            XCTAssertFalse(more.isEmpty, "\(item.id): the opened item says nothing as text that its row does not")
+            if !item.note.isEmpty {
+                XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note, item.id)
+                XCTAssertFalse(list.contains { $0.contains(item.note) }, "\(item.id): the list does not say the note")
+            }
+        }
+    }
+
     #if os(macOS)
-    /// The system's Undo and Redo, the Edit menu's, follow each deletion,
-    /// and one the list's own Undo took back is no longer theirs.
-    @MainActor
-    func testTheSystemsUndoAndRedoFollowDeletions() {
-        var state = AppState(list: .loaded(TideStarter.sample))
-        var world = World<AppAction, AppFixtures>(fixtures: TideStarter.loadsSample)
-        let manager = UndoManager()
-        manager.groupsByEvent = false
-        let undo = DeletionUndo()
-        func send(_ action: AppAction) {
-            TideStarter.reduce(&state, action, &world)
-            undo.follow(state.deletions, manager, send: send)
-        }
-        func shown() -> [String] { state.items.map(\.id) }
-        send(.delete(id: second))
-        send(.delete(id: first))
-        XCTAssertEqual(manager.undoActionName, String(localized: StarterWord.deleteItem))
-        manager.undo()
-        XCTAssertEqual(shown(), ids(without: second))
-        manager.redo()
-        XCTAssertEqual(shown(), ids(without: second, first))
-        manager.undo()
-        manager.undo()
-        XCTAssertEqual(state.items, TideStarter.sample)
-        XCTAssertFalse(manager.canUndo)
-        send(.delete(id: third))
-        send(.undoDelete)
-        XCTAssertFalse(manager.canUndo)
-    }
-
-    /// Delete, where the window holds the items, deletes the opened one, and
-    /// the window's own Undo takes it back: the sidebar's list in the split
-    /// view, or the content a wide layout lays across the window, made
-    /// focusable for it (`tide-xcode help design`).
-    @MainActor
-    func testTheDeleteKeyDeletesTheSelectedItemAndTheWindowUndoesIt() throws {
-        let app = Shown(AppState(path: [.detail(second)], list: .loaded(TideStarter.sample)))
-        let window = NSWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 500),
-            styleMask: [.titled], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: ShownApp(app: app))
-        window.orderBack(nil)
-        defer { window.close() }
-        // The items' column, wherever the window has it: the first a split
-        // view arranges, the sidebar's or the content's of a wide layout
-        // (its inspector beside it), not the opened item's pane; the whole
-        // window where there is no split view.
-        func splits(_ views: [NSView]) -> NSSplitView? {
-            guard !views.isEmpty else { return nil }
-            return views.lazy.compactMap { $0 as? NSSplitView }.first ?? splits(views.flatMap(\.subviews))
-        }
-        func column() -> NSView? { splits([window.contentView].compactMap { $0 })?.arrangedSubviews.first ?? window.contentView }
-        // The first view there to take the keys itself: the sidebar's table,
-        // or what stands in the window's key loop for a focusable view; not a
-        // text, where Delete edits the words (a field, or a selectable text
-        // SwiftUI draws in an AppKitTextInteractionView, as a grouped form's
-        // LabeledContent value), nor the scroll view around a list.
-        func items(_ view: NSView?) -> NSView? {
-            guard let view else { return nil }
-            let text = view is NSTextField || view is NSText || view is NSTextInputClient || "\(type(of: view))".contains("Text")
-            let passes = text || view is NSScrollView || view is NSClipView
-            if view.acceptsFirstResponder, !passes { return view }
-            return view.subviews.lazy.compactMap(items).first
-        }
-        func wait(_ done: () -> Bool) {
-            let end = Date().addingTimeInterval(5)
-            while Date() < end, !done() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-        }
-        wait { items(column()) != nil }
-        let place = column() === window.contentView ? "the window" : "the window's first column, the items' beside the opened one"
-        let focused = try XCTUnwrap(items(column()), "nothing but a text takes the focus in \(place)")
-        window.makeFirstResponder(focused)
-        let press = try XCTUnwrap(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
-            characters: "\u{7f}", charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: 51
-        ))
-        // Pressed until heard: the list takes the key some turns after the
-        // window hands it the focus. With nothing selected it deletes nothing.
-        wait { window.firstResponder?.keyDown(with: press); return app.run.state.items.count < TideStarter.sample.count }
-        XCTAssertEqual(
-            app.run.state.items.map(\.id), ids(without: second),
-            "Delete on \(type(of: focused)) in \(place) deleted nothing: give the view holding the items .onDeleteCommand, and .focusable() where it is no List"
-        )
-        wait { window.undoManager?.canUndo == true }
-        window.undoManager?.undo()
-        XCTAssertEqual(app.run.state.items, TideStarter.sample)
-    }
-
     /// The Mac window is titled by the item beside the list
     /// (`AppRoot.opened(in:)`), and by the list with none; its toolbar holds the same items in every scenario, the +
     /// among them: none comes or goes as loading ends.
@@ -460,89 +205,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(loading.minX, failed.minX, accuracy: 8)
         XCTAssertEqual(loading.maxX, failed.maxX, accuracy: 8)
     }
-    /// A row of the stack is the bar's own color, or nearly: an edge all
-    /// round it shows the undo bar as one, in both appearances.
-    @MainActor
-    func testTheUndoBarHasAnEdgeOfAnotherColor() throws {
-        try Self.undoBarHasAnEdge("stack") { ItemListScreen(list: .loaded(TideStarter.sample), undoable: true) { _ in } }
-    }
-
-    /// Content that scrolls, as an app under `wide` gives the list, and a
-    /// deletion: the Mac's undo bar stands over the scroll view, never in its
-    /// top inset, where the toolbar's scroll edge blurs it.
-    @MainActor
-    func testTheMacsUndoBarStandsOverTheScrollViewNotInItsInset() throws {
-        func scrolled(undoable: Bool) throws -> (top: CGFloat, inset: CGFloat) {
-            let window = NSWindow(
-                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
-                styleMask: [.titled], backing: .buffered, defer: false
-            )
-            window.isReleasedWhenClosed = false
-            let rows = ScrollView { VStack { ForEach(0..<40, id: \.self) { Text(verbatim: "Row \($0)") } } }
-            window.contentView = NSHostingView(rootView: ItemListScreen.placing(rows, sidebar: false, undoable: undoable) { _ in })
-            window.orderBack(nil)
-            defer { window.close() }
-            let view = try XCTUnwrap(window.contentView)
-            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
-            let end = Date().addingTimeInterval(5)
-            while Date() < end, scroll(view) == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-            view.layoutSubtreeIfNeeded()
-            let found = try XCTUnwrap(scroll(view))
-            let frame = found.convert(found.bounds, to: nil)
-            return (view.bounds.height - frame.maxY, found.contentInsets.top + found.contentView.contentInsets.top)
-        }
-        let (plain, offered) = (try scrolled(undoable: false), try scrolled(undoable: true))
-        XCTAssertGreaterThanOrEqual(offered.top - plain.top, 32, "the bar is over the scroll view")
-        XCTAssertEqual(offered.inset, plain.inset, "nothing stands in the scroll view's top inset")
-    }
-
-    /// The undo bar `list` draws has an edge of another color than what is
-    /// beside it and than the bar inside it, in both appearances. Read at the
-    /// top, where the Mac puts the bar (AD-019), from its leading edge,
-    /// wherever the app's margin sets it.
-    @MainActor
-    static func undoBarHasAnEdge(_ shape: String, _ list: () -> some View) throws {
-        for name in [NSAppearance.Name.aqua, .darkAqua] {
-            let window = NSWindow(
-                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
-                styleMask: [.titled], backing: .buffered, defer: false
-            )
-            window.isReleasedWhenClosed = false
-            window.appearance = NSAppearance(named: name)
-            window.contentView = NSHostingView(rootView: list())
-            window.orderBack(nil)
-            defer { window.close() }
-            let view = try XCTUnwrap(window.contentView)
-            // What is beside the bar, the bar's edge, and the bar inside
-            // it, along a line through the bar near the window's top: the
-            // edge is the first pixel in from the window's side that differs
-            // from the side's, and its most different within a point.
-            func brightness() throws -> (beside: CGFloat, edge: CGFloat, bar: CGFloat) {
-                let image = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-                view.cacheDisplay(in: view.bounds, to: image)
-                let scale = CGFloat(image.pixelsWide) / view.bounds.width
-                let y = Int((DesignTokens.Spacing.s + DesignTokens.Spacing.m) * scale)
-                func at(_ x: Int) throws -> CGFloat {
-                    try XCTUnwrap(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)).brightnessComponent
-                }
-                let beside = try at(Int(scale))
-                let within = Int(view.bounds.width / 3 * scale)
-                guard let start = try (Int(scale)..<within).first(where: { abs(try at($0) - beside) >= 0.04 }) else {
-                    return (beside, beside, beside)
-                }
-                let edge = try (start..<start + Int(scale)).map(at).max { abs($0 - beside) < abs($1 - beside) }!
-                return (beside, edge, try at(start + Int(4 * scale)))
-            }
-            var drawn = try brightness()
-            let end = Date().addingTimeInterval(5)
-            while Date() < end, abs(drawn.edge - drawn.beside) < 0.04 {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-                drawn = try brightness()
-            }
-            XCTAssertGreaterThan(abs(drawn.edge - drawn.beside), 0.04, "\(name.rawValue), \(shape): beside the bar, \(drawn)")
-            XCTAssertGreaterThan(abs(drawn.edge - drawn.bar), 0.04, "\(name.rawValue), \(shape): around the bar, \(drawn)")
-        }
-    }
 
     /// Where `view` draws anything in a frame of that size, from its top
     /// left; nil where it draws nothing.
@@ -550,94 +212,6 @@ final class ScenarioTests: XCTestCase {
     static func ink(_ view: some View, width: CGFloat, height: CGFloat) throws -> CGRect? {
         let lines = try lines(view, width: width, height: height)
         return lines.first.map { lines.reduce($0) { $0.union($1) } }
-    }
-
-    /// The editor on a new item opens with the cursor in its title. SwiftUI
-    /// drops a request for focus that the window refuses, so the title's is
-    /// made again until it is taken. (On the Mac a sheet's first field takes
-    /// the focus of itself, so an item with a title is not asked.)
-    @MainActor
-    func testANewItemsEditorOpensWithTheCursorInItsTitle() {
-        /// Refuses the first `refusals` views that ask for its focus.
-        class RefusingWindow: NSWindow {
-            var refusals = 0
-
-            override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-                guard responder is NSView, refusals > 0 else { return super.makeFirstResponder(responder) }
-                refusals -= 1
-                return false
-            }
-        }
-        func editing(_ draft: Draft, refusals: Int = 0) -> Bool {
-            let window = RefusingWindow(
-                contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
-                styleMask: [.titled], backing: .buffered, defer: false
-            )
-            window.isReleasedWhenClosed = false
-            window.refusals = refusals
-            window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: draft) { _ in })
-            window.orderBack(nil)
-            defer { window.close() }
-            let end = Date().addingTimeInterval(5)
-            while Date() < end, !(window.firstResponder is NSTextView) {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            }
-            return window.firstResponder is NSTextView
-        }
-        XCTAssertTrue(editing(Draft()))
-        XCTAssertTrue(editing(Draft(), refusals: 2))
-    }
-
-    /// The Mac's grouped form draws each field's label at its leading edge:
-    /// a prompt of the same words at its trailing edge would say the name
-    /// twice, "Title … Title". Each field there shows its name once, its
-    /// prompt not its label, however many fields the editor has and whatever
-    /// they are called: each one's label is read from the form.
-    @MainActor
-    func testTheMacEditorSaysEachFieldsNameOnce() throws {
-        // SwiftUI tells which words name an AppKit field only to an
-        // assistive app, which says it is there by this attribute of the
-        // application (set by its selector: the setter is deprecated, and no
-        // other sets it), and asks for the window's elements.
-        func assist(_ on: Bool) {
-            let set = NSSelectorFromString("accessibilitySetValue:forAttribute:")
-            _ = NSApplication.shared.perform(set, with: NSNumber(value: on), with: "AXEnhancedUserInterface")
-        }
-        assist(true)
-        defer { assist(false) }
-        let window = NSWindow(
-            contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 400),
-            styleMask: [.titled], backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: ItemEditorScreen(draft: Draft()) { _ in })
-        window.orderBack(nil)
-        defer { window.close() }
-        func fields(in view: NSView) -> [NSTextField] {
-            view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? [] + fields(in: $0) }
-        }
-        // The editor's fields, once it has some and their count has held
-        // for ten turns of the run loop.
-        var editable: [NSTextField] = []
-        var held = 0
-        let end = Date().addingTimeInterval(5)
-        while Date() < end, editable.isEmpty || held < 10 {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-            let content = try XCTUnwrap(window.contentView)
-            _ = content.accessibilityChildren()
-            let now = fields(in: content).filter(\.isEditable)
-            held = now.count == editable.count ? held + 1 : 0
-            editable = now
-        }
-        XCTAssertFalse(editable.isEmpty, "the editor's fields")
-        for field in editable {
-            // The words the form draws at its leading edge, its title.
-            let title = field.cell?.accessibilityTitleUIElement() as? NSObject
-            let label = title?.value(forKey: "accessibilityValue") as? String ?? ""
-            let prompt = field.placeholderString ?? field.placeholderAttributedString?.string ?? ""
-            XCTAssertFalse(label.isEmpty, "a field without a label, its prompt \"\(prompt)\"")
-            XCTAssertNotEqual(prompt, label, "a field's prompt says its label again: \(prompt)")
-        }
     }
     #endif
 
@@ -681,36 +255,6 @@ final class ScenarioTests: XCTestCase {
         }
     }
 
-    func testTheAddedScenarioNamesItsItem() {
-        let run = TideStarter.scenarios.first { $0.id == "add-item" }!.finish
-        XCTAssertEqual(fields(run.state.items.last), ["item-1", TideStarter.added, TideStarter.addedNote])
-    }
-
-    /// The opened item shows more than its row: its detail says, as text,
-    /// something the list does not, and holds no field. The starter's is the
-    /// note, said where an item has one; an item with none still opens to
-    /// more than its row, as an app's own facts may stand in the note's
-    /// place (a sign's code and look-alikes).
-    func testTheOpenedItemShowsMoreThanItsRow() {
-        let list = TideStarter.semantics(of: AppState(list: .loaded(TideStarter.sample))).map(\.label)
-        for item in TideStarter.sample {
-            let said = TideStarter.semantics(of: AppState(path: [.detail(item.id)], list: .loaded(TideStarter.sample)))
-            XCTAssertFalse(said.contains { $0.role == "field" }, "\(item.id): the opened item is read: no field")
-            let more = said.filter { text in text.role == "text" && !text.label.isEmpty && !list.contains { $0.contains(text.label) } }
-            XCTAssertFalse(more.isEmpty, "\(item.id): the opened item says nothing as text that its row does not")
-            if !item.note.isEmpty {
-                XCTAssertEqual(said.first { $0.id == StarterID.note }?.label, item.note, item.id)
-                XCTAssertFalse(list.contains { $0.contains(item.note) }, "\(item.id): the list does not say the note")
-            }
-        }
-    }
-
-    func testEditingRenamesTheOpenedItemAndKeepsItsPlace() {
-        let run = TideStarter.scenarios.first { $0.id == "edit-item" }!.finish
-        XCTAssertEqual(run.state.items.map(\.id), TideStarter.sample.map(\.id))
-        XCTAssertEqual(run.state.items.first?.title, TideStarter.renamed)
-        XCTAssertEqual(run.state.items.first?.done, TideStarter.sample.first?.done)
-    }
 
     func testTheAppLaunchesOnTheFixtures() {
         var run = TideStarter.launch
@@ -772,16 +316,22 @@ final class ScenarioTests: XCTestCase {
     }
 }
 
-#if os(macOS)
-/// The app's screens on a run of their own, as the app's store holds it.
-@MainActor @Observable
-private final class Shown {
-    var run: Run<TideStarter>
-    init(_ state: AppState) { run = Run(state: state, world: World(fixtures: TideStarter.loadsSample)) }
-}
+/// What the starter's tests read of the sample, by whatever ids it gives its
+/// items, so an app's own, of any size, keeps them green.
+protocol ReadsTheSample {}
 
-private struct ShownApp: View {
-    let app: Shown
-    var body: some View { TideStarter.view(app.run.state) { app.run.send($0) } }
+extension ReadsTheSample {
+    /// The sample's first three items.
+    var first: String { TideStarter.sample[0].id }
+    var second: String { TideStarter.sample[1].id }
+    var third: String { TideStarter.sample[2].id }
+
+    /// The item the `detail` scenario opens, read from its own state, so
+    /// an app's `detail` may open any item of its sample.
+    var opened: String {
+        guard case .detail(let id)? = TideStarter.scenarios.first(where: { $0.id == "detail" })!.state.path.last else {
+            preconditionFailure("the detail scenario opens an item")
+        }
+        return id
+    }
 }
-#endif

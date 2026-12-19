@@ -10,8 +10,9 @@ import XCTest
 /// margin in that pane. An app whose first screen takes the wide place
 /// instead (`tide-xcode help design`, `wide`), a drawing, a grid or a chart,
 /// deletes this file with the list; `ScenarioTests` holds what any shape
-/// keeps (adding, undo, the window's toolbar, the catalog), and compiles and
-/// passes without it.
+/// keeps (the scenarios, the window's toolbar, the catalog), and compiles and
+/// passes without it. An app that keeps the sidebar and deletes the undo bar
+/// (ADR 0093) deletes, with `UndoTests`, the tests here named for `UndoBar`.
 final class StarterListTests: XCTestCase {
     #if os(macOS)
     /// A row selected in the sidebar opens in place of the one opened.
@@ -322,7 +323,7 @@ final class StarterListTests: XCTestCase {
     /// shows the undo bar as one, in both appearances.
     @MainActor
     func testTheUndoBarHasAnEdgeOfAnotherColorInTheSidebar() throws {
-        try ScenarioTests.undoBarHasAnEdge("sidebar") {
+        try UndoTests.undoBarHasAnEdge("sidebar") {
             ItemListScreen(list: .loaded(TideStarter.sample), sidebar: true, undoable: true) { _ in }
         }
     }
