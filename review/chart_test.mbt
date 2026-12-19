@@ -157,6 +157,14 @@ test "chart_empty: Somn's v1, a chart drawing only its grid, a rule and its labe
   let said = ToJson::to_json(finding).stringify()
   assert_true(said.contains("\"severity\":\"warning\""), msg=said)
   assert_true(said.contains("check the marks' scale types"), msg=said)
+  // Both silent causes: `height:` on a numeric `y`, a `.ratio` width on a
+  // numeric scale, which drew no bar of Yomgir's rain chart in its v1.
+  assert_true(
+    said.contains("`height:` draws nothing on a numeric `y`"),
+    msg=said,
+  )
+  assert_true(said.contains("`.ratio(…)` on a numeric scale"), msg=said)
+  assert_true(said.contains("`.fixed(6)`"), msg=said)
 }
 
 ///|
