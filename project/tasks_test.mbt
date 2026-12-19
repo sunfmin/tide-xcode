@@ -26,7 +26,7 @@ let guide_plan : String =
   #|
   #|## Core tasks
   #|
-  #|- See what grows this month: `season`
+  #|- Signature interaction: a drag along the year's strip turns the guide to that month: `season`
   #|- Tell what I am holding: `identify`
   #|- Tell it from its look-alikes: `look-alikes`
   #|
@@ -106,9 +106,10 @@ test "an app of its own subject that keeps the starter's tasks and scenarios is 
     Some(reskinned),
     starter_sources(),
   )
-  assert_eq(found.length(), 2)
+  assert_eq(found.length(), 3)
   assert_true(found[0].contains("its core tasks are still the starter's"))
-  assert_true(found[1].contains("still exactly the starter's to-do flows"))
+  assert_true(found[1].contains("`complete-item`, one of the starter's"))
+  assert_true(found[2].contains("still exactly the starter's to-do flows"))
 }
 
 ///|
@@ -167,4 +168,43 @@ test "a scenario is declared by a call of `Scenario` alone, each id once" {
     ),
   ]
   assert_eq(@project.declared_scenarios(sources), ["one", "three"])
+}
+
+///|
+test "an app of its own subject names its signature interaction as a core task, in a scenario of its own" {
+  let own = ["season", "identify", "look-alikes"]
+  let sources = guide_sources(own + ["detail"])
+  // A plan whose signature is no core task is refused.
+  let unsigned = guide_plan.replace(
+    old="- Signature interaction: a drag along the year's strip turns the guide to that month: `season`",
+    new="- See what grows this month: `season`",
+  )
+  let found = @project.task_problems(flowing(own), Some(unsigned), sources)
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("names no signature interaction"))
+  // One that names a starter's scenario for it is refused.
+  let starter = ["detail", "identify", "look-alikes"]
+  let found = @project.task_problems(
+    flowing(starter),
+    Some(guide_plan.replace(old=": `season`", new=": `detail`")),
+    sources,
+  )
+  assert_eq(found.length(), 1)
+  assert_true(found[0].contains("`detail`, one of the starter's"))
+  for s in ["list-loaded", "edit-item"] {
+    let found = @project.task_problems(
+      flowing([s, "identify", "look-alikes"]),
+      Some(guide_plan.replace(old=": `season`", new=": `\{s}`")),
+      guide_sources(own + [s]),
+    )
+    assert_true(found[0].contains("`\{s}`, one of the starter's"), msg=s)
+  }
+  // A starter's plan, Brief and all, names its own: tick it off.
+  assert_eq(
+    @project.core_tasks(starter_plan())
+    .unwrap()
+    .filter(t => t.has_prefix("Signature interaction: "))
+    .length(),
+    1,
+  )
 }

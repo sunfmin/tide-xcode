@@ -2240,3 +2240,16 @@ test "a record keeps `captures` and `inputs` in its JSON only when it has some" 
   guard ToJson::to_json(record) is Object(o) else { fail("not an object") }
   assert_true(o.get("captures") is None && o.get("inputs") is None)
 }
+
+///|
+test "the reviewer weighs the signature scenario's captures: the state before and after the interaction the plan describes" {
+  let told = @review.instructions
+  for
+    line in [
+      "names the app's signature interaction, a line `- Signature interaction:",
+      "the state before the interaction and the state after it", "AD-152 first in its `guidance` and its `element` null, when they do not",
+      "Raise nothing about it when no capture of that scenario is in scope",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}

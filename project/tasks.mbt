@@ -68,11 +68,17 @@ pub fn starter_scenarios(modules~ : Bool = false) -> Array[String] {
 }
 
 ///|
+/// The prefix of the core task that is the plan's signature interaction,
+/// the one its winning concept names (ADR 0091).
+pub let signature_task : String = "Signature interaction: "
+
+///|
 /// What the design plan's core tasks lack, each a sentence naming one thing
 /// and what it may be (ADR 0082). `plan` is the project's plan, none when it
 /// has none; `sources` its app's Swift sources, by path. An app whose Brief
 /// is not the starter's keeps neither the starter's tasks nor exactly its
-/// scenarios.
+/// scenarios, and names its signature interaction as a core task whose
+/// scenario is none of the starter's (ADR 0091).
 pub fn task_problems(
   m : Manifest,
   plan : String?,
@@ -93,7 +99,12 @@ pub fn task_problems(
   }
   let declared = declared_scenarios(sources)
   let named = []
+  // The signature task's scenario, empty when it names none.
+  let mut signature : String? = None
   for task in tasks {
+    if task.has_prefix(signature_task) {
+      signature = Some("")
+    }
     // Its scenario is in its last backticks.
     let parts = task.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
     let n = parts.length()
@@ -104,6 +115,9 @@ pub fn task_problems(
       continue
     }
     let s = parts[n - 2]
+    if task.has_prefix(signature_task) {
+      signature = Some(s)
+    }
     if !declared.contains(s) {
       found.push(
         "the core task \"\{task}\" names the scenario `\{s}`, which no source declares: add `Scenario(\"\{s}\", …)` to the app's scenarios, or name one it has",
@@ -137,10 +151,21 @@ pub fn task_problems(
       "the design plan's Brief is the app's own, and its core tasks are still the starter's to-do's: name the tasks a person comes to this app for, each the scenario that shows it",
     )
   }
+  let starters = starter_scenarios()
+  match signature {
+    None =>
+      found.push(
+        "the design plan names no signature interaction among its core tasks: write the winning concept's as one, a line `- \{signature_task}<what it does, the state before and after>: ` ending in the scenario of the app's own that performs it, in backticks",
+      )
+    Some(s) if starters.contains(s) =>
+      found.push(
+        "the signature interaction's scenario is `\{s}`, one of the starter's to-do flows, which do not perform it: add a scenario of the app's own whose captures show the state before and after it, and name that one",
+      )
+    Some(_) => ()
+  }
   // A module's scenarios are `add`'s, never the app's choice.
   let modules = starter_scenarios(modules=true)
   let own = declared.filter(s => !modules.contains(s))
-  let starters = starter_scenarios()
   if own.length() == starters.length() &&
     own.iter().all(s => starters.contains(s)) {
     found.push(
