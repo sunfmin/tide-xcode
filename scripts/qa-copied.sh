@@ -8,9 +8,11 @@
 # `tide-xcode new` commit, `tide-xcode help all`, or eight other apps or
 # more (the platform's idioms, the starters of other versions). A file is
 # copied from the app holding 20 of its own lines or more and a fifth of
-# them. That splits what the trials show: copied files shared 48 to 54 lines
-# with their source, 29 % to 54 % of theirs (0.1.130, 0.1.137 and 0.1.143's
-# Model.swift and Screens.swift), files of apps built apart 13 at most.
+# them. That splits the last 41 trials' apps (2026-12-20): the files their
+# logs say were copied shared 20 to 71 lines with their source, 22 % to 54 %
+# of theirs (0.1.88's Screens.swift from 0.1.87's; 0.1.137's and 0.1.143's
+# Model.swift and Screens.swift from 0.1.130's), and no other file of
+# theirs more than 16 lines with any one app.
 #
 # It prints `{"app", "own", "nearest", "copied"}`: `own` the app's own
 # lines, `nearest` the other app sharing most of them, `{"app", "shared"}`
