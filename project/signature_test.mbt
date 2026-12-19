@@ -37,6 +37,7 @@ fn gauge_sources(extra : String) -> Array[(String, String)] {
         #|        switch action {
         #|        case .span(let span):
         #|            state.span = span
+        #|            guard case .loaded = state.list else { return }
         #|        case .open(id: let id):
         #|            state.path.append(.detail(id))
         #|        }
@@ -60,7 +61,10 @@ test "a signature that changes its state in one frame, with no haptic, is warned
   let found = @project.signature_warnings(gauge_plan, gauge_sources(""))
   assert_eq(found.length(), 1)
   assert_true(found[0].contains("`range-year` sends `.span`"), msg=found[0])
-  assert_true(found[0].contains("which changes `span`"), msg=found[0])
+  assert_true(
+    found[0].contains("whose reducer case reads `span`, `list`"),
+    msg=found[0],
+  )
   assert_true(found[0].contains("its own haptic"), msg=found[0])
   assert_true(found[0].contains("its own motion"), msg=found[0])
 }

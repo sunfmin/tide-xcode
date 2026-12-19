@@ -25,7 +25,7 @@ pub fn signature_warnings(
   guard !actions.is_empty() else { return [] }
   let fields = []
   for action in actions {
-    for field in assigned_fields(all, action) {
+    for field in case_fields(all, action) {
       if !fields.contains(field) {
         fields.push(field)
       }
@@ -74,7 +74,7 @@ pub fn signature_warnings(
   }
   let sent = actions.map(a => "`.\{a}`").join(", ")
   [
-    "the signature interaction's scenario `\{scenario}` sends \{sent}, which changes \{state}, and no view gives that change \{lacks.join(", nor ")} (`tide-xcode help design`, \"Signature interaction\")",
+    "the signature interaction's scenario `\{scenario}` sends \{sent}, whose reducer case reads \{state}, and no view gives that state \{lacks.join(", nor ")} (`tide-xcode help design`, \"Signature interaction\")",
   ]
 }
 
@@ -211,69 +211,34 @@ fn sent_actions(sources : Array[Array[Char]], id : String) -> Array[String] {
 }
 
 ///|
-/// The calls that change the value they are made on.
-let mutating : Array[String] = [
-  "append", "insert", "remove", "removeAll", "removeFirst", "removeLast", "toggle",
-  "sort", "reverse", "shuffle", "formUnion", "subtract",
-]
-
-///|
-/// The state's fields the reducer's `case .<action>` changes: each
-/// `state.<field>` assigned, compound-assigned or called a mutating method
-/// on, through any member or subscript, up to the next case.
-fn assigned_fields(
-  sources : Array[Array[Char]],
-  action : String,
-) -> Array[String] {
+/// The state's fields the reducer's `case .<action>` reads or changes:
+/// each `state.<field>` up to the next case. A field it only reads widens
+/// what a trigger may name, so it costs a warning, never makes one.
+fn case_fields(sources : Array[Array[Char]], action : String) -> Array[String] {
   let found = []
   for text in sources {
     for at in places(text, "case .\{action}", whole=true) {
-      // Its body runs to the next case of the switch.
-      let rest = text[at + 6 + action.length():]
-      let mut end = rest.length()
-      for i in 0..<rest.length() {
-        if rest[i] == '\n' {
-          let line = String::from_array(
-            rest[i + 1:if i + 40 < rest.length() {
-              i + 40
-            } else {
-              rest.length()
-            }],
-          ).trim_start(chars=" \t")
-          if line.has_prefix("case ") ||
-            line.has_prefix("default:") ||
-            line.has_prefix("@unknown") {
-            end = i
-            break
-          }
+      let rest = text[at + 6 + action.length():].to_owned()
+      // The next case starts its line: a `guard case .x` inside is none.
+      let ends = (places(rest, "case .", whole=false) +
+      places(rest, "default:", whole=false)).filter(p => {
+        let mut i = p - 1
+        while i >= 0 && (rest[i] == ' ' || rest[i] == '\t') {
+          i -= 1
         }
-      }
+        i < 0 || rest[i] == '\n'
+      })
+      let end = ends.fold(init=rest.length(), (a, b) => {
+        if b < a {
+          b
+        } else {
+          a
+        }
+      })
       let body = rest[:end].to_owned()
       for s in places(body, "state.", whole=false) {
         let field = ident_at(body, s + 6)
-        guard field != "" else { continue }
-        let mut i = s + 6 + field.length()
-        let mut last = field
-        while i < body.length() {
-          let c = body[i]
-          if c == '.' {
-            last = ident_at(body, i + 1)
-            i += 1 + last.length()
-          } else if c == '[' {
-            i = group_end(body, i)
-          } else if c == '?' ||
-            (c == '!' && i + 1 < body.length() && body[i + 1] != '=') {
-            i += 1
-          } else {
-            break
-          }
-        }
-        let j = skip_space(body, i)
-        let next = String::from_array(body[j:])
-        let changed = (next.has_prefix("=") && !next.has_prefix("==")) ||
-          ["+=", "-=", "*=", "/="].iter().any(op => next.has_prefix(op)) ||
-          (next.has_prefix("(") && last != field && mutating.contains(last))
-        if changed && !found.contains(field) {
+        if field != "" && !found.contains(field) {
           found.push(field)
         }
       }
