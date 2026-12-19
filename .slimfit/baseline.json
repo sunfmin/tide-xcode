@@ -165,6 +165,14 @@
       "seconds": 0.7414367449046807,
       "suite_seconds": 8.637,
       "reason": "its time is a real AppKit window's focus: an untitled item's title takes the cursor only after SwiftUI makes its request again past the window's refusals, and a titled item's case waits its 0.5 s for a focus that must not come; a shorter wait would assert less"
+    },
+    {
+      "suite": "runtime",
+      "test": "TideHostTests.MacHostTests::testTheStartersStatusReadsInAMacInspector",
+      "kind": "slow-test",
+      "seconds": 12.181311994087576,
+      "suite_seconds": 448.315,
+      "reason": "its time is a copy of the starter built by swift and the real macOS host drawing its detail in light and dark: it checks the contrast and heights that host measures"
     }
   ],
   "kept_files": [
