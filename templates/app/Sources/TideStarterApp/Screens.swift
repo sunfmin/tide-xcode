@@ -715,6 +715,9 @@ public struct ItemDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { edit }
+            // The trash in a capsule of its own, apart from Edit: one
+            // placement's items share one glass capsule on iPadOS (AD-071).
+            if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
             ToolbarItem(placement: .primaryAction) { delete }
         }
         #endif
