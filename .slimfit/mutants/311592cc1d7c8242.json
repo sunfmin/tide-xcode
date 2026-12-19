@@ -1,0 +1,40 @@
+{
+  "tree": "f503c98e9b727f0e653ce06e1868ad38a7886ef8+09286b2e33b95e25",
+  "picker": "codex:01a28e1e-dfe3-7cf2-8d42-be2ddd02304f:default",
+  "author": "claude-code:97ea5988-800f-56bd-b4db-96e44a6940c6:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:427:42: replace && with || in within [m-27c087885c2e6b6a]",
+        "why": "The negative example embeds the phrase on both sides, so accepting a match with only one valid word boundary may survive.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:421:46: replace || with && in within [m-7debba1c199e1eb2]",
+        "why": "The examples omit adjacent digits, which must prevent a source phrase from matching inside an alphanumeric token.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "project/strings.mbt:400:53: replace && with || in Strings::passed_over_within [m-9acd303d71cac1a2]",
+        "why": "Masking translated format strings could conceal a source phrase when the rendered text contains a literal format placeholder.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "project/strings.mbt:357:23: replace && with || in Strings::translated [m-b9a108f3169a2d72]",
+        "why": "A catalog entry with usable words but an unapproved translation state could incorrectly participate in both title and embedded-text checks.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "service/project.mbt:161:6: replace @fs.exists(at(dir, path)) with true in swift_under [m-6352752cf2389d69]",
+        "why": "The new Tests traversal must tolerate projects without that directory, while the integration fixture supplies it.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 141
+}

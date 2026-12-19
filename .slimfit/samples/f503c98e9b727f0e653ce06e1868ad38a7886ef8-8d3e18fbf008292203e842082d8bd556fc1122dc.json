@@ -1,0 +1,34 @@
+{
+  "tip": "f503c98e9b727f0e653ce06e1868ad38a7886ef8",
+  "from": "8d3e18fbf008292203e842082d8bd556fc1122dc",
+  "pool": 38,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:427:64: replace && with || in within [m-a0135f5249f87dbe]",
+        "outcome": "unviable",
+        "at": "427:64"
+      },
+      {
+        "name": "project/strings.mbt:405:8: replace source != translated && source != text && !source.contains(\"%\") && source.iter().any(c => c.is_ascii_alphabetic() || !c.is_ascii()) && within(rest, source) with false in Strings::passed_over_within [m-07070bbcaed737da]",
+        "outcome": "killed",
+        "at": "405:8"
+      },
+      {
+        "name": "project/tasks.mbt:204:8: replace !left.is_empty() with true in task_problems [m-c095828ae44a48bc]",
+        "outcome": "killed",
+        "at": "204:8"
+      },
+      {
+        "name": "project/strings.mbt:431:3: replace false with true in within [m-2257e33295a0e71e]",
+        "outcome": "killed",
+        "at": "431:3"
+      },
+      {
+        "name": "project/strings.mbt:427:8: replace !(before is Some(c) && letter(c)) && !(after is Some(c) && letter(c)) with false in within [m-07433238fa5543d3]",
+        "outcome": "killed",
+        "at": "427:8"
+      }
+    ]
+  }
+}

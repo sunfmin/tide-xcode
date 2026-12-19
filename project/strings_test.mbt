@@ -583,6 +583,8 @@ test "evidence: a locale's string is passed over within a text only as its sourc
         ("OK", "translated", "OK"),
         ("Mail", "translated", "Senden"),
         ("Email", "translated", "E-Mail"),
+        // Translated to no words: no gap cut at every letter.
+        ("Draft", "translated", ""),
       ]),
     ),
     sources=[],
@@ -599,7 +601,7 @@ test "evidence: a locale's string is passed over within a text only as its sourc
     text in [
       "Wir schrieben, gerade eben",
       // Not a whole word run.
-       "Wir schrieben, adjust nowhere",
+       "Wir schrieben, adjust nowhere", "Wir schrieben, adjust now", "Wir schrieben, just nowhere",
       // Read the same in both, or untranslated: another rule's.
        "Alles OK", "Ein New Item",
       // Inside the locale's own words of another string.
