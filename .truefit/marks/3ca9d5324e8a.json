@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A trial builds its app from `tide-xcode new` and the installed tool's help alone, and reads no other app's sources, earlier trials' above all (docs/qa/trial.md). `scripts/qa-copied.sh` checks it on the app's Swift files, after the last `review check`, against every app beside it in `~/Developments/tide-trials`; its header says how it judges and the numbers it was set from.",
+  "source": "docs/adr/0095-a-qa-trial-builds-from-new-alone.md:7",
+  "why": "ADR 0095 states why trials build from new alone and what it rejected; the rule binds the trial's worker, not the system, and its check, scripts/qa-copied.sh, is tested by qa/copied_wbtest.mbt"
+}

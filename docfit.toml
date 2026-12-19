@@ -11,3 +11,4 @@ ignore = ["docs/qa/v*.md", "bench/*/app/**"]
 "templates/app/design/plan.md" = "product"
 "bench/README.md" = "readme"
 "docs/qa/trial.md" = "skill"
+"docs/qa/log.md" = "skill"

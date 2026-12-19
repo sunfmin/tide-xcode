@@ -69,20 +69,21 @@ from="[idle] tasks line"
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
 cat >"$body" <<BODY
-QA trial of v$installed: build a new app with the installed tide-xcode as a first-time user, judge its captures, file what they show.
+QA trial of v$installed: build a new app with the installed tide-xcode as a first-time user, judge its captures, file what they show. The app is built from \`tide-xcode new\` and the installed tool's help alone: read and copy no other app's sources, earlier trials' in ~/Developments/tide-trials included.
 
-Files: docs/qa/trial.md, docs/qa/trials.jsonl
+Files: docs/qa/trial.md, docs/qa/log.md, docs/qa/trials.jsonl
 
 ## Steps
 
-1. Follow docs/qa/trial.md for tide-xcode $installed, the version installed now.
+1. Follow docs/qa/trial.md for tide-xcode $installed, the version installed now, on a subject whose kind of first screen (\`tide-xcode help screens\`) is not the last three rows' \`kind\` in docs/qa/trials.jsonl.
 2. Write the trial log at docs/qa/v$installed.md and append its row to docs/qa/trials.jsonl, one commit.
 3. File each problem the trial and its captures show with factorium worker file, and add the captures to Moonlight as the brief says.
 
 ## Acceptance
 
+- docs/qa/v$installed.md says it was built from \`tide-xcode new\` alone, and its step table's last row is scripts/qa-copied.sh on the app, exit 0: no Swift file shared with another app.
 - docs/qa/v$installed.md holds the step table, the verification of earlier fixes, the taste judgement and the timing summary docs/qa/trial.md asks for.
-- docs/qa/trials.jsonl holds one row of version $installed with its times.
+- docs/qa/trials.jsonl holds one row of version $installed with its times and its \`kind\`.
 - Every problem the log ranks is filed or named as a duplicate of an open issue, and a comment on this issue lists them with the Moonlight project.
 
 Filed by scripts/qa-trial-next.sh from factorium's $from.

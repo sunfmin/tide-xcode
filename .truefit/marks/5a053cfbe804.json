@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "A copied app measures neither the starter's time nor its taste: each regression of the starter, the plan and the concept hides behind code that already passed review, and every new app looks like the last.",
+  "source": "docs/adr/0095-a-qa-trial-builds-from-new-alone.md:3",
+  "why": "ADR 0095 states why trials build from new alone and what it rejected; the rule binds the trial's worker, not the system, and its check, scripts/qa-copied.sh, is tested by qa/copied_wbtest.mbt"
+}
