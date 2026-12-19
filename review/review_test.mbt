@@ -2352,3 +2352,16 @@ test "the reviewer is told the `wide` inspector's Edit takes the label's colour 
     assert_true(@review.edit_tint_rule.contains(line), msg=line)
   }
 }
+
+///|
+test "the reviewer is told a conversation's trailing bubble in the tint is the voice's side, not a second meaning of the accent, as help screens gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.conversation_tint_rule))
+  for
+    line in [
+      "conversation", "`accent.fill`", "help screens", "not a second meaning of the accent",
+      "raise nothing about", "AD-159",
+    ] {
+    assert_true(@review.conversation_tint_rule.contains(line), msg=line)
+  }
+}
