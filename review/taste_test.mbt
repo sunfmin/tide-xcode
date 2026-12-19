@@ -1256,7 +1256,8 @@ test "sample_content: developer text trips it; what a person would write does no
       "Buy oat milk", "Call the dentist at 9", "Pick up the contest form", "Test the smoke alarms, Due in 31 days · Whole house",
       "Host dinner on Friday", "Capture, edit and share", "دھوئیں کا الارم test کریں",
       "Sample item", "Widest Row, 7 dots", "Widest Row, 7 dots, Decrement", "Row 3, Block 2",
-      "Row 3, Block 2, Churn Dash", "Seat 4, Row 12",
+      "Row 3, Block 2, Churn Dash", "Seat 4, Row 12", "Next, at row 48", "Row 47 of 120",
+      "Blanket for Nain, Row 47 of 120", "Row 47 / 120", "Item 3 of 12",
     ] {
     assert_eq(
       finds("sample_content", [line("row", said, [16, 100, 200, 20])]),
