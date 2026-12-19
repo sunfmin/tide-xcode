@@ -652,12 +652,13 @@ pub(all) enum Answer {
     kept~ : FixedArray[String],
   )
   /// `check`'s answer: each check run, in order, all passed; each string
-  /// the sources use that a locale lacks; and what each locale's sample
-  /// lacks.
+  /// the sources use that a locale lacks; what each locale's sample lacks;
+  /// and what the signature interaction's own feedback lacks (ADR 0096).
   Built(
     steps~ : FixedArray[Ran],
     strings~ : FixedArray[@project.MissingString],
     samples~ : FixedArray[@project.SampleGap],
+    warnings~ : FixedArray[String],
   )
   /// `evidence`'s answer: where it wrote the evidence, the revision it is
   /// of, how many captures it holds, the scenarios whose expectations did
