@@ -1653,3 +1653,29 @@ async test "help screens tells the author a conversation's tinted bubble once, i
     assert_true(conversation.contains(line), msg=line)
   }
 }
+
+///|
+async test "help screens says a tool of one value's empty state is its readout at zero, and deletes the starter's test of the to-do's" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A tool of one value\n").unwrap()
+  let tool = out[at:].to_owned()
+  let tool = tool[:tool.find("\n## ").unwrap_or(tool.length())].to_owned()
+  for
+    line in [
+      "readout at zero", "`ItemListScreen(list: .loaded([]))`", "`testTheStackCentresAnEmptyListAsAFailure`",
+    ] {
+    assert_true(tool.contains(line), msg=line)
+  }
+  // The template holds the to-do's empty state in that test alone, so
+  // deleting it leaves every other test of ScenarioTests.swift unedited.
+  let file = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  assert_true(file.contains("func testTheStackCentresAnEmptyListAsAFailure()"))
+  assert_true(file.contains("func testTheStackCentresAFailure()"))
+  assert_eq(file.split(".loaded([])").count(), 2)
+  // And help design, which says the file passes with no edit, names it.
+  let (_, design, _) = run(["help", "design"])
+  assert_true(design.contains("`testTheStackCentresAnEmptyListAsAFailure`"))
+}

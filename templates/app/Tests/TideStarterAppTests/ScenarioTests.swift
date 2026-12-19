@@ -137,19 +137,32 @@ final class ScenarioTests: XCTestCase, ReadsTheSample {
         XCTAssertLessThanOrEqual(window.contentMinSize.height, DesignTokens.Window.size.height)
     }
 
-    /// The stack shows its empty list as it shows a failure: alone, in the
-    /// middle of the screen, never a row under the title.
+    /// The stack shows a failure alone, in the middle of the screen, never a
+    /// row under the title.
     @MainActor
-    func testTheStackCentresEachStateWithNoItems() throws {
-        func ink(_ list: ListPhase) throws -> CGRect {
-            try XCTUnwrap(Self.ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
-        }
-        let failed = try ink(.failed(TideStarter.failure))
+    func testTheStackCentresAFailure() throws {
+        let failed = try Self.stateInk(.failed(TideStarter.failure))
         // The renderer leaves out the button at its foot, so it sits high.
         XCTAssertEqual(failed.midY, 200, accuracy: 30)
-        let empty = try ink(.loaded([]))
+    }
+
+    /// The stack shows its empty list as it shows a failure: alone, in the
+    /// middle of the screen. The to-do's empty state, where the items are
+    /// the first screen: a tool of one value, whose empty state is its
+    /// readout at zero under the title, deletes this test
+    /// (`tide-xcode help screens`).
+    @MainActor
+    func testTheStackCentresAnEmptyListAsAFailure() throws {
+        let failed = try Self.stateInk(.failed(TideStarter.failure))
+        let empty = try Self.stateInk(.loaded([]))
         XCTAssertEqual(empty.midX, failed.midX, accuracy: 4)
         XCTAssertEqual(empty.midY, failed.midY, accuracy: 4)
+    }
+
+    /// Where the list screen in that state draws anything at 300 × 400.
+    @MainActor
+    static func stateInk(_ list: ListPhase) throws -> CGRect {
+        try XCTUnwrap(ink(ItemListScreen(list: list) { _ in }, width: 300, height: 400), "\(list) draws nothing")
     }
 
     /// A loading message too long for one line, as a translation is, keeps
