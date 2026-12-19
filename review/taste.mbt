@@ -566,11 +566,37 @@ fn taste(c : Capture, gather : Gather, tool~ : Bool) -> Unit {
   if sheet is Some(sheet) {
     groups.push(sheet)
   }
+  // What a bar covers or fades of what scrolls by it, from the bar to the
+  // window's nearer edge, as the host reads it (ADR 0039): a text there,
+  // wholly or partly, is blurred and veiled, as contrast leaves it unjudged,
+  // and says nothing again (the starter's heading scrolled under an
+  // iPhone's status bar once the bar takes its name). The bar's own words
+  // are read: its title, and what it holds whose color the host measured,
+  // as it measures none of what scrolls under it, which may lie wholly in
+  // the bar's frame (an iPad's heading under its bar).
+  let faded = toolbars.filter_map(t => {
+    t
+    .box()
+    .map(b => {
+      let edge = match win {
+        Some(w) if b.y + b.h / 2.0 >= w.h / 2.0 => w.h
+        _ => 0.0
+      }
+      b.union({ ..b, y: edge, h: 0.0, })
+    })
+  })
+  let veiled = (e : Element) => {
+    !titled(e) &&
+    !(held(e, toolbars) && e.foreground is Some(_)) &&
+    e.box() is Some(b) &&
+    faded.iter().any(f => b.overlaps(f) || b.within(f))
+  }
   let said : Array[(String, String?, Array[Element])] = []
   for e in shown {
     guard (e.role == "text" || e.role == "text_field") && e.text is Some(t) else {
       continue
     }
+    guard !veiled(e) else { continue }
     let t = t.trim().to_owned()
     guard t != "" else { continue }
     let group = groups.iter().find_first(c => held(e, [c])).map(c => c.id)
