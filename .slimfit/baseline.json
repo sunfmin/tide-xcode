@@ -599,6 +599,15 @@
       "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
       "hash": "046450c23f404b68",
       "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
+      "start": 60,
+      "end": 171,
+      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
+      "hash": "63fd8ff3f815695a",
+      "reason": "CapabilityScreen's SwiftUI body: drawn only by a host (the captures and render reviews, in its own process); a fast test could only run it, while what it lays out is asserted through semantics(of:) in each module's tests"
     }
   ],
   "kept_mutants": [
