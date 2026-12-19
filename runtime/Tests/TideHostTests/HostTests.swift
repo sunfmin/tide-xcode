@@ -1208,6 +1208,40 @@ final class HostTests: XCTestCase {
         }
     }
 
+    /// A whole Mac window is drawn again shorter by the toolbar it measured,
+    /// and the thread it draws is laid out at that height from the start, as
+    /// a window opened at it is: one opened at its foot
+    /// (`defaultScrollAnchor(.bottom)`) shows its foot, and is read where it
+    /// is drawn, each grey caption 8 pt under a filled bubble in its own
+    /// grey and each bubble's words in white. Redrawn in the view the taller
+    /// window laid out, AppKit kept that one's scroll offset, 52 pt short of
+    /// the foot, while the elements were read at the foot (a 2026-12-19 QA
+    /// trial: an italic "Not asked yet" read in its bubble's #A8452A).
+    func testAThreadOpenedAtItsFootIsReadWhereAWholeMacWindowDrawsIt() throws {
+        let module = try LoadedModule(describe: describeTitled, call: { _ in strdup("{}")! }, render: renderThread, free: { free($0) }, from: "thread")
+        let variant = Variant("mac", platform: "Mac", width: 880, height: 560, dark: true)
+        let canvas = Canvas(variant, whole: true)
+        defer { canvas.close() }
+        canvas.show(variant)
+        try canvas.draw(module, RenderRequest(run: .null, presentation: Presentation(), variant: variant), fresh: true, of: "thread")
+        XCTAssertEqual(canvas.beyond?.below, 0, "the thread's foot is shown: \(String(describing: canvas.beyond))")
+        let drawn = Evidence.elements(canvas.found(), png: try canvas.png().png, scale: 2, window: canvas.size, drawings: canvas.drawings)
+        func contrast(_ element: Element) -> Double {
+            func rgb(_ hex: String?) -> UInt32 { UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0 }
+            return TideHost.Pixels.contrast(rgb(element.foreground), rgb(element.background))
+        }
+        let captions = drawn.filter { $0.label == "Not asked yet" && $0.foreground != nil }
+        let bubbles = drawn.filter { $0.role == "button" && $0.label?.hasPrefix("What did you cook") == true && $0.foreground != nil }
+        XCTAssertGreaterThan(captions.count, 1, "\(drawn)")
+        XCTAssertGreaterThan(bubbles.count, 1, "\(drawn)")
+        for caption in captions {
+            let rgb = try XCTUnwrap(caption.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) })
+            XCTAssertLessThan(TideHost.Pixels.chroma(rgb), 0.1, "a grey, not the bubble's accent: \(caption)")
+            XCTAssertGreaterThan(contrast(caption), 4.5, "\(caption)")
+        }
+        for bubble in bubbles { XCTAssertGreaterThan(contrast(bubble), 4.5, "\(bubble)") }
+    }
+
     /// A session turned to a variant in another language has its window's
     /// title in that one, read and drawn, as its content is; drawn again in
     /// the same one, it keeps its view.
@@ -2142,6 +2176,45 @@ struct Pixels {
     /// is over 100 from its accent.
     func same(as other: Pixels) -> Bool {
         bytes.count == other.bytes.count && zip(bytes, other.bytes).allSatisfy { abs(Int($0) - Int($1)) <= 3 }
+    }
+}
+
+/// A library whose one screen is a thread of bubbles, each with an italic
+/// caption under it, in a stack under a toolbar, opened at its foot.
+private func renderThread(_ view: UnsafeMutableRawPointer?, _ request: UnsafePointer<CChar>) -> UnsafeMutableRawPointer? {
+    MainActor.assumeIsolated {
+        let variant = try! JSONDecoder().decode(RenderRequest.self, from: Data(String(cString: request).utf8)).variant
+        let (ground, accent) = (Color(red: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255), Color(red: 0xA8 / 255, green: 0x45 / 255, blue: 0x2A / 255))
+        let secondary = Color(red: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255)
+        let root = AnyView(NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    ForEach(0..<9, id: \.self) { turn in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Spacer(minLength: 0)
+                                Button {} label: {
+                                    Text(verbatim: "What did you cook on Sundays, turn \(turn)?").font(.subheadline).foregroundStyle(.white).padding(12)
+                                        .background(accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                }.buttonStyle(.plain)
+                            }
+                            Text(verbatim: "Not asked yet").font(.caption).italic().foregroundStyle(secondary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
+                }
+                .padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.bottom)
+            .background(ground)
+            .navigationTitle("Grandma")
+            .toolbar { ToolbarItem { Button("Ask a Question", systemImage: "plus") {} } }
+        }
+        .variant(variant))
+        let hosting = view.map { Unmanaged<NSHostingView<AnyView>>.fromOpaque($0).takeUnretainedValue() } ?? NSHostingView(rootView: root)
+        hosting.rootView = root
+        if hosting.window == nil { hosting.frame = NSRect(x: 0, y: 0, width: variant.width, height: variant.height) }
+        return Unmanaged.passRetained(hosting).toOpaque()
     }
 }
 

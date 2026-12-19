@@ -277,14 +277,19 @@ final class Canvas {
 
     /// Draws `request` until the frame is complete. A `whole` window is
     /// drawn again with its view shorter by the bars it measured, and
-    /// refused unless it is then the variant's size.
+    /// refused unless it is then the variant's size. It is drawn again in a
+    /// new view, laid out at that height from the start as a window opened
+    /// at it is: in the one the taller window laid out, AppKit keeps a
+    /// scroll view's offset while SwiftUI's elements move with its anchor,
+    /// a thread opened at its foot drawn 52 pt short of it and read at it (a
+    /// 2026-12-19 QA trial: a caption read in the color of the bubble over it).
     func draw(_ module: LoadedModule, _ request: RenderRequest, fresh: Bool, of scenario: String) throws {
         let variant = request.variant
         let frame = try drawOnce(module, request, fresh: fresh)
         guard whole, frame.bounds.height != variant.height else { return }
         bars = frame.bounds.height - (variant.height - bars)
         window.setContentSize(NSSize(width: variant.width, height: variant.height))
-        let redrawn = try drawOnce(module, request, fresh: false)
+        let redrawn = try drawOnce(module, request, fresh: true)
         guard redrawn.bounds.size == NSSize(width: variant.width, height: variant.height) else {
             throw HostError.refused("the window of \(scenario) is \(redrawn.bounds.size), not \(variant.id)'s \(variant.width)x\(variant.height) points")
         }
