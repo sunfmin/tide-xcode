@@ -71,7 +71,9 @@ pub fn evidence_variants(
 /// its variant's platform, size, appearance, locale and text size, whether
 /// the host laid it out right to left, the host that drew it, its image and digest, and each element the host read,
 /// its text `localized: false` where `strings` says the variant's locale
-/// lacks it, or, the window's or bar's title, has it in other words; and each scenario a host's drawing crashed in, uncovered with
+/// lacks it, or, the window's or bar's title, has it in other words, or
+/// where it holds inside it the source words of a string the locale has in
+/// other words, those its `passed_over`; and each scenario a host's drawing crashed in, uncovered with
 /// the crash; each platform whose host `failed`, drawing none of it; and
 /// each the run `left_out`.
 /// An image under `under`, the directory the evidence is written into, is
@@ -133,41 +135,48 @@ pub fn evidence(
         }),
         mapless: c.mapless.unwrap_or(false),
         elements: elements.map(e => {
-          id: e.id,
-          role: e.role,
-          label: e.label,
-          text: e.text,
-          prompt: e.prompt,
-          value: e.value,
-          localized: !(e.text is Some(t) &&
-          (
-            strings.lacks(v.locale, t) ||
-            // A `ProgressView`'s or `Gauge`'s texts, its message and how far
-            // it is, are read joined as one.
+          let passed_over = e.text.bind(t => {
+            strings.passed_over_within(v.locale, t)
+          })
+          {
+            id: e.id,
+            role: e.role,
+            label: e.label,
+            text: e.text,
+            prompt: e.prompt,
+            value: e.value,
+            localized: passed_over is None &&
+            !(e.text is Some(t) &&
             (
-              e.role == "progress" &&
-              t
-              .split(", ")
-              .any(part => strings.lacks(v.locale, part.to_owned()))
-            ) ||
-            // A title alone: in the content the same words may be the
-            // user's, and no explanation clears an Error.
-            (e.id == "navigation-title" && strings.passes_over(v.locale, t))
-          )),
-          frame: e.frame,
-          enabled: e.enabled,
-          prominent: e.prominent,
-          heading: e.heading,
-          selected: e.selected,
-          part: e.part,
-          multiline: e.multiline,
-          truncated: e.truncated,
-          hidden: e.hidden.unwrap_or(false),
-          hit: e.hit,
-          background: e.background,
-          points: e.points,
-          weight: e.weight,
-          foreground: e.foreground,
+              strings.lacks(v.locale, t) ||
+              // A `ProgressView`'s or `Gauge`'s texts, its message and how far
+              // it is, are read joined as one.
+              (
+                e.role == "progress" &&
+                t
+                .split(", ")
+                .any(part => strings.lacks(v.locale, part.to_owned()))
+              ) ||
+              // A title alone: in the content the same words may be the
+              // user's, and no explanation clears an Error.
+              (e.id == "navigation-title" && strings.passes_over(v.locale, t))
+            )),
+            passed_over,
+            frame: e.frame,
+            enabled: e.enabled,
+            prominent: e.prominent,
+            heading: e.heading,
+            selected: e.selected,
+            part: e.part,
+            multiline: e.multiline,
+            truncated: e.truncated,
+            hidden: e.hidden.unwrap_or(false),
+            hit: e.hit,
+            background: e.background,
+            points: e.points,
+            weight: e.weight,
+            foreground: e.foreground,
+          }
         }),
       })
     }

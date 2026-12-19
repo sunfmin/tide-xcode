@@ -1880,3 +1880,68 @@ test "the starter's tests every app keeps ask nothing of the many items' done, a
     }
   }
 }
+
+///|
+test "evidence: a Macedonian capture of a translated sentence holding a word looked up as a String is a `localized` error naming its key" {
+  let m = @project.Manifest::{
+    ..manifest(),
+    platforms: [MacOS],
+    locales: ["en", "mk"],
+  }
+  let system = @tokens.read(@json.parse(@project.seed_design_system(m)))
+  let variants = @project.evidence_variants(m, system)
+  let translated = (key : String, mk : String) => {
+    "\"\{key}\": {\"localizations\": {\"mk\": {\"stringUnit\": {\"state\": \"translated\", \"value\": \"\{mk}\"}}}}"
+  }
+  let catalog = "{\"sourceLanguage\": \"en\", \"strings\": {\{translated("We wrote, %@", "Напишавме ние, %@")}, \{translated("just now", "штотуку")}, \{translated("Items", "Ставки")}}}"
+  // Each view, and what the host draws of it in `mk`: a `String` takes the
+  // process's language, a `Text` the view's locale.
+  let views = [
+    (
+      "Text(\"We wrote, \\(String(localized: \"just now\", bundle: .module))\", bundle: .module)",
+      "Напишавме ние, just now",
+    ),
+    (
+      "Text(\"We wrote, \\(Text(\"just now\", bundle: .module))\", bundle: .module)",
+      "Напишавме ние, штотуку",
+    ),
+  ]
+  let found = views.map(view => {
+    let (source, drawn) = view
+    let captures = ["mac-light-en-large", "mac-light-mk-large"].map(variant => {
+      let c = host_capture(variant, "macOS")
+      let elements = c.elements.unwrap().copy()
+      let title = elements[1]
+      let (heading, sentence) = if variant.contains("-mk-") {
+        ("Ставки", drawn)
+      } else {
+        ("Items", "We wrote, just now")
+      }
+      elements[1] = { ..title, label: Some(heading), text: Some(heading), }
+      elements.push({
+        ..title,
+        id: "text-3",
+        heading: false,
+        label: Some(sentence),
+        text: Some(sentence),
+      })
+      @hostwire.Capture::{ ..c, platform: "Mac", elements: Some(elements), }
+    })
+    let strings = @project.Strings::new(catalog=Some(catalog), sources=[
+      ("Sources/TodoApp/Screens.swift", source),
+    ])
+    let e = @review.Evidence::read(
+      @project.evidence(
+        "r1",
+        [captures_manifest("macOS", captures)],
+        variants,
+        strings~,
+      ),
+      "the evidence",
+    )
+    @review.run(e.captures(), e.captures().map(c => c.id()), system)
+    .filter(f => f.finding().key().has_prefix("localized"))
+    .map(f => (f.finding().key(), f.finding().message.contains("`just now`")))
+  })
+  assert_eq(found, [[("localized:list/list-loaded#text-3", true)], []])
+}

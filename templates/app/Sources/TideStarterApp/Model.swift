@@ -318,8 +318,12 @@ public enum StarterID {
 /// undo action's name and the tests all read them from here, so renaming
 /// one for the app's subject (Add Item → Add Mushroom) is this line and its
 /// key in `Localizable.xcstrings`. A view draws one with `Text(_:)`, in the
-/// locale its environment gives; code needing a `String` reads
-/// `String(localized:)` of it.
+/// locale its environment gives, and puts one in a sentence as a `Text`
+/// interpolated into the sentence's `Text`, never a `String(localized:)`
+/// it then shows: that resolves in the process's language, so a capture in
+/// another locale (or a user whose app language is not the view's) draws
+/// the source's word. `String(localized:)` is for code with no view
+/// environment: the undo action's name, `semantics`.
 public enum StarterWord {
     public static let items = LocalizedStringResource("Items", bundle: here)
     public static let addItem = LocalizedStringResource("Add Item", bundle: here)

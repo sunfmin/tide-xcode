@@ -571,3 +571,43 @@ test "check: a ( in a literal is its text; only \\( opens an interpolation" {
     "Olives (kg)", "Oil (%lld pressings)", "%{specifier of \\(f(items.count))} L",
   ])
 }
+
+///|
+test "evidence: a locale's string is passed over within a text only as its source words, a whole word run, translated otherwise there" {
+  let strings = @project.Strings::new(
+    catalog=Some(
+      catalog([
+        ("We wrote, %@", "translated", "Wir schrieben, %@"),
+        ("just now", "translated", "gerade eben"),
+        ("New Item", "", ""),
+        ("OK", "translated", "OK"),
+        ("Mail", "translated", "Senden"),
+        ("Email", "translated", "E-Mail"),
+      ]),
+    ),
+    sources=[],
+  )
+  assert_eq(
+    strings.passed_over_within("de", "Wir schrieben, just now"),
+    Some("just now"),
+  )
+  assert_eq(
+    strings.passed_over_within("de", "Wir schrieben, just now."),
+    Some("just now"),
+  )
+  for
+    text in [
+      "Wir schrieben, gerade eben",
+      // Not a whole word run.
+       "Wir schrieben, adjust nowhere",
+      // Read the same in both, or untranslated: another rule's.
+       "Alles OK", "Ein New Item",
+      // Inside the locale's own words of another string.
+       "Ihre E-Mail",
+      // Wholly the source words: a title's rule, as the user's may be the same.
+       "just now",
+    ] {
+    assert_eq(strings.passed_over_within("de", text), None, msg=text)
+  }
+  assert_eq(strings.passed_over_within("en", "We wrote, just now"), None)
+}
