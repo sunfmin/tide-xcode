@@ -773,6 +773,9 @@ public struct ItemDetailScreen: View {
         Button { send(.edit) } label: {
             Text("Edit", bundle: .module)
                 #if !os(macOS)
+                // Whole in any locale: the bar's capsule keeps the width
+                // "Edit" takes, and broke "Editar" (gl) after its fifth letter.
+                .fixedSize()
                 .frame(minWidth: DesignTokens.Controls.minimumTarget, minHeight: DesignTokens.Controls.minimumTarget)
                 .contentShape(Rectangle())
                 #endif

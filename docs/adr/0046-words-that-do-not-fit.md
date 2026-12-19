@@ -7,7 +7,7 @@ Accepted 2026-12-16, Claude for Felix, after a trial where only the independent 
 On iOS and iPadOS an element whose words do not fit its width is `truncated`. One mark and one rule serve every case, as each is corrected by width:
 
 - a menu `Picker` whose value's label needs more width than it has ("Ev…hs");
-- a text broken inside a word ("La/st/do/ne"), or any of the texts a button's, a link's or a toggle's label joins (a grid cell's name and its cadence, whose Kannada names, broken mid-word, the reviewer alone saw in a 2026-12-17 QA trial), each judged in the control's width: two lines or more, with a piece no line may break inside wider than its frame;
+- a text broken inside a word ("La/st/do/ne"), or any of the texts a button's, a link's or a toggle's label joins (a grid cell's name and its cadence, Kannada names the reviewer alone saw broken), each judged in the control's width: two lines or more, with a piece no line may break inside wider than its frame or than its words are drawn ("Editar" drawn "Edita/r");
 - a text of one line whose label's words, in the fonts it names, are wider than its frame, where the frame's pixels show an ellipsis;
 - a field of a vertical axis held to one line its value is wider than. iOS draws no mark there, and the words and the width are UIKit's own;
 - a bar's title, large or inline, and an empty field's one-line prompt, whose words are wider than the label UIKit draws them in, where the pixels show an ellipsis in it.
