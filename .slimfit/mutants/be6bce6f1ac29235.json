@@ -1,0 +1,34 @@
+{
+  "tree": "9fd8dbbdca2c51f1949093e5fbe7996151a09539+7b05d537c410e51c",
+  "picker": "codex:01a28b92-8c43-7683-ac40-923606031067:default",
+  "author": "claude-code:4db40ace-d62e-5f06-9f6e-5ea3f5b0127b:opus",
+  "picks": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:541:22: replace && with || in Evidence.misfit",
+        "why": "The new tests use broken text and may miss wrapped heights being supplied for unbroken text or broken controls.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:551:77: replace + with - in Evidence.drawn",
+        "why": "Controls whose wrapped height exactly fills their frame may lose the one-point fitting tolerance without existing tests noticing.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:457:128: replace / with * in Evidence.elements",
+        "why": "The oversized numeral may still clear a two-line threshold, leaving the intended half-line cutoff untested.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:540:52: replace && with || in Evidence.misfit",
+        "why": "The new tests inspect broken words and truncation without directly checking that fitting text and prompts report no overflow.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 18
+}
