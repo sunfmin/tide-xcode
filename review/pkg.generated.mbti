@@ -45,6 +45,8 @@ pub fn explanations(@json.Json) -> Array[Explanation] raise @input.InputError
 
 pub let explanations_kind : String
 
+pub fn inputs(@json.Json) -> Array[(String, String)]
+
 pub let inspector_rule : String
 
 pub let instructions : String
@@ -404,12 +406,13 @@ pub struct Record {
   preferences : FixedArray[Preference]
   notes : FixedArray[Judged]
   uncompared : FixedArray[Uncompared]
+  inputs : FixedArray[(String, String)]
   digest : String
 }
 pub fn Record::completed(Self, Array[Preference], Array[Uncompared]) -> Self
 pub fn Record::intact(Self) -> Bool
 pub fn Record::lacks(Self, @json.Json, String) -> Array[Comparison]?
-pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], uncompared? : Array[Uncompared]) -> Self
+pub fn Record::new(String, String, String, Verdict, preferences? : Array[Preference], captures? : Array[(String, String)], last? : Self, restated? : Array[Restated], uncompared? : Array[Uncompared], inputs? : Array[(String, String)]) -> Self
 pub fn Record::read(@json.Json) -> Self raise @input.InputError
 pub impl @json.ToJson for Record
 

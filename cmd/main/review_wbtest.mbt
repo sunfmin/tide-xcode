@@ -1444,6 +1444,63 @@ async test "help design says `reference` leaves the row `Fit` may leave under it
 }
 
 ///|
+async test "a design plan edited between `review request` and `review check` is named as what makes the record stale" {
+  let exe = binary()
+  @scratch.with_dir("plan-edited", async fn(dir) {
+    @fs.write_text(
+      "\{dir}/design-system.json",
+      @fs.read_text("\{fixtures}/design-system.json"),
+    )
+    @fs.write_text("\{dir}/plan.md", "## The signature\n\nThe glaze swatch.\n")
+    let args = [
+      "--evidence",
+      "\{fixtures}/r1.json",
+      "--system",
+      "\{dir}/design-system.json",
+      "--revision",
+      "r1",
+    ]
+    let (_, request) = tide(exe, ["review", "request", ..args])
+    let (code, record) = tide(
+      exe,
+      ["review", "run", "--request", save(dir, "request.json", request)],
+      env=reviewer("pass"),
+    )
+    assert_eq(code, 0)
+    let record_path = save(dir, "review.json", record)
+    // The next revision's notes, added while the review ran.
+    @fs.write_text(
+      "\{dir}/plan.md",
+      "## The signature\n\nThe glaze swatch.\n\nNext: a kiln log.\n",
+    )
+    let (code, json) = tide(
+      exe,
+      ["review", "check", ..args, "--record", record_path],
+    )
+    assert_eq((code, field(json, "reviewer")), (20, "stale"))
+    guard field(json, "blocking") is Array(blocking) &&
+      blocking.iter().find_first(b => b is String(s) && s.contains("stale"))
+      is Some(String(stale)) else {
+      fail("no stale reason: \{json.stringify()}")
+    }
+    assert_true(
+      stale.contains(
+        "the revision and the captures of scope are the same, but the design plan differs",
+      ) &&
+      stale.contains(
+        "read from the working tree at `request` and again at `check`",
+      ) &&
+      !stale.contains("findings, guidance"),
+      msg=stale,
+    )
+  })
+  let (_, out, _) = run(["help", "design"])
+  assert_true(
+    out.contains("is read from the working tree at step 3 and again at step 5"),
+  )
+}
+
+///|
 async test "help screens names, for each kind with no sidebar wide, the starter tests that go with the sidebar" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
