@@ -852,6 +852,43 @@ async test "help design and help screens say an opened item is read, more than i
 }
 
 ///|
+async test "help screens and help design say how a conversation's opened thread declares its docked reply field, which ScenarioTests allows" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A conversation").unwrap()
+  let end = out.find("## An opened item").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "declares its reply field in `semantics`", "one `field` after every turn, only its Send after it",
+      "`ScenarioTests.swift` reads that as the next turn docked at the foot and passes unedited",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  assert_true(
+    out.contains(
+      "Its one field may be a conversation's next turn, docked at the thread's foot",
+    ),
+  )
+  // The starter's test holds it so, and an editor inline still fails.
+  let scenario = @project.template_text(
+    "Tests/TideStarterAppTests/ScenarioTests.swift",
+  )
+  assert_true(
+    scenario.contains(
+      "XCTAssertNil(Self.unread(said, saying: [item.title, item.note]), item.id)",
+    ),
+  )
+  assert_true(
+    scenario.contains(
+      "func testOnlyAConversationsDockedReplyIsAFieldOfAnOpenedItem()",
+    ),
+  )
+}
+
+///|
 async test "help screens gives an opened item's property row whose value is text.secondary, and says why not the system's grey" {
   let (code, out, err) = run(["help", "screens"])
   assert_eq((code, err), (0, ""))
