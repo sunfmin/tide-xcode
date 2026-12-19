@@ -253,11 +253,13 @@ final class ScenarioTests: XCTestCase {
     }
 
     /// Ticking changes done alone: the item keeps its note and every other
-    /// field an app's `Item` gains.
+    /// field an app's `Item` gains. The test gives the item its note, so a
+    /// sample's first item may have none.
     func testTickingAnItemKeepsEveryOtherField() {
         var run = TideStarter.scenarios.first { $0.id == "list-loaded" }!.start
-        let item = TideStarter.sample[0]
-        XCTAssertFalse(item.note.isEmpty)
+        var item = TideStarter.sample[0]
+        item.note = "A note the tick keeps"
+        run.state.list = .loaded([item] + TideStarter.sample.dropFirst())
         run.send(.toggle(id: first))
         var ticked = item
         ticked.done.toggle()
