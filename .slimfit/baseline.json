@@ -546,6 +546,14 @@
       "end": 496,
       "hash": "c37496ce4b327506",
       "reason": "tide-cli's skeleton's request reader (help/ is written by tide-cli, not edited here): run through the built program by every cmd/main test that starts tide with arguments (cmd/main/review_wbtest.mbt's tide(), project_wbtest.mbt), which assert the requests it reads"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/release.mbt",
+      "start": 271,
+      "end": 424,
+      "hash": "44066918216544f1",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', which reads the archive's plist through plutil and asserts rehearse's answer and the owner_only refusal"
     }
   ],
   "kept_mutants": [
