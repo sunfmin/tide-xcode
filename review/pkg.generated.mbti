@@ -39,6 +39,8 @@ pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failed? : Arra
 
 pub let duo_column_rule : String
 
+pub let duo_pushed_rule : String
+
 pub let edit_tint_rule : String
 
 pub let evidence_kind : String
