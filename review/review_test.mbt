@@ -1055,6 +1055,45 @@ test "a scenario whose drawing ended its host's app is uncovered: the evidence n
 }
 
 ///|
+test "a scenario whose capture does not show what it expects is failing: the evidence names it with the host's reason, and the check is blocked" {
+  let why = "detail-end is scrolled to detail.note, which its capture does not show"
+  let failing : Array[@review.Failing] = [
+    { state: "detail-end", host: "macOS", why, },
+  ]
+  let file = @review.drawn("r1", [], failing~)
+  guard file is Object(o) && o.get("failing") is Some(Array(listed)) else {
+    fail("no failing in \{file.stringify()}")
+  }
+  let read = @review.Evidence::read(
+    {
+      "kind": "tide-xcode.evidence",
+      "version": 1,
+      "revision": "r1",
+      "captures": Json::array(covered("S", "s", [button("submit")])),
+      "failing": Json::array(listed),
+    },
+    "the evidence",
+  )
+  assert_eq(read.failing(), failing)
+  let r = @review.request(read, None, system(), @design.catalog())
+  guard ToJson::to_json(r) is Object(body) &&
+    body.get("failing") is Some(Array(said)) else {
+    fail("the request names no failing scenario")
+  }
+  assert_eq(said.length(), 1)
+  let o = outcome(r, None)
+  assert_eq(o.get("status"), Some("blocked"))
+  guard o.get("blocking") is Some(Array(blocking)) else { fail("no blocking") }
+  assert_eq(
+    blocking[0],
+    "the scenario `detail-end` fails on the macOS host: \{why}. Its capture is not the screen it names: correct the scenario until its capture shows what it expects, then run `evidence` again",
+  )
+  // Evidence without one is written and read as before.
+  guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
+  assert_eq(plain.get("failing"), None)
+}
+
+///|
 test "a capture whose screen runs past it says how far, the evidence names its state and variants, and the review request carries it to the reviewer" {
   let long = (text_size : String, below : Double) => {
     guard capture("Jar", "detail", [button("save")], text_size~) is Object(o) else {
