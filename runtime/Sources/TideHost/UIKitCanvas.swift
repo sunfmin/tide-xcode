@@ -474,16 +474,15 @@ final class Canvas {
                         ?? (!Evidence.brokenControls.contains(role) ? Canvas.drawn(said) : isStock || stepper ? nil : Canvas.drawnPieces(said))
                     let shown = input.flatMap { input in prompt.map { promptFrame($0, in: input) } }
                     let misfit = Evidence.misfit(role: role, words, prompt: prompt != nil, in: (shown ?? frame).size)
+                    let holders = (element as? UIView)?.superview.map { sequence(first: $0, next: \.superview).map { String(describing: type(of: $0)) } } ?? []
+                    let title = Evidence.isTitle(role: role, heading: traits.contains(.header), bar: bar, holders: holders)
                     found.append(Found(
-                        id: Evidence.id(
-                            id, role: role, heading: traits.contains(.header), bar: bar,
-                            parent: (element as? UIView)?.superview.map { String(describing: type(of: $0)) }
-                        ),
+                        id: Evidence.id(id, role: role, title: title),
                         role: role, label: label, text: text,
                         prompt: prompt?.text,
                         value: unsaid ? nil : element.accessibilityValue.flatMap { $0.isEmpty ? nil : $0 },
                         frame: frame,
-                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header),
+                        enabled: !traits.contains(.notEnabled), heading: traits.contains(.header) || title,
                         selected: traits.contains(.selected),
                         part: stepper, truncated: role == "picker" ? (element as? UIView).map(Canvas.cut) ?? false
                             : (input as? UITextView).map(Canvas.heldToALine) ?? misfit.broken,

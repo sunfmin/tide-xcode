@@ -979,6 +979,46 @@ test "type_scale: a tool of one value's readout is its hero, not text its headin
 }
 
 ///|
+test "type_scale: an iPhone Duo's bar title, read as the navigation-title, tops no heading of the screen's" {
+  let tool = "# Plan\n\n## Reference\n\nFollows: a tool of one value (`tide-xcode help screens`), one readout.\n"
+  // Prakham's list folded on iPhone Duo, 466x678, as the evidence records
+  // it (a 2026-12-19 QA trial): the system's large title, 28 pt, in the bar
+  // across the top, over the list's own 17 pt heading.
+  let heading = (e : Map[String, Json]) => {
+    e["heading"] = true
+    e
+  }
+  let title = (id : String, read_as_heading : Bool) => {
+    let e = line(id, "Today", [20, 31, 78.5, 34], points=28.0, weight="bold")
+    e["heading"] = Json::boolean(read_as_heading)
+    e
+  }
+  let screen = [
+    line("text", "Buddho", [160, 98, 62, 20.5], weight="semibold"),
+    line("counter.readout", "71", [136.5, 197, 109, 100.5], points=84.0),
+    line("text-2", "of 108", [169.5, 297.5, 43.5, 18], points=15.0),
+    line("text-3", "Round 2 of 3", [142, 394, 98, 20.5]),
+    heading(line("text-4", "Today’s Chants", [32, 526.5, 121.5, 20.5])),
+    el("navigation-bar", "toolbar", [0, 24, 466, 58]),
+  ]
+  let read = (t : Map[String, Json]) => [..screen, t]
+  assert_eq(
+    finds(
+      "type_scale",
+      read(title("navigation-title", true)),
+      size="466x678",
+      plan=tool,
+    ),
+    [],
+  )
+  // Read as content text, as the host read it before, it topped the heading.
+  assert_eq(
+    finds("type_scale", read(title("text-5", false)), size="466x678", plan=tool),
+    ["type_scale:S/s#text-4"],
+  )
+}
+
+///|
 test "type_scale: a size in several weights is one size, as an iPad split view draws" {
   // An iPad's text 1032 pt wide, as the system weighs it (iOS 27.2).
   let drawn = (
