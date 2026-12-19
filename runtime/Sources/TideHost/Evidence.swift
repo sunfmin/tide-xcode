@@ -568,12 +568,17 @@ enum Evidence {
     /// Whether one of `texts` is drawn broken inside a word in one of
     /// `lettering`, the boxes words are drawn in: a box as tall as the text
     /// wrapped in its width, two lines or more, narrower than its widest
-    /// word. A box of other drawing (a symbol over a title) is no such box.
+    /// word. A box of other drawing (a symbol over a title) is no such box,
+    /// nor is one of words drawn in another font than said: a label said by
+    /// an `.accessibilityLabel` `Text`, in the body's font, and drawn in a
+    /// smaller one, its lines shorter than said, more than an eighth of a
+    /// line from the said words' height (Pisanki's turn button, "Перавярнуць"
+    /// over "пісанку" drawn in 36 pt, said in 40 pt, a 2026-12-19 QA trial).
     static func drawnBroken(_ texts: [NSAttributedString], in lettering: [CGRect]) -> Bool {
         texts.contains { text in
             let one = line(text).height, widest = widestWord(text)
             return lettering.contains { box in
-                box.height >= 1.5 * one && box.width + 1 < widest && abs(wrapped(text, in: box.width + 1) - box.height) < one / 2
+                box.height >= 1.5 * one && box.width + 1 < widest && abs(wrapped(text, in: box.width + 1) - box.height) < one / 8
             }
         }
     }

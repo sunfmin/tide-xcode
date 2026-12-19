@@ -243,6 +243,30 @@ final class EvidenceTests: XCTestCase {
         XCTAssertTrue(Evidence.drawnBroken([title], in: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]), "No / Ite / ms / Yet")
     }
 
+    /// A label drawn whole on two lines, wrapped between its words, is not
+    /// broken though it says its words in a larger font than it draws: the
+    /// egg's turn button in Pisanki, a `VStack` of a symbol over its title
+    /// drawn in `.subheadline` semibold, 36 pt at accessibility3, said by
+    /// an `.accessibilityLabel` `Text` of the body's font, 40 pt regular,
+    /// "Перавярнуць" over "пісанку" (a 2026-12-19 QA trial, iPhone, be).
+    /// Its box, two lines of 36 pt, is narrower than "Перавярнуць" set in
+    /// 40 pt, and shorter than the words set in 40 pt in its width.
+    func testALabelDrawnWholeInASmallerFontThanItSaysIsNotBroken() {
+        let said = "Перавярнуць пісанку", frame = CGRect(x: 16, y: 300.5, width: 361, height: 427.5)
+        let drawnTitle = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 36, weight: .semibold)])
+        let widestLine = Evidence.widestWord(drawnTitle).rounded(.up)
+        let titleBox = CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(drawnTitle, in: widestLine))
+        let symbol = CGRect(x: 79, y: 583, width: 44, height: 40)
+        let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 40)])
+        XCTAssertGreaterThan(Evidence.widestWord(words), titleBox.width + 1, "set as said, its widest word is wider than its box")
+        let misfit = Evidence.misfit(role: "button", words, prompt: false, in: frame.size)
+        let found = [Found(id: "detail.turn", role: "button", label: said, frame: frame, truncated: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 40))]
+        let element = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [symbol, titleBox]))[0]
+        XCTAssertFalse(element.truncated, "Перавярнуць / пісанку")
+        // Drawn in the font it says, in that narrower box, it is broken.
+        XCTAssertTrue(Evidence.drawnBroken([words], in: [CGRect(x: 79, y: 632, width: widestLine, height: Evidence.wrapped(words, in: widestLine + 1))]))
+    }
+
     /// A Mac sheet hides what it is drawn over: the window's text half of
     /// it or more under the sheet is `hidden`, kept for VoiceOver and judged
     /// by no rule, as habit-streaks' New Habit sheet hid the detail's "No
