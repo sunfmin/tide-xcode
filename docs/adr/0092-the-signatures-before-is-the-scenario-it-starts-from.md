@@ -1,6 +1,6 @@
 # 0092 · The signature's before is the scenario it starts from
 
-Accepted 2026-12-19, Claude for Felix, from the QA trial of 0.1.132 (tide-xcode#530). [ADR 0091](0091-the-signature-interaction-is-a-core-task.md) asked for the signature interaction in a scenario whose captures show the state before and after it. A scenario ends on one state, so its captures show the after alone: Prakham's `count-bead` steps one bead from 71, every one of its 28 captures shows 72, and the reviewer raised AD-152 on it in both reviews, though the plan did what the help said.
+Accepted 2026-12-19, Claude for Felix, from the QA trial of 0.1.132. [ADR 0091](0091-the-signature-interaction-is-a-core-task.md) asked for the signature interaction in a scenario whose captures show the state before and after it. A scenario ends on one state, so its captures show the after alone: Prakham's `count-bead` steps one bead from 71, every one of its 28 captures shows 72, and the reviewer raised AD-152 on it in both reviews, though the plan did what the help said.
 
 ## Decision
 
