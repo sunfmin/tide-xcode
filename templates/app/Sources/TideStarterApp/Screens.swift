@@ -652,17 +652,17 @@ struct TickableRow: View {
 /// One item, opened, to be read: its typed input is the item. It shows its
 /// title once, whether it is done, and its note, which its row does not; its
 /// editing waits behind Edit, in the editor's sheet. On the iPhone and iPad
-/// the title heads the page, and the bar says it once that has scrolled
-/// away; on the Mac the window's title, over the pane, says it.
+/// the title heads the page and the bar says none, as Notes' does: an
+/// inline bar between Back, Edit and the trash holds about 20 characters
+/// and would draw a longer title cut, with an ellipsis; on the Mac the
+/// window's title, over the pane, says it.
 public struct ItemDetailScreen: View {
     let item: Item
     let send: (AppAction) -> Void
     #if !os(macOS)
-    /// Where the title is by the bar: gone until it appears, as it does not
-    /// in a page opened scrolled past it.
-    @State private var titlePlace = TitlePlace.gone
-
-    private enum TitlePlace { case below, reached, gone }
+    /// Whether the title is wholly below the bar: not until it appears, as
+    /// it does not in a page opened scrolled past it.
+    @State private var headed = false
     #endif
 
     public init(item: Item, send: @escaping (AppAction) -> Void) {
@@ -707,11 +707,11 @@ public struct ItemDetailScreen: View {
             // glass: past what it covers, the safe area's insets.
             .contentMargins(.leading, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.leading }, for: .scrollContent)
             .contentMargins(.trailing, Self.margin(pane.size.width).map { $0 + pane.safeAreaInsets.trailing }, for: .scrollContent)
-            .hardTopEdge(titlePlace != .below)
+            .hardTopEdge(!headed)
             #endif
         }
         #if !os(macOS)
-        .navigationTitle(titlePlace == .gone ? Text(verbatim: name(item)) : Text(verbatim: ""))
+        .navigationTitle(Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { edit }
@@ -726,25 +726,16 @@ public struct ItemDetailScreen: View {
     #if !os(macOS)
     /// The title, on the page's ground above the boxes, as Contacts heads a
     /// card: the first section's header, not a row, whose box would read as
-    /// a field. It says where it is by the bar, whose lower edge is at `bar`.
-    /// A List drops a header scrolled far off, which then reports no place,
-    /// only that it disappeared.
+    /// a field. It says whether it is below the bar, whose lower edge is at
+    /// `bar`. A List drops a header scrolled far off, which then reports no
+    /// place, only that it disappeared.
     private func heading(under bar: CGFloat) -> some View {
         Text(verbatim: item.title)
-            .font(.title2.weight(.bold))
-            .foregroundStyle(DesignTokens.Colors.textPrimary)
-            .textCase(nil)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, DesignTokens.Spacing.s)
-            .accessibilityAddTraits(.isHeader)
+            .pageHeading()
             .semantic(StarterID.detailTitle)
-            .onGeometryChange(for: TitlePlace.self) {
-                let title = $0.frame(in: .global)
-                return title.maxY <= bar ? .gone : title.minY <= bar ? .reached : .below
-            } action: { titlePlace = $0 }
-            .onAppear { titlePlace = .below }
-            .onDisappear { titlePlace = .gone }
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY > bar } action: { headed = $0 }
+            .onAppear { headed = true }
+            .onDisappear { headed = false }
     }
     #endif
 
@@ -848,7 +839,9 @@ public struct ItemDetailScreen: View {
 /// typed, applied by Add (a new item) or Save (the opened one) and dropped
 /// by Cancel. Add and Save are enabled at rest: pressed with no title, the
 /// sheet stays and says what it lacks. A new item's opens with the cursor in
-/// its title.
+/// its title. On the iPhone and iPad its name ("New Item") heads the form,
+/// not the bar: between Cancel and Add an inline title is cut at the
+/// accessibility sizes (be's "Новая…"); on the Mac the sheet's title says it.
 public struct ItemEditorScreen: View {
     let draft: Draft
     let send: (AppAction) -> Void
@@ -867,6 +860,10 @@ public struct ItemEditorScreen: View {
                     .focusable(StarterID.titleField)
                     .focused($naming)
                     .task { if draft.title.isEmpty { await askForTheCursor() } }
+                } header: {
+                    #if !os(macOS)
+                    Text(sheetName).pageHeading().semantic(StarterID.editorTitle)
+                    #endif
                 } footer: {
                     if draft.untitled {
                         Text("Give the item a title.", bundle: .module)
@@ -881,8 +878,9 @@ public struct ItemEditorScreen: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text(draft.id == nil ? StarterWord.newItem : StarterWord.editItem))
-            #if !os(macOS)
+            #if os(macOS)
+            .navigationTitle(Text(sheetName))
+            #else
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
@@ -909,6 +907,8 @@ public struct ItemEditorScreen: View {
         .frame(minWidth: ItemDetailScreen.readable * 0.75, minHeight: 280)
         #endif
     }
+
+    private var sheetName: LocalizedStringResource { draft.id == nil ? StarterWord.newItem : StarterWord.editItem }
 
     /// A field named `key`, its name said once. iOS's form draws no label,
     /// so the name is the prompt, in the quiet grey: its own is too faint to
@@ -957,6 +957,20 @@ struct WrappingLabelStyle: LabelStyle {
 }
 
 #if !os(macOS)
+extension Text {
+    /// A page's or a sheet's heading, on the ground above its first box, as
+    /// Contacts heads a card: bold, wrapped whole at any size.
+    fileprivate func pageHeading() -> some View {
+        font(.title2.weight(.bold))
+            .foregroundStyle(DesignTokens.Colors.textPrimary)
+            .textCase(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, DesignTokens.Spacing.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 extension View {
     /// Rows end at the bar rather than fade under it, where iOS draws its
     /// bars in glass: through the back button they would be read. Only once
@@ -967,8 +981,8 @@ extension View {
 }
 #endif
 
-/// What `item` is called, on its row, as the Mac window's title and in the
-/// iPhone's bar: its title. The one place it is said: an app whose items
+/// What `item` is called, on its row and as the Mac window's title: its
+/// title. The one place it is said: an app whose items
 /// are called otherwise (a log's entry by its day) changes it here, and the
 /// starter's title test reads the window's title through it.
 func name(_ item: Item) -> String {

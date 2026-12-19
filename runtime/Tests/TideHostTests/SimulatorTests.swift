@@ -2027,10 +2027,13 @@ final class SimulatorTests: XCTestCase {
         }
     }
 
-    /// The starter's opened item, its page longer than an iPhone's screen:
-    /// the bar says its title once the heading has scrolled away, not
-    /// before, and no row is drawn in the bar. Opt in as the tests above.
-    func testTheStartersBarNamesTheItemOnlyOnceItsHeadingHasScrolledAway() throws {
+    /// The starter's bars say no title they would cut (a QA trial of 0.1.137): the
+    /// opened item's, its page longer than an iPhone's screen and its title
+    /// 30 characters, says none, before or after its heading has scrolled
+    /// away, and no row is drawn in it; the editor's sheet says its name, a
+    /// longer one, as its heading, whole at accessibility3. Opt in as the
+    /// tests above.
+    func testTheStartersBarsSayNoTitleTheyWouldCut() throws {
         try optIn()
         let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
         let copy = try IOSHostTests.copy(of: starter)
@@ -2052,6 +2055,7 @@ final class SimulatorTests: XCTestCase {
 
             /// One item, opened, to be read:
             """),
+            ("Model.swift", "LocalizedStringResource(\"New Item\"", "LocalizedStringResource(\"New Pysanka for Grandmother\""),
             ("Scenarios.swift", "        Scenario(\n            \"detail\", ", """
                     Scenario(
                         "detail-end", "An item opened, its end", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
@@ -2082,21 +2086,24 @@ final class SimulatorTests: XCTestCase {
             func said(_ elements: [Element]) -> [Element] { elements.filter { ($0.text ?? $0.value ?? "").contains(title) } }
             let top = try said(drawn("detail")), end = try drawn("detail-end")
             XCTAssertEqual(top.map(\.id), ["detail.title"], textSize)
-            let bar = try XCTUnwrap(said(end).first, "\(textSize): \(end)")
-            XCTAssertEqual(said(end).count, 1, textSize)
-            XCTAssertLessThan(bar.frame[1] + bar.frame[3], 120, "\(textSize): in the bar")
-            // Scrolled by hand, down and back: the heading is still there,
-            // under the bar.
+            XCTAssertEqual(said(end).map(\.id), [], "\(textSize): \(end)")
+            XCTAssertEqual(end.filter(\.truncated).map(\.id), [], textSize)
+            let editor = try drawn("new-item")
+            let heading = try XCTUnwrap(editor.first { $0.id == "editor.title" }, "\(textSize): \(editor)")
+            XCTAssertEqual(heading.text, "New Pysanka for Grandmother", textSize)
+            XCTAssertFalse(heading.truncated, textSize)
+            XCTAssertEqual(editor.filter(\.truncated).map(\.id), [], textSize)
+            // Scrolled by hand, down and back: the bar never names it.
             var open = HostCommand(.open, session: "hand", scenario: "detail", finished: true)
             open.store = phone
             XCTAssertNil(hosts.handle(open).error)
-            for (dy, named) in [(30.0, false), (150, true), (-180, false)] {
+            for dy in [30.0, 150, -180] {
                 var wheel = HostCommand(.wheel, session: "hand")
                 (wheel.x, wheel.y, wheel.dx, wheel.dy) = (200, 500, 0, dy)
                 XCTAssertNil(hosts.handle(wheel).error)
                 let shown = try XCTUnwrap(hosts.handle(HostCommand(.capture, session: "hand", path: scratch.appendingPathComponent("hand.png").path)).capture).elements
                 let titles = said(shown).filter { $0.id != "detail.title" && $0.frame[1] + $0.frame[3] < 120 }
-                XCTAssertEqual(!titles.isEmpty, named, "\(textSize), wheeled \(dy): \(said(shown))")
+                XCTAssertEqual(titles.map(\.id), [], "\(textSize), wheeled \(dy): \(said(shown))")
             }
             _ = hosts.handle(HostCommand(.close, session: "hand"))
         }
