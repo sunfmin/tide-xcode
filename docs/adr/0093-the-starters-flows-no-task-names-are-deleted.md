@@ -8,6 +8,8 @@ Once the plan's Brief is the app's own, `tide-xcode check` refuses with `bad_pro
 
 A flow is left while a Swift file under `Sources/<Name>App/` or `Tests/` holds one of its scenario ids in quotes or one of its marks: `ItemEditorScreen`, `StarterID.titleField` and the `editTitle` action for the editor; `UndoBar`, `DeletionUndo`, `StarterID.undo` and the `undoDelete` action for the undo bar. The fault names every such file. A core task that names one of a flow's scenarios keeps that flow whole.
 
+The starter's tests of each flow are a file of their own, deleted whole with it: `EditorTests.swift`, `UndoTests.swift` (with the tests of `StarterListTests.swift` named for `UndoBar`, which a sidebar keeps) and `RecoveryTests.swift`; `ScenarioTests.swift` holds none of a flow, so it passes unedited whichever flows an app keeps.
+
 The list's states, `list-empty`, `list-loading` and `list-failure`, are none of them: every app needs them. Nor are `list-loaded`, `detail` and `complete-item`, which an app's tasks often name.
 
 ## Rejected
