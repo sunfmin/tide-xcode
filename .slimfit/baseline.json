@@ -514,6 +514,14 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "Prototype.view, the one line that hands the host the root view: only a host calls it, drawing it in the runtime suite's HostTests and through the built program; what it shows is TasksRoot's"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 143,
+      "end": 453,
+      "hash": "3336ce63a4051769",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt's tests of review run (e.g. 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'an unavailable reviewer is refused and the change stays blocked'), which start tide with a stand-in reviewer"
     }
   ],
   "kept_mutants": [
