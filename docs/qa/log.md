@@ -1,0 +1,19 @@
+# A QA trial's log and record
+
+What a QA trial (`docs/qa/trial.md`) writes when its app is done: the log, and its row in the record of trials. One commit holds both.
+
+## The log, `docs/qa/v<X>.md`
+
+- A header: the version, the app, platforms, locales, the start epoch, the app's path, and "Built from `tide-xcode new` alone".
+- A table `| # | Step | Command | Wall s | Result | Friction |`, one row per step: each pre-flight its own, with its seconds; a queued run's splits queue wait and run; the last, `scripts/qa-copied.sh`'s answer.
+- "Fixes verified": each fix the trial collected, verified or not, with its evidence.
+- "Taste": the trial's judgement of its captures.
+- "Not verifiable": what it could not show, and why.
+- "Timing": reading and writing, pre-flights, heavy runs, reviewer, the end epoch (the last `review check`), what the clock prints with it as third argument, and the last revision (its commit) with its verdict.
+- "Friction, ranked": costliest first, in time or ugliness.
+
+Write no issue numbers in it: the comment on your issue names them (`docs/qa/trial.md`, What you file).
+
+## The record, `docs/qa/trials.jsonl`
+
+Append one line, a JSON object: `version`, `app`, `platforms`, `locales`, `kind` (its `help screens` kind), `start` (epoch), `total_s` and `queue_s` (the log's, from the clock), `runs_s` (heavy runs), `reviewer_s`, `shape` (the first screen with content, in its capture, not the opened item: what is on top, under it, and what leads a row), `captures` (the final evidence's), `review` (`pass` or `blocked`; `not reached` only when the host failed) and `moonlight` (the project's name).
