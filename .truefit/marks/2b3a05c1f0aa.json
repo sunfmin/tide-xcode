@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The reviewer raises a `review`, AD-148, when the signature's after differs from its before only by a stock control's selection.",
+  "source": "docs/adr/0096-the-signatures-state-carries-its-own-feedback.md:9"
+}

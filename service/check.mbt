@@ -114,7 +114,8 @@ async fn step(
 /// refusal; then runs each of the project's checks in order, timing
 /// each, and stops at the first that fails; answers with each string the
 /// sources use that a locale of the manifest lacks, and what its sample
-/// lacks there. With `no_build`, it stops before the first check: what it
+/// lacks there, and warns of a signature interaction whose state changes
+/// with no haptic or motion of its own (ADR 0096). With `no_build`, it stops before the first check: what it
 /// refuses then reads only the sources, so it runs in seconds outside any
 /// queue.
 async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
@@ -124,14 +125,19 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   // Its concepts each whole and judged by a call that wrote none of them,
   // before any build too (ADR 0089).
   let plan = existing(at(dir, @project.plan_path))
+  let sources = swift_under(dir, @project.strings_dir(seen.manifest))
   let tasks = @project.task_problems(
     seen.manifest,
     plan,
-    swift_under(dir, @project.strings_dir(seen.manifest)),
+    sources,
     tests=swift_under(dir, "Tests"),
   )
   if plan is Some(plan) {
     tasks.append(@project.concept_problems(plan))
+  }
+  let warnings = match plan {
+    Some(plan) => @project.signature_warnings(plan, sources)
+    None => []
   }
   let locales = Array::from_fixed_array(seen.manifest.locales)
   let strings = strings(dir, seen.manifest)
@@ -168,6 +174,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
     steps=FixedArray::from_array(ran),
     strings=FixedArray::from_array(found),
     samples=FixedArray::from_array(strings.samples(locales)),
+    warnings=FixedArray::from_array(warnings),
   )
 }
 

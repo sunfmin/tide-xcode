@@ -120,6 +120,8 @@ pub fn seed_design_system(Manifest) -> String
 
 pub let signature_task : String
 
+pub fn signature_warnings(String, Array[(String, String)]) -> Array[String]
+
 pub fn simulated(Array[String]) -> Bool
 
 pub let skeleton : Int32

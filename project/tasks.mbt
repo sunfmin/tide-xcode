@@ -30,6 +30,26 @@ pub fn core_tasks(plan : String) -> Array[String]? {
 }
 
 ///|
+/// The scenario a core task names, in its last backticks; none when it
+/// names none.
+fn task_scenario(task : String) -> String? {
+  let parts = task.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
+  let n = parts.length()
+  if n < 3 || parts[n - 2] == "" {
+    None
+  } else {
+    Some(parts[n - 2])
+  }
+}
+
+///|
+/// Whether the plan's Brief is the app's own, no longer the starter's: what
+/// holds an app to its own tasks and signature (ADR 0082).
+fn own_brief(plan : String) -> Bool {
+  section(plan, "## Brief") != section(template(plan_path), "## Brief")
+}
+
+///|
 /// Each scenario id the Swift `sources` declare, `Scenario("<id>", …)`, in
 /// order, each once; `MyScenario(` is another call.
 pub fn declared_scenarios(sources : Array[(String, String)]) -> Array[String] {
@@ -108,16 +128,12 @@ pub fn task_problems(
     if task.has_prefix(signature_task) {
       signature = Some("")
     }
-    // Its scenario is in its last backticks.
-    let parts = task.split("`").map(p => p.trim(chars=" ").to_owned()).collect()
-    let n = parts.length()
-    if n < 3 || parts[n - 2] == "" {
+    guard task_scenario(task) is Some(s) else {
       found.push(
         "the core task \"\{task}\" names no scenario: end it with the scenario that shows it, in backticks",
       )
       continue
     }
-    let s = parts[n - 2]
     if task.has_prefix(signature_task) {
       signature = Some(s)
     }
@@ -145,11 +161,10 @@ pub fn task_problems(
       )
     }
   }
-  let starter = template(plan_path)
-  if section(plan, "## Brief") == section(starter, "## Brief") {
+  if !own_brief(plan) {
     return found
   }
-  if core_tasks(starter) == Some(tasks) {
+  if core_tasks(template(plan_path)) == Some(tasks) {
     found.push(
       "the design plan's Brief is the app's own, and its core tasks are still the starter's to-do's: name the tasks a person comes to this app for, each the scenario that shows it",
     )

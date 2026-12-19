@@ -1,0 +1,10 @@
+{
+  "tree": "73a3b432987333ff0942477b1446141c876ac25c+d1fba762150c532c",
+  "lines": 205,
+  "serves": "tide-xcode#578",
+  "considered": "Reusing strings.mbt's closing() (parens only, no strings or braces) and word(); a refusal in task_problems instead of a warning; walking each state.<field> chain for mutations (cut: every field the case reads is taken)",
+  "reviewer": "codex:01a29081-f94f-7c21-b8f9-cc52506bc239:default",
+  "author": "claude-code:f25d4585-b6d4-519b-b2d6-45c60401bb28:opus",
+  "cut": "In project/signature.mbt, replace the manual character comparison in places with slice equality, use plan.contains(no_haptic) directly, collect unique fields across all actions inside case_fields to remove the second deduplication loop, and use min in the case-boundary fold. In project/tasks.mbt and project/signature.mbt, keep task_scenario, own_brief and no_haptic package-private and remove their exports from project/pkg.generated.mbti.",
+  "answer": "Made each cut: places compares slices, felt reads plan.contains(no_haptic), case_fields takes all actions and dedupes once, the fold is Int::min, and task_scenario, own_brief and no_haptic are package-private (gone from pkg.generated.mbti). Project tests 104/104."
+}

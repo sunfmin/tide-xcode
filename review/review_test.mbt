@@ -2328,6 +2328,18 @@ test "the reviewer weighs the signature scenario's captures: the state before an
 }
 
 ///|
+test "the reviewer raises a signature that is a stock control's selection alone against AD-148" {
+  let told = @review.instructions
+  for
+    line in [
+      "differ from the `from` scenario's only by a stock control's selection (a segmented picker's segment, a text button's word)",
+      "AD-148 first in its `guidance` and its `element` null, naming the control",
+    ] {
+    assert_true(told.contains(line), msg=line)
+  }
+}
+
+///|
 test "contrast: the message names the colors it measured, their tokens, and the capture it read them in" {
   let says = (fg : String, appearance : String) => {
     let e = text("hint")
