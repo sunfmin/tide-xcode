@@ -127,7 +127,8 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let tasks = @project.task_problems(
     seen.manifest,
     plan,
-    app_swift(dir, seen.manifest),
+    swift_under(dir, @project.strings_dir(seen.manifest)),
+    tests=swift_under(dir, "Tests"),
   )
   if plan is Some(plan) {
     tasks.append(@project.concept_problems(plan))

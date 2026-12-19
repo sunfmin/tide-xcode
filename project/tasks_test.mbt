@@ -108,10 +108,14 @@ test "an app of its own subject that keeps the starter's tasks and scenarios is 
     Some(reskinned),
     starter_sources(),
   )
-  assert_eq(found.length(), 3)
+  assert_eq(found.length(), 5)
   assert_true(found[0].contains("its core tasks are still the starter's"))
   assert_true(found[1].contains("`complete-item`, one of the starter's"))
   assert_true(found[2].contains("still exactly the starter's to-do flows"))
+  // Its tasks name adding and renaming, so the editor stays; not deleting
+  // or recovering.
+  assert_true(found[3].contains("the starter's undo bar"))
+  assert_true(found[4].contains("`recovered`"))
 }
 
 ///|
@@ -220,5 +224,74 @@ test "an app of its own subject names its signature interaction as a core task, 
     .filter(t => t.has_prefix("Signature interaction: "))
     .length(),
     1,
+  )
+}
+
+///|
+/// The template's file at `path`, by its path in a project named `Guide`.
+fn starter_file(path : String) -> (String, String) {
+  (path.replace(old="TideStarter", new="Guide"), @project.template_text(path))
+}
+
+///|
+test "an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery" {
+  let own = ["season", "identify", "look-alikes"]
+  let sources = guide_sources(own) +
+    [
+      starter_file("Sources/TideStarterApp/Scenarios.swift"),
+      starter_file("Sources/TideStarterApp/Model.swift"),
+      starter_file("Sources/TideStarterApp/Screens.swift"),
+    ]
+  let tests = [
+    starter_file("Tests/TideStarterAppTests/StarterListTests.swift"),
+    starter_file("Tests/TideStarterAppTests/ScenarioTests.swift"),
+  ]
+  let found = @project.task_problems(
+    flowing(own),
+    Some(guide_plan),
+    sources,
+    tests~,
+  )
+  assert_eq(found.length(), 3, msg=found.join("\n"))
+  assert_true(found[0].contains("the starter's editor sheet"), msg=found[0])
+  assert_true(
+    found[0].contains("Sources/GuideApp/Screens.swift") &&
+    found[0].contains("Tests/GuideAppTests/ScenarioTests.swift"),
+    msg=found[0],
+  )
+  assert_true(found[1].contains("the starter's undo bar"), msg=found[1])
+  assert_true(
+    found[1].contains("Tests/GuideAppTests/StarterListTests.swift"),
+    msg=found[1],
+  )
+  assert_true(found[2].contains("`recovered`"), msg=found[2])
+  // A flow a core task names stays, its machinery with it.
+  let adding = guide_plan.replace(
+    old="- Tell it from its look-alikes: `look-alikes`",
+    new="- Add a find: `add-item`",
+  )
+  let kept = ["season", "identify", "add-item"]
+  let found = @project.task_problems(
+    flowing(kept),
+    Some(adding),
+    sources,
+    tests~,
+  )
+  assert_eq(found.length(), 2, msg=found.join("\n"))
+  assert_true(found[0].contains("the starter's undo bar"), msg=found[0])
+  // With them gone, the list's states kept, it passes.
+  let pruned = guide_sources(
+    own + ["list-loaded", "list-empty", "list-failure"],
+  )
+  assert_eq(@project.task_problems(flowing(own), Some(guide_plan), pruned), [])
+  // The starter itself, its Brief the to-do's, keeps them all.
+  assert_eq(
+    @project.task_problems(
+      manifest(),
+      Some(starter_plan()),
+      starter_sources() + sources,
+      tests~,
+    ),
+    [],
   )
 }

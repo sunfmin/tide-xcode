@@ -78,11 +78,14 @@ pub let signature_task : String = "Signature interaction: "
 /// has none; `sources` its app's Swift sources, by path. An app whose Brief
 /// is not the starter's keeps neither the starter's tasks nor exactly its
 /// scenarios, and names its signature interaction as a core task whose
-/// scenario is none of the starter's (ADR 0091).
+/// scenario is none of the starter's (ADR 0091), and keeps none of the
+/// starter's flows its core tasks do not name, in `sources` or in `tests`,
+/// its tests' Swift sources (ADR 0093).
 pub fn task_problems(
   m : Manifest,
   plan : String?,
   sources : Array[(String, String)],
+  tests~ : Array[(String, String)] = [],
 ) -> Array[String] {
   let how = "write it before any screen, three to five lines `- <what a person comes to do, in their words>: \\`<scenario>\\`` (`tide-xcode help design`, \"Core tasks\")"
   guard plan is Some(plan) else {
@@ -171,6 +174,39 @@ pub fn task_problems(
     found.push(
       "the app's scenarios are still exactly the starter's to-do flows (\{starters.join(", ")}) while its Brief is its own: make its core tasks' scenarios, and delete the starter's flows it has no use for",
     )
+  }
+  // The starter's flows an app keeps only when a core task names one of
+  // their scenarios: what each is, its scenarios, and the marks its
+  // screens, reducer cases and tests leave in a source (ADR 0093). The
+  // list's states are none: every app needs them.
+  let prunable = [
+    (
+      "editor sheet",
+      ["new-item", "add-item", "edit-item"],
+      ["ItemEditorScreen", "StarterID.titleField", "editTitle"],
+    ),
+    (
+      "undo bar",
+      ["delete-item"],
+      ["UndoBar", "DeletionUndo", "StarterID.undo", "undoDelete"],
+    ),
+    ("recovery from a failed load", ["recovered"], []),
+  ]
+  for flow in prunable {
+    let (what, scenarios, marks) = flow
+    if scenarios.iter().any(s => named.contains(s)) {
+      continue
+    }
+    let marks = marks + scenarios.map(s => "\"\{s}\"")
+    let left = (sources + tests)
+      .filter(f => marks.iter().any(mark => f.1.contains(mark)))
+      .map(f => f.0)
+    if !left.is_empty() {
+      let flows = scenarios.map(s => "`\{s}`").join(", ")
+      found.push(
+        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task",
+      )
+    }
   }
   found
 }

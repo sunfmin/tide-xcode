@@ -417,10 +417,18 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     let (code, out) = tide(exe, ["check", dir])
     assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
     guard field(out, "faults") is Array(faults) else { fail("no faults") }
-    assert_eq(faults.length(), 3, msg=out.stringify())
+    assert_eq(faults.length(), 5, msg=out.stringify())
     assert_true(
       field(faults[0], "message") is String(m) &&
       m.contains("core tasks are still the starter's"),
+    )
+    // The undo bar its tasks do not name, in its screens and its tests.
+    assert_true(
+      field(faults[3], "message") is String(m) &&
+      m.contains("the starter's undo bar") &&
+      m.contains("Sources/GuideApp/Screens.swift") &&
+      m.contains("Tests/GuideAppTests/StarterListTests.swift"),
+      msg=out.stringify(),
     )
     assert_false(@fs.exists("\{dir}/.build/tide/logs"))
   })
