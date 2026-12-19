@@ -617,6 +617,15 @@
       "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
       "hash": "77964d201625cd0d",
       "reason": "the app's menu Commands, a SwiftUI CommandsBuilder: only a running app's menu bar builds them, and SwiftUI gives no way to read a Commands' buttons or their disabled state in a test, so a fast test could only run it"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/API/APIFlow.swift",
+      "start": 78,
+      "end": 82,
+      "function": "$s14TideStarterApp7APIFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
+      "hash": "a72fda5f4987573d",
+      "reason": "APIFlow.view, the one line that hands the host CapabilityScreen with the flow's semantics: only a host calls it, drawing it; what it shows is semantics(of:)'s, asserted in APITests, and its tap mapping is a closure inside a SwiftUI view no fast test can press"
     }
   ],
   "kept_mutants": [
