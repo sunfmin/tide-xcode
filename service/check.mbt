@@ -109,8 +109,9 @@ async fn step(
 ///|
 /// `check`: refuses a design plan whose core tasks are not the app's own,
 /// or whose concepts are not each whole and judged by another call, and
-/// each key the sources use that the string catalog has no entry for, all
-/// in one refusal; then runs each of the project's checks in order, timing
+/// each key the sources use that the string catalog has no entry for, and
+/// each set of the catalog's keys that name one string symbol, all in one
+/// refusal; then runs each of the project's checks in order, timing
 /// each, and stops at the first that fails; answers with each string the
 /// sources use that a locale of the manifest lacks, and what its sample
 /// lacks there. With `no_build`, it stops before the first check: what it
@@ -134,7 +135,11 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
   let locales = Array::from_fixed_array(seen.manifest.locales)
   let strings = strings(dir, seen.manifest)
   let found = strings.missing(locales)
-  let keys = lacking(found, @project.strings_catalog(seen.manifest))
+  let catalog = @project.strings_catalog(seen.manifest)
+  let keys = merged(
+    lacking(found, catalog),
+    colliding(strings.same_symbol(), catalog),
+  )
   // Each is read from the sources alone: named together, so one run tells
   // all that a build would wait in the queue to refuse.
   if !tasks.is_empty() {
@@ -142,16 +147,7 @@ async fn check(dir : String, no_build~ : Bool) -> @core.Answer {
       tasks,
       fix="correct the design plan's concepts or core tasks, the app's scenarios or the manifest's core flows as the message says, then run `check` again",
     )
-    match (refused, keys) {
-      (Refused(error~, faults~), Some(Refused(error=more, faults=also))) =>
-        return Refused(
-          error="\{error}; \{more}",
-          faults=FixedArray::from_array(
-            Array::from_fixed_array(faults) + Array::from_fixed_array(also),
-          ),
-        )
-      _ => return refused
-    }
+    return merged(Some(refused), keys).unwrap_or(refused)
   }
   if keys is Some(refused) {
     return refused
@@ -199,6 +195,57 @@ fn lacking(
       faults=FixedArray::from_array(faults),
     ),
   )
+}
+
+///|
+/// The refusal of each set of catalog keys in `sets` (`Strings::same_symbol`)
+/// that name one string symbol in the catalog at `catalog`, each key with
+/// where the sources use it: the build's string-symbol generation refuses
+/// them. None when there is no such set.
+fn colliding(
+  sets : Array[Array[(String, Array[String])]],
+  catalog : String,
+) -> @core.Answer? {
+  let faults : Array[@core.Fault] = sets.map(keys => {
+    let named = keys.map(k => {
+      if k.1 is [] {
+        "\"\{k.0}\""
+      } else {
+        "\"\{k.0}\" (used at \{k.1.join(", ")})"
+      }
+    })
+    {
+      code: BuildFailed,
+      message: "\{named.join(" and ")} name one string symbol in \{catalog}, which the build refuses",
+      fix: "keep one of these keys, in \{catalog} and every source that uses the others, then run `check` again",
+    }
+  })
+  guard faults is [first, ..] else { None }
+  Some(
+    Refused(
+      error="the string catalog has \{faults.length()} set(s) of keys the build's string-symbol generation names alike: \{first.message}",
+      faults=FixedArray::from_array(faults),
+    ),
+  )
+}
+
+///|
+/// One refusal of the refusals `a` and `b`: their errors joined, `a`'s
+/// faults then `b`'s; either alone where the other is none.
+fn merged(a : @core.Answer?, b : @core.Answer?) -> @core.Answer? {
+  match (a, b) {
+    (Some(Refused(error~, faults~)), Some(Refused(error=more, faults=also))) =>
+      Some(
+        Refused(
+          error="\{error}; \{more}",
+          faults=FixedArray::from_array(
+            Array::from_fixed_array(faults) + Array::from_fixed_array(also),
+          ),
+        ),
+      )
+    (Some(_), _) => a
+    (None, _) => b
+  }
 }
 
 ///|

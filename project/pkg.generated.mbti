@@ -397,6 +397,7 @@ pub fn Strings::lacks(Self, String, String) -> Bool
 pub fn Strings::missing(Self, Array[String]) -> Array[MissingString]
 pub fn Strings::new(catalog~ : String?, samples? : String, sources~ : Array[(String, String)]) -> Self
 pub fn Strings::passes_over(Self, String, String) -> Bool
+pub fn Strings::same_symbol(Self) -> Array[Array[(String, Array[String])]]
 pub fn Strings::samples(Self, Array[String]) -> Array[SampleGap]
 
 pub(all) struct Target {
