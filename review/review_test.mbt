@@ -2119,6 +2119,20 @@ test "the reviewer is told iPhone Duo keeps an 84 pt column for its bars, empty 
 }
 
 ///|
+test "the reviewer is told a folded iPhone Duo's pushed screen draws Back alone in the side column and the bar's items across the top, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.duo_pushed_rule))
+  for
+    line in [
+      "outer display", "Back alone in the system's column down the side", "across the top",
+      "`.primaryAction`", "the system's layout", "Raise nothing about Back and the bar's items standing in two places",
+      "AD-211",
+    ] {
+    assert_true(@review.duo_pushed_rule.contains(line), msg=line)
+  }
+}
+
+///|
 test "the reviewer weighs the first screen against the numbers the plan's Reference takes, and no departure it names" {
   let told = @review.instructions
   for
