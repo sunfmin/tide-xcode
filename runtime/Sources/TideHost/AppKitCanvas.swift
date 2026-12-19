@@ -763,15 +763,7 @@ final class Canvas {
                 found = Evidence.hiding(found, under: sheets.map { inScene(self.window.convertToScreen(placement(of: $0))) })
             }
         }
-        // The toolbar's text is the window's title, wherever its element hangs.
-        let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
-        return found.map { item in
-            guard item.role == "text", bars.contains(where: { $0.contains(item.frame) }) else { return item }
-            var title = item
-            title.heading = true
-            title.id = item.id ?? "navigation-title"
-            return title
-        }
+        return Evidence.titled(found)
     }
 
     /// The screen frame the scroll area `element` shows its content in: its
