@@ -670,7 +670,7 @@ fn used(
 /// what it maps over, see `closure_of`): the one it names (`specifier:
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
 /// a name `sources` declare an `Int` (or a `let` of an integer literal);
-/// arithmetic its operands' (see `arithmetic`); `%lf` for a `Double` or `CGFloat`,
+/// arithmetic its operands'; `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
 /// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
@@ -700,8 +700,35 @@ fn specifier(
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
-  if arithmetic(v, p => specifier(p, sources, bound, scope)) is Some(s) {
-    return s
+  // Arithmetic (`item.rounds + 1`): its operands' one specifier, a number
+  // literal taking it as Swift does; none where one is not told (one in
+  // brackets never is) or two disagree.
+  let parts = String::from_iter(
+      v.iter().map(c => if "+-*/%".contains_char(c) { '\u{1}' } else { c }),
+    )
+    .split("\u{1}")
+    .map(p => p.trim())
+    .filter(p => p != "")
+    .collect()
+  if parts.length() > 1 {
+    let mut kind = None
+    let mut fraction = false
+    for p in parts {
+      match literal(p) {
+        "Int" => ()
+        "Double" => fraction = true
+        _ => {
+          let k = specifier(p.to_owned(), sources, bound, scope)
+          guard k is Some(_) && (kind is None || kind == k) else { return None }
+          kind = k
+        }
+      }
+    }
+    return match kind {
+      None => Some(if fraction { "%lf" } else { "%lld" })
+      Some("%lld") if fraction => None
+      k => k
+    }
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -799,40 +826,30 @@ fn word(c : Char) -> Bool {
 /// `let` or `var` of it is (`let n = 108`, `Int`); none where they write
 /// neither.
 fn declared(name : String, sources : Array[(String, String)]) -> String? {
+  // The type of the first `let n = 108`, where none is written.
+  let mut inferred = None
   for s in sources {
     let mut before = ""
-    for part in s.1.split("\{name}: ") {
-      let whole = !before.rev_iter().take(1).any(c => word(c) || c == '.')
-      let t = typed(part)
-      if before != "" && whole && t != "" {
+    for part in s.1.split(name) {
+      let whole = before != "" &&
+        !before.rev_iter().take(1).any(c => word(c) || c == '.')
+      let t = typed(part.strip_prefix(": ").unwrap_or(""))
+      if whole && t != "" {
         return Some(t)
+      }
+      let value = part.trim_start(chars=" ").strip_prefix("=")
+      if whole &&
+        inferred is None &&
+        (before.has_suffix("let ") || before.has_suffix("var ")) &&
+        value is Some(value) {
+        let line = value.iter().take_while(c => !";\n".contains_char(c))
+        let t = literal(String::from_iter(line).trim())
+        inferred = if t != "" { Some(t) } else { None }
       }
       before = part.to_owned()
     }
   }
-  // `let n = 108`: its literal's type.
-  for s in sources {
-    for w in ["let ", "var "] {
-      let mut before = ""
-      for part in s.1.split(w + name) {
-        let value = part.trim_start(chars=" ")
-        if before != "" &&
-          !before.rev_iter().take(1).any(word) &&
-          value.strip_prefix("=") is Some(value) {
-          let t = literal(
-            String::from_iter(
-              value.iter().take_while(c => !";\n".contains_char(c)),
-            ).trim(),
-          )
-          if t != "" {
-            return Some(t)
-          }
-        }
-        before = part.to_owned()
-      }
-    }
-  }
-  None
+  inferred
 }
 
 ///|
@@ -846,42 +863,6 @@ fn literal(v : StringView) -> String {
     [i] if digits(i) => "Int"
     [i, f] if digits(i) && digits(f) => "Double"
     _ => ""
-  }
-}
-
-///|
-/// The specifier of `v` where it is arithmetic (`item.rounds + 1`, `n * 2`),
-/// each operand's by `of`: the one every operand not a number literal has, a
-/// literal taking it as Swift does (`%lld` where all are integers, `%lf`
-/// where one has a fraction). None where it is not arithmetic, an operand's
-/// type is not told (one in brackets never is), or two disagree.
-fn arithmetic(v : String, of : (String) -> String?) -> String?? {
-  let marked = String::from_iter(
-    v.iter().map(c => if "+-*/%".contains_char(c) { '\u{1}' } else { c }),
-  )
-  let parts : Array[String] = marked
-    .split("\u{1}")
-    .map(p => p.trim().to_owned())
-    .filter(p => p != "")
-    .collect()
-  guard parts.length() > 1 else { return None }
-  let mut fraction = false
-  let kinds = []
-  for p in parts {
-    match literal(p) {
-      "Int" => ()
-      "Double" => fraction = true
-      _ =>
-        match of(p) {
-          Some(k) => if !kinds.contains(k) { kinds.push(k) }
-          None => return Some(None)
-        }
-    }
-  }
-  match kinds {
-    [] => Some(Some(if fraction { "%lf" } else { "%lld" }))
-    [k] if !(fraction && k == "%lld") => Some(Some(k))
-    _ => Some(None)
   }
 }
 
