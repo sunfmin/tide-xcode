@@ -186,7 +186,7 @@ fn lacking(
     .map(s => {
       code: BuildFailed,
       message: "\"\{s.key}\": no entry in \{catalog}, used at \{s.at.join(", ")}",
-      fix: "add the key to \{catalog} as written here, translated in each of the manifest's locales, then run `check` again",
+      fix: "add the key to \{catalog} as written here, each `%{specifier of \\(…)}` the specifier of its value's type, translated in each of the manifest's locales, then run `check` again",
     })
   guard faults is [first, ..] else { None }
   Some(

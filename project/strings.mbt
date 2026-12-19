@@ -107,8 +107,8 @@ pub(all) struct MissingString {
 
 ///|
 /// One key a source uses: as the source writes it, the catalog's form of
-/// it (each interpolation its format specifier, or as written where the
-/// sources do not tell its type), the shape of the keys it may look up,
+/// it (each interpolation its format specifier, or `%{specifier of \(…)}`
+/// where the sources do not tell its type), the shape of the keys it may look up,
 /// where.
 priv struct Use {
   key : String
@@ -635,7 +635,7 @@ fn used(
               shaped.write_string(s)
             }
             None => {
-              form.write_string("\\(\{expr})")
+              form.write_string("%{specifier of \\(\{expr})}")
               shaped.write_string("%*")
             }
           }
@@ -669,7 +669,8 @@ fn used(
 /// an expression, in a literal in the closure `bound` (its parameter and
 /// what it maps over, see `closure_of`): the one it names (`specifier:
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
-/// a name `sources` declare an `Int`; `%lf` for a `Double` or `CGFloat`,
+/// a name `sources` declare an `Int` (or a `let` of an integer literal);
+/// arithmetic its operands' (see `arithmetic`); `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
 /// of what it maps over (`n: Int?` in `n.map { … }`, `xs: [Int]` in
@@ -696,9 +697,11 @@ fn specifier(
     Some(a) => a.trim().trim_end(chars="!?").to_owned()
     None => v
   }
-  if v.has_suffix(".count") ||
-    (v != "" && v.iter().all(c => c.is_ascii_digit())) {
+  if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
+  }
+  if operands(v) is Some(parts) {
+    return arithmetic(parts, p => specifier(p, sources, bound, scope))
   }
   let parameter = v.has_prefix("$") &&
     v.length() > 1 &&
@@ -792,7 +795,9 @@ fn word(c : Char) -> Bool {
 
 ///|
 /// The type of the first `name: Type` the sources write, `name` a whole
-/// name, as written (`Int?`, `[Double]`); none where they write none.
+/// name, as written (`Int?`, `[Double]`), else the type of the literal a
+/// `let` or `var` of it is (`let n = 108`, `Int`); none where they write
+/// neither.
 fn declared(name : String, sources : Array[(String, String)]) -> String? {
   for s in sources {
     let mut before = ""
@@ -805,7 +810,111 @@ fn declared(name : String, sources : Array[(String, String)]) -> String? {
       before = part.to_owned()
     }
   }
+  // `let n = 108`: its literal's type.
+  for s in sources {
+    for w in ["let ", "var "] {
+      let mut before = ""
+      for part in s.1.split(w + name) {
+        let value = part.trim_start(chars=" ")
+        if before != "" &&
+          !before.rev_iter().take(1).any(word) &&
+          value.strip_prefix("=") is Some(value) {
+          let t = literal(
+            String::from_iter(
+              value.iter().take_while(c => !";\n".contains_char(c)),
+            ).trim(),
+          )
+          if t != "" {
+            return Some(t)
+          }
+        }
+        before = part.to_owned()
+      }
+    }
+  }
   None
+}
+
+///|
+/// The type of the literal `v`: `Int` of `108` (`1_000` too), `Double` of
+/// `0.5`, `String` of `"…"`, `Bool` of `true`; empty where it is none.
+fn literal(v : StringView) -> String {
+  let digits = (d : StringView) => {
+    d != "" && d.iter().all(c => c.is_ascii_digit() || c == '_')
+  }
+  match v.split(".").collect() {
+    [i] if digits(i) => "Int"
+    [i, f] if digits(i) && digits(f) => "Double"
+    _ =>
+      if v.length() > 1 && v.has_prefix("\"") && v.has_suffix("\"") {
+        "String"
+      } else if v == "true" || v == "false" {
+        "Bool"
+      } else {
+        ""
+      }
+  }
+}
+
+///|
+/// The operands of `v` where it is arithmetic, split at each `+`, `-`, `*`,
+/// `/` or `%` outside brackets (`item.rounds + 1`, `n * 2`); a sign before
+/// an operand is none. None where it is not.
+fn operands(v : String) -> Array[String]? {
+  let parts = []
+  let part = StringBuilder()
+  let mut depth = 0
+  for c in v {
+    if "([{".contains_char(c) {
+      depth += 1
+    } else if ")]}".contains_char(c) {
+      depth -= 1
+    }
+    if depth == 0 && "+-*/%".contains_char(c) {
+      let p = part.to_string().trim().to_owned()
+      if p != "" {
+        parts.push(p)
+      }
+      part.reset()
+    } else {
+      part.write_char(c)
+    }
+  }
+  let p = part.to_string().trim().to_owned()
+  if p != "" {
+    parts.push(p)
+  }
+  if parts.length() > 1 {
+    Some(parts)
+  } else {
+    None
+  }
+}
+
+///|
+/// The specifier of arithmetic of `parts`, each operand's by `of`: the one
+/// every operand not a number literal has, a literal taking it as Swift
+/// does (`%lld` where all are integers, `%lf` where one has a fraction);
+/// none where an operand's type is not told, or two disagree.
+fn arithmetic(parts : Array[String], of : (String) -> String?) -> String? {
+  let mut fraction = false
+  let kinds = []
+  for p in parts {
+    match literal(p) {
+      "Int" => ()
+      "Double" => fraction = true
+      _ =>
+        match of(p) {
+          Some(k) => if !kinds.contains(k) { kinds.push(k) }
+          None => return None
+        }
+    }
+  }
+  match kinds {
+    [] => Some(if fraction { "%lf" } else { "%lld" })
+    [k] if !(fraction && k == "%lld") => Some(k)
+    _ => None
+  }
 }
 
 ///|
