@@ -735,7 +735,7 @@ final class Canvas {
                     // label joining texts of several fonts (a question, its
                     // year and its wrapped answer, combined), which line
                     // each draws is not said: none is held to the widest's.
-                    overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps,
+                    overflows: misfit.overflows, needs: Canvas.oneFont(typeset.words) ? misfit.needs : nil, wraps: misfit.wraps, widestWord: misfit.widestWord,
                     rowOfLines: mapped != "text" && Accessibility.fillsARow(element),
                     hit: acted ? Accessibility.selectingRow(element).map(inScene) : nil,
                     font: typeset.font,

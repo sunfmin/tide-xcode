@@ -134,6 +134,11 @@ struct Found {
     /// (`truncated`) take, wrapped in its width (`Evidence.misfit`): drawn
     /// taller, it draws other words than it says.
     var wraps: CGFloat?
+    /// The width the widest word of a text's, a progress's or a drawn
+    /// label's words needs, as narrow as any of a label's texts' widest is
+    /// (`Evidence.misfit`): words drawn on several lines narrower than it
+    /// are broken inside a word, whatever the frame (`truncated`).
+    var widestWord: CGFloat?
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
     /// not hold (`Pixels.ellipsisOnALine`).
@@ -466,6 +471,14 @@ enum Evidence {
             let renamed = !lettering.isEmpty && item.wraps.map { said in
                 item.font.map { lettering.reduce(CGRect.null) { $0.union($1) }.height >= said + Evidence.lineHeight($0.points) / 2 } == true
             } == true
+            // A label is broken where it is drawn, whatever its frame: words
+            // drawn on several lines narrower than their widest word (the
+            // starter's bar Edit, its 44 pt frame holding "Editar", drawn
+            // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
+            // trial, iPhone at large, gl).
+            let drawnBroken = !renamed && item.widestWord.map { widest in
+                item.font.map { font in lettering.contains { $0.height >= 1.5 * Evidence.lineHeight(font.points) && $0.width + 1 < widest } } == true
+            } == true
             let ink = unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
@@ -508,7 +521,7 @@ enum Evidence {
             return Element(
                 id: id, role: item.role, label: item.label, text: item.text, prompt: item.prompt, value: item.value,
                 frame: points(item.frame),
-                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined && !renamed) || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
+                enabled: item.enabled, prominent: prominent, heading: item.heading, selected: item.selected, part: item.part, multiline: item.multiline, truncated: (item.truncated && !unlettered && !oneLined && !renamed) || drawnBroken || cut, hidden: item.hidden ? true : nil, hit: item.hit.map(points), background: background ?? ink?.on,
                 points: item.font.map { ($0.points * 10).rounded() / 10 }, weight: item.font?.weight, foreground: ink?.text
             )
         }
@@ -541,14 +554,30 @@ enum Evidence {
     /// other role's label is drawn as said, nor is overflow told of a
     /// control's, whose label may hold more than it draws; nor is a
     /// control's label it does not draw (`drawn`) broken. Of a text or a
-    /// progress broken, the height its words take wrapped (`Found.wraps`).
-    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?) {
-        guard let words else { return (false, false, nil, nil) }
+    /// progress broken, the height its words take wrapped (`Found.wraps`);
+    /// of one drawn as said, the width its widest word needs, the least of
+    /// its texts' (`Found.widestWord`).
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, widestWord: CGFloat?) {
+        guard let words else { return (false, false, nil, nil, nil) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
+        let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
         let broken = said ? breaksAWord(words, in: size)
-            : brokenControls.contains(role) && drawn(texts, in: size) && texts.contains { breaksAWord($0, in: size) }
+            : drawsThem && texts.contains { breaksAWord($0, in: size) }
         return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
-                said && broken ? wrapped(words, in: size.width) : nil)
+                said && broken ? wrapped(words, in: size.width) : nil,
+                drawsThem ? (said ? [words] : texts).map(widestWord).min() : nil)
+    }
+
+    /// The width the widest piece of `text` no line may break inside needs,
+    /// set in its `.font`s (`breaksAWord`'s pieces).
+    static func widestWord(_ text: NSAttributedString) -> CGFloat {
+        var widest: CGFloat = 0
+        let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
+        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
+            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
+            widest = max(widest, line(text.attributedSubstring(from: NSRange(location: range.location, length: range.length))).width)
+        }
+        return widest
     }
 
     /// Whether a control of `size` may draw the `texts` its label joins: set
@@ -576,13 +605,7 @@ enum Evidence {
     /// Unicode's: a word, a Chinese character, a hyphenated word's halves. One
     /// line too narrow is cut or scaled (`overflows`), not broken.
     static func breaksAWord(_ text: NSAttributedString, in size: CGSize) -> Bool {
-        guard line(text).height * 1.5 < size.height else { return false }
-        let pieces = CFStringTokenizerCreate(nil, text.string as CFString, CFRange(location: 0, length: text.length), kCFStringTokenizerUnitLineBreak, nil)
-        while !CFStringTokenizerAdvanceToNextToken(pieces).isEmpty {
-            let range = CFStringTokenizerGetCurrentTokenRange(pieces)
-            if line(text.attributedSubstring(from: NSRange(location: range.location, length: range.length))).width > size.width + 1 { return true }
-        }
-        return false
+        line(text).height * 1.5 < size.height && widestWord(text) > size.width + 1
     }
 
     /// Whether `text`, set in its `.font`s, has one line in `size` and needs

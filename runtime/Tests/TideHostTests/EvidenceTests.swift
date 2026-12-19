@@ -213,6 +213,29 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")
     }
 
+    /// A label is broken inside a word where it is drawn, whatever its
+    /// frame: the starter's bar Edit, 44 pt wide, says "Editar", 44.2 pt on
+    /// one line, which its frame holds within a point; the bar's capsule
+    /// drew it in the width "Edit" took, "Edita" over "r" (Faros, a
+    /// 2026-12-19 QA trial, iPhone at large, gl). Words drawn on several
+    /// lines narrower than their widest word are broken; drawn whole, on
+    /// one line, or wrapped between their words, they are not.
+    func testALabelDrawnNarrowerThanItsWidestWordIsBrokenInsideAWord() {
+        let frame = CGRect(x: 265, y: 62, width: 44, height: 44)
+        func truncated(said: String, drawn: CGSize) -> Bool {
+            let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 17)])
+            let misfit = Evidence.misfit(role: "button", words, prompt: false, in: frame.size)
+            let found = [Found(id: "detail.edit", role: "button", label: said, frame: frame, truncated: misfit.broken, widestWord: misfit.widestWord, font: TextFont(name: ".SFUI-Regular", points: 17))]
+            let at = CGRect(x: frame.midX - drawn.width / 2, y: frame.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
+            return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [at]))[0].truncated
+        }
+        XCTAssertFalse(Evidence.misfit(role: "button", NSAttributedString(string: "Editar", attributes: [.font: NSFont.systemFont(ofSize: 17)]), prompt: false, in: frame.size).broken, "its frame holds it")
+        XCTAssertTrue(truncated(said: "Editar", drawn: CGSize(width: 38, height: 41)), "Edita / r")
+        XCTAssertFalse(truncated(said: "Editar", drawn: CGSize(width: 44.5, height: 20.5)), "whole, its label fixed in size")
+        XCTAssertFalse(truncated(said: "Edit", drawn: CGSize(width: 29.5, height: 20.5)))
+        XCTAssertFalse(truncated(said: "Add it", drawn: CGSize(width: 30, height: 41)), "Add / it")
+    }
+
     /// A Mac sheet hides what it is drawn over: the window's text half of
     /// it or more under the sheet is `hidden`, kept for VoiceOver and judged
     /// by no rule, as habit-streaks' New Habit sheet hid the detail's "No
