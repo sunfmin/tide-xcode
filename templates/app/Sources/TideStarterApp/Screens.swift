@@ -759,7 +759,8 @@ public struct ItemDetailScreen: View {
     }
 
     /// Opens the editor's sheet on the item: in the bar on the iPhone and
-    /// iPad, under the box on the Mac.
+    /// iPad, under the box on the Mac, where it takes the root's accent as
+    /// the toggle does, and only Delete the label's colour.
     private var edit: some View {
         Button { send(.edit) } label: {
             Text("Edit", bundle: .module)

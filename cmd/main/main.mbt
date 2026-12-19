@@ -93,6 +93,8 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|
     #|An opened item is read, as a shipped app's is: it shows the thing, more than its row could, and its editing waits behind Edit in the bar or in a sheet, as Contacts, Reminders' details and Notes' do. It holds the item's facts, its state and its history, each said once: a batch's temperature, the time left and how far it has come; a mushroom's look, its season and its look-alikes; a box's room and what is in it. A field whose text is the item's name is no detail, nor one action under it with the screen blank: a person who opened the item came to read it. The starter's detail reads a to-do: its title, Mark as Done and its note, its editing a sheet behind Edit, which `+` opens too; an app whose items hold more puts its own facts, state and history where the note is (`tide-xcode help screens`, an opened item). The reviewer asks of each opened item whether it shows more than its row did, read-only, its editing behind Edit or a sheet (AD-147): a no is a `review`.
     #|
+    #|On the Mac the starter's detail is a grouped form, as System Settings draws a pane: its commands are push buttons under the last box, Delete Item at one end, Edit and Mark as Done or Not Done at the other, each also in the Item menu with its shortcut. Edit and the toggle both take the root's accent, as every command but a delete does; Delete takes the label's colour, `text.primary` (AD-159). The reviewer is told so: {const:mac_detail_rule}
+    #|
     #|On a regular-width iPad and the Mac the content decides which side of the window gets the room. Rows of words, as a to-do's, go in a split view's sidebar, the opened item in the pane beside it: the starter's layout. A drawing, a grid or a chart takes the wide place, the window's width, and the item it opens goes in an `.inspector` beside it (a sheet at compact width), a sheet, or a push; kept in a 280 pt sidebar it is drawn small beside an empty pane. The plan's line on the first screen says which, and how wide the main content is. The reviewer reads it: a first screen whose signature, grid, chart or drawing is in the sidebar beside an empty pane is a `warning`, as a kept habit is, and a reason that speaks only of the empty pane does not answer it. From the starter, in `AppRoot`, `wide` takes the place of `split` on a regular-width iPad (and on the Mac):
     #|
     #|```swift
@@ -1094,6 +1096,7 @@ fn manual() -> @help.Help[Command] {
   .constant("severity_rule", @review.severity_rule)
   .constant("inspector_rule", @review.inspector_rule)
   .constant("edit_tint_rule", @review.edit_tint_rule)
+  .constant("mac_detail_rule", @review.mac_detail_rule)
   .constant("blocked", @core.blocked_exit().get())
   .topic(screens_topic)
 }

@@ -1945,3 +1945,31 @@ test "evidence: a Macedonian capture of a translated sentence holding a word loo
   })
   assert_eq(found, [[("localized:list/list-loaded#text-3", true)], []])
 }
+
+///|
+test "the starter's Mac detail tints Edit and the toggle with the root's accent and draws Delete in the label's colour, as help design and the reviewer are told" {
+  let swift = @project.template_text("Sources/TideStarterApp/Screens.swift")
+  fn command(name : String, next : String) -> String {
+    let start = swift.find("private var \{name}: some View {").unwrap()
+    let rest = swift[start:].to_owned()
+    rest[:rest.find(next).unwrap()].to_owned()
+  }
+  let edit = command("edit", "private var delete")
+  let delete = command("delete", "private var toggle")
+  let toggle = command("toggle", "static let lineMost")
+  assert_true(!edit.contains(".tint("), msg=edit)
+  assert_true(!toggle.contains(".tint("), msg=toggle)
+  assert_true(
+    delete.contains(".tint(DesignTokens.Colors.textPrimary)"),
+    msg=delete,
+  )
+  assert_true(
+    swift.contains("root\n            .tint(DesignTokens.Colors.accent)"),
+  )
+  for
+    line in [
+      "the accent on Edit and Mark as Done or Not Done", "Delete in the label's colour",
+    ] {
+    assert_true(@review.mac_detail_rule.contains(line), msg=line)
+  }
+}
