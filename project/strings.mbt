@@ -737,7 +737,8 @@ fn used(
 /// what it maps over, see `closure_of`): the one it names (`specifier:
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
 /// a name `sources` declare an `Int` (or a `let` of an integer literal);
-/// a call of a function `sources` declare, the type it returns;
+/// a call of a function `sources` declare, the type it returns (a `Text`,
+/// `Text(verbatim: x)`, `%@`);
 /// arithmetic its operands'; `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
@@ -768,8 +769,10 @@ fn specifier(
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
   }
-  // A call (`weight(item.kg)`): the type its function returns.
+  // A call (`weight(item.kg)`): the type its function returns; a `Text`
+  // (`Text(verbatim: x)`) is `%@`, whatever it holds.
   match called(v) {
+    Some("Text") => return Some("%@")
     Some(name) => return returned(name, sources).bind(kind)
     None => ()
   }
