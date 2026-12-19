@@ -554,6 +554,15 @@
       "end": 424,
       "hash": "44066918216544f1",
       "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', which reads the archive's plist through plutil and asserts rehearse's answer and the owner_only refusal"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 664,
+      "end": 805,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
     }
   ],
   "kept_mutants": [
