@@ -552,3 +552,22 @@ test "check: a let of an integer literal in another file, and arithmetic of Int 
     "%{specifier of \\(total(of: item) + 1)} left",
   ])
 }
+
+///|
+test "check: a ( in a literal is its text; only \\( opens an interpolation" {
+  let source =
+    #|struct A: View {
+    #|    let items: [Int]
+    #|    var body: some View {
+    #|        Text("Olives (kg)", bundle: .module)
+    #|        Text("Oil (\(items.count) pressings)", bundle: .module)
+    #|        Text("\(f(items.count)) L")
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/A.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "Olives (kg)", "Oil (%lld pressings)", "%{specifier of \\(f(items.count))} L",
+  ])
+}

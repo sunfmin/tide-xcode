@@ -621,13 +621,16 @@ fn used(
           i += 2
           continue
         }
+        // Outside an interpolation a parenthesis is the literal's text:
+        // only the one that closes it ends the interpolation.
+        let closes = depth == 1 && cs[i] == ')'
         write(cs[i])
         if depth > 0 && cs[i] == '(' {
           depth += 1
         } else if depth > 0 && cs[i] == ')' {
           depth -= 1
         }
-        if depth == 0 && cs[i] == ')' {
+        if closes {
           let expr = String::from_array(cs[value:i])
           match specifier(expr, sources, bound, (cs, start)) {
             Some(s) => {
