@@ -2339,3 +2339,16 @@ test "contrast: the message names the colors it measured, their tokens, and the 
     ],
   )
 }
+
+///|
+test "the reviewer is told the `wide` inspector's Edit takes the label's colour where the iPhone's pushed detail keeps the accent, as help design gives it" {
+  let told = @review.instructions
+  assert_true(told.contains(@review.edit_tint_rule))
+  for
+    line in [
+      "inspector", "label's colour", "keeps Edit in the accent", "4.5:1", "AD-004",
+      "Raise nothing about",
+    ] {
+    assert_true(@review.edit_tint_rule.contains(line), msg=line)
+  }
+}
