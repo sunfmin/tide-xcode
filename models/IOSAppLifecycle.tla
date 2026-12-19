@@ -12,9 +12,9 @@
    SIGTERM, SIGINT and SIGHUP through endOnExit's handler (Signals.exit, in
    Scratch.swift), which calls exit() on another thread while the main
    thread goes on; exit() runs endAll, unlocked, then the process dies.
-   SIGKILL ends it at any step with nothing run. A reload, a device and the
-   kept simulators, of which a run claims the first no other holds or waits
-   for one, are not modelled. *)
+   SIGKILL ends it at any step with nothing run. A reload, a device and a
+   leased simulator, which its lease makes this run's alone and which the
+   host releases as it closes, are not modelled. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS NRuns, NIds
