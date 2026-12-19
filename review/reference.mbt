@@ -5,6 +5,7 @@
 pub(all) enum Kind {
   Log
   Collection
+  Words
   Place
   Lookup
   Tool
@@ -18,6 +19,7 @@ pub(all) enum Kind {
 let kinds : Array[Kind] = [
   Log,
   Collection,
+  Words,
   Place,
   Lookup,
   Tool,
@@ -32,6 +34,7 @@ pub fn Kind::phrase(self : Kind) -> String {
   match self {
     Log => "a log"
     Collection => "a collection"
+    Words => "a collection of words"
     Place => "a plan of a place"
     Lookup => "a reference"
     Tool => "a tool of one value"
@@ -51,10 +54,11 @@ fn Kind::takes_window(self : Kind) -> Bool {
 ///|
 /// Whether `help screens` gives the kind's first screen on the iPhone as
 /// rows: a reference's titles, a conversation's threads, an opened item's
-/// properties, a form's grouped rows. A log leads with its figure, a
-/// collection with its grid, a place and a tool with their drawing.
+/// properties, a form's grouped rows, a collection of words' rows led by a
+/// picture or symbol. A log leads with its figure, a collection with its
+/// grid, a place and a tool with their drawing.
 fn Kind::opens_on_rows(self : Kind) -> Bool {
-  self is (Lookup | Conversation | Opened | Form)
+  self is (Words | Lookup | Conversation | Opened | Form)
 }
 
 ///|
@@ -70,7 +74,8 @@ pub struct Reference {
 
 ///|
 /// The plan's `## Reference` read: none when it has none, or names none of
-/// the kinds. Its kind is the one named first; a departure is a line's text
+/// the kinds. Its kind is the one named first, the longest of those named
+/// there (`a collection of words`, not `a collection`); a departure is a line's text
 /// from its word `depart` (`Departs:`, `Departure:`) on; the readout's
 /// size is the first `<n> pt` after the word `readout`, outside them.
 pub fn Reference::read(plan : String) -> Reference? {
@@ -95,8 +100,14 @@ pub fn Reference::read(plan : String) -> Reference? {
   let taken = taken.to_string()
   let mut first : (Int32, Kind)? = None
   for kind in kinds {
-    if named_at(taken, kind.phrase()) is Some(at) &&
-      !(first is Some((before, _)) && before <= at) {
+    guard named_at(taken, kind.phrase()) is Some(at) else { continue }
+    let earlier = match first {
+      None => true
+      Some((before, had)) =>
+        at < before ||
+        (at == before && kind.phrase().length() > had.phrase().length())
+    }
+    if earlier {
       first = Some((at, kind))
     }
   }

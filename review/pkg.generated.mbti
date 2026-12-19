@@ -321,6 +321,7 @@ pub impl @json.ToJson for Judged
 pub(all) enum Kind {
   Log
   Collection
+  Words
   Place
   Lookup
   Tool

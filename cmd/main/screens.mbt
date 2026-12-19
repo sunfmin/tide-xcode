@@ -28,9 +28,15 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|## A collection
     #|
-    #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories). A collection of words alone is rows led by a picture or symbol (Apple Music's 48 pt art on a 56 pt pitch).
+    #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories).
     #|
-    #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. A collection of rows of words keeps the starter's sidebar. Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
+    #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
+    #|
+    #|## A collection of words
+    #|
+    #|Things known by their names more than their pictures, and a thing of parts: songs, a pantry's staples, a bike's parts, a kit, an instrument's strings. On the iPhone rows led by a picture or symbol, 60 to 64 pt with a grey line under the name (Apple Music's 48 pt art on a 56 pt pitch); the symbol may carry the thing's own state (a part's wear as a ring, a string's age). The one thing to act on first may stand over the rows as a figure, in an element of its own or alone in the list's first section, at least 1.3 times the rows' height or in a larger type (a part due to be replaced).
+    #|
+    #|Wide: the rows keep the starter's sidebar, the opened thing in the pane. Why: what is known by its name is found by reading down one column, and a thing of parts is read as which part needs a hand next.
     #|
     #|## A plan of a place
     #|

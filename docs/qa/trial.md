@@ -5,7 +5,7 @@ You work the issue "QA trial of v<X>", which `scripts/qa-trial-next.sh` files fo
 ## Before you start
 
 - `tide-xcode --version` must print the issue's version. A newer one: trial it, and name both in the log. An older one: its cut has not installed its formula yet; `factorium worker exclusive -- brew upgrade sunfmin/tap/tide-xcode`.
-- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject of another kind than the last three rows' (a reference, a place's plan, a thing of parts, a conversation, a tool of one value). One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
+- Read `docs/qa/trials.jsonl` and the newest logs beside it (`docs/qa/v*.md`). Pick two platforms (of iPhone, iPad, Mac) and two locales no row holds yet, and a subject whose first screen follows another kind of `tide-xcode help screens` than the last three rows'. One locale is non-Latin (ja, zh-Hans, ko, ar) or long (de, fr, es) every other trial.
 - iPhone brings iPhone Duo, at the cost ADR 0070 measures: judge both its displays.
 - The first screen is the one the subject asks for (`help design`, "The design plan"), its whole unlike the last three rows' `shape`s: another kind of chart over the same rows is the same shape.
 - Collect the issues closed since the last trial's version (`factorium issue list tide-xcode --closed`) whose fix the user can see, to verify each.

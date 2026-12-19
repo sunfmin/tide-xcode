@@ -259,3 +259,89 @@ test "form_detail: a Mac's editor sheet over the window is no opened item; the s
     ("form_detail:editor", "review"),
   ])
 }
+
+///|
+/// Basikal's first screen in the trial of 0.1.127 (evidence `51e306dd6610`,
+/// iPhone, en, large): the most worn part alone in its section, 96 pt tall,
+/// over the parts' rows of 70.5 pt, each section under its header. The
+/// figure's title is `points` (Basikal's host measured 15 pt, its grey line).
+fn basikal(points~ : Double = 15.0) -> Array[Map[String, Json]] {
+  let row = (id : String, frame : Array[Double], size : Double) => {
+    el(id, "button", frame, fields={
+      "label": Json::string(id),
+      "points": Json::number(size),
+      "weight": "regular",
+    })
+  }
+  let header = (id : String, said : String, y : Double) => {
+    el(id, "text", [16, y, 361, 40.5], fields={
+      "text": Json::string(said),
+      "points": 17,
+      "weight": "semibold",
+      "heading": true,
+    })
+  }
+  [
+    ..navigation(),
+    header("text", "Replace Next", 168),
+    row("next", [16, 208.5, 361, 96], points),
+    header("text-2", "Drivetrain", 322),
+    row("part-chain", [16, 362.5, 361, 70.5], 15),
+    row("part-cassette", [16, 432.5, 361, 70.5], 15),
+    row("part-chainrings", [16, 503, 361, 70.5], 15),
+    row("part-cable-rear", [16, 573.5, 361, 90.5], 15),
+    header("text-3", "Brakes", 681),
+    row("part-pads-rear", [16, 721.5, 361, 70.5], 15),
+    row("part-pads-front", [16, 791.5, 361, 70.5], 15),
+  ]
+}
+
+///|
+test "record_list: a first section of one row 1.3 times the rows' height under it, or of a larger title, is a figure over them, no plain list; a row as tall as the others is one" {
+  let keys = (elements : Array[Map[String, Json]]) => {
+    barred([first(elements)]).map(f => f.0)
+  }
+  // Basikal v4: 96 pt over rows of 70.5, 1.36 times.
+  assert_eq(keys(basikal()), [])
+  // A larger title, the figure's title 3 over the rows' 15 pt.
+  assert_eq(keys(basikal(points=20.0)), [])
+  // The first row as tall as the rest and of their type is the list's.
+  let alike = basikal().map(e => {
+    if e.get("id") == Some("next") {
+      e["frame"] = [16, 208.5, 361, 70.5]
+    }
+    e
+  })
+  assert_eq(keys(alike), ["record_list:list"])
+  // A taller first row the next one touches is no section of its own.
+  let joined = [..navigation()]
+  for i, h in [96.0, 70.5, 70.5, 70.5] {
+    let y = 168.0 + [0.0, 96.0, 166.5, 237.0][i]
+    joined.push(el("row-\{i}", "button", [16, y, 361, h]))
+  }
+  assert_eq(keys(joined), ["record_list:list"])
+}
+
+///|
+test "record_list: a plan following a collection of words, a thing of parts among them, leaves Basikal's rows off the bar" {
+  let plan = "## Reference\n\nFollows: a collection of words, a bike's parts led by their wear rings (`tide-xcode help screens`)."
+  guard @review.Reference::read(plan) is Some(r) else { fail("no kind") }
+  assert_eq(r.kind, Words)
+  let alike = basikal().map(e => {
+    if e.get("id") == Some("next") {
+      e["frame"] = [16, 208.5, 361, 70.5]
+    }
+    e
+  })
+  assert_eq(
+    found([first(alike)], plan~).filter(f => f.0.has_prefix("record_list:")),
+    [],
+  )
+  assert_eq(
+    found([first(alike)], plan="## Reference\n\nFollows: a collection.").filter(f => {
+        f.0.has_prefix("record_list:")
+      },
+    ),
+    [("record_list:list", "review")],
+  )
+}
