@@ -1747,3 +1747,9 @@ name = "each-flows-tests-are-a-file-of-their-own"
 says = "The starter's tests of each flow are a file of their own, deleted whole with it"
 source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:11"
 check = ["test each of the starter's flows an app may delete has its tests in a file deleted whole with it, so ScenarioTests passes unedited"]
+
+[[promise]]
+name = "a-failing-scenario-blocks-review-check"
+says = "`evidence` writes it into the evidence file, `\"failing\": [{\"state\", \"host\", \"why\"}]`, `why` the host's reasons from its captures manifest joined by `; `; the review request carries it, and `review check` is blocked while any is, naming each in `blocking` with its host and reasons, as it does an uncovered scenario (ADR 0021)."
+source = "docs/adr/0094-a-failing-scenario-blocks-review-check.md:7"
+check = ["test a scenario whose capture does not show what it expects is failing: the evidence names it with the host's reason, and the check is blocked", "test evidence: the hosts' captures manifests read as the evidence `review request` reads"]
