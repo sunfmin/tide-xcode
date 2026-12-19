@@ -251,31 +251,7 @@ async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
     }
   }
   put(at(dir, @project.manifest_path), manifest.text())
-  match apply(dir, dry_run=false, resolved=[]) {
-    Upgraded(
-      dry_run~,
-      steps~,
-      checks~,
-      app_version~,
-      build~,
-      replay~,
-      untranslated~,
-      blocked~,
-      ..
-    ) =>
-      Upgraded(
-        dry_run~,
-        steps~,
-        checks~,
-        app_version~,
-        build~,
-        replay~,
-        untranslated~,
-        git=Some(first_commit(dir)),
-        blocked~,
-      )
-    answer => answer
-  }
+  apply(dir, dry_run=false, resolved=[], first=true)
 }
 
 ///|
@@ -288,26 +264,20 @@ async fn first_commit(dir : String) -> @core.Git {
   if git_says(dir, ["rev-parse", "--is-inside-work-tree"]) == "true" {
     return Inside
   }
-  let git = async fn(args : Array[String]) -> Bool {
-    let ran = @process.run(
-      "git",
-      ["-C", dir, ..args],
-      stdin=Empty,
-      stdout=Discard,
-      stderr=Discard,
-      accepted_exit_code=_ => true,
-    ) catch {
-      _ => return false
+  try {
+    for
+      args in [
+        ["init"],
+        ["add", "--all"],
+        ["commit", "-m", "\{@core.binary} new"],
+      ] {
+      @process.run("git", ["-C", dir, ..args], stdout=Discard, stderr=Discard)
+      |> ignore
     }
-    ran.exit_code == 0
+  } catch {
+    _ => return Failed
   }
-  if git(["init", "--quiet"]) &&
-    git(["add", "--all"]) &&
-    git(["commit", "--quiet", "--message", "\{@core.binary} new"]) {
-    Initialized
-  } else {
-    Failed
-  }
+  Initialized
 }
 
 ///|
@@ -349,7 +319,8 @@ async fn add(dir : String, capability : @project.Module) -> @core.Answer {
 /// written, kept or offered as the plan says; with `dry_run`, only answers
 /// the plan. Every file it writes is recorded first, so a failed write puts
 /// back all it had written. `manifest`, when given, is written first, in
-/// place of the one on disk, and recorded as the files are.
+/// place of the one on disk, and recorded as the files are. `first`, as
+/// `new` calls it: once written, `first_commit` makes its first commit.
 async fn apply(
   dir : String,
   dry_run~ : Bool,
@@ -357,6 +328,7 @@ async fn apply(
   replay~ : Bool = false,
   manifest? : @project.Manifest,
   tool~ : String = @core.binary,
+  first~ : Bool = false,
 ) -> @core.Answer {
   let seen = see(dir, manifest?)
   let mut ledger = seen.ledger
@@ -380,7 +352,7 @@ async fn apply(
     steps,
     app_swift(dir, seen.manifest),
   )
-  let answer = (dry_run, replayed : @core.Replay?) => {
+  let answer = (dry_run, replayed : @core.Replay?, git : @core.Git?) => {
     @core.Answer::upgraded(
       steps,
       dry_run~,
@@ -388,10 +360,11 @@ async fn apply(
       manifest=seen.manifest,
       untranslated~,
       replay?=replayed,
+      git?,
     )
   }
   if dry_run {
-    return answer(true, None)
+    return answer(true, None, None)
   }
   let writes = steps.filter(s => {
     s.action is (Create | Update | Conflict | Retire)
@@ -400,7 +373,7 @@ async fn apply(
     manifest is None &&
     ledger == seen.ledger &&
     seen.ledger == Some(next) {
-    return answer(false, None)
+    return answer(false, None, None)
   }
   let start = @async.now()
   let before = if replay {
@@ -447,7 +420,8 @@ async fn apply(
       )
     }
   }
-  guard before is Some(before) else { return answer(false, None) }
+  let git = if first { Some(first_commit(dir)) } else { None }
+  guard before is Some(before) else { return answer(false, None, git) }
   let after = replay_scenarios(dir, seen.manifest, "after", written=true, tool~)
   answer(
     false,
@@ -456,6 +430,7 @@ async fn apply(
       changed: @project.compare_hosts(before, after),
       seconds: ((@async.now() - start) / 100L).to_double() / 10.0,
     }),
+    git,
   )
 }
 

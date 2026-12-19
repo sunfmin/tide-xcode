@@ -586,8 +586,8 @@ pub impl ToJson for Answer with fn to_json(self) {
       untranslated~,
       git~,
       blocked~,
-    ) => {
-      let json : Map[String, Json] = {
+    ) =>
+      {
         "status": Json::string(
           if !conflicts(steps).is_empty() {
             "conflict"
@@ -606,15 +606,11 @@ pub impl ToJson for Answer with fn to_json(self) {
         "checks": ToJson::to_json(checks),
         "untranslated": ToJson::to_json(untranslated),
         "replay": optional_json(replay),
+        "git": optional_json(git),
         "no_longer_run": ToJson::to_json(
           @project.no_longer_run(Array::from_fixed_array(steps)),
         ),
       }
-      if git is Some(g) {
-        json["git"] = ToJson::to_json(g)
-      }
-      Json::object(json)
-    }
     Inspected(
       manifest~,
       skeleton~,
