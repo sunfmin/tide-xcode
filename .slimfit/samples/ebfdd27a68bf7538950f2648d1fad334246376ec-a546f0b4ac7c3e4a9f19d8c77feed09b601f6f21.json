@@ -1,0 +1,24 @@
+{
+  "tip": "ebfdd27a68bf7538950f2648d1fad334246376ec",
+  "from": "a546f0b4ac7c3e4a9f19d8c77feed09b601f6f21",
+  "pool": 3,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:505:37: replace || with && in developer [m-0e741d6f9c510bf0]",
+        "outcome": "killed",
+        "at": "505:37"
+      },
+      {
+        "name": "review/taste.mbt:502:8: replace !counted .iter() .all(w => { developer_words.contains(w) || generic_nouns.contains(w) || number(w) }) with false in developer [m-e3094a586a335184]",
+        "outcome": "killed",
+        "at": "502:8"
+      },
+      {
+        "name": "review/taste.mbt:502:8: replace !counted .iter() .all(w => { developer_words.contains(w) || generic_nouns.contains(w) || number(w) }) with true in developer [m-177ad20c02440247]",
+        "outcome": "killed",
+        "at": "502:8"
+      }
+    ]
+  }
+}
