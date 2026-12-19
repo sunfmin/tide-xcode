@@ -35,7 +35,7 @@ pub let critiques_kind : String
 
 pub fn digest(String) -> String
 
-pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
+pub fn drawn(String, Array[Drawn], uncovered? : Array[Uncovered], failing? : Array[Failing], failed? : Array[Failed], left_out? : FixedArray[@design.Platform]) -> @json.Json
 
 pub let duo_column_rule : String
 
@@ -259,11 +259,13 @@ pub struct Evidence {
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
   uncovered : FixedArray[Uncovered]
+  failing : FixedArray[Failing]
   failed : FixedArray[Failed]
   left_out : FixedArray[@design.Platform]
 }
 pub fn Evidence::beyond(Self) -> Array[StateVariants]
 pub fn Evidence::captures(Self) -> Array[Capture]
+pub fn Evidence::failing(Self) -> Array[Failing]
 pub fn Evidence::historical(Self) -> Array[(String, String)]
 pub fn Evidence::keeping(Self, Map[String, String]) -> Self
 pub fn Evidence::mapless(Self) -> Array[StateVariants]
@@ -289,6 +291,13 @@ pub(all) struct Failed {
   why : String
 }
 pub impl @json.ToJson for Failed
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Failing {
+  state : String
+  host : String
+  why : String
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Found {
@@ -447,6 +456,7 @@ pub struct Request {
   captures : FixedArray[Capture]
   historical : FixedArray[(String, String)]
   uncovered : FixedArray[Uncovered]
+  failing : FixedArray[Failing]
   failed : FixedArray[Failed]
   left_out : FixedArray[@design.Platform]
   findings : FixedArray[Found]

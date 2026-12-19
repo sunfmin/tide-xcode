@@ -171,6 +171,9 @@ pub struct Request {
   historical : FixedArray[(String, String)]
   /// The scenarios the current evidence left undrawn: none may pass review.
   uncovered : FixedArray[Uncovered]
+  /// The scenarios whose captures do not show what they expect: none may
+  /// pass review.
+  failing : FixedArray[Failing]
   /// The platforms the current evidence's hosts failed to draw: none may
   /// pass review.
   failed : FixedArray[Failed]
@@ -233,8 +236,8 @@ pub fn Request::findings(self : Request) -> Array[Found] {
 }
 
 ///|
-/// The request's JSON, its digest aside: `uncovered` only when a scenario
-/// is, `failed` and `left_out` only when a platform is.
+/// The request's JSON, its digest aside: `uncovered` and `failing` only
+/// when a scenario is, `failed` and `left_out` only when a platform is.
 fn Request::body(self : Request) -> Map[String, Json] {
   let body : Map[String, Json] = {
     "kind": Json::string(request_kind),
@@ -261,6 +264,9 @@ fn Request::body(self : Request) -> Map[String, Json] {
   }
   if self.uncovered.length() > 0 {
     body["uncovered"] = ToJson::to_json(self.uncovered)
+  }
+  if self.failing.length() > 0 {
+    body["failing"] = ToJson::to_json(self.failing)
   }
   if self.failed.length() > 0 {
     body["failed"] = ToJson::to_json(self.failed)
@@ -360,6 +366,7 @@ pub fn request(
     captures: FixedArray::from_array(captures),
     historical: current.historical,
     uncovered: current.uncovered,
+    failing: current.failing,
     failed: current.failed,
     left_out: current.left_out,
     findings: FixedArray::from_array(findings),
@@ -1019,8 +1026,8 @@ pub fn Request::read(
   }
   let o = @input.Obj::stamped(json, "the review request", request_kind, 1, [
     "revision", "instructions", "scope", "added", "changed", "removed", "historical",
-    "uncovered", "failed", "left_out", "findings", "corrected", "unjudged", "guidance",
-    "rubric", "plan", "approved", "critiques", "recurring", "digest",
+    "uncovered", "failing", "failed", "left_out", "findings", "corrected", "unjudged",
+    "guidance", "rubric", "plan", "approved", "critiques", "recurring", "digest",
   ])
   let claimed = o.string("digest")
   let body = fields.copy()
@@ -1179,6 +1186,7 @@ pub struct Outcome {
 pub fn Outcome::pass(self : Outcome) -> Bool {
   self.request.historical.length() == 0 &&
   self.request.uncovered.length() == 0 &&
+  self.request.failing.length() == 0 &&
   self.request.failed.length() == 0 &&
   self.request.left_out.length() == 0 &&
   self.errors.length() == 0 &&
@@ -1196,6 +1204,11 @@ pub fn Outcome::blocking(self : Outcome) -> Array[String] {
   for u in self.request.uncovered {
     why.push(
       "the scenario `\{u.state}` was not drawn on the \{u.host} host: \{u.why}. Correct what ended the app (ADR 0021), then run `evidence` again",
+    )
+  }
+  for f in self.request.failing {
+    why.push(
+      "the scenario `\{f.state}` fails on the \{f.host} host: \{f.why}. Its capture is not the screen it names: correct the scenario until its capture shows what it expects, then run `evidence` again",
     )
   }
   for f in self.request.failed {

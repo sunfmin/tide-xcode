@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A finding listed without blocking: a first-time user reads only the verdict, and a `pass` beside it was what this issue found.",
+  "source": "docs/adr/0094-a-failing-scenario-blocks-review-check.md:11"
+}

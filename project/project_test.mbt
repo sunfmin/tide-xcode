@@ -1419,6 +1419,23 @@ test "evidence: the hosts' captures manifests read as the evidence `review reque
   assert_eq(partial.uncovered(), [
     { state: "add-sheet", host: "iOS", why: crash, },
   ])
+  // A scenario a host drew whose capture does not show what it expects is
+  // failing, with the host's reasons.
+  let scrolled = @hostwire.CapturesManifest::{
+    ..mac,
+    failing: { "detail-end": ["detail-end is scrolled to detail.note", "x"] },
+  }
+  let failing = @review.Evidence::read(
+    @project.evidence("r1", [ios, scrolled], variants, strings~),
+    "the evidence",
+  )
+  assert_eq(failing.failing(), [
+    {
+      state: "detail-end",
+      host: scrolled.host,
+      why: "detail-end is scrolled to detail.note; x",
+    },
+  ])
   let refused = try {
     @project.evidence(
       "r1",

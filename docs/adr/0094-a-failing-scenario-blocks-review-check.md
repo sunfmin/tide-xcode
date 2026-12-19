@@ -1,0 +1,11 @@
+# 0094 · A failing scenario blocks review check
+
+Accepted 2026-12-20, Claude for Felix, from tide-xcode#569: QA trial Hgieg on 0.1.143 had `evidence` answer `"failing": ["detail-end"]` (its Mac capture scrolled to `detail.note`, which the frame did not show), and `review check` on that evidence answered a bare `pass`. The capture was the inspector's top, the same screen as `detail`, judged as if it were the scenario's end.
+
+## Decision
+
+A scenario its host drew whose capture does not show what it expects (the control `scroll` names, an alert the Mac does not draw) is **failing**. `evidence` writes it into `evidence.json`, `"failing": [{"state", "host", "why"}]`, `why` the host's reasons from its captures manifest joined by `; `; the review request carries it, and `review check` is blocked while any is, naming each in `blocking` with its host and reasons, as it does an uncovered scenario (ADR 0021). Its captures stay evidence of what they show.
+
+## Rejected
+
+An explanation clearing it, as a warning's does: the capture is not the screen the scenario names, so what was reviewed is not what was asked; the fix is the scenario's, or the host's, never a reason. A finding listed without blocking: a first-time user reads only the verdict, and a `pass` beside it was what this issue found.

@@ -177,6 +177,18 @@ pub(all) struct Uncovered {
 }
 
 ///|
+/// A scenario its host drew whose capture does not show what the scenario
+/// expects (a control it scrolls to, an alert it presents): the state, the
+/// host, and the host's reasons. Its capture is no evidence of the screen
+/// the scenario names, so no review passes with it.
+#derive(Eq, Debug, ToJson)
+pub(all) struct Failing {
+  state : String
+  host : String
+  why : String
+}
+
+///|
 /// A platform its host drew nothing of at this revision, as the host failed
 /// before it captured: the platform, the host, and the failure naming its
 /// log. Each other platform's captures are evidence as ever.
@@ -208,6 +220,8 @@ pub struct Evidence {
   historical : FixedArray[(String, String)]
   /// Each scenario a host did not draw, and why.
   uncovered : FixedArray[Uncovered]
+  /// Each scenario whose capture does not show what it expects, and why.
+  failing : FixedArray[Failing]
   /// Each platform whose host failed, drawing none of it.
   failed : FixedArray[Failed]
   /// Each platform of the project the run was not asked to draw: with any,
@@ -238,6 +252,12 @@ pub fn platform_names(platforms : FixedArray[@design.Platform]) -> Json {
 /// The scenarios a host did not draw, and why.
 pub fn Evidence::uncovered(self : Evidence) -> Array[Uncovered] {
   Array::from_fixed_array(self.uncovered)
+}
+
+///|
+/// The scenarios whose captures do not show what they expect, and why.
+pub fn Evidence::failing(self : Evidence) -> Array[Failing] {
+  Array::from_fixed_array(self.failing)
 }
 
 ///|
@@ -508,7 +528,7 @@ pub fn Evidence::read(
   at~ : String = "",
 ) -> Evidence raise @input.InputError {
   let o = @input.Obj::stamped(json, what, evidence_kind, 1, [
-    "revision", "captures", "uncovered", "failed", "left_out",
+    "revision", "captures", "uncovered", "failing", "failed", "left_out",
   ])
   let captures = o
     .items("captures")
@@ -533,7 +553,7 @@ pub fn Evidence::read(
       why => historical.push((c.id(), why))
     }
   }
-  let uncovered = o
+  let uncovered : Array[Uncovered] = o
     .items("uncovered")
     .mapi((i, u) => {
       let u = @input.Obj::new(u, "\{o.at("uncovered")}[\{i}]", [
@@ -543,6 +563,18 @@ pub fn Evidence::read(
         state: u.string("state"),
         host: u.string("host"),
         why: u.string("why"),
+      }
+    })
+  let failing : Array[Failing] = o
+    .items("failing")
+    .mapi((i, f) => {
+      let f = @input.Obj::new(f, "\{o.at("failing")}[\{i}]", [
+        "state", "host", "why",
+      ])
+      {
+        state: f.string("state"),
+        host: f.string("host"),
+        why: f.string("why"),
       }
     })
   let failed = o
@@ -565,6 +597,7 @@ pub fn Evidence::read(
     captures: FixedArray::from_array(trusted),
     historical: FixedArray::from_array(historical),
     uncovered: FixedArray::from_array(uncovered),
+    failing: FixedArray::from_array(failing),
     failed: FixedArray::from_array(failed),
     left_out: FixedArray::from_array(left_out),
   }
@@ -789,13 +822,15 @@ pub(all) struct Drawn {
 
 ///|
 /// The evidence file of `revision` holding `captures`, the scenarios left
-/// `uncovered` when any is, the platforms whose host `failed` when any did,
+/// `uncovered` when any is, those `failing` when any is, the platforms whose
+/// host `failed` when any did,
 /// and those `left_out` when the run was asked for others alone, as
 /// `Evidence::read` reads it. What a host does not read, it leaves out.
 pub fn drawn(
   revision : String,
   captures : Array[Drawn],
   uncovered~ : Array[Uncovered] = [],
+  failing~ : Array[Failing] = [],
   failed~ : Array[Failed] = [],
   left_out~ : FixedArray[@design.Platform] = [],
 ) -> Json {
@@ -820,6 +855,9 @@ pub fn drawn(
   }
   if !uncovered.is_empty() {
     json["uncovered"] = ToJson::to_json(uncovered)
+  }
+  if !failing.is_empty() {
+    json["failing"] = ToJson::to_json(failing)
   }
   if !failed.is_empty() {
     json["failed"] = ToJson::to_json(failed)

@@ -74,7 +74,8 @@ pub fn evidence_variants(
 /// lacks it, or, the window's or bar's title, has it in other words, or
 /// where it holds inside it the source words of a string the locale has in
 /// other words, those its `passed_over`; and each scenario a host's drawing crashed in, uncovered with
-/// the crash; each platform whose host `failed`, drawing none of it; and
+/// the crash; each scenario a host drew `failing`, with the host's reasons;
+/// each platform whose host `failed`, drawing none of it; and
 /// each the run `left_out`.
 /// An image under `under`, the directory the evidence is written into, is
 /// named relative to it, so a copy of that directory names its own images.
@@ -91,9 +92,13 @@ pub fn evidence(
 ) -> Json raise @input.InputError {
   let drawn : Array[@review.Drawn] = []
   let uncovered : Array[@review.Uncovered] = []
+  let failing : Array[@review.Failing] = []
   for manifest in manifests {
     for state, why in manifest.crashed.unwrap_or({}) {
       uncovered.push({ state, host: manifest.host, why, })
+    }
+    for state, why in manifest.failing {
+      failing.push({ state, host: manifest.host, why: why.join("; "), })
     }
     for c in manifest.captures {
       guard variants.iter().find_first(v => v.1.id == c.variant)
@@ -181,7 +186,7 @@ pub fn evidence(
       })
     }
   }
-  @review.drawn(revision, drawn, uncovered~, failed~, left_out~)
+  @review.drawn(revision, drawn, uncovered~, failing~, failed~, left_out~)
 }
 
 ///|
