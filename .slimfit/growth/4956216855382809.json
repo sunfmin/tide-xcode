@@ -1,0 +1,10 @@
+{
+  "tree": "9043cd40acdf608ff087e9d5609a5e28afa15a8f+d1fba762150c532c",
+  "lines": 57,
+  "serves": "tide-xcode#523",
+  "considered": "reusing lacking's refusal and the existing missing() walk; Strings::entry for the uses of each key; the existing word() char class for the symbol name",
+  "reviewer": "codex:01a28d2c-913f-7ac3-86ed-882123bb7929:default",
+  "author": "claude-code:4fd808b3-4d38-59b2-803f-9e8a8df5ed24:opus",
+  "cut": "project/strings.mbt: group entries by normalized name with an insertion-ordered Map and collect use locations only for groups with multiple keys, dropping the tuple-array search and final projection. service/check.mbt: share the nonempty-fault guard and Refused construction between lacking and colliding, passing each its distinct error summary.",
+  "answer": "made both and measured after moon fmt: each alone grows the change from 57 to 60 net source lines (both: 63), as fmt splits the Map chain and the shared builder's calls over more lines than they save; reverted both"
+}
