@@ -201,6 +201,13 @@ final class EvidenceTests: XCTestCase {
             let label = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 17)])
             XCTAssertFalse(Evidence.misfit(role: "toggle", label, prompt: false, in: CGSize(width: 44, height: 44)).broken, said)
         }
+        // One whose label, wrapped, fills its height, or passes it by less
+        // than a point, draws it: broken inside a word, it is cut.
+        let word = NSAttributedString(string: "kilekasvuhoones", attributes: [.font: NSFont.systemFont(ofSize: 17)])
+        let filled = Evidence.wrapped(word, in: 30)
+        for height in [filled, filled - 0.5] {
+            XCTAssertTrue(Evidence.misfit(role: "button", word, prompt: false, in: CGSize(width: 30, height: height)).broken, "\(height) of \(filled)")
+        }
         let found = [Found(id: "last", role: "text", frame: CGRect(x: 0, y: 0, width: 1, height: 1), truncated: true)]
         let elements = Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 1, height: 1))
         XCTAssertEqual(elements.map(\.truncated), [true], "the evidence says it")

@@ -1,0 +1,34 @@
+{
+  "tip": "9fd8dbbdca2c51f1949093e5fbe7996151a09539",
+  "from": "192609857a41192e937c0e6c8bab80a6d2ad2d5b",
+  "pool": 12,
+  "drawn": {
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:540:41: replace || with && in Evidence.misfit",
+        "outcome": "killed",
+        "at": "540:41"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:457:87: replace >= with <= in Evidence.elements",
+        "outcome": "killed",
+        "at": "457:87"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:551:62: replace <= with >= in Evidence.drawn",
+        "outcome": "killed",
+        "at": "551:62"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:458:15: replace == with != in Evidence.elements",
+        "outcome": "killed",
+        "at": "458:15"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:540:31: replace == with != in Evidence.misfit",
+        "outcome": "killed",
+        "at": "540:31"
+      }
+    ]
+  }
+}
