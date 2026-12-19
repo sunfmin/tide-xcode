@@ -211,3 +211,46 @@ test "spacing: a Mac sheet is judged alone, not with the window's text it leaves
   let own = stack(["a", "b", "c"], 13, x=225, wide=430, tall=20)
   assert_eq(mac([..window, ..sheet, ..own]), ["spacing:S/s#b", "spacing:S/s#c"])
 }
+
+///|
+test "spacing: help screens' log range, a segmented Picker at extraLarge 8 pt over a text, is the system's segments, not a gap off the scale" {
+  // Kosnica's hive log: the chart, its three segments 49 pt tall in the
+  // control's 48 pt, the text the VStack sets 8 pt below the control.
+  let log = (below : Double, chosen : Bool) => {
+    let segment = (id : String, said : String, x : Double, on : Bool) => {
+      let fields : Map[String, Json] = { "label": Json::string(said) }
+      if chosen && on {
+        fields["selected"] = Json::boolean(true)
+      }
+      el(id, "button", [x, 499.5, 107, 49], fields~)
+    }
+    [
+      el("log.chart", "chart", [36, 291.5, 321, 200]),
+      segment("button", "Week", 36, false),
+      segment("button-2", "Month", 143, true),
+      segment("button-3", "Season", 250, false),
+      line("text-3", "A dot marks a day the hive was opened.", [
+        36,
+        548.5 + below,
+        272,
+        18,
+      ]),
+    ]
+  }
+  assert_eq(spaced(_ => log(7, true)), [])
+  // The Mac's segments, 7.5 pt over the text.
+  let mac = [
+    el("log.chart", "chart", [16, 157, 831, 204]),
+    el("tab", "tab", [16, 369, 69, 24], fields={ "label": "Week" }),
+    el("tab-2", "tab", [85, 369, 69, 24], fields={ "label": "Month" }),
+    el("tab-3", "tab", [154, 369, 69, 24], fields={ "label": "Season" }),
+    line("text-3", "A dot marks a day the hive was opened.", [
+      16, 400.5, 209, 14,
+    ]),
+  ]
+  assert_eq(spaced(_ => mac, platform="macOS", size="880x560"), [])
+  // A gap the app sets off the scale still warns: 7 pt (6 as the segment
+  // is drawn) below the segments, or 7 below buttons that are no segments.
+  assert_eq(spaced(_ => log(6, true)), ["spacing:S/s#text-3"])
+  assert_eq(spaced(_ => log(7, false)), ["spacing:S/s#text-3"])
+}

@@ -15,6 +15,50 @@ let seam : Double = 1.0
 let steady_within : Double = 1.0
 
 ///|
+/// How far, in points, a segment the system draws may reach past its
+/// segmented control's frame: iOS draws an `.extraLarge` segment 49 pt tall
+/// in the control's 48, 7 pt over the text a stack sets 8 below (iOS 27.2).
+let segment_overreach : Double = 1.0
+
+///|
+/// Which of `boxes` are the segments of a segmented control: buttons or
+/// tabs of one height on one line, each joined to the next by a seam, one of
+/// them drawn as chosen.
+fn segments(boxes : Array[Element]) -> Array[Bool] {
+  let segment = boxes.map(_ => false)
+  let row : Array[(Int32, Box)] = []
+  for i, e in boxes {
+    if (e.role == "button" || e.role == "tab") && e.box() is Some(b) {
+      row.push((i, b))
+    }
+  }
+  row.sort_by((p, q) => p.1.x.compare(q.1.x))
+  let joined = (a : Box, b : Box) => {
+    (a.y - b.y).abs() <= 0.5 &&
+    (a.h - b.h).abs() <= 0.5 &&
+    (b.x - (a.x + a.w)).abs() <= seam
+  }
+  // Each run of joined segments, from its first.
+  for first in row {
+    if row.iter().any(p => joined(p.1, first.1)) {
+      continue
+    }
+    let run = [first]
+    for next in row {
+      if joined(run[run.length() - 1].1, next.1) {
+        run.push(next)
+      }
+    }
+    if run.length() >= 2 && run.iter().any(p => boxes[p.0].selected) {
+      for p in run {
+        segment[p.0] = true
+      }
+    }
+  }
+  segment
+}
+
+///|
 /// How far, in points, macOS sets a `.formStyle(.columns)` Form's control
 /// after its label (macOS 27.2).
 let form_column_gap : Double = 8.0
@@ -160,6 +204,7 @@ fn spacing(
     false
   })
   let judged = (i : Int32) => mine[i] && !covered[i]
+  let segment = segments(boxes)
   // Each of the app's elements and its nearest sibling below it and after
   // it on its row: the gaps a stack's spacing sets.
   let gaps : Array[(Int32, Int32, Double, Bool)] = []
@@ -247,10 +292,12 @@ fn spacing(
         )
       }
     }
+    // A segment may be drawn past its control's frame, into the gap.
+    let reach = if segment[i] || segment[j] { segment_overreach } else { 0.0 }
     guard !scale.is_empty() &&
       gap > seam + 0.25 &&
       gap <= biggest + 0.5 &&
-      !scale.iter().any(s => (gap - s).abs() <= 0.5) else {
+      !scale.iter().any(s => gap >= s - reach - 0.5 && gap <= s + 0.5) else {
       continue
     }
     // A constant repeats: the same gap between other pairs too.

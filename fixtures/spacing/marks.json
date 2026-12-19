@@ -31,7 +31,8 @@
 {"mark": "false", "why": "a Form row's label over its slider, stacked by the row"},
 {"mark": "false", "why": "a Mac Table's header against its first row"},
 {"mark": "false", "why": "a bordered button's bezel round on-scale `Spacing.xs` (prahar Screens.swift:250)"},
-{"mark": "false", "why": "a List's or Form's own gaps (tide-xcode#176)"}
+{"mark": "false", "why": "a List's or Form's own gaps (tide-xcode#176)"},
+{"mark": "false", "why": "help screens' log range: iOS draws an .extraLarge segment 49 pt tall in the control's 48, 7 pt over the text the stack sets 8 below (docs/qa/v0.1.139.md, tide-xcode#557)"}
 ],
 "marks": [
 ["bean-log", "spacing:detail/detail#button-3", "`button-2` to `button-3` is 18 pt, off the spacing scale 4, 8, 16, 24", 14],
@@ -497,6 +498,13 @@
 ["kanji-deck", "spacing:list/list-many#text-2", "`text` to `text-2` is 3 pt, off the spacing scale 4, 8, 16, 24", 11],
 ["kanji-deck", "spacing:list/recovered#items.draft", "`items.add` to `items.draft` is 17 pt, off the spacing scale 4, 8, 16, 24", 14],
 ["kanji-deck", "spacing:list/recovered#text-2", "`text` to `text-2` is 3 pt, off the spacing scale 4, 8, 16, 24", 11],
+["kosnica", "spacing:detail/detail#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/delete-item#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/list-loaded#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/list-long#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/list-many#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/range-season#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
+["kosnica", "spacing:list/weigh-tonight#text-3", "`button` to `text-3` is 7 pt, off the spacing scale 4, 8, 16, 24", 30],
 ["lent-out", "spacing:detail/detail#button", "`detail.borrower` to `button` is 19 pt, off the spacing scale 4, 8, 16, 24", 15],
 ["lent-out", "spacing:detail/detail#detail.reminds", "`button-2` to `detail.reminds` is 17 pt, off the spacing scale 4, 8, 16, 24", 14],
 ["lent-out", "spacing:detail/detail#text-5", "`text-4` to `text-5` is 21 pt, off the spacing scale 4, 8, 16, 24", 15],
