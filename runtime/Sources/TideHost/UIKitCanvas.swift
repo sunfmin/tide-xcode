@@ -796,12 +796,13 @@ final class Canvas {
 
     /// What the screen's scroll views leave out of the frame: never a text
     /// view's lines, a picker's wheel or a screen a sheet covers.
-    var beyond: Beyond? {
+    var left: [Beyond.Left] {
         let covered = self.covered()
-        return Beyond(scrollViews { $0.isHidden || $0 is UITextView || $0 is UIDatePicker || $0 is UIPickerView || covered.contains($0) }.map { scroll in
+        return scrollViews { $0.isHidden || $0 is UITextView || $0 is UIDatePicker || $0 is UIPickerView || covered.contains($0) }.map { scroll in
             let inset = scroll.adjustedContentInset
-            return (scroll.contentOffset.y + inset.top, scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height)
-        })
+            return Beyond.Left(shown: scroll.convert(scroll.bounds, to: window), above: scroll.contentOffset.y + inset.top,
+                               below: scroll.contentSize.height + inset.bottom - scroll.contentOffset.y - scroll.bounds.height)
+        }
     }
 
     /// Every scroll view of the window: its content and the part shown.

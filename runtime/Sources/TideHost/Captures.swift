@@ -198,7 +198,11 @@ public enum Captures {
                 "\(capture.scenario) presents \($0) this host does not draw: its capture shows the screen without it (`tide-xcode help design`)"
             }
             if let target = capture.presentation.scroll, !capture.elements.contains(where: { $0.id == target }) {
-                faults.append("\(capture.scenario) is scrolled to \(target), which its capture does not show: name the control by `.semantic(_:)` and have its `Form` or `List` follow by `.scrolls(_:)` (`tide-xcode help design`)")
+                // SwiftUI on the Mac scrolls a Form or List to no ID given to
+                // conditional content, where iOS does (a 2026-12-20 QA trial).
+                let mac = capture.host == HostPlatform.macOS.rawValue
+                    ? ", and on the Mac give the ID to one view, never to an `if`/`else` or `switch` (nor a `Group` of one), which a Mac `Form` or `List` does not scroll to" : ""
+                faults.append("\(capture.scenario) is scrolled to \(target), which its capture does not show: name the control by `.semantic(_:)` and have its `Form` or `List` follow by `.scrolls(_:)`\(mac) (`tide-xcode help design`)")
             }
             for fault in faults {
                 if failing[capture.scenario]?.contains(fault) != true { failing[capture.scenario, default: []].append(fault) }

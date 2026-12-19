@@ -74,12 +74,12 @@ public final class Session {
         guard presentation.scroll != nil, fresh || presentation.scroll != scrolled else { return }
         _ = settledControls()
         for _ in 0..<5 {
-            let before = canvas.beyond
+            let before = canvas.left
             // The view follows a change of target alone.
             try draw(Presentation(focus: presentation.focus))
             try draw(presentation)
             _ = settledControls()
-            if canvas.beyond == before { break }
+            if canvas.left == before { break }
         }
     }
 
@@ -103,7 +103,10 @@ public final class Session {
         // Read before the frame is drawn: the first reading of a window's
         // elements changes what it draws, a selected row's fill on iOS and
         // a toolbar's symbol on the Mac, and a live session has read them.
-        let found = canvas.found(), beyond = canvas.beyond
+        let found = canvas.found()
+        // Of a frame scrolled to an item, what the container showing it leaves out.
+        let target = presentation.scroll.flatMap { scroll in found.first { $0.id == scroll }?.frame }
+        let beyond = Beyond(canvas.left, showing: target)
         let (png, width, height) = try png(scale: scale)
         let (wide, high) = (Int(variant.width) * scale, Int(variant.height) * scale)
         guard width == wide, whole ? height == high : height >= high else {

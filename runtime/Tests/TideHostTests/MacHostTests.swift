@@ -31,6 +31,50 @@ final class MacHostTests: XCTestCase {
         }
     }
 
+    /// A scenario scrolled to the note of the starter's item, opened in an
+    /// inspector whose grouped Form follows `.scrolls(_:)`, as a QA trial's
+    /// app laid it out on 2026-12-20: the Mac draws the Form scrolled, its
+    /// capture holds the note and says what lies above it, and the scenario
+    /// passes. A Mac Form scrolls to no ID given to an if/else, which the
+    /// starter's note was.
+    func testAScrollTargetInAMacInspectorsFormIsScrolledTo() throws {
+        let out = IOSHostTests.scratch
+        defer { try? FileManager.default.removeItem(at: out) }
+        let copy = try IOSHostTests.copyWithDetailInspector()
+        func edit(_ file: String, _ old: String, _ new: String) throws {
+            let url = copy.appendingPathComponent("Sources/TideStarterApp/\(file)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains(old), old)
+            try text.replacingOccurrences(of: old, with: new).write(to: url, atomically: true, encoding: .utf8)
+        }
+        // Beside it a grid that holds more than the window, more than the Form does, as the trial's.
+        try edit("Screens.swift", "NavigationStack { Color.white }", "NavigationStack { ScrollView { Color.white.frame(height: 2000) } }")
+        try edit("Screens.swift", "        GeometryReader { pane in\n            Form {", "        GeometryReader { pane in ScrollViewReader { proxy in\n            Form {")
+        // A drawing over its rows, as the trial's piece is: more than the window holds.
+        try edit("Screens.swift", "                Section {\n                    doneness(item)", "                Section { Color.clear.frame(height: 400) }\n                Section {\n                    doneness(item)")
+        try edit("Screens.swift", "            .hardTopEdge(!headed)\n            #endif\n        }\n", "            .hardTopEdge(!headed)\n            #endif\n            .scrolls(proxy)\n        } }\n")
+        try edit("Scenarios.swift", "    ] }\n\n    /// The view a scenario shows", """
+                    Scenario(
+                        "detail-end", "An item opened, scrolled to its note", state: AppState(path: [.detail("item-first")], list: .loaded(sample)),
+                        fixtures: loadsSample, expect: [.screen("detail"), .shows(StarterID.note)], scroll: StarterID.note
+                    ),
+                ] }
+
+                /// The view a scenario shows
+            """)
+        let executable = Bundle(for: MacHostTests.self).bundleURL.deletingLastPathComponent().appendingPathComponent("tide-host")
+        let host = try MacHost(Builder(package: copy, product: "TideStarterScenes"), executable: executable,
+                               scratch: out.appendingPathComponent("scratch"))
+        defer { host.close() }
+        let mac = Variant("mac", platform: "Mac", width: 880, height: 560)
+        let top = try Captures.capture(host, "detail", store: mac, to: out.appendingPathComponent("detail.png").path)
+        let end = try Captures.capture(host, "detail-end", store: mac, to: out.appendingPathComponent("detail-end.png").path)
+        XCTAssertEqual(top.beyond?.above, 0, "the inspector's Form at its top: \(String(describing: top.beyond))")
+        XCTAssertGreaterThan(try XCTUnwrap(end.beyond, "the Form holds more than the window").above, 0)
+        XCTAssertTrue(end.elements.contains { $0.id == "detail.note" }, "\(end.elements.compactMap(\.id))")
+        XCTAssertEqual(Captures.failing(host.catalog, [end]), [:])
+    }
+
     /// `host` on its first three scenarios, with `before` told of each
     /// command just before it is given. A launch has its whole patience back,
     /// whatever `before` left of it.

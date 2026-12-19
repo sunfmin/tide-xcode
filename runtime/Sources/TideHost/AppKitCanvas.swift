@@ -972,16 +972,19 @@ final class Canvas {
         return true
     }
 
-    /// What the scroll views of the windows drawn leave out of the frame,
+    /// What each scroll view of the windows drawn leaves out of the frame,
     /// never a text view's lines.
-    var beyond: Beyond? {
-        Beyond(drawnWindows.compactMap(\.window.contentView).flatMap(Canvas.views).compactMap { view in
-            guard let scroll = view as? NSScrollView, !scroll.isHiddenOrHasHiddenAncestor,
-                  let content = scroll.documentView, !(content is NSTextView) else { return nil }
-            let shown = scroll.contentView.bounds, inset = scroll.contentView.contentInsets
-            let top = shown.minY + inset.top - content.frame.minY, bottom = content.frame.maxY - shown.maxY + inset.bottom
-            return scroll.contentView.isFlipped ? (top, bottom) : (bottom, top)
-        })
+    var left: [Beyond.Left] {
+        drawnWindows.flatMap { window, _, inScene in
+            (window.contentView.map(Canvas.views) ?? []).compactMap { view -> Beyond.Left? in
+                guard let scroll = view as? NSScrollView, !scroll.isHiddenOrHasHiddenAncestor,
+                      let content = scroll.documentView, !(content is NSTextView) else { return nil }
+                let shown = scroll.contentView.bounds, inset = scroll.contentView.contentInsets
+                let top = shown.minY + inset.top - content.frame.minY, bottom = content.frame.maxY - shown.maxY + inset.bottom
+                let (above, below) = scroll.contentView.isFlipped ? (top, bottom) : (bottom, top)
+                return Beyond.Left(shown: inScene(window.convertToScreen(scroll.convert(scroll.bounds, to: nil))), above: above, below: below)
+            }
+        }
     }
 
     /// Every scroll view of the window: its content and the part shown.
