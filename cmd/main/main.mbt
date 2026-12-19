@@ -1094,6 +1094,7 @@ fn manual() -> @help.Help[Command] {
   .constant("severity_rule", @review.severity_rule)
   .constant("inspector_rule", @review.inspector_rule)
   .constant("edit_tint_rule", @review.edit_tint_rule)
+  .constant("conversation_tint_rule", @review.conversation_tint_rule)
   .constant("blocked", @core.blocked_exit().get())
   .topic(screens_topic)
 }

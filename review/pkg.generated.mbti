@@ -27,6 +27,8 @@ pub let comparison_kind : String
 
 pub fn comparisons(@json.Json, notes? : Array[Judged]) -> Array[Comparison]
 
+pub let conversation_tint_rule : String
+
 pub fn critiques(@json.Json) -> Array[Critique] raise @input.InputError
 
 pub let critiques_kind : String
