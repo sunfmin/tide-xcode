@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/taste_test.mbt was changed by 5 fixes in 180 days, and no registered promise's check covers it",
+  "why": "a test file: the 5 fixes added the tests of review rules' judgements (list selection, Mac sizing, slider rows, spacing exemptions); the tests are the checks, and they keep no order of steps or state a model would hold"
+}
