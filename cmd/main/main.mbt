@@ -223,9 +223,14 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|            .tint(DesignTokens.Colors.textPrimary)
     #|        }
     #|    }
+    #|    // In the inspector, Edit in the label's color, as the trash: iPadOS draws the bar's
+    #|    // trailing buttons there on a grey glass pill, on which no accent reads 4.5:1 in dark.
+    #|    ToolbarItem(placement: .primaryAction) { edit.tint(closes ? DesignTokens.Colors.textPrimary : nil) }
     #|    ToolbarItem(placement: .primaryAction) { delete }
     #|}
     #|```
+    #|
+    #|In the inspector, scrolled, iPadOS (and the unfolded iPhone Duo) draws the bar's trailing buttons on a grey glass pill, about 0.10 in relative luminance in dark: the accent does not reach 4.5:1 there in dark, whatever its value (the starter's `#64B0FF` reads about 3.0:1, a pale `#FFB3AD` 3.99:1), and no pair of the design system covers that pill, so `tokens check` passes what `review check`'s `contrast` fails. Edit there takes the label's color, `text.primary`, as the trash and the Close do; on the iPhone's pushed screen, `closes` false, it keeps the accent.
     #|
     #|The screen cannot decide this for itself: the inspector's size class is compact, as the iPhone's is, so a Close shown `if horizontalSizeClass == .regular` never shows, and one shown at compact shows on the iPhone's pushed screen beside its Back. The parameter says where the screen is; the stack's push leaves it `false`.
     #|
