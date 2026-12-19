@@ -1665,6 +1665,18 @@ source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:11"
 check = ["test the reviewer weighs the signature scenario's captures: the state before and after the interaction the plan describes"]
 
 [[promise]]
+name = "the-signatures-before-is-named"
+says = "The signature's line names, in `from `…``, the scenario whose state the interaction starts from, before the scenario that performs it in its last backticks: `- Signature interaction: a tap on the disc counts one bead, the numeral rolls from 71 to 72, from `list-loaded`: `count-bead``. `help design` and the starter's plan say so, the starter's own from `list-loaded`: `complete-item`."
+source = "docs/adr/0092-the-signatures-before-is-the-scenario-it-starts-from.md:7"
+check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest", "test help design asks for the design plan before any screen is built, reviewed against the taste entries"]
+
+[[promise]]
+name = "the-reviewer-reads-the-signatures-before-and-after-together"
+says = "The reviewer reads the two scenarios' captures together, the `from` scenario's as the before and the performing one's as the after, and raises AD-152 for the after alone only when the line names no `from` scenario."
+source = "docs/adr/0092-the-signatures-before-is-the-scenario-it-starts-from.md:9"
+check = ["test the reviewer weighs the signature scenario's captures: the state before and after the interaction the plan describes"]
+
+[[promise]]
 name = "the-references-numbers-are-measured"
 says = "`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names."
 source = "docs/adr/0086-the-references-numbers-are-measured.md:7"

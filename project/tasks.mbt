@@ -155,11 +155,11 @@ pub fn task_problems(
   match signature {
     None =>
       found.push(
-        "the design plan names no signature interaction among its core tasks: write the winning concept's as one, a line `- \{signature_task}<what it does, the state before and after>: ` ending in the scenario of the app's own that performs it, in backticks",
+        "the design plan names no signature interaction among its core tasks: write the winning concept's as one, a line `- \{signature_task}<what it does, the state before and after>, from `<the scenario of the state before>`: ` ending in the scenario of the app's own that performs it, in backticks",
       )
     Some(s) if starters.contains(s) =>
       found.push(
-        "the signature interaction's scenario is `\{s}`, one of the starter's to-do flows, which do not perform it: add a scenario of the app's own whose captures show the state before and after it, and name that one",
+        "the signature interaction's scenario is `\{s}`, one of the starter's to-do flows, which do not perform it: add a scenario of the app's own that performs it, and name that one, after the scenario of the state before it in `from `…``",
       )
     Some(_) => ()
   }

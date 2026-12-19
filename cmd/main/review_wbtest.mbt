@@ -780,6 +780,7 @@ async test "help design asks for the design plan before any screen is built, rev
       "why every other lost", "is a `review`, AD-152", "A field missing or under five words is a sketch, written to lose: `check` refuses it",
       "never by the agent that wrote them", "under letters shuffled anew", "a line `Judged by: <the call>`",
       "The plan names, under `## Core tasks` and before any screen", "the manifest's `core_flows`: these scenarios and no others",
+      "A scenario ends on one state, so its captures show the after alone", "from `list-loaded`: `count-bead``",
     ] {
     assert_true(out.contains(line), msg=line)
   }

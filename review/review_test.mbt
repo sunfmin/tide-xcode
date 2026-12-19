@@ -2247,8 +2247,11 @@ test "the reviewer weighs the signature scenario's captures: the state before an
   for
     line in [
       "names the app's signature interaction, a line `- Signature interaction:",
-      "the state before the interaction and the state after it", "AD-152 first in its `guidance` and its `element` null, when they do not",
-      "Raise nothing about it when no capture of that scenario is in scope",
+      "show the state before the interaction and the performing scenario's the state after it",
+      "AD-152 first in its `guidance` and its `element` null, when they do not",
+      "Raise nothing about it when no capture of that scenario is in scope", "the scenario its state starts from, in `from `…``",
+      "Never raise it for the performing scenario showing only the after when the `from` scenario's captures show the before",
+      "saying the plan names no scenario for the before",
     ] {
     assert_true(told.contains(line), msg=line)
   }
