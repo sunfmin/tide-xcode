@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/rules.mbt was changed by 8 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the 8 fixes each tune one review rule's judgement of a control's geometry or colour (list selection, Mac sizing, sliders, truncation, a drawing beside words, spacing exemptions): false positives and misses on captures, no order of steps, at-most-once or forbidden state; each is held by its own test in review/rules_wbtest.mbt and taste_test.mbt"
+}
