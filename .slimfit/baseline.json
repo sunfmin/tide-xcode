@@ -173,6 +173,14 @@
       "seconds": 12.181311994087576,
       "suite_seconds": 448.315,
       "reason": "its time is a copy of the starter built by swift and the real macOS host drawing its detail in light and dark: it checks the contrast and heights that host measures"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.StarterListTests::testTheUndoBarBreaksNoWordOfUndo",
+      "kind": "slow-test",
+      "seconds": 0.45557158927211727,
+      "suite_seconds": 11.587,
+      "reason": "its time is a real AppKit window laying out the undo bar at 40 pt, whose drawn text it reads for a broken word: nothing cheaper lays out SwiftUI text"
     }
   ],
   "kept_files": [
