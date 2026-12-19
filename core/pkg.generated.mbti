@@ -44,7 +44,7 @@ pub(all) enum Answer {
   Asked(@review.Request)
   Recorded(@review.Record)
   Checked(@review.Outcome, blocked~ : Bool)
-  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], blocked~ : Bool)
+  Upgraded(dry_run~ : Bool, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], app_version~ : String, build~ : Int32, replay~ : Replay?, untranslated~ : FixedArray[@project.Untranslated], git~ : Git?, blocked~ : Bool)
   Inspected(manifest~ : @project.Manifest, skeleton~ : Int32?, steps~ : FixedArray[@project.Step], checks~ : FixedArray[String], untranslated~ : FixedArray[@project.Untranslated], integration~ : FixedArray[Integration])
   RolledBack(restored~ : FixedArray[String], removed~ : FixedArray[String], kept~ : FixedArray[String])
   Built(steps~ : FixedArray[Ran], strings~ : FixedArray[@project.MissingString], samples~ : FixedArray[@project.SampleGap])
@@ -77,7 +77,7 @@ pub fn Answer::ready(Array[@project.Signing], Array[@project.Gap]) -> Self
 pub fn Answer::refuse(Refusal, String, String) -> Self
 pub fn Answer::rehearsed(Array[@project.Gap], Array[Archive], Array[String], Array[@project.Screenshot]) -> Self
 pub fn Answer::tokens(Array[@design.Finding]) -> Self
-pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest, untranslated~ : Array[@project.Untranslated], replay? : Replay) -> Self
+pub fn Answer::upgraded(Array[@project.Step], dry_run~ : Bool, checks~ : Array[String], manifest~ : @project.Manifest, untranslated~ : Array[@project.Untranslated], replay? : Replay, git? : Git) -> Self
 pub fn Answer::usage(String, command? : String) -> Self
 pub impl @json.FromJson for Answer
 pub impl @json.ToJson for Answer
@@ -127,6 +127,14 @@ pub(all) struct Finding {
 }
 pub impl @json.FromJson for Finding
 pub impl @json.ToJson for Finding
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Git {
+  Initialized
+  Inside
+  Failed
+}
+pub impl @json.ToJson for Git
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Integration {

@@ -584,6 +584,7 @@ pub impl ToJson for Answer with fn to_json(self) {
       build~,
       replay~,
       untranslated~,
+      git~,
       blocked~,
     ) =>
       {
@@ -605,6 +606,7 @@ pub impl ToJson for Answer with fn to_json(self) {
         "checks": ToJson::to_json(checks),
         "untranslated": ToJson::to_json(untranslated),
         "replay": optional_json(replay),
+        "git": optional_json(git),
         "no_longer_run": ToJson::to_json(
           @project.no_longer_run(Array::from_fixed_array(steps)),
         ),
