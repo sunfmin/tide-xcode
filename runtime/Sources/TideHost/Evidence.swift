@@ -242,10 +242,15 @@ enum Evidence {
     /// it, on it: their layer runs past it, 2 points on a Mac, and the row
     /// it shows there was read as their ink, an iPhone row at 1.05:1 in a
     /// 2026-12-18 QA trial.
-    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
+    private static func ink(_ item: Found, among shown: [Found], pixels: Pixels?, scene: CGRect, bars: [CGRect], faded: [CGRect], parts: [CGRect], grounds: [CGRect], lettering: [CGRect]) -> (text: String, on: String)? {
         let words = texts.contains(item.role) ? item.prompt ?? item.text : (labelled.contains(item.role) ? item.label : nil)
+        // Not one partly under a bar, nor one that scrolls under a bar or its
+        // fade, wholly or partly, which the bar blurs and veils (a bubble
+        // under an iPhone's status bar read 1.09:1, a 2026-12-19 QA trial):
+        // the bar's own words, which scroll in nothing, are read.
         guard let pixels, let words, !words.isEmpty, !item.part, scene.intersection(item.port).insetBy(dx: -1, dy: -1).contains(item.frame),
-              !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }) else { return nil }
+              !bars.contains(where: { $0.intersects(item.frame) && !$0.insetBy(dx: -1, dy: -1).contains(item.frame) }),
+              item.scrolls.isEmpty || !faded.contains(where: { $0.intersects(item.frame) }) else { return nil }
         guard item.role != "progress" || item.indicator != nil else { return nil }
         let drawn = item.words ?? item.frame
         guard !drawn.isNull, !shown.contains(where: { over in
@@ -457,7 +462,7 @@ enum Evidence {
                 item.font.map { lettering.reduce(CGRect.null) { $0.union($1) }.height >= said + Evidence.lineHeight($0.points) / 2 } == true
             } == true
             let ink = unlettered && item.words == nil ? nil
-                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, parts: parts + own, grounds: shapes + own, lettering: lettering)
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or
@@ -666,6 +671,21 @@ enum Evidence {
         if role == "back" { return nil }
         let title = bar || parent?.contains("NavigationBarLargeTitleView") == true
         return given ?? (title && heading && role == "text" ? "navigation-title" : nil)
+    }
+
+    /// A Mac window's `found` elements, its title named: the text in its
+    /// toolbar, wherever its element hangs, that scrolls in nothing. What
+    /// a scroll view runs under the toolbar is none of it (an answer read
+    /// as a second title, a 2026-12-19 QA trial): one window has one title.
+    static func titled(_ found: [Found]) -> [Found] {
+        let bars = found.filter { $0.role == "toolbar" }.map(\.frame)
+        return found.map { item in
+            guard item.role == "text", item.scrolls.isEmpty, bars.contains(where: { $0.contains(item.frame) }) else { return item }
+            var title = item
+            title.heading = true
+            title.id = item.id ?? "navigation-title"
+            return title
+        }
     }
 
     /// What an iOS simulator's capture of `variant` does not show as the

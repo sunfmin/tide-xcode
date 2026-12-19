@@ -635,6 +635,46 @@ final class EvidenceTests: XCTestCase {
         XCTAssertEqual(inks([], at: 16)[0], "#FF0000", "under it")
     }
 
+    /// What scrolls under a bar or its scroll edge, wholly or partly, is
+    /// not told: the bar blurs and veils it (a conversation opened at its
+    /// latest turn, a bubble under an iPhone's status bar, 1.09:1, an
+    /// answer under a Mac's toolbar, 1.73:1, a 2026-12-19 QA trial). The
+    /// bar's own words, which scroll with nothing, are; so is what scrolls
+    /// below the bar.
+    func testTextScrolledUnderABarOrItsFadeCarriesNoColor() throws {
+        // A bar at y 12 to 30, faded up to the window's top; a red run on
+        // white in each frame tried (the context draws from the foot up).
+        let png = try EvidenceTests.png(width: 40, height: 80, red: CGRect(x: 10, y: 58, width: 8, height: 2))
+        let window = CGSize(width: 40, height: 80)
+        let scroll = [ObjectIdentifier(NSObject())]
+        let bar = Found(role: "toolbar", frame: CGRect(x: 0, y: 12, width: 40, height: 18))
+        func ink(_ frame: CGRect, scrolls: [ObjectIdentifier]) -> String? {
+            Evidence.elements([Found(id: "t", role: "text", text: "Hi", frame: frame, scrolls: scrolls), bar], png: png, scale: 1, window: window)[0].foreground
+        }
+        let inBar = CGRect(x: 5, y: 14, width: 20, height: 14)
+        XCTAssertEqual(ink(inBar, scrolls: []), "#FF0000", "the bar's own words")
+        XCTAssertNil(ink(inBar, scrolls: scroll), "scrolled wholly under the bar")
+        let redAbove = try EvidenceTests.png(width: 40, height: 80, red: CGRect(x: 10, y: 73, width: 8, height: 2))
+        let above = Found(id: "t", role: "text", text: "Hi", frame: CGRect(x: 5, y: 1, width: 20, height: 10), scrolls: scroll)
+        XCTAssertNil(Evidence.elements([above, bar], png: redAbove, scale: 1, window: window)[0].foreground, "scrolled wholly into the fade above it")
+        let below = Found(id: "t", role: "text", text: "Hi", frame: CGRect(x: 5, y: 30, width: 20, height: 10), scrolls: scroll)
+        let redBelow = try EvidenceTests.png(width: 40, height: 80, red: CGRect(x: 10, y: 44, width: 8, height: 2))
+        XCTAssertEqual(Evidence.elements([below, bar], png: redBelow, scale: 1, window: window)[0].foreground, "#FF0000", "scrolled below the bar")
+    }
+
+    /// One window has one title: the text in its toolbar that scrolls with
+    /// nothing, not an answer scrolled under it (a 2026-12-19 QA trial read
+    /// one as a second `navigation-title`).
+    func testOnlyTheToolbarsOwnTextIsTheWindowsTitle() {
+        let bar = Found(role: "toolbar", frame: CGRect(x: 0, y: 0, width: 880, height: 52))
+        let title = Found(role: "text", text: "Grandma", frame: CGRect(x: 80, y: 16, width: 60, height: 20))
+        let answer = Found(role: "text", text: "Mohinga at a stall", frame: CGRect(x: 187.5, y: 16, width: 479, height: 36), scrolls: [ObjectIdentifier(NSObject())])
+        let below = Found(role: "text", text: "Later", frame: CGRect(x: 187.5, y: 60, width: 479, height: 36))
+        let titled = Evidence.titled([bar, title, answer, below])
+        XCTAssertEqual(titled.map(\.id), [nil, "navigation-title", nil, nil])
+        XCTAssertEqual(titled.map(\.heading), [false, true, false, false])
+    }
+
     /// A container's fill is read where no bar's scroll edge effect fades
     /// it, from the bar to the window's nearer edge: none of one wholly
     /// there, its own of one that comes out of it or lies in the open.
