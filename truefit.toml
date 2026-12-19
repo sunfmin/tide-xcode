@@ -1733,11 +1733,11 @@ check = ["test an app of its own subject keeps none of the starter's flows its c
 [[promise]]
 name = "the-starters-unnamed-flows-name-their-files"
 says = "The fault names every such file."
-source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:7"
+source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:9"
 check = ["test an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
 
 [[promise]]
 name = "the-list-states-stay"
 says = "The list's states, `list-empty`, `list-loading` and `list-failure`, are none of them: every app needs them."
-source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:9"
+source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:11"
 check = ["test an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery"]

@@ -141,16 +141,6 @@ async fn see(dir : String, manifest? : @project.Manifest) -> Seen {
 }
 
 ///|
-/// Every Swift file under the app's own sources, each by its path in the
-/// project, in order of path.
-async fn app_swift(
-  dir : String,
-  m : @project.Manifest,
-) -> Array[(String, String)] {
-  swift_under(dir, @project.strings_dir(m))
-}
-
-///|
 /// Every Swift file under `path` of the project at `dir`, each by its path
 /// in the project, in order of path; none when `path` is missing.
 async fn swift_under(dir : String, path : String) -> Array[(String, String)] {
@@ -181,7 +171,7 @@ async fn strings(dir : String, m : @project.Manifest) -> @project.Strings {
   @project.Strings::new(
     catalog=existing(at(dir, @project.strings_catalog(m))),
     samples?=existing(at(dir, @project.xcstrings_path(m.name, "Sample"))),
-    sources=app_swift(dir, m),
+    sources=swift_under(dir, @project.strings_dir(m)),
   )
 }
 
@@ -206,7 +196,7 @@ async fn inspect(
         seen.manifest,
         seen.files,
         steps,
-        app_swift(dir, seen.manifest),
+        swift_under(dir, @project.strings_dir(seen.manifest)),
       ),
     ),
     integration=FixedArray::from_array(
@@ -357,7 +347,7 @@ async fn apply(
     seen.manifest,
     seen.files,
     steps,
-    app_swift(dir, seen.manifest),
+    swift_under(dir, @project.strings_dir(seen.manifest)),
   )
   let answer = (dry_run, replayed : @core.Replay?, git : @core.Git?) => {
     @core.Answer::upgraded(

@@ -68,35 +68,6 @@ pub fn starter_scenarios(modules~ : Bool = false) -> Array[String] {
 }
 
 ///|
-/// A flow of the starter's to-do machinery that an app keeps only when a core
-/// task names one of its `scenarios`: what it is, and the `marks` its
-/// screens, reducer cases and tests leave in a source (ADR 0093). The
-/// list's states (empty, loading, failure) are none: every app needs them.
-priv struct StarterFlow {
-  what : String
-  scenarios : Array[String]
-  marks : Array[String]
-}
-
-///|
-/// The starter's flows an app of its own subject deletes unless its core
-/// tasks name them: the editor's sheet, the undo bar a deletion leaves, and
-/// the recovery from a failed load.
-let prunable_flows : Array[StarterFlow] = [
-  {
-    what: "editor sheet",
-    scenarios: ["new-item", "add-item", "edit-item"],
-    marks: ["ItemEditorScreen", "StarterID.titleField", "editTitle"],
-  },
-  {
-    what: "undo bar",
-    scenarios: ["delete-item"],
-    marks: ["UndoBar", "DeletionUndo", "StarterID.undo", "undoDelete"],
-  },
-  { what: "recovery from a failed load", scenarios: ["recovered"], marks: [], },
-]
-
-///|
 /// The prefix of the core task that is the plan's signature interaction,
 /// the one its winning concept names (ADR 0091).
 pub let signature_task : String = "Signature interaction: "
@@ -204,18 +175,36 @@ pub fn task_problems(
       "the app's scenarios are still exactly the starter's to-do flows (\{starters.join(", ")}) while its Brief is its own: make its core tasks' scenarios, and delete the starter's flows it has no use for",
     )
   }
-  for flow in prunable_flows {
-    if flow.scenarios.iter().any(s => named.contains(s)) {
+  // The starter's flows an app keeps only when a core task names one of
+  // their scenarios: what each is, its scenarios, and the marks its
+  // screens, reducer cases and tests leave in a source (ADR 0093). The
+  // list's states are none: every app needs them.
+  let prunable = [
+    (
+      "editor sheet",
+      ["new-item", "add-item", "edit-item"],
+      ["ItemEditorScreen", "StarterID.titleField", "editTitle"],
+    ),
+    (
+      "undo bar",
+      ["delete-item"],
+      ["UndoBar", "DeletionUndo", "StarterID.undo", "undoDelete"],
+    ),
+    ("recovery from a failed load", ["recovered"], []),
+  ]
+  for flow in prunable {
+    let (what, scenarios, marks) = flow
+    if scenarios.iter().any(s => named.contains(s)) {
       continue
     }
-    let marks = flow.marks + flow.scenarios.map(s => "\"\{s}\"")
+    let marks = marks + scenarios.map(s => "\"\{s}\"")
     let left = (sources + tests)
       .filter(f => marks.iter().any(mark => f.1.contains(mark)))
       .map(f => f.0)
     if !left.is_empty() {
-      let flows = flow.scenarios.map(s => "`\{s}`").join(", ")
+      let flows = scenarios.map(s => "`\{s}`").join(", ")
       found.push(
-        "the starter's \{flow.what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task",
+        "the starter's \{what} (\{flows}) is still in \{left.join(", ")}, while no core task names it: delete its scenarios, screens, reducer cases and tests, and build the app's own tasks in its place; keep it only by naming its scenario in a core task",
       )
     }
   }
