@@ -64,4 +64,17 @@ final class SupportTests: XCTestCase {
         StubService.answer = .failure(URLError(.notConnectedToInternet))
         guard case .failed = await client.submit(feedback) else { return XCTFail("offline, yet sent") }
     }
+
+    func testTheFixtureClientRecordsOnlyTheFeedbackItSent() async {
+        let client = FixtureSupportClient(.recovery)
+        let feedback = Feedback(message: "Hello", consent: .undecided, diagnostics: .current())
+        let failed = await client.submit(feedback)
+        XCTAssertEqual(failed, .failed("You are offline. Your message is kept."))
+        let afterFailure = await client.received
+        XCTAssertEqual(afterFailure, [])
+        let sent = await client.submit(feedback)
+        XCTAssertEqual(sent, .sent(ticket: "T-3"))
+        let afterSend = await client.received
+        XCTAssertEqual(afterSend, [feedback])
+    }
 }
