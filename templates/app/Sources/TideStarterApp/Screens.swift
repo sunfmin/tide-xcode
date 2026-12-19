@@ -154,7 +154,7 @@ struct AppRoot: View {
         // The window's, which the Mac takes from this column and shows in
         // the Window menu, Mission Control and the Dock: the opened item's
         // name, or the list's with none open.
-        .navigationTitle(opened.map(name) ?? Text(StarterWord.items))
+        .navigationTitle(opened.map { Text(verbatim: name($0)) } ?? Text(StarterWord.items))
         #endif
     }
 }
@@ -554,7 +554,7 @@ struct ItemTitle: View {
 
     var body: some View {
         // A long title wraps, as people write them: never cut.
-        name(item)
+        Text(verbatim: name(item))
             // The Mac's sidebar sets its rows to one line.
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
@@ -711,7 +711,7 @@ public struct ItemDetailScreen: View {
             #endif
         }
         #if !os(macOS)
-        .navigationTitle(titlePlace == .gone ? name(item) : Text(verbatim: ""))
+        .navigationTitle(titlePlace == .gone ? Text(verbatim: name(item)) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { edit }
@@ -962,9 +962,11 @@ extension View {
 #endif
 
 /// What `item` is called, on its row, as the Mac window's title and in the
-/// iPhone's bar: its title.
-func name(_ item: Item) -> Text {
-    Text(verbatim: item.title)
+/// iPhone's bar: its title. The one place it is said: an app whose items
+/// are called otherwise (a log's entry by its day) changes it here, and the
+/// starter's title test reads the window's title through it.
+func name(_ item: Item) -> String {
+    item.title
 }
 
 /// Whether `item` is done, as assistive technologies read it on its row and

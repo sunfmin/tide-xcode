@@ -147,7 +147,7 @@ let design_topic : @help.Topic = @help.Topic::new(
     #|// The bar's title; on the Mac the window's: under `wide`, the opened item's.
     #|private var title: Text {
     #|    #if os(macOS)
-    #|    if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }
+    #|    if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }
     #|    #endif
     #|    return Text("Items", bundle: .module)
     #|}

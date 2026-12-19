@@ -355,8 +355,8 @@ final class ScenarioTests: XCTestCase {
             // Derived from what the scenario ends on, not from its id, by the
             // root's own notion of the item beside the list: one an app adds
             // that ends on an opened item, or an app that opens its first
-            // item first, is held to that item's title.
-            let title = AppRoot.opened(in: state)?.title ?? String(localized: StarterWord.items)
+            // item first, is held to that item's name, as `name(_:)` says it.
+            let title = AppRoot.opened(in: state).map(name) ?? String(localized: StarterWord.items)
             let window = NSWindow(
                 contentRect: NSRect(x: -20_000, y: -20_000, width: 1024, height: 720),
                 styleMask: [.titled], backing: .buffered, defer: false
