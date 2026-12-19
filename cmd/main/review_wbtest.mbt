@@ -1388,7 +1388,8 @@ async test "help design says which side of a wide window the content takes, with
       "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
       "Raise nothing about its name or its disabled state", "ToolbarItem(placement: .primaryAction) { edit.tint(closes ? DesignTokens.Colors.textPrimary : nil) }",
       "the accent does not reach 4.5:1 there in dark", "if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }",
-      "draws them as two capsules, Edit's and the trash's",
+      "draws them as two capsules, Edit's and the trash's", "Edit and the toggle both take the root's accent",
+      "Delete takes the label's colour, `text.primary`", @review.mac_detail_rule,
     ] {
     assert_true(out.contains(line), msg=line)
   }
