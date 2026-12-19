@@ -808,9 +808,19 @@ public struct ItemDetailScreen: View {
         .semantic(StarterID.toggle)
     }
 
+    /// The most characters a line of body text holds and still reads well,
+    /// as `review check`'s `readable_width` counts them: a line's width over
+    /// half its points.
+    static let lineMost: CGFloat = 80
+
+    /// The Mac's body text, in points; an iPhone's and an iPad's is 17.
+    static let macBody: CGFloat = 13
+
     /// The widest the item's column reads well, in points: the Mac pane's,
-    /// and a regular-width iPad's.
-    static let readable: CGFloat = 560
+    /// and a regular-width iPad's. Body text across it, at the column's
+    /// margin of `Spacing.m` a side, holds `lineMost` characters a line at
+    /// the Mac's body size: 80 × 6.5 + 2 × 16 = 552 pt.
+    static let readable: CGFloat = lineMost * macBody / 2 + 2 * DesignTokens.Spacing.m
 
     /// The margin that centres the readable column in a pane `width` wide;
     /// none, the system's inset kept, where the column would fill it.

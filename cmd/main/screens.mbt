@@ -56,18 +56,18 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines, on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|
-    #|Wide: several threads keep the starter's sidebar, a row of the name and one grey line of the last turn each, and the open thread fills the pane, the latest opened so the pane is never empty; its bubbles keep their three quarters of the readable column (AD-169), not of the window. One thread takes the window's width, held to its readable column and centred. Bubbles are never drawn in a sidebar. Why: a conversation is read as who said what, in turn; the side names the voice before a word is read, and a bubble's width is its line's length.
+    #|Wide: several threads keep the starter's sidebar, a row of the name and one grey line of the last turn each, and the open thread fills the pane, the latest opened so the pane is never empty; its bubbles keep their three quarters of the readable column (AD-169), not of the window. One thread takes the window's width, held to its readable column and centred: the starter's `ItemDetailScreen.readable`, 552 pt, whose body text at its 16 pt margin (`Spacing.m`) holds 80 characters a line at the Mac's 13 pt, the most `readable_width` allows; a column of your own is at most that. Bubbles are never drawn in a sidebar. Why: a conversation is read as who said what, in turn; the side names the voice before a word is read, and a bubble's width is its line's length.
     #|
     #|## An opened item
     #|
     #|One thing, opened from any kind above, to be read. Its title once, in title 3 or title 2, as text, on the Mac the window's: the window is titled by it, so the pane or inspector reading it carries no title of its own (ADR 0090); its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value: its facts, its state, its history, more than its row shows; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Editing waits behind Edit in the bar or in a sheet, which holds the fields (Contacts, Reminders' details, Notes). Its picture, where it has one, first and at its own ratio.
     #|
-    #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 560 pt wide, labels beside values in one column (AD-168, AD-170). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
+    #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 552 pt wide (`ItemDetailScreen.readable`), labels beside values in one column (AD-168, AD-170). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|
     #|## A form
     #|
     #|Settings, a new entry, a choice of several. Grouped rows of 44 to 54 pt at body, a value or switch trailing, group labels in grey 8 pt over their rows, the destructive row last (Gmail's settings at 44.6, Substack's at 54). A composer shows one field at a time, its input large, Cancel leading and the one primary action trailing (X), here enabled at rest where the apps measured grey it until valid (AD-196). On the Mac labels beside their values in one column, 20 pt from the window's edge and 8 between related controls (AD-183).
     #|
-    #|Wide: a form keeps its width, at most 560 pt on the Mac, and the window or the sheet holding it opens to it. Why: a form is filled one value at a time, so its rows are alike and the eye goes down one column.
+    #|Wide: a form keeps its width, at most 552 pt on the Mac (`ItemDetailScreen.readable`), and the window or the sheet holding it opens to it. Why: a form is filled one value at a time, so its rows are alike and the eye goes down one column.
   ),
 )
