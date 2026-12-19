@@ -1543,3 +1543,48 @@ async test "help screens names, for each kind with no sidebar wide, the starter 
     assert_true(file.contains(name), msg=name)
   }
 }
+
+///|
+async test "help screens names the starter's sidebar tests a reference changes: the to-do's row, and a sidebar grouped in sections" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  fn section(kind : String) -> String {
+    let at = out.find("## " + kind + "\n").unwrap()
+    let rest = out[at + 3:].to_owned()
+    let end = rest.find("\n## ").unwrap_or(rest.length())
+    rest[:end].to_owned()
+  }
+
+  let every = section("Every kind")
+  for
+    line in [
+      "`testARowsWordsStartEveryLineAtOneEdge`", "`TickableRow(item:inset:toggle:open:)`",
+      "`testTheSidebarHoldsARowWithNoItems`", "`Section`", "`sample.count + sections.count`",
+    ] {
+    assert_true(every.contains(line), msg=line)
+  }
+  let reference = section("A reference")
+  for
+    name in [
+      "`testTheEmptyPaneBesideTheListSaysNoItemSelected`", "`testARowsWordsStartEveryLineAtOneEdge`",
+      "`testTheSidebarHoldsARowWithNoItems`",
+    ] {
+    assert_true(reference.contains(name), msg=name)
+  }
+  // The names are the template's: the row test builds the to-do's row, and
+  // the count is one table row an item.
+  let file = @project.template_text(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  for
+    name in [
+      "func testARowsWordsStartEveryLineAtOneEdge()", "TickableRow(item: Item(\"item-1\", title), inset: 8, toggle: {}, open: {})",
+      "func testTheSidebarHoldsARowWithNoItems()", "XCTAssertEqual(Self.rows(.loaded(TideStarter.sample)), TideStarter.sample.count)",
+      "func testTheEmptyPaneBesideTheListSaysNoItemSelected()",
+    ] {
+    assert_true(file.contains(name), msg=name)
+  }
+  // Only the row test builds `TickableRow`: no other test a reference
+  // without the check deletes.
+  assert_eq(file.split("TickableRow(").count(), 2)
+}
