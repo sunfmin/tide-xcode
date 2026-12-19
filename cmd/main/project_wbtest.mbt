@@ -71,6 +71,57 @@ async test "new writes a project that inspects current, with its core flows clos
 }
 
 ///|
+/// What `git -C dir args` prints, trimmed, and whether it exited 0.
+async fn git_in(dir : String, args : Array[String]) -> (Bool, String) {
+  let ran = @process.run(
+    "git",
+    ["-C", dir, ..args],
+    stdin=Empty,
+    stdout=Collect,
+    stderr=Discard,
+    accepted_exit_code=_ => true,
+  )
+  (ran.exit_code == 0, ran.stdout_text().trim().to_owned())
+}
+
+///|
+async test "new commits what it wrote outside a repository, and leaves one it is inside alone" {
+  let exe = binary()
+  // A Git identity and no configuration of the host's own (hooks, signing).
+  let env : Map[String, String] = {
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "T",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "T",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+  }
+  @scratch.with_dir("project", async fn(root) {
+    let dir = "\{root}/Todo"
+    let (code, out) = tide(
+      exe,
+      ["new", dir, "--name", "Todo", "--bundle-id", "com.example.todo"],
+      env~,
+    )
+    assert_eq((code, field(out, "git")), (0, "initialized"))
+    assert_eq(git_in(dir, ["log", "--format=%s"]), (true, "tide-xcode new"))
+    assert_eq(git_in(dir, ["status", "--porcelain"]), (true, ""))
+    let outer = "\{root}/outer"
+    @fs.mkdir(outer)
+    assert_true(git_in(outer, ["init", "--quiet"]).0)
+    let inner = "\{outer}/Todo"
+    let (code, out) = tide(
+      exe,
+      ["new", inner, "--name", "Todo", "--bundle-id", "com.example.todo"],
+      env~,
+    )
+    assert_eq((code, field(out, "git")), (0, "inside"))
+    assert_false(@fs.exists("\{inner}/.git"))
+    assert_false(git_in(outer, ["rev-parse", "HEAD"]).0)
+  })
+}
+
+///|
 async test "new refuses a directory that holds something, and options a project cannot have" {
   let exe = binary()
   @scratch.with_dir("project", async fn(root) {

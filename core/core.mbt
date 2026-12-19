@@ -543,6 +543,29 @@ pub(all) struct Replay {
 }
 
 ///|
+/// What `new` did with Git: made the directory a repository and committed
+/// the files it wrote (`initialized`), found it already inside a work tree
+/// and left it to the user (`inside`), or could not run `git` to the end
+/// (`failed`).
+#derive(Eq, Debug)
+pub(all) enum Git {
+  Initialized
+  Inside
+  Failed
+}
+
+///|
+pub impl ToJson for Git with fn to_json(self) {
+  Json::string(
+    match self {
+      Initialized => "initialized"
+      Inside => "inside"
+      Failed => "failed"
+    },
+  )
+}
+
+///|
 /// One target's archive, as `release rehearse` made and checked it, and
 /// what an upload of it would send.
 #derive(Eq, Debug, ToJson)
@@ -604,6 +627,8 @@ pub(all) enum Answer {
     replay~ : Replay?,
     /// Each locale whose strings the string catalog leaves to translate.
     untranslated~ : FixedArray[@project.Untranslated],
+    /// `new`'s only: what it did with Git.
+    git~ : Git?,
     blocked~ : Bool,
   )
   /// `inspect`'s answer: the manifest, the skeleton that last wrote the
@@ -934,9 +959,11 @@ pub fn Answer::upgraded(
   manifest~ : @project.Manifest,
   untranslated~ : Array[@project.Untranslated],
   replay? : Replay,
+  git? : Git,
 ) -> Answer {
   let steps = FixedArray::from_array(steps)
   Upgraded(
+    git~,
     dry_run~,
     steps~,
     checks=FixedArray::from_array(checks),

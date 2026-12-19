@@ -251,7 +251,63 @@ async fn create(dir : String, options : @core.NewOptions) -> @core.Answer {
     }
   }
   put(at(dir, @project.manifest_path), manifest.text())
-  apply(dir, dry_run=false, resolved=[])
+  match apply(dir, dry_run=false, resolved=[]) {
+    Upgraded(
+      dry_run~,
+      steps~,
+      checks~,
+      app_version~,
+      build~,
+      replay~,
+      untranslated~,
+      blocked~,
+      ..
+    ) =>
+      Upgraded(
+        dry_run~,
+        steps~,
+        checks~,
+        app_version~,
+        build~,
+        replay~,
+        untranslated~,
+        git=Some(first_commit(dir)),
+        blocked~,
+      )
+    answer => answer
+  }
+}
+
+///|
+/// Makes `dir`, which `new` just wrote, a Git repository holding one commit
+/// of every file in it, `tide-xcode new`, unless it is inside a work tree
+/// already: that repository is the user's, and what to commit to it theirs.
+/// Committed as the user's own Git identity; `Failed` when `git` is missing
+/// or refuses (no identity, a hook), the project written either way.
+async fn first_commit(dir : String) -> @core.Git {
+  if git_says(dir, ["rev-parse", "--is-inside-work-tree"]) == "true" {
+    return Inside
+  }
+  let git = async fn(args : Array[String]) -> Bool {
+    let ran = @process.run(
+      "git",
+      ["-C", dir, ..args],
+      stdin=Empty,
+      stdout=Discard,
+      stderr=Discard,
+      accepted_exit_code=_ => true,
+    ) catch {
+      _ => return false
+    }
+    ran.exit_code == 0
+  }
+  if git(["init", "--quiet"]) &&
+    git(["add", "--all"]) &&
+    git(["commit", "--quiet", "--message", "\{@core.binary} new"]) {
+    Initialized
+  } else {
+    Failed
+  }
 }
 
 ///|

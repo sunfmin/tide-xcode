@@ -365,7 +365,7 @@ let project_topic : @help.Topic = @help.Topic::new(
     #|## From `new` to a reviewed screen
     #|
     #|1. `tide-xcode doctor`: this Mac can run it, and `{const:reviewer}` names the reviewer.
-    #|2. `tide-xcode new <dir> --name <Name> --bundle-id <id>`, then edit the design system, the screens and their scenarios; `tide-xcode upgrade <dir>` after editing the design system or the manifest.
+    #|2. `tide-xcode new <dir> --name <Name> --bundle-id <id>`, a Git repository with its first commit outside any other, then edit the design system, the screens and their scenarios; `tide-xcode upgrade <dir>` after editing the design system or the manifest.
     #|3. `tide-xcode tokens check <dir>/design/design-system.json`, then `tide-xcode check <dir>`.
     #|4. `tide-xcode evidence <dir>`, then the review, as the topic [design](help:design) walks them: the change passes when `review check` answers `pass`.
   ),
@@ -448,7 +448,9 @@ impl @help.Command for Command with fn help(self) {
         text=(
           #|Writes a new SwiftUI project into a missing or empty directory: its manifest, then every file `upgrade` writes. Read the topic [project](help:project) first.
           #|
-          #|It answers what `upgrade` answers, every file `create`. It refuses with `not_empty` when the directory holds anything, and with `bad_project`, one fault each, when the options declare what a project cannot have.
+          #|It answers what `upgrade` answers, every file `create`, and `"git": "initialized" | "inside" | "failed"`. Outside any Git work tree it runs `git init` in the directory and commits every file it wrote as `tide-xcode new`, in the user's Git identity: `initialized`. Inside one it commits nothing, as that repository and what goes into it are the user's: `inside`. `failed` means `git` is missing or refused (no identity, a hook); the project is written all the same, and `git init && git add -A && git commit -m "tide-xcode new"` in it does what it could not.
+          #|
+          #|It refuses with `not_empty` when the directory holds anything, and with `bad_project`, one fault each, when the options declare what a project cannot have.
         ),
         args=[
           @help.Arg::positional("dir", help="The project's directory."),
