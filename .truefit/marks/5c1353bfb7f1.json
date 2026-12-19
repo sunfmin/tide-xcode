@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A capture of the scenario's state before its last step: every scenario would capture twice, doubling the captures and the review for one line of the plan, and the before is most often a scenario the app has already.",
+  "source": "docs/adr/0092-the-signatures-before-is-the-scenario-it-starts-from.md:13"
+}
