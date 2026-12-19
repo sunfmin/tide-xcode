@@ -34,9 +34,14 @@ enum AppLanguage {
             found.append(wordsAvailable
                 ? "an accessibility name the system gives a symbol, such as that of a button of an icon alone, is in the host's language, not the variant's"
                 : "the system's own words, such as a back button's \"Back\", are in the host's language, not the variant's: this system looks none up in another")
+            found.append(processFormat)
         }
         return found
     }
+
+    /// Swift Charts formats `AxisValueLabel(format:)` in `Locale.current`,
+    /// not in `\.locale`: the host's, in every variant (QA trial of 0.1.139).
+    private static let processFormat = "a format given to a framework in place of a `Text`, such as Swift Charts' `AxisValueLabel(format:)`, draws in the host's language, not the variant's, as it reads the process's locale; a device set to the variant's language draws it in that, and so does a label drawn as a `Text` given the format (`tide-xcode help screens`, a log)"
 
     #if os(macOS)
     private static let faceLeft = "text SwiftUI draws from no string catalog, such as a formatted date, is in the typeface of the host's language, not the variant's"

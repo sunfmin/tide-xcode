@@ -899,6 +899,24 @@ async test "help screens gives a log's range a segmented picker at extraLarge, a
 }
 
 ///|
+async test "help screens draws a log's axis labels as a Text given the format, as AxisValueLabel(format:) formats in the host's locale" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A log").unwrap()
+  let end = out.find("## A collection").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "Text(day, format: .dateTime.day().month(.abbreviated))", "never the format given to `AxisValueLabel`",
+      "`Locale.current`", "`\\.locale`", "approximations",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  let (_, design, _) = run(["help", "design"])
+  assert_true(design.contains("never `AxisValueLabel(format:)`"))
+}
+
+///|
 async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
