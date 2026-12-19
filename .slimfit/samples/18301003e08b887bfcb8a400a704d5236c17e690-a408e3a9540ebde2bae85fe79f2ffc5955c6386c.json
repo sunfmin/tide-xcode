@@ -1,0 +1,34 @@
+{
+  "tip": "18301003e08b887bfcb8a400a704d5236c17e690",
+  "from": "a408e3a9540ebde2bae85fe79f2ffc5955c6386c",
+  "pool": 30,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "review/spacing.mbt:48:10: replace joined(run[run.length() - 1].1, next.1) with false in segments [m-aa0ad9ccd2b783c1]",
+        "outcome": "killed",
+        "at": "48:10"
+      },
+      {
+        "name": "review/spacing.mbt:38:23: replace <= with > in segments [m-de0067e25ea624c2]",
+        "outcome": "killed",
+        "at": "38:23"
+      },
+      {
+        "name": "review/spacing.mbt:48:34: replace - with + in segments [m-fcace9e05d45b8af]",
+        "outcome": "killed",
+        "at": "48:34"
+      },
+      {
+        "name": "review/spacing.mbt:52:21: replace >= with < in segments [m-ed4b75fde1f6bdea]",
+        "outcome": "killed",
+        "at": "52:21"
+      },
+      {
+        "name": "review/spacing.mbt:54:24: replace true with false in segments [m-eda68af2ca01060e]",
+        "outcome": "killed",
+        "at": "54:24"
+      }
+    ]
+  }
+}

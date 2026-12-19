@@ -254,3 +254,52 @@ test "spacing: help screens' log range, a segmented Picker at extraLarge 8 pt ov
   assert_eq(spaced(_ => log(6, true)), ["spacing:S/s#text-3"])
   assert_eq(spaced(_ => log(7, false)), ["spacing:S/s#text-3"])
 }
+
+///|
+test "spacing: a segmented control's tabs, one chosen, reach past their frame as its buttons do" {
+  // The log range drawn as tabs, 7 pt over the text: 6.5 to 8 is the
+  // segments' step, so only tabs with none chosen leave a gap off the scale.
+  let tabs = (chosen : Bool) => {
+    let tab = (id : String, x : Double, on : Bool) => {
+      let fields : Map[String, Json] = { "label": Json::string(id) }
+      if chosen && on {
+        fields["selected"] = Json::boolean(true)
+      }
+      el(id, "tab", [x, 499.5, 107, 49], fields~)
+    }
+    [
+      tab("week", 36, false),
+      tab("month", 143, true),
+      tab("season", 250, false),
+      line("text-3", "A dot marks a day the hive was opened.", [
+        36, 555.5, 272, 18,
+      ]),
+    ]
+  }
+  assert_eq(spaced(_ => tabs(true)), [])
+  assert_eq(spaced(_ => tabs(false)), ["spacing:S/s#text-3"])
+}
+
+///|
+test "spacing: a button apart from a segmented control keeps the scale, its segments' reach no wider" {
+  // The chosen range's segments 7 pt over their text, and a Save button
+  // below, 7 pt over its own: only Save's gap is the app's, off the scale.
+  let segment = (id : String, x : Double, on : Bool) => {
+    let fields : Map[String, Json] = { "label": Json::string(id) }
+    if on {
+      fields["selected"] = Json::boolean(true)
+    }
+    el(id, "button", [x, 499.5, 107, 49], fields~)
+  }
+  let screen = [
+    segment("week", 36, false),
+    segment("month", 143, true),
+    segment("season", 250, false),
+    line("text-3", "A dot marks a day the hive was opened.", [
+      36, 555.5, 272, 18,
+    ]),
+    el("save", "button", [36, 700, 321, 44], fields={ "label": "Save" }),
+    line("saved", "Saved to the hive's log.", [36, 751, 272, 18]),
+  ]
+  assert_eq(spaced(_ => screen), ["spacing:S/s#saved"])
+}
