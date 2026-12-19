@@ -85,6 +85,7 @@ pub fn DesignSystem::appearances(Self) -> Array[String]
 pub fn DesignSystem::check(Self) -> Array[@design.Finding]
 pub fn DesignSystem::locales(Self) -> Array[String]
 pub fn DesignSystem::minimum_target(Self, @design.Platform) -> Double
+pub fn DesignSystem::names_of(Self, Rgb, String, @design.Platform, on? : Rgb) -> Array[String]
 pub fn DesignSystem::swift(Self) -> String
 pub fn DesignSystem::swift_test(Self, String) -> String
 pub fn DesignSystem::targets(Self, @design.Platform) -> Bool

@@ -2282,4 +2282,57 @@ test "contrast: the message names the colors it measured, their tokens, and the 
   assert_eq(says("#333333", "dark"), [
     "`hint` is #333333 on #000000 (`surface.base`), 1.66:1, below 4.50:1, in S/s@iOS,390x844,dark,en,large",
   ])
+  // A ground is named by the background tokens of its value, every one of
+  // them, never by a foreground's: the starter's white of words on its
+  // accent is no row's.
+  let on = (colors : Json, contrast : Json) => {
+    let e = text("hint")
+    e["foreground"] = "#8E8E93"
+    @review.run(
+      evidence("r1", [capture("S", "s", [e])]).captures(),
+      [],
+      @tokens.read({
+        "kind": "tide-xcode.design-system",
+        "version": 1,
+        "platforms": ["iOS"],
+        "variants": { "appearances": ["light", "dark"] },
+        "colors": colors,
+        "contrast": contrast,
+        "spacing": { "s": 8 },
+        "controls": { "minimum_target": 44 },
+      }),
+    )
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("contrast"))
+    .map(f => f.message())
+  }
+  let starter : Json = {
+    "text.secondary": { "light": "#8E8E93", "dark": "#8E8E93" },
+    "text.onAccent": { "light": "#FFFFFF", "dark": "#FFFFFF" },
+    "surface.base": { "light": "systemBackground", "dark": "systemBackground" },
+    "surface.row": {
+      "light": "secondarySystemGroupedBackground",
+      "dark": "secondarySystemGroupedBackground",
+    },
+    "accent.fill": { "light": "#0A5CC2", "dark": "#0A5CC2" },
+  }
+  let pairs : Json = [
+    { "foreground": "text.secondary", "background": "surface.row" },
+    { "foreground": "text.onAccent", "background": "accent.fill" },
+  ]
+  assert_eq(on(starter, pairs), [
+    "`hint` is #8E8E93 (`text.secondary`) on #FFFFFF (`surface.base`, `surface.row`), 3.26:1, below 4.50:1, in S/s@iOS,390x844,light,en,large",
+  ])
+  assert_eq(
+    on(
+      {
+        "text.secondary": { "light": "#8E8E93", "dark": "#8E8E93" },
+        "text.onAccent": { "light": "#FFFFFF", "dark": "#FFFFFF" },
+      },
+      [],
+    ),
+    [
+      "`hint` is #8E8E93 (`text.secondary`) on #FFFFFF, 3.26:1, below 4.50:1, in S/s@iOS,390x844,light,en,large",
+    ],
+  )
 }
