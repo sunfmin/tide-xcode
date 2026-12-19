@@ -1596,3 +1596,27 @@ async test "help screens names the starter's sidebar tests a reference changes: 
   // without the check deletes.
   assert_eq(file.split("TickableRow(").count(), 2)
 }
+
+///|
+async test "help screens tells the author a conversation's tinted bubble once, in the author's words, and leaves the reviewer's instruction to the reviewer" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A conversation").unwrap()
+  let conversation = out[at:].to_owned()
+  let conversation = conversation[:conversation
+  .find("## An opened item")
+  .unwrap()].to_owned()
+  for
+    line in [
+      "raise nothing", "Raise nothing", "Judge the bubble's words", "as `tide-xcode help screens` prescribes",
+    ] {
+    assert_true(!conversation.contains(line), msg=line)
+  }
+  assert_eq(
+    conversation.split("not a second meaning of the accent").count() - 1,
+    1,
+  )
+  for line in ["`accent.fill`", "AD-159", "the reviewer"] {
+    assert_true(conversation.contains(line), msg=line)
+  }
+}
