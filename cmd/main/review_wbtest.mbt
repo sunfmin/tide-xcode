@@ -800,9 +800,9 @@ async test "help screens gives each kind of screen its measured numbers" {
   assert_eq((code, err), (0, ""))
   for
     line in [
-      "## A log", "## A collection", "## A plan of a place", "## A reference", "## A tool of one value",
-      "## A conversation", "## An opened item", "## A form", "ui-craft", "MIT", "1032 × 1376",
-      "880 × 560", "`## Reference`",
+      "## A log", "## A collection", "## A collection of words", "## A plan of a place",
+      "## A reference", "## A tool of one value", "## A conversation", "## An opened item",
+      "## A form", "ui-craft", "MIT", "1032 × 1376", "880 × 560", "`## Reference`",
     ] {
     assert_true(out.contains(line), msg=line)
   }
@@ -821,7 +821,7 @@ async test "help design and the reviewer name every kind help screens lays out" 
       kinds.push("a" + line[4:].to_owned())
     }
   }
-  assert_eq(kinds.length(), 8)
+  assert_eq(kinds.length(), 9)
   for kind in kinds {
     assert_true(design.contains(kind), msg="help design: \{kind}")
     assert_true(@review.instructions.contains(kind), msg="reviewer: \{kind}")

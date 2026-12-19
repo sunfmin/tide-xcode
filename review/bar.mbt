@@ -22,6 +22,32 @@ let open_most : Double = 80.0
 let drawn_least : Double = 100.0
 
 ///|
+/// How many times the rows under it a list's first row is tall, alone in
+/// its section, to be a figure over them: 1.3, as Basikal's most worn part
+/// at 96 pt over its parts' rows of 70.5 is.
+let figure_least : Double = 1.3
+
+///|
+/// Whether the first of `run`, a list's rows, is a figure over the rest: a
+/// section of its own (the next row starts under its foot, past a List's
+/// overlap), at least `figure_least` times the rest's middle height or of a
+/// larger type than each of them, as a figure in an element of its own is.
+fn figure_first(run : Array[Element]) -> Bool {
+  guard run.length() >= 2 &&
+    run[0].box() is Some(head) &&
+    run[1].box() is Some(next) &&
+    next.y > head.y + head.h + row_overlap else {
+    false
+  }
+  let heights = run[1:].iter().map(e => e.height.unwrap_or(0.0)).collect()
+  heights.sort()
+  let taller = head.h >= figure_least * heights[(heights.length() - 1) / 2]
+  let larger = run[0].points is Some(p) &&
+    run[1:].iter().all(e => e.points is Some(q) && p > q)
+  taller || larger
+}
+
+///|
 /// The most text styles, a size and a weight each, one screen holds.
 let styles_most : Int32 = 4
 
@@ -132,6 +158,7 @@ fn bar(
         .iter()
         .any(run => {
           let b = run[0].box().unwrap()
+          !figure_first(run) &&
           run.iter().all(e => e.height.unwrap_or(0.0) <= row_most) &&
           b.w >= wb.w / 2.0 &&
           (b.y - ty).abs() <= 1.0 &&
@@ -141,7 +168,7 @@ fn bar(
         add(
           RecordList,
           "the first thing under the first screen's bar is a plain list of records",
-          "build the first screen around the subject's one object or question (its figure, its drawing, its timeline, its map) above the rows or in their place; where a list is what this subject is, say so in the plan's `## Reference`: follow a kind `tide-xcode help screens` opens on rows (\{rowed})",
+          "build the first screen around the subject's one object or question (its figure, its drawing, its timeline, its map) above the rows or in their place: in an element of its own, or in the list's first section alone, at least \{figure_least} times the rows' height or in a larger type than theirs; where a list is what this subject is, say so in the plan's `## Reference`: follow a kind `tide-xcode help screens` opens on rows (\{rowed})",
         )
       }
     }
