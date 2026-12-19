@@ -2379,3 +2379,30 @@ test "the reviewer is told a conversation's trailing bubble in the tint is the v
     assert_true(@review.conversation_tint_rule.contains(line), msg=line)
   }
 }
+
+///|
+test "contrast: an element with no semantic id is named with its words, its first capture's" {
+  let says = (id : String) => {
+    let faint = (appearance : String, words : String) => {
+      let e = text(id, label=words)
+      e["foreground"] = "#7E7E82"
+      capture("S", "s", [e], appearance~)
+    }
+    @review.run(
+      evidence("r1", [faint("light", "160 km"), faint("dark", "161 km")]).captures(),
+      [],
+      system(),
+    )
+    .map(f => f.finding())
+    .filter(f => f.key().has_prefix("contrast"))
+    .map(f => f.message())
+  }
+  assert_eq(says("text-5"), [
+    "`text-5` \"160 km\" is #7E7E82 on #FFFFFF (`surface.base`), 4.04:1, below 4.50:1, in S/s@iOS,390x844,light,en,large",
+  ])
+  // The host's first, unnumbered, is no semantic id either.
+  assert_true(says("text")[0].has_prefix("`text` \"160 km\" is"))
+  // A semantic id names the element alone.
+  assert_true(says("distance")[0].has_prefix("`distance` is"))
+  assert_true(says("text-5a")[0].has_prefix("`text-5a` is"))
+}
