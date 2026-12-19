@@ -98,11 +98,15 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|        .monospacedDigit()
     #|        .foregroundStyle(DesignTokens.Colors.textSecondary)
     #|} label: {
-    #|    Label { Text("Ridden", bundle: .module) } icon: { Image(systemName: "road.lanes") }
+    #|    Label { Text("Ridden", bundle: .module) } icon: {
+    #|        Image(systemName: "road.lanes").foregroundStyle(DesignTokens.Colors.textSecondary)
+    #|    }
     #|}
     #|```
     #|
     #|Left to the system, `LabeledContent` draws its value in the system's grey, `secondaryLabel`: `review check` measured it at 3.98:1 on the iPhone's rows and 3.43:1 on the iPad's pane (`#7C7C81` on white), below the 4.50:1 it asks, a `contrast` error on every value (QA trial of 0.1.127). `text.secondary` is 4.5:1 and more on every surface, light and dark, the sidebar's glass among them, as the starter's plan says of quiet text. A value that warns (worn, overdue) takes the app's colour for it in its place, held to the same 4.5:1.
+    #|
+    #|Its icon is `text.secondary` too: left alone it takes the starter's root tint, the accent, and the root's tint marks what can be pressed; a fact is read, not pressed, so an accent icon on it is decoration, the `review check` warning AD-159 on every row (QA trial of 0.1.130).
     #|
     #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 552 pt wide (`ItemDetailScreen.readable`), labels beside values in one column (AD-168, AD-170). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|

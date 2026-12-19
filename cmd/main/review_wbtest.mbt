@@ -861,6 +861,8 @@ async test "help screens gives an opened item's property row whose value is text
     line in [
       "LabeledContent {", ".foregroundStyle(DesignTokens.Colors.textSecondary)",
       "the system's grey, `secondaryLabel`", "3.98:1 on the iPhone's rows", "a `contrast` error on every value",
+      "Image(systemName: \"road.lanes\").foregroundStyle(DesignTokens.Colors.textSecondary)",
+      "the root's tint marks what can be pressed", "AD-159",
     ] {
     assert_true(said.contains(line), msg=line)
   }
