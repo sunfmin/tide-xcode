@@ -572,6 +572,15 @@
       "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
       "hash": "274df902cbe99e48",
       "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 208,
+      "end": 243,
+      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
+      "hash": "504797fef22f3ebf",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
     }
   ],
   "kept_mutants": [
