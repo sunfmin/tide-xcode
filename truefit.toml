@@ -1739,8 +1739,14 @@ check = ["test an app of its own subject keeps none of the starter's flows its c
 [[promise]]
 name = "the-list-states-stay"
 says = "The list's states, `list-empty`, `list-loading` and `list-failure`, are none of them: every app needs them."
-source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:13"
+source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:15"
 check = ["test an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery"]
+
+[[promise]]
+name = "the-ticks-tests-are-a-file-of-their-own"
+says = "Its tests are a file of their own too, `TickTests.swift`, and no other test but the sidebar's `TickableRow` sends a tick"
+source = "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:13"
+check = ["test the to-do's tick has its tests in TickTests, so an app whose items are not ticked deletes Item.done and toggle with it and edits no other test"]
 
 [[promise]]
 name = "each-flows-tests-are-a-file-of-their-own"
