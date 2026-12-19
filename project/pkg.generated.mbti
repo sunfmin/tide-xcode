@@ -144,7 +144,7 @@ pub fn target_name(@protocol.Target) -> String
 
 pub fn targets(Manifest) -> Array[Target]
 
-pub fn task_problems(Manifest, String?, Array[(String, String)]) -> Array[String]
+pub fn task_problems(Manifest, String?, Array[(String, String)], tests? : Array[(String, String)]) -> Array[String]
 
 pub fn template_text(String) -> String
 

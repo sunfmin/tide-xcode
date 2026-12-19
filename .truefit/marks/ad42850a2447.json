@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Every trial after [ADR 0082](0082-the-subjects-own-tasks-are-its-scenarios.md) still captured `new-item`, `edit-item`, `delete-item` and `recovered`: Vikendica 0.1.135's core tasks were leave-note, mark-done, detail and list-loaded, and a new note still went through the starter's `+` and sheet.",
+  "source": "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:3"
+}

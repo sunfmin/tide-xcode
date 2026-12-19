@@ -147,6 +147,13 @@ async fn app_swift(
   dir : String,
   m : @project.Manifest,
 ) -> Array[(String, String)] {
+  swift_under(dir, @project.strings_dir(m))
+}
+
+///|
+/// Every Swift file under `path` of the project at `dir`, each by its path
+/// in the project, in order of path; none when `path` is missing.
+async fn swift_under(dir : String, path : String) -> Array[(String, String)] {
   let sources = []
   async fn walk(path : String) -> Unit {
     let names = @fs.readdir(at(dir, path))
@@ -161,8 +168,8 @@ async fn app_swift(
       }
     }
   }
-  if @fs.exists(at(dir, @project.strings_dir(m))) {
-    walk(@project.strings_dir(m))
+  if @fs.exists(at(dir, path)) {
+    walk(path)
   }
   sources
 }

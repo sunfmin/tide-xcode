@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "The list's states, `list-empty`, `list-loading` and `list-failure`, are none of them: every app needs them.",
+  "source": "docs/adr/0093-the-starters-flows-no-task-names-are-deleted.md:9"
+}

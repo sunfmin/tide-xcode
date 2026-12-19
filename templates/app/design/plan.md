@@ -53,7 +53,9 @@ A wins both its pairs, the starter, built.
 
 ## Core tasks
 
-The core tasks of the concept that won: what a person comes to the app to do, three to five, in their words, each ending in the scenario that shows it. Name your subject's before any screen is built: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. The manifest's core flows are their scenarios. The starter's flows below are a to-do's, to delete, not to keep: `tide-xcode check` refuses a plan of another subject whose tasks are still these, or whose app's scenarios are still exactly the starter's.
+The core tasks of the concept that won: what a person comes to the app to do, three to five, in their words, each ending in the scenario that shows it. Name your subject's before any screen is built: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. The manifest's core flows are their scenarios.
+
+The starter's flows below are a to-do's, to delete, not to keep: `tide-xcode check` refuses a plan of another subject whose tasks are still these, or whose app's scenarios are still exactly the starter's, and while its sources or tests keep the starter's editor sheet, undo bar or `recovered` with no core task naming them: delete those, and build your tasks in their place.
 
 One of them is the winning concept's signature interaction, `Signature interaction: ` first, in a scenario of the app's own that performs it. `check` refuses it in a starter's flow, which performs no app's signature, and a plan of another subject without one.
 
