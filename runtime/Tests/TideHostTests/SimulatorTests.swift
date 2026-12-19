@@ -496,6 +496,37 @@ final class SimulatorTests: XCTestCase {
         print("duo flow captures: \(out.path)")
     }
 
+    /// The title the bar draws is the `navigation-title`, a heading, on
+    /// iPhone Duo as on an iPhone: folded, the starter's list's large title
+    /// stands in the bar, as text with no header trait (iOS 27.2), and no
+    /// rule must take it for content text (a 2026-12-19 QA trial). Opt in as the
+    /// tests above.
+    func testTheStartersListTitleIsTheNavigationTitleOnIPhoneDuoAsOnAnIPhone() throws {
+        try optIn()
+        let starter = IOSHost.runtimePackage.deletingLastPathComponent().appendingPathComponent("templates/app")
+        let copy = try IOSHostTests.copy(of: starter)
+        defer { try? FileManager.default.removeItem(at: IOSHostTests.scratch) }
+        let scratch = IOSHostTests.scratch.appendingPathComponent("sim")
+        let hosts = try SimulatorHosts { device in
+            try Simulator.leased(device) { simulator in
+                try IOSHost(package: copy, product: "TideStarterScenes", scratch: scratch.appendingPathComponent(device), simulator: simulator)
+            }
+        }
+        defer { hosts.close() }
+        for variant in [
+            Variant("iphone-duo-outer-light", platform: "iPhone Duo", width: 466, height: 678),
+            Variant("iphone-duo-inner-light", platform: "iPhone Duo", width: 951, height: 669),
+            Variant("iphone-light", platform: "iPhone", width: 393, height: 852),
+        ] {
+            let capture = try Captures.capture(hosts, "list-loaded", store: variant, to: scratch.appendingPathComponent("\(variant.id).png").path)
+            let said = "\(variant.id): \(capture.elements.filter { $0.role == "text" }.map { "\($0.id ?? "") \($0.text ?? "") \($0.heading) \($0.frame)" })"
+            let titles = capture.elements.filter { $0.id == "navigation-title" }
+            XCTAssertEqual(titles.map(\.text), ["Items"], said)
+            XCTAssertEqual(titles.map(\.heading), [true], said)
+            XCTAssertFalse(capture.elements.contains { $0.id != "navigation-title" && $0.text == "Items" }, said)
+        }
+    }
+
     /// Folded, iPhone Duo's outer display stands the opened item's Back on
     /// a bar down its side, not in the navigation bar at its top: the
     /// starter's opened item there has one `back`, as on an iPhone, so no

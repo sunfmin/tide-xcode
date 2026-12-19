@@ -935,20 +935,33 @@ final class EvidenceTests: XCTestCase {
     }
 
     func testOnlyANavigationBarsOwnHeadingWithoutAnIdentifierIsTheNavigationTitle() {
-        func id(_ given: String? = nil, role: String = "text", heading: Bool = true, bar: Bool = false, in parent: String? = nil) -> String? {
-            Evidence.id(given, role: role, heading: heading, bar: bar, parent: parent)
+        func id(_ given: String? = nil, role: String = "text", heading: Bool = true, bar: Bool = false, in holders: [String] = []) -> String? {
+            Evidence.id(given, role: role, title: Evidence.isTitle(role: role, heading: heading, bar: bar, holders: holders))
         }
         let large = "_UINavigationBarLargeTitleView"
         XCTAssertEqual(id(bar: true), "navigation-title")
-        XCTAssertEqual(id(in: large), "navigation-title", "the large title, outside the bar")
+        XCTAssertEqual(id(in: [large, "UpdateCoalescingCollectionView"]), "navigation-title", "the large title, outside the bar")
         XCTAssertEqual(id("items.title", bar: true), "items.title")
         XCTAssertNil(id(), "a section's header, in no view")
-        XCTAssertNil(id(in: "UIView"), "a section's header")
+        XCTAssertNil(id(in: ["UIView"]), "a section's header")
         XCTAssertNil(id(heading: false, bar: true), "text in the bar that is no heading")
-        XCTAssertNil(id(heading: false, in: large))
+        XCTAssertNil(id(heading: false, in: [large]))
         XCTAssertNil(id(role: "button", bar: true), "a bar's button read as a heading")
         XCTAssertEqual(id("items.add", role: "button", heading: false), "items.add")
         XCTAssertNil(id("BackButton", role: "back", heading: false, bar: true), "the system's")
+    }
+
+    /// Folded, an iPhone Duo draws a large title in its navigation bar, in
+    /// the bar's title control, as text with no header trait, where the
+    /// inline title in that control carries it (iOS 27.2): it is the bar's
+    /// title, a heading, as the 6.3-inch iPhone's large title is.
+    func testTheTitleAFoldedIPhoneDuoDrawsInItsBarIsTheNavigationTitle() {
+        let control = ["_UIIntrinsicContentSizeInvalidationForwardingWrapperView", "_UINavigationBarTitleControl", "HostedViewWrapper"]
+        XCTAssertTrue(Evidence.isTitle(role: "text", heading: false, bar: true, holders: control))
+        XCTAssertTrue(Evidence.isTitle(role: "text", heading: true, bar: true, holders: control), "inline")
+        XCTAssertFalse(Evidence.isTitle(role: "button", heading: false, bar: true, holders: control))
+        XCTAssertFalse(Evidence.isTitle(role: "text", heading: false, bar: true, holders: ["HostedViewWrapper"]), "other text in the bar")
+        XCTAssertEqual(Evidence.id(nil, role: "text", title: true), "navigation-title")
     }
 
     /// The back button in a navigation bar is the bar's own element, a

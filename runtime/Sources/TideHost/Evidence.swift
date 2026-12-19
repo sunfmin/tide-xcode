@@ -666,16 +666,26 @@ enum Evidence {
     /// Duo's side bar too, outside any bar.
     static func measuresHit(bar: Bool, role: String) -> Bool { bar || role == "back" }
 
+    /// Whether a found element is the title a navigation bar draws, a
+    /// heading wherever it is: a `text` read as a heading in the `bar`, or
+    /// as its large title, held by a view of `NavigationBarLargeTitleView`
+    /// among its `holders` (the classes of the views holding it, nearest
+    /// first), which UIKit puts in the list it scrolls with, outside the
+    /// bar, in an app linked with the iOS 27 SDK; and any `text` the bar's
+    /// title control holds: folded, an iPhone Duo draws a large title
+    /// there, in the bar, with no header trait, where the inline title in
+    /// that control carries it (iOS 27.2).
+    static func isTitle(role: String, heading: Bool, bar: Bool, holders: [String]) -> Bool {
+        guard role == "text" else { return false }
+        if holders.contains(where: { $0.contains("NavigationBarLargeTitleView") }) { return heading }
+        return bar && (heading || holders.contains { $0.contains("NavigationBarTitleControl") })
+    }
+
     /// The id a found element carries: its identifier, or
-    /// `navigation-title` for a heading's text a navigation bar draws
-    /// without one: in the `bar`, or as its large title, whose label's
-    /// `parent` is the class of the view holding it. UIKit puts that one in
-    /// the list it scrolls with, outside the bar, in an app linked with the
-    /// iOS 27 SDK. None for the system's `back`.
-    static func id(_ given: String?, role: String, heading: Bool, bar: Bool, parent: String?) -> String? {
-        if role == "back" { return nil }
-        let title = bar || parent?.contains("NavigationBarLargeTitleView") == true
-        return given ?? (title && heading && role == "text" ? "navigation-title" : nil)
+    /// `navigation-title` for a bar's `title` (`isTitle`) without one.
+    /// None for the system's `back`.
+    static func id(_ given: String?, role: String, title: Bool) -> String? {
+        role == "back" ? nil : given ?? (title ? "navigation-title" : nil)
     }
 
     /// A Mac window's `found` elements, its title named: the text in its
