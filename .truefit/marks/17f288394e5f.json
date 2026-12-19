@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "runtime/Tests/TideHostTests/HostTests.swift was changed by 3 fixes in 180 days, and no registered promise's check covers it",
+  "why": "a test file: the 3 fixes added host tests of what a capture reads (axis labels, a list row's truncation, a Stepper's arrows); readings of a frame, no order of steps or state a model would hold"
+}
