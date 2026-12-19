@@ -1445,6 +1445,20 @@ async test "chart_empty: Somn's v1 chart, its grid and rule alone, warns on the 
 }
 
 ///|
+async test "help design's chart_empty names both silent causes: height: on a numeric y, a .ratio width on a numeric scale" {
+  let (code, out, err) = run(["help", "design"])
+  assert_eq((code, err), (0, ""))
+  guard out.split("\n").find_first(l => l.contains("`chart_empty`"))
+    is Some(line) else {
+    fail("help design has no `chart_empty` paragraph")
+  }
+  let line = line.to_owned()
+  assert_true(line.contains("`height:` on a numeric `y`"), msg=line)
+  assert_true(line.contains("`.ratio(…)` on a numeric scale"), msg=line)
+  assert_true(line.contains("`.fixed(6)`"), msg=line)
+}
+
+///|
 async test "help design holds the review to two tiers: craft the gate, the bar measured or asked, and preferences judged by neither" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
