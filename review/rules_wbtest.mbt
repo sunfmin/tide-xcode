@@ -28,3 +28,12 @@ test "every taste rule cites a taste entry of the catalog checkable from capture
     )
   }
 }
+
+///|
+test "the help of contrast says a finding on an element of no semantic id quotes its words" {
+  assert_true(
+    @help.Table::help(Contrast).contains(
+      "one of no semantic id, its host's (its role numbered, `text-5`, which stands for other texts in other captures), by its words too, its first capture's",
+    ),
+  )
+}

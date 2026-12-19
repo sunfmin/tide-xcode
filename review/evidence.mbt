@@ -90,6 +90,20 @@ pub struct Element {
 }
 
 ///|
+/// Whether `self` has no semantic id, only the one its host gives it: its
+/// role, numbered from the second on (`text`, `text-5`).
+fn Element::anonymous(self : Element) -> Bool {
+  match self.id.strip_prefix(self.role) {
+    Some("") => true
+    Some(n) =>
+      n.strip_prefix("-") is Some(n) &&
+      n != "" &&
+      n.iter().all(c => c >= '0' && c <= '9')
+    None => false
+  }
+}
+
+///|
 /// Whether `self` is a cell or the header of a Mac's `Table`: the system
 /// places and fills it, and what it holds is the app's.
 fn Element::table_part(self : Element) -> Bool {
