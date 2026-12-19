@@ -477,8 +477,15 @@ enum Evidence {
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
             let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: lettering)
+            // A text's icon is none of its words: a `Label`'s, a shape or a
+            // picture in its frame clear of every box its words are drawn
+            // in, which the Mac's text frame takes in (an orange dot read as
+            // its grey footnote's color, a 2026-12-20 QA trial). One its
+            // words lie on is its ground.
+            let icons = item.role == "text" && !lettering.isEmpty
+                ? Evidence.own(drawings.shapes + drawings.pictures, in: drawn).filter { icon in !lettering.contains { $0.intersects(icon) } } : []
             let ink = unlettered && item.words == nil ? nil
-                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own, grounds: shapes + own, lettering: lettering)
+                : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own + icons, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
             // the window or of a scroll view, the dots over letters cut off
             // are three alike. So are those of what scrolls under a bar or

@@ -1168,6 +1168,28 @@ final class MacCanvasInkTests: XCTestCase {
         }
     }
 
+    /// A `Label`'s text is read in its own color, never its icon's: a key's
+    /// grey footnote beside a 12 pt orange dot, which the Mac's text frame
+    /// takes in, was read as the dot's #F5993D in dark and the green dot's
+    /// in light (a 2026-12-20 QA trial, en and tg), in each appearance.
+    func testALabelsTextIsReadInItsOwnColorNotItsIcons() throws {
+        let dots = [Color(red: 0xF5 / 255, green: 0x99 / 255, blue: 0x3D / 255), Color(red: 0x3D / 255, green: 0x73 / 255, blue: 0x38 / 255)]
+        for dark in [false, true] {
+            let drawn = try elements(HStack(spacing: 16) {
+                ForEach(Array(["Still bearing", "Бо мева", "Picked: 3", "Чида шуд: 3"].enumerated()), id: \.offset) { index, words in
+                    Label { Text(verbatim: words) } icon: { Circle().fill(dots[index % 2]).frame(width: 12, height: 12) }
+                        .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("key-\(index)")
+                }
+            }, dark: dark)
+            for index in 0..<4 {
+                let key = try XCTUnwrap(drawn.first { $0.id == "key-\(index)" && $0.role == "text" }, "dark \(dark): \(drawn)")
+                let text = try XCTUnwrap(key.foreground.flatMap { UInt32($0.dropFirst(), radix: 16) }, "dark \(dark): \(key)")
+                XCTAssertLessThan(TideHost.Pixels.chroma(text), 0.08, "dark \(dark): a grey text read as its dot: \(key)")
+                XCTAssertGreaterThan(contrast(key), 3, "dark \(dark): its ink, not its ground: \(key)")
+            }
+        }
+    }
+
     /// A row's button is as faint as its faintest line, whatever its icon:
     /// an accent check and a quiet second line under a title that reads.
     func testARowIsAsFaintAsItsFaintestLineAndAnIconIsNone() throws {
