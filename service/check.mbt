@@ -208,13 +208,11 @@ fn colliding(
 ) -> @core.Answer? {
   let faults : Array[@core.Fault] = sets.map(keys => {
     let named = keys.map(k => {
-      let (key, at) = k
-      let used = if at.is_empty() {
-        "used nowhere"
+      if k.1 is [] {
+        "\"\{k.0}\""
       } else {
-        "used at \{at.join(", ")}"
+        "\"\{k.0}\" (used at \{k.1.join(", ")})"
       }
-      "\"\{key}\" (\{used})"
     })
     {
       code: BuildFailed,

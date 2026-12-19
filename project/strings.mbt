@@ -300,37 +300,22 @@ pub fn Strings::same_symbol(
 ) -> Array[Array[(String, Array[String])]] {
   let sets : Array[(String, Array[(String, Array[String])])] = []
   for e in self.entries {
-    let at = []
-    for u in self.uses {
-      if self.entry(u) is Some(found) && found.key == e.key {
-        let place = "\{u.path}:\{u.line}"
-        if !at.contains(place) {
-          at.push(place)
-        }
-      }
-    }
-    let name = symbol(e.key)
+    let at = self.uses
+      .filter(u => self.entry(u) is Some(found) && found.key == e.key)
+      .map(u => "\{u.path}:\{u.line}")
+    // The symbol's name: the key's letters and digits, case folded.
+    let name = String::from_iter(
+      e.key
+      .iter()
+      .filter(c => !c.is_ascii() || (word(c) && c != '_'))
+      .map(Char::to_ascii_lowercase),
+    )
     match sets.iter().find_first(s => s.0 == name) {
       Some(s) => s.1.push((e.key, at))
       None => sets.push((name, [(e.key, at)]))
     }
   }
   sets.filter(s => s.1.length() > 1).map(s => s.1)
-}
-
-///|
-/// What the string symbol of the catalog key `key` is named by: its letters
-/// and digits, case folded.
-fn symbol(key : String) -> String {
-  let out = StringBuilder()
-  for c in key {
-    if c >= 'A' && c <= 'Z' {
-      out.write_char((c.to_int() + 32).unsafe_to_char())
-    } else if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c > '\u{7f}' {
-      out.write_char(c)
-    }
-  }
-  out.to_string()
 }
 
 ///|
