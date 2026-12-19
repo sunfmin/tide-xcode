@@ -453,6 +453,35 @@ final class ScenarioTests: XCTestCase {
         try Self.undoBarHasAnEdge("stack") { ItemListScreen(list: .loaded(TideStarter.sample), undoable: true) { _ in } }
     }
 
+    /// Content that scrolls, as an app under `wide` gives the list, and a
+    /// deletion: the Mac's undo bar stands over the scroll view, never in its
+    /// top inset, where the toolbar's scroll edge blurs it.
+    @MainActor
+    func testTheMacsUndoBarStandsOverTheScrollViewNotInItsInset() throws {
+        func scrolled(undoable: Bool) throws -> (top: CGFloat, inset: CGFloat) {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 300, height: 400),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            let rows = ScrollView { VStack { ForEach(0..<40, id: \.self) { Text(verbatim: "Row \($0)") } } }
+            window.contentView = NSHostingView(rootView: ItemListScreen.placing(rows, sidebar: false, undoable: undoable) { _ in })
+            window.orderBack(nil)
+            defer { window.close() }
+            let view = try XCTUnwrap(window.contentView)
+            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
+            let end = Date().addingTimeInterval(5)
+            while Date() < end, scroll(view) == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            view.layoutSubtreeIfNeeded()
+            let found = try XCTUnwrap(scroll(view))
+            let frame = found.convert(found.bounds, to: nil)
+            return (view.bounds.height - frame.maxY, found.contentInsets.top + found.contentView.contentInsets.top)
+        }
+        let (plain, offered) = (try scrolled(undoable: false), try scrolled(undoable: true))
+        XCTAssertGreaterThanOrEqual(offered.top - plain.top, 32, "the bar is over the scroll view")
+        XCTAssertEqual(offered.inset, plain.inset, "nothing stands in the scroll view's top inset")
+    }
+
     /// The undo bar `list` draws has an edge of another color than what is
     /// beside it and than the bar inside it, in both appearances. Read at the
     /// top, where the Mac puts the bar (AD-019), from its leading edge,

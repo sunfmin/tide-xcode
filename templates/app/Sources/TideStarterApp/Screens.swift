@@ -319,30 +319,38 @@ public struct ItemListScreen: View {
             }
     }
 
-    /// The list and, from a deletion to the next thing done, its undo bar. A
-    /// sidebar has no ground of its own to hide a row behind the bar, so the
-    /// bar stands beside the list there: under it on the iPad, over its first
-    /// row on the Mac. On the Mac it is at the top whatever the list is, as
-    /// the window's foot holds no control (AD-019).
+    /// The list and, from a deletion to the next thing done, its undo bar.
     @ViewBuilder private var placed: some View {
+        Self.placing(content, sidebar: sidebar, undoable: undoable, send: send)
+    }
+
+    /// `content` and, while `undoable`, the undo bar. On the Mac the bar is
+    /// at the top whatever the list is, as the window's foot holds no control
+    /// (AD-019), and it stands over the content in a stack, never in a scroll
+    /// view's top inset: the toolbar's scroll edge blurs what stands there,
+    /// and `review check` read the bar's words at 1.01:1 under `wide` on
+    /// macOS 27.2. Elsewhere a sidebar has no ground of its own to hide a row
+    /// behind the bar, so the bar stands under it; the stack's floats over
+    /// its foot.
+    @ViewBuilder static func placing(
+        _ content: some View, sidebar: Bool, undoable: Bool, send: @escaping (AppAction) -> Void
+    ) -> some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            if undoable { UndoBar(sidebar: sidebar, send: send) }
+            content
+        }
+        #else
         if sidebar {
             VStack(spacing: 0) {
-                #if os(macOS)
-                if undoable { UndoBar(sidebar: sidebar, send: send) }
-                #endif
                 content
-                #if !os(macOS)
                 // A line where the rows end: cut on one color, they look broken.
                 if undoable { Divider(); UndoBar(sidebar: sidebar, send: send) }
-                #endif
             }
         } else {
-            #if os(macOS)
-            content.safeAreaInset(edge: .top) { if undoable { UndoBar(sidebar: sidebar, send: send) } }
-            #else
             content.safeAreaInset(edge: .bottom) { if undoable { UndoBar(sidebar: sidebar, send: send) } }
-            #endif
         }
+        #endif
     }
 
     @ViewBuilder private var content: some View {

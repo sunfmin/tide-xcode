@@ -1316,7 +1316,8 @@ async test "help design says which side of a wide window the content takes, with
       ".keyboardShortcut(.cancelAction)", "CommandGroup(after: .sidebar)", ".keyboardShortcut(\"i\", modifiers: [.command, .option])",
       "The Mac's Close is the toolbar's Hide Inspector", ".frame(minWidth: Self.least.width, minHeight: Self.least.height)",
       "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }",
-      "The undo bar, `beside` or not, stands at the top on the Mac", "Raise nothing about its name or its disabled state",
+      "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
+      "Raise nothing about its name or its disabled state",
     ] {
     assert_true(out.contains(line), msg=line)
   }
