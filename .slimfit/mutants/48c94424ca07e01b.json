@@ -1,0 +1,36 @@
+{
+  "tree": "584a657876ccc2aaeec4addfa759f16412cba9c5+fc1e72f248d3c81c",
+  "picker": "codex:01a28d24-0b10-7482-a797-61e0232e958c:default",
+  "author": "claude-code:fd5a7ca3-66f2-5975-b683-68c69d7cdcb4:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/tasks.mbt:105:8: replace task.has_prefix(signature_task) with false in task_problems [m-f74944771317ad51]",
+        "why": "A signature task missing its scenario could incorrectly trigger an additional missing-signature fault, a distinction the new tests never exercise.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:427:55: replace && with || in Evidence.elements",
+        "why": "Ordinary non-row elements could mask container backgrounds even when they are neither pictures nor nested containers.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:428:91: replace + with - in Evidence.elements",
+        "why": "Checks whether accessible images and drawing geometry independently contribute to coverage, though Swift array subtraction may prevent this mutant from building.",
+        "outcome": "unviable",
+        "first_outcome": "unviable"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:429:112: replace && with || in Evidence.elements",
+        "why": "A nonempty picture extending beyond the container could incorrectly mask its background because the new test uses only fully contained pictures.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 28
+}

@@ -182,6 +182,18 @@ test "an app of its own subject names its signature interaction as a core task, 
   let found = @project.task_problems(flowing(own), Some(unsigned), sources)
   assert_eq(found.length(), 1)
   assert_true(found[0].contains("names no signature interaction"))
+  // One that names its signature without a scenario is told that alone.
+  let bare = @project.task_problems(
+    flowing(own),
+    Some(
+      guide_plan.replace(old=" to that month: `season`", new=" to that month"),
+    ),
+    sources,
+  )
+  assert_true(bare.iter().any(f => f.contains("names no scenario")))
+  assert_true(
+    bare.iter().all(f => !f.contains("names no signature interaction")),
+  )
   // One that names a starter's scenario for it is refused.
   let starter = ["detail", "identify", "look-alikes"]
   let found = @project.task_problems(

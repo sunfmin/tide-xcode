@@ -1,21 +1,21 @@
 {
   "suites": {
     "moonbit": {
-      "prod_lines": 25298,
-      "test_lines": 18758,
-      "tests": 591,
+      "prod_lines": 25377,
+      "test_lines": 18914,
+      "tests": 596,
       "failures": 0,
       "test_seconds": 0.948,
-      "covered_lines": 7130,
+      "covered_lines": 7170,
       "uncovered_lines": 195
     },
     "runtime": {
-      "prod_lines": 6921,
+      "prod_lines": 6922,
       "test_lines": 7076,
       "tests": 288,
       "failures": 0,
       "test_seconds": 19.329,
-      "covered_lines": 3824,
+      "covered_lines": 3825,
       "uncovered_lines": 265
     },
     "starter": {
@@ -583,20 +583,20 @@
   ],
   "measured": {
     "moonbit": {
-      "uncovered_lines": 2566,
-      "test_seconds": 1155.174
+      "uncovered_lines": 2567,
+      "test_seconds": 1219.9
     },
     "runtime": {
       "uncovered_lines": 805,
-      "test_seconds": 294.842
+      "test_seconds": 280.72
     },
     "starter": {
       "uncovered_lines": 305,
-      "test_seconds": 10.057
+      "test_seconds": 9.326
     },
     "tasks": {
       "uncovered_lines": 186,
-      "test_seconds": 0.482
+      "test_seconds": 0.498
     }
   }
 }

@@ -1,0 +1,36 @@
+{
+  "tip": "584a657876ccc2aaeec4addfa759f16412cba9c5",
+  "from": "424dd5605c8bf085ad7857b53a7b7a24cb230b5c",
+  "pool": 6,
+  "drawn": {
+    "moonbit": [
+      {
+        "name": "project/tasks.mbt:118:8: replace task.has_prefix(signature_task) with false in task_problems [m-77e4ccb5fc00ac7c]",
+        "outcome": "killed",
+        "at": "118:8"
+      },
+      {
+        "name": "project/tasks.mbt:118:8: replace task.has_prefix(signature_task) with true in task_problems [m-942807022678fd7f]",
+        "outcome": "killed",
+        "at": "118:8"
+      },
+      {
+        "name": "project/tasks.mbt:105:8: replace task.has_prefix(signature_task) with true in task_problems [m-77988538fa2e6c54]",
+        "outcome": "killed",
+        "at": "105:8"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Evidence.swift:428:68: replace == with != in Evidence.elements",
+        "outcome": "killed",
+        "at": "428:68"
+      },
+      {
+        "name": "Sources/TideHost/Evidence.swift:429:40: replace == with != in Evidence.elements",
+        "outcome": "killed",
+        "at": "429:40"
+      }
+    ]
+  }
+}
