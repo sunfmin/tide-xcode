@@ -234,14 +234,6 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
-      "prod_lines": 582,
-      "commits_90d": 35,
-      "commits_total": 35,
-      "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Wire.swift",
       "prod_lines": 346,
       "commits_90d": 16,
@@ -263,14 +255,6 @@
       "commits_90d": 119,
       "commits_total": 119,
       "reason": "two thirds is the manual's text, the rest one request() from arguments to core's Request, then one call into service; its churn is each command's help, which belongs beside the command it describes"
-    },
-    {
-      "suite": "moonbit",
-      "file": "review/rules.mbt",
-      "prod_lines": 814,
-      "commits_90d": 56,
-      "commits_total": 56,
-      "reason": "deep behind run and unjudged: each rule's help and finding, and the geometry of the system's own controls, private and shared with taste.mbt; its churn is what trials taught of that geometry, and a split would only spread one reading of a capture"
     },
     {
       "suite": "moonbit",
@@ -415,6 +399,22 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "the reference prototype's state, reducer, semantics and fixtures, the Prototype protocol's five members: as deep as a prototype is meant to be, and the example every app's flows copy"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/rules.mbt",
+      "prod_lines": 913,
+      "commits_90d": 113,
+      "commits_total": 113,
+      "reason": "still deep behind run and unjudged (and Rule's help): every rule's finding and the geometry of the system's own controls stay private, shared only with taste.mbt; its 112 commits are what trials and the catalog taught of that geometry, one rule's fix each, each with its test in rules_wbtest.mbt; splitting by rule would spread the shared geometry"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
+      "prod_lines": 582,
+      "commits_90d": 35,
+      "commits_total": 35,
+      "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
     }
   ],
   "kept_spans": [
