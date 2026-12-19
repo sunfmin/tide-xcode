@@ -1,0 +1,10 @@
+{
+  "tree": "bb03b7004d20c77bd2e700acd7888b6743acd996+d1fba762150c532c",
+  "lines": 47,
+  "serves": "tide-xcode#531",
+  "considered": "specifier's existing name/declaration lookup (in_scope, declared, typed), reused for each operand of the arithmetic and extended in place for a let of a literal; a separate operands/arithmetic pair and a second scan of the sources, deleted",
+  "reviewer": "codex:01a28d64-d26b-7dc1-ac91-4e9aa6cb3b15:default",
+  "author": "claude-code:7bdd8e43-2670-585d-be06-eddab5900849:opus",
+  "cut": "project/strings.mbt: fold literal initializer detection into declared’s existing name scan, retaining the first inferred type as fallback after explicit declarations; inline arithmetic handling in specifier to remove the callback and String?? result, and track one agreed operand specifier instead of collecting distinct kinds.",
+  "answer": "Done: the literal case is now in declared's one scan of the sources (first written type wins, else the first let/var of a number literal), arithmetic is inline in specifier with one agreed specifier, no callback or String??; the rest is the issue's two inferences and their doc comments"
+}
