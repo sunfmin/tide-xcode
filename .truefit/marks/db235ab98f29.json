@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "A scenario ends on one state, so its captures show the after alone: Prakham's `count-bead` steps one bead from 71, every one of its 28 captures shows 72, and the reviewer raised AD-152 on it in both reviews, though the plan did what the help said.",
+  "source": "docs/adr/0092-the-signatures-before-is-the-scenario-it-starts-from.md:3"
+}
