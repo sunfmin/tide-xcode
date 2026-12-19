@@ -530,6 +530,14 @@
       "end": 479,
       "hash": "000894be890a8ac1",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (acceptance/acceptance.mjs against tide webdriver: 'webdriver passes the shared Moonlight conformance suite', 'webdriver discovers, selects, resets and changes the variant of the Tasks views')"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 571,
+      "end": 804,
+      "hash": "389e0a3db3e671d0",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests ('webdriver drives the app template's own controls, each by its own semantic ID', 'webdriver adds with the app template's +'), which press controls in a live host session"
     }
   ],
   "kept_mutants": [
