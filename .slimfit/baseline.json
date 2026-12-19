@@ -522,6 +522,14 @@
       "end": 453,
       "hash": "3336ce63a4051769",
       "reason": "run through the built program by cmd/main/review_wbtest.mbt's tests of review run (e.g. 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'an unavailable reviewer is refused and the change stays blocked'), which start tide with a stand-in reviewer"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 294,
+      "end": 479,
+      "hash": "000894be890a8ac1",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (acceptance/acceptance.mjs against tide webdriver: 'webdriver passes the shared Moonlight conformance suite', 'webdriver discovers, selects, resets and changes the variant of the Tasks views')"
     }
   ],
   "kept_mutants": [
