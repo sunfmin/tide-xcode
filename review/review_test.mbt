@@ -1091,6 +1091,23 @@ test "a scenario whose capture does not show what it expects is failing: the evi
   // Evidence without one is written and read as before.
   guard @review.drawn("r1", []) is Object(plain) else { fail("no object") }
   assert_eq(plain.get("failing"), None)
+  // And a review request of it names none, so its digest is as before.
+  let clean = @review.Evidence::read(
+    {
+      "kind": "tide-xcode.evidence",
+      "version": 1,
+      "revision": "r1",
+      "captures": Json::array(covered("S", "s", [button("submit")])),
+    },
+    "the evidence",
+  )
+  guard ToJson::to_json(
+      @review.request(clean, None, system(), @design.catalog()),
+    )
+    is Object(body) else {
+    fail("no request body")
+  }
+  assert_eq(body.get("failing"), None)
 }
 
 ///|
