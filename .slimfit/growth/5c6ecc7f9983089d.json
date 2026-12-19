@@ -1,0 +1,10 @@
+{
+  "tree": "7aea8f8b9e42cd00281ec270103c293fd2ff3cd6+f0ff35b660ac8dc4",
+  "lines": 77,
+  "serves": "tide-xcode#560",
+  "considered": "declared() reads a name's ': Type', not a func's '-> Type', so it cannot be reused; kind() was pulled out of specifier() so names and calls share one type-to-specifier table; closure_of's paren scan runs backward and is tied to its ForEach case, so closing() is new and shared by called() and returned()",
+  "reviewer": "codex:01a28eed-d78a-7ae1-ae99-8522b5f491b4:default",
+  "author": "claude-code:82115e97-3c24-5c98-93b7-d9da6b3c7f0c:opus",
+  "cut": "In project/strings.mbt, share the balanced-parenthesis scan between called and returned, move the invariant function-name prefix outside returned’s source loop, and replace the repeated trim_start and strip_prefix chains with a loop over async and throws.",
+  "answer": "Done, all three: closing() shared by called() and returned(); head built once outside the sources loop; one loop over async and throws. Net 9 lines fewer."
+}

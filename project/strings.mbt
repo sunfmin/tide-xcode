@@ -863,19 +863,10 @@ fn kind(t : String) -> String? {
 /// arguments' brackets close at its end. None for any other expression.
 fn called(v : String) -> String? {
   let cs = v.to_array()
-  guard cs.search('(') is Some(open) && open > 0 && cs.last() is Some(')') else {
+  guard cs.search('(') is Some(open) &&
+    open > 0 &&
+    closing(cs, open) == cs.length() - 1 else {
     return None
-  }
-  let mut depth = 0
-  for k in open..<cs.length() {
-    if cs[k] == '(' {
-      depth += 1
-    } else if cs[k] == ')' {
-      depth -= 1
-      if depth == 0 && k != cs.length() - 1 {
-        return None
-      }
-    }
   }
   let callee = String::from_array(cs[:open])
   guard callee.iter().all(c => word(c) || c == '.') &&
@@ -888,15 +879,33 @@ fn called(v : String) -> String? {
 }
 
 ///|
+/// Where the `)` that closes the `(` at `open` in `cs` is; `cs`'s length
+/// where none does.
+fn closing(cs : Array[Char], open : Int32) -> Int32 {
+  let mut depth = 0
+  for k in open..<cs.length() {
+    if cs[k] == '(' {
+      depth += 1
+    } else if cs[k] == ')' {
+      depth -= 1
+      if depth == 0 {
+        return k
+      }
+    }
+  }
+  cs.length()
+}
+
+///|
 /// The type the sources' `func name(…) -> Type` returns, its name
 /// (`Text`, `Int`, `String`): none where the sources declare no such
 /// function, it returns none or an opaque type (`some View`), or two of its
 /// declarations disagree.
 fn returned(name : String, sources : Array[(String, String)]) -> String? {
+  let head = "func \{name}".to_array()
   let mut found = None
   for s in sources {
     let cs = s.1.to_array()
-    let head = "func \{name}".to_array()
     let n = cs.length()
     for k in 0..<n {
       guard k + head.length() < n &&
@@ -913,38 +922,20 @@ fn returned(name : String, sources : Array[(String, String)]) -> String? {
         j += 1
       }
       guard j < n && cs[j] == '(' else { continue }
-      let mut depth = 0
-      while j < n {
-        if cs[j] == '(' {
-          depth += 1
-        } else if cs[j] == ')' {
-          depth -= 1
-          if depth == 0 {
-            break
-          }
-        }
-        j += 1
+      let j = closing(cs, j)
+      let mut after = String::from_array(cs[(j + 1).min(n):(j + 120).min(n)]).trim_start(
+        chars=" ",
+      )
+      for effect in ["async", "throws"] {
+        after = after
+          .strip_prefix(effect)
+          .unwrap_or(after)
+          .trim_start(chars=" ")
       }
-      let after = String::from_array(cs[(j + 1).min(n):(j + 120).min(n)])
-      let after = after
-        .trim_start(chars=" ")
-        .strip_prefix("async")
-        .unwrap_or(after.trim_start(chars=" "))
-        .trim_start(chars=" ")
-      let after = after
-        .strip_prefix("throws")
-        .unwrap_or(after)
-        .trim_start(chars=" ")
-      let t = match after.strip_prefix("->") {
-        Some(r) => {
-          let r = r.trim_start(chars=" ")
-          if r.has_prefix("some ") || r.has_prefix("any ") {
-            return None
-          }
-          String::from_array(r.iter().take_while(word).collect())
-        }
-        None => return None
-      }
+      guard after.strip_prefix("->") is Some(r) else { return None }
+      let r = r.trim_start(chars=" ")
+      guard !r.has_prefix("some ") && !r.has_prefix("any ") else { return None }
+      let t = String::from_array(r.iter().take_while(word).collect())
       guard t != "" && (found is None || found == Some(t)) else { return None }
       found = Some(t)
     }
