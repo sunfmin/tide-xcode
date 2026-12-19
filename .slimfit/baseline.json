@@ -439,6 +439,14 @@
       "commits_90d": 20,
       "commits_total": 20,
       "reason": "two entries, Captures.write (every scenario's frame in every variant, and the manifest binding them) and store screenshots, hide drawing, digests and the manifest from both hosts and tide-xcode; its churn is fields the manifest gained"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideScene/Module.swift",
+      "prod_lines": 169,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "the prototype's C ABI as data: four symbols and their request and reply, one home both the module and the hosts read; its size is the ops' count, nothing behind it to deepen"
     }
   ],
   "kept_spans": [
