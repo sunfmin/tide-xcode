@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Hashes of whole files: a copy renames every type and word, so no hash matches.",
+  "source": "docs/adr/0095-a-qa-trial-builds-from-new-alone.md:13",
+  "why": "ADR 0095 states why trials build from new alone and what it rejected; the rule binds the trial's worker, not the system, and its check, scripts/qa-copied.sh, is tested by qa/copied_wbtest.mbt"
+}
