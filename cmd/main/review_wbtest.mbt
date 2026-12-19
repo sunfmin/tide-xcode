@@ -872,6 +872,29 @@ async test "help screens gives an opened item's property row whose value is text
 }
 
 ///|
+async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A log").unwrap()
+  let end = out.find("## A collection").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      ".pickerStyle(.segmented)", ".controlSize(.extraLarge)", "typeSize.isAccessibilitySize",
+      ".pickerStyle(.menu)", ".tint(DesignTokens.Colors.accent)", "never the selection's `accent.fill`",
+      "32 pt tall", "smaller than 44 pt on iPadOS", "2.85:1", "accessibility3",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // The tokens it names are the starter's.
+  let tokens = @project.template_text(
+    "Sources/TideStarterApp/DesignTokens.swift",
+  )
+  assert_true(tokens.contains("public static let accent ="))
+  assert_true(tokens.contains("public static let accentFill"))
+}
+
+///|
 async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
@@ -1337,7 +1360,7 @@ async test "help design says which side of a wide window the content takes, with
       "Image(systemName: \"xmark\")", "the inspector's size class is compact", "Image(systemName: \"sidebar.trailing\")",
       ".keyboardShortcut(.cancelAction)", "CommandGroup(after: .sidebar)", ".keyboardShortcut(\"i\", modifiers: [.command, .option])",
       "The Mac's Close is the toolbar's Hide Inspector", ".frame(minWidth: Self.least.width, minHeight: Self.least.height)",
-      "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return name(item) }",
+      "the starter's least-size test holds the window to it", "if beside, case .loaded(let items) = list, let item = items.first(where: { $0.id == selected }) { return Text(verbatim: name(item)) }",
       "The undo bar, `beside` or not, stands at the top on the Mac", "never in a scroll view's top inset",
       "Raise nothing about its name or its disabled state",
     ] {
@@ -1475,4 +1498,48 @@ async test "a design plan edited between `review request` and `review check` is 
   assert_true(
     out.contains("is read from the working tree at step 3 and again at step 5"),
   )
+}
+
+///|
+async test "help screens names, for each kind with no sidebar wide, the starter tests that go with the sidebar" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  fn section(kind : String) -> String {
+    let at = out.find("## " + kind + "\n").unwrap()
+    let rest = out[at + 3:].to_owned()
+    let end = rest.find("\n## ").unwrap_or(rest.length())
+    rest[:end].to_owned()
+  }
+
+  let every = section("Every kind")
+  for
+    line in [
+      "`Tests/<Name>AppTests/StarterListTests.swift`", "`ItemListScreen(sidebar:)`",
+      "`AppRoot.pane`", "`AppRoot.sidebarWidth`", "`TickableRow`", "`ScenarioTests.swift`",
+    ] {
+    assert_true(every.contains(line), msg=line)
+  }
+  for
+    kind in [
+      "A log", "A collection", "A plan of a place", "A tool of one value", "A conversation",
+    ] {
+    assert_true(
+      section(kind).contains("`StarterListTests.swift` goes with the sidebar"),
+      msg=kind,
+    )
+  }
+  for kind in ["A collection of words", "A reference"] {
+    assert_true(
+      !section(kind).contains("`StarterListTests.swift` goes"),
+      msg=kind,
+    )
+  }
+  // The file and the names it holds are the template's.
+  let file = @project.template_text(
+    "Tests/TideStarterAppTests/StarterListTests.swift",
+  )
+  for
+    name in ["sidebar:", "AppRoot.pane", "AppRoot.sidebarWidth", "TickableRow"] {
+    assert_true(file.contains(name), msg=name)
+  }
 }

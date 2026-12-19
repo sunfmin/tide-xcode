@@ -320,6 +320,29 @@ test "record_list: a first section of one row 1.3 times the rows' height under i
     joined.push(el("row-\{i}", "button", [16, y, 361, h]))
   }
   assert_eq(keys(joined), ["record_list:list"])
+  // The rows' middle height of an even count is the lower of the two
+  // middles: 96 is 1.36 times 70.5, not 1.3 times 74.
+  let middles = basikal().map(e => {
+    match e.get("id") {
+      Some("part-pads-rear") => e["frame"] = [16, 721.5, 361, 74]
+      Some("part-pads-front") => e["frame"] = [16, 791.5, 361, 80]
+      _ => ()
+    }
+    e
+  })
+  assert_eq(keys(middles), [])
+  // A first row as tall as the rest, of a larger title, is a figure; of a
+  // smaller one, the list's.
+  let sized = (points : Double) => {
+    basikal(points~).map(e => {
+      if e.get("id") == Some("next") {
+        e["frame"] = [16, 208.5, 361, 70.5]
+      }
+      e
+    })
+  }
+  assert_eq(keys(sized(20.0)), [])
+  assert_eq(keys(sized(12.0)), ["record_list:list"])
 }
 
 ///|
