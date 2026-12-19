@@ -452,3 +452,41 @@ test "check: a name is of the type its declaration in scope says, not another ty
     "%lld tallied", "\\(passed) named", "%lld laps",
   ])
 }
+
+///|
+test "check: a literal passed to a LocalizedStringKey parameter of the app's own function is a key" {
+  let screens =
+    #|struct Editor: View {
+    #|    var body: some View {
+    #|        field("Name", draft.title) { .editTitle(text: $0) }
+    #|        header(flag ? "On My Boat" : "Ashore")
+    #|        self.section(title: "How to Tie It")
+    #|        notAKey("Plain")
+    #|        prefixfield("Plain")
+    #|        sub_field("Plain")
+    #|        caption("Plain")
+    #|    }
+    #|    private func field(_ key: LocalizedStringKey, _ text: String, _ edit: @escaping (String) -> AppAction) -> some View {
+    #|        Text(key, bundle: .module)
+    #|    }
+    #|    func notAKey(_ s: String) -> some View { Text(verbatim: s) }
+    #|    // myfunc caption(_ k: LocalizedStringKey)
+    #|}
+  let helpers =
+    #|private func header(_ key: LocalizedStringKey) -> some View { Text(key, bundle: .module) }
+    #|func section<V: View>(
+    #|    title: SwiftUI.LocalizedStringKey, @ViewBuilder _ content: () -> V
+    #|) -> some View { Text(title, bundle: .module) }
+  let strings = @project.Strings::new(
+    catalog=Some(catalog([("Ashore", "translated", "An Land")])),
+    sources=[
+      ("Sources/KnopApp/Editor.swift", screens),
+      ("Sources/KnopApp/Helpers.swift", helpers),
+    ],
+  )
+  assert_eq(strings.missing(["de"]).map(m => (m.key, m.state, m.at)), [
+    ("Name", "missing", ["Sources/KnopApp/Editor.swift:3"]),
+    ("On My Boat", "missing", ["Sources/KnopApp/Editor.swift:4"]),
+    ("How to Tie It", "missing", ["Sources/KnopApp/Editor.swift:5"]),
+  ])
+}

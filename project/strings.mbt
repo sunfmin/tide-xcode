@@ -150,7 +150,10 @@ pub(all) struct SampleGap {
 /// the project and its text. A key is used where a source writes it as the
 /// first argument of `Text(…)` (its `bundle:` and `tableName:` forms too,
 /// never `Text(verbatim:)`), `String(localized:)`, `LocalizedStringKey(…)`
-/// or `LocalizedStringResource(…)`, `Label(…)` or `Button(…)`, as one
+/// or `LocalizedStringResource(…)`, `Label(…)` or `Button(…)`, or of a
+/// function `sources` declare whose first parameter is a
+/// `LocalizedStringKey` (`field(_ key: LocalizedStringKey, …)` called as
+/// `field("Name", …)`, its label too where it has one), as one
 /// literal or as either literal of a conditional (`c ? "a" : "b"`); an
 /// interpolation stands for the format specifier the catalog writes for it,
 /// which the type its value is declared with in `sources` chooses.
@@ -162,9 +165,10 @@ pub fn Strings::new(
   sources~ : Array[(String, String)],
 ) -> Strings {
   let (source, entries) = read_catalog(catalog)
+  let calls = [..keyed_calls, ..key_functions(sources)]
   let uses = []
   for s in sources {
-    uses.append(used(s.0, s.1, sources))
+    uses.append(used(s.0, s.1, sources, calls))
   }
   let looked_up = sources.iter().any(s => s.1.contains("SampleLocale.words("))
   { source, entries, uses, samples: read_catalog(samples).1, looked_up, }
@@ -384,6 +388,44 @@ let keyed_calls : Array[String] = [
 ]
 
 ///|
+/// The calls, as `keyed_calls` writes them, of each function `sources`
+/// declare whose first parameter is a `LocalizedStringKey`: `field(` of
+/// `func field(_ key: LocalizedStringKey, …)`, `section(title:` of `func
+/// section<V>(title: LocalizedStringKey, …)`.
+fn key_functions(sources : Array[(String, String)]) -> Array[String] {
+  let found = []
+  for s in sources {
+    let parts = s.1.split("func ").collect()
+    for i in 1..<parts.length() {
+      // `func` a whole word.
+      guard !parts[i - 1].rev_iter().take(1).any(word) else { continue }
+      let part = parts[i]
+      let name = String::from_iter(part.iter().take_while(word))
+      let rest = part[name.length():]
+      // Past a generic clause to the parameters.
+      guard name != "" && rest.find("(") is Some(open) else { continue }
+      let generic = rest[:open].trim()
+      guard generic == "" || generic.has_prefix("<") else { continue }
+      let first = rest[open + 1:].trim_start(chars=" \t\n")
+      guard first.find(":") is Some(colon) else { continue }
+      let labels = first[:colon].split(" ").filter(l => l != "").collect()
+      let t = typed(first[colon + 1:])
+      guard labels is [label, ..] &&
+        labels.length() <= 2 &&
+        label.iter().all(word) &&
+        (t == "LocalizedStringKey" || t == "SwiftUI.LocalizedStringKey") else {
+        continue
+      }
+      let call = if label == "_" { "\{name}(" } else { "\{name}(\{label}:" }
+      if !found.contains(call) {
+        found.push(call)
+      }
+    }
+  }
+  found
+}
+
+///|
 /// Where the code before `at` in `cs` ends: past its last character not a
 /// space, a tab or a line break.
 fn code_end(cs : Array[Char], at : Int32) -> Int32 {
@@ -397,10 +439,10 @@ fn code_end(cs : Array[Char], at : Int32) -> Int32 {
 
 ///|
 /// Whether the literal at `at` in `cs` is the first of a conditional
-/// (`c ? "a" : "b"`) whose condition starts where a key of `keyed_calls`
-/// does: read back over the condition to the bracket, label, comma or
+/// (`c ? "a" : "b"`) whose condition starts where a key of `calls` (see
+/// `keyed`) does: read back over the condition to the bracket, label, comma or
 /// assignment before it.
-fn conditional(cs : Array[Char], at : Int32) -> Bool {
+fn conditional(cs : Array[Char], at : Int32, calls : Array[String]) -> Bool {
   let q = code_end(cs, at) - 1
   // `??` is no conditional.
   guard q > 0 && cs[q] == '?' && cs[q - 1] != '?' else { return false }
@@ -427,21 +469,20 @@ fn conditional(cs : Array[Char], at : Int32) -> Bool {
     }
     k -= 1
   }
-  k >= 0 && keyed(cs, k + 1)
+  k >= 0 && keyed(cs, k + 1, calls)
 }
 
 ///|
-/// Whether the code before `at` in `cs` ends in one of `keyed_calls`, the
-/// call's name a whole identifier.
-fn keyed(cs : Array[Char], at : Int32) -> Bool {
+/// Whether the code before `at` in `cs` ends in one of `calls` (those of
+/// `keyed_calls`, and of the app's functions of a key), the call's name a
+/// whole identifier.
+fn keyed(cs : Array[Char], at : Int32, calls : Array[String]) -> Bool {
   let end = code_end(cs, at)
-  let start = if end > 40 { end - 40 } else { 0 }
-  let before = String::from_array(cs[start:end])
-  keyed_calls
+  calls
   .iter()
   .any(call => {
-    guard before.has_suffix(call) else { false }
     let k = end - call.length() - 1
+    guard k + 1 >= 0 && String::from_array(cs[k + 1:end]) == call else { false }
     k < 0 ||
     !(cs[k].is_ascii_alphabetic() || cs[k].is_ascii_digit() || cs[k] == '_')
   })
@@ -449,14 +490,15 @@ fn keyed(cs : Array[Char], at : Int32) -> Bool {
 
 ///|
 /// Each key the Swift source `text`, at `path`, uses: a one-line literal
-/// that is the first argument of a keyed call, or either literal of a
-/// conditional that is, its escapes read and its interpolations kept as
+/// that is the first argument of one of `calls` (see `keyed`), or either
+/// literal of a conditional that is, its escapes read and its interpolations kept as
 /// written; its catalog form's specifiers chosen by the declarations of
 /// `sources`. Comments, multi-line and raw literals are passed over.
 fn used(
   path : String,
   text : String,
   sources : Array[(String, String)],
+  calls : Array[String],
 ) -> Array[Use] {
   let cs = text.to_array()
   let n = cs.length()
@@ -571,8 +613,8 @@ fn used(
         i += 1
       }
       let closed = i < n && cs[i] == '"'
-      let first = closed && conditional(cs, start)
-      if closed && (first || keyed(cs, start) || otherwise(start)) {
+      let first = closed && conditional(cs, start, calls)
+      if closed && (first || keyed(cs, start, calls) || otherwise(start)) {
         found.push({
           key: key.to_string(),
           form: form.to_string(),
