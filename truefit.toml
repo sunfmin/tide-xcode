@@ -1653,6 +1653,18 @@ source = "docs/adr/0082-the-subjects-own-tasks-are-its-scenarios.md:13"
 check = ["test the starter's plan names its to-do's tasks, each a core flow's scenario of the manifest"]
 
 [[promise]]
+name = "check-refuses-a-plan-without-its-signature-interaction"
+says = "Once the Brief is the app's own, `tide-xcode check` refuses with `bad_project` a plan whose core tasks name no signature interaction, or name for it one of the starter's to-do flows (`list-loaded`, `detail`, `edit-item` and the rest), which perform no app's signature."
+source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:9"
+check = ["test an app of its own subject names its signature interaction as a core task, in a scenario of its own", "test check refuses an app of its own Brief that keeps the starter's tasks and scenarios, before building anything"]
+
+[[promise]]
+name = "the-reviewer-reads-the-signature-scenarios-captures"
+says = "The reviewer reads that scenario's captures beside the plan, and raises one `review`, AD-152, when they do not show the state before and the state after the interaction the plan describes."
+source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:11"
+check = ["test the reviewer weighs the signature scenario's captures: the state before and after the interaction the plan describes"]
+
+[[promise]]
 name = "the-references-numbers-are-measured"
 says = "`review check` measures, in the rule `reference`, the numbers the element tree and the picture give, on the captures of `list-loaded` at `large`, keyed on the first kind the Reference names."
 source = "docs/adr/0086-the-references-numbers-are-measured.md:7"

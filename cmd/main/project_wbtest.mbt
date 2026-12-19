@@ -417,7 +417,7 @@ async test "check refuses an app of its own Brief that keeps the starter's tasks
     let (code, out) = tide(exe, ["check", dir])
     assert_eq((code, code_of(out)), (11, "bad_project"), msg=out.stringify())
     guard field(out, "faults") is Array(faults) else { fail("no faults") }
-    assert_eq(faults.length(), 2, msg=out.stringify())
+    assert_eq(faults.length(), 3, msg=out.stringify())
     assert_true(
       field(faults[0], "message") is String(m) &&
       m.contains("core tasks are still the starter's"),

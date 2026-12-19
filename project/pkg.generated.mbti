@@ -118,6 +118,8 @@ pub fn screenshots_record(String, Array[Screenshot]) -> String
 
 pub fn seed_design_system(Manifest) -> String
 
+pub let signature_task : String
+
 pub fn simulated(Array[String]) -> Bool
 
 pub let skeleton : Int32

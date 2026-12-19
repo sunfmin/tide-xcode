@@ -55,9 +55,11 @@ A wins both its pairs, the starter, built.
 
 The core tasks of the concept that won: what a person comes to the app to do, three to five, in their words, each ending in the scenario that shows it. Name your subject's before any screen is built: a field guide's are browse by season, identify, compare look-alikes; a yogurt timer's start a batch, watch it, be told it is set. The manifest's core flows are their scenarios. The starter's flows below are a to-do's, to delete, not to keep: `tide-xcode check` refuses a plan of another subject whose tasks are still these, or whose app's scenarios are still exactly the starter's.
 
+One of them is the winning concept's signature interaction, `Signature interaction: ` first, in a scenario of the app's own whose captures show the state before and after it, as a knot guide's steps an opened knot through its tying, one step after the other. `check` refuses it in a starter's flow, which performs no app's signature, and a plan of another subject without one.
+
 - Add a thing in a few keystrokes: `add-item`
 - Rename it: `edit-item`
-- Tick it off: `complete-item`
+- Signature interaction: tick it off at once, a tap on the check, undone by tapping again: `complete-item`
 
 ## Tokens
 
