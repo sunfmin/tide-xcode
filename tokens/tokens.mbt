@@ -334,6 +334,45 @@ pub fn DesignSystem::token_of(
 }
 
 ///|
+/// Whether the token `name` is declared a background: a `contrast` pair's
+/// `background`, or a `surface.*`.
+fn DesignSystem::background_token(self : DesignSystem, name : String) -> Bool {
+  name.has_prefix("surface.") ||
+  self.pairs.iter().any(p => p.background == name)
+}
+
+///|
+/// The names of the color tokens that draw `color` on `platform` in
+/// `appearance` in one role, to name a measured color by: as a ground,
+/// `on` absent, those declared a background, drawn over the window's base;
+/// as text on the ground `on`, every other one and a pair's `foreground`.
+/// Each that shares the value, in the system's order; none when no token of
+/// the role draws it, whatever a token of the other draws.
+pub fn DesignSystem::names_of(
+  self : DesignSystem,
+  color : Rgb,
+  appearance : String,
+  platform : @design.Platform,
+  on? : Rgb,
+) -> Array[String] {
+  self.colors
+  .iter()
+  .filter(token => {
+    let role = match on {
+      None => self.background_token(token.name)
+      Some(_) =>
+        !self.background_token(token.name) ||
+        self.pairs.iter().any(p => p.foreground == token.name)
+    }
+    role &&
+    token.value(appearance) is Some(value) &&
+    drawn(color, value.resolve(platform, appearance), appearance, on)
+  })
+  .map(token => token.name)
+  .collect()
+}
+
+///|
 /// Whether `name` is letters and digits in parts joined by `.`, the first a
 /// lowercase letter: it becomes a Swift identifier.
 fn token_name(name : String) -> Bool {
