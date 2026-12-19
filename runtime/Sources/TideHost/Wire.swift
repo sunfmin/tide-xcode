@@ -334,6 +334,28 @@ public struct Beyond: Codable, Equatable {
         guard let most = left.max(by: { $0.above + $0.below < $1.above + $1.below }), most.above + most.below >= 1 else { return nil }
         (above, below) = (Int(most.above.rounded()), Int(most.below.rounded()))
     }
+
+    /// What one scroll container of a frame leaves out of it, and where the
+    /// frame shows its part, in scene points.
+    struct Left: Equatable {
+        var shown: CGRect
+        var above: CGFloat
+        var below: CGFloat
+    }
+
+    /// Of a frame scrolled to the item drawn at `target`, what the innermost
+    /// container showing it leaves out, where it leaves out any: an inspector's
+    /// Form scrolled to its end beside a longer grid at its top.
+    /// Otherwise, or with no target shown, what the one that leaves out most does.
+    init?(_ containers: [Left], showing target: CGRect?) {
+        let all = containers.map { (above: $0.above, below: $0.below) }
+        let holding = target.flatMap { item in
+            containers.filter { $0.shown.contains(CGPoint(x: item.midX, y: item.midY)) }
+                .min { $0.shown.width * $0.shown.height < $1.shown.width * $1.shown.height }
+        }
+        guard let holding, let own = Beyond([(holding.above, holding.below)]) else { self.init(all); return }
+        self = own
+    }
 }
 
 /// One control of a session's frame, as its production views draw it: read

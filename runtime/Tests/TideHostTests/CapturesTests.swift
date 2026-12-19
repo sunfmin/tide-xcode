@@ -8,6 +8,21 @@ import XCTest
 /// no build, no app, so a session can hang on purpose.
 @MainActor
 final class CapturesTests: XCTestCase {
+    /// A frame scrolled to an item says what the innermost container showing
+    /// it leaves out, beside a grid that leaves out more; one that shows all,
+    /// or no item shown, says what the one leaving out most does.
+    func testAFrameScrolledToAnItemSaysWhatItsContainerLeavesOut() {
+        let grid = Beyond.Left(shown: CGRect(x: 0, y: 0, width: 880, height: 560), above: 0, below: 486)
+        let form = Beyond.Left(shown: CGRect(x: 520, y: 0, width: 360, height: 560), above: 208, below: 0)
+        let note = CGRect(x: 540, y: 400, width: 320, height: 80)
+        XCTAssertEqual(Beyond([grid, form], showing: note), Beyond([(above: 208, below: 0)]))
+        XCTAssertEqual(Beyond([grid, form], showing: nil), Beyond([(above: 0, below: 486)]))
+        var whole = form
+        whole.above = 0
+        XCTAssertEqual(Beyond([grid, whole], showing: note), Beyond([(above: 0, below: 486)]))
+        XCTAssertNil(Beyond([whole], showing: note))
+    }
+
     /// A host drawing two scenarios in two iPhone variants, a third left out
     /// as its runtime draws every text size as Large, whose app does not
     /// answer the `open` of each session `hangs` names, as often as it

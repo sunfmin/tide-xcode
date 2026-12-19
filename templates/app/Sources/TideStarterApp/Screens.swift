@@ -744,14 +744,11 @@ public struct ItemDetailScreen: View {
     }
 
     /// The note as written, its lines kept; one with none says so, quietly.
-    @ViewBuilder private var note: some View {
-        Group {
-            if item.note.isEmpty {
-                Text("No Notes", bundle: .module).foregroundStyle(DesignTokens.Colors.textSecondary)
-            } else {
-                Text(verbatim: item.note)
-            }
-        }
+    /// One `Text` whichever it says, never an if/else: a Mac Form scrolls to
+    /// no ID given to one (`help design`), and a scenario scrolls to the note.
+    private var note: some View {
+        (item.note.isEmpty ? Text("No Notes", bundle: .module) : Text(verbatim: item.note))
+        .foregroundStyle(item.note.isEmpty ? DesignTokens.Colors.textSecondary : DesignTokens.Colors.textPrimary)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .textSelection(.enabled)

@@ -1225,7 +1225,7 @@ final class HostTests: XCTestCase {
         defer { canvas.close() }
         canvas.show(variant)
         try canvas.draw(module, RenderRequest(run: .null, presentation: Presentation(), variant: variant), fresh: true, of: "thread")
-        XCTAssertEqual(canvas.beyond?.below, 0, "the thread's foot is shown: \(String(describing: canvas.beyond))")
+        XCTAssertEqual(canvas.left.map(\.below), [0], "the thread's foot is shown: \(canvas.left)")
         let drawn = Evidence.elements(canvas.found(), png: try canvas.png().png, scale: 2, window: canvas.size, drawings: canvas.drawings)
         func contrast(_ element: Element) -> Double {
             func rgb(_ hex: String?) -> UInt32 { UInt32((hex ?? "").dropFirst(), radix: 16) ?? 0 }
@@ -1868,7 +1868,14 @@ final class HostTests: XCTestCase {
         XCTAssertNil(Captures.failing(host.catalog, [end])["list-end"])
         var unmoved = end
         unmoved.elements = top.elements
-        XCTAssertEqual(Captures.failing(host.catalog, [unmoved])["list-end"]?.count, 1)
+        let unshown = try XCTUnwrap(Captures.failing(host.catalog, [unmoved])["list-end"])
+        XCTAssertEqual(unshown.count, 1)
+        // The Mac's own cause, which an app that names it and follows it has
+        // left (a 2026-12-20 QA trial); the iOS host's message has no need of it.
+        XCTAssertTrue(unshown[0].contains("on the Mac give the ID to one view, never to an `if`/`else` or `switch`"), unshown[0])
+        var onIOS = unmoved
+        onIOS.host = "iOS"
+        XCTAssertFalse(try XCTUnwrap(Captures.failing(host.catalog, [onIOS])["list-end"]?.first).contains("on the Mac"))
         // A session's switch to the scenario, finished, shows the same part.
         ok(HostCommand(.open, session: "a", scenario: "list-loaded"))
         ok(HostCommand(.scenario, session: "a", scenario: "list-end", finished: true))
