@@ -12,7 +12,8 @@ pub let edit_tint_rule : String =
 
 ///|
 /// A conversation's tinted bubble, the voice of the person holding the
-/// device: the reviewer is told it, and `help screens` gives it.
+/// device: the reviewer is told it; `help screens` tells the author, in
+/// the author's words, that the reviewer is told it.
 pub let conversation_tint_rule : String =
   #|In an app whose plan's `## Reference` follows a conversation, the voice of the person holding the device (or the one asking) may fill its trailing bubbles with the tint, `accent.fill` under white words, as `tide-xcode help screens` prescribes after X's and Superlist's messages, blue trailing and grey leading: the fill says whose turn it is, the side the voice keeps, not that the bubble can be pressed, and the other voice's leading bubbles are grey. A tinted bubble is the voice's side, not a second meaning of the accent: raise nothing about the accent filling those bubbles while it also tints the controls (AD-159). Judge the bubble's words against its fill as any other text (`contrast`).
 
