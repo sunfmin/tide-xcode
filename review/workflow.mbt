@@ -596,10 +596,12 @@ fn Record::body(self : Record) -> Map[String, Json] {
     "verdict": ToJson::to_json(self.verdict),
     "preferences": ToJson::to_json(self.preferences),
   }
-  if self.captures.length() > 0 {
-    body["captures"] = Json::object(
-      Map::from_iter(self.captures.iter().map(c => (c.0, Json::string(c.1)))),
-    )
+  for kept in [("captures", self.captures), ("inputs", self.inputs)] {
+    if kept.1.length() > 0 {
+      body[kept.0] = Json::object(
+        Map::from_iter(kept.1.iter().map(c => (c.0, Json::string(c.1)))),
+      )
+    }
   }
   if self.findings.length() > 0 {
     body["findings"] = ToJson::to_json(self.findings)
@@ -612,11 +614,6 @@ fn Record::body(self : Record) -> Map[String, Json] {
   }
   if self.uncompared.length() > 0 {
     body["uncompared"] = ToJson::to_json(self.uncompared)
-  }
-  if self.inputs.length() > 0 {
-    body["inputs"] = Json::object(
-      Map::from_iter(self.inputs.iter().map(c => (c.0, Json::string(c.1)))),
-    )
   }
   body
 }
@@ -691,20 +688,34 @@ pub fn inputs(request : Json) -> Array[(String, String)] {
 }
 
 ///|
+/// The record's map of `key`, each id to a digest, read.
+fn digests(
+  o : @input.Obj,
+  key : String,
+) -> FixedArray[(String, String)] raise @input.InputError {
+  FixedArray::from_array(
+    o
+    .entries(key)
+    .map(c => {
+      guard c.1 is String(digest) else {
+        raise @input.BadInput(
+          "the review record's \{key}.\{c.0} is not a string",
+        )
+      }
+      (c.0, digest)
+    }),
+  )
+}
+
+///|
 /// A field of a review request, in words.
 fn input_name(field : String) -> String {
   match field {
     "plan" => "the design plan"
     "findings" => "the findings"
     "guidance" => "the guidance"
-    "rubric" => "the rubric"
     "critiques" => "the critiques"
-    "recurring" => "the recurring critiques"
     "approved" => "the approved captures"
-    "corrected" => "the corrected findings"
-    "unjudged" => "what the rules could not judge"
-    "instructions" => "the reviewer's instructions"
-    "scope" => "the captures of scope, beyond their digests"
     other => "the request's `\{other}`"
   }
 }
@@ -935,18 +946,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
     request: o.string("request"),
     revision: o.string("revision"),
     reviewer: o.string("reviewer"),
-    captures: FixedArray::from_array(
-      o
-      .entries("captures")
-      .map(c => {
-        guard c.1 is String(digest) else {
-          raise @input.BadInput(
-            "the review record's captures.\{c.0} is not a string",
-          )
-        }
-        (c.0, digest)
-      }),
-    ),
+    captures: digests(o, "captures"),
     verdict,
     findings: FixedArray::from_array(
       o
@@ -975,18 +975,7 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       .items("uncompared")
       .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
     ),
-    inputs: FixedArray::from_array(
-      o
-      .entries("inputs")
-      .map(c => {
-        guard c.1 is String(digest) else {
-          raise @input.BadInput(
-            "the review record's inputs.\{c.0} is not a string",
-          )
-        }
-        (c.0, digest)
-      }),
-    ),
+    inputs: digests(o, "inputs"),
     digest: claimed,
   }
   if written {
