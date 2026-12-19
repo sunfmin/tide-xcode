@@ -1,0 +1,7 @@
+{
+  "tree": "4b7521f8673c76e9fc69ee44ba67f7d1bfa37899+d1fba762150c532c",
+  "picker": "codex:01a28d85-3b07-7fd1-b653-4cef940c52c4:default",
+  "author": "claude-code:85322ba0-7a18-59b8-a228-1cfb4fd964ac:opus",
+  "none": "The change updates guidance, diagnostic text, the starter plan and their assertions without changing executable decisions, and slimfit lists no candidates in any suite.",
+  "added_lines": 4
+}
