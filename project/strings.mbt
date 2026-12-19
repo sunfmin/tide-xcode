@@ -347,6 +347,19 @@ pub fn Strings::lacks(self : Strings, locale : String, text : String) -> Bool {
 }
 
 ///|
+/// Each string the catalog has translated in `locale`, its words to be
+/// translated: its source language's words (or its key), and the locale's.
+fn Strings::translated(
+  self : Strings,
+  locale : String,
+) -> Array[(String, String)] {
+  self.entries.filter_map(e => {
+    guard e.translate && e.state(locale) == "translated" else { None }
+    e.words(locale).map(w => (e.words(self.source).unwrap_or(e.key), w))
+  })
+}
+
+///|
 /// Whether `text`, drawn in `locale`, is the source language's words (or
 /// the key) of a string the catalog has in other words there, and none of
 /// the locale's own: drawn untranslated though the locale has it. The words
@@ -358,13 +371,64 @@ pub fn Strings::passes_over(
   text : String,
 ) -> Bool {
   let text = text.trim().to_owned()
-  let words = self.entries.filter_map(e => {
-    guard e.translate && e.state(locale) == "translated" else { None }
-    e.words(locale).map(w => (e.words(self.source).unwrap_or(e.key), w))
-  })
+  let words = self.translated(locale)
   locale != self.source &&
   words.iter().any(w => w.0 == text) &&
   !words.iter().any(w => w.1 == text)
+}
+
+///|
+/// The source language's words of a string the catalog has in other words
+/// in `locale` that `text`, drawn there, holds as a whole word run inside
+/// it, outside every one of the locale's own translated words: a word a
+/// view looked up as a `String` (`String(localized:)`, in the process's
+/// language) and drew inside a translated sentence. None for a text that is
+/// wholly such words (`passes_over`'s, a title's alone), for words that read
+/// the same in both, a format's, or none of a letter, and in the source
+/// language.
+pub fn Strings::passed_over_within(
+  self : Strings,
+  locale : String,
+  text : String,
+) -> String? {
+  let text = text.trim().to_owned()
+  if locale == self.source {
+    return None
+  }
+  let words = self.translated(locale)
+  // The locale's own words cut out, the longest first, each a gap.
+  let own = words.map(w => w.1).filter(w => w != "" && !w.contains("%"))
+  own.sort_by((a, b) => b.length().compare(a.length()))
+  let rest = own.fold(init=text, (t, w) => t.replace_all(old=w, new="\u{0}"))
+  for w in words {
+    let (source, translated) = w
+    if source != translated &&
+      source != text &&
+      !source.contains("%") &&
+      source.iter().any(c => c.is_ascii_alphabetic() || !c.is_ascii()) &&
+      within(rest, source) {
+      return Some(source)
+    }
+  }
+  None
+}
+
+///|
+/// Whether `text` holds `run` with no letter or digit just before or after
+/// it.
+fn within(text : String, run : String) -> Bool {
+  let letter = (c : Char) => {
+    !c.is_ascii() || c.is_ascii_alphabetic() || c.is_ascii_digit()
+  }
+  let parts = text.split(run).map(p => p.to_owned()).collect()
+  for i in 1..<parts.length() {
+    let before = parts[i - 1].rev_iter().next()
+    let after = parts[i].iter().next()
+    if !(before is Some(c) && letter(c)) && !(after is Some(c) && letter(c)) {
+      return true
+    }
+  }
+  false
 }
 
 ///|

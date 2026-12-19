@@ -200,6 +200,7 @@ pub(all) struct DrawnElement {
   prompt : String?
   value : String?
   localized : Bool
+  passed_over : String?
   frame : Array[Double]
   enabled : Bool
   prominent : Bool
@@ -225,6 +226,7 @@ pub struct Element {
   prompt : String?
   value : String?
   localized : Bool
+  passed_over : String?
   verbatim : Bool
   points : Double?
   weight : String

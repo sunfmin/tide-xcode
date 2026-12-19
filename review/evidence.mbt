@@ -35,6 +35,10 @@ pub struct Element {
   /// row's "Done"): its state in words.
   value : String?
   localized : Bool
+  /// The source words of a string its locale has in other words, drawn as
+  /// they are inside its text (a word looked up as a `String` in a
+  /// translated sentence); none in evidence written before.
+  passed_over : String?
   verbatim : Bool
   points : Double?
   weight : String
@@ -375,9 +379,10 @@ fn box_or_none(o : @input.Obj, key : String) -> Box? raise @input.InputError {
 ///|
 fn element(json : Json, path : String) -> Element raise @input.InputError {
   let o = @input.Obj::new(json, path, [
-    "id", "role", "text", "label", "prompt", "value", "localized", "verbatim", "points",
-    "weight", "foreground", "background", "frame", "truncated", "hidden", "enabled",
-    "prominent", "heading", "selected", "part", "multiline", "hit", "measured",
+    "id", "role", "text", "label", "prompt", "value", "localized", "passed_over",
+    "verbatim", "points", "weight", "foreground", "background", "frame", "truncated",
+    "hidden", "enabled", "prominent", "heading", "selected", "part", "multiline",
+    "hit", "measured",
   ])
   let role = o.string("role")
   guard roles.iter().any(r => r == role) else {
@@ -394,6 +399,7 @@ fn element(json : Json, path : String) -> Element raise @input.InputError {
     prompt: o.string_or_none("prompt"),
     value: o.string_or_none("value"),
     localized: o.flag("localized", true),
+    passed_over: o.string_or_none("passed_over"),
     verbatim: o.flag("verbatim", false),
     points: o.number_or_none("points"),
     weight: o.string_or_none("weight").unwrap_or("regular"),
@@ -572,6 +578,7 @@ pub impl ToJson for Element with fn to_json(self) {
     "prompt": opt(self.prompt),
     "value": opt(self.value),
     "localized": Json::boolean(self.localized),
+    "passed_over": opt(self.passed_over),
     "verbatim": Json::boolean(self.verbatim),
     "points": num(self.points),
     "weight": Json::string(self.weight),
@@ -662,6 +669,8 @@ pub(all) struct DrawnElement {
   /// Its accessibility value, as `Element.value`.
   value : String?
   localized : Bool
+  /// The source words drawn inside its text, as `Element.passed_over`.
+  passed_over : String?
   frame : Array[Double]
   enabled : Bool
   prominent : Bool
@@ -705,6 +714,7 @@ fn DrawnElement::to_json(self : DrawnElement) -> Json {
     ("text", self.text),
     ("prompt", self.prompt),
     ("value", self.value),
+    ("passed_over", self.passed_over),
     ("background", self.background),
     ("weight", self.weight),
     ("foreground", self.foreground),

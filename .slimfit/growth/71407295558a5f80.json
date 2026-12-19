@@ -1,0 +1,10 @@
+{
+  "tree": "1c413355e097bc0bdf99cff2615c7592ebb93436+860839e2238d7749",
+  "lines": 62,
+  "serves": "tide-xcode#540",
+  "considered": "Strings::passes_over (whole-text match, titles only) and Strings::lacks: neither finds a source word run inside a longer translated text; passes_over now shares the translated word pairs (Strings::translated). An evidence field was weighed against reusing localized alone: the issue requires the error to name the key, so passed_over carries it.",
+  "reviewer": "codex:01a28df0-b0fb-7382-9e17-1b8a94de39dc:default",
+  "author": "claude-code:58283f6e-ecfc-5ada-ba3c-60bb10de8eb2:opus",
+  "cut": "In project/strings.mbt, share the translated source/locale word pairs with Strings::passes_over, remove the redundant .copy() after filter, and return Some(source) on the first match instead of maintaining found and scanning the remaining entries.",
+  "answer": "Did all three: Strings::translated shared by passes_over and passed_over_within, .copy() removed, early return."
+}
