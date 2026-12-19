@@ -2229,3 +2229,32 @@ test "mac_sizing and spacing: a plan's beds drawn to scale are a drawing, not co
     "spacing:S/s#b", "spacing:S/s#c",
   ])
 }
+
+///|
+test "repeated_text: a heading scrolled under the bar or its fade is no repeat of the bar's title; one read below the bar is" {
+  let repeats = (elements, platform, size) => {
+    finds("repeated_text", elements, platform~, size~)
+  }
+  // The starter's detail scrolled to its foot: its heading under an
+  // iPhone's status bar, above the navigation bar that now says its name.
+  let bar = el("navigation-bar", "toolbar", [0, 62, 393, 54])
+  let title = line("navigation-title", "Bowline", [160, 79, 73, 20])
+  let under = line("detail.title", "Bowline", [20, 14, 200, 41])
+  assert_eq(repeats([bar, title, under], "iOS", "393x852"), [])
+  // Partly under the bar itself.
+  let half = line("detail.title", "Bowline", [20, 100, 200, 41])
+  assert_eq(repeats([bar, title, half], "iOS", "393x852"), [])
+  // An iPad's, under its bar.
+  let wide = el("navigation-bar", "toolbar", [0, 24, 1032, 50])
+  let named = line("navigation-title", "Bowline", [480, 38, 73, 20])
+  let scrolled = line("detail.title", "Bowline", [40, 30, 200, 41])
+  assert_eq(repeats([wide, named, scrolled], "iPadOS", "1032x1376"), [])
+  // Read below the bar, it says the bar's title again.
+  let read = line("detail.title", "Bowline", [20, 130, 200, 41])
+  assert_eq(repeats([bar, title, read], "iOS", "393x852"), [
+    "repeated_text:S/s#navigation-title",
+  ])
+  // Two texts under the bar that say one thing are not judged either.
+  let again = line("again", "Bowline", [20, 20, 200, 20])
+  assert_eq(repeats([bar, under, again], "iOS", "393x852"), [])
+}
