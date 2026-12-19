@@ -1665,6 +1665,12 @@ source = "docs/adr/0091-the-signature-interaction-is-a-core-task.md:11"
 check = ["test the reviewer weighs the signature scenario's captures: the state before and after the interaction the plan describes"]
 
 [[promise]]
+name = "the-reviewer-raises-a-stock-control-signature"
+says = "The reviewer raises a `review`, AD-148, when the signature's after differs from its before only by a stock control's selection."
+source = "docs/adr/0096-the-signatures-state-carries-its-own-feedback.md:9"
+check = ["test the reviewer raises a signature that is a stock control's selection alone against AD-148"]
+
+[[promise]]
 name = "the-signatures-before-is-named"
 says = "The signature's line names, in `from `…``, the scenario whose state the interaction starts from, before the scenario that performs it in its last backticks: `- Signature interaction: a tap on the disc counts one bead, the numeral rolls from 71 to 72, from `list-loaded`: `count-bead``. `help design` and the starter's plan say so, the starter's own from `list-loaded`: `complete-item`."
 source = "docs/adr/0092-the-signatures-before-is-the-scenario-it-starts-from.md:7"
