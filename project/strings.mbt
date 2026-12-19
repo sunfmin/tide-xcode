@@ -737,6 +737,7 @@ fn used(
 /// what it maps over, see `closure_of`): the one it names (`specifier:
 /// "…"`); `%@` for a `format:`; `%lld` for an integer literal, a `.count` or
 /// a name `sources` declare an `Int` (or a `let` of an integer literal);
+/// a call of a function `sources` declare, the type it returns;
 /// arithmetic its operands'; `%lf` for a `Double` or `CGFloat`,
 /// `%f` for a `Float`; `%@` for a name of any other type. A closure's
 /// parameter (`$0`, or the name it binds) is of the type of the elements
@@ -766,6 +767,11 @@ fn specifier(
   }
   if v.has_suffix(".count") || literal(v) == "Int" {
     return Some("%lld")
+  }
+  // A call (`weight(item.kg)`): the type its function returns.
+  match called(v) {
+    Some(name) => return returned(name, sources).bind(kind)
+    None => ()
   }
   // Arithmetic (`item.rounds + 1`): its operands' one specifier, a number
   // literal taking it as Swift does; none where one is not told (one in
@@ -834,6 +840,14 @@ fn specifier(
   } else {
     String::from_array(t.iter().take_while(word).collect())
   }
+  kind(t)
+}
+
+///|
+/// The format specifier of a value of the type named `t`: `%lld` an
+/// integer, `%lf` a `Double` or `CGFloat`, `%f` a `Float`, `%@` any other;
+/// none for no name.
+fn kind(t : String) -> String? {
   match t {
     "" => None
     "Int" | "Int8" | "Int16" | "Int32" | "Int64" => Some("%lld")
@@ -841,6 +855,92 @@ fn specifier(
     "Float" => Some("%f")
     _ => Some("%@")
   }
+}
+
+///|
+/// The name of the function `v` calls, where `v` is one whole call
+/// (`weight(item.kg)`, `abs(d)`, `model.weight(x)` the name `weight`): its
+/// arguments' brackets close at its end. None for any other expression.
+fn called(v : String) -> String? {
+  let cs = v.to_array()
+  guard cs.search('(') is Some(open) &&
+    open > 0 &&
+    closing(cs, open) == cs.length() - 1 else {
+    return None
+  }
+  let callee = String::from_array(cs[:open])
+  guard callee.iter().all(c => word(c) || c == '.') &&
+    callee.split(".").collect().last() is Some(name) &&
+    name != "" &&
+    !name.iter().take(1).any(c => c.is_ascii_digit()) else {
+    return None
+  }
+  Some(name.to_owned())
+}
+
+///|
+/// Where the `)` that closes the `(` at `open` in `cs` is; `cs`'s length
+/// where none does.
+fn closing(cs : Array[Char], open : Int32) -> Int32 {
+  let mut depth = 0
+  for k in open..<cs.length() {
+    if cs[k] == '(' {
+      depth += 1
+    } else if cs[k] == ')' {
+      depth -= 1
+      if depth == 0 {
+        return k
+      }
+    }
+  }
+  cs.length()
+}
+
+///|
+/// The type the sources' `func name(…) -> Type` returns, its name
+/// (`Text`, `Int`, `String`): none where the sources declare no such
+/// function, it returns none or an opaque type (`some View`), or two of its
+/// declarations disagree.
+fn returned(name : String, sources : Array[(String, String)]) -> String? {
+  let head = "func \{name}".to_array()
+  let mut found = None
+  for s in sources {
+    let cs = s.1.to_array()
+    let n = cs.length()
+    for k in 0..<n {
+      guard k + head.length() < n &&
+        (k == 0 || !word(cs[k - 1])) &&
+        cs[k:k + head.length()] == head[:] else {
+        continue
+      }
+      // Past its generic parameters, to its parameters' brackets.
+      let mut j = k + head.length()
+      if cs[j] == '<' {
+        while j < n && cs[j] != '>' {
+          j += 1
+        }
+        j += 1
+      }
+      guard j < n && cs[j] == '(' else { continue }
+      let j = closing(cs, j)
+      let mut after = String::from_array(cs[(j + 1).min(n):(j + 120).min(n)]).trim_start(
+        chars=" ",
+      )
+      for effect in ["async", "throws"] {
+        after = after
+          .strip_prefix(effect)
+          .unwrap_or(after)
+          .trim_start(chars=" ")
+      }
+      guard after.strip_prefix("->") is Some(r) else { return None }
+      let r = r.trim_start(chars=" ")
+      guard !r.has_prefix("some ") && !r.has_prefix("any ") else { return None }
+      let t = String::from_array(r.iter().take_while(word).collect())
+      guard t != "" && (found is None || found == Some(t)) else { return None }
+      found = Some(t)
+    }
+  }
+  found
 }
 
 ///|

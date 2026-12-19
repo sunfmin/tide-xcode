@@ -613,3 +613,29 @@ test "evidence: a locale's string is passed over within a text only as its sourc
   }
   assert_eq(strings.passed_over_within("en", "We wrote, just now"), None)
 }
+
+///|
+test "check: a call to a function the sources declare is of the type it returns; one they do not declare is still to be chosen" {
+  let source =
+    #|struct Hive: View {
+    #|    let item: Item
+    #|    func weight(_ kg: Double) -> Text {
+    #|        Text(kg, format: .number)
+    #|    }
+    #|    func rounds<T>(of xs: [T], _ f: (T) -> Int) throws -> Int { 0 }
+    #|    var body: some View {
+    #|        Text("\(weight(item.kg)) kg", bundle: .module)
+    #|        Text("Up \(weight(abs(d))) kg since the evening before", bundle: .module)
+    #|        Text("\(rounds(of: xs) { $0 }) rounds", bundle: .module)
+    #|        Text("\(heft(item.kg)) heft", bundle: .module)
+    #|        Text("\(weight(a) + weight(b)) both", bundle: .module)
+    #|    }
+    #|}
+  let strings = @project.Strings::new(catalog=Some(catalog([])), sources=[
+    ("Sources/AApp/Hive.swift", source),
+  ])
+  assert_eq(strings.missing(["de"]).map(m => m.key), [
+    "%@ kg", "Up %@ kg since the evening before", "%{specifier of \\(rounds(of: xs) { $0 })} rounds",
+    "%{specifier of \\(heft(item.kg))} heft", "%@ both",
+  ])
+}
