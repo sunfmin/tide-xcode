@@ -282,6 +282,19 @@ test "each of the starter's flows an app may delete has its tests in a file dele
 }
 
 ///|
+test "the to-do's tick has its tests in TickTests, so an app whose items are not ticked deletes Item.done and toggle with it and edits no other test" {
+  // StarterListTests goes with the sidebar, its TickableRow the tick's row.
+  for name in ["ScenarioTests", "EditorTests", "UndoTests", "RecoveryTests"] {
+    let text = @project.template_text("Tests/TideStarterAppTests/\{name}.swift")
+    for mark in [".toggle(", ".done)", ".done,", ".done.", ".done ", ", done:"] {
+      assert_false(text.contains(mark), msg="\{name} holds \{mark}")
+    }
+  }
+  let tick = @project.template_text("Tests/TideStarterAppTests/TickTests.swift")
+  assert_true(tick.contains(".toggle(") && tick.contains(".done"), msg=tick)
+}
+
+///|
 test "an app of its own subject keeps none of the starter's flows its core tasks do not name: the editor, the undo bar, the recovery" {
   let own = ["season", "identify", "look-alikes"]
   let sources = guide_sources(own) +

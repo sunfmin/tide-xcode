@@ -10,6 +10,8 @@ A flow is left while a Swift file under `Sources/<Name>App/` or `Tests/` holds o
 
 The starter's tests of each flow are a file of their own, deleted whole with it: `EditorTests.swift`, `UndoTests.swift` (with the tests of `StarterListTests.swift` named for `UndoBar`, which a sidebar keeps) and `RecoveryTests.swift`; `ScenarioTests.swift` holds none of a flow, so it passes unedited whichever flows an app keeps.
 
+The to-do's tick (`Item.done`, the `toggle` action, `complete-item`) is not refused: a list of things to do keeps it under its own tasks. Its tests are a file of their own too, `TickTests.swift`, and no other test but the sidebar's `TickableRow` sends a tick, so an app whose items are read, not done (a log, a reference), deletes `done` and `toggle` with that file and edits no other test: the QA trial of 0.1.145 (Yomgir, a rain gauge's log) kept a `done` and a `toggle` no screen used, only so that `ScenarioTests.swift` compiled unedited.
+
 The list's states, `list-empty`, `list-loading` and `list-failure`, are none of them: every app needs them. Nor are `list-loaded`, `detail` and `complete-item`, which an app's tasks often name.
 
 ## Rejected
