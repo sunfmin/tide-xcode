@@ -225,7 +225,7 @@ final class EvidenceTests: XCTestCase {
         func truncated(said: String, drawn: CGSize) -> Bool {
             let words = NSAttributedString(string: said, attributes: [.font: NSFont.systemFont(ofSize: 17)])
             let misfit = Evidence.misfit(role: "button", words, prompt: false, in: frame.size)
-            let found = [Found(id: "detail.edit", role: "button", label: said, frame: frame, truncated: misfit.broken, widestWord: misfit.widestWord, font: TextFont(name: ".SFUI-Regular", points: 17))]
+            let found = [Found(id: "detail.edit", role: "button", label: said, frame: frame, truncated: misfit.broken, drawnTexts: misfit.drawnTexts, font: TextFont(name: ".SFUI-Regular", points: 17))]
             let at = CGRect(x: frame.midX - drawn.width / 2, y: frame.midY - drawn.height / 2, width: drawn.width, height: drawn.height)
             return Evidence.elements(found, png: Data(), scale: 1, window: CGSize(width: 393, height: 852), drawings: Drawings(words: [at]))[0].truncated
         }
@@ -234,6 +234,13 @@ final class EvidenceTests: XCTestCase {
         XCTAssertFalse(truncated(said: "Editar", drawn: CGSize(width: 44.5, height: 20.5)), "whole, its label fixed in size")
         XCTAssertFalse(truncated(said: "Edit", drawn: CGSize(width: 29.5, height: 20.5)))
         XCTAssertFalse(truncated(said: "Add it", drawn: CGSize(width: 30, height: 41)), "Add / it")
+        // A symbol drawn in words' layer over a title (a
+        // `ContentUnavailableView`'s, "No Items Yet" at 22 pt under a 48 pt
+        // tray) is no box of the title's words.
+        let title = NSAttributedString(string: "No Items Yet", attributes: [.font: NSFont.systemFont(ofSize: 22)])
+        let titleBox = CGRect(x: 0, y: 60, width: title.size().width.rounded(.up), height: 27)
+        XCTAssertFalse(Evidence.drawnBroken([title], in: [CGRect(x: 40, y: 0, width: 50, height: 48), titleBox]))
+        XCTAssertTrue(Evidence.drawnBroken([title], in: [CGRect(x: 0, y: 0, width: 40, height: Evidence.wrapped(title, in: 41))]), "No / Ite / ms / Yet")
     }
 
     /// A Mac sheet hides what it is drawn over: the window's text half of

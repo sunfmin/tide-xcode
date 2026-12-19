@@ -134,11 +134,11 @@ struct Found {
     /// (`truncated`) take, wrapped in its width (`Evidence.misfit`): drawn
     /// taller, it draws other words than it says.
     var wraps: CGFloat?
-    /// The width the widest word of a text's, a progress's or a drawn
-    /// label's words needs, as narrow as any of a label's texts' widest is
-    /// (`Evidence.misfit`): words drawn on several lines narrower than it
-    /// are broken inside a word, whatever the frame (`truncated`).
-    var widestWord: CGFloat?
+    /// The texts a text, a progress or a control's label draws as it says
+    /// them (`Evidence.misfit`): one drawn in lines narrower than its
+    /// widest word is broken inside a word, whatever the frame
+    /// (`Evidence.drawnBroken`, `truncated`).
+    var drawnTexts: [NSAttributedString] = []
     /// A Mac List row's one element, whose texts the row sets each to one
     /// line: cut, if a line it draws ends in an ellipsis its `label` does
     /// not hold (`Pixels.ellipsisOnALine`).
@@ -476,9 +476,7 @@ enum Evidence {
             // starter's bar Edit, its 44 pt frame holding "Editar", drawn
             // "Edita" over "r" in the width "Edit" took, a 2026-12-19 QA
             // trial, iPhone at large, gl).
-            let drawnBroken = !renamed && item.widestWord.map { widest in
-                item.font.map { font in lettering.contains { $0.height >= 1.5 * Evidence.lineHeight(font.points) && $0.width + 1 < widest } } == true
-            } == true
+            let drawnBroken = !renamed && Evidence.drawnBroken(item.drawnTexts, in: lettering)
             let ink = unlettered && item.words == nil ? nil
                 : ink(item, among: shown, pixels: pixels, scene: scene, bars: bars, faded: faded, parts: parts + own, grounds: shapes + own, lettering: lettering)
             // An ellipsis is read only in lines shown whole: past the edge of
@@ -555,17 +553,29 @@ enum Evidence {
     /// control's, whose label may hold more than it draws; nor is a
     /// control's label it does not draw (`drawn`) broken. Of a text or a
     /// progress broken, the height its words take wrapped (`Found.wraps`);
-    /// of one drawn as said, the width its widest word needs, the least of
-    /// its texts' (`Found.widestWord`).
-    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, widestWord: CGFloat?) {
-        guard let words else { return (false, false, nil, nil, nil) }
+    /// and the texts it draws as said (`Found.drawnTexts`).
+    static func misfit(role: String, _ words: NSAttributedString?, prompt: Bool, in size: CGSize) -> (broken: Bool, overflows: Bool, needs: CGFloat?, wraps: CGFloat?, drawnTexts: [NSAttributedString]) {
+        guard let words else { return (false, false, nil, nil, []) }
         let texts = pieces(of: words), said = ["text", "progress"].contains(role)
         let drawsThem = said || (brokenControls.contains(role) && drawn(texts, in: size))
         let broken = said ? breaksAWord(words, in: size)
             : drawsThem && texts.contains { breaksAWord($0, in: size) }
         return (broken, (role == "text" || prompt) && overflows(words, in: size), brokenControls.contains(role) ? texts.map { line($0).width }.max() : nil,
                 said && broken ? wrapped(words, in: size.width) : nil,
-                drawsThem ? (said ? [words] : texts).map(widestWord).min() : nil)
+                drawsThem ? (said ? [words] : texts) : [])
+    }
+
+    /// Whether one of `texts` is drawn broken inside a word in one of
+    /// `lettering`, the boxes words are drawn in: a box as tall as the text
+    /// wrapped in its width, two lines or more, narrower than its widest
+    /// word. A box of other drawing (a symbol over a title) is no such box.
+    static func drawnBroken(_ texts: [NSAttributedString], in lettering: [CGRect]) -> Bool {
+        texts.contains { text in
+            let one = line(text).height, widest = widestWord(text)
+            return lettering.contains { box in
+                box.height >= 1.5 * one && box.width + 1 < widest && abs(wrapped(text, in: box.width + 1) - box.height) < one / 2
+            }
+        }
     }
 
     /// The width the widest piece of `text` no line may break inside needs,
