@@ -872,6 +872,29 @@ async test "help screens gives an opened item's property row whose value is text
 }
 
 ///|
+async test "help screens gives a log's range a segmented picker at extraLarge, a menu at the accessibility sizes, tinted accent" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## A log").unwrap()
+  let end = out.find("## A collection").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      ".pickerStyle(.segmented)", ".controlSize(.extraLarge)", "typeSize.isAccessibilitySize",
+      ".pickerStyle(.menu)", ".tint(DesignTokens.Colors.accent)", "never the selection's `accent.fill`",
+      "32 pt tall", "smaller than 44 pt on iPadOS", "2.85:1", "accessibility3",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // The tokens it names are the starter's.
+  let tokens = @project.template_text(
+    "Sources/TideStarterApp/DesignTokens.swift",
+  )
+  assert_true(tokens.contains("public static let accent ="))
+  assert_true(tokens.contains("public static let accentFill"))
+}
+
+///|
 async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
