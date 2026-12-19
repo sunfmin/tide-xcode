@@ -431,6 +431,14 @@
       "commits_90d": 77,
       "commits_total": 77,
       "reason": "the macOS half of Canvas, the one interface Session draws through (show, draw, png, found, press, editor, scroll), its other half UIKitCanvas.swift; its growth is AppKit's behaviours learned from captures (inspectors, forms, focus), all private behind Canvas and each asserted in MacHostTests"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Captures.swift",
+      "prod_lines": 211,
+      "commits_90d": 20,
+      "commits_total": 20,
+      "reason": "two entries, Captures.write (every scenario's frame in every variant, and the manifest binding them) and store screenshots, hide drawing, digests and the manifest from both hosts and tide-xcode; its churn is fields the manifest gained"
     }
   ],
   "kept_spans": [
