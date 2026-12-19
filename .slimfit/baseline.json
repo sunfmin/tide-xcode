@@ -165,6 +165,30 @@
       "seconds": 0.7414367449046807,
       "suite_seconds": 8.637,
       "reason": "its time is a real AppKit window's focus: an untitled item's title takes the cursor only after SwiftUI makes its request again past the window's refusals, and a titled item's case waits its 0.5 s for a focus that must not come; a shorter wait would assert less"
+    },
+    {
+      "suite": "runtime",
+      "test": "TideHostTests.MacHostTests::testTheStartersStatusReadsInAMacInspector",
+      "kind": "slow-test",
+      "seconds": 12.181311994087576,
+      "suite_seconds": 448.315,
+      "reason": "its time is a copy of the starter built by swift and the real macOS host drawing its detail in light and dark: it checks the contrast and heights that host measures"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.StarterListTests::testTheUndoBarBreaksNoWordOfUndo",
+      "kind": "slow-test",
+      "seconds": 0.45557158927211727,
+      "suite_seconds": 11.587,
+      "reason": "its time is a real AppKit window laying out the undo bar at 40 pt, whose drawn text it reads for a broken word: nothing cheaper lays out SwiftUI text"
+    },
+    {
+      "suite": "starter",
+      "test": "TideStarterAppTests.StarterListTests::testTheUndoBarHasAnEdgeOfAnotherColorInTheSidebar",
+      "kind": "slow-test",
+      "seconds": 0.2399827370564567,
+      "suite_seconds": 11.587,
+      "reason": "its time is a real AppKit window drawing the list in the sidebar, whose pixels it reads for the bar's edge: what it checks is what AppKit draws"
     }
   ],
   "kept_files": [
@@ -210,14 +234,6 @@
     },
     {
       "suite": "runtime",
-      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
-      "prod_lines": 582,
-      "commits_90d": 35,
-      "commits_total": 35,
-      "reason": "the macOS half of Canvas, the one interface (show, draw, png, found, press, editor, scroll) Session draws through, whose other half is UIKitCanvas.swift; its size and churn are AppKit's behaviours learned from captures, every helper private"
-    },
-    {
-      "suite": "runtime",
       "file": "runtime/Sources/TideHost/Wire.swift",
       "prod_lines": 346,
       "commits_90d": 16,
@@ -239,14 +255,6 @@
       "commits_90d": 119,
       "commits_total": 119,
       "reason": "two thirds is the manual's text, the rest one request() from arguments to core's Request, then one call into service; its churn is each command's help, which belongs beside the command it describes"
-    },
-    {
-      "suite": "moonbit",
-      "file": "review/rules.mbt",
-      "prod_lines": 814,
-      "commits_90d": 56,
-      "commits_total": 56,
-      "reason": "deep behind run and unjudged: each rule's help and finding, and the geometry of the system's own controls, private and shared with taste.mbt; its churn is what trials taught of that geometry, and a split would only spread one reading of a capture"
     },
     {
       "suite": "moonbit",
@@ -391,6 +399,54 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "the reference prototype's state, reducer, semantics and fixtures, the Prototype protocol's five members: as deep as a prototype is meant to be, and the example every app's flows copy"
+    },
+    {
+      "suite": "moonbit",
+      "file": "review/rules.mbt",
+      "prod_lines": 913,
+      "commits_90d": 113,
+      "commits_total": 113,
+      "reason": "still deep behind run and unjudged (and Rule's help): every rule's finding and the geometry of the system's own controls stay private, shared only with taste.mbt; its 112 commits are what trials and the catalog taught of that geometry, one rule's fix each, each with its test in rules_wbtest.mbt; splitting by rule would spread the shared geometry"
+    },
+    {
+      "suite": "moonbit",
+      "file": "project/strings.mbt",
+      "prod_lines": 871,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "one concept behind Strings (new, samples, missing, same_symbol, lacks, passes_over, passed_over_within): what the app's string catalog holds against the Swift sources that use it; the source scanning it needs is private, and its churn is the checks the catalog's trials asked for, each through that interface"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/project.mbt",
+      "prod_lines": 626,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "the effect half of the project commands (new, add, apply, measure, record, rollback): each a short function over project/'s pure files and checks and the host's run; its churn is commands gained, and the decisions live in project/, already deep"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
+      "prod_lines": 778,
+      "commits_90d": 77,
+      "commits_total": 77,
+      "reason": "the macOS half of Canvas, the one interface Session draws through (show, draw, png, found, press, editor, scroll), its other half UIKitCanvas.swift; its growth is AppKit's behaviours learned from captures (inspectors, forms, focus), all private behind Canvas and each asserted in MacHostTests"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/Captures.swift",
+      "prod_lines": 211,
+      "commits_90d": 20,
+      "commits_total": 20,
+      "reason": "two entries, Captures.write (every scenario's frame in every variant, and the manifest binding them) and store screenshots, hide drawing, digests and the manifest from both hosts and tide-xcode; its churn is fields the manifest gained"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideScene/Module.swift",
+      "prod_lines": 169,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "the prototype's C ABI as data: four symbols and their request and reply, one home both the module and the hosts read; its size is the ops' count, nothing behind it to deepen"
     }
   ],
   "kept_spans": [
@@ -514,6 +570,118 @@
       "function": "$s8TasksApp0A0O4view_4sendQrAA0A5StateV_yAA0A6ActionOctFZ",
       "hash": "b12dd45fd9990272",
       "reason": "Prototype.view, the one line that hands the host the root view: only a host calls it, drawing it in the runtime suite's HostTests and through the built program; what it shows is TasksRoot's"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/review.mbt",
+      "start": 143,
+      "end": 453,
+      "hash": "3336ce63a4051769",
+      "reason": "run through the built program by cmd/main/review_wbtest.mbt's tests of review run (e.g. 'review run asks the reviewer its verdict and comparisons at once, in a bounded pool, saying how far it is', 'an unavailable reviewer is refused and the change stays blocked'), which start tide with a stand-in reviewer"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 294,
+      "end": 479,
+      "hash": "000894be890a8ac1",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests (acceptance/acceptance.mjs against tide webdriver: 'webdriver passes the shared Moonlight conformance suite', 'webdriver discovers, selects, resets and changes the variant of the Tasks views')"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/webdriver.mbt",
+      "start": 571,
+      "end": 804,
+      "hash": "389e0a3db3e671d0",
+      "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests ('webdriver drives the app template's own controls, each by its own semantic ID', 'webdriver adds with the app template's +'), which press controls in a live host session"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "start": 330,
+      "end": 496,
+      "hash": "c37496ce4b327506",
+      "reason": "tide-cli's skeleton's request reader (help/ is written by tide-cli, not edited here): run through the built program by every cmd/main test that starts tide with arguments (cmd/main/review_wbtest.mbt's tide(), project_wbtest.mbt), which assert the requests it reads"
+    },
+    {
+      "suite": "moonbit",
+      "file": "service/release.mbt",
+      "start": 271,
+      "end": 424,
+      "hash": "44066918216544f1",
+      "reason": "run through the built program by cmd/main/project_wbtest.mbt's 'rehearse archives unsigned and names what it would upload, uploading nothing; submit and publish are the owner's', which reads the archive's plist through plutil and asserts rehearse's answer and the owner_only refusal"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 664,
+      "end": 805,
+      "function": "$s8TideHost8LaunchedC_8bundleID2on9simulator2inAC10Foundation3URLV_SSAA6DeviceVSgAA9SimulatorVSgAJtKcfc",
+      "hash": "46e0e621016f06d3",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 253,
+      "end": 380,
+      "function": "$s8TideHost7IOSHostC6handleyAA0B5ReplyVAA0B7CommandVF",
+      "hash": "274df902cbe99e48",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 208,
+      "end": 243,
+      "function": "$s8TideHost7IOSHostC6launch_2of5first2on9simulator2in6claims8assembleAA8LaunchedC_SSSdtSaySSG_AA4PoolO10Foundation3URLV3app_Sd7secondstSgAA6DeviceVSgAA9SimulatorVSgAsA6ClaimsVAsT_SdAUtSSKXEtKFZ",
+      "hash": "504797fef22f3ebf",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 573,
+      "end": 645,
+      "function": "$s8TideHost6DeviceV6staged33_449FE8D4FD97F1B4C797DDDB691D662CLL_5localS2S_10Foundation3URLVtF",
+      "hash": "1f65d1b1f954d5d8",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "runtime",
+      "file": "runtime/Sources/TideHost/IOSHost.swift",
+      "start": 391,
+      "end": 414,
+      "function": "$s8TideHost7IOSHostC3pids5Int32VSgvg",
+      "hash": "046450c23f404b68",
+      "reason": "runs only against a real iOS host: a device (devicectl, a signed build) or a leased simulator (simctl), which the runtime suite's macOS swift test does not start; the opt-in IOSHostTests and SimulatorTests (TIDE_SIMULATOR_TESTS=1) run it, so a fast test could only run it, not assert what it decides"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Capability.swift",
+      "start": 60,
+      "end": 171,
+      "function": "$s14TideStarterApp16CapabilityScreenV4bodyQrvg",
+      "hash": "63fd8ff3f815695a",
+      "reason": "CapabilityScreen's SwiftUI body: drawn only by a host (the captures and render reviews, in its own process); a fast test could only run it, while what it lays out is asserted through semantics(of:) in each module's tests"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/Screens.swift",
+      "start": 245,
+      "end": 269,
+      "function": "$s14TideStarterApp0aB0O8commands_4sendQrAA0C5StateV_yAA0C6ActionOctFZ",
+      "hash": "77964d201625cd0d",
+      "reason": "the app's menu Commands, a SwiftUI CommandsBuilder: only a running app's menu bar builds them, and SwiftUI gives no way to read a Commands' buttons or their disabled state in a test, so a fast test could only run it"
+    },
+    {
+      "suite": "starter",
+      "file": "templates/app/Sources/TideStarterApp/API/APIFlow.swift",
+      "start": 78,
+      "end": 82,
+      "function": "$s14TideStarterApp7APIFlowO4view_4sendQrAC5StateV_yAC6ActionOctFZ",
+      "hash": "a72fda5f4987573d",
+      "reason": "APIFlow.view, the one line that hands the host CapabilityScreen with the flow's semantics: only a host calls it, drawing it; what it shows is semantics(of:)'s, asserted in APITests, and its tap mapping is a closure inside a SwiftUI view no fast test can press"
     }
   ],
   "kept_mutants": [
@@ -569,16 +737,16 @@
       "reason": "the rise bought the template modules' scenario and fixture tests and every locale of its catalog checked; 6 s for the suite"
     },
     {
-      "suite": "moonbit",
-      "metric": "uncovered_lines",
-      "level": 2515.0,
-      "reason": "16 lines over 5 landings (2499 to 2515, 2504 now) from #339's spacing rule rewritten on the trials' measurements, #350's contrast of text that shows no ink, #353's empty chart check and #344's chart element: each judged in review's own tests; the lines left uncovered are service code run through the built program (service/approval.mbt, service/frame.mbt, service/check.mbt), as their kept spans say"
-    },
-    {
       "suite": "tasks",
       "metric": "uncovered_lines",
       "level": 186.0,
       "reason": "the reference prototype's screens grew (124 to 186) with the compose sheet, its due day and the catalog's words the host tests draw: the rise is TasksRoot.body, a SwiftUI body drawn only where a host draws it (HostTests, MacHostTests, the webdriver tests), its states and semantics TasksTests'; kept as task 11 keeps its span"
+    },
+    {
+      "suite": "moonbit",
+      "metric": "uncovered_lines",
+      "level": 2572.0,
+      "reason": "the rise is project/strings.mbt's reading of the type a called function returns (tide-xcode#560: a call to a function the sources declare takes the type it returns), whose defensive branches (a generic head, a call with no closing bracket, two declarations that disagree) no fixture's sources hold; the level is back to 2566 now"
     }
   ],
   "measured": {

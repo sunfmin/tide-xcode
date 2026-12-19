@@ -1,0 +1,6 @@
+{
+  "kind": "fixed-often",
+  "mark": "not",
+  "summary": "review/taste.mbt was changed by 4 fixes in 180 days, and no registered promise's check covers it",
+  "why": "the 4 fixes tune taste's thresholds and exemptions (list selection colour, Mac sizing, picture buttons, spacing exemptions): judgements on captures, no order of steps, at-most-once or forbidden state; each is held by a test in review/taste_test.mbt"
+}

@@ -66,4 +66,16 @@ final class PurchaseTests: XCTestCase {
         let after = await client.entitlement()
         XCTAssertTrue(after.unlocks)
     }
+
+    func testTheFixtureClientSellsItsFixturesProductsAndEntitlesWhatItBought() async throws {
+        var fixtures = PurchaseFixtures.success
+        fixtures.products = [PurchaseFixtures.catalog[0]]
+        let client = FixturePurchaseClient(fixtures)
+        let products = try await client.products()
+        XCTAssertEqual(products, [PurchaseFixtures.catalog[0]])
+        let bought = await client.purchase(PurchaseFixtures.catalog[0].id, for: AccountFixtures.appleAccount)
+        XCTAssertEqual(bought, .purchased(PurchaseFixtures.lifetime))
+        let entitlement = await client.entitlement()
+        XCTAssertEqual(entitlement, PurchaseFixtures.lifetime)
+    }
 }
