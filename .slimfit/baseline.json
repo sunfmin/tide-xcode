@@ -538,6 +538,14 @@
       "end": 804,
       "hash": "389e0a3db3e671d0",
       "reason": "run through the built program by cmd/main/webdriver_wbtest.mbt's acceptance tests ('webdriver drives the app template's own controls, each by its own semantic ID', 'webdriver adds with the app template's +'), which press controls in a live host session"
+    },
+    {
+      "suite": "moonbit",
+      "file": "help/request.mbt",
+      "start": 330,
+      "end": 496,
+      "hash": "c37496ce4b327506",
+      "reason": "tide-cli's skeleton's request reader (help/ is written by tide-cli, not edited here): run through the built program by every cmd/main test that starts tide with arguments (cmd/main/review_wbtest.mbt's tide(), project_wbtest.mbt), which assert the requests it reads"
     }
   ],
   "kept_mutants": [
