@@ -1,0 +1,16 @@
+{
+  "tree": "ebfdd27a68bf7538950f2648d1fad334246376ec+d1fba762150c532c",
+  "picker": "codex:01a28ea6-981a-7533-9b36-4c12d3818562:default",
+  "author": "claude-code:da51ec3a-08a6-5e1d-b746-b923141cea7f:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/taste.mbt:505:66: replace || with && in developer [m-e70ba3a308df1b1c]",
+        "why": "The new tests cover legitimate counts, but this mutation could also suppress warnings for bare numbered placeholders such as `Item 1`.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 9
+}
