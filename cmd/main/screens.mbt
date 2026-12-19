@@ -17,6 +17,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|- A row carries three things at most: a leading picture or symbol, a title with an optional grey line under it, and one trailing value, control or chevron. Its height follows its class: 44 to 54 pt for one line, 52 to 64 with a second, 60 to 64 led by a 48 pt picture. The starter's inset grouped rows are 52 pt at body, at a 16 pt margin.
     #|- A section's title sits 12 pt over its content (8 for a group's label), and sections 24 to 28 pt apart. One margin an app: 16 pt, or 20 as Apple's own apps (Podcasts' library).
     #|- On a regular-width iPad and the Mac the content decides which side gets the room (`tide-xcode help design`): rows of words in a sidebar, a drawing, a grid or a chart across the window, the item it opens in an inspector of 320 to 480 pt. The Mac's sidebar rows are 13 pt body on a 30 to 32 pt pitch.
+    #|- Where the wide layout has no sidebar (a log, a collection, a plan of a place, a tool of one value, a conversation of one thread), the starter's `Tests/<Name>AppTests/StarterListTests.swift` goes with the sidebar: every one of its tests builds the split view's sidebar or its pane (`ItemListScreen(sidebar:)`, `AppRoot.pane`, `AppRoot.sidebarWidth`, `TickableRow`), its tests of the undo bar, the states and the readable column among them, so none compiles without it. Delete the file whole, with the sidebar (`tide-xcode help design`, `wide`); `ScenarioTests.swift` keeps what any shape keeps (the undo bar over the content, the states on the stack, the window's toolbar and title) and passes unedited. A kind that keeps the sidebar keeps the file: a collection of words, a reference (which deletes one test of it, below), a conversation of several threads.
     #|
     #|Why: what a person comes for is seen first and alone; every extra choice in the first view is one more thing to read past.
     #|
@@ -44,13 +45,13 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why each: the system's segmented control is 32 pt tall, and `review check` warns its segments `target_size`, "smaller than 44 pt on iPadOS", on every capture holding the log, at both text sizes (18 warnings, QA trial of 0.1.128); `.extraLarge` makes them 44 pt. At accessibility3 the segments keep their small text while every other text doubles, so the range becomes the hardest text to read on the screen (AD-074); the menu's label grows with the rest. Left to the List, the menu takes the selection's tint, `accent.fill`, 2.85:1 on a dark row, a `contrast` error: it is tinted `accent`, never the selection's `accent.fill`.
     #|
-    #|Wide: the chart takes the window's width and grows taller with it, the rows under it; the opened entry in an inspector. Why: a log is read as its latest entry and its trend; the rows are there to correct one.
+    #|Wide: the chart takes the window's width and grows taller with it, the rows under it; the opened entry in an inspector. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: a log is read as its latest entry and its trend; the rows are there to correct one.
     #|
     #|## A collection
     #|
     #|Things a person owns or keeps: books, pots, jars, plants. On the iPhone a grid of two columns, 160 to 167 pt cells with 8 pt between them where they read as one grid (12 to 16 as separate cards), each picture at its own ratio (a cover's, 4:5, 3:4, square) and its name in subheadline or footnote with one grey caption line under it (Apple Podcasts' library: 161 pt squares, 12 apart, at a 20 pt margin; Apple Books, Pinterest, Kitchen Stories).
     #|
-    #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
+    #|Wide: the cells grow before their count, up to two or three times the phone's (help design's `Fit`): Thota's eighteen pots five to a row of 190 pt on the 13-inch iPad. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: what is kept is recognised by its picture faster than by its name, and one geometry a screen lets the eye run down it.
     #|
     #|## A collection of words
     #|
@@ -62,7 +63,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Where things stand: a terrace's pots, a garden's beds, a hall's seats, a route. The place fills the screen edge to edge; its things are marks on it labelled in footnote bold, its controls 40 to 56 pt discs at one edge, and the opened thing rises as a sheet that stops at about a third, a half and the whole (Google Maps, Uber, Flighty, komoot). A one-line key, if any, over the place, as Thota's.
     #|
-    #|Wide: the place takes the whole window, the opened thing in an inspector beside it, never in a sidebar. Why: where a thing is, is the content; a list of the same things says less and takes the same room.
+    #|Wide: the place takes the whole window, the opened thing in an inspector beside it, never in a sidebar. `StarterListTests.swift` goes with the sidebar (Every kind). Why: where a thing is, is the content; a list of the same things says less and takes the same room.
     #|
     #|## A reference
     #|
@@ -74,7 +75,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|A timer, a counter, a tuner, a level. One readout is the screen: 28 to 48 pt bold tabular for a time running beside other things, up to about 100 pt for a countdown read across a room (Dropset), a few things besides it: its control as a 40 to 72 pt disc, its state, the next step. The ground may carry the state, light for work and dark for rest, so it reads from a distance (Dropset, Nike Training Club).
     #|
-    #|Wide: the readout stays centred and grows with the window's height, not spread across its width; on the Mac the window opens small, about the readout's size, as a list's may. Why: a value glanced at from arm's length is one number, large and alone.
+    #|Wide: the readout stays centred and grows with the window's height, not spread across its width; on the Mac the window opens small, about the readout's size, as a list's may. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: a value glanced at from arm's length is one number, large and alone.
     #|
     #|## A conversation
     #|
@@ -82,7 +83,7 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|A list of threads, where there are several, gives each one row of words, never its bubbles: a 34 to 40 pt avatar, the other voice's name in subheadline semibold with the time in caption trailing, and the last turn in one or two grey footnote lines, on a 64 to 85 pt pitch (Claude's chats on 64, Linear's inbox on 68, Gmail's on 85). An app of one thread (questions to one person) has no list: its thread is the first screen.
     #|
-    #|Wide: several threads keep the starter's sidebar, a row of the name and one grey line of the last turn each, and the open thread fills the pane, the latest opened so the pane is never empty; its bubbles keep their three quarters of the readable column (AD-169), not of the window. One thread takes the window's width, held to its readable column and centred: the starter's `ItemDetailScreen.readable`, 552 pt, whose body text at its 16 pt margin (`Spacing.m`) holds 80 characters a line at the Mac's 13 pt, the most `readable_width` allows; a column of your own is at most that. Bubbles are never drawn in a sidebar. Why: a conversation is read as who said what, in turn; the side names the voice before a word is read, and a bubble's width is its line's length.
+    #|Wide: several threads keep the starter's sidebar, a row of the name and one grey line of the last turn each, and the open thread fills the pane, the latest opened so the pane is never empty; its bubbles keep their three quarters of the readable column (AD-169), not of the window. One thread takes the window's width, held to its readable column and centred: the starter's `ItemDetailScreen.readable`, 552 pt, whose body text at its 16 pt margin (`Spacing.m`) holds 80 characters a line at the Mac's 13 pt, the most `readable_width` allows; a column of your own is at most that. With one thread there is no sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Bubbles are never drawn in a sidebar. Why: a conversation is read as who said what, in turn; the side names the voice before a word is read, and a bubble's width is its line's length.
     #|
     #|## An opened item
     #|
