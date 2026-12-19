@@ -1,0 +1,30 @@
+{
+  "tree": "dd9d7965e93c15480281083e138bc6f92dba5e72+d1fba762150c532c",
+  "picker": "codex:01a28db7-df3e-7e60-b38c-f4031f31ca45:default",
+  "author": "claude-code:1f429d27-91e7-5e42-89ed-ea7981f0d1b7:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "project/strings.mbt:626:33: replace && with || in used [m-a6c15507d08b2776]",
+        "why": "Checks whether extraction requires both the outermost interpolation depth and a closing parenthesis before emitting a specifier.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ],
+    "runtime": [
+      {
+        "name": "Sources/TideHost/Drawings.swift:91:13: replace && with || in Drawings.isPath",
+        "why": "The jar tests may still pass while unrelated layers sharing SwiftUI’s delegate are misclassified as paths and excluded from fills.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "Sources/TideHost/Drawings.swift:91:72: replace == with != in Drawings.isPath",
+        "why": "The masked jar fixture may suppress prominence through another layer even if genuine SwiftUI paths fail the delegate check.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 16
+}
