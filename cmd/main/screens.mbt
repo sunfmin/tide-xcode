@@ -62,6 +62,20 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|One thing, opened from any kind above, to be read. Its title once, in title 3 or title 2, as text, on the Mac the window's: the window is titled by it, so the pane or inspector reading it carries no title of its own (ADR 0090); its properties as rows of 40 to 57 pt, a 16 to 20 pt symbol leading, label and value: its facts, its state, its history, more than its row shows; its actions in the bar, not in the content (Todoist, Linear, Cron, Superlist). Editing waits behind Edit in the bar or in a sheet, which holds the fields (Contacts, Reminders' details, Notes). Its picture, where it has one, first and at its own ratio.
     #|
+    #|A property row is SwiftUI's `LabeledContent` in the starter detail's grouped `Form`, its value in the app's quiet grey, `text.secondary`:
+    #|
+    #|```swift
+    #|LabeledContent {
+    #|    Text("\(item.ridden) km", bundle: .module)
+    #|        .monospacedDigit()
+    #|        .foregroundStyle(DesignTokens.Colors.textSecondary)
+    #|} label: {
+    #|    Label { Text("Ridden", bundle: .module) } icon: { Image(systemName: "road.lanes") }
+    #|}
+    #|```
+    #|
+    #|Left to the system, `LabeledContent` draws its value in the system's grey, `secondaryLabel`: `review check` measured it at 3.98:1 on the iPhone's rows and 3.43:1 on the iPad's pane (`#7C7C81` on white), below the 4.50:1 it asks, a `contrast` error on every value (QA trial of 0.1.127). `text.secondary` is 4.5:1 and more on every surface, light and dark, the sidebar's glass among them, as the starter's plan says of quiet text. A value that warns (worn, overdue) takes the app's colour for it in its place, held to the same 4.5:1.
+    #|
     #|Wide: beside its list in the split view's pane, or in an inspector beside a drawing; on the Mac grouped rows at most 552 pt wide (`ItemDetailScreen.readable`), labels beside values in one column (AD-168, AD-170). Why: an item is opened to be read; it should show what its row could not, and say each thing once.
     #|
     #|## A form

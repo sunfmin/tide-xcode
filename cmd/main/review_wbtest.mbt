@@ -850,6 +850,28 @@ async test "help design and help screens say an opened item is read, more than i
 }
 
 ///|
+async test "help screens gives an opened item's property row whose value is text.secondary, and says why not the system's grey" {
+  let (code, out, err) = run(["help", "screens"])
+  assert_eq((code, err), (0, ""))
+  let at = out.find("## An opened item").unwrap()
+  let end = out.find("## A form").unwrap()
+  let said = out[at:end]
+  for
+    line in [
+      "LabeledContent {", ".foregroundStyle(DesignTokens.Colors.textSecondary)",
+      "the system's grey, `secondaryLabel`", "3.98:1 on the iPhone's rows", "a `contrast` error on every value",
+    ] {
+    assert_true(said.contains(line), msg=line)
+  }
+  // The token it names is the starter's.
+  assert_true(
+    @project.template_text("Sources/TideStarterApp/DesignTokens.swift").contains(
+      "public static let textSecondary",
+    ),
+  )
+}
+
+///|
 async test "help design says, beside wide, which starter tests go with the list: StarterListTests.swift" {
   let (code, out, err) = run(["help", "design"])
   assert_eq((code, err), (0, ""))
