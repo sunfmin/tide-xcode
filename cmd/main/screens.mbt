@@ -46,6 +46,21 @@ let screens_topic : @help.Topic = @help.Topic::new(
     #|
     #|Why each: the system's segmented control is 32 pt tall, and `review check` warns its segments `target_size`, "smaller than 44 pt on iPadOS", on every capture holding the log, at both text sizes (18 warnings, QA trial of 0.1.128); `.extraLarge` makes them 44 pt. At accessibility3 the segments keep their small text while every other text doubles, so the range becomes the hardest text to read on the screen (AD-074); the menu's label grows with the rest. Left to the List, the menu takes the selection's tint, `accent.fill`, 2.85:1 on a dark row, a `contrast` error: it is tinted `accent`, never the selection's `accent.fill`.
     #|
+    #|The chart's axis labels are each a `Text` given the format, never the format given to `AxisValueLabel`:
+    #|
+    #|```swift
+    #|.chartXAxis {
+    #|    AxisMarks(values: .automatic(desiredCount: 4)) { value in
+    #|        AxisGridLine(); AxisTick()
+    #|        AxisValueLabel {
+    #|            if let day = value.as(Date.self) { Text(day, format: .dateTime.day().month(.abbreviated)) }
+    #|        }.foregroundStyle(DesignTokens.Colors.textSecondary)
+    #|    }
+    #|}
+    #|```
+    #|
+    #|Why: `AxisValueLabel(format:)` formats in the process's locale, `Locale.current`, while a `Text` formats in the view's, `\.locale`. A host draws every variant in one process whose locale is the host's, so the Serbian captures of a log read "May 4" under "субота, 30. мај" (QA trial of 0.1.139), which a Serbian device, its process Serbian, would not show; each capture in another language than the host's names it among its approximations, and the reviewer reads it there. Drawn as a `Text`, the axis reads "4. мај" in the capture and on the device alike. The Y axis's numbers are drawn the same way, `Text(amount, format: .number)`.
+    #|
     #|Wide: the chart takes the window's width and grows taller with it, the rows under it; the opened entry in an inspector. No sidebar, so `StarterListTests.swift` goes with the sidebar (Every kind). Why: a log is read as its latest entry and its trend; the rows are there to correct one.
     #|
     #|## A collection
