@@ -450,6 +450,7 @@ async fn run_reviewer(path : String, last~ : String?) -> @review.Record {
       last?,
       restated~,
       uncompared~,
+      inputs=@review.inputs(request),
     )
   })
 }

@@ -576,6 +576,10 @@ pub struct Record {
   /// The comparisons the reviewer left unanswered, asked again and still
   /// unanswered: none in a complete record.
   uncompared : FixedArray[Uncompared]
+  /// The digest of each field of the request it answers but its revision
+  /// and digest (`inputs`), by which `check` names what changed: none in a
+  /// record from before it kept them.
+  inputs : FixedArray[(String, String)]
   digest : String
 }
 
@@ -609,6 +613,11 @@ fn Record::body(self : Record) -> Map[String, Json] {
   if self.uncompared.length() > 0 {
     body["uncompared"] = ToJson::to_json(self.uncompared)
   }
+  if self.inputs.length() > 0 {
+    body["inputs"] = Json::object(
+      Map::from_iter(self.inputs.iter().map(c => (c.0, Json::string(c.1)))),
+    )
+  }
   body
 }
 
@@ -627,9 +636,9 @@ fn Record::seal(self : Record) -> String {
 
 ///|
 /// Which input of `request` the record's request did not have, in words:
-/// the revision, else the captures of scope or their digests, else what
-/// the record does not keep (the findings, guidance, plan, critiques and
-/// images it was made with).
+/// the revision, else the captures of scope or their digests, else the
+/// fields of the request whose digests the record keeps (`inputs`) and
+/// `request` does not: of a record from before it kept them, those it may be.
 fn Record::differs(self : Record, request : Request) -> String {
   if self.revision != request.revision {
     return "the revision differs"
@@ -650,7 +659,54 @@ fn Record::differs(self : Record, request : Request) -> String {
   if !changed.is_empty() {
     return "the captures of scope differ: \{changed.join(", ")}"
   }
-  "the revision and the captures of scope are the same, so the findings, guidance, design plan, critiques or approved captures differ"
+  if self.inputs.length() == 0 {
+    return "the revision and the captures of scope are the same, so the findings, guidance, design plan, critiques or approved captures differ"
+  }
+  let now = inputs(ToJson::to_json(request))
+  let was = Array::from_fixed_array(self.inputs)
+  let fields = []
+  for i in [..now, ..was] {
+    if !(now.contains(i) && was.contains(i)) && !fields.contains(i.0) {
+      fields.push(i.0)
+    }
+  }
+  let named = fields.map(input_name).join(", ")
+  let plan = if fields.contains("plan") {
+    ": it, `plan.md` beside `--system`, is read from the working tree at `request` and again at `check`, so it must not change between them"
+  } else {
+    ""
+  }
+  "the revision and the captures of scope are the same, but \{named} differ\{if fields.length() == 1 { "s" } else { "" }}\{plan}"
+}
+
+///|
+/// The digest of each field of a review request's JSON but its revision
+/// and its digest: what a record keeps of the request it answers.
+pub fn inputs(request : Json) -> Array[(String, String)] {
+  guard request is Object(fields) else { [] }
+  fields
+  .to_array()
+  .filter(f => f.0 != "revision" && f.0 != "digest")
+  .map(f => (f.0, digest(f.1.stringify())))
+}
+
+///|
+/// A field of a review request, in words.
+fn input_name(field : String) -> String {
+  match field {
+    "plan" => "the design plan"
+    "findings" => "the findings"
+    "guidance" => "the guidance"
+    "rubric" => "the rubric"
+    "critiques" => "the critiques"
+    "recurring" => "the recurring critiques"
+    "approved" => "the approved captures"
+    "corrected" => "the corrected findings"
+    "unjudged" => "what the rules could not judge"
+    "instructions" => "the reviewer's instructions"
+    "scope" => "the captures of scope, beyond their digests"
+    other => "the request's `\{other}`"
+  }
 }
 
 ///|
@@ -803,6 +859,7 @@ pub fn Record::new(
   last? : Record,
   restated~ : Array[Restated] = [],
   uncompared~ : Array[Uncompared] = [],
+  inputs~ : Array[(String, String)] = [],
 ) -> Record {
   let carried = Carried::new(verdict, captures, last)
   let s = carried.standing.length()
@@ -831,6 +888,7 @@ pub fn Record::new(
     preferences: FixedArray::from_array(preferences),
     notes: FixedArray::from_array(notes(last, captures)),
     uncompared: FixedArray::from_array(uncompared),
+    inputs: FixedArray::from_array(inputs),
     digest: "",
   }
   { ..r, digest: r.seal(), }
@@ -860,7 +918,7 @@ pub(all) enum Given {
 pub fn Record::read(json : Json) -> Record raise @input.InputError {
   let o = @input.Obj::stamped(json, "the review record", record_kind, 1, [
     "request", "revision", "reviewer", "captures", "verdict", "findings", "restated",
-    "preferences", "notes", "uncompared", "digest",
+    "preferences", "notes", "uncompared", "inputs", "digest",
   ])
   let claimed = o.string("digest")
   let written = json is Object(fields) &&
@@ -916,6 +974,18 @@ pub fn Record::read(json : Json) -> Record raise @input.InputError {
       o
       .items("uncompared")
       .mapi((i, u) => uncompared(u, "the review record's uncompared[\{i}]")),
+    ),
+    inputs: FixedArray::from_array(
+      o
+      .entries("inputs")
+      .map(c => {
+        guard c.1 is String(digest) else {
+          raise @input.BadInput(
+            "the review record's inputs.\{c.0} is not a string",
+          )
+        }
+        (c.0, digest)
+      }),
     ),
     digest: claimed,
   }
