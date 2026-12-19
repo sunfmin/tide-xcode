@@ -1,0 +1,16 @@
+{
+  "tree": "d1c8efb6897747ec577fb0ddb18c607e67c23e84+d183593e91f39ce6",
+  "picker": "codex:01a28fd7-d383-7a61-95e3-4c51d3fa310f:default",
+  "author": "claude-code:9cd90051-a91a-5082-ade8-f51f429a3155:opus",
+  "picks": {
+    "moonbit": [
+      {
+        "name": "review/workflow.mbt:268:6: replace self.failing.length() > 0 with true in Request::body [m-c0f3b26d07f0b03b]",
+        "why": "The new test checks omission from clean evidence but never checks that a clean review request omits failing, preserving its digest.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 51
+}
