@@ -409,6 +409,14 @@
       "reason": "still deep behind run and unjudged (and Rule's help): every rule's finding and the geometry of the system's own controls stay private, shared only with taste.mbt; its 112 commits are what trials and the catalog taught of that geometry, one rule's fix each, each with its test in rules_wbtest.mbt; splitting by rule would spread the shared geometry"
     },
     {
+      "suite": "moonbit",
+      "file": "project/strings.mbt",
+      "prod_lines": 871,
+      "commits_90d": 27,
+      "commits_total": 27,
+      "reason": "one concept behind Strings (new, samples, missing, same_symbol, lacks, passes_over, passed_over_within): what the app's string catalog holds against the Swift sources that use it; the source scanning it needs is private, and its churn is the checks the catalog's trials asked for, each through that interface"
+    },
+    {
       "suite": "runtime",
       "file": "runtime/Sources/TideHost/AppKitCanvas.swift",
       "prod_lines": 582,
